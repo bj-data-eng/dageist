@@ -18,9 +18,9 @@
 //! - the receiver and the other list, each a column of every class and dtype of the world, lists
 //!   and arrays of every inner dtype included: every class beside every class;
 //! - the other expression in every form: a column, a scalar of it, its first row, a literal and a
-//!   typed null of the class, a numeric literal at the edges of the integers and of the floats
-//!   given each dtype or no explicit dtype, and a null given each dtype or no explicit dtype,
-//!   beside a receiver of a few classes in every form;
+//!   null with the explicit dtype of the class, a numeric literal at the edges of the integers and
+//!   of the floats given each dtype or no explicit dtype, and a null given each dtype or no
+//!   explicit dtype, beside a receiver of a few classes in every form;
 //! - the other list as a list literal: every sequence of element classes, the list of one element
 //!   of each class with the dtype of a list of it, and a list given every dtype word, and the same
 //!   list made an array by `to_array`, beside a list and an array receiver and one that is neither;
@@ -43,12 +43,12 @@
 //!   is the test of `tables/panics.rs`, which runs each pair in a process of its own, in each
 //!   engine;
 //! - the `set_*` methods given a null as the other list, a null literal given each dtype word or
-//!   none and a typed null of each class, beside a receiver of every class, in every context, a
-//!   group and a window and the order of a window among them (the grid `list-set-null-classes`):
-//!   Polars means to accept a set beside a null, so the walk allows it, and where Polars panics on
-//!   it the cell is a Polars bug candidate (#292) that a `Known` line names; the grid
-//!   `list-set-nulls` crosses the same sets with the nulls a document can make, on each side, in
-//!   every context and after the calls that tell the engines apart;
+//!   none and a null with the explicit dtype of each class, beside a receiver of every class, in
+//!   every context, a group and a window and the order of a window among them (the grid
+//!   `list-set-null-classes`): Polars means to accept a set beside a null, so the walk allows it,
+//!   and where Polars panics on it the cell is a Polars bug candidate (#292) that a `Known` line
+//!   names; the grid `list-set-nulls` crosses the same sets with the nulls a document can make, on
+//!   each side, in every context and after the calls that tell the engines apart;
 //! - every context: those of the tables, a window that does not join and one that does, and a
 //!   pivot's aggregate.
 //!
@@ -60,7 +60,7 @@
 //! What the axes leave out, and why:
 //!
 //! - a list of lists, which a document does not hold, and the dtype of an array given to a list,
-//!   which a document cannot write: the framework's axes of typed lists say so;
+//!   which a document cannot write: the framework's axes of lists with an explicit dtype say so;
 //! - the classes of the receiver and of the other list are crossed in a select only, with every
 //!   class beside every class by the grid of the pairs and a few classes by the rest: a context
 //!   does not read an argument differently, and the grid of every context crosses each method with
@@ -517,14 +517,14 @@ fn list_literals() -> Choices<Held> {
     let mut axis = Choices::new("other");
     for (label, list) in lists::sequences(2).iter() {
         axis = axis.with(
-            format!("typed {label}"),
+            format!("list literal {label}"),
             Held::ListLiteral(list.clone(), None),
         );
     }
     for class in Representative::ALL {
         if let Some((list, word)) = lists::one_of_class(class) {
             axis = axis.with(
-                format!("typed {}", list.label_as(Some(&word))),
+                format!("list literal {}", list.label_as(Some(&word))),
                 Held::ListLiteral(list, Some(word)),
             );
         }
@@ -537,14 +537,14 @@ fn array_literals() -> Choices<Held> {
     let mut axis = Choices::new("other");
     for (label, list) in lists::sequences(2).iter() {
         axis = axis.with(
-            format!("typed {label} as an array"),
+            format!("list literal {label} as an array"),
             Held::ArrayLiteral(list.clone(), None),
         );
     }
     for class in Representative::ALL {
         if let Some((list, word)) = lists::one_of_class(class) {
             axis = axis.with(
-                format!("typed {} as an array", list.label_as(Some(&word))),
+                format!("list literal {} as an array", list.label_as(Some(&word))),
                 Held::ArrayLiteral(list, Some(word)),
             );
         }
@@ -765,14 +765,14 @@ fn widths(name: &'static str, list_literal: bool) -> Choices<Held> {
     if list_literal {
         axis = axis
             .with(
-                "typed of two as an array",
+                "list literal of two as an array",
                 Held::ArrayLiteral(
                     Listed::of(vec![Written::Integer(2), Written::Integer(3)]),
                     None,
                 ),
             )
             .with(
-                "typed of three as an array",
+                "list literal of three as an array",
                 Held::ArrayLiteral(
                     Listed::of(vec![
                         Written::Integer(2),
@@ -783,7 +783,7 @@ fn widths(name: &'static str, list_literal: bool) -> Choices<Held> {
                 ),
             )
             .with(
-                "typed of two",
+                "list literal of two",
                 Held::ListLiteral(
                     Listed::of(vec![Written::Integer(2), Written::Integer(3)]),
                     None,
@@ -941,7 +941,7 @@ fn null_others() -> Choices<Held> {
     }
     for (label, column) in World::get().columns_of_run("operand").iter() {
         axis = axis.with(
-            format!("{label} a typed null"),
+            format!("{label} a null with an explicit dtype"),
             Held::Column(column.clone(), Form::NullWithDtype),
         );
     }
@@ -1042,7 +1042,7 @@ const NO_CLASS_ELEMENTS: [&str; 12] = [
 /// What the grids leave to a `Known` line: the data, the schema and the rows of a set method, the
 /// numeric literal without an explicit dtype and the null given a dtype, and the first row.
 fn known_set_methods() -> Vec<Known<Kind>> {
-    let null_with_dtype = ["a typed null", "null as "];
+    let null_with_dtype = ["a null with an explicit dtype", "null as "];
     let first_row = "the first row is a scalar on every table that has a row, which Polars \
                      broadcasts to the rows of the other operand or takes as a scalar, and the \
                      walk reads it as a count the data decide, which is neither a scalar nor the \
@@ -1071,7 +1071,7 @@ fn known_set_methods() -> Vec<Known<Kind>> {
                     "other",
                     [
                         "List(",
-                        "typed [",
+                        "list literal [",
                         "a list of Int8",
                         "a list of UInt8",
                         "built list of Int64",
@@ -1123,7 +1123,7 @@ fn known_set_methods() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("method", SETS)
-                .contains_one_of("other", ["typed ["]),
+                .contains_one_of("other", ["list literal ["]),
             "Polars casts a list literal to the dtype of the list beside it, as a scalar, where \
              the tables, measured with columns, record the cast of a column it refuses (#258)",
         )
@@ -1131,11 +1131,14 @@ fn known_set_methods() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .one_of("method", ["Expr.list.concat", SETS[0], SETS[1], SETS[2], SETS[3]])
+                .one_of(
+                    "method",
+                    ["Expr.list.concat", SETS[0], SETS[1], SETS[2], SETS[3]],
+                )
                 .contains_one_of("other", null_with_dtype),
-            "Polars gives a typed null a list, a datetime or a string dtype without casting any \
-             value, where the tables measure the unsupported cast of the non-null values of the \
-             dtype (#228)",
+            "Polars gives a null with an explicit dtype a list, a datetime or a string dtype \
+             without casting any value, where the tables measure the unsupported cast of the \
+             non-null values of the dtype (#228)",
         )
         .saying_one_of(&[
             "casting from ",
@@ -1146,7 +1149,7 @@ fn known_set_methods() -> Vec<Known<Kind>> {
             Kind::PolarsPanicked,
             Pattern::new()
                 .one_of("method", SETS)
-                .contains_one_of("other", ["a typed null", "null as "]),
+                .contains_one_of("other", ["a null with an explicit dtype", "null as "]),
             "Polars means to accept a set beside a null, and its kernel reads the validity of the \
              scalar beside the validity of the lists of many rows or groups, and panics in the \
              contexts and after the calls its engines decide, in a group, a window and the order \
@@ -1158,8 +1161,8 @@ fn known_set_methods() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .is("method", "Expr.list.concat")
-                .is("form", "a typed null"),
-            "Polars gives a typed null receiver its dtype without casting any value, where the \
+                .is("form", "a null with an explicit dtype"),
+            "Polars gives a null receiver its explicit dtype without casting any value, where the \
              tables measure the unsupported cast of the non-null values of the dtype (#228)",
         )
         .saying_one_of(&[
@@ -1202,7 +1205,11 @@ fn known_set_methods() -> Vec<Known<Kind>> {
                 .one_of("method", [SETS[0], SETS[1], SETS[2], SETS[3]])
                 .contains_one_of(
                     "other",
-                    ["null as List(List(", "null as List(Array(", "null as List(Struct("],
+                    [
+                        "null as List(List(",
+                        "null as List(Array(",
+                        "null as List(Struct(",
+                    ],
                 ),
             "the tables have no class for a list of lists, of arrays or of structs, so the walk \
              cannot tell what a set gives of a null of that dtype beside a list, and does not \
@@ -1255,7 +1262,7 @@ fn known_set_methods() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("context", "pivot aggregate"),
-            "Polars lets an aggregate that gives a value for each row of its group stand in a pivot \
+            "Polars lets an aggregate that gives one value per row of its group stand in a pivot \
              where the walk refuses it: stricter by design",
         )
         .saying("rule pivot-aggregate-gives-one-value"),

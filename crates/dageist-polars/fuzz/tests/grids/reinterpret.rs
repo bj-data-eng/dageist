@@ -641,10 +641,10 @@ fn contexts_grid() -> Verdicts<Outcome> {
 }
 
 /// The label of the choice of a `clip` given a lower bound with an explicit dtype.
-const CLIP_WITH_AN_EXPLICIT_BOUND: &str = "a clip given a typed lower bound";
+const CLIP_WITH_AN_EXPLICIT_BOUND: &str = "a clip given a lower bound with an explicit dtype";
 
 /// The label of the choice of a `pow` given an exponent with an explicit dtype.
-const POWER_WITH_AN_EXPLICIT_EXPONENT: &str = "a power given a typed exponent";
+const POWER_WITH_AN_EXPLICIT_EXPONENT: &str = "a power given an exponent with an explicit dtype";
 
 /// What stands between a numeric literal and the call.
 #[derive(Debug, Clone, Copy)]

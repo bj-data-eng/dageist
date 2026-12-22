@@ -65,7 +65,7 @@ pub struct Refusal {
     pub reason: String,
 }
 
-/// What an expression had after its first call or after a method, when it was built against the
+/// What an expression had after its root or after a method, when it was built against the
 /// table's schema. Two of them are compared by [`Seen::agrees_with`] and not by `==`, since the
 /// comparison of their dtypes is not an equality.
 #[derive(Debug, Clone)]
@@ -155,7 +155,7 @@ pub struct SeenExpression {
 }
 
 impl SeenExpression {
-    /// Whether the two stand in the same location and say the same of it, after its first call and
+    /// Whether the two stand in the same location and say the same of it, after its root and
     /// after each method.
     fn agrees_with(&self, other: &Self) -> bool {
         self.location == other.location

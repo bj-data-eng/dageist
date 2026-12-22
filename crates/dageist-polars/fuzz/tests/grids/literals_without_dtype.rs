@@ -272,7 +272,7 @@ pub(super) fn calls() -> Vec<(String, Vec<Value>)> {
             vec![with("Expr.eq_missing", "other", column(&int64))],
         ),
         (
-            "fill_null with an open number".to_owned(),
+            "fill_null with a dynamic literal".to_owned(),
             vec![with("Expr.fill_null", "value", float_without_dtype())],
         ),
         (

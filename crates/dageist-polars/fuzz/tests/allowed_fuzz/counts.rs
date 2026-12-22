@@ -239,7 +239,7 @@ pub fn expressions_of(value: &Value) -> Vec<&Expression> {
 }
 
 /// How many locations an expression holds a count in: the expression it is, where any call of it,
-/// of its first call and its methods, counts, since what follows a count is made of it and the
+/// of its root and its methods, counts, since what follows a count is made of it and the
 /// expression gives one count, and each expression a call of it is given, for that is a count of
 /// its own, beside the expression's.
 fn count_locations_in(expression: &Expression) -> usize {

@@ -1,10 +1,10 @@
 //! The grids of this file ask whether a window refuses a value that a method took of a scalar, as
 //! Polars refuses it. They ask this for every parameter of the catalogue that takes an expression.
 //!
-//! The value `k.first().head(1)` is a scalar that `head` took of one: no row of a group takes it as
-//! the value of the group, so Python Polars 2.2.0 refuses a window over a call that is given it,
-//! wherever the call meets it, with "expressions must have matching group lengths", and accepts the
-//! same call given `k.first()`. This builds a call of a scalar for each expression parameter of
+//! The value `k.first().head(1)` is one value that `head` took of a scalar: no row of a group takes
+//! it as the value of the group, so Python Polars 2.2.0 refuses a window over a call that is given
+//! it, wherever the call meets it, with "expressions must have matching group lengths", and accepts
+//! the same call given `k.first()`. This builds a call of a scalar for each expression parameter of
 //! each method and each root function. The call is given the taken value for that parameter, and a
 //! scalar like `k.first()` for each other one. This windows the call over `k` and asks Polars and
 //! the walk. They must agree. The keys of `sort_by` are
@@ -117,8 +117,8 @@ fn taken(expression: &Expression) -> Expression {
     checked_expression(Root::Call(root.clone()), methods).expect("an expression")
 }
 
-/// The window over `k` that ends the expression, whose values are a value for each row of a group
-/// where `strategy` is `None`, and are joined into a list or exploded where it says so.
+/// The window over `k` that ends the expression, which gives one value per row of a group where
+/// `strategy` is `None`, and joins them into a list or explodes them where it says so.
 fn over(strategy: Option<&str>) -> Call {
     let mut arguments = vec![(
         "partition_by",
@@ -717,10 +717,9 @@ fn window_known() -> Vec<Known<VerdictKind>> {
                 ],
             ),
             "the correlation and the covariance of a value beside a value that head took of one \
-             are a scalar for each group, which Polars allows a window over where the values \
-             are as many as one another, which the data decide; the walk refuses the window over \
-             a value taken of a scalar wherever it is met, so it is stricter than Polars by \
-             design",
+             are one value per group, which Polars allows a window over where the values are as \
+             many as one another, which the data decide; the walk refuses the window over a value \
+             taken of a scalar wherever it is met, so it is stricter than Polars by design",
         )
         .saying("Polars Accepts and the walk RefusesTheWindow"),
     );
@@ -1005,7 +1004,7 @@ fn ranking_keys() -> Choices<(Param, bool)> {
     Choices::of("key", keys)
 }
 
-/// The three ways a window gives a value for a group: a value for each row, the group's values in a
+/// The three ways a window gives a value for a group: one value per row, the group's values in a
 /// list for each row, and the rows of a group in turn.
 fn mapping_strategies() -> Choices<&'static str> {
     Choices::of(
@@ -1018,8 +1017,8 @@ fn mapping_strategies() -> Choices<&'static str> {
 
 /// A key that a method took of a scalar ranks no rows in a window over a group, whatever way the
 /// window gives its values: the sort of the rows and the indices they take are refused by Polars
-/// there, and the walk must say the same. The sort of a scalar by it is a value of a scalar,
-/// which every way a window gives its values takes.
+/// there, and the walk must say the same. The sort of a scalar by it is one value, which every way
+/// a window gives its values takes.
 #[test]
 fn a_window_refuses_a_ranking_key_taken_of_a_scalar_under_every_mapping_strategy() {
     let frame = sample();
@@ -1042,8 +1041,8 @@ fn a_window_refuses_a_ranking_key_taken_of_a_scalar_under_every_mapping_strategy
                 point.rows,
             );
             // The rows ranked by a key that was taken of a scalar, and the indices they take, are
-            // refused. A scalar of the receiver, sorted by that key, stays a scalar, which a window
-            // takes.
+            // refused. A scalar of the receiver, sorted by that key, stays one value, which a
+            // window takes.
             let refused = point.rows || param.method() == "polars.arg_sort_by";
             let verdict = match (refused, checked.window) {
                 (true, Found::BothRefuseTheWindow) => Verdict::Refuses,

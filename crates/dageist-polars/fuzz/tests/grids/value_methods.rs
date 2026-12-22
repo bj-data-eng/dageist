@@ -182,10 +182,10 @@ pub(super) fn operand_forms() -> Choices<Form> {
         "form",
         [
             ("a column", Form::Column),
-            ("one value", Form::Scalar),
+            ("a scalar", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
-            ("a typed null", Form::NullWithDtype),
+            ("a null with an explicit dtype", Form::NullWithDtype),
         ],
     )
 }
@@ -672,7 +672,7 @@ fn operands_grid() -> Verdicts<Outcome> {
         receivers = receivers.with(label, (column.clone(), Form::Column));
     }
     receivers = receivers.with(
-        "an open integer",
+        "a dynamic integer",
         (
             World::get().column("Int64").clone(),
             Form::IntegerWithoutDtype,
@@ -899,7 +899,7 @@ pub(super) fn known_operands() -> Vec<Known<Kind>> {
     known.extend([
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().is("receiver", "an open integer"),
+            Pattern::new().is("receiver", "a dynamic integer"),
             "an integer literal without an explicit dtype is a receiver whose dtype the walk \
              leaves not known beside an operand of another dtype, where Polars casts it to Int32 \
              and resolves the pair (#227)",
@@ -1014,7 +1014,7 @@ fn known() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("context", KEYS)
-                .one_of("form", ["one value", "a literal"]),
+                .one_of("form", ["a scalar", "a literal"]),
             "a key that is wholly a literal or the scalar of a column is taken whole by Polars \
              whatever methods it holds, as a sort key or an order key of a window, and is not \
              evaluated: the walk refuses a call of such a key by what it refuses at execution (the \

@@ -1803,7 +1803,7 @@ impl Given {
         match self {
             Self::Omitted => "left to its default".to_owned(),
             Self::Literal => "a literal".to_owned(),
-            Self::OfTheElement => "typed as the element".to_owned(),
+            Self::OfTheElement => "a literal of the element's dtype".to_owned(),
             Self::Column => "a column".to_owned(),
             Self::Scalar => "the first value of a column".to_owned(),
             Self::Count => "a count of a column".to_owned(),
@@ -1966,7 +1966,7 @@ fn argument_of(point: &ValuePoint, need: Need) -> Result<Option<Value>, String> 
                 .element
                 .ok_or("the column holds no scalar elements to look for")?;
             let literal = literals::one_of(element.class())
-                .ok_or_else(|| format!("a document types no literal of {element:?}"))?;
+                .ok_or_else(|| format!("a document reads no literal of {element:?}"))?;
             Some(literal.expression())
         }
         Given::Column => Some(field(&source_of(need, held)?)),
@@ -2223,11 +2223,11 @@ fn known_values() -> Vec<Known<Kind>> {
                 Kind::Unreadable,
                 Pattern::new()
                     .contains_one_of("column", ["Decimal_10_2"])
-                    .is("given", "typed as the element"),
-                "a document types no literal of a Decimal, so a cell that types the element of a \
-                 column of them cannot be built",
+                    .is("given", "a literal of the element's dtype"),
+                "a document reads no literal of a Decimal, so a cell that gives an element of a \
+                 column of them as a literal cannot be built",
             )
-            .saying("a document types no literal of Decimal"),
+            .saying("a document reads no literal of Decimal"),
         ),
         shared(
             Known::new(
@@ -2351,8 +2351,8 @@ fn known_values() -> Vec<Known<Kind>> {
                     .is("context", "PivotAggregate")
                     .is("receiver", "Scalar")
                     .contains_one_of("call", ["diff(n)"]),
-                "the diff of a null list in a pivot's aggregate is typed as a list of Null by the \
-                 rows where the schema says the inner dtype",
+                "the rows give the diff of a null list in a pivot's aggregate as a list of Null, \
+                 where the schema says the inner dtype",
             )
             .saying("the schema and the rows differ"),
         ),
@@ -2455,9 +2455,9 @@ fn known_values() -> Vec<Known<Kind>> {
                         "call",
                         ["arr.head(n)", "arr.tail(n)", "arr.slice(offset)", "arr.slice(length)"],
                     ),
-                "in a window Polars slices the array of a scalar against a column and gives lists \
-                 of the dtype of the column given, which it cannot put beside the lists of the \
-                 array's dtype",
+                "in a window Polars slices a scalar array against a column and gives lists of the \
+                 dtype of the column given, which it cannot put beside the lists of the array's \
+                 dtype",
             )
             .saying("dtypes don't match"),
         ),
@@ -2547,7 +2547,7 @@ fn given_grid(
 }
 
 /// The grid of the literals a parameter is given, each value at the edges of every class and each
-/// dtype it is written with, a null among them typed as every dtype.
+/// dtype it is written with, a null among them with every explicit dtype.
 fn literal_grid(
     name: &'static str,
     contexts: &[Context],
@@ -2927,7 +2927,7 @@ fn few_arrays() -> Choices<Held> {
 /// of the slice with a panic. The first value of a table with no rows is a null too. Thus the first
 /// row is the receiver executed on both tables: the walk's width and dtype are held to the rows
 /// there. The schema holds the width on every receiver; a rule that sees only the rows, as
-/// `array-cut-keeps-its-dtype` does, is held on a slice of a scalar or more only on the first row.
+/// `array-cut-keeps-its-dtype` does, is held on a slice of one value or more only on the first row.
 const SLICE_RECEIVERS: [Receiver; 3] = [Receiver::Column, Receiver::Scalar, Receiver::FirstRow];
 
 fn the_slices() -> Choices<ValueCall> {

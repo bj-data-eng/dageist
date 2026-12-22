@@ -1681,8 +1681,9 @@ fn known_null_predicates() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             null_cast().one_of("class", ["List(Int64)", "List(String)"]),
-            "Polars casts a typed null to another typed null in these cells; the tables reflect \
-             the refusal to cast non-null values from the source dtype to a list (#228)",
+            "Polars casts a null with an explicit dtype to a null with another one in these cells; \
+             the tables reflect the refusal to cast non-null values from the source dtype to a \
+             list (#228)",
         )
         .saying_one_of(&[
             "to list type is not supported",
@@ -1692,8 +1693,8 @@ fn known_null_predicates() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             null_cast().is("class", "Null"),
-            "Polars casts a typed null to Null; the tables reflect the refusal to cast non-null \
-             values to Null (#228)",
+            "Polars casts a null with an explicit dtype to Null; the tables reflect the refusal to \
+             cast non-null values to Null (#228)",
         )
         .saying_one_of(&["to `null` failed", "to Null not supported"]),
         Known::new(
@@ -1709,7 +1710,7 @@ fn known_null_predicates() -> Vec<Known<Kind>> {
                     "Time",
                 ],
             ),
-            "Polars gives the typed null its dtype without casting any value; the tables measure \
+            "Polars gives a null its explicit dtype without casting any value; the tables measure \
              the corresponding unsupported cast on non-null values (#228)",
         )
         .saying_one_of(&[
@@ -1755,8 +1756,8 @@ fn known_null_predicates() -> Vec<Known<Kind>> {
                     "a null of String, Expr.dt.timestamp",
                 ],
             ),
-            "these time accessors on a typed null produce a null in Polars; the table measures the \
-             attempted cast to `Datetime` on non-null strings (#228)",
+            "these time accessors on a null with an explicit dtype produce a null in Polars; the \
+             table measures the attempted cast to `Datetime` on non-null strings (#228)",
         )
         .saying("casting from string to datetime is not supported"),
         Known::new(

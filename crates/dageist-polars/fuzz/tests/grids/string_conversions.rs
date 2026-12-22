@@ -1239,7 +1239,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new()
                     .one_of("context", KEYS)
-                    .one_of("form", ["one value", "a literal"])
+                    .one_of("form", ["a scalar", "a literal"])
                     .is("receiver", "Int64"),
                 "a key that is wholly a scalar, a literal or the first value of a column, is taken \
                  whole by Polars whatever methods it holds, as a sort key or an order key of a \

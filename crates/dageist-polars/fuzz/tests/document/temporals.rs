@@ -73,7 +73,7 @@ fn strings(cells: &[&str]) -> Vec<Option<String>> {
     cells.iter().map(|cell| Some((*cell).to_owned())).collect()
 }
 
-/// The first call `function` given `arguments`, as an expression that no method follows.
+/// The root `function` given `arguments`, as an expression that no method follows.
 fn made(function: &str, arguments: Value) -> Value {
     expression_from(call(function, arguments), vec![])
 }

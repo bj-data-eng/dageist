@@ -462,7 +462,7 @@ fn receivers() -> Choices<(Column, Form)> {
             ("a scalar", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
-            ("a typed null", Form::NullWithDtype),
+            ("a null with an explicit dtype", Form::NullWithDtype),
         ] {
             let name = format!("{label} {form_label}");
             let is_literal = match form {
@@ -482,7 +482,7 @@ fn receivers() -> Choices<(Column, Form)> {
         }
     }
     axis.with(
-        "an open integer",
+        "a dynamic integer",
         (
             World::get().column("Int64").clone(),
             Form::IntegerWithoutDtype,
@@ -861,8 +861,8 @@ fn contexts_grid() -> Verdicts<Outcome> {
             )
             .leave_out(
                 "every other form",
-                "the first row and a literal of the class give the count the column gives or a \
-                 scalar: the grid of the receivers crosses every form in a select",
+                "the first row and a literal of the class give the count the column gives, or one \
+                 value: the grid of the receivers crosses every form in a select",
             ),
             |point, form| point.form = Some(*form),
         )
@@ -974,7 +974,7 @@ fn after_data_grid() -> Verdicts<Outcome> {
                 "form",
                 [
                     ("a column", Form::Column),
-                    ("a typed null", Form::NullWithDtype),
+                    ("a null with an explicit dtype", Form::NullWithDtype),
                 ],
             )
             .leave_out(
@@ -1349,9 +1349,9 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
                 .is("context", "sort")
                 .one_of("engine", ["streaming", "the one Polars picks"])
                 .is("call after", "Expr.slice(1, 1)"),
-            "a slice of a scalar is a scalar, which the streaming engine of Polars, and the one \
+            "a slice of one value is one value, which the streaming engine of Polars, and the one \
              it picks, broadcast as a key of the `sort` step, where the in-memory engine refuses \
-             it as a column of a scalar beside more rows; the walk says a count the data decide \
+             it as a column of one value beside more rows; the walk says a count the data decide \
              and refuses it (#430)",
         )
         .saying_one_of(&COUNT_WORDS),

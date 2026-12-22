@@ -6,7 +6,7 @@
 //! - the result of each call of the catalogue that makes a count of values;
 //! - a column;
 //! - a numeric literal;
-//! - a range of a scalar, and an empty range.
+//! - a range of one value, and an empty range.
 //!
 //! The table has zero, one, two or three rows.
 //!
@@ -94,7 +94,7 @@ fn by_an_integer() -> Value {
 
 /// The keys of the group by: the calls of the catalogue that make a count of values, each made
 /// alone, beside a column and added to one, and the keys that make no call: a column, a numeric
-/// literal, its head, a range of a scalar and an empty range, which count the groups the calls
+/// literal, its head, a range of one value and an empty range, which count the groups the calls
 /// make three of otherwise.
 fn keys() -> Choices<Keys> {
     let calls = calls();
@@ -144,7 +144,7 @@ fn keys() -> Choices<Keys> {
             [call("Expr.head", json!({ "n": integer_literal(1) }))],
         )),
     )
-    .with("polars.int_range of a scalar", alone(range(1)))
+    .with("polars.int_range of one value", alone(range(1)))
     .with("an empty polars.int_range", alone(range(0)))
 }
 
@@ -597,7 +597,7 @@ fn known_of_the_rule() -> Vec<Known<Kind>> {
             Kind::Stricter,
             aggregate_form(
                 vec![
-                    "polars.int_range of a scalar".to_owned(),
+                    "polars.int_range of one value".to_owned(),
                     "the head of a numeric literal".to_owned(),
                 ],
                 &["1 row", "2 rows", "3 rows"],
@@ -712,7 +712,7 @@ fn known_of_having() -> Vec<Known<Kind>> {
                     "keys",
                     [
                         "an empty polars.int_range",
-                        "polars.int_range of a scalar",
+                        "polars.int_range of one value",
                         "the head of a numeric literal",
                     ],
                 ),
@@ -788,8 +788,8 @@ fn the_engine_refuses_where_the_keys_make_more_groups_than_the_table_has_rows() 
         ("polars.int_range", 1, true),
         ("polars.int_range", 2, true),
         ("polars.int_range", 3, false),
-        ("polars.int_range of a scalar", 0, true),
-        ("polars.int_range of a scalar", 1, false),
+        ("polars.int_range of one value", 0, true),
+        ("polars.int_range of one value", 1, false),
         ("an empty polars.int_range", 0, false),
     ] {
         asked.push((

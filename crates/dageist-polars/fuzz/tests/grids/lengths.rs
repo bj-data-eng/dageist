@@ -32,7 +32,8 @@
 //!   literals of every class, given each dtype or no explicit dtype; and the count: an integer
 //!   literal, a float, a string and a Boolean, a null, and a column of every class in every form;
 //! - the counts of what the methods are given: a column, a scalar, the first row, a call that gives
-//!   two values and one that gives a scalar, a literal, a typed null and a numeric literal;
+//!   two values and one that gives a scalar, a literal, a null with an explicit dtype and a numeric
+//!   literal;
 //! - the name each call gives, which is the receiver's, by a select that holds a column beside it;
 //! - every context: those of the tables, a window that does not join and one that does, and a
 //!   pivot's aggregate; and the two steps that take several items, `select` and `with_columns`,
@@ -408,7 +409,7 @@ fn forms() -> Choices<Form> {
             ("a scalar", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
-            ("a typed null", Form::NullWithDtype),
+            ("a null with an explicit dtype", Form::NullWithDtype),
         ],
     )
 }
@@ -864,10 +865,10 @@ fn known() -> Vec<Known<Kind>> {
             .saying("is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("form", "a typed null"),
-                "Polars gives a typed null a Boolean, a string or the dtype of the expression \
-                 beside it without casting any value, where the tables measure the unsupported \
-                 cast of the non-null values of the dtype (#228)",
+                Pattern::new().is("form", "a null with an explicit dtype"),
+                "Polars gives a null with an explicit dtype a Boolean, a string or the dtype of \
+                 the expression beside it without casting any value, where the tables measure the \
+                 unsupported cast of the non-null values of the dtype (#228)",
             )
             .saying_one_of(&[
                 "casting from ",
@@ -876,10 +877,11 @@ fn known() -> Vec<Known<Kind>> {
             ]),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().contains_one_of("operand", ["a typed null", "null as "]),
-                "Polars gives a typed null a Boolean, a string or the dtype of the expression \
-                 beside it without casting any value, where the tables measure the unsupported \
-                 cast of the non-null values of the dtype (#228)",
+                Pattern::new()
+                    .contains_one_of("operand", ["a null with an explicit dtype", "null as "]),
+                "Polars gives a null with an explicit dtype a Boolean, a string or the dtype of \
+                 the expression beside it without casting any value, where the tables measure the \
+                 unsupported cast of the non-null values of the dtype (#228)",
             )
             .saying_one_of(&[
                 "casting from ",
@@ -919,10 +921,11 @@ fn known() -> Vec<Known<Kind>> {
             .saying("is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().contains_one_of("value", ["a typed null", "null as "]),
-                "Polars gives a typed null a Boolean, a string or the dtype of the expression \
-                 beside it without casting any value, where the tables measure the unsupported \
-                 cast of the non-null values of the dtype (#228)",
+                Pattern::new()
+                    .contains_one_of("value", ["a null with an explicit dtype", "null as "]),
+                "Polars gives a null with an explicit dtype a Boolean, a string or the dtype of \
+                 the expression beside it without casting any value, where the tables measure the \
+                 unsupported cast of the non-null values of the dtype (#228)",
             )
             .saying_one_of(&[
                 "casting from ",
@@ -946,7 +949,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("the dtype of an argument of"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
-                Pattern::new().is("receiver", "an open number"),
+                Pattern::new().is("receiver", "a dynamic literal"),
                 "an integer literal without an explicit dtype is a receiver whose dtype the walk \
                  leaves not known beside another expression, where Polars infers it as `Int32` and \
                  settles the pair (#227)",
@@ -969,7 +972,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("rule range-is-valid"),
             Known::new(
                 Kind::PolarsRefusesOnly,
-                Pattern::new().contains_one_of("count", [" one value"]),
+                Pattern::new().contains_one_of("count", [" a scalar"]),
                 "the count is the value of a column that the table of no rows has no row of, which \
                  is null, and Polars refuses a null count at execution: the data decide, which the \
                  walk does not read",
@@ -1007,7 +1010,7 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .is("function", "Expr.arg_true")
                     .is("context", "group_key")
-                    .one_of("form", ["a literal", "a typed null"]),
+                    .one_of("form", ["a literal", "a null with an explicit dtype"]),
                 "Polars' streaming engine panics when it builds the query plan of a grouping by \
                  the indices of the true values of a scalar, where its in-memory engine answers \
                  (#292)",

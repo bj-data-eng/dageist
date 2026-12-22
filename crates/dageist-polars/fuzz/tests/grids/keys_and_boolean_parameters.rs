@@ -31,16 +31,16 @@
 //! - three keys, where a key takes its class from a list that holds one for each of these dtype
 //!   groups: integers, floats, strings, Booleans, dates, datetimes, lists, structs and nulls;
 //! - the forms of a key beside a key: a column, its first value as a scalar, its first row, a
-//!   literal, a typed null, a numeric literal and a null, in every combination of a first key of a
-//!   few classes and a second of every class and form;
+//!   literal, a null with an explicit dtype, a numeric literal and a null, in every combination of
+//!   a first key of a few classes and a second of every class and form;
 //! - the Booleans: omitted, one Boolean each way, and a list of every length from zero to one more
 //!   than the keys, true and false, with an unset Boolean among them, for one key, two and three,
 //!   beside a first key of every class, in a grid of the four entries that take one parameter of
 //!   Booleans, `reverse`, and a grid of the three that take two, `descending` and `nulls_last`,
 //!   which are crossed with each other;
 //! - the count `k`: the forms of an expression (a column, its first value as a scalar, its first
-//!   row, a literal, a typed null and a numeric literal) for the ranking methods, and the integers
-//!   at their edges for the frame steps, which take an integer and no expression;
+//!   row, a literal, a null with an explicit dtype and a numeric literal) for the ranking methods,
+//!   and the integers at their edges for the frame steps, which take an integer and no expression;
 //! - the table: three rows with a null among them, and every column all null, and no rows, which a
 //!   call of no key is asked on as a table of its own, in the engine Polars picks, in memory and
 //!   streaming, for the engines differ on a ranking of a column given no key;
@@ -1136,7 +1136,7 @@ fn receivers_of_every_unit() -> Choices<Receiver> {
     let every_zone = timezones::database_names().len();
     let zones =
         timezones::database_names().one_of_each(Scale::of_run(), "zone group", |_, name| {
-            timezones::kind_of_zone(name).to_owned()
+            timezones::zone_group(name).to_owned()
         });
     let thinned = zones.len() < every_zone;
     for unit in [

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::doc;
 
-/// A value a literal is written as, which is a scalar type of the document's: an integer, a float,
+/// A value a literal is written as, which is one value type of the document's: an integer, a float,
 /// a string, a Boolean or a null.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Written {
@@ -526,7 +526,7 @@ pub fn dtype_words() -> Choices<Option<String>> {
         if class.is_nested() || class == Representative::Struct {
             axis = axis.leave_out(
                 class.name(),
-                "the editor types a literal in of a scalar dtype only",
+                "the editor reads a literal of a scalar dtype only",
             );
             continue;
         }

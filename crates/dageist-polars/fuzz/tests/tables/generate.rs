@@ -597,13 +597,13 @@ fn companions(
 pub(super) struct DtypeJob {
     pub(super) entry: &'static Entry,
     pub(super) parameter: Option<&'static str>,
-    /// The dtype of the value a method follows; `None` for a function that begins an expression.
+    /// The dtype of the value a method follows; `None` for a root function.
     pub(super) receiver: Option<Representative>,
     pub(super) argument: Option<Representative>,
 }
 
-/// Whether the entry is one the dtype table has lines for: a method, and a function that begins an
-/// expression and takes expressions.
+/// Whether the entry is one the dtype table has lines for: a method, and a root function that takes
+/// expressions.
 fn has_dtype_lines(entry: &'static Entry) -> bool {
     match entry.applies() {
         Applies::Expression => true,
@@ -825,7 +825,7 @@ pub(super) fn dtype_line(job: &DtypeJob) -> DtypeLine {
             outcome,
         };
     }
-    // A function that begins an expression is measured on columns of the dtype of its argument,
+    // A root function is measured on columns of the dtype of its argument,
     // beside an integer column.
     let receiver = job.receiver.unwrap_or(Representative::Int64);
     let argument = job.argument.unwrap_or(receiver);
@@ -1087,7 +1087,8 @@ impl Scope {
         }
     }
 
-    /// An expression to partition by that has one value.
+    /// The expression to partition a window by: the column that `key` names, or the literal `1` in
+    /// a group, which has no other column.
     fn partition(&self) -> Expr {
         if self.group {
             integer(1)

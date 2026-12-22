@@ -123,8 +123,8 @@ impl Given {
     const ALL: [(&'static str, Self); 7] = [
         ("omitted", Self::Omitted),
         ("a literal", Self::Literal),
-        ("a typed null", Self::NullWithDtype),
-        ("an untyped null", Self::NullWithoutDtype),
+        ("a null with an explicit dtype", Self::NullWithDtype),
+        ("a null without an explicit dtype", Self::NullWithoutDtype),
         ("a column", Self::Column),
         ("a scalar of a column", Self::Scalar),
         ("a count of a column", Self::Count),
@@ -289,7 +289,7 @@ fn argument(spec: &Spec, arg: &Arg) -> Result<Option<Value>, String> {
     let literal_with_dtype = |literal: Option<Literal>, what: &str| {
         literal
             .map(|literal| literal.expression())
-            .ok_or_else(|| format!("the editor types in no {what} of {}", receiver.label))
+            .ok_or_else(|| format!("the editor reads no {what} of {}", receiver.label))
     };
     Ok(Some(match arg {
         Arg::Given(Given::Omitted) => return Ok(None),
@@ -356,9 +356,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
                 .class
                 .ok_or("the tables have no class of the dtype")?;
             literals::one_of(class)
-                .ok_or_else(|| {
-                    format!("the editor types in no literal of {}", spec.receiver.label)
-                })?
+                .ok_or_else(|| format!("the editor reads no literal of {}", spec.receiver.label))?
                 .call()
         }
         _ => source(spec, &spec.receiver.name),
@@ -603,11 +601,11 @@ fn scenarios() -> Choices<Scenario> {
                 case(Given::Literal, Given::Literal, Given::Literal),
             ),
             (
-                "a literal for a typed null",
+                "a literal for a null with an explicit dtype",
                 case(Given::Literal, Given::NullWithDtype, Given::Literal),
             ),
             (
-                "a literal for an untyped null",
+                "a literal for a null without an explicit dtype",
                 case(Given::Literal, Given::NullWithoutDtype, Given::Literal),
             ),
             (
@@ -982,7 +980,12 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new().one_of(
                     "old",
-                    ["a literal", "a typed null", "an untyped null", "a scalar of a column"],
+                    [
+                        "a literal",
+                        "a null with an explicit dtype",
+                        "a null without an explicit dtype",
+                        "a scalar of a column",
+                    ],
                 ),
                 "the tables measured a null given as the values to replace as a column of nulls, \
                  whose rows are duplicates of one another, where Polars looks up the one null it \
@@ -1094,7 +1097,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new().one_of("context", ["window", "window that joins"]),
-                "a replacement of a literal by values for each row of a group is not implemented by \
+                "a replacement of a literal by one value per row of a group is not implemented by \
                  Polars where a window evaluates it, as it is not in `agg` and in `having`, where \
                  the rule literal-beside-values-in-a-group refuses it; the rule does not read a \
                  window, which knows the literal was replaced only after the replacement is walked \
@@ -1107,7 +1110,7 @@ fn known() -> Vec<Known<Kind>> {
                     .is("context", "window that joins")
                     .is("form", "a literal")
                     .is("scenario", SCALAR_FOR_A_DEFAULT),
-                "a literal given a default of a scalar of the group, where a window that joins \
+                "a literal given a default of one value per group, where a window that joins \
                  evaluates it, is not as long as the rows of the group, which Polars refuses for \
                  the length of the default. The walk reads that default as a scalar, and accepts \
                  it beside a literal (#365)",
@@ -1120,11 +1123,11 @@ fn known() -> Vec<Known<Kind>> {
                     .is("form", "a literal")
                     .is("scenario", SCALAR_FOR_A_DEFAULT)
                     .is("then", "an aggregate"),
-                "a literal given a default of a scalar of the group, which an aggregation \
-                 follows, is not as long as the rows of the group, which Polars refuses for the \
-                 length of the default, where the rule literal-beside-values-in-a-group refuses \
-                 the same replacement with no method after it and the walk does not read the \
-                 literal through the aggregation that follows (#365)",
+                "a literal given a default of one value per group, which an aggregation follows, \
+                 is not as long as the rows of the group, which Polars refuses for the length of \
+                 the default, where the rule literal-beside-values-in-a-group refuses the same \
+                 replacement with no method after it and the walk does not read the literal \
+                 through the aggregation that follows (#365)",
             )
             .saying("`default` input for `replace_strict` must have the same length"),
             Known::new(
@@ -1261,7 +1264,7 @@ const KEYS: [&str; 7] = [
     "window",
 ];
 
-/// The scenario whose default is a scalar of the group beside a literal.
+/// The scenario whose default is one value per group beside a literal.
 const SCALAR_FOR_A_DEFAULT: &str = "a literal for a literal, a scalar for a default";
 
 /// The contexts where a group is evaluated, besides a window that joins: a window, `agg` with what
@@ -1475,7 +1478,7 @@ fn known_unknown_dtypes() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().is("new", "an untyped null"),
+            Pattern::new().is("new", "a null without an explicit dtype"),
             "a null literal without an explicit dtype takes that of the other operand, which the \
              walk does not tell of the new values of a strict replacement beside its default \
              (#228)",
@@ -1483,7 +1486,7 @@ fn known_unknown_dtypes() -> Vec<Known<Kind>> {
         .saying("is not known"),
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().is("default", "an untyped null"),
+            Pattern::new().is("default", "a null without an explicit dtype"),
             "a null literal without an explicit dtype takes that of the other operand, which the \
              walk does not tell of the default of a strict replacement beside its new values \
              (#228)",
@@ -1491,7 +1494,7 @@ fn known_unknown_dtypes() -> Vec<Known<Kind>> {
         .saying("is not known"),
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().is("scenario", "a literal for an untyped null"),
+            Pattern::new().is("scenario", "a literal for a null without an explicit dtype"),
             "a null literal without an explicit dtype takes that of the other operand, which the \
              walk does not tell of the new values of a strict replacement beside its default \
              (#228)",

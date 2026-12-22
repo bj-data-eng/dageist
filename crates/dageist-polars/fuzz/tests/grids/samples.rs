@@ -1137,7 +1137,7 @@ pub(super) fn known_a_sample_given_a_column(pattern: Pattern) -> Known<Kind> {
         Kind::PolarsRefusesOnly,
         pattern,
         "Polars reads the count and the fraction of a sample, and the fill of a shift, as a scalar \
-         and refuses a column of one value at schema resolution, which the walk reads as a scalar \
+         and refuses a column of one value at schema resolution, which the walk reads as one value \
          (#252)",
     )
     .saying_one_of(&[
@@ -1147,7 +1147,7 @@ pub(super) fn known_a_sample_given_a_column(pattern: Pattern) -> Known<Kind> {
     .shared()
 }
 
-/// A sample of what is a scalar, a literal, the first value of a column or the first row, of a
+/// A sample of what is one value, a literal, the first value of a column or the first row, of a
 /// count that is a numeric literal above 1 and no replacement, which Polars refuses whatever the
 /// rows are, where the walk knows the count of what the sample follows and allows it, as the
 /// pattern `pattern` names the cells. A count that the rows decide (the length of the table, the
@@ -1201,7 +1201,7 @@ fn known_of_the_forms() -> Vec<Known<Kind>> {
 }
 
 /// The contexts of a key that orders a window or the `sort` step, which Polars refuses where the
-/// key is a scalar in the in-memory engine.
+/// key is one value in the in-memory engine.
 const SORT_KEYS: [&str; 5] = [
     "sort",
     "sort > over.order_by",
@@ -1331,8 +1331,8 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("context", "pivot aggregate"),
-            "Polars lets an aggregation that gives a value for each row of its group stand in a \
-             pivot where the walk refuses it: stricter by design",
+            "Polars lets an aggregation that gives one value per row of its group stand in a pivot \
+             where the walk refuses it: stricter by design",
         )
         .saying("rule pivot-aggregate-gives-one-value"),
         Known::new(
@@ -1340,9 +1340,10 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("form", "a scalar")
                 .one_of("context", SORT_KEYS),
-            "a sample of one value of a scalar is a scalar, which the streaming engine of Polars, \
+            "a sample of one value of a scalar is one value, which the streaming engine of Polars, \
              and the one it picks, broadcast as a key, where the in-memory engine refuses it as a \
-             column of one value beside more rows; the walk says it is a scalar and allows it (#430)",
+             column of one value beside more rows; the walk says it is a scalar and allows it \
+             (#430)",
         )
         .saying_one_of(&[
             "sort expressions must have same length as DataFrame",
@@ -1381,7 +1382,7 @@ const FIRST_WITH_REPLACEMENT: [(&str, usize); 5] = [
 
 /// What stands beside a sample in the grid of the counts, with how many values it gives on the
 /// three rows of the world, and whether it is a column, which has the table's rows, or a `head` of
-/// one value, a count the walk reads as a scalar: a sample of the default is a scalar.
+/// one value, a count the walk reads as one value: a sample of the default is one value.
 const BESIDE: [(&str, usize, Beside2); 12] = [
     ("a sample of 1", 1, Beside2::Sample),
     ("a sample of 2", 2, Beside2::Sample),

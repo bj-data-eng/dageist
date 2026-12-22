@@ -18,7 +18,7 @@ use super::target::{AllowedTarget, REFUSED_FOR_ANOTHER_REASON, STRICTER_WHERE_UN
 
 /// `a.cum_sum().len()` of a `Date`, the only item of a `select`: Polars never reads what the length
 /// counts.
-const LEN_IN_A_SELECT_OF_ONE_VALUES: &str = r#"{"a":"Date","b":"Int64","revision":5}
+const LEN_IN_A_SELECT_OF_SCALARS: &str = r#"{"a":"Date","b":"Int64","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.cum_sum","arguments":{}},{"entry":"Expr.len","arguments":{}}]}}]}}}}]}"#;
 
 /// The same length beside a column item of the `select`: Polars reads what it counts.
@@ -35,7 +35,7 @@ const LEN_IN_A_FILTER: &str = r#"{"a":"Date","b":"Int64","revision":5}
 
 /// A sort key that is a scalar, whose condition's predicate (a `Date`) Polars never evaluates: it
 /// drops the key.
-const SORT_KEY_OF_ONE_VALUE: &str = r#"{"a":"Date","b":"Date","revision":5}
+const SCALAR_SORT_KEY: &str = r#"{"a":"Date","b":"Date","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[]}}}},{"entry":"Expr.min","arguments":{}}]}}]}}}}]}"#;
 
 /// The same condition as the key, not a scalar: Polars evaluates its predicate.
@@ -80,7 +80,7 @@ const LITERAL_IN_A_THEN_SOME_ROW_TAKES: &str = r#"{"a":"Date","b":"Date","revisi
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[{"entry":"Expr.lt","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"List(String)"}}},"methods":[]}}}}]}}}}]}}]}}}}]}"#;
 
 /// A comparison with a null literal in a sort key that is a scalar (a `max`), which Polars drops.
-const LITERAL_IN_A_SORT_KEY_OF_ONE_VALUE: &str = r#"{"a":"Date","b":"Date","revision":5}
+const LITERAL_IN_A_SCALAR_SORT_KEY: &str = r#"{"a":"Date","b":"Date","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"methods":[{"entry":"Expr.le","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"UInt8"}}},"methods":[]}}}}]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}}},{"entry":"Expr.max","arguments":{}}]}}]}}}}]}"#;
 
 /// The same sort key that is not a scalar: Polars evaluates it, and folds the comparison with the
@@ -91,7 +91,7 @@ const LITERAL_IN_A_SORT_KEY_OF_A_CONDITION: &str = r#"{"a":"Date","b":"Date","re
 /// A non-Boolean predicate in a sort key that is a scalar (`has_nulls`), which Polars drops: it
 /// never evaluates the predicate. On its own, Polars refuses that predicate for the comparison of
 /// a string with a float.
-const A_SORT_KEY_OF_ONE_VALUE_WITH_A_NON_BOOLEAN_PREDICATE: &str = r#"{"a":"Date","b":"List(Int64)","revision":5}
+const A_SCALAR_SORT_KEY_WITH_A_NON_BOOLEAN_PREDICATE: &str = r#"{"a":"Date","b":"List(Int64)","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[{"entry":"Expr.ne","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"float":1.5}}},"methods":[]}}}},{"entry":"Expr.truediv","arguments":{"other":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}}}]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}}},{"entry":"Expr.has_nulls","arguments":{}}]}}]}}}}]}"#;
 
 /// The same condition as the key, not a scalar: Polars evaluates its predicate, and refuses it.
@@ -164,7 +164,7 @@ fn assert_refused_by_polars_for_another_reason(text: &'static str) {
 
 #[test]
 fn a_length_is_not_read_only_in_a_select_whose_items_are_all_scalars() {
-    assert_skipped(LEN_IN_A_SELECT_OF_ONE_VALUES);
+    assert_skipped(LEN_IN_A_SELECT_OF_SCALARS);
     for read in [LEN_BESIDE_A_COLUMN, LEN_IN_WITH_COLUMNS, LEN_IN_A_FILTER] {
         assert_refused_by_polars(read);
     }
@@ -172,7 +172,7 @@ fn a_length_is_not_read_only_in_a_select_whose_items_are_all_scalars() {
 
 #[test]
 fn a_sort_key_that_is_a_scalar_is_dropped_and_one_that_is_not_is_evaluated() {
-    assert_skipped(SORT_KEY_OF_ONE_VALUE);
+    assert_skipped(SCALAR_SORT_KEY);
     assert_refused_by_polars(SORT_KEY_OF_A_CONDITION);
 }
 
@@ -199,13 +199,13 @@ fn a_literal_is_skipped_where_no_row_takes_its_branch_and_is_the_cause_where_one
 
 #[test]
 fn a_literal_is_skipped_in_a_scalar_sort_key_and_is_the_cause_in_one_that_is_not() {
-    assert_skipped(LITERAL_IN_A_SORT_KEY_OF_ONE_VALUE);
+    assert_skipped(LITERAL_IN_A_SCALAR_SORT_KEY);
     assert_excused_by_the_literal(LITERAL_IN_A_SORT_KEY_OF_A_CONDITION);
 }
 
 #[test]
 fn a_non_boolean_predicate_is_skipped_in_a_scalar_sort_key_and_evaluated_in_one_that_is_not() {
-    assert_skipped(A_SORT_KEY_OF_ONE_VALUE_WITH_A_NON_BOOLEAN_PREDICATE);
+    assert_skipped(A_SCALAR_SORT_KEY_WITH_A_NON_BOOLEAN_PREDICATE);
     assert_refused_by_polars_for_another_reason(A_SORT_KEY_WITH_A_NON_BOOLEAN_PREDICATE);
 }
 

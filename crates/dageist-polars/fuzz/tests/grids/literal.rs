@@ -3,10 +3,11 @@
 //! class of column as the other operand. Polars is the judge.
 //!
 //! A rule reads a literal where Polars treats a numeric literal without an explicit dtype
-//! differently from a column or a typed literal: it adapts to the dtype of the other operand, or is
-//! cast to that dtype strictly, or is read as a count or as a share. The literals worth crossing
-//! are those at the edges of the classes, and those whose value type differs from the dtype they
-//! are given. The engine casts such a literal strictly before Polars sees it.
+//! differently from a column or a literal with an explicit dtype: it adapts to the dtype of the
+//! other operand, or is cast to that dtype strictly, or is read as a count or as a share. The
+//! literals worth crossing are those at the edges of the classes, and those whose value type
+//! differs from the dtype they are given. The engine casts such a literal strictly before Polars
+//! sees it.
 //!
 //! Every axis is the catalogue's or the world's. The parameters are every expression parameter of a
 //! method that reads one by its role ([`axes::literal_parameters`]). Each is given the literal on
@@ -792,8 +793,9 @@ fn known_function_parameters() -> Vec<Known<Kind>> {
                 .is("part", "polars.from_epoch(column)")
                 .is("dtype", "Duration(us)")
                 .is("value", "null"),
-            "from_epoch of a typed null duration gives a null datetime and works as a join key. \
-             The table measured a column of durations, which fails the cast at execution (#228)",
+            "from_epoch of a null with an explicit `Duration` dtype gives a null datetime and \
+             works as a join key. The table measured a column of durations, which fails the cast \
+             at execution (#228)",
         )
         .saying(
             "tables of Polars at Execution: casting from Duration('μs') to Datetime('μs') not supported",
@@ -905,9 +907,9 @@ fn known_supertype_function_parameters() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("part", SUPERTYPE_PARAMETERS)
                 .is("value", "null"),
-            "Polars gives a typed null a Boolean or a string dtype without casting any value, \
-             where the tables measure the unsupported cast of the non-null values of the dtype \
-             (#228)",
+            "Polars gives a null with an explicit dtype a Boolean or a string dtype without \
+             casting any value, where the tables measure the unsupported cast of the non-null \
+             values of the dtype (#228)",
         )
         .saying("casting from "),
         Known::new(
@@ -1510,8 +1512,8 @@ fn known_nulls_beside_a_boolean() -> Known<Kind> {
         Kind::WalkRefusesOnly,
         Pattern::new().is("column", "Null"),
         "the table of rows measured what a Boolean added to or divided by a numeric value gives, \
-         which a column of nulls with a typed Boolean operand does not change in Polars' query \
-         plan (#258)",
+         which a column of nulls with a Boolean operand of an explicit dtype does not change in \
+         Polars' query plan (#258)",
     )
     .saying("the schema says Boolean and the rows give")
 }
@@ -1521,8 +1523,8 @@ fn known_shift_filled_with_another_dtype() -> Known<Kind> {
         Kind::WalkRefusesOnly,
         Pattern::new().is("parameter", "Expr.shift(fill_value)"),
         "the table of rows measured a shift filled with a value of another dtype than what it \
-         shifts, on which Polars panics there, where Polars casts a typed literal to the dtype \
-         of what it fills (#258)",
+         shifts, on which Polars panics there, where Polars casts a literal with an explicit dtype \
+         to the dtype of what it fills (#258)",
     )
     .saying("tables of Polars at Execution: Polars panicked: should not fail: SchemaMismatch")
 }
@@ -1967,10 +1969,10 @@ fn known_struct_arithmetic_with_other_temporal_literals() -> [Known<Kind>; 2] {
                     "Expr.mod(other)",
                 ],
             ),
-            "Polars refuses these arithmetic operators between a struct and a typed datetime, \
-             duration or time on either side. Addition and subtraction reject the operand pair, as \
-             do multiplication, floor division and remainder for datetime and time. For duration \
-             those last three operators find no supertype (#280)",
+            "Polars refuses these arithmetic operators between a struct and a datetime, duration \
+             or time literal with an explicit dtype on either side. Addition and subtraction \
+             reject the operand pair, as do multiplication, floor division and remainder for \
+             datetime and time. For duration those last three operators find no supertype (#280)",
         )
         .saying_one_of(&["not allowed on ", "failed to determine supertype of "]),
         Known::new(
@@ -1980,7 +1982,8 @@ fn known_struct_arithmetic_with_other_temporal_literals() -> [Known<Kind>; 2] {
                 .is("order", "the literal first"),
             "Polars' true-division type rules refuse dividing a datetime or time, and allow \
              dividing a duration only by a duration or a numeric value. The walk allows true \
-             division when the typed temporal literal comes before the struct (#280)",
+             division when the temporal literal with an explicit dtype comes before the struct \
+             (#280)",
         )
         .saying_one_of(&[
             "division of 'Datetime' datatype is not allowed",
@@ -2114,8 +2117,8 @@ fn known_comparison_refused_at_execution() -> Vec<Known<Kind>> {
             Pattern::new().is("context", "having"),
             "a comparison in `having` of a column, which a group holds as a list of its rows, \
              gives a list of Booleans for each group where `having` needs one Boolean, which \
-             Polars refuses at execution, however the literal is typed, and the walk allows \
-             (#370)",
+             Polars refuses at execution, with or without an explicit dtype on the literal, and \
+             the walk allows (#370)",
         )
         .saying("cannot cast List type"),
     );

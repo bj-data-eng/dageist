@@ -125,10 +125,10 @@ pub enum Limit {
     ///     cast does.
     ///   - The cast of the string of a count or an index. A fill with a string literal after the
     ///     call that counts makes that string.
-    ///   - The cast of the numeric values of a group, which the first call casts or fills to a
+    ///   - The cast of the numeric values of a group, which the first method casts or fills to a
     ///     string. A fill, a reverse, a sort, a drop of the nulls, a running maximum or minimum or
     ///     one value picked may follow that call. The strings parse as the numeric values.
-    ///   - The cast of the values of a group that a first call formats with a format of digits
+    ///   - The cast of the values of a group that the first method formats with a format of digits
     ///     alone, such as the year. These strings parse into a numeric dtype.
     ///   - The cast of what a column of the dtype Null is compared or calculated with, which stays
     ///     null.
@@ -337,7 +337,7 @@ pub enum Limit {
     /// as the cube root of a null does, which is the target's own comparison and shows only where
     /// rows are given. The tables refusing, at execution, a schema that says one dtype while the
     /// rows give another, which Polars allows. The refused call is after a `drop_nulls` or a
-    /// `drop_nans` in its expression, or in what the expression's first call is given. The drop is
+    /// `drop_nans` in its expression, or in what the expression's root is given. The drop is
     /// why where Polars, asked again with each drop a fill of nulls forward, refuses the case for
     /// that reason.
     ADropLeavesNoRows,
@@ -999,7 +999,7 @@ const SCALAR_FORMS: [&str; 40] = [
     "Expr.get",
 ];
 
-fn is_one_value(call: &Call) -> bool {
+fn is_a_scalar_method(call: &Call) -> bool {
     SCALAR_FORMS.contains(&call.entry_id())
 }
 
@@ -1046,15 +1046,15 @@ fn any_call(expression: &Expression, found: &dyn Fn(&Call) -> bool) -> bool {
     })
 }
 
-fn is_a_single_value(call: &Call) -> bool {
-    is_one_value(call)
+fn is_a_scalar_method_or_a_null_literal(call: &Call) -> bool {
+    is_a_scalar_method(call)
         || (is(call, "polars.lit") && matches!(call.argument("value"), Some(Value::Boolean(None))))
 }
 
 /// Whether `call` gives numeric values whatever the values it follows hold: a count, or the indices
 /// or the runs of the values. Where they are cast to strings, the strings parse into a numeric
 /// dtype again. The sample's strings, such as durations, do not.
-fn gives_a_number_of_its_own(call: &Call) -> bool {
+fn gives_a_count_or_indices(call: &Call) -> bool {
     matches!(
         call.entry_id(),
         "Expr.count"
@@ -1077,7 +1077,7 @@ fn gives_a_number_of_its_own(call: &Call) -> bool {
 fn makes_a_string_of_a_count(methods: &[Call]) -> bool {
     methods
         .iter()
-        .position(gives_a_number_of_its_own)
+        .position(gives_a_count_or_indices)
         .is_some_and(|counted| methods[counted + 1..].iter().any(is_a_fill_with_a_string))
 }
 
@@ -1145,10 +1145,10 @@ fn is_a_date_written_as_digits(expression: &Expression, at: usize) -> bool {
 
 /// Whether the call at `at` in `expression`, the aggregate of the pivot `step`, follows only
 /// numeric values of the group cast to a string. The values that the pivot reads are numeric
-/// columns. The first call casts them to `String` or fills them with a string literal, and any that
-/// follow it keep each value as it is. The strings parse into a numeric dtype, which the sample's
-/// do not.
-fn is_a_string_of_the_numbers_of_a_group(
+/// columns. The first method casts them to `String` or fills them with a string literal, and any
+/// that follow it keep each value as it is. The strings parse into a numeric dtype, which the
+/// sample's do not.
+fn is_a_string_of_the_numeric_values_of_a_group(
     frames: &Frames,
     step: &Call,
     expression: &Expression,
@@ -1267,8 +1267,8 @@ fn is_a_bitwise_call(call: &Call) -> bool {
     matches!(call.entry_id(), "Expr.and_" | "Expr.or_" | "Expr.xor")
 }
 
-/// What the tables say the expression at `location` is after its first `done` methods: its first
-/// call for a `done` of 0.
+/// What the tables say the expression at `location` is after its first `done` methods: its root
+/// for a `done` of 0.
 fn class_after(
     prediction: &Prediction,
     location: &Location,
@@ -1300,7 +1300,7 @@ fn is_a_null(prediction: &Prediction, expression: &Expression, location: &Locati
 /// call gives what the tables say. A filter's predicate takes the dtype Null through it, and a
 /// negation reaches the null through the calls it is pushed through.
 struct NullsAlong {
-    meets: Vec<bool>,
+    bitwise_on_a_null: Vec<bool>,
     is_null_after: Vec<bool>,
 }
 
@@ -1312,7 +1312,7 @@ fn nulls_along(
     let null = Some(Representative::Null);
     let mut is_null = class_after(prediction, location, 0) == null;
     let mut along = NullsAlong {
-        meets: Vec::new(),
+        bitwise_on_a_null: Vec::new(),
         is_null_after: Vec::new(),
     };
     for (at, method) in expression.methods().iter().enumerate() {
@@ -1321,14 +1321,14 @@ fn nulls_along(
                 .into_iter()
                 .map(|(_, held_at, operand)| is_a_null(prediction, operand, &held_at))
                 .collect();
-        let meets = is_a_bitwise_call(method) && (is_null || operands.contains(&true));
+        let bitwise_on_a_null = is_a_bitwise_call(method) && (is_null || operands.contains(&true));
         is_null = match method.entry_id() {
-            "Expr.and_" => meets,
+            "Expr.and_" => bitwise_on_a_null,
             "Expr.or_" => is_null && operands.iter().all(|null| *null),
             "Expr.xor" => false,
             _ => class_after(prediction, location, at + 1) == null,
         };
-        along.meets.push(meets);
+        along.bitwise_on_a_null.push(bitwise_on_a_null);
         along.is_null_after.push(is_null);
     }
     along
@@ -1376,7 +1376,7 @@ fn negates_a_bitwise_call_on_a_null(
                 && (0..negation)
                     .rev()
                     .take_while(|method| combines(&methods[*method]))
-                    .any(|method| along.meets[method])
+                    .any(|method| along.bitwise_on_a_null[method])
         })
     })
 }
@@ -1612,17 +1612,22 @@ fn reached_by_an_explode(holder: &Expression, reach: Reach) -> bool {
 
 /// Whether the first `upto` methods of `expression` give a scalar, and every operand beside them is
 /// a scalar too. One case is an aggregate among them with only scalar operands after it. With
-/// `literals`, a first call made of literals is another case. A condition whose subexpressions are
+/// `literals`, a literal root is another case. A condition whose subexpressions are
 /// scalars is the last.
-fn wholly_single(expression: &Expression, upto: usize, literals: bool) -> bool {
+fn is_wholly_scalar(expression: &Expression, upto: usize, literals: bool) -> bool {
     let methods = &expression.methods()[..upto.min(expression.methods().len())];
-    if let Some(last) = methods.iter().rposition(is_one_value) {
-        return methods[last + 1..].iter().all(is_single);
+    if let Some(last) = methods.iter().rposition(is_a_scalar_method) {
+        return methods[last + 1..]
+            .iter()
+            .all(has_scalar_operands_or_replaces);
     }
     match expression.root() {
-        Root::Call(root) if is(root, "polars.lit") => literals && methods.iter().all(is_single),
+        Root::Call(root) if is(root, "polars.lit") => {
+            literals && methods.iter().all(has_scalar_operands_or_replaces)
+        }
         Root::Call(root) if is(root, "polars.when") => {
-            is_single(root) && methods.iter().all(is_single)
+            has_scalar_operands_or_replaces(root)
+                && methods.iter().all(has_scalar_operands_or_replaces)
         }
         _ => false,
     }
@@ -1630,23 +1635,23 @@ fn wholly_single(expression: &Expression, upto: usize, literals: bool) -> bool {
 
 /// Whether `call` gives no more values than what it follows. What a replacement lists is a table of
 /// values. Any other call is given scalars only.
-fn is_single(call: &Call) -> bool {
+fn has_scalar_operands_or_replaces(call: &Call) -> bool {
     is(call, "Expr.replace")
         || is(call, "Expr.replace_strict")
         || operands(call)
             .into_iter()
-            .all(|(_, inside)| wholly_single(inside, inside.methods().len(), true))
+            .all(|(_, inside)| is_wholly_scalar(inside, inside.methods().len(), true))
 }
 
 /// Whether the first `upto` methods of `expression` give a scalar of one of these origins. The
 /// origins are a literal, an aggregate and a function that makes a temporal value of literals
 /// alone. That value is a `Date`, a `Time`, a `Datetime` or a `Duration`. The expression is
-/// [`wholly_single`], or its root is such a function and no later call gives more values.
+/// [`is_wholly_scalar`], or its root is such a function and no later call gives more values.
 fn gives_a_scalar_of_literals(expression: &Expression, upto: usize) -> bool {
     let methods = &expression.methods()[..upto.min(expression.methods().len())];
-    wholly_single(expression, upto, true)
+    is_wholly_scalar(expression, upto, true)
         || (matches!(expression.root(), Root::Call(root) if is_a_value_of_literals_alone(root))
-            && methods.iter().all(is_single))
+            && methods.iter().all(has_scalar_operands_or_replaces))
 }
 
 /// The root functions that give a scalar of what they are given, which a column does not stand in
@@ -1691,7 +1696,7 @@ const FUNCTIONS_OF_LITERALS: [&str; 27] = [
     "polars.time",
 ];
 
-/// Whether the first call `start` makes a scalar of literals alone: one of the
+/// Whether `root` makes a scalar of literals alone: one of the
 /// [`FUNCTIONS_OF_LITERALS`] that is given no column and no group's values.
 fn is_a_value_of_literals_alone(root: &Call) -> bool {
     FUNCTIONS_OF_LITERALS.contains(&root.entry_id())
@@ -1721,7 +1726,7 @@ struct Locus<'a> {
     top: Option<&'a Expression>,
     /// The expression that holds the call, innermost.
     expression: Option<&'a Expression>,
-    /// The method the location is at, `None` for the first call.
+    /// The method the location is at, `None` for the root.
     index: Option<usize>,
     call: Option<&'a Call>,
     /// Every expression the location is inside, outermost first.
@@ -1934,7 +1939,7 @@ fn integer_columns() -> [(polars::prelude::DataType, i128, i128, bool); 10] {
     ]
 }
 
-/// Whether Polars decides a comparison of missing values with the literal `start` for a column of
+/// Whether Polars decides a comparison of missing values with the literal `root` for a column of
 /// some integer dtype, while it coerces the types, for no value of the column is the literal: the
 /// set that the walk leaves undecided where what is compared is a scalar, written again from the
 /// coercion in Polars 2.2.0 and not from the walk.
@@ -1955,8 +1960,8 @@ fn is_decided_for_a_column(frames: &Frames, root: &Call) -> bool {
     let float_is_decided = |value: f64, narrow: bool| {
         integer_columns()
             .iter()
-            .any(|(_, lowest, highest, meets_as_f32)| {
-                let exact_below = if narrow && *meets_as_f32 {
+            .any(|(_, lowest, highest, supertype_is_f32)| {
+                let exact_below = if narrow && *supertype_is_f32 {
                     2f64.powi(24)
                 } else {
                     2f64.powi(53)
@@ -2079,7 +2084,7 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
     let compares = |expression: &Expression| {
         let null_root = matches!(expression.root(), Root::Call(root)
             if is(root, "polars.lit") && matches!(root.argument("value"), Some(Value::Boolean(None))));
-        let number_root =
+        let decided_literal_root =
             matches!(expression.root(), Root::Call(root) if is_decided_for_some_column(root));
         expression.methods().iter().enumerate().any(|(at, method)| {
             let id = method.entry_id();
@@ -2105,15 +2110,15 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
                 // of the column, so only what is a scalar is left here: the dtype of an aggregate
                 // decides whether Polars keeps the comparison, and the rule does not follow it.
                 || (matches!(id, "Expr.eq_missing" | "Expr.ne_missing")
-                    && ((wholly_single(expression, at, true)
+                    && ((is_wholly_scalar(expression, at, true)
                         && operands(method)
                             .into_iter()
                             .any(|(_, operand)| is_such_a_literal_alone(operand)))
-                        || (number_root
+                        || (decided_literal_root
                             && at == 0
                             && operands(method).into_iter().any(|(name, operand)| {
                                 name == "other"
-                                    && wholly_single(operand, operand.methods().len(), true)
+                                    && is_wholly_scalar(operand, operand.methods().len(), true)
                             }))))
         })
     };
@@ -2326,7 +2331,7 @@ fn rows_after(
     } else {
         (0..SAMPLE_ROWS)
             .map(|row| {
-                starting_column(expression)
+                root_column(expression)
                     .and_then(|name| frames.holds_a_null_at(name, row))
                     .map_or(
                         Cell::Unknown,
@@ -2502,7 +2507,7 @@ fn receiver_nulls_stay(frames: &Frames, rows: &[Cell], method: &Call) -> Vec<Cel
 /// value. Such a function makes a `Date`, a `Time` or a `Datetime` of subexpressions, or a
 /// `Datetime` of a count. A row is null where a subexpression is null. The string of a column is
 /// not numeric, so a subexpression that is a string column is null in each row. A count since the
-/// Unix epoch keeps the nulls of the rows it counts. `None` for any other first call, or where a
+/// Unix epoch keeps the nulls of the rows it counts. `None` for any other root, or where a
 /// subexpression is not a column or a numeric literal.
 fn rows_made(frames: &Frames, expression: &Expression) -> Option<Vec<Cell>> {
     let Root::Call(root) = expression.root() else {
@@ -2534,7 +2539,7 @@ fn rows_made(frames: &Frames, expression: &Expression) -> Option<Vec<Cell>> {
         {
             vec![Cell::Value; SAMPLE_ROWS]
         } else if let Some(name) =
-            starting_column(subexpression).filter(|_| subexpression.methods().is_empty())
+            root_column(subexpression).filter(|_| subexpression.methods().is_empty())
         {
             if matches!(
                 frames.dtype_of(name),
@@ -2565,7 +2570,7 @@ fn rows_made(frames: &Frames, expression: &Expression) -> Option<Vec<Cell>> {
 }
 
 /// The name of the column that is the root of `expression`, when its root is one column.
-fn starting_column(expression: &Expression) -> Option<&str> {
+fn root_column(expression: &Expression) -> Option<&str> {
     match expression.root() {
         Root::Call(root) if is(root, "polars.col") => match root.argument("name") {
             Some(Value::Columns(names)) => match names.as_slice() {
@@ -3444,7 +3449,7 @@ fn is_a_key_that_is_not_elementwise(reason: &str) -> bool {
 }
 
 /// Whether the call parses a string as a `Date`, a `Datetime` or a `Time` and is given no format.
-fn is_a_conversion_given_no_format(call: &Call) -> bool {
+fn is_a_parse_given_no_format(call: &Call) -> bool {
     matches!(
         call.entry_id(),
         "Expr.str.to_date" | "Expr.str.to_datetime" | "Expr.str.to_time" | "Expr.str.strptime"
@@ -3454,7 +3459,7 @@ fn is_a_conversion_given_no_format(call: &Call) -> bool {
 /// The case with each string parse that is given no format given one.
 fn case_with_formats_given(case: &Case) -> Option<Case> {
     case_changed(case, &|call| {
-        if !is_a_conversion_given_no_format(call) {
+        if !is_a_parse_given_no_format(call) {
             return None;
         }
         let mut given: Vec<(&str, Value)> = call
@@ -3503,13 +3508,13 @@ fn holds_a_replacement_of_a_literal(expression: &Expression) -> bool {
             })
 }
 
-/// `call` with the first call of each expression that is a literal and holds a replacement made the
+/// `call` with the root of each expression that is a literal and holds a replacement made the
 /// column `g`, which holds a string in every row.
 fn call_with_string_columns(call: &Call) -> Option<Call> {
     call_with_columns_for(call, &holds_a_replacement_of_a_literal_alone, "g")
 }
 
-/// `call` with the first call of each expression that `is_it` accepts made the column `column`.
+/// `call` with the root of each expression that `is_it` accepts made the column `column`.
 fn call_with_columns_for(
     call: &Call,
     is_it: &dyn Fn(&Expression) -> bool,
@@ -3528,7 +3533,7 @@ fn call_with_columns_for(
 
 /// As [`call_with_columns_for`], with the column each expression is made `column_of` says of it,
 /// cast to the dtype `cast_to` says of it, if it does, and each expression made so is truncated
-/// after its first call that `cut_after` accepts: what follows is no subexpression of what the
+/// after its first method that `cut_after` accepts: what follows is no subexpression of what the
 /// column stands in for. The first methods of each expression made so, as many as `skipped` says of
 /// it, are left out, for the column stands in for what they made.
 fn call_with_columns_cut_for(
@@ -3601,7 +3606,7 @@ fn call_with_columns_cut_for(
                 checked_call(dageist_catalog::entry("Expr.cast")?, vec![("dtype", dtype)]).ok()?,
             );
         }
-        // What the column stands in for is what the first methods made of the first call, which are
+        // What the column stands in for is what the first methods made of the root, which are
         // left out.
         let left_out = if replaced {
             (replacing.skipped)(expression)
@@ -3925,7 +3930,7 @@ fn is_a_clip_bounded_by_an_aggregate(call: &Call) -> bool {
     is(call, "Expr.clip")
         && operands(call)
             .into_iter()
-            .any(|(_, bound)| any_call(bound, &is_one_value))
+            .any(|(_, bound)| any_call(bound, &is_a_scalar_method))
 }
 
 /// Whether the expression is a column and nothing else, which holds the sample's rows.
@@ -4756,7 +4761,7 @@ fn applies(
                 && is_a_key_that_is_not_elementwise(&refusal.reason)
                 && keys(case, true)
                     .iter()
-                    .any(|(_, key)| any_call(key, &is_a_conversion_given_no_format))
+                    .any(|(_, key)| any_call(key, &is_a_parse_given_no_format))
                 && refused_for_an_inferred_format(case) == Some(false)
         }
         (Limit::AFormatTheDtypeCannotWrite, Disagreement::PolarsRefuses(refusal)) => {
@@ -5010,7 +5015,7 @@ fn applies(
                                         || (is_a_failed_cast_of_a_string(&refused.reason)
                                             && (makes_a_string_of_a_count(&expression.methods()[..at])
                                                 || is_a_date_written_as_digits(expression, at)
-                                                || is_a_string_of_the_numbers_of_a_group(
+                                                || is_a_string_of_the_numeric_values_of_a_group(
                                                     &frames, step, expression, at,
                                                 )))
                                         // The values of a column of nulls, which stay null.
@@ -5032,9 +5037,9 @@ fn applies(
                     // elementwise.
                     let keys = keys(case, true);
                     let other_cause = |key: &Expression| {
-                        !wholly_single(key, key.methods().len(), true)
+                        !is_wholly_scalar(key, key.methods().len(), true)
                             && any_call(key, &|call| {
-                                is_one_value(call)
+                                is_a_scalar_method(call)
                                     || matches!(
                                         call.entry_id(),
                                         "Expr.over"
@@ -5087,8 +5092,8 @@ fn applies(
                     keys(case, true)
                         .iter()
                         .any(|(_, key)| std::ptr::eq(*key, top))
-                        && any_call(top, &is_a_single_value)
-                        && wholly_single(top, top.methods().len(), true)
+                        && any_call(top, &is_a_scalar_method_or_a_null_literal)
+                        && is_wholly_scalar(top, top.methods().len(), true)
                 })
         }
         (Limit::AnOverflow, Disagreement::PolarsRefuses(refusal)) => {
@@ -5302,9 +5307,8 @@ fn applies(
                     .expression
                     .zip(locus.index)
                     .is_some_and(|(expression, at)| {
-                        // A drop of nulls or of NaNs before the call in its expression, or in what
-                        // the first call of the expression is given, which
-                        // the first call is made of.
+                        // A drop of nulls or of NaNs before the call in its expression, or in an
+                        // argument of the root of the expression.
                         expression.methods()[..at].iter().any(is_a_drop)
                             || matches!(expression.root(), Root::Call(root)
                             if operands(root)
@@ -6718,7 +6722,7 @@ mod tests {
 
     #[test]
     fn a_literal_is_no_cause_where_polars_allows_the_column_of_its_dtype_too() {
-        // Each holds a literal at the location the tables refused, as a first call or an argument.
+        // Each holds a literal at the location the tables refused, as a root or an argument.
         // Polars allows the subexpression for another cause. The causes are a branch no row takes,
         // a sort key that is a scalar, a key that is wholly a scalar and a panic. The literal
         // replaced by a column of its dtype is allowed all the same, so it is not why, and a case
@@ -6746,7 +6750,7 @@ mod tests {
         // `a <= b / lit(null, Int64)`, `h > a * lit(null, Duration)` and
         // `g == null - lit(null, List(Int64))`. Polars thus never gets a value of the dtype that
         // the tables refuse the comparison for. Every literal the operand holds is a column
-        // in the case run again, and the first call of the operand is not the only one. A
+        // in the case run again, and the root of the operand is not the only one. A
         // condition of three branches stands for a column as one of one does.
         for name in [
             "uncovered-a-literal--given-to-a-call-of-an-operand.case",
@@ -7778,7 +7782,7 @@ mod tests {
             ),
             vec![]
         );
-        // The cast is the first call: there is no comparison that leaves the nulls null.
+        // The cast is the first method: there is no comparison that leaves the nulls null.
         let bare = pivot_of(
             Representative::Null,
             expression_of(
@@ -7823,7 +7827,7 @@ mod tests {
                 "polars.zeros",
             ]
         );
-        // The first calls that read the table, its columns by name or by index and the index of its
+        // The roots that read the table, its columns by name or by index and the index of its
         // rows, are none of the functions of literals either: they give the table's own values.
         let mut functions: Vec<&str> = dageist_catalog::entries()
             .iter()
@@ -8215,7 +8219,7 @@ mod tests {
     #[test]
     fn a_rule_refusing_an_integer_key_is_excused_by_no_limit_that_does_not_name_it() {
         // `true.first() <= (null != true) > b` and the same from a column: the rule that a join's
-        // key is elementwise is refused for what the key holds, which no literal first call, null
+        // key is elementwise is refused for what the key holds, which no literal root, null
         // comparison or aggregate in it explains.
         let key = |root: Call| {
             expression_of(
@@ -9126,7 +9130,7 @@ mod tests {
 
     #[test]
     fn a_failed_cast_is_excused_where_a_bound_of_a_clip_is_why() {
-        // A bound given to a clip, whatever it holds, a first call or a method, is the cause where
+        // A bound given to a clip, whatever it holds, a root or a method, is the cause where
         // Polars stops refusing for a failed cast once the clip has none.
         for clip in [
             clip_with(Some(expression_from(column("b"), &["Expr.sqrt"])), None),
@@ -9596,9 +9600,9 @@ mod tests {
 
     #[test]
     fn a_not_after_a_run_of_and_and_or_is_excused_where_any_call_of_the_run_has_a_null_operand() {
-        // In `f & a & true` then `not`, with `a` a null, the null is an operand of the first call.
-        // It stays in what the run combines. The negation reaches that combination through the
-        // calls after the first.
+        // In `f & a & true` then `not`, with `a` a null, the null is an operand of the first
+        // method. It stays in what the run combines. The negation reaches that combination
+        // through the calls after the first.
         let and_then_and = |first: Call, second: Call| {
             expression_of(
                 column("f"),
@@ -9719,7 +9723,7 @@ mod tests {
     fn a_filter_predicate_that_ends_in_a_bitwise_call_with_a_null_operand_of_any_origin_is_excused()
     {
         for predicate in [
-            // A null given the dtype Null, as the first call, and as the operand.
+            // A null given the dtype Null, as the root, and as the operand.
             expression_of(
                 null_literal_with_dtype(),
                 vec![and_of(expression_from(truth(), &[]))],
@@ -11225,7 +11229,7 @@ mod tests {
         assert_eq!(excused(vec![first(), skipping()]), vec![]);
     }
 
-    /// The tables refuse `lt` against the string column `g` after `methods` on the column `start`,
+    /// The tables refuse `lt` against the string column `g` after `methods` on the column `root`,
     /// and Polars allows the step: which limits excuse it.
     fn excused_after(root: &str, methods: Vec<Call>) -> Vec<Limit> {
         let at = methods.len();
@@ -11704,7 +11708,7 @@ mod tests {
     }
 
     #[test]
-    fn a_key_that_holds_a_single_value_beside_a_column_is_not_excused() {
+    fn a_key_that_holds_a_scalar_beside_a_column_is_not_excused() {
         // That key is refused by a rule, and Polars refuses it too.
         let reason = "all join key expressions must be elementwise.";
         let mixed = expression_of(
@@ -13254,7 +13258,7 @@ mod tests {
 
     /// `sort(by=[when(a.is_null()).then(a.dt.replace(day = lit(false))), len()])` over dates: a
     /// sort key of a scalar, whose subexpression Polars never evaluates.
-    fn a_component_that_a_sort_key_of_one_value_skips() -> Case {
+    fn a_component_that_a_scalar_sort_key_skips() -> Case {
         let replace = call(
             "Expr.dt.replace",
             vec![(
@@ -13297,7 +13301,7 @@ mod tests {
         // is a scalar that it never evaluates the subexpression of: the limit must not excuse it,
         // for the case run with the day `false` where Polars does evaluate it is allowed
         // too.
-        let case = a_component_that_a_sort_key_of_one_value_skips();
+        let case = a_component_that_a_scalar_sort_key_skips();
         let prediction = predict(&case);
         assert!(
             matches!(&prediction.verdict, Verdict::Refuses(refused)
@@ -13322,7 +13326,7 @@ mod tests {
 
     /// `sort(by=[when(a.is_null()).then(a.dt.replace(day = b)), len()])` over dates and strings: a
     /// sort key of a scalar, whose string subexpression, a column, Polars never evaluates.
-    fn a_string_component_that_a_sort_key_of_one_value_skips() -> Case {
+    fn a_string_component_that_a_scalar_sort_key_skips() -> Case {
         let replace = call(
             "Expr.dt.replace",
             vec![("day", Value::Expression(expression_from(column("b"), &[])))],
@@ -13372,7 +13376,7 @@ mod tests {
         // is no literal that writes a numeric value, which is what the limit blames. So the limit
         // does not excuse the case. The case executed with the subexpression a non-numeric string
         // is refused, as a literal is cast at schema resolution.
-        let case = a_string_component_that_a_sort_key_of_one_value_skips();
+        let case = a_string_component_that_a_scalar_sort_key_skips();
         let prediction = predict(&case);
         assert!(
             matches!(&prediction.verdict, Verdict::Refuses(refused)

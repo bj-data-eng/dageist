@@ -1364,7 +1364,10 @@ fn counted_conditions(name: &'static str) -> Choices<Argument> {
             held(Form::Column, vec![call("Expr.any", json!({}))]),
         )
         .with("a literal", held(Form::Literal, Vec::new()))
-        .with("a typed null", held(Form::NullWithDtype, Vec::new()))
+        .with(
+            "a null with an explicit dtype",
+            held(Form::NullWithDtype, Vec::new()),
+        )
         .leave_out(
             "eager",
             "`eager` of `arg_where` is in Python's signature and is not offered: it takes a \
@@ -1738,7 +1741,7 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .is("function", "polars.arg_where")
-                .one_of("form", ["a literal", "one value"]),
+                .one_of("form", ["a literal", "a scalar"]),
             positions,
         )
         .saying_one_of(&["rule values-meet-in-count", "cannot end in"]),
@@ -1747,7 +1750,7 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("function", "polars.arg_where")
                 .is("context", "group_key")
-                .one_of("form", ["a literal", "a typed null"]),
+                .one_of("form", ["a literal", "a null with an explicit dtype"]),
             "Polars' streaming engine panics when it builds the query plan of a grouping by the \
              indices of the true values of a scalar, where its in-memory engine answers (#292)",
         )
@@ -1793,7 +1796,7 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .one_of("function", ["polars.concat_arr", "polars.concat_list"])
-                .is("first", "an open number"),
+                .is("first", "a dynamic literal"),
             without_dtype,
         )
         .saying("is not known"),
@@ -1801,7 +1804,7 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .one_of("function", ["polars.concat_arr", "polars.concat_list"])
-                .is("second", "an open number"),
+                .is("second", "a dynamic literal"),
             without_dtype,
         )
         .saying("is not known"),
@@ -1824,9 +1827,10 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
 /// The lines of the dtypes Polars gives without casting a value, and of the panics it has on a
 /// literal.
 fn casts_and_panics() -> Vec<Known<Kind>> {
-    let null_with_dtype = "Polars gives a typed null a Boolean, a string or the dtype of the expression \
-                      beside it without casting any value, where the tables measure the \
-                      unsupported cast of the non-null values of the dtype (#228)";
+    let null_with_dtype = "Polars gives a null with an explicit dtype a Boolean, a string or the \
+                      dtype of the expression beside it without casting any value, where the \
+                      tables measure the unsupported cast of the non-null values of the dtype \
+                      (#228)";
     let said = [
         "casting from ",
         "conversion from ",
@@ -1842,7 +1846,7 @@ fn casts_and_panics() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("function", ["polars.concat_list", "polars.format"])
-                .is("form", "a typed null"),
+                .is("form", "a null with an explicit dtype"),
             null_with_dtype,
         )
         .saying_one_of(&said),
@@ -1850,7 +1854,7 @@ fn casts_and_panics() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("function", ["polars.concat_list", "polars.format"])
-                .contains_one_of("operand", ["a typed null", "null as "]),
+                .contains_one_of("operand", ["a null with an explicit dtype", "null as "]),
             null_with_dtype,
         )
         .saying_one_of(&said),

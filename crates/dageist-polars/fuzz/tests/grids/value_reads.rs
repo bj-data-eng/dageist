@@ -1140,7 +1140,7 @@ fn get_null_on_oob_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "form",
-                [("a column", Form::Column), ("one value", Form::Scalar)],
+                [("a column", Form::Column), ("a scalar", Form::Scalar)],
             )
             .leave_out(
                 "every other form",
@@ -1183,7 +1183,7 @@ fn indexes_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "form",
-                [("a column", Form::Column), ("one value", Form::Scalar)],
+                [("a column", Form::Column), ("a scalar", Form::Scalar)],
             )
             .leave_out(
                 "every other form",
@@ -1333,7 +1333,7 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
         .saying("the table with no rows give Struct(value:"),
         Known::new(
             Kind::WalkRefusesOnly,
-            rle().one_of("form", ["a literal", "one value"]),
+            rle().one_of("form", ["a literal", "a scalar"]),
             "the runs of a scalar are one run, a column of one row, which the walk counts as \
              exactly one and not as a scalar. It refuses the run where it requires a scalar or \
              the table's rows. Polars accepts that run as the value of a condition and as the \

@@ -230,7 +230,7 @@ fn a_step_after_a_refused_step_is_not_run() {
 }
 
 #[test]
-fn a_missing_column_is_refused_at_its_first_call_with_polars_reason() {
+fn a_missing_column_is_refused_at_its_root_with_polars_reason() {
     let report = run(vec![step(
         "bad",
         "LazyFrame.sort",
@@ -338,7 +338,7 @@ fn a_table_that_is_not_connected_is_refused_at_its_argument() {
 }
 
 #[test]
-fn an_input_that_is_not_connected_is_refused_at_the_first_call_of_its_expression() {
+fn an_input_that_is_not_connected_is_refused_at_the_root_of_its_expression() {
     // `sla_cutoff` is a value, not a table, and `step_sla` a table, not a value.
     for (name, how) in [("missing", "no input"), ("step_sla", "a table")] {
         let report = run(vec![step(
@@ -566,7 +566,7 @@ fn a_date_part_of_a_string_passes_schema_resolution_and_fails_when_rows_are_coll
 }
 
 #[test]
-fn element_outside_a_pivots_aggregate_is_refused_at_its_first_call_by_the_rule() {
+fn element_outside_a_pivots_aggregate_is_refused_at_its_root_by_the_rule() {
     let report = run(vec![
         step(
             "bad",

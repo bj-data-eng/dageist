@@ -27,7 +27,7 @@
 //!   literal at the edges given each dtype or none, and a null given each dtype or none, beside a
 //!   string receiver;
 //! - the list literals: every sequence of the classes of their elements to three, the list of one
-//!   element of each class with the dtype of a list of it, the list of a scalar at each edge of
+//!   element of each class with the dtype of a list of it, the list of one value at each edge of
 //!   every class and one string at each edge of the strings, and every sequence of the classes of
 //!   their elements to three given every dtype word;
 //! - the patterns made of expressions: a column of every class imploded once and twice, its first
@@ -701,33 +701,33 @@ fn patterns_grid() -> Verdicts<Outcome> {
 }
 
 /// The list literals: every sequence of the classes of their elements, the list of one element of
-/// each class with the dtype of a list of it, the list of a scalar at each edge of every class and
+/// each class with the dtype of a list of it, the list of one value at each edge of every class and
 /// the strings at the edges, each as a list of one.
 fn list_literals() -> Choices<Held> {
     let mut axis = Choices::new("patterns");
     for (label, list) in lists::sequences_of_run(3).iter() {
         axis = axis.with(
-            format!("typed {label}"),
+            format!("list literal {label}"),
             Held::ListLiteral(list.clone(), None),
         );
     }
     for class in Representative::ALL {
         if let Some((list, word)) = lists::one_of_class(class) {
             axis = axis.with(
-                format!("typed {}", list.label_as(Some(&word))),
+                format!("list literal {}", list.label_as(Some(&word))),
                 Held::ListLiteral(list, Some(word)),
             );
         }
     }
     for (label, list) in lists::of_each_value().iter() {
         axis = axis.with(
-            format!("typed {label} at an edge"),
+            format!("list literal {label} at an edge"),
             Held::ListLiteral(list.clone(), None),
         );
     }
     for (label, written) in literals::of_run(literals::edge_strings(), 4).iter() {
         axis = axis.with(
-            format!("typed string [{label}]"),
+            format!("list literal of a string [{label}]"),
             Held::ListLiteral(Listed::of(vec![written.clone()]), None),
         );
     }
@@ -778,7 +778,7 @@ fn list_literal_dtypes() -> Choices<Held> {
     for (_, list) in lists::sequences_of_run(3).iter() {
         for (_, word) in lists::dtype_words_of_run().iter() {
             axis = axis.with(
-                format!("typed {}", list.label_as(word.as_deref())),
+                format!("list literal {}", list.label_as(word.as_deref())),
                 Held::ListLiteral(list.clone(), word.clone()),
             );
         }
@@ -802,10 +802,10 @@ fn list_literal_dtypes() -> Choices<Held> {
          three are crossed and a longer one was not asked",
     )
     .leave_out(
-        "the scalar at each edge of a class beside a dtype word that is not its own",
+        "the one value at each edge of a class beside a dtype word that is not its own",
         "a value that a dtype cannot hold is refused at execution, whatever reads the list: the \
-         grid of the typed lists holds it in a select (`typed-list-values`), and the grid of the \
-         list literals crosses a list of one element of each class beside its own word",
+         grid `list-literal-values` holds it in a select, and the grid of the list literals \
+         crosses a list of one element of each class beside its own word",
     )
 }
 
@@ -937,12 +937,12 @@ fn lengths(name: &'static str) -> Choices<Held> {
                 .collect(),
         );
         axis = axis.with(
-            format!("typed {}", list.label()),
+            format!("list literal {}", list.label()),
             Held::ListLiteral(list.clone(), None),
         );
         if !inner_dtypes.contains(&InnerDtype::String) {
             axis = axis.with(
-                format!("typed {}", list.label_as(Some(LIST_OF_STRINGS))),
+                format!("list literal {}", list.label_as(Some(LIST_OF_STRINGS))),
                 Held::ListLiteral(list, Some(LIST_OF_STRINGS.to_owned())),
             );
         }
@@ -1103,15 +1103,15 @@ fn replacement_forms_grid() -> Verdicts<Outcome> {
                 "patterns",
                 [
                     (
-                        "typed [a]",
+                        "list literal [a]",
                         Held::ListLiteral(Listed::of(vec![a_string()]), None),
                     ),
                     (
-                        "typed [a, a]",
+                        "list literal [a, a]",
                         Held::ListLiteral(Listed::of(vec![a_string(), a_string()]), None),
                     ),
                     (
-                        "typed [a, null]",
+                        "list literal [a, null]",
                         Held::ListLiteral(
                             Listed::of(vec![a_string(), InnerDtype::Null.written()]),
                             None,
@@ -1162,7 +1162,7 @@ fn replacement_lists_grid() -> Verdicts<Outcome> {
                 "patterns",
                 [
                     (
-                        "typed [a]",
+                        "list literal [a]",
                         Held::ListLiteral(Listed::of(vec![a_string()]), None),
                     ),
                     (
@@ -1292,7 +1292,7 @@ fn samples_grid() -> Verdicts<Outcome> {
                     .iter()
                     .map(|(label, written)| {
                         (
-                            format!("typed string [{label}]"),
+                            format!("list literal of a string [{label}]"),
                             Held::ListLiteral(Listed::of(vec![written.clone()]), None),
                         )
                     }),
@@ -1314,7 +1314,7 @@ fn context_patterns() -> Choices<Held> {
         "patterns",
         [
             (
-                "typed [a, a]".to_owned(),
+                "list literal [a, a]".to_owned(),
                 Held::ListLiteral(Listed::of(vec![a_string(), a_string()]), None),
             ),
             (
@@ -1413,7 +1413,7 @@ fn known_strings() -> Vec<Known<Kind>> {
             Kind::Unbuildable,
             Pattern::new()
                 .is("table", "strings that are all null as the patterns")
-                .is("patterns", "typed [a, a]"),
+                .is("patterns", "list literal [a, a]"),
             "a list literal reads no column, so there is no string column to make null as the \
              patterns",
         )
@@ -1472,7 +1472,7 @@ fn known_strings() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .is("method", "Expr.str.replace_many")
-                .contains_one_of("replace_with", ["List(String) one value", "imploded"]),
+                .contains_one_of("replace_with", ["List(String) a scalar", "imploded"]),
             "the number of the strings a column of lists or an implode of a column gives is what \
              the rows hold, and Polars refuses a list of replacements that is neither one string \
              nor as long as the patterns at execution: the rows decide, which the walk does not \
@@ -1487,7 +1487,7 @@ fn known_strings() -> Vec<Known<Kind>> {
                     "patterns",
                     [" taken as an expression", "filtered to no rows"],
                 )
-                .contains_one_of("replace_with", ["typed "]),
+                .contains_one_of("replace_with", ["list literal "]),
             "the patterns are a list that an expression gives the same on every table, a column \
              filtered to zero rows and imploded or a list literal taken as its first value, which \
              Polars refuses on every table that has rows, for a list of replacements that is \
@@ -1500,7 +1500,7 @@ fn known_strings() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .is("method", "Expr.str.replace_many")
-                .contains_one_of("patterns", ["typed "])
+                .contains_one_of("patterns", ["list literal "])
                 .contains_one_of(
                     "replace_with",
                     [" taken as an expression", "filtered to no rows"],
@@ -1528,7 +1528,7 @@ fn known_strings() -> Vec<Known<Kind>> {
             Kind::PolarsPanicked,
             Pattern::new()
                 .is("method", "Expr.str.extract_many")
-                .is("patterns", "typed string [\"\"]"),
+                .is("patterns", "list literal of a string [\"\"]"),
             "Polars panics in `extract_many` with an empty string among the patterns over a string \
              of characters of more than one byte, which it slices inside a character; the call is \
              meant to be accepted, and it gives an empty string for each match over a string of \

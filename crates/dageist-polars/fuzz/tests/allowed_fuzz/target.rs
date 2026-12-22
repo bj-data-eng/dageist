@@ -384,7 +384,7 @@ fn by_in_memory_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Res
 ///
 /// The refusal is the refused subexpression's only where the subexpression is a replacement, the
 /// item holds no other replacement than those of the subexpression, and the refusal names the call
-/// the subexpression ends in: another replacement of the item, in its first call, its arguments or
+/// the subexpression ends in: another replacement of the item, in its root, its arguments or
 /// what follows the subexpression, may be what the in-memory engine refuses, which says nothing of
 /// the subexpression.
 fn refused_in_memory_where_the_data_leave_fewer(case: &Case, refused: &Refused) -> Option<String> {
@@ -508,7 +508,7 @@ fn is_a_later_method_of_the_expression(why: &str, refused: &str) -> bool {
 
 /// Whether Polars refused at a call inside an expression of which the tables said they could not
 /// tell whether it may end: `why` names the location of the expression before its colon, and
-/// `refused` is the location of Polars' refusal, which is a call of it, its first call or a method.
+/// `refused` is the location of Polars' refusal, which is a call of it, its root or a method.
 /// What the expression's calls give is not known, so what Polars refuses of one of them contradicts
 /// nothing the tables say.
 fn is_inside_an_expression_that_may_not_end_for_all_the_tables_know(
@@ -1498,7 +1498,7 @@ mod tests {
                 "{refused}"
             );
         }
-        // One before it, one of another expression, and a first call have none to be taken for.
+        // One before it, one of another expression, and a root have none to be taken for.
         for refused in [
             "step \"s\", exprs item 1, the root, predicates item 1, method 0",
             "step \"s\", exprs item 2, the root, predicates item 1, method 2",

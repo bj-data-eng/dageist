@@ -173,7 +173,7 @@ fn dtype(resolution: &Resolution) -> DataType {
     }
 }
 
-/// The dtype after the first call of `expression`, then after each of its methods.
+/// The dtype after the root of `expression`, then after each of its methods.
 fn dtypes(expression: &ExpressionDtypes) -> Vec<DataType> {
     std::iter::once(expression.root())
         .chain(expression.methods())
@@ -509,7 +509,7 @@ fn the_expressions_inside_a_condition_are_resolved_in_their_context() {
 }
 
 #[test]
-fn a_connected_list_begins_an_expression_as_a_literal_of_its_dtype() {
+fn a_connected_list_at_the_root_is_a_literal_of_its_dtype() {
     let report = run();
     let holidays = expression_at(
         &report,

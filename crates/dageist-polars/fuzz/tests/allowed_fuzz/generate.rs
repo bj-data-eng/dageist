@@ -1,4 +1,4 @@
-//! Making a case from entropy: a step document that holds one expression, a first call and its
+//! Making a case from entropy: a step document that holds one expression, a root and its
 //! methods, in a position of a step, with the nestings the tables cover, and the options its calls
 //! are given.
 //!
@@ -700,7 +700,7 @@ fn focus_steps() -> Vec<&'static Entry> {
 
 /// The methods of an expression and the root functions that a campaign focuses on. Where an
 /// expression draws a method that is not one of them, it draws one that is, one time in four, as it
-/// does where it draws a first call, and the rest of the case is drawn as without a focus. A focus
+/// does where it draws a root, and the rest of the case is drawn as without a focus. A focus
 /// on every method changes nothing. The target draws again a case that holds none of them.
 #[derive(Debug, Clone)]
 pub struct Focus {
@@ -2025,7 +2025,7 @@ impl Gen<'_> {
             .focus
             .filter(|focus| !focus.roots.is_empty())
             .is_some_and(|_| self.draw.chance(FOCUS_PERCENT));
-        // The first call of a condition is the third element: whether it is one.
+        // The third element says whether the root is the `when` of a condition.
         let choice = if focused {
             5
         } else if host_is_group {
@@ -3430,8 +3430,8 @@ impl Gen<'_> {
         Some(drawn.clone().unwrap_or_else(measured_fields))
     }
 
-    /// The fields of the struct that an expression with the root `start` has, where the first call
-    /// is a column or the values of a group that are one.
+    /// The fields of the struct that an expression has, where its root `root` is a column or the
+    /// values of a group that are one.
     fn fields_of_root(&self, root: &Call) -> Option<Fields> {
         let set = match root.entry_id() {
             "polars.col" => match root.argument("name") {
@@ -3729,7 +3729,7 @@ fn is_named_by_struct_arguments(id: &str, name: &str) -> bool {
     )
 }
 
-/// The name the values of an expression with the root `start` are written under, as Polars names
+/// The name the values of an expression with the root `root` are written under, as Polars names
 /// the output: a column's, the literal's `literal`, and `None` for what an expression does not
 /// name.
 fn output_name_of_root(root: &Call) -> Option<String> {
@@ -3743,7 +3743,7 @@ fn output_name_of_root(root: &Call) -> Option<String> {
     }
 }
 
-/// The name an expression's values are written under: that of its first call, or of the last field
+/// The name an expression's values are written under: that of its root, or of the last field
 /// it reads, then what the calls of `alias` and of `name` do to it. What a pattern and the column
 /// `keep` finds decide is not told.
 fn output_name_of(expression: &Expression) -> Option<String> {
@@ -4235,7 +4235,7 @@ mod tests {
     }
 
     #[test]
-    fn a_focus_on_a_function_draws_it_as_the_first_call_of_an_expression_more_often() {
+    fn a_focus_on_a_function_draws_it_as_the_root_of_an_expression_more_often() {
         let focus = Focus::parse("duration").unwrap().unwrap();
         let holding = |focus: Option<&Focus>| {
             (0..2000_u64)
@@ -4581,7 +4581,7 @@ mod tests {
     }
 
     #[test]
-    fn a_focus_on_a_pivot_draws_a_pivot_for_most_cases_and_the_group_as_its_first_call() {
+    fn a_focus_on_a_pivot_draws_a_pivot_for_most_cases_and_the_group_as_its_root() {
         let focus = Focus::parse("LazyFrame.pivot").unwrap().unwrap();
         assert_eq!(focus.names(), "LazyFrame.pivot");
         // The owner and a dot name the steps that hold no expression, as they did.

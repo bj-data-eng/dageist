@@ -949,10 +949,10 @@ fn known() -> Vec<Known<Kind>> {
             .saying("the supertype of three or more expressions of different dtypes is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("form", "a typed null"),
-                "Polars gives a typed null a Boolean, a string or the dtype of the expression \
-                 beside it without casting any value, where the tables measure the unsupported \
-                 cast of the non-null values of the dtype (#228)",
+                Pattern::new().is("form", "a null with an explicit dtype"),
+                "Polars gives a null with an explicit dtype a Boolean, a string or the dtype of \
+                 the expression beside it without casting any value, where the tables measure the \
+                 unsupported cast of the non-null values of the dtype (#228)",
             )
             .saying_one_of(&[
                 "casting from ",
@@ -961,10 +961,11 @@ fn known() -> Vec<Known<Kind>> {
             ]),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().contains_one_of("operand", ["a typed null", "null as "]),
-                "Polars gives a typed null a Boolean, a string or the dtype of the expression \
-                 beside it without casting any value, where the tables measure the unsupported \
-                 cast of the non-null values of the dtype (#228)",
+                Pattern::new()
+                    .contains_one_of("operand", ["a null with an explicit dtype", "null as "]),
+                "Polars gives a null with an explicit dtype a Boolean, a string or the dtype of \
+                 the expression beside it without casting any value, where the tables measure the \
+                 unsupported cast of the non-null values of the dtype (#228)",
             )
             .saying_one_of(&[
                 "casting from ",
@@ -985,7 +986,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("context", "pivot aggregate"),
-                "Polars lets an aggregate that gives a value for each row of its group stand in a \
+                "Polars lets an aggregate that gives one value per row of its group stand in a \
                  pivot where the walk refuses it: stricter by design",
             )
             .saying("rule pivot-aggregate-gives-one-value"),

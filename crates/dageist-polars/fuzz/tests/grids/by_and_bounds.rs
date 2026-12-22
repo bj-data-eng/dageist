@@ -23,9 +23,10 @@
 //!   structs included, and how it is given: the column, its first value, its first row, which runs
 //!   on a table of no rows and has no null among its values, and a literal of the class;
 //! - the key `by` of the four methods that follow one, and the `other` of `dot`: a column of every
-//!   class and dtype of the world in each form, a typed null of the class, a numeric literal at the
-//!   edges of the integers and of the floats given each dtype or no explicit dtype, and a null
-//!   given each dtype or no explicit dtype, beside a receiver of each class in every form;
+//!   class and dtype of the world in each form, a null with the explicit dtype of the class, a
+//!   numeric literal at the edges of the integers and of the floats given each dtype or no explicit
+//!   dtype, and a null given each dtype or no explicit dtype, beside a receiver of each class in
+//!   every form;
 //! - the `element` of `index_of`: the same, beside a receiver of every class, with the value of the
 //!   class of the receiver as the one it is held to;
 //! - the count `k` of `top_k_by` and `bottom_k_by`: the same forms, at the edges of the integers
@@ -1021,7 +1022,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new()
                     .one_of("context", KEYS)
-                    .one_of("form", ["one value", "a literal"]),
+                    .one_of("form", ["a scalar", "a literal"]),
                 "a key that is wholly a scalar, a literal or the first value of a column, is taken \
                  whole by Polars whatever calls it holds, as a sort key or an order key of a \
                  window, and is not evaluated: the walk refuses a call of such a key by what it \
@@ -1053,7 +1054,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
                     .one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"])
-                    .contains_one_of("operand", [" one value"]),
+                    .contains_one_of("operand", [" a scalar"]),
                 "the first value of a column of a table with no rows is a null, which is no count \
                  Polars reads at execution: the rows decide, and the walk reads the first value of \
                  a column as the count it is on a table that has a row",
@@ -1085,7 +1086,7 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"])
                     .one_of("context", ["aggregate", "window that joins"])
-                    .one_of("form", ["a literal", "one value"]),
+                    .one_of("form", ["a literal", "a scalar"]),
                 "a literal or the first value of a column that a group's values rank is a scalar, \
                  which Polars refuses in a group as of another length than the values it ranks, \
                  and takes in a select. The walk does not follow the result length of a call of a \
@@ -1131,7 +1132,7 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .one_of("method", ["Expr.lower_bound", "Expr.upper_bound"])
                     .is("context", "aggregate > over.partition_by")
-                    .one_of("form", ["one value", "the first row"]),
+                    .one_of("form", ["a scalar", "the first row"]),
                 "in the query plan, Polars replaces the bound of a dtype with a literal of it and \
                  drops the one value it follows before it checks the partition of a window in a \
                  group, and the walk refuses the key by what the tables say of the call before the \

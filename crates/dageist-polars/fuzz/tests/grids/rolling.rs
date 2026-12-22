@@ -323,7 +323,7 @@ impl Form {
             name,
             [
                 ("a column", Self::Column),
-                ("one value", Self::Scalar),
+                ("a scalar", Self::Scalar),
                 ("the first row", Self::FirstRow),
                 ("a literal", Self::Literal),
             ],
@@ -349,7 +349,7 @@ impl Form {
 pub(super) enum ExpressionContext {
     /// A context of the tables.
     Context(Context),
-    /// A window over the groups of a column, which gives a value for each row.
+    /// A window over the groups of a column, which gives one value per row.
     Window,
     /// A window that joins the values of each group into a list.
     WindowThatJoins,
@@ -442,9 +442,7 @@ pub(super) fn given(
                 .class
                 .ok_or("the tables have no class of the dtype")?;
             literals::one_of(class)
-                .ok_or_else(|| {
-                    format!("the editor types in no literal of {} {what}", column.label)
-                })?
+                .ok_or_else(|| format!("the editor reads no literal of {} {what}", column.label))?
                 .call()
         }
         Form::NullWithDtype => {
@@ -452,7 +450,7 @@ pub(super) fn given(
                 .class
                 .ok_or("the tables have no class of the dtype")?;
             literals::null_of(class)
-                .ok_or_else(|| format!("the editor types in no null of {} {what}", column.label))?
+                .ok_or_else(|| format!("the editor reads no null of {} {what}", column.label))?
                 .call()
         }
         Form::IntegerWithoutDtype => literals::Written::Integer(1).call(None),
@@ -773,11 +771,17 @@ pub(super) fn key_forms() -> Choices<(Form, Form)> {
         "by form",
         [
             ("a column", (Form::Column, Form::Column)),
-            ("one value", (Form::Scalar, Form::Scalar)),
+            ("a scalar", (Form::Scalar, Form::Scalar)),
             ("the first row", (Form::FirstRow, Form::FirstRow)),
             ("a literal", (Form::Literal, Form::Literal)),
-            ("a typed null", (Form::NullWithDtype, Form::Literal)),
-            ("an open number", (Form::IntegerWithoutDtype, Form::Literal)),
+            (
+                "a null with an explicit dtype",
+                (Form::NullWithDtype, Form::Literal),
+            ),
+            (
+                "a dynamic literal",
+                (Form::IntegerWithoutDtype, Form::Literal),
+            ),
         ],
     )
 }
@@ -877,7 +881,7 @@ pub(super) fn unbuildable_classes(of_a_list: &'static str) -> Vec<Known<Kind>> {
                     Pattern::new().contains_one_of(axis, NO_LITERAL),
                     of_a_list,
                 )
-                .saying("types in no")
+                .saying("the editor reads no")
                 .shared(),
                 Known::new(
                     Kind::Unbuildable,
@@ -936,12 +940,12 @@ pub(super) fn given_dtypes() -> Vec<String> {
 }
 
 /// The axes whose labels write a value with the dtype it is given, as `-128 as Int8`.
-pub(super) const TYPED_AXES: [&str; 7] = [
+pub(super) const DTYPE_AXES: [&str; 7] = [
     "operand", "other", "value", "count", "index", "size", "literal",
 ];
 
 /// The lines of the cells where a literal is given a dtype that the value does not cast to: one
-/// for a grid with an axis of the dtype given, and one for each axis of [`TYPED_AXES`], as a grid
+/// for a grid with an axis of the dtype given, and one for each axis of [`DTYPE_AXES`], as a grid
 /// has some of them. `kind` and `reason` are the line's, which each grid words for its call.
 pub(super) fn where_a_literal_does_not_cast<K: GridKind>(
     kind: K,
@@ -952,7 +956,7 @@ pub(super) fn where_a_literal_does_not_cast<K: GridKind>(
     let typed: Vec<String> = given.iter().map(|dtype| format!(" as {dtype}")).collect();
     std::iter::once(Pattern::new().one_of("dtype", given))
         .chain(
-            TYPED_AXES
+            DTYPE_AXES
                 .into_iter()
                 .map(|axis| Pattern::new().contains_one_of(axis, typed.clone())),
         )
@@ -1044,7 +1048,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new()
                     .one_of("context", KEYS)
-                    .one_of("form", ["one value", "a literal"]),
+                    .one_of("form", ["a scalar", "a literal"]),
                 "a key that is wholly a scalar (a literal or the first value of a column) is taken \
                  whole by Polars whatever methods it holds, as a sort key or an order key of a \
                  window, and is not evaluated. The walk refuses a rolling method of such a key by \
@@ -1100,7 +1104,7 @@ fn known_windows() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().is("by form", "an open number"),
+            Pattern::new().is("by form", "a dynamic literal"),
             "an integer literal without an explicit dtype is a key whose dtype the walk leaves not \
              known, where Polars casts it to Int32, which a window written in `i` is read of: the \
              walk cannot tell the type of window such a key is given, as it can of a key that is a \
@@ -1110,7 +1114,7 @@ fn known_windows() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("by form", "a typed null")
+                .is("by form", "a null with an explicit dtype")
                 .one_of("by", ["Duration(us)", "Time"]),
             "Polars reads a window of a duration beside a null of Duration or of Time, which it \
              takes for a temporal key, and does not read the dtype of a key that holds no value \
@@ -1128,8 +1132,8 @@ fn known_data() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .is("form", "the first row")
-                .one_of("by form", ["a literal", "one value"]),
-            "the first row is a scalar on a table that has a row and is empty on one that has \
+                .one_of("by form", ["a literal", "a scalar"]),
+            "the first row is one value on a table that has a row and is empty on one that has \
              not, where a key of a scalar is a scalar on both. Polars accepts the two as it \
              accepts the same count. The walk reads the first row as a count the data decide, \
              which is neither the key's scalar nor the values' count, and refuses it beside the \

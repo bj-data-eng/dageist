@@ -623,9 +623,12 @@ pub(super) fn counts(name: &'static str) -> Choices<(Operand, Vec<Value>)> {
             (column(Form::Column), vec![call("Expr.sum", json!({}))]),
         )
         .with("a literal", (column(Form::Literal), Vec::new()))
-        .with("a typed null", (column(Form::NullWithDtype), Vec::new()))
         .with(
-            "an open number",
+            "a null with an explicit dtype",
+            (column(Form::NullWithDtype), Vec::new()),
+        )
+        .with(
+            "a dynamic literal",
             (column(Form::IntegerWithoutDtype), Vec::new()),
         )
 }
@@ -985,10 +988,15 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new()
                     .one_of("function", ["polars.corr", "polars.cov"])
-                    .one_of("form", ["a literal", "a typed null"])
+                    .one_of("form", ["a literal", "a null with an explicit dtype"])
                     .contains_one_of(
                         "operand",
-                        [" as ", "null as ", " a literal", " a typed null"],
+                        [
+                            " as ",
+                            "null as ",
+                            " a literal",
+                            " a null with an explicit dtype",
+                        ],
                     ),
                 "Polars evaluates a call of two literals, which no column of the table feeds, as a \
                  scalar of the query, and does not execute the kernel of its streaming engine that \
@@ -1031,7 +1039,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("rule values-meet-in-count"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
-                Pattern::new().is("first", "an open number"),
+                Pattern::new().is("first", "a dynamic literal"),
                 "a numeric literal without an explicit dtype is a first expression whose dtype the \
                  walk leaves not known beside another, where Polars resolves it beside the other \
                  expression (#227)",
@@ -1039,7 +1047,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("is not known"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
-                Pattern::new().is("second", "an open number"),
+                Pattern::new().is("second", "a dynamic literal"),
                 "a numeric literal without an explicit dtype is a second expression whose dtype \
                  the walk leaves not known beside another, where Polars resolves it beside the \
                  other expression (#227)",
@@ -1065,7 +1073,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("takes an integer `"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("form", "a typed null"),
+                Pattern::new().is("form", "a null with an explicit dtype"),
                 "Polars casts a null literal with an explicit dtype to a Boolean, to a string or \
                  to the dtype of the expression beside it without casting any value, where the \
                  tables measure the unsupported cast of the non-null values of the dtype (#228)",
@@ -1077,7 +1085,8 @@ fn known() -> Vec<Known<Kind>> {
             ]),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().contains_one_of("operand", ["a typed null", "null as "]),
+                Pattern::new()
+                    .contains_one_of("operand", ["a null with an explicit dtype", "null as "]),
                 "Polars casts a null literal with an explicit dtype to a Boolean, to a string or \
                  to the dtype of the expression beside it without casting any value, where the \
                  tables measure the unsupported cast of the non-null values of the dtype (#228)",

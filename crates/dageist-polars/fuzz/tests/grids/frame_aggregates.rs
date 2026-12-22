@@ -19,8 +19,8 @@
 //!   each of the ten, which gives the one row of another dtype that the step then reduces;
 //! - `ddof` at every edge of the integers, `quantile`'s share at every edge of the integers and
 //!   floats and in every form an expression takes (a column, a scalar, the first row, a literal, a
-//!   typed null and a numeric literal without an explicit dtype), crossed with each of the six
-//!   interpolations and every class of column;
+//!   null with an explicit dtype and a numeric literal without an explicit dtype), crossed with
+//!   each of the six interpolations and every class of column;
 //! - the table of the column alone, with the shares that are literals: Polars reads a share once
 //!   for each column it computes a quantile of (the numeric and temporal dtypes), and for no column
 //!   where every column is a Boolean, a string, a null or nested, so the helper columns of the
@@ -230,9 +230,9 @@ fn columns() -> Choices<Column> {
     World::get().columns("column")
 }
 
-/// What a quick run keeps of the columns: one of each kind (`Column::kind`) a class stands for,
-/// where a step reads no dtype and the dtype is Polars' own; the grids that cross a setting of a
-/// step with a column.
+/// What a quick run keeps of the columns: one of each dtype group (`Column::dtype_group`), where a
+/// step reads no dtype and the dtype is Polars' own; the grids that cross a setting of a step with
+/// a column.
 fn columns_of_run() -> Choices<Column> {
     World::get().columns_of_run("column")
 }
@@ -502,9 +502,9 @@ fn kind_of_share(written: &Written) -> String {
     }
 }
 
-/// Every form a share is given as: a literal of each value at an edge, a typed null, a numeric
-/// literal given a dtype, and what is no literal, the column, its first row and a scalar taken of
-/// it.
+/// Every form a share is given as: a literal of each value at an edge, a null with an explicit
+/// dtype, a numeric literal given a dtype, and what is no literal, the column, its first row and a
+/// scalar taken of it.
 fn shares(with_columns: bool) -> Choices<Value> {
     let mut axis: Choices<(Value, String)> = Choices::new("share");
     for (label, written) in literals::every_value().iter() {

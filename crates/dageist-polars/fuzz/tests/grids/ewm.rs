@@ -713,7 +713,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new()
                     .one_of("context", KEYS)
-                    .one_of("form", ["one value", "a literal"]),
+                    .one_of("form", ["a scalar", "a literal"]),
                 "a key that is wholly a scalar (a literal or the first value of a column) is taken \
                  whole by Polars whatever calls it holds, as a sort key or an order key of a \
                  window, and is not evaluated. The walk refuses an exponentially weighted method \
@@ -755,7 +755,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("have different lengths"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
-                Pattern::new().is("by form", "an open number"),
+                Pattern::new().is("by form", "a dynamic literal"),
                 "an integer literal without an explicit dtype is a key whose dtype the walk leaves \
                  not known, so it cannot tell what a half-life is read of it, where Polars infers \
                  it as Int32 (#227)",

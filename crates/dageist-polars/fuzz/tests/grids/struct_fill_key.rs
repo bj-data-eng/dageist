@@ -91,8 +91,8 @@ fn literal_of(class: Representative) -> Value {
 fn fills() -> Choices<Value> {
     let mut axis = Choices::new("fill");
     for (label, number) in [
-        ("an open integer", integer_literal(1)),
-        ("an open float", float_literal(0.5)),
+        ("a dynamic integer", integer_literal(1)),
+        ("a dynamic float", float_literal(0.5)),
     ] {
         // A method alone, the expressions of two or more methods reaching other kernels than the
         // fill.
@@ -173,10 +173,10 @@ fn known() -> Vec<Known<Kind>> {
             Pattern::new().one_of(
                 "fill",
                 [
-                    "an open integer, Expr.drop_nans",
-                    "an open integer, Expr.drop_nulls",
-                    "an open float, Expr.drop_nans",
-                    "an open float, Expr.drop_nulls",
+                    "a dynamic integer, Expr.drop_nans",
+                    "a dynamic integer, Expr.drop_nulls",
+                    "a dynamic float, Expr.drop_nans",
+                    "a dynamic float, Expr.drop_nulls",
                 ],
             ),
             "a method that drops values gives a count that the data decide, which the walk does \
@@ -189,9 +189,9 @@ fn known() -> Vec<Known<Kind>> {
             Pattern::new().one_of(
                 "fill",
                 [
-                    "an open integer, Expr.log",
-                    "an open integer, fill_null with an open number",
-                    "an open float, fill_null with an open number",
+                    "a dynamic integer, Expr.log",
+                    "a dynamic integer, fill_null with a dynamic literal",
+                    "a dynamic float, fill_null with a dynamic literal",
                 ],
             ),
             "Polars refuses to fill a struct of more than one field with the logarithm of an \

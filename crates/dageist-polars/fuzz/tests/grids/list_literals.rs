@@ -328,9 +328,9 @@ fn known_fills() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("column", scalars)
                 .is("context", "window"),
-            "a column of a scalar in a row, filled with a list literal, keeps its dtype and drops \
-             the fill in a window, in the in-memory and the streaming engine, which the walk \
-             refuses (a Polars bug candidate, #292)",
+            "a column whose dtype is not `List`, `Array` or `Null`, filled with a list literal, \
+             keeps its dtype and drops the fill in a window, in the in-memory and the streaming \
+             engine, which the walk refuses (a Polars bug candidate, #292)",
         )
         .saying("casting from"),
     );

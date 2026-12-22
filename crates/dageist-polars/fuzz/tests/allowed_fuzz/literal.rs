@@ -1,7 +1,7 @@
 //! The literals of a case, which the tables measured as columns.
 //!
 //! A literal is a scalar, which Polars casts and broadcasts as it does not a column, and the
-//! tables measured an argument, or a first call, as a column of the dtype. Where the tables refuse
+//! tables measured an argument, or a root, as a column of the dtype. Where the tables refuse
 //! a subexpression that holds a literal and Polars allows the step, the literal may be why, or it
 //! may be a subexpression Polars skips, or a value of another dtype than the tables have. What
 //! tells them apart is the subexpression with each literal a column of its dtype, which this module
@@ -344,7 +344,7 @@ mod tests {
 
     #[test]
     fn the_literals_inside_an_operand_are_causes_at_any_depth_and_the_measured_ones_are_not() {
-        // `a <= b / null`: the null is given to a call of the operand, not the first call of it.
+        // `a <= b / null`: the null is given to a call of the operand, not to its root.
         let operand = expression_from(
             column("b"),
             vec![given("Expr.truediv", expression_from(null(), Vec::new()))],

@@ -25,11 +25,12 @@
 //! What the grids cross:
 //!
 //! - `shift`'s count `n` and `fill_value` in every form an expression takes (a column, its first
-//!   value, the first row, a literal, a typed null, a numeric, string or Boolean literal without an
-//!   explicit dtype, and a list literal) beside the integers and the floats at their edges given
-//!   each dtype or no explicit dtype, the decimal among them, over a column of every class, on
-//!   three tables: three rows with a null among them, no rows, and every column all null, in each
-//!   of Polars' engines, which part on a count that is no integer and on a shift filled in memory;
+//!   value, the first row, a literal, a null with an explicit dtype, a numeric, string or Boolean
+//!   literal without an explicit dtype, and a list literal) beside the integers and the floats at
+//!   their edges given each dtype or no explicit dtype, the decimal among them, over a column of
+//!   every class, on three tables: three rows with a null among them, no rows, and every column all
+//!   null, in each of Polars' engines, which part on a count that is no integer and on a shift
+//!   filled in memory;
 //! - `fill_null`'s `value` in the same forms with `matches_supertype` unset, true and false; every
 //!   strategy with `limit` at the edges of the integers; and every way a `value`, a strategy and a
 //!   `limit` are given together, which Python refuses where they are not one of the two;
@@ -796,7 +797,10 @@ fn keys() -> Vec<(&'static str, Keys)> {
         ("the first value of the column", Form::Scalar),
         ("the first row of the column", Form::FirstRow),
         ("a literal of its class", Form::Literal),
-        ("a typed null of its class", Form::NullWithDtype),
+        (
+            "a null of its class with an explicit dtype",
+            Form::NullWithDtype,
+        ),
         (
             "an integer without an explicit dtype",
             Form::IntegerWithoutDtype,
@@ -820,8 +824,8 @@ fn keys() -> Vec<(&'static str, Keys)> {
 }
 
 /// Every column with every `subset` it can be given, a pair only where the column has the forms the
-/// `subset` holds: a literal or a typed null of a class the editor writes no literal of is left
-/// out, with the reason, where it is no cell to judge.
+/// `subset` holds: a literal or a null with the explicit dtype of a class the editor writes no
+/// literal of is left out, with the reason, where it is no cell to judge.
 fn columns_and_keys() -> Choices<(Column, Keys)> {
     let mut axis = Choices::new("column and subset");
     for (column_label, column) in World::get().columns("column").iter() {
@@ -1419,12 +1423,12 @@ fn every_step_over_a_table_of_no_column_gives_the_rows_python_gives() {
 // What the grids know of where the walk and Polars part
 
 /// The forms of a value that are a scalar: a literal, the first value of a column, a string or a
-/// Boolean literal, and a typed null; a column and the first row of one are not.
+/// Boolean literal, and a null with an explicit dtype; a column and the first row of one are not.
 const SCALAR_FORMS: [&str; 5] = [
     " a literal",
-    " one value",
+    " a scalar",
     " literal",
-    "a typed null",
+    "a null with an explicit dtype",
     " as ",
 ];
 
@@ -1898,10 +1902,13 @@ fn known_values() -> Vec<Known<Kind>> {
         ]),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().contains_one_of("value", ["a typed null", "null as ", "Null "]),
-            "Polars gives a typed null the dtype of what it fills or is filled by without casting \
-             any value, where the tables measure the unsupported cast of the non-null values of \
-             the dtype (#228)",
+            Pattern::new().contains_one_of(
+                "value",
+                ["a null with an explicit dtype", "null as ", "Null "],
+            ),
+            "Polars gives a null with an explicit dtype the dtype of what it fills or is filled by \
+             without casting any value, where the tables measure the unsupported cast of the \
+             non-null values of the dtype (#228)",
         )
         .saying_one_of(&[
             "casting from ",
@@ -1910,7 +1917,7 @@ fn known_values() -> Vec<Known<Kind>> {
         ]),
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new().contains_one_of("value", ["a typed null", "null as "]),
+            Pattern::new().contains_one_of("value", ["a null with an explicit dtype", "null as "]),
             "Polars refuses a null given a dtype beside a column of another dtype, where it finds \
              no supertype of the two or cannot cast a list or an array to it, as it does for a \
              value of the dtype, which a null is not: the tables measure the dtype beside the \
@@ -1960,8 +1967,8 @@ fn known_counts() -> Vec<Known<Kind>> {
                     "as String",
                     "string literal",
                     "null as",
-                    " a typed null",
-                    " one value",
+                    " a null with an explicit dtype",
+                    " a scalar",
                 ],
             ),
             "Polars reads the count of shift as an integer that fits an index and is no null, at \

@@ -81,7 +81,7 @@ fn grouped_in(
             "LazyGroupBy.agg",
             json!({ "named_aggs": named(vec![("out", value)]) }),
         )],
-        // A predicate is a scalar for each group: whether every value is no null.
+        // A predicate gives one value per group: whether every value is no null.
         Context::Having => vec![
             call(
                 "LazyGroupBy.having",
@@ -423,7 +423,7 @@ fn operand(class: Representative, kind: Operand, receiver: bool) -> Result<Value
         Operand::Column => column(&held),
         Operand::Literal => match literals::one_of(class) {
             Some(literal) => literal.expression(),
-            None => return Err(format!("the editor types in no literal of {class}")),
+            None => return Err(format!("the editor reads no literal of {class}")),
         },
         Operand::Aggregate => column_then(&held, vec![call("Expr.first", json!({}))]),
         Operand::Null => Written::Null.expression(None),
@@ -745,8 +745,8 @@ fn given_known() -> Vec<Known<Kind>> {
                 .is("method", "Expr.gather(indices)")
                 .is("receiver", "literal")
                 .is("argument", "null"),
-            "Polars requires an integer index or a typed series of integer indices, and the \
-             null literal without an explicit dtype supplies neither",
+            "Polars requires an integer index or a series of integer indices, and the null literal \
+             without an explicit dtype supplies neither",
         )
         .saying_one_of(&["expected integers", "not supported for dtype `null`"]),
         Known::new(
@@ -1015,7 +1015,7 @@ fn given_known() -> Vec<Known<Kind>> {
              and, as it gives the class the method follows, as the argument; the grids of the list \
              and array methods that take a value give each parameter its own literal",
         )
-        .saying("the editor types in no literal of List(")
+        .saying("the editor reads no literal of List(")
         .shared(),
         Known::new(
             Kind::Unbuildable,
@@ -1024,7 +1024,7 @@ fn given_known() -> Vec<Known<Kind>> {
              and, as it gives the class the method follows, as the argument; the grids of the list \
              and array methods that take a value give each parameter its own literal",
         )
-        .saying("the editor types in no literal of Array(")
+        .saying("the editor reads no literal of Array(")
         .shared(),
         Known::new(
             Kind::WalkRefusesOnly,

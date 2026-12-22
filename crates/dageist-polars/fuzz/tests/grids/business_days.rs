@@ -13,15 +13,15 @@
 //! - `start` and `end` of a count as many values as the rows, a scalar of the column and two values
 //!   of it, each beside each;
 //! - the number of days `n` of every form an expression parameter takes: a column of every class, a
-//!   scalar, the first row, a literal of every class, a typed null and a numeric literal without an
-//!   explicit dtype;
+//!   scalar, the first row, a literal of every class, a null with an explicit dtype and a numeric
+//!   literal without an explicit dtype;
 //! - the week masks at their edges, all off and all on, and every one that is not seven Booleans,
 //!   with a Boolean that is unset;
 //! - the holidays, omitted, as a list literal of dates, a list literal of every inner dtype and of
 //!   every class, empty and all null, and an expression of every dtype of the world, imploded or
-//!   not, and of every class in every form: a scalar, the first row, a literal, a typed null and a
-//!   numeric literal without an explicit dtype, beside a receiver of every form too, so that what
-//!   Polars refuses of the holidays is held whatever the receiver is.
+//!   not, and of every class in every form: a scalar, the first row, a literal, a null with an
+//!   explicit dtype and a numeric literal without an explicit dtype, beside a receiver of every
+//!   form too, so that what Polars refuses of the holidays is held whatever the receiver is.
 //!
 //! The rows decide a date that is no business day where `roll` is `raise`, a null among the
 //! holidays and a date out of the range of `Date`; a cell the rows decide is a line of its own.
@@ -150,7 +150,8 @@ enum Holidays {
     Omitted,
     /// An expression, and the label of the column of the world it reads, where it reads one.
     Expression(Value, Option<String>),
-    /// A column of a class given as a scalar, the first row, a literal or a typed null of it.
+    /// A column of a class given as a scalar, the first row, a literal or a null with its explicit
+    /// dtype.
     Form(Column, Form),
     /// A numeric literal without an explicit dtype, whatever its value.
     LiteralWithoutDtype(Written),
@@ -167,9 +168,10 @@ impl Holidays {
 }
 
 /// The holidays a cell is given: omitted, a list of a date, a list of every inner dtype and of
-/// every class, a typed null of a list of dates, an expression of every dtype of the world, and
-/// every form of an expression of every class of it: a scalar, the first row, a literal and a
-/// typed null, and a numeric literal without an explicit dtype, integer and float.
+/// every class, a null with the explicit dtype of a list of dates, an expression of every dtype of
+/// the world, and every form of an expression of every class of it: a scalar, the first row, a
+/// literal and a null with an explicit dtype, and a numeric literal without an explicit dtype,
+/// integer and float.
 fn holidays() -> Choices<Holidays> {
     let mut axis = Choices::new("holidays").with("omitted", Holidays::Omitted);
     let a_date = Listed::of(vec![Written::String("2020-01-06".to_owned())]);
@@ -296,7 +298,7 @@ fn days_expression(days: &Days) -> Result<Value, String> {
         Days::NullWithDtype(held) => {
             let class = held.class.ok_or("the tables have no class of the dtype")?;
             let null = literals::null_of(class)
-                .ok_or_else(|| format!("the editor types in no null of {}", held.label))?;
+                .ok_or_else(|| format!("the editor reads no null of {}", held.label))?;
             Ok(null.expression())
         }
     }
@@ -548,15 +550,13 @@ fn known() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new().contains_one_of(
-                "holidays",
-                ["imploded", "a scalar of", "the first row of"],
-            ),
+            Pattern::new()
+                .contains_one_of("holidays", ["imploded", "a scalar of", "the first row of"]),
             "Polars takes only a list of dates as the holidays, and refuses a list of lists, of \
              arrays or of structs, which the tables have no class for, that a call made of a \
-             column of a dtype with no class, or of a column of lists imploded, gives, so the walk, \
-             which reads the dtype in full only of a column or a typed value, does not tell what \
-             the call takes of one (#237)",
+             column of a dtype with no class, or of a column of lists imploded, gives, so the \
+             walk, which reads the dtype in full only of a column or a value with an explicit \
+             dtype, does not tell what the call takes of one (#237)",
         )
         .saying("dtype of holidays list must be List(Date)")
         .shared(),
@@ -852,7 +852,7 @@ fn the_holidays_in_every_form_are_what_polars_says_beside_every_class() {
 }
 
 /// How the receiver, or `start` of a count, is given: a date as a column, a scalar, the first row,
-/// a literal and a typed null, and a numeric literal without an explicit dtype.
+/// a literal and a null with an explicit dtype, and a numeric literal without an explicit dtype.
 fn receiver_forms() -> Choices<(Column, Form)> {
     let date = World::get().column("Date").clone();
     let mut axis = Choices::new("receiver form");

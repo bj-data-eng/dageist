@@ -2092,7 +2092,7 @@ fn an_unnest_inside_a_condition_of_a_join_key_is_named_by_its_field_and_the_repe
     );
 }
 
-/// A condition whose two values are what `value` makes, where it is the first call of an
+/// A condition whose two values are what `value` makes, where it is the root of an
 /// expression.
 fn condition_of(value: impl Fn() -> Value) -> Value {
     let boolean = expression_from(

@@ -1566,8 +1566,8 @@ fn head(count: i64) -> Value {
     call("Expr.head", json!({ "n": integer_literal(count) }))
 }
 
-/// The forms an argument takes: a scalar, the scalar that `head` took of a scalar, a count of two
-/// values, and the rows.
+/// The forms an argument takes: a scalar, the one value that `head` took of a scalar, a count of
+/// two values, and the rows.
 fn forms(column: &str) -> Vec<(&'static str, Value)> {
     vec![
         (
