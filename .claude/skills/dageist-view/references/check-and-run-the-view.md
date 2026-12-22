@@ -42,8 +42,14 @@ writes passes `npm ci`.
 A view in a plain browser reaches the real engine through the bridge. The bridge is a subcommand of
 the `dageist` binary. It serves the commands of the host over local HTTP. The host embeds `ui/dist/`
 when it compiles. A fresh checkout therefore builds the binary only after the view is built once.
-[The user guide](../../../../docs/user-guide.md) gives the steps to prepare a checkout and to build
-the view.
+
+To prepare a checkout, fill `vendor/polars` as
+[the Polars skill](../../dageist-polars/SKILL.md#get-the-source-in-a-worktree) says. Then restore
+`ui/node_modules/` with `npm --prefix ui ci --offline`, which
+[the command inventory](../../../../AGENTS.md#command-inventory) lists. If the caches of Cargo and
+npm are empty, run `cargo fetch --locked` and `npm --prefix ui ci` instead. To build the view and
+the worker, run the commands of
+[the development build](../../dageist-host/references/build-and-launch.md#build-for-development).
 
 1. Start the bridge in one terminal. It builds the binary if the binary is missing.
 
