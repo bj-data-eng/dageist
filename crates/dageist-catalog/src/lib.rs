@@ -187,7 +187,8 @@ pub enum Family {
     /// Methods for nulls and NaNs, such as `fill_null`, `forward_fill`, `drop_nulls` and
     /// `null_count`.
     Nulls,
-    /// Methods that change the dtype or the values: `cast`, `replace` and `replace_strict`.
+    /// Methods that change the dtype or the values, such as `cast`, `replace`, `str.strptime` and
+    /// `to_physical`.
     Conversion,
     /// The name of the output of an expression: `alias`, and the methods of the `name` namespace.
     /// These methods keep the name, add to it, strip part of it, change its case or replace part

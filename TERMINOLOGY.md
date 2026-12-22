@@ -71,7 +71,7 @@ refusals and errors, documentation, comments, test names and identifiers.
 | --- | --- |
 | workspace | A folder holding a graph, its step documents and their history. |
 | graph | The directed acyclic graph of nodes on the canvas. |
-| node | One source, transform, output or parameters node in the graph. |
+| node | One source, transform, output or Parameters node in the graph. |
 | canvas position; node bounds | Where a node is on the canvas; its position with the width and height it was given. |
 | step | One operation on a table inside a transform, such as `join` or `filter`. |
 | step document | The ordered steps of one transform, as stored. |

@@ -638,7 +638,7 @@ The step editor shows this family as "Nulls · fill_null, drop_nulls, null_count
 
 ### Conversion
 
-Methods that change the dtype or the values: `cast`, `replace` and `replace_strict`.
+Methods that change the dtype or the values, such as `cast`, `replace`, `str.strptime` and `to_physical`.
 
 The step editor shows this family as "Conversion · cast, replace, str.strptime, to_physical".
 
