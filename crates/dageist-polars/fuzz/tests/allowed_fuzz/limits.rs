@@ -143,7 +143,7 @@ pub enum Limit {
     /// measured the entry as the whole key. The tables refusing it, with a reason about
     /// elementwise, placed inside that key. A key that holds an aggregate beside a column, or a
     /// column compared with a null, is refused by a named rule, and is not this.
-    ASingleValueInAKey,
+    AScalarInAKey,
     /// Polars decides some comparisons while it coerces the types, before it asks whether a join's
     /// key is elementwise, and what it leaves depends on the dtypes and on what the comparison
     /// follows, which the tables did not measure and the named rule, which holds what the evidence
@@ -615,7 +615,7 @@ impl Limit {
         Self::AnExplodeChangesTheLengths,
         Self::ALiteral,
         Self::AGroupAggregate,
-        Self::ASingleValueInAKey,
+        Self::AScalarInAKey,
         Self::ANullComparisonInAKey,
         Self::AShiftThatLeavesNulls,
         Self::TheLengthsOfTheRows,
@@ -676,7 +676,7 @@ impl Limit {
             Self::AnExplodeChangesTheLengths => "an-explode-changes-the-lengths",
             Self::ALiteral => "a-literal",
             Self::AGroupAggregate => "a-group-aggregate",
-            Self::ASingleValueInAKey => "a-single-value-in-a-key",
+            Self::AScalarInAKey => "a-scalar-in-a-key",
             Self::ANullComparisonInAKey => "a-null-comparison-in-a-key",
             Self::AShiftThatLeavesNulls => "a-shift-that-leaves-nulls",
             Self::TheLengthsOfTheRows => "the-lengths-of-the-rows",
@@ -803,7 +803,7 @@ impl Limit {
                  the scalar cannot hold. By the dtype, the constant that it leaves may or may not \
                  be a key, which the rule does not wholly model"
             }
-            Self::ASingleValueInAKey => {
+            Self::AScalarInAKey => {
                 "a key that is wholly a scalar, an aggregate or a null, need not be elementwise \
                  in what it holds"
             }
@@ -5085,7 +5085,7 @@ fn applies(
                         })
                     }))
         }
-        (Limit::ASingleValueInAKey, Disagreement::PolarsAllows(refused)) => {
+        (Limit::AScalarInAKey, Disagreement::PolarsAllows(refused)) => {
             // The key the tables refused is wholly a scalar.
             refused.reason.contains("elementwise")
                 && locate(case, &refused.location).top.is_some_and(|top| {
@@ -6735,8 +6735,8 @@ mod tests {
             assert_eq!(excused_by_kept(name), vec![], "{name}");
         }
         assert_eq!(
-            excused_by_kept("uncovered-a-single-value-in-a-key--a-literal-in-the-key.case"),
-            vec![Limit::ASingleValueInAKey]
+            excused_by_kept("uncovered-a-scalar-in-a-key--a-literal-in-the-key.case"),
+            vec![Limit::AScalarInAKey]
         );
         assert_eq!(
             excused_by_kept("uncovered-a-panic--a-literal-in-a-sort-key.case"),
@@ -8257,7 +8257,7 @@ mod tests {
         let case = Case::decode(A_KEY_OF_ONE_LITERAL.as_bytes()).expect("a case");
         assert_eq!(
             excused_by(&case),
-            vec![Limit::ALiteral, Limit::ASingleValueInAKey]
+            vec![Limit::ALiteral, Limit::AScalarInAKey]
         );
     }
 
@@ -11697,10 +11697,7 @@ mod tests {
                 reason,
             )
         };
-        assert_eq!(
-            refuse(&case, "left_on", reason),
-            vec![Limit::ASingleValueInAKey]
-        );
+        assert_eq!(refuse(&case, "left_on", reason), vec![Limit::AScalarInAKey]);
         // The other key is not a scalar, so what is refused in it is refused.
         assert_eq!(refuse(&join(plain, whole), "left_on", reason), vec![]);
         // Another reason.

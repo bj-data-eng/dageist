@@ -1428,12 +1428,12 @@ fn known_stricter() -> Vec<Known<Kind>> {
 /// column: the shapes, the scenarios, the first replacement of the chained grids and the column of
 /// another class given as the default or beside it.
 fn known_default_beside_a_scalar() -> Vec<Known<Kind>> {
-    let beside_one_value = || Pattern::new().one_of("form", ["a scalar", "a literal"]);
+    let beside_a_scalar = || Pattern::new().one_of("form", ["a scalar", "a literal"]);
     [
-        beside_one_value().is("default", "a column"),
-        beside_one_value().one_of("scenario", A_DEFAULT_OF_THE_ROWS),
-        beside_one_value().is("first", "a strict replacement"),
-        beside_one_value().one_of("param", ["old", "new", "default"]),
+        beside_a_scalar().is("default", "a column"),
+        beside_a_scalar().one_of("scenario", A_DEFAULT_OF_THE_ROWS),
+        beside_a_scalar().is("first", "a strict replacement"),
+        beside_a_scalar().one_of("param", ["old", "new", "default"]),
     ]
     .into_iter()
     .map(|pattern| {

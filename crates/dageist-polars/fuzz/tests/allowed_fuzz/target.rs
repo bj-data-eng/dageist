@@ -1792,7 +1792,7 @@ mod tests {
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.truediv","arguments":{"other":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[{"entry":"Expr.diff","arguments":{"null_behavior":{"choice":"drop"}}}]}}}}]}}]}}}}]}"#;
 
     #[test]
-    fn a_count_that_is_one_value_by_chance_is_stricter_by_design() {
+    fn a_count_that_is_a_scalar_by_chance_is_stricter_by_design() {
         // `filter(b.drop_nulls().diff(drop) < 1)`: the count is a scalar on the sample's rows,
         // which a filter's predicate takes, and Polars refuses it for lengths on more rows.
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

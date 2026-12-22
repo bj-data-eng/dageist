@@ -1047,7 +1047,7 @@ fn known() -> Vec<Known<Kind>> {
                 "the sum of the field of a struct of a literal",
             ],
         ),
-        "the tables of allowed combinations hold no entry for polars.struct as the first call of a \
+        "the tables of allowed combinations hold no entry for polars.struct as the root of a \
          key, so the walk refuses the key by its structure, whatever it makes: stricter by design, \
          where Polars takes a struct of values that are a scalar or of a count that a finish \
          other than the count of the groups gives something to read",

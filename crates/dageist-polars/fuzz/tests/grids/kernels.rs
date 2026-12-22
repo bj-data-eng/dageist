@@ -736,7 +736,7 @@ fn given_known() -> Vec<Known<Kind>> {
                 .is("receiver", "literal")
                 .is("argument", "column"),
             "Polars requires the replacement column to have as many values as the scalar old \
-             value or a single value, which the walk does not check beside a literal receiver",
+             value or a scalar, which the walk does not check beside a literal receiver",
         )
         .saying("must have the same length as `old`"),
         Known::new(

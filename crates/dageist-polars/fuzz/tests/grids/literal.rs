@@ -568,7 +568,7 @@ struct Made {
     literal: Literal,
 }
 
-/// Every expression parameter of a function that begins an expression.
+/// Every expression parameter of a root function.
 fn function_parameters() -> Choices<Param> {
     let mut axis = Choices::new("part");
     for entry in dageist_catalog::entries()

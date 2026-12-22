@@ -287,7 +287,7 @@ impl Receiver {
         }
     }
 
-    /// How many calls stand between the first call of the expression and the ranking.
+    /// How many calls stand between the root of the expression and the ranking.
     const fn calls_before_the_ranking(&self) -> usize {
         match self {
             Self::Zoned(..) => 1,

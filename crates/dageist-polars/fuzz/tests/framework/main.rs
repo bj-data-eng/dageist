@@ -770,7 +770,7 @@ fn the_dtype_the_walk_claims_for_the_end_of_an_expression_is_held_to_what_polars
 }
 
 #[test]
-fn the_dtype_the_walk_claims_for_a_first_call_alone_is_held_to_what_polars_resolves_after_it() {
+fn the_dtype_the_walk_claims_for_a_root_alone_is_held_to_what_polars_resolves_after_it() {
     use dageist_catalog::allowed::dtype_name;
     use dageist_engine_contract::Location;
     use dageist_polars_fuzz::ask::{Said, Traced};
@@ -778,7 +778,7 @@ fn the_dtype_the_walk_claims_for_a_first_call_alone_is_held_to_what_polars_resol
         end_dtype_difference, exact_end_dtype_difference, resolved_end,
     };
     use polars::prelude::{DataType, TimeUnit};
-    // A first call that no method follows, the row index: the walk claims `UInt32`, and Polars
+    // A root that no method follows, the row index: the walk claims `UInt32`, and Polars
     // resolves it.
     let index = Case::of_step(
         "LazyFrame.select",
@@ -788,7 +788,7 @@ fn the_dtype_the_walk_claims_for_a_first_call_alone_is_held_to_what_polars_resol
     )
     .expect("a cell");
     assert_eq!(exact_end_dtype_difference(&index), None);
-    // What Polars resolves for such an expression is what it has after its first call, and after
+    // What Polars resolves for such an expression is what it has after its root, and after
     // the last method where one follows, and the claim is held to that through the function the
     // entry calls.
     let dtype = |dtype: DataType| {
@@ -804,14 +804,14 @@ fn the_dtype_the_walk_claims_for_a_first_call_alone_is_held_to_what_polars_resol
         root_output_names: None,
         method_output_names: Vec::new(),
     };
-    // A first call alone: the example of the class is not what Polars resolves, and the dtype in
+    // A root alone: the example of the class is not what Polars resolves, and the dtype in
     // full is.
     assert_eq!(
         end_dtype_difference("Datetime(us)", &trace).as_deref(),
         Some("the walk gives Datetime(us), Polars resolves Datetime(ns)")
     );
     assert_eq!(end_dtype_difference("Datetime(ns)", &trace), None);
-    // The same claim after a method is held to the method, not to the first call.
+    // The same claim after a method is held to the method, not to the root.
     trace.methods.push(microseconds);
     assert_eq!(end_dtype_difference("Datetime(us)", &trace), None);
     assert_eq!(

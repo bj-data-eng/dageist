@@ -816,7 +816,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
                 ],
             ),
             "the repeated struct has one distinct value, so Polars accepts the resulting \
-             single-value sort key. The walk requires a compatible count before execution, which \
+             scalar sort key. The walk requires a compatible count before execution, which \
              these data-dependent methods do not give",
         )
         .saying("cannot end in `sort"),

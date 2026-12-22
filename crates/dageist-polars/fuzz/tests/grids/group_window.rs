@@ -363,7 +363,7 @@ fn windows_at() -> Choices<usize> {
     )
 }
 
-/// The keys at the run's [`Scale`]: a quick run keeps the first call that makes a count of values
+/// The keys at the run's [`Scale`]: a quick run keeps the first root that makes a count of values
 /// alone, beside a column and added to one, and every key that makes no call. The calls make three
 /// values each, which is what the rules read of them.
 fn keys_of_run() -> Choices<usize> {

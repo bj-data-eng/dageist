@@ -28,7 +28,7 @@ pub fn then(mut expression: Value, more: impl IntoIterator<Item = Value>) -> Val
     expression
 }
 
-/// The first call `polars.col(name)` of an expression.
+/// The root `polars.col(name)` of an expression.
 #[must_use]
 pub fn column_call(name: &str) -> Value {
     call("polars.col", json!({ "name": { "columns": [name] } }))
@@ -225,18 +225,18 @@ pub fn counts_of_extension(text: &str) -> Vec<Value> {
 
 /// Every numeric value that `value` writes, a string of one included.
 #[must_use]
-pub fn numbers_written(value: &Value) -> Vec<f64> {
-    fn numbers(value: &Value, found: &mut Vec<f64>) {
+pub fn numeric_values_written(value: &Value) -> Vec<f64> {
+    fn values(value: &Value, found: &mut Vec<f64>) {
         match value {
             Value::Number(number) => found.extend(number.as_f64()),
             Value::String(string) => found.extend(string.trim().parse::<f64>().ok()),
-            Value::Array(items) => items.iter().for_each(|item| numbers(item, found)),
-            Value::Object(map) => map.values().for_each(|item| numbers(item, found)),
+            Value::Array(items) => items.iter().for_each(|item| values(item, found)),
+            Value::Object(map) => map.values().for_each(|item| values(item, found)),
             _ => {}
         }
     }
     let mut found = Vec::new();
-    numbers(value, &mut found);
+    values(value, &mut found);
     found
 }
 
@@ -405,10 +405,13 @@ mod tests {
             [call("Expr.cast", json!({ "dtype": dtype("Int64") }))]
         )));
         assert_eq!(
-            numbers_written(&string("4294967295")),
+            numeric_values_written(&string("4294967295")),
             vec![4_294_967_295.0]
         );
-        assert_eq!(numbers_written(&string("many")), Vec::<f64>::new());
-        assert_eq!(numbers_written(&integer_literal(70_001)), vec![70_001.0]);
+        assert_eq!(numeric_values_written(&string("many")), Vec::<f64>::new());
+        assert_eq!(
+            numeric_values_written(&integer_literal(70_001)),
+            vec![70_001.0]
+        );
     }
 }

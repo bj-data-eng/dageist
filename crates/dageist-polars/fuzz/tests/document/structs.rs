@@ -2285,15 +2285,18 @@ fn a_numeric_literal_that_stands_alone_or_is_settled_by_its_operand_is_told_as_a
             "the absolute value of a float, as a Boolean is",
             |with_dtype| expression_from(a_float(with_dtype), vec![call("Expr.is_nan", json!({}))]),
         ),
-        ("a float added to a typed one", |with_dtype| {
-            expression_from(
-                a_float(with_dtype),
-                vec![call(
-                    "Expr.add",
-                    json!({ "other": expression_from(a_float(true), vec![]) }),
-                )],
-            )
-        }),
+        (
+            "a float added to one with an explicit dtype",
+            |with_dtype| {
+                expression_from(
+                    a_float(with_dtype),
+                    vec![call(
+                        "Expr.add",
+                        json!({ "other": expression_from(a_float(true), vec![]) }),
+                    )],
+                )
+            },
+        ),
     ];
     for (what, key) in cases {
         for without_dtype_on_the_left in [true, false] {

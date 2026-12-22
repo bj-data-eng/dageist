@@ -482,13 +482,13 @@ fn a_pattern_polars_cannot_compile_is_refused_by_a_rule_in_polars_words_and_befo
         assert!(refusal.reason().contains("unclosed group"), "{refusal}");
     }
     // It is refused where the value it follows is no string too: the pattern is no matter of it.
-    let after_a_number = offer(
+    let after_an_integer = offer(
         entry("Expr.str.contains"),
         &select_after(Representative::Int64),
         &Chosen::default().with_patterns(&[("pattern", "(a")]),
     );
     assert_eq!(
-        after_a_number.refusal().map(|refusal| refusal.source()),
+        after_an_integer.refusal().map(|refusal| refusal.source()),
         Some(RefusalSource::Rule(Rule::PatternIsValid))
     );
     // A valid one is judged by the tables as it was.

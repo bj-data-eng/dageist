@@ -220,7 +220,7 @@ pub struct Question {
     /// How far each cell asks Polars, unless its case says it needs the rows.
     pub depth: Depth,
     /// Whether the class the walk gives at each location of a step that both allow is held to the
-    /// dtype Polars gives there: after the first call of each expression and after each of its
+    /// dtype Polars gives there: after the root of each expression and after each of its
     /// methods.
     pub dtypes: bool,
     /// Whether the words of what the walk cannot tell of a step are the ones that answer the
@@ -239,7 +239,7 @@ pub struct Question {
     /// asks for a call to be executed by the in-memory or the streaming engine, as the grid of a
     /// call of no key does.
     pub engine: Engine,
-    /// Whether the names the walk gives the columns of each expression, after its first call and
+    /// Whether the names the walk gives the columns of each expression, after its root and
     /// after each of its methods, are held to the names Polars gives them at schema resolution, in
     /// a step both allow. A name the walk does not know of the columns a step writes is a step it
     /// cannot tell, for the words `cannot_tell_counts` holds.
@@ -765,7 +765,7 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
         (None, Some(reason)) if at_build => Outcome::BuildRefusesOnly(reason),
         (_, Some(reason)) if !(question.polars_counts)(&reason) => Outcome::SetAside(reason),
         // A step the walk cannot tell, which Polars allows, still has the names the walk does give
-        // held to Polars': a first call of several columns has no dtype in the walk, and names.
+        // held to Polars': a root of several columns has no dtype in the walk, and names.
         // Where it gives no names either, that is what it cannot tell first. Where Polars resolves
         // no column for the item the walk gives no expression, the two agree, once the names of the
         // other expressions of the step, which the walk does give, are held to Polars' too.
@@ -869,7 +869,7 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
     }
 }
 
-/// Where the dtype the walk gives after the first call of the expression a case's step holds
+/// Where the dtype the walk gives after the root of the expression a case's step holds
 /// itself, of a case that connects no table, in full, with its unit, its zone, its width and its
 /// precision, is not the dtype Polars resolves there, as the tables write it: the words of how.
 /// Both are asked of the case alone and no difference is reported for a case the walk refuses or
@@ -931,7 +931,7 @@ pub fn exact_root_dtype_difference(case: &Case) -> Option<String> {
 /// that call, as the tables write it: the words of how. Both are asked of the case alone, and no
 /// difference is reported for a case the walk refuses or cannot tell, or for a call whose dtype
 /// either gives no part of, or gives a dtype with a part it does not know. What the call follows is
-/// not compared: only what the call itself gives, or the first call itself where no method follows
+/// not compared: only what the call itself gives, or the root itself where no method follows
 /// it.
 #[must_use]
 pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
@@ -985,13 +985,13 @@ pub fn end_dtype_difference(claimed: &str, trace: &ask::Traced) -> Option<String
 }
 
 /// What Polars resolved for the end of an expression: what it has after the last call, or after the
-/// first call where no method follows it.
+/// root where no method follows it.
 #[must_use]
 pub fn resolved_end(trace: &ask::Traced) -> &ask::Said {
     trace.methods.last().unwrap_or(&trace.root)
 }
 
-/// Where the dtype the walk gives for what the `link`th method after the first call of a step's
+/// Where the dtype the walk gives for what the `link`th method after the root of a step's
 /// expression gives, in full, with its unit, its zone, its width and its precision, is not the
 /// dtype Polars resolves after that call, as the tables write it: the words of how. No difference
 /// is reported for a case the walk refuses or cannot tell, or for a call either gives no dtype of.
@@ -1015,7 +1015,7 @@ pub fn exact_method_dtype_difference(case: &Case, method: usize) -> Option<Strin
         .expressions()
         .iter()
         .min_by_key(|expression| expression.location().path().len())?;
-    // The first of the calls begins the expression, and its methods follow it.
+    // The first of the calls is the root of the expression, and its methods follow it.
     let claimed = expression
         .calls()
         .get(method + 1)?
@@ -1122,7 +1122,7 @@ enum Names {
     None,
 }
 
-/// Where the names the walk gives the columns of an expression, after its first call and after each
+/// Where the names the walk gives the columns of an expression, after its root and after each
 /// method, are not the names Polars gives at the schema resolution of that much of it, and whether
 /// the walk knows the names of the columns the step writes, which are those of the expression whose
 /// location is the shortest. A location the walk gives no names of, or Polars gives no names of, is
@@ -1196,7 +1196,7 @@ fn names_difference(
     }
 }
 
-/// Where the class the walk gives after the first call of an expression or after a method is not
+/// Where the class the walk gives after the root of an expression or after a method is not
 /// the dtype Polars gives there, as the fuzz harness compares them: the words of the first location
 /// that differs. A location the walk gives no class of, or Polars no dtype of, is not compared, and
 /// what the walk claims is what [`ask::claimed_classes`] says, as the campaign holds it.

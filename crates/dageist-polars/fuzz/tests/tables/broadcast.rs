@@ -86,7 +86,7 @@ fn gives(
     receivers: (Representative, bool),
     operand: Representative,
 ) -> Option<ResultLength> {
-    let (receiver, one_valued) = receivers;
+    let (receiver, is_scalar) = receivers;
     let aggregated = AGGREGATE_RECEIVER.contains(&(entry.id().as_str(), name));
     let frames = Frames::new(receiver, operand, &DataType::Int64);
     let plan = |frames: &Frames, empty: bool| {
@@ -94,9 +94,9 @@ fn gives(
         // is a column and its operand a literal.
         let call = method(
             entry,
-            if one_valued && aggregated {
+            if is_scalar && aggregated {
                 column("a").first()
-            } else if one_valued {
+            } else if is_scalar {
                 literal_of(&polars_example_dtype(receiver))
             } else {
                 column("a")
@@ -105,7 +105,7 @@ fn gives(
                 entry,
                 name,
                 operand,
-                match (one_valued, aggregated) {
+                match (is_scalar, aggregated) {
                     // A string column with no null: Polars refuses a replacement of every match
                     // given a null in a chunk of one row, at more threads than the
                     // tables were measured at, so the one that holds a null measures nothing.

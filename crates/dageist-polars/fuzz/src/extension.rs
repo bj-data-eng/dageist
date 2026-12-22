@@ -47,7 +47,7 @@ use crate::ask::{self, Connected};
 use crate::doc::{
     calls_only_literals, changes_it_beyond_a_group_by, changes_what_a_count_reads,
     counts_of_extension, has_several_steps, is_past_what_is_asked,
-    is_worth_the_same_in_every_context, many, numbers_written, step,
+    is_worth_the_same_in_every_context, many, numeric_values_written, step,
 };
 use crate::{doc, panics};
 
@@ -75,7 +75,7 @@ pub fn past_what_is_asked(
     connected: Connected<'_>,
 ) -> Option<Held> {
     counts_of_extension(text).into_iter().find_map(|count| {
-        if let Some(number) = numbers_written(&count)
+        if let Some(number) = numeric_values_written(&count)
             .into_iter()
             .find(|number| is_past_what_is_asked(*number))
         {

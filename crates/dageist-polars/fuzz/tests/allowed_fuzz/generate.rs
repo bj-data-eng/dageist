@@ -4449,10 +4449,11 @@ mod tests {
                         && literal["entry"] == "polars.lit",
                     "{parameter} is no numeric literal at offset {offset}: {size}"
                 );
-                let number =
-                    dageist_polars_fuzz::doc::numbers_written(&literal["arguments"]["value"])
-                        .into_iter()
-                        .fold(f64::MIN, f64::max);
+                let number = dageist_polars_fuzz::doc::numeric_values_written(
+                    &literal["arguments"]["value"],
+                )
+                .into_iter()
+                .fold(f64::MIN, f64::max);
                 if parameter == "n" {
                     assert!(number <= 12.0, "n {number} at offset {offset}");
                     counts += 1;
@@ -4695,7 +4696,7 @@ mod tests {
 
     /// Whether every share a quantile is given in the JSON `value` is a literal alone of a numeric
     /// dtype, or of no dtype, which is a numeric literal without an explicit dtype.
-    fn shares_are_numbers(value: &serde_json::Value, found: &mut usize) -> bool {
+    fn shares_are_numeric(value: &serde_json::Value, found: &mut usize) -> bool {
         const NUMERIC: [&str; 13] = [
             "Int8", "Int16", "Int32", "Int64", "Int128", "UInt8", "UInt16", "UInt32", "UInt64",
             "UInt128", "Float16", "Float32", "Float64",
@@ -4721,10 +4722,10 @@ mod tests {
                             .as_str()
                             .is_none_or(|dtype| NUMERIC.contains(&dtype));
                 }
-                fine && map.values().all(|inside| shares_are_numbers(inside, found))
+                fine && map.values().all(|inside| shares_are_numeric(inside, found))
             }
             serde_json::Value::Array(items) => {
-                items.iter().all(|inside| shares_are_numbers(inside, found))
+                items.iter().all(|inside| shares_are_numeric(inside, found))
             }
             _ => true,
         }
@@ -4744,7 +4745,7 @@ mod tests {
             let document: serde_json::Value =
                 serde_json::from_str(case.document.write().as_str()).expect("a document");
             assert!(
-                shares_are_numbers(&document, &mut found),
+                shares_are_numeric(&document, &mut found),
                 "{}",
                 case.document.write()
             );
