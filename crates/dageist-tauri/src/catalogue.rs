@@ -163,7 +163,7 @@ pub(crate) enum SettingView {
     Column {
         column: String,
     },
-    /// An expression whose first call is `polars.element`, followed by this method.
+    /// An expression whose root is `polars.element`, followed by this method.
     Element {
         method: &'static str,
     },

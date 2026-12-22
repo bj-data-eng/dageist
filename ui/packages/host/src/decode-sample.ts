@@ -58,7 +58,7 @@ export function decodeIdentity(value: unknown): IdentityView {
 }
 
 /**
- * Reads what the host's `open_sample_window` and `open_sample_result` commands
+ * Reads what the host's `open_sample_working_window` and `open_sample_result` commands
  * sent: the shape of the table that was opened, with its figures as strings.
  *
  * @throws {DecodeError} When it is not a table's shape, saying where and why.

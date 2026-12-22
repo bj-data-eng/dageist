@@ -254,7 +254,7 @@ struct StepEntriesArguments {
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct WindowArguments {
+struct WorkingWindowArguments {
     keys: u32,
 }
 
@@ -323,7 +323,7 @@ enum Command {
     ReadLiteral,
     OptionOffers,
     StepEntries,
-    OpenSampleWindow,
+    OpenSampleWorkingWindow,
     OpenSampleResult,
     TableBlock,
 }
@@ -351,7 +351,7 @@ impl Command {
         Self::ReadLiteral,
         Self::OptionOffers,
         Self::StepEntries,
-        Self::OpenSampleWindow,
+        Self::OpenSampleWorkingWindow,
         Self::OpenSampleResult,
         Self::TableBlock,
     ];
@@ -379,7 +379,7 @@ impl Command {
             Self::ReadLiteral => "read_literal",
             Self::OptionOffers => "option_offers",
             Self::StepEntries => "step_entries",
-            Self::OpenSampleWindow => "open_sample_window",
+            Self::OpenSampleWorkingWindow => "open_sample_working_window",
             Self::OpenSampleResult => "open_sample_result",
             Self::TableBlock => "table_block",
         }
@@ -524,8 +524,8 @@ impl Command {
                 let StepEntriesArguments { columns, tables } = arguments(body)?;
                 json(&step_entries_view(&columns, &tables))
             }
-            Self::OpenSampleWindow => {
-                let WindowArguments { keys } = arguments(body)?;
+            Self::OpenSampleWorkingWindow => {
+                let WorkingWindowArguments { keys } = arguments(body)?;
                 json(&sample_working_window_view(
                     session.workspace.engine(),
                     &session.gate,

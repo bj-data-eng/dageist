@@ -234,10 +234,13 @@ describe('the host that calls the bridge', () => {
     bridgeAnswers(() => jsonResponse(rowsFixture));
     await bridgeHost().rowsAfterStep('00000000-0000-7000-8000-000000000006', 1, 'days_open', 7);
     bridgeAnswers(() => jsonResponse(workingWindowFixture));
-    const table = await bridgeHost().openSampleWindow(10);
+    const table = await bridgeHost().openSampleWorkingWindow(10);
 
     expect(table).toEqual(workingWindowFixture);
-    expect(sent[0]).toMatchObject({ path: '/bridge/open_sample_window', body: { keys: 10 } });
+    expect(sent[0]).toMatchObject({
+      path: '/bridge/open_sample_working_window',
+      body: { keys: 10 },
+    });
   });
 
   it('posts its edits as one list with the revision they were made against and decodes what they came to', async () => {

@@ -93,7 +93,7 @@ fn asked(other: &str) -> Vec<(&'static str, Value, First)> {
         .collect();
     asked.extend([
         (
-            "open_sample_window",
+            "open_sample_working_window",
             json!({ "keys": SAMPLE_KEYS_OPENED }),
             None,
         ),
@@ -102,7 +102,10 @@ fn asked(other: &str) -> Vec<(&'static str, Value, First)> {
             "table_block",
             json!({ "offset": 0, "length": 5, "columns": [DOCUMENT_COLUMNS[0]] }),
             // The table to read a block of is the one the view has open.
-            Some(("open_sample_window", json!({ "keys": SAMPLE_KEYS_OPENED }))),
+            Some((
+                "open_sample_working_window",
+                json!({ "keys": SAMPLE_KEYS_OPENED }),
+            )),
         ),
     ]);
     asked
@@ -182,7 +185,7 @@ fn window(workspace: Workspace, cache: &Path) -> WebviewWindow<MockRuntime> {
             crate::offers::wraps_at,
             crate::offers::candidate_fits,
             crate::offers::read_literal,
-            crate::sample_table::open_sample_window,
+            crate::sample_table::open_sample_working_window,
             crate::sample_table::open_sample_result,
             crate::sample_table::table_block,
         ])

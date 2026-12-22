@@ -142,7 +142,7 @@ pub enum ScalarError {
     /// An integer exceeds its dtype's width, or a time lies outside one day.
     OutOfRange(Dtype),
     /// An element has a different dtype from the one the list requires.
-    ListElementDtype {
+    ListInnerDtype {
         /// The zero-based element index.
         index: usize,
         /// The declared inner dtype.
@@ -162,7 +162,7 @@ impl fmt::Display for ScalarError {
                 write!(formatter, "the scalar value does not match {dtype:?}")
             }
             Self::OutOfRange(dtype) => write!(formatter, "the value is out of range for {dtype:?}"),
-            Self::ListElementDtype {
+            Self::ListInnerDtype {
                 index,
                 expected,
                 found,
@@ -252,7 +252,7 @@ fn check_value(dtype: &Dtype, value: &ScalarValue) -> Result<(), ScalarError> {
         (Dtype::List(expected), ScalarValue::List(elements)) => {
             for (index, element) in elements.iter().enumerate() {
                 if element.dtype() != expected.as_ref() {
-                    return Err(ScalarError::ListElementDtype {
+                    return Err(ScalarError::ListInnerDtype {
                         index,
                         expected: expected.as_ref().clone(),
                         found: element.dtype().clone(),
@@ -447,7 +447,7 @@ mod tests {
         let null_of_dtype_null = Scalar::new(Dtype::Null, ScalarValue::Null).unwrap();
         assert_eq!(
             Scalar::new(booleans, ScalarValue::List(vec![null_of_dtype_null])),
-            Err(ScalarError::ListElementDtype {
+            Err(ScalarError::ListInnerDtype {
                 index: 0,
                 expected: Dtype::Boolean,
                 found: Dtype::Null,

@@ -58,9 +58,9 @@ pub enum Segment {
     Key(usize),
     /// The value of an entry of pairs.
     Value(usize),
-    /// What an expression begins with.
+    /// The root of an expression.
     Root,
-    /// A method of an expression, counted from the first after what it begins with, or a method
+    /// A method of an expression, counted from the first after its root, or a method
     /// of a step that groups, counted from the first after the call that begins the step. A way
     /// that begins with it, in a location of a step, goes into that method, and one that begins
     /// with anything else goes into the step's own call.

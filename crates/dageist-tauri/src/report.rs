@@ -165,9 +165,9 @@ pub(crate) enum SegmentView {
     Key { index: usize },
     /// The value of an entry of pairs.
     Value { index: usize },
-    /// The first call of an expression.
+    /// The root of an expression.
     Root,
-    /// A method of an expression, counted from the first after its first call.
+    /// A method of an expression, counted from the first after its root.
     Method { index: usize },
 }
 
@@ -243,7 +243,7 @@ enum ResolutionView {
     Several { dtypes: Vec<String> },
     /// A condition that still lacks its `then`.
     Unfinished,
-    /// An expression that begins with `element`, which has no dtype outside
+    /// An expression whose root is `element`, which has no dtype outside
     /// the context that evaluates it.
     NoContext,
     /// Polars refuses the expression up to here, with this reason.
@@ -266,7 +266,7 @@ fn resolution_view(resolution: &Resolution) -> ResolutionView {
     }
 }
 
-/// The dtype of an expression after its first call and after each of its methods.
+/// The dtype of an expression's root, and of the expression after each of its methods.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct ExpressionDtypesView {
     location: LocationView,
@@ -324,7 +324,7 @@ const fn condition_state_view(state: ConditionState) -> ConditionStateView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum AfterView {
-    /// No value yet: the call begins an expression.
+    /// No value yet: the call is the root of an expression.
     Root,
     /// A value of a dtype class, which an expression method follows.
     Value {
@@ -514,7 +514,7 @@ struct WalkedCallView {
 struct WalkedExpressionView {
     location: LocationView,
     context: Option<ContextView>,
-    /// The first call, then each method.
+    /// The root of the expression, then each method.
     calls: Vec<WalkedCallView>,
     /// The location of each method, and after them where a method added at the
     /// end would stand; absent where the context or what comes before is not
@@ -658,7 +658,7 @@ fn walk_view(
 enum CauseView {
     /// The step names a table that is not connected.
     UnknownTable { name: String },
-    /// An expression begins with an input that is not a connected value or
+    /// The root of an expression is an input that is not a connected value or
     /// list.
     UnknownInput { name: String },
     /// The catalogue could not build the call.

@@ -36,7 +36,7 @@ const MODES: Readonly<Record<Mode, ModeInfo>> = {
     title: 'Sample table · in memory',
     opening: 'Opening the sample table in memory…',
     source: `${String(WORKING_WINDOW_KEYS)} keys, with every row of each, held in memory`,
-    open: async (host) => host.openSampleWindow(WORKING_WINDOW_KEYS),
+    open: async (host) => host.openSampleWorkingWindow(WORKING_WINDOW_KEYS),
   },
   result: {
     label: 'From Parquet',

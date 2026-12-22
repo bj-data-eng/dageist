@@ -3,7 +3,7 @@
 //!
 //! The case of a method refused in the middle of an expression is the expression before it and the
 //! dtype that method follows; of an expression that may not end where it does, the whole
-//! expression and its dtype; of a refused function that an expression begins with, which
+//! expression and its dtype; of a refused root function, which
 //! nothing precedes, that function as written, with no dtype. The dtype is the one the step was
 //! built with, and for a step that was not built, the class the walk reports there.
 //!
@@ -42,14 +42,14 @@ enum Held<'a> {
     Step(&'a Step),
     Call(&'a Call),
     Value(&'a Value),
-    /// The beginning of an expression that calls no function: a hole or an input.
+    /// The root of an expression that calls no function: a hole or an input.
     NoFunction,
     /// A column name in a list of column names.
     Column(&'a str),
 }
 
 /// Where the way to a location last went into an expression: the expression, its location, and
-/// whether the way went to what it begins with or to one of its methods.
+/// whether the way went to its root or to one of its methods.
 struct Inside<'a> {
     expression: &'a Expression,
     location: Location,
@@ -218,7 +218,7 @@ fn whole(step: &StepReport, expression: &Expression, location: &Location) -> Opt
     })
 }
 
-/// The dtype of the expression at `location` after what it begins with and its first `methods`
+/// The dtype of the expression at `location` after its root and its first `methods`
 /// methods: the one the step was built with, and otherwise the class the walk reports there, a
 /// struct written with its fields where the walk knows them.
 fn dtype_after(step: &StepReport, location: &Location, methods: usize) -> Option<String> {

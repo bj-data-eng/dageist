@@ -209,7 +209,12 @@ fn launches(path: &Path) -> Vec<String> {
 fn a_block_from_a_replaced_table_does_not_become_a_successful_response() {
     let (folder, worker, bridge) = fixture("change-selection");
     assert_eq!(
-        call(&bridge, "open_sample_window", &json!({ "keys": KEYS })).status,
+        call(
+            &bridge,
+            "open_sample_working_window",
+            &json!({ "keys": KEYS })
+        )
+        .status,
         200
     );
 
@@ -232,7 +237,12 @@ fn a_block_from_a_replaced_table_does_not_become_a_successful_response() {
 fn a_block_from_a_retired_epoch_does_not_become_a_successful_response() {
     let (folder, worker, bridge) = fixture("retire-before-publication");
     assert_eq!(
-        call(&bridge, "open_sample_window", &json!({ "keys": KEYS })).status,
+        call(
+            &bridge,
+            "open_sample_working_window",
+            &json!({ "keys": KEYS })
+        )
+        .status,
         200
     );
     let original = block(&bridge);
@@ -335,7 +345,7 @@ fn recovered_table_matches_selection(mode: &str, selection: &str, arguments: &Va
 fn a_working_window_reopens_with_the_same_keys_after_explicit_retry() {
     recovered_table_matches_selection(
         "retry-window",
-        "open_sample_window",
+        "open_sample_working_window",
         &json!({ "keys": KEYS }),
     );
 }

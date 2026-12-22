@@ -592,25 +592,24 @@ const PARAPHRASES: [&str; 52] = [
 /// word is the name of a parameter of the same entry.
 const PARAPHRASED_WORDS: [&str; 5] = ["moment", "text", "place", "flag", "chain"];
 
-/// The parts of the catalogue whose hints are held to the standard terms, divided as #472
-/// divides them: by the owner of each entry and its namespace, so that an entry is held from the
-/// day it is added.
+/// The parts of the catalogue whose hints are held to the standard terms. Each entry gets its part
+/// from its owner, namespace and family, and is thus held from the day it is added.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Part {
-    /// The frame and group-by classes: `LazyFrame`, `LazyGroupBy` and any other (#475).
+    /// The frame and group-by classes: `LazyFrame`, `LazyGroupBy` and any other.
     Frames,
     /// The `Expr` methods outside a namespace whose family is `rows`, `cumulative`, `rolling` or
-    /// `window` (#476).
+    /// `window`.
     RowMethods,
-    /// Every other `Expr` method outside a namespace (#477).
+    /// Every other `Expr` method outside a namespace.
     ExpressionMethods,
-    /// The methods of the `str` and `name` namespaces (#478).
+    /// The methods of the `str` and `name` namespaces.
     StringAndNameMethods,
     /// The methods of the `dt`, `list`, `arr` and `struct` namespaces, and of any other `Expr`
-    /// namespace (#479).
+    /// namespace.
     NamespaceMethods,
     /// The functions of `polars` and the classes of the `when`-`then`-`otherwise` expression:
-    /// `When`, `Then`, `ChainedWhen` and `ChainedThen` (#480).
+    /// `When`, `Then`, `ChainedWhen` and `ChainedThen`.
     Functions,
 }
 

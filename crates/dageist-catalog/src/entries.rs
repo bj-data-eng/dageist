@@ -107,6 +107,7 @@ const BITWISE: &[Dtypes] = &[Dtypes::Integer, Dtypes::Boolean];
 // The tables of allowed combinations say which members of a group, such as a `Decimal`, Polars
 // refuses.
 const MEANABLE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean, Dtypes::Temporal];
+// `MOMENTS` is for `skew` and `kurtosis`, the third and fourth standardized statistical moments.
 const MOMENTS: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean, Dtypes::Temporal];
 const QUANTILE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Temporal];
 
@@ -118,11 +119,11 @@ const QUANTILE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Temporal];
 // argument or option, such as the dtype a cast gives or the strategy a fill takes, Polars refuses.
 const CLOSE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Temporal, Dtypes::Boolean];
 
-// What Polars accepts on the receiver of the maths of one value, from the functions that run
-// them: roots, logarithms, the exponential and `erf` take numeric values and Booleans and give a
-// float, a `Float32` staying one and every other dtype being a `Float64`; the trigonometric
-// functions take numeric values and give a float; `sign` and the roundings take numeric values and
-// give the dtype they are given, and `clip` also takes dates, times and durations. The tables of
+// What Polars accepts on the receiver of the elementwise maths, from the functions that run it.
+// Roots, logarithms, the exponential and `erf` take numeric values and Booleans and give a float:
+// a `Float32` stays one, and every other dtype gives a `Float64`. The trigonometric functions take
+// numeric values and give a float. `sign` and the roundings take numeric values and give the dtype
+// they are given. `clip` also takes dates, times and durations. The tables of
 // allowed combinations say which members of a group, such as a `Decimal` or the integers for the
 // roundings, Polars refuses. Polars resolves a root of any dtype, to a `Float64` where its schema
 // says the dtype it was given, which is no resolution: the tables refuse it, and so does the
@@ -168,8 +169,8 @@ const WINDOW_KEY: &[Dtypes] = &[Dtypes::Integer, Dtypes::Date, Dtypes::Datetime]
 const WINDOW_SIZE: Parameter = required("window_size", Kind::Value(ValueType::Integer), Shape::One);
 
 /// `weights` of a rolling method of a count of values: what each value of the window is multiplied
-/// by. Python takes a list of floats, which a step has no kind for, so it is in the signature and
-/// not offered.
+/// by. Python takes a list of floats, which no parameter kind holds. The parameter is thus in the
+/// signature and not offered.
 const WEIGHTS: Parameter = optional(
     "weights",
     Kind::Value(ValueType::Float),
@@ -290,7 +291,7 @@ const WEEK_MASK: Parameter = optional(
 
 /// `holidays` of the business-day calls: the dates that are no business day, a list of dates that
 /// Python takes of an iterable of dates, as a literal, and of an expression as it is. Polars takes
-/// one list of them, and broadcasts no receiver of one value to many.
+/// one list of them, and does not broadcast a scalar receiver to many values.
 const HOLIDAYS: Parameter =
     optional("holidays", Kind::Expression(LIST), Shape::One, "()").not_broadcasting();
 
@@ -342,7 +343,7 @@ const fn boolean(name: &'static str, default: &'static str) -> Parameter {
 const FORMAT: Parameter = optional("format", Kind::Value(ValueType::String), Shape::One, "None");
 
 /// The parameters `top_k_by` and `bottom_k_by` take: the keys that rank the rows, which are a list
-/// of expressions Python takes one or a list of, the count of rows, which Polars takes as one value
+/// of expressions Python takes one or a list of, the count of rows, which Polars takes as a scalar,
 /// as `top_k`'s is, and whether each key ranks the other way, one Boolean or one for each key.
 const K_BY: &[Parameter] = &[
     required("by", EXPRESSION, Shape::Many),
@@ -362,8 +363,8 @@ const FRAME_K: &[Parameter] = &[
     optional("reverse", Kind::Boolean, Shape::PerItem("by"), "False").keyword_only(),
 ];
 
-/// `n` of `shift`, a method of an expression and a step alike: how many rows the values move, one
-/// value Polars takes, where an integer literal without an explicit dtype keeps the dtype of a
+/// `n` of `shift`, a method of an expression and a step alike: how many rows the values move, a
+/// scalar for Polars, where an integer literal without an explicit dtype keeps the dtype of a
 /// count.
 const SHIFT_COUNT: Parameter = optional("n", Kind::Expression(INTEGER), Shape::One, "1")
     .with_role(Role::Count)
@@ -387,17 +388,17 @@ const FILL_BY_STRATEGY: Parameter =
     optional("strategy", Kind::Choice(FILL_STRATEGY), Shape::One, "None")
         .given_in_place_of("value");
 
-/// The key `min_by` and `max_by` pick the value by: another column of the same rows. The one value
-/// they give is the same for a literal beside a column as for two columns, so no value of the
+/// The key `min_by` and `max_by` pick the value by: another column of the same rows. Each gives a
+/// scalar, which is the same for a literal beside a column as for two columns. Thus no value of the
 /// receiver is broadcast to the many values of the key.
 const BY_KEY: Parameter = required("by", EXPRESSION, Shape::One).not_broadcasting();
 
 /// The parameter every comparison and every method of arithmetic or logic on two values takes.
 const OTHER: Parameter = required("other", EXPRESSION, Shape::One).with_role(Role::Operand);
 
-/// The parameter `dot` takes, which is multiplied by the value it follows and summed: the one value
-/// it gives is that of a literal beside a column as it is of two columns, so no value of it is met
-/// with each of the many values of the operand.
+/// The parameter `dot` takes, which is multiplied by the value it follows and summed. The scalar
+/// that `dot` gives is the same for a literal beside a column as for two columns. Thus no value of
+/// the receiver is broadcast to the many values of the operand.
 const DOT_OTHER: Parameter = OTHER.not_broadcasting();
 
 /// The parameter `is_close` takes, which only a numeric value adapts to the one it follows.
@@ -445,8 +446,9 @@ const fn a_length(name: &'static str) -> Parameter {
     required(name, EXPRESSION, Shape::One).with_role(Role::Length)
 }
 
-/// `other`: the list a method sets beside the one it follows, as a set of its elements: a column,
-/// an expression, or a list literal, whose elements Polars meets with the receiver's.
+/// `other`: the list a method sets beside the one it follows, as a set of its elements. It is a
+/// column, an expression or a list literal. Polars takes the elements of a list literal to a
+/// supertype with the receiver's.
 const PEER: Parameter = required("other", EXPRESSION, Shape::One).with_role(Role::Peer);
 
 /// `item`: what `contains` looks for in each sub-list or sub-array, which Polars takes as the value
@@ -454,7 +456,7 @@ const PEER: Parameter = required("other", EXPRESSION, Shape::One).with_role(Role
 const ITEM: Parameter = required("item", EXPRESSION, Shape::One).with_role(Role::Member);
 
 /// `element`: what `count_matches` counts in each sub-list or sub-array, which is compared with the
-/// elements and so adapts to the inner dtype, and of which Polars takes one value.
+/// elements and so adapts to the inner dtype, and which Polars reads as a scalar.
 const ELEMENT: Parameter = required("element", EXPRESSION, Shape::One)
     .with_role(Role::Element)
     .not_broadcasting()
@@ -462,7 +464,7 @@ const ELEMENT: Parameter = required("element", EXPRESSION, Shape::One)
 
 /// `patterns` of `str.find_many` and `str.extract_many`: the strings to look for in each string, as
 /// a list literal written with `polars.lit` or an expression that gives a list of strings. Polars
-/// meets the list of each row with the string of the same row, and one list with the string of
+/// searches each string for the patterns in the list of the same row. It broadcasts one list to
 /// every row.
 const MANY_PATTERNS: Parameter = required("patterns", Kind::Expression(LIST), Shape::One);
 
@@ -536,7 +538,7 @@ const STRICT_NOT_OFFERED: Parameter = STRICT.not_offered();
 
 /// What a replacement puts in place of what the pattern matches. Where the pattern is a regular
 /// expression, `$1` and `${name}` stand for the string of a group of the match, and `$$` for a
-/// dollar sign. Polars broadcasts a string of one value to the many values of it.
+/// dollar sign. Polars broadcasts a scalar string to each value of the expression.
 const REPLACEMENT: Parameter = required("value", EXPRESSION, Shape::One);
 
 /// A tolerance `is_close` takes: a float `>= 0`, which Python passes on as a float.
@@ -3563,8 +3565,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Substrings,
         accepts: STRING,
         parameters: &[
-            // Polars refuses a string of one value beside a column of separators where the table
-            // has no rows, so a separator is one value or as many as the strings.
+            // Where the table has no rows, Polars refuses a scalar string beside a column of
+            // separators. Thus `by` is a scalar or has as many values as the receiver.
             required("by", EXPRESSION, Shape::One).not_broadcasting(),
             required("n", Kind::Value(ValueType::Integer), Shape::One),
             boolean("inclusive", "False").keyword_only(),

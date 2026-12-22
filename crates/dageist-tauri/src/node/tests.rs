@@ -521,7 +521,7 @@ fn a_step_the_tables_record_polars_refusing_is_reported_at_its_method_and_the_ne
     assert_eq!(steps[0]["outcome"]["status"], "valid");
     let refused = &steps[1]["outcome"];
     assert_eq!(refused["status"], "refused");
-    // The sum is the first method, after the first call, of the pair's value.
+    // The sum is the first method, after the root, of the pair's value.
     assert_eq!(
         refused["location"],
         json!({

@@ -40,7 +40,7 @@ registered! {
     offers::read_literal,
     offers::option_offers,
     offers::step_entries,
-    sample_table::open_sample_window,
+    sample_table::open_sample_working_window,
     sample_table::open_sample_result,
     sample_table::table_block,
     windows::open_view_window,

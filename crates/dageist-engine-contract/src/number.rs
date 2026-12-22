@@ -20,7 +20,7 @@ pub fn format_float(number: f64) -> String {
         .unwrap_or((scientific.as_str(), "0"));
     let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
     let exponent: i32 = exponent.parse().unwrap_or(0);
-    // The number is 0.DIGITS times ten to this power.
+    // The float is 0.DIGITS times ten to this power.
     let point = exponent + 1;
     let length = i32::try_from(digits.len()).unwrap_or(i32::MAX);
     let body = if (-3..=16).contains(&point) {

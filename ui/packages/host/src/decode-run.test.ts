@@ -189,8 +189,8 @@ describe('the report of running the document-timing steps', () => {
     }
   });
 
-  it('asks the tables about an expression that begins with a connected list, as a literal of its dtype', () => {
-    // `holidays` is a list of dates: a count of values of a date of its own, and its length is one value.
+  it('asks the tables about an expression whose root is a connected list, as a literal of its dtype', () => {
+    // `holidays` is a list of dates: a count of values of a date of its own. Its length is a scalar.
     const walked = stepNamed(run, 'holiday_count').walk.expressions[0];
     expect(stepNamed(run, 'holiday_count').walk.notKnown).toBeNull();
     expect(walked?.calls[0]).toEqual({
@@ -344,7 +344,7 @@ describe('the report of a document with a step that holds something still to be 
   const run = decodeRun(incompleteFixture);
   const steps = run.steps;
 
-  it('says the step is incomplete at the beginning of the expression that is a hole', () => {
+  it('says the step is incomplete at the root of the expression that is a hole', () => {
     expect(steps.map((step) => step.outcome.status)).toEqual(['valid', 'incomplete', 'notRun']);
     expect(steps[1]?.outcome).toEqual({
       status: 'incomplete',
@@ -387,7 +387,7 @@ describe('the report built by hand for the variants no document gives together',
     return outcome.cause;
   };
 
-  it('reads a first call that has several columns', () => {
+  it('reads a root that has several columns', () => {
     expect(stepNamed(run, 'variants').expressions[0]).toEqual({
       location: {
         stepIndex: 0,
@@ -497,7 +497,7 @@ describe('the report built by hand for the variants no document gives together',
     });
   });
 
-  it('locates a refusal at the beginning of an expression', () => {
+  it('locates a refusal at the root of an expression', () => {
     const outcome = stepNamed(run, 'build').outcome;
     expect(outcome.status === 'refused' && outcome.location).toEqual({
       stepIndex: 1,

@@ -124,9 +124,9 @@ fn context_of(context_positions: &[ContextPositionRequest]) -> Result<Context, E
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) enum AfterRequest {
-    /// No value yet: a call would begin the expression.
+    /// No value yet: a call would be the root of the expression.
     Root,
-    /// A value of a class of dtype, and a shape.
+    /// A value of a class of dtype and of a result length.
     Value {
         #[serde(deserialize_with = "class_named")]
         dtype: Representative,
@@ -372,14 +372,14 @@ struct WrapOfferView {
     verdict: VerdictView,
 }
 
-/// Every function that begins an expression, offered or refused as the one that holds the
+/// Every root function of an expression, offered or refused as the one that holds the
 /// expression so far.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WrapsView {
     /// The insertion point of the expression so far, as the engine took it.
     insertion_point: InsertionPointView,
-    /// One for each function that begins an expression, ordered by identifier.
+    /// One for each root function of an expression, ordered by identifier.
     entries: Vec<WrapOfferView>,
 }
 
@@ -526,7 +526,7 @@ pub fn offers_view(
     })
 }
 
-/// Every function that begins an expression, offered or refused as the one that holds, as its
+/// Every root function of an expression, offered or refused as the one that holds, as its
 /// first argument, the expression found by following `context_positions` as it stands so far:
 /// `after` is what it has so far.
 pub fn wraps_view(

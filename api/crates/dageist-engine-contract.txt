@@ -1468,10 +1468,10 @@ pub fn dageist_engine_contract::RunCause::source(&self) -> core::option::Option<
 impl core::fmt::Display for dageist_engine_contract::RunCause
 pub fn dageist_engine_contract::RunCause::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_engine_contract::ScalarError
-pub dageist_engine_contract::ScalarError::ListElementDtype
-pub dageist_engine_contract::ScalarError::ListElementDtype::expected: dageist_engine_contract::Dtype
-pub dageist_engine_contract::ScalarError::ListElementDtype::found: dageist_engine_contract::Dtype
-pub dageist_engine_contract::ScalarError::ListElementDtype::index: usize
+pub dageist_engine_contract::ScalarError::ListInnerDtype
+pub dageist_engine_contract::ScalarError::ListInnerDtype::expected: dageist_engine_contract::Dtype
+pub dageist_engine_contract::ScalarError::ListInnerDtype::found: dageist_engine_contract::Dtype
+pub dageist_engine_contract::ScalarError::ListInnerDtype::index: usize
 pub dageist_engine_contract::ScalarError::MismatchedValue(dageist_engine_contract::Dtype)
 pub dageist_engine_contract::ScalarError::OutOfRange(dageist_engine_contract::Dtype)
 pub dageist_engine_contract::ScalarError::UnsupportedDtype(dageist_engine_contract::Dtype)

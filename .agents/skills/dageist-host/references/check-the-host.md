@@ -68,7 +68,7 @@ test. The test checks these cases:
 
 The recovery and ending tests list the processes of the system, so they run on
 Unix and on Windows. The check does not read the large sample table that
-`open_sample_window` generates. The worker tests of `dageist-polars` read
+`open_sample_working_window` generates. The worker tests of `dageist-polars` read
 tables through the worker. The check does not read the compatibility digest from
 the welcome of the worker, because the bridge does not serve it. The worker
 tests of `dageist-polars` hold it.

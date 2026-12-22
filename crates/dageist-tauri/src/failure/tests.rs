@@ -3,7 +3,7 @@ use super::{ErrorKind, ErrorView};
 /// The kind that follows `kind` in the list the view's contract gives, or `None` after the
 /// last. A list cannot be checked against the enum it lists, which Rust does not let a
 /// program enumerate, so this names every variant: adding one does not compile until it has
-/// a place here, and the test below walks the chain and expects it to be `ErrorKind::ALL`.
+/// an arm here, and the test below walks the chain and expects it to be `ErrorKind::ALL`.
 /// The walk reaches only the kinds linked from the first, so add a new kind inside or at the
 /// end of the chain.
 const fn next_kind(kind: ErrorKind) -> Option<ErrorKind> {

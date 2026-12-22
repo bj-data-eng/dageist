@@ -570,7 +570,11 @@ fn the_sample_commands_keep_the_open_table_between_requests() {
         json!({ "kind": "failed", "message": "no table is open" })
     );
 
-    let opened = call(&bridge, "open_sample_window", &json!({ "keys": 10 }));
+    let opened = call(
+        &bridge,
+        "open_sample_working_window",
+        &json!({ "keys": 10 }),
+    );
     assert_eq!(opened.status, 200);
     let shape = opened.json();
     assert_eq!(
@@ -617,14 +621,18 @@ fn a_working_window_over_the_limit_and_an_unknown_column_are_refused_by_the_comm
     let folder = SampleFolder::new("limits");
     let bridge = bridge(&folder, PORT);
 
-    let window = call(&bridge, "open_sample_window", &json!({ "keys": 50_001 }));
+    let window = call(
+        &bridge,
+        "open_sample_working_window",
+        &json!({ "keys": 50_001 }),
+    );
     assert_eq!(window.status, 422);
     assert_eq!(
         window.message(),
         "a working window holds at most 50000 keys"
     );
 
-    call(&bridge, "open_sample_window", &json!({ "keys": 5 }));
+    call(&bridge, "open_sample_working_window", &json!({ "keys": 5 }));
     let block = call(
         &bridge,
         "table_block",
@@ -714,7 +722,7 @@ fn a_body_that_is_not_sent_as_json_is_refused_before_any_command_runs() {
             &bridge,
             raw_request(
                 "POST",
-                "/bridge/open_sample_window",
+                "/bridge/open_sample_working_window",
                 &headers,
                 br#"{"keys": 1}"#,
             ),
@@ -1039,7 +1047,7 @@ fn through_a_socket_the_open_table_is_kept_across_connections() {
         address,
         &raw_request(
             "POST",
-            "/bridge/open_sample_window",
+            "/bridge/open_sample_working_window",
             &headers,
             br#"{"keys": 10}"#,
         ),

@@ -86,7 +86,7 @@ export interface BlockView {
   readonly numbers: readonly string[];
   /** The block in a line, such as `7 rows × 5 columns · 1.6 KB · built in 850 µs`. */
   readonly report: string;
-  /** The cells of each column asked for, in the order asked, a missing value as `null`. Each column has a cell for every number. */
+  /** The cells of each column asked for, in the order asked, a null as `null`. Each column has a cell for every number. */
   readonly columns: ReadonlyArray<ReadonlyArray<string | null>>;
 }
 
@@ -202,7 +202,8 @@ export type SettingView =
   /** An expression that reads this column. */
   | { readonly kind: 'column'; readonly column: string }
   /**
-   * An expression that begins with `polars.element` and calls this method, named without its owner.
+   * An expression whose root is `polars.element` and that calls this method, named without its
+   * owner.
    */
   | { readonly kind: 'element'; readonly method: string }
   /**
@@ -369,7 +370,7 @@ export type InputView =
       readonly from: OriginView;
       readonly columns: readonly NamedDtypeView[];
     }
-  /** A single value, as the engine writes it, or `null` where it is null. */
+  /** A connected value, as the engine writes it, or `null` where it is null. */
   | {
       readonly kind: 'value';
       readonly name: string;
@@ -561,7 +562,7 @@ export type SegmentView =
   | { readonly kind: 'key'; readonly index: number }
   /** The value of an entry of pairs. */
   | { readonly kind: 'value'; readonly index: number }
-  /** What an expression begins with. */
+  /** The root of an expression. */
   | { readonly kind: 'root' }
   /** A method of an expression, counted from the first one. */
   | { readonly kind: 'method'; readonly index: number };
@@ -597,12 +598,12 @@ export type ResolutionView =
   | { readonly kind: 'several'; readonly dtypes: readonly string[] }
   /** A condition that still lacks its `then`. */
   | { readonly kind: 'unfinished' }
-  /** An expression that begins with `element`, which has no dtype outside a pivot. */
+  /** An expression whose root is `element`, which has no dtype outside a pivot. */
   | { readonly kind: 'noContext' }
   /** Polars refuses the expression up to here, with this reason. */
   | { readonly kind: 'refused'; readonly reason: string };
 
-/** The dtype of an expression after what it begins with and after each of its methods. */
+/** The dtype of an expression's root, and of the expression after each of its methods. */
 export interface ExpressionDtypesView {
   readonly location: LocationView;
   readonly root: ResolutionView;
@@ -626,7 +627,7 @@ export type ConditionStateView = (typeof CONDITION_STATES)[number];
 
 /** What an expression has so far, where a call would follow it. */
 export type AfterView =
-  /** No value yet: the call begins an expression. */
+  /** No value yet: the call is the root of an expression. */
   | { readonly kind: 'root' }
   /** A value, which an expression method follows. `dtype` is the class of its dtype. */
   | { readonly kind: 'value'; readonly dtype: string; readonly resultLength: ResultLengthView }
@@ -844,7 +845,7 @@ export interface WalkedExpressionView {
   readonly location: LocationView;
   /** `null` where no named position holds the expression. */
   readonly context: ContextView | null;
-  /** What the expression begins with, then each method. */
+  /** The root of the expression, then each method. */
   readonly calls: readonly WalkedCallView[];
   /**
    * The position of each method, and after them the position a method added at the end
@@ -894,7 +895,7 @@ export interface WalkView {
 export type CauseView =
   /** The step names a table that is not connected. */
   | { readonly kind: 'unknownTable'; readonly name: string }
-  /** An expression begins with an input that is not a connected value or list. */
+  /** The root of an expression is an input that is not a connected value or list. */
   | { readonly kind: 'unknownInput'; readonly name: string }
   /** The catalogue could not build the call. */
   | { readonly kind: 'build'; readonly reason: string }
@@ -957,7 +958,7 @@ export type OutcomeView =
     }
   /**
    * The step holds something still to be picked, at this location, which is
-   * what the expression that is a hole begins with. It was walked up to it and
+   * the root of the expression that is a hole. It was walked up to it and
    * not built.
    */
   | { readonly status: 'incomplete'; readonly location: LocationView }
@@ -1010,7 +1011,7 @@ export interface NamedArgumentView {
   readonly value: ArgumentView;
 }
 
-/** What an expression begins with. */
+/** The root of an expression. */
 export type RootView =
   /** A call of a function that makes an expression, or `polars.when`. */
   | { readonly kind: 'call'; readonly call: CallView }
@@ -1031,7 +1032,7 @@ export interface ArgumentPairView {
  * `ArgumentView` in crates/dageist-tauri/src/document.rs.
  */
 export type ArgumentView =
-  /** An expression: what it begins with, then the methods after it. */
+  /** An expression: its root, then the methods after it. */
   | {
       readonly kind: 'expression';
       readonly root: RootView;
@@ -1195,11 +1196,11 @@ export type ProblemView =
   /** A function that takes no expression an expression could be the first value of. */
   | { readonly kind: 'takesNoExpression'; readonly entry: string }
   /**
-   * An entry or an expression that is no group of conditions; `entry` is `null` for one that begins
-   * with no call.
+   * An entry or an expression that is no group of conditions; `entry` is `null` for one whose root
+   * is not a call.
    */
   | { readonly kind: 'notAGroup'; readonly entry: string | null }
-  /** An expression that does not begin with `when`, as a condition does. */
+  /** An expression whose root is not `when`, as a condition's is. */
   | { readonly kind: 'notACondition'; readonly entry: string | null }
   /** An option that Polars refuses every other word of, for this reason. */
   | { readonly kind: 'cannotAdd'; readonly reason: string }
@@ -1245,7 +1246,7 @@ export type ExpressionRequest =
   | { readonly kind: 'input'; readonly name: string }
   | { readonly kind: 'literal'; readonly literal: LiteralRequest };
 
-/** What an expression begins with, for an edit that changes only that. */
+/** The root of an expression, for an edit that changes only the root. */
 export type RootRequest =
   | { readonly kind: 'hole' }
   | { readonly kind: 'input'; readonly name: string }
@@ -1431,11 +1432,11 @@ export interface ArgumentRequest {
 /** Which candidates are asked about, and where they would be given. */
 export interface FitsRequest {
   /**
-   * The positions that hold the expression a candidate would begin, or `null` when it is only an
-   * argument.
+   * The positions that hold the expression whose root a candidate would be, or `null` when it is
+   * only an argument.
    */
   readonly rootContextPositions: readonly ContextPositionView[] | null;
-  /** The argument a candidate would be given, or `null` when it only begins an expression. */
+  /** The argument a candidate would be given, or `null` when it is only a root. */
   readonly argument: ArgumentRequest | null;
   readonly candidates: readonly CandidateRequest[];
 }
@@ -1760,7 +1761,7 @@ export interface Host {
    */
   readonly wrapsAt: (insertionPoint: InsertionPointRequest) => Promise<WrapsView>;
   /**
-   * Asks which of the candidates fit a slot: as what an expression begins with,
+   * Asks which of the candidates fit a slot: as the root of an expression,
    * as the argument of a method, or both. It rejects with `unknownName` for an
    * entry, a parameter or a position the engine does not know.
    */
@@ -1784,7 +1785,7 @@ export interface Host {
    */
   readonly stepEntries: (request: StepEntriesRequest) => Promise<StepEntriesView>;
   /** Opens a working window of `keys` whole keys of the sample table, held in memory. */
-  readonly openSampleWindow: (keys: number) => Promise<TableView>;
+  readonly openSampleWorkingWindow: (keys: number) => Promise<TableView>;
   /** Opens the whole sample table where it is stored, without loading it. */
   readonly openSampleResult: () => Promise<TableView>;
   /** Fetches a block of the open table, its cells written as strings. */

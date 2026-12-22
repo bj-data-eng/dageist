@@ -1,6 +1,6 @@
 //! Figures written as strings, for the view to show as they are.
 //!
-//! The view formats no number: a count, a size or a time is a string from here,
+//! The view formats no numeric value: a count, a size or a time is a string from here,
 //! written the same way wherever it is shown.
 //!
 //! The figures are English: groups of three digits are separated by commas, a

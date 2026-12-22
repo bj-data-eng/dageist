@@ -32,7 +32,7 @@ The profile `release` uses the settings of the wheels that Polars builds, as the
 Polars is nearly all of the binary, so these settings decide its size. The table compares them on
 one program, on an 8-core Apple silicon machine that ran the builds beside the measurements. The
 figures are approximate, and their ratios are the result. The working window is the time that the
-host command `open_sample_window` needs to open 50,000 keys of a generated 2 GB Parquet sample.
+host command `open_sample_working_window` needs to open 50,000 keys of a generated 2 GB Parquet sample.
 Each build ran in turn, and the table gives the median.
 
 | Build | Binary | gzip | Working window | Clean build |
