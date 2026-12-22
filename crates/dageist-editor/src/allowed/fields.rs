@@ -29,9 +29,9 @@ pub struct Field {
     dtype: Option<Dtype>,
     /// What a field that is a struct holds, where that is known.
     fields: Option<Fields>,
-    /// Whether the field was made of a numeric literal without an explicit dtype, which Polars
-    /// keeps open. What reads the field and is combined with another numeric value gives the dtype
-    /// of that value, not the one the struct is written with.
+    /// Whether the field was made of a numeric literal without an explicit dtype, whose dtype
+    /// Polars keeps dynamic. What reads the field and is combined with another numeric value gives
+    /// the dtype of that value, not the one the struct is written with.
     from_literal_without_dtype: bool,
     /// The width of the `Array` the field is, where it is one whose width is known.
     width: Option<usize>,
@@ -41,7 +41,7 @@ impl Field {
     /// The dtype of the field as a result, `None` where it is not known.
     fn result_dtype(&self) -> Option<ResultDtype> {
         let result = ResultDtype::of_dtype(self.dtype.clone()?);
-        // A numeric literal left open takes the dtype of the numeric value it is combined with,
+        // A dynamic literal takes the dtype of the numeric value it is combined with,
         // which the tables do not say.
         Some(if self.from_literal_without_dtype {
             result.without_class()
@@ -672,8 +672,8 @@ pub(super) fn gives(
                     "count"
                 },
             );
-            // The values keep what the receiver is: a numeric literal left open, the fields of a
-            // struct, with a numeric literal left open in it, and the width of an `Array`.
+            // The values keep what the receiver is: a dynamic literal, the fields of a
+            // struct, with a dynamic literal in it, and the width of an `Array`.
             let mut values = Field::of_class(name, receiver);
             values.from_literal_without_dtype = chosen.follows_a_literal_without_dtype;
             if receiver == Some(Representative::Struct)

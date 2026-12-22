@@ -234,7 +234,11 @@ fn a_null_that_is_the_receiver_of_a_set_is_allowed_as_the_other_list_is() {
                 json!({ "other": column_argument("integers") }),
             )],
         );
-        assert_eq!(refused_by(expression), None, "{method} of a typed null");
+        assert_eq!(
+            refused_by(expression),
+            None,
+            "{method} of a null with an explicit dtype"
+        );
     }
 }
 

@@ -503,7 +503,7 @@ struct Around<'a> {
     follows_dynamic: bool,
     /// Whether the value the method follows is a dynamic literal as a function that
     /// finds the supertype of it does, which a cumulative sum settles and a function that finds
-    /// the supertype of numeric literals without an explicit dtype keeps open, as
+    /// the supertype of numeric literals without an explicit dtype keeps dynamic, as
     /// [`ForLookup::Dynamic`](literals::ForLookup::Dynamic) says.
     follows_dynamic_in_supertype: bool,
     /// Whether the value the method follows is a numeric literal that Polars keeps without an

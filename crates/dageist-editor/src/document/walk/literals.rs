@@ -207,7 +207,7 @@ pub(super) fn dynamic_after(
     let keeps_the_dtype =
         keeps_the_class(result, receiver) && gives_back_every_fallback_dtype(entry, questions)?;
     // A logarithm gives a float for an integer, which settles it, and gives back the float a
-    // float literal is, which Polars keeps open, whatever its base is: the tables say it
+    // float literal is, which Polars keeps dynamic, whatever its base is: the tables say it
     // for every dtype that such a literal may fall back to, so they cannot say it for this one.
     let keeps_a_float_dynamic = matches!(entry.id().as_str(), "Expr.log" | "Expr.log10")
         && matches!(

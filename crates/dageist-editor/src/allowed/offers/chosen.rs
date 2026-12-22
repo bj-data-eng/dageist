@@ -54,8 +54,8 @@ pub struct Chosen<'a> {
     /// The arguments that are a numeric literal without an explicit dtype, which adapts to what it
     /// is combined with.
     pub(in crate::allowed) literals_without_dtype: &'a [&'a str],
-    /// The call follows a numeric literal without an explicit dtype, which it keeps open in what
-    /// it makes.
+    /// The call follows a numeric literal without an explicit dtype, which stays dynamic in the
+    /// result.
     pub(in crate::allowed) follows_a_literal_without_dtype: bool,
     /// How many other expressions stand beside this one in the list it is an item of: the other
     /// predicates of a filter.

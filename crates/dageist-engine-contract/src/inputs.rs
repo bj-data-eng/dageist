@@ -160,7 +160,7 @@ impl InputDescription {
 pub enum InputBinding {
     /// A lazy frame, whose schema can be resolved by the engine.
     Table(Frame),
-    /// A single typed value.
+    /// A connected value.
     Value(Scalar),
     /// A materialized column or parameter list.
     List(ConnectedColumn),

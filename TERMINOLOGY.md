@@ -81,7 +81,7 @@ refusals and errors, documentation, comments, test names and identifiers.
 | parameter kind | What a parameter of the catalogue holds, such as an expression, a dtype or a pattern. The argument of the parameter has the same kind. |
 | insertion point | Where an entry would be added in an expression: the context it is in and what precedes it. |
 | root | The function call, connected input or hole that an expression's methods follow. |
-| connected input | A table, a value or a list that a step reads from the graph by its name. A connected value is one value. A connected list holds the values of a column of another table, or a list set on the graph. |
+| connected input | A table, a value or a list that a step reads from the graph by its name. A connected value is one value. A connected list holds the values of one column of another node's table. |
 | receiver | The expression a method is called on. |
 | step entry | A catalogue entry a step can begin with. |
 | syntax unit | One drawn element of an expression in the step editor. |

@@ -1218,7 +1218,7 @@ pub enum Shifted {
 /// What a shift is filled with, as far as the rule reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShiftFill<'a> {
-    /// A numeric literal without an explicit dtype, which Polars keeps open.
+    /// A numeric literal without an explicit dtype, which Polars keeps dynamic.
     LiteralWithoutDtype,
     /// A value of a class of the tables, a null given a dtype among them, of which the caller holds
     /// the class alone.
