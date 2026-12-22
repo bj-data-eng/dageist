@@ -40,9 +40,9 @@ fn float(value: f64) -> Result<(Literal, Option<&'static str>), Unread> {
 }
 
 #[test]
-fn a_number_entered_for_an_expression_reads_as_the_document_writes_it_and_as_a_string() {
-    // An integer is the narrowest integer dtype it fits, a number with a decimal point or an
-    // exponent is a float, and the string itself is always a reading.
+fn a_numeric_literal_entered_for_an_expression_reads_as_the_document_writes_it_and_as_a_string() {
+    // An integer is the narrowest integer dtype it fits, and a JSON number with a decimal point or
+    // an exponent is a float. The string itself is always a reading.
     for (entered, number) in [
         ("12", integer(12, "Int32")),
         ("-5", integer(-5, "Int32")),
@@ -63,7 +63,7 @@ fn a_number_entered_for_an_expression_reads_as_the_document_writes_it_and_as_a_s
 }
 
 #[test]
-fn white_space_around_a_number_is_not_part_of_it_and_the_string_is_kept_as_entered() {
+fn white_space_around_a_numeric_literal_is_not_part_of_it_and_the_string_is_kept_as_entered() {
     assert_eq!(
         readings(" 5\t", LiteralTarget::Expression),
         [integer(5, "Int32"), string(" 5\t")]
@@ -158,7 +158,7 @@ fn a_parameter_that_takes_a_float_reads_an_integer_as_one() {
 }
 
 #[test]
-fn a_parameter_that_takes_a_number_or_a_string_reads_a_number_and_then_a_string() {
+fn a_parameter_that_takes_a_numeric_or_string_literal_reads_a_numeric_literal_and_then_a_string() {
     assert_eq!(
         readings("7", LiteralTarget::Value(ValueType::Any)),
         [integer(7, "Int32"), string("7")]
@@ -170,7 +170,7 @@ fn a_parameter_that_takes_a_number_or_a_string_reads_a_number_and_then_a_string(
 }
 
 #[test]
-fn a_parameter_that_takes_a_string_reads_it_as_it_is_even_if_it_is_a_number() {
+fn a_parameter_that_takes_a_string_reads_it_as_it_is_even_if_it_is_numeric() {
     assert_eq!(
         readings("7", LiteralTarget::Value(ValueType::String)),
         [string("7")]
@@ -233,9 +233,9 @@ fn the_words_that_say_why_a_string_is_not_read_are_those_a_person_reads() {
 
 #[test]
 fn the_smallest_and_largest_integers_an_i64_holds_are_read_without_overflowing() {
-    // 2^53 - 1 is the largest integer read as one, on either side of zero; the numbers
-    // beyond it, up to and including the ends of an i64, read as the float nearest to them,
-    // and a parameter that takes an integer refuses them.
+    // 2^53 - 1 is the largest integer read as one, on either side of zero. The integers beyond it,
+    // up to and including the ends of an i64, read as the nearest float. A parameter that takes an
+    // integer refuses them.
     let integer_target = LiteralTarget::Value(ValueType::Integer);
     for (entered, nearest) in [
         ("9007199254740991", None),
@@ -345,7 +345,7 @@ fn a_parameter_that_takes_one_type_of_value_reads_no_boolean() {
 }
 
 #[test]
-fn a_list_of_numbers_strings_and_booleans_reads_as_the_list_python_makes_of_them_and_as_a_string() {
+fn a_list_of_literals_reads_as_the_list_python_makes_of_them_and_as_a_string() {
     let items = |written: &str| match readings(written, LiteralTarget::Expression)
         .into_iter()
         .next()
@@ -423,7 +423,7 @@ fn a_list_python_cannot_read_as_one_dtype_is_refused_with_its_words() {
 }
 
 #[test]
-fn what_is_in_square_brackets_but_no_list_of_numbers_strings_and_booleans_is_only_a_string() {
+fn what_is_in_square_brackets_but_is_no_list_of_literals_is_only_a_string() {
     for entered in [
         "[1, 2",
         "1, 2]",

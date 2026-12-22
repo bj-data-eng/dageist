@@ -511,9 +511,9 @@ impl Workspace {
         result
     }
 
-    /// The session, locked for as long as the guard is held. Hold it only to read or make an
-    /// edit; work a graph out on a [`snapshot`](Self::snapshot), so that reading files does not
-    /// keep other commands waiting.
+    /// The session, locked for as long as the guard is held. Hold it only to read or make an edit.
+    /// Work a graph out on a [`worked_snapshot`](Self::worked_snapshot), so that reading files does
+    /// not keep other commands waiting.
     pub(crate) fn lock(&self) -> MutexGuard<'_, Session> {
         self.session.lock().unwrap_or_else(PoisonError::into_inner)
     }

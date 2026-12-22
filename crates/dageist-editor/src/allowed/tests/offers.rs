@@ -118,7 +118,7 @@ fn a_column_or_a_literal_given_its_dtype_gives_it() {
             ResultLength::FrameLength
         );
     }
-    // A literal is one value.
+    // A literal is a scalar.
     let literal = giving("polars.lit", &root, Representative::Int8);
     assert_eq!(result_of(&literal).as_deref(), Some("Int8"), "{literal:?}");
     assert_eq!(
@@ -647,7 +647,7 @@ fn a_condition_holds_an_expression_as_its_predicate_only_where_the_expression_gi
     let refusal = when(&number)
         .refusal()
         .cloned()
-        .expect("a number is no test");
+        .expect("an integer is no test");
     assert_eq!(
         refusal.source(),
         RefusalSource::Rule(Rule::ConditionPredicateIsBoolean)

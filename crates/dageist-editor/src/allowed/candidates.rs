@@ -124,14 +124,13 @@ impl Fit {
         self.dtype
     }
 
-    /// Whether the candidate may be given there, or why not. A candidate
-    /// given as an expression is judged as what one begins with: a column as
-    /// `polars.col` of its dtype, a literal and a connected input as a
-    /// literal, and the verdict says whether the expression may end there.
-    /// Where the `Slot` is only an argument, the verdict is the method's. Where
-    /// it is both, the candidate is refused where either refuses it, and
-    /// otherwise the verdict has the result and the shape of the method's and,
-    /// as its ending, whether the expression the candidate begins may end there.
+    /// Whether the candidate may be given there, or why not. A candidate given as an expression is
+    /// judged as the root of one. A column is judged as `polars.col` of its dtype, and a literal or
+    /// a connected input as a literal. The verdict says whether the expression may end there. Where
+    /// the `Slot` is only an argument, the verdict is the method's. Where it is both, the candidate
+    /// is refused where either refuses it. Otherwise the verdict has the dtype and the result
+    /// length of the method's. Its ending says whether the expression with the candidate as its
+    /// root may end there.
     #[must_use]
     pub const fn verdict(&self) -> &Verdict {
         &self.verdict
@@ -247,11 +246,10 @@ pub fn fit(
                 offer_input(&insertion_point, dtype, ResultLength::Scalar, questions)?
             }
         };
-        // Either side may refuse it. Where both allow it, what the call it is given to gives, its
-        // result and its shape, is the argument's, and whether the expression the candidate
-        // begins may end there is that expression's: the argument's ending says whether the
-        // result of the call may end the expression the call is in, which is not the candidate's
-        // expression.
+        // Either side may refuse it. Where both allow it, the dtype and result length of the call
+        // are the argument's. Whether the candidate's own expression may end there is that
+        // expression's to say. The argument's ending says whether the result of the call may end
+        // the expression the call is in, which is not the candidate's expression.
         verdict = match (verdict, found) {
             (_, refused @ Verdict::Refused(_)) => Some(refused),
             (Some(Verdict::Allowed(argument)), Verdict::Allowed(root)) => {

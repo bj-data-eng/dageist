@@ -11,9 +11,9 @@ use std::fmt;
 /// Why whether an expression may end is not known.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unknown {
-    /// A root function takes the dtype of a column or of
-    /// a literal, which its arguments decide, and the table measured it with one
-    /// argument. The dtype of what it gives was not told to [`offer`].
+    /// A root function takes the dtype of a column or of a literal, which its arguments decide, and
+    /// the table measured it with one argument. The dtype of what it gives was not told to
+    /// [`offer`](super::offer).
     TheFunctionsDtype,
     /// A dtype that is needed is not known: the argument that decides what a
     /// method gives is not chosen.
@@ -142,8 +142,10 @@ impl Allowance {
         self
     }
 
-    /// The same allowance with the dtype and the shape a call gives for every number the
-    /// argument could be, as [`same_for_any_literal_without_dtype`] finds them.
+    /// The same allowance with the dtype and result length that a call gives for every dtype of a
+    /// numeric literal argument.
+    /// [`same_for_any_literal_without_dtype`](super::literals_without_dtype::same_for_any_literal_without_dtype)
+    /// finds them.
     pub(in crate::allowed) fn with_result(
         mut self,
         result: ResultDtype,
@@ -154,8 +156,9 @@ impl Allowance {
         self
     }
 
-    /// The same allowance whose result is `result`, in the shape it had: where the walk knows more
-    /// of the dtype than the table, which measured a class on one dtype of it, or less.
+    /// The same allowance whose result is `result`, with the result length it had. This is for a
+    /// dtype of which the walk knows more than the table, or less. The table measured a class on
+    /// one dtype of it.
     #[must_use]
     pub(crate) fn with_result_dtype(mut self, result: ResultDtype) -> Self {
         self.result = Some(result);
@@ -193,13 +196,13 @@ impl Allowance {
     }
 
     /// The columns the entry writes where it writes several, one for each field of a struct it
-    /// unnests, and the fields are known: the expression has no dtype of one value then.
+    /// unnests, and the fields are known. The expression has no single dtype then.
     #[must_use]
     pub const fn columns(&self) -> Option<&Fields> {
         self.columns.as_ref()
     }
 
-    /// Whether the expression gives one value after the entry.
+    /// The result length of the expression after the entry.
     #[must_use]
     pub const fn result_length(&self) -> ResultLength {
         self.result_length

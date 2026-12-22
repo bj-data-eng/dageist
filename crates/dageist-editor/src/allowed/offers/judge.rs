@@ -251,9 +251,9 @@ pub(super) fn judge(
         return refuse(rule_refusal(Rule::OneColumnIsNeeded));
     }
     // Arithmetic on a struct is done field by field, each by its own dtype and that of the other
-    // operand, and differs for each call: a struct of numbers is added to a number, a `String`
-    // field refuses it, a `List` field is added as a list. The tables measured one struct, of an
-    // integer and a string, so they say nothing of the others.
+    // operand. It differs for each call: a struct of numeric fields is added to a numeric value. A
+    // `String` field refuses that value, and a `List` field is added as a list. The tables measured
+    // one struct, of an integer and a string, so they say nothing of the others.
     let struct_arithmetic = is_method(entry)
         && entry.family() == dageist_catalog::Family::Arithmetic
         && (receiver_class == Some(Representative::Struct)
@@ -414,10 +414,9 @@ pub(super) fn judge(
             OptionsGive::Unknown => result = None,
             OptionsGive::Gives(produces) => {
                 result = Some(produces.result.clone());
-                // The option table was measured on a column. What follows one
-                // value is another matter: a window that joins gives that value
-                // again, not a list of it. Where the option changes what the
-                // method gives, it is not known after one value.
+                // The option table was measured on a column. What follows a scalar is another
+                // matter: a window that joins gives that value again, not a list of it. Where the
+                // option changes what the method gives, it is not known after a scalar.
                 if receiver_result_length == ResultLength::Scalar && result != fit.result {
                     result = None;
                 }
@@ -425,9 +424,9 @@ pub(super) fn judge(
             }
         }
         // Polars gives a column that is no `List` or `Array` as it is by `explode` and
-        // `list.explode`, whatever the Boolean options, which the tables measured as the elements
-        // it gives of a list: as many values, or one, in the shape of what it follows. The elements
-        // of a `List` or an `Array` are a count.
+        // `list.explode`, whatever the Boolean options. The tables measured these methods as the
+        // elements they give of a list. Such a column keeps its values and the result length of
+        // what it follows. The elements of a `List` or an `Array` are a count.
         if dageist_catalog::Counting::of(entry, chosen.options)
             == Some(dageist_catalog::Counting::TheElements)
             && !dtype.is_nested()
@@ -543,7 +542,7 @@ pub(super) fn judge(
             result = None;
         }
     }
-    // What follows a struct by arithmetic keeps its shape and has no dtype the tables say.
+    // What follows a struct by arithmetic keeps its result length and has no dtype the tables say.
     if (struct_arithmetic || supertype_of_other_fields)
         && let After::Value {
             result_length: kept,
@@ -638,18 +637,18 @@ pub(super) fn judge(
             }
         }
         ends = cell.ends.clone();
-        // A having needs one value for each group, which the table measured of an entry that gives
-        // one value for each row of a group as refused, whatever the receiver is: where what the
-        // entry follows is one value it gives one, and the rules of how the expression ends say
-        // what a predicate may be. What the entry may stand after is the line of the expression
+        // A `having` needs one value per group. Thus, the table measured as refused an entry that
+        // gives one value per row of a group, whatever the receiver is. Where what the entry
+        // follows is a scalar, the entry gives a scalar. The rules of how the expression ends then
+        // say what a predicate may be. What the entry may stand after is the line of the expression
         // that continues.
         if insertion_point.context.outer() == Outer::Having {
             ends = Outcome::Allowed(None);
         }
     }
-    // A method that follows one value gives one: the aggregate of a value is that value, and a
-    // method that takes some of the values of one keeps it. One that follows a count that the
-    // data or the arguments decide, and gives a value for each of them, gives that count.
+    // A method that follows a scalar gives a scalar. The aggregate of a scalar is that value, and a
+    // method that takes some of its values keeps it. One that follows a count that the data or the
+    // arguments decide, and gives a value for each of them, gives that count.
     match insertion_point.after {
         After::Value {
             result_length: ResultLength::Scalar,
@@ -667,11 +666,10 @@ pub(super) fn judge(
     if let Some(given) = chosen.result_length {
         result_length = given;
     }
-    // Where the values are evaluated on the rows of each group, a method that takes some of the
-    // values of one value, as `drop_nulls`, `unique`, `head` and `mode` do, gives a list of them
-    // for each group, which is many values and not the one value it takes them of: Polars keeps
-    // one value that a method keeps whole, as `sort` and `abs` do, and gathers what is taken
-    // into a list.
+    // This is for values that are evaluated on the rows of each group. There, `drop_nulls`,
+    // `unique`, `head`, `mode` and the like take some of the values of a scalar. Each gives a list
+    // of them for each group, which is many values and not that scalar. Polars keeps a scalar that
+    // a method keeps whole, as `sort` and `abs` do. It gathers what is taken into a list.
     if matches!(
         insertion_point.context.outer(),
         Outer::Aggregate | Outer::Having
@@ -688,9 +686,9 @@ pub(super) fn judge(
     {
         result_length = ResultLength::FrameLength;
     }
-    // What a method that takes some of the values says of how it ends is what the table of counts
-    // says of the count it gives, which it is not where what it follows is one value: the first of
-    // one value is that value, which ends where one value does.
+    // For a method that takes some of the values, the table of counts says how its count may end.
+    // That does not apply after a scalar: the first value of a scalar is that scalar, which ends
+    // where a scalar does.
     if result_length != ResultLength::Counted
         && matches!(
             dageist_catalog::Counting::of(entry, chosen.options),
@@ -702,9 +700,9 @@ pub(super) fn judge(
     // Whether it may also end the expression there: a rule first, so that its
     // words explain the refusal, then what Polars said of an entry that ends.
     let boolean_needed = boolean_needed(insertion_point.context);
-    // A field that is read is a value of its own dtype, which the tables measured as a number: it
-    // ends where a value of that dtype does, as an expression that begins with one does, which the
-    // rules judge.
+    // A field that is read is a value of its own dtype, which the tables measured as numeric. It
+    // ends where a value of that dtype does, as an expression with a root of that dtype does, which
+    // the rules judge.
     let read = matches!(struct_gives, Gives::Field(Some(_)))
         .then(|| struct_gives.result())
         .flatten()
@@ -810,11 +808,10 @@ pub(super) fn judge(
         ending = Ending::NotKnown(Unknown::AnUnnestAmongPredicates);
     }
     // Polars keeps a numeric literal without an explicit dtype open in a struct that is a join's
-    // key, as `dyn float` in its dtype, so the key does not match the other table's key that the
-    // number resolves to, though both are one dtype: a key made of such a struct, or of a field
+    // key, as `dyn float` in its dtype. Thus, the key does not match the other table's key that the
+    // literal resolves to, though both are one dtype. A key made of such a struct, or of a field
     // read from one, is not told. What follows such a struct and is no struct, as the string it is
-    // encoded as, is settled. The walk tells the same of a dynamic literal
-    // outside a struct.
+    // encoded as, is settled. The walk tells the same of a dynamic literal outside a struct.
     let in_a_key = matches!(
         insertion_point.context.outer(),
         Outer::JoinLeft | Outer::JoinRight
@@ -833,8 +830,8 @@ pub(super) fn judge(
     {
         ending = Ending::NotKnown(Unknown::ALiteralWithoutDtypeInAKey);
     }
-    // Several columns of a field read with several names are no dtype of one value, and the tables
-    // measured one name: where the context is no item of a select or a sort key, they do not say.
+    // Several columns of a field read with several names have no single dtype. The tables measured
+    // one name. Thus, where the context is no item of a select or a sort key, they do not say.
     let columns = struct_gives.columns().cloned();
     if id == "Expr.struct.field"
         && columns.as_ref().is_some_and(|columns| columns.len() >= 2)

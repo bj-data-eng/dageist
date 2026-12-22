@@ -102,10 +102,10 @@ impl<'a> Chosen<'a> {
         self
     }
 
-    /// The options set, each by the parameter's name and the value as the
-    /// option table writes it (`true`, `false`, `unset`, or the word of a
-    /// choice), as [`options`] takes them. A method is refused for the options
-    /// that Polars refuses.
+    /// The options set, each by the parameter's name and the value as the option table writes it
+    /// (`true`, `false`, `unset`, or the word of a choice), as
+    /// [`options`](dageist_catalog::allowed::options) takes them. A method is refused for the
+    /// options that Polars refuses.
     #[must_use]
     pub const fn with_options(mut self, options: &'a [(&'a str, &'a str)]) -> Self {
         self.options = options;
@@ -241,8 +241,8 @@ impl<'a> Chosen<'a> {
         self
     }
 
-    /// That the call follows a numeric literal without an explicit dtype, as the first call of an
-    /// expression that begins with one does.
+    /// That the call follows a numeric literal without an explicit dtype, as a method does after
+    /// such a literal root.
     #[must_use]
     pub(crate) const fn following_a_literal_without_dtype(mut self, open: bool) -> Self {
         self.follows_a_literal_without_dtype = open;
@@ -272,7 +272,7 @@ impl<'a> Chosen<'a> {
         self
     }
 
-    /// The integers the call is given, each as `(parameter, number)`: how many parts a string is
+    /// The integers the call is given, each as `(parameter, integer)`: how many parts a string is
     /// split into.
     #[must_use]
     pub const fn with_integers(mut self, integers: &'a [(&'a str, i64)]) -> Self {
@@ -280,7 +280,7 @@ impl<'a> Chosen<'a> {
         self
     }
 
-    /// The floats a call of a document is given, each as `(parameter, number)`: the decay of an
+    /// The floats a call of a document is given, each as `(parameter, float)`: the decay of an
     /// exponentially weighted method.
     #[must_use]
     pub const fn with_floats(mut self, floats: &'a [(&'a str, f64)]) -> Self {
@@ -343,29 +343,29 @@ impl<'a> Chosen<'a> {
         self
     }
 
-    /// That the values the entry gives are many, as those of a connected list
-    /// are, and not one as a literal's is. An entry that makes a value gives
-    /// one unless told so; a method's shape is the table's.
+    /// That the entry gives many values, as a connected list does, and not a scalar as a literal
+    /// does. An entry that makes a value gives a scalar unless told so; a method's result length is
+    /// the table's.
     #[must_use]
     pub const fn giving_many(self) -> Self {
         self.giving_result_length(ResultLength::FrameLength)
     }
 
-    /// That the values the call gives have the `result_length`, where the arguments it is given
-    /// decide it and the tables, which measured one receiver and arguments of columns, do not:
-    /// a method that is given an operand of many values gives many of one, and one that takes
-    /// the values of its argument gives as many as it does. It decides whether the expression
-    /// may end where it does.
+    /// That the values the call gives have the `result_length`. This is for a length that the
+    /// arguments decide. The tables measured one receiver with arguments of columns, so they do not
+    /// say it. A method that is given an operand of many values gives many values of a scalar. One
+    /// that takes the values of its argument gives as many as it does. It decides whether the
+    /// expression may end where it does.
     #[must_use]
     pub const fn giving_result_length(mut self, result_length: ResultLength) -> Self {
         self.result_length = Some(result_length);
         self
     }
 
-    /// That the values the entry gives are one, as those of a function are that is given only
-    /// one value each: a function that makes a `Datetime` of literals. A function that begins an
-    /// expression and takes expressions gives as many values as its widest argument, which the
-    /// tables, measured with columns, do not say.
+    /// That the entry gives a scalar, as a function of scalars does: a function that makes a
+    /// `Datetime` of literals. A function that is the root of an expression and takes expressions
+    /// gives as many values as its widest argument. The tables, measured with columns, do not say
+    /// this.
     #[must_use]
     pub const fn giving_one(self) -> Self {
         self.giving_result_length(ResultLength::Scalar)

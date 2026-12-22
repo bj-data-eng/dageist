@@ -72,8 +72,8 @@ fn a_fill_is_offered_with_a_strategy_and_no_value_and_with_a_value_and_no_strate
 
 #[test]
 fn a_strategy_that_some_dtype_runs_is_not_refused_when_no_dtype_is_asked_of() {
-    // The options alone name no dtype: a strategy is refused only when Polars refuses it on all
-    // of them, and `mean` executes on numbers.
+    // The options name no dtype. Their check thus accepts each strategy that Polars executes on
+    // some dtype. An example is `mean`, for a numeric column.
     assert!(options(entry("Expr.fill_null"), &[("strategy", "mean")]).is_ok());
     assert!(options(entry("Expr.fill_null"), &[("strategy", "forward")]).is_ok());
 }
@@ -136,7 +136,7 @@ fn a_strict_replacement_to_a_dtype_no_class_stands_for_gives_no_dtype() {
 }
 
 #[test]
-fn a_test_for_nan_of_a_number_is_a_boolean_that_may_end_a_filters_predicate() {
+fn a_test_for_nan_of_a_float_is_a_boolean_that_may_end_a_filters_predicate() {
     let insertion_point = at(
         Context::step(Outer::Filter),
         Representative::Float64,

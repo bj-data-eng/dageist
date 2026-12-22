@@ -23,22 +23,19 @@ use outcome::{Offer, Verdict};
 /// [chosen](Chosen) for it, the dtypes of the arguments for its expression
 /// parameters.
 ///
-/// A rule that forbids the entry where it stands is applied first, so that its
-/// words explain the refusal. A method is then judged by the dtype table for
-/// the receiver it follows and for each argument given, one parameter at a
-/// time, and by the context table for where it stands: the entry may stand
-/// where the expression may continue after it, which the table measured with
-/// the neutral continuation the context needs. When it takes an expression it
-/// needs and none is given, it may stand if some dtype fits, and gives a dtype
-/// when every dtype that fits gives the same. Last, whether the expression may
-/// end at the entry is worked out: the rules of how an expression ends are
-/// applied to what it gives, and what the table says of an entry that ends
-/// there. An expression that may not end does not refuse the entry, which may
-/// be continued; that is what [`Allowance::can_end`] reports. Where what
-/// decides it is not known, it says so: a root function
-/// whose arguments decide, and was not told the dtype it gives (see
-/// [`Chosen::giving`]), or a method whose result an argument decides in a
-/// context that needs a `Boolean`.
+/// A rule that forbids the entry where it stands is applied first, so that its words explain the
+/// refusal. A method is then judged by the dtype table for the receiver it follows and for each
+/// argument given, one parameter at a time, and by the context table for where it stands: the entry
+/// may stand where the expression may continue after it, which the table measured with the neutral
+/// continuation the context needs. When it takes an expression it needs and none is given, it may
+/// stand if some dtype fits, and gives a dtype when every dtype that fits gives the same. Last,
+/// whether the expression may end at the entry is worked out: the rules of how an expression ends
+/// are applied to what it gives, and what the table says of an entry that ends there. An expression
+/// that may not end does not refuse the entry, which may be continued; that is what
+/// [`Allowance::can_end`](outcome::Allowance::can_end) reports. Where what decides it is not known,
+/// it says so: a root function whose arguments decide, and was not told the dtype it gives (see
+/// [`Chosen::giving`]), or a method whose result an argument decides in a context that needs a
+/// `Boolean`.
 ///
 /// The context table was measured at the receiver that best fits each entry,
 /// so where the context cares about the receiver, as a predicate cares that it
@@ -65,13 +62,13 @@ pub fn offer(
 /// Whether a connected value, or a connected list of values, of the dtype
 /// class `dtype` may begin an expression at `insertion_point`.
 ///
-/// Execution makes a connected input a literal of its dtype, so the tables'
-/// lines of `polars.lit` judge it, as they judge a literal given a dtype: where
-/// a literal may stand and may end, so may the input. A value gives one value, and a list gives a
-/// count of values of its own, [`ResultLength::Counted`]: the values of another table, as many as
-/// it has, which are not the rows of the table the expression is read against. `result_length` says
-/// which; [`ResultLength::FrameLength`] makes it as many values as a column has. An
-/// `insertion_point` that is not the beginning of an expression refuses it.
+/// Execution makes a connected input a literal of its dtype, so the tables' lines of `polars.lit`
+/// judge it, as they judge a literal given a dtype: where a literal may stand and may end, so may
+/// the input. A value gives a scalar, and a list gives a count of values of its own,
+/// [`ResultLength::Counted`]. These are the values of another table, as many as it has, which are
+/// not the rows of the table the expression is read against. `result_length` says which;
+/// [`ResultLength::FrameLength`] makes it one value per row. An `insertion_point` that is not the
+/// beginning of an expression refuses it.
 ///
 /// # Errors
 ///

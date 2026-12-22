@@ -30,8 +30,8 @@ pub struct Field {
     /// What a field that is a struct holds, where that is known.
     fields: Option<Fields>,
     /// Whether the field was made of a numeric literal without an explicit dtype, which Polars
-    /// keeps open: what reads the field and is combined with another number gives the dtype of
-    /// that number, not the one the struct is written with.
+    /// keeps open. What reads the field and is combined with another numeric value gives the dtype
+    /// of that value, not the one the struct is written with.
     from_literal_without_dtype: bool,
     /// The width of the `Array` the field is, where it is one whose width is known.
     width: Option<usize>,
@@ -41,8 +41,8 @@ impl Field {
     /// The dtype of the field as a result, `None` where it is not known.
     fn result_dtype(&self) -> Option<ResultDtype> {
         let result = ResultDtype::of_dtype(self.dtype.clone()?);
-        // A numeric literal left open is combined with another number as that one's dtype, which
-        // the tables do not say.
+        // A numeric literal left open takes the dtype of the numeric value it is combined with,
+        // which the tables do not say.
         Some(if self.from_literal_without_dtype {
             result.without_class()
         } else {
@@ -375,7 +375,7 @@ pub(super) enum Gives {
     FromTables,
     /// A struct, whose fields are known or not.
     Struct(Option<Fields>),
-    /// One value, the field of a struct that was read, or `None` where the walk does not know it.
+    /// The one field of a struct that was read, or `None` where the walk does not know it.
     Field(Option<Field>),
     /// One column for each field, which an unnest writes.
     Columns(Option<Fields>),
@@ -843,8 +843,8 @@ pub(super) fn arithmetic_refused(
         return argument_given(chosen, |class| matches!(class, Representative::List(_)))
             .map(|said| rule_refusal_because(rule, &said));
     }
-    // Only a number combined with it is a case Polars refuses always: a string, a null and the
-    // rest are combined field by field, which it does irregularly.
+    // Polars refuses one case every time: a numeric or Boolean value combined with it. It combines
+    // a string, a null and the rest field by field, which it does irregularly.
     let is_a_number = |class: &Representative| {
         matches!(
             class,

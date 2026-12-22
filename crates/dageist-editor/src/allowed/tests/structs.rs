@@ -144,7 +144,7 @@ fn a_struct_of(fields: &[(&str, Dtype)]) -> Fields {
 }
 
 #[test]
-fn a_field_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may_not() {
+fn a_boolean_field_may_end_a_filters_predicate_and_a_numeric_field_may_not() {
     // The tables measured a read of a numeric field, which a predicate refuses; what is read is the
     // field.
     let fields = a_struct_of(&[("s", Dtype::Boolean), ("n", Dtype::Int64)]);

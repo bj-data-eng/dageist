@@ -8,13 +8,13 @@ use dageist_catalog::allowed::{Context, Representative};
 pub enum After {
     /// No call yet: the entry would begin an expression.
     Root,
-    /// A value of a dtype, and of a shape: an expression method follows it.
+    /// A value of a dtype and of a result length: an expression method follows it.
     Value {
-        /// The dtype of the value. It is the dtype of the column an
-        /// expression that begins with `polars.col` reads, and the dtype of
-        /// what a pivot's group holds where it begins with `polars.element`.
+        /// The dtype of the value. It is the dtype of the column an expression with the root
+        /// `polars.col` reads. Where the root is `polars.element`, it is the dtype of what a
+        /// pivot's group holds.
         dtype: Representative,
-        /// Whether the expression so far gives one value, as an aggregation does.
+        /// The result length of the expression so far: a scalar after an aggregation.
         result_length: ResultLength,
     },
     /// A condition that is not finished: the methods that may follow it.

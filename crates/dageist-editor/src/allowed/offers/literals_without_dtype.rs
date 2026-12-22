@@ -13,14 +13,14 @@ use dageist_catalog::allowed::{
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{EngineError, Refusal, RefusalSource, Stage};
 
-/// What a method gives, and whether one value, when its argument `parameter` is a numeric literal
-/// without an explicit dtype that the tables cannot give a dtype, and the arguments and options
-/// `chosen` are given besides: what it gives for every dtype the number could take that the
-/// tables allow, where that is the same for them all. A comparison is a `Boolean` whatever the
-/// number is. `None` where the dtypes give different results or none allows the call.
+/// The dtype and result length that a method gives for a numeric literal without an explicit dtype.
+/// The literal is the argument `parameter`, and the tables cannot type it. The arguments and
+/// options `chosen` are given too. The answer is what the method gives for every dtype the literal
+/// could take that the tables allow, if these agree. A comparison is a `Boolean` whatever the
+/// literal is. `None` where the dtypes give different results or none allows the call.
 ///
-/// The number could take any integer or float dtype, or a `Decimal` that it adapts to, and
-/// no other: that a `Time` is subtracted from a `Time` is no word on a number.
+/// The literal could take any integer or float dtype, or a `Decimal` that it adapts to, and no
+/// other. Thus, that a `Time` is subtracted from a `Time` says nothing about a numeric literal.
 pub(crate) fn same_for_any_literal_without_dtype(
     entry: &'static Entry,
     insertion_point: &InsertionPoint,
@@ -59,13 +59,13 @@ pub(crate) fn same_for_any_literal_without_dtype(
 }
 
 /// Why Polars refuses a call whose argument `parameter` is a numeric literal without an explicit
-/// dtype, where no dtype the number could take lets the call stand: the number adapts to a number
-/// the call is combined with and to no other dtype, so beside a `Date`, a `Datetime`, a
-/// `Duration`, a `Time` or a `String` it has no dtype, and the call is refused whatever the number
-/// is. The words are the tables' for the dtype the number has alone, an integer literal's `Int64`
-/// and a float literal's `Float64`, or for the first dtype that fits where the tables say nothing
-/// of them. `None` where some dtype lets the call stand or one is refused only at execution, or
-/// none fits.
+/// dtype. It is for a call that no dtype of the literal lets stand. Such a literal adapts to a
+/// numeric value that the call is combined with, and to no other dtype. Beside a `Date`, a
+/// `Datetime`, a `Duration`, a `Time` or a `String` it has no dtype, so the call is refused
+/// whatever the literal is. The words are the tables' for the dtype the literal has alone: `Int64`
+/// for an integer and `Float64` for a float. Where the tables say nothing of that dtype, they are
+/// for the first dtype that fits. `None` where some dtype lets the call stand or one is refused
+/// only at execution, or none fits.
 pub(crate) fn refused_for_every_literal_without_dtype(
     entry: &'static Entry,
     insertion_point: &InsertionPoint,
@@ -89,13 +89,13 @@ pub(crate) fn refused_for_every_literal_without_dtype(
     })
 }
 
-/// Why Polars refuses a call that follows a numeric literal without an explicit dtype and is given
-/// a `Date`, a `Datetime`, a `Duration` or a `Time` as `argument`, where no dtype the number could
-/// take lets the call stand: the number is the other operand of temporal arithmetic, and has no
-/// dtype beside it, whichever of the two the other is given to. As
-/// [`refused_for_every_literal_without_dtype`] says it for the number that is given, this says it
-/// for the number that is followed. `None` where some dtype lets the call stand, as a `Duration`
-/// multiplied by a number does.
+/// Why Polars refuses a call that follows a numeric literal without an explicit dtype and takes a
+/// temporal `argument`. A temporal argument is a `Date`, a `Datetime`, a `Duration` or a `Time`.
+/// This is for a call that no dtype of the literal lets stand. The literal is the other operand of
+/// temporal arithmetic and has no dtype beside it. This is so whichever of the two is given to the
+/// other. [`refused_for_every_literal_without_dtype`] says this for a literal that is given, and
+/// this function says it for a literal that is followed. `None` where some dtype lets the call
+/// stand, as a `Duration` multiplied by a numeric value does.
 pub(crate) fn refused_for_every_receiver_without_dtype(
     entry: &'static Entry,
     context: Context,
@@ -124,10 +124,10 @@ pub(crate) fn refused_for_every_receiver_without_dtype(
     })
 }
 
-/// The refusal for the dtype a numeric literal without an explicit dtype has alone, where the
-/// tables refuse the call for every dtype it could take, and only for what Polars refuses at
-/// schema resolution: what it refuses at execution is the table of rows' to say, as it is for a
-/// number of a dtype. `None` where some dtype lets the call stand.
+/// The refusal for the dtype a numeric literal without an explicit dtype has alone. It applies
+/// where the tables refuse the call for every dtype the literal could take. This is only for what
+/// Polars refuses at schema resolution. The table of rows says what Polars refuses at execution, as
+/// it does for a numeric value with a dtype. `None` where some dtype lets the call stand.
 fn refused_for_every_dtype(
     number: LiteralWithoutDtype,
     mut offered: impl FnMut(Representative) -> Result<Verdict, EngineError>,
@@ -172,18 +172,18 @@ pub(super) const fn is_temporal(dtype: Representative) -> bool {
     )
 }
 
-/// Whether the call follows a `Date`, a `Datetime`, a `Duration` or a `Time`, which a numeric
-/// literal without an explicit dtype has no dtype beside, where it has one beside every other
-/// number.
+/// Whether the call follows a `Date`, a `Datetime`, a `Duration` or a `Time`. A numeric literal
+/// without an explicit dtype has no dtype beside these, but has one beside every numeric value.
 fn follows_a_temporal_dtype(insertion_point: &InsertionPoint) -> bool {
     matches!(insertion_point.after(), After::Value { dtype, .. } if is_temporal(dtype))
 }
 
-/// Why Polars refuses the value `fill_null` fills with, where it is a numeric literal without an
-/// explicit dtype and the call follows a `Date`, a `Datetime`, a `Duration` or a `Time`: the
-/// number has the dtype of a number it follows and none beside these, so Polars finds the dtypes
-/// ambiguous where a number of a dtype is taken. `None` where the call follows another dtype, and
-/// for the other methods that fill, of which `shift` takes such a number as it takes any other.
+/// Why Polars refuses a numeric literal without an explicit dtype as the value that `fill_null`
+/// fills with, after a temporal dtype. The temporal dtypes here are `Date`, `Datetime`, `Duration`
+/// and `Time`. The literal has the dtype of a numeric value it follows, and none beside these.
+/// Thus, Polars finds the dtypes ambiguous, but it takes a numeric value that has a dtype. `None`
+/// where the call follows another dtype. It is also `None` for the other methods that fill: `shift`
+/// takes such a literal as it takes any other.
 pub(crate) fn refused_as_ambiguous(
     entry: &'static Entry,
     insertion_point: &InsertionPoint,
@@ -206,7 +206,7 @@ pub(crate) fn refused_as_ambiguous(
     )
 }
 
-/// What [`refused_as_ambiguous`] says of the number, between the method it is given to and the
+/// What [`refused_as_ambiguous`] says of the literal, between the method it is given to and the
 /// dtype it follows.
 const AMBIGUOUS_NUMBER: &str = " is an integer or float literal without an explicit dtype, \
                                 which has no supertype with ";
@@ -214,9 +214,9 @@ const AMBIGUOUS_NUMBER: &str = " is an integer or float literal without an expli
 /// How the words of [`refused_as_ambiguous`] end.
 const AMBIGUOUS_DTYPES: &str = ", so the dtypes are ambiguous. Give the literal an explicit dtype";
 
-/// The parts of the reason of `refusal`, as the step editor draws them: the reason of
-/// [`refused_as_ambiguous`], which is dageist's own words entirely, is a statement alone, and any
-/// other is split by [`reason_parts`].
+/// The parts of the reason of `refusal`, as the step editor draws them. The reason of
+/// `refused_as_ambiguous` is dageist's own words entirely, so it is a statement alone.
+/// [`reason_parts`] splits any other reason.
 #[must_use]
 pub fn refusal_parts(refusal: &Refusal) -> ReasonParts {
     let reason = refusal.reason();
@@ -250,9 +250,9 @@ mod tests {
     }
 
     #[test]
-    fn the_refusal_of_an_ambiguous_number_is_a_statement_alone() {
+    fn the_refusal_of_an_ambiguous_literal_is_a_statement_alone() {
         let refusal = refused_as_ambiguous(fill_null(), &after(Representative::Date), "value")
-            .expect("a number after a date is ambiguous");
+            .expect("a literal after a date is ambiguous");
         let words = "`value` of `Expr.fill_null` is an integer or float literal without an \
                      explicit dtype, which has no supertype with `Date`, so the dtypes are \
                      ambiguous. Give the literal an explicit dtype";
@@ -264,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    fn a_refusal_of_polars_other_than_an_ambiguous_number_is_polars_error() {
+    fn a_refusal_of_polars_other_than_an_ambiguous_literal_is_polars_error() {
         let said = "`sum` operation not supported for dtype `str`";
         let parts = refusal_parts(&Refusal::backend(Stage::SchemaResolution, said.to_owned()));
         assert_eq!(parts.statement(), None);

@@ -59,7 +59,7 @@ fn a_split_gives_many_lists_of_strings_and_a_join_gives_one_string() {
     );
     let join = offer(entry("Expr.str.join"), &insertion_point, &Chosen::default());
     assert_eq!(result_of(&join).as_deref(), Some("String"), "{join:?}");
-    // One value for the rows: an aggregation, which Polars may hold beside a column in a select and
+    // A scalar for the rows: an aggregation, which Polars may hold beside a column in a select and
     // not in a join's own key.
     assert_eq!(
         join.allowance()
