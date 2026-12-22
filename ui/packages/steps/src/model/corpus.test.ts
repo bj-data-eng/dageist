@@ -85,7 +85,7 @@ describe('the corpus the host wrote', () => {
     ]);
   });
 
-  it('holds every entry that stands in an expression, every step, every parameter the engine offers, every context, every kind of what an expression begins with, every outcome and every cause', () => {
+  it('holds every entry that stands in an expression, every step, every parameter the engine offers, every context, every kind of root of an expression, every outcome and every cause', () => {
     expect(missingFrom(heldBy(DOCUMENTS, INPUTS), WANTED)).toEqual([]);
   });
 
@@ -101,8 +101,8 @@ describe('the corpus the host wrote', () => {
 describe('the corpus, rebuilt through the functions the components call', () => {
   it('rebuilds every part of every document, and finds nothing the model should offer an action for and does not', () => {
     expect(found.failures).toEqual([]);
-    // A step, what an expression begins with and a method are each a part, and so is each argument
-    // and option.
+    // A step, the root of an expression and a method are each a part, and so is each argument and
+    // option.
     expect(found.pieces).toBeGreaterThan(heldBy(DOCUMENTS, INPUTS).calls);
   });
 
@@ -126,7 +126,7 @@ describe('the corpus, rebuilt through the functions the components call', () => 
     expect(sorted(parameters)).toEqual(['LazyFrame.join on', 'LazyFrame.sort more_by']);
   });
 
-  it('finds that a method can follow whatever an expression begins with, now that a connected value, a connected list and a literal can have one added', () => {
+  it('finds that a method can follow each root of an expression, now that a connected value, a connected list and a literal can have one added', () => {
     const roots = [...found.gaps.values()].flatMap((gap) =>
       gap.cover.kind === 'root' ? [gap.cover.root] : [],
     );
@@ -212,7 +212,7 @@ function withArgument(entry: string, parameter: string, value: ArgumentView): Co
 }
 
 describe('a corpus that lacks something, or holds what the editor cannot draw', () => {
-  it('fails the check of what it holds where it has no document whose expression begins with a function, and names the function', () => {
+  it('fails the check of what it holds where it has no document with a function as a root, and names the function', () => {
     const thinner = without('polars.date_range');
 
     expect(missingFrom(heldBy(thinner, INPUTS), WANTED)).toEqual(
@@ -236,7 +236,7 @@ describe('a corpus that lacks something, or holds what the editor cannot draw', 
     );
   });
 
-  it('fails the check where no document begins an expression as the census lists, such as with no value picked', () => {
+  it('fails the check where no document has a root that the census lists, such as with no value picked', () => {
     const picked = DOCUMENTS.filter((held) => !heldBy([held], INPUTS).roots.has('hole'));
 
     expect(missingFrom(heldBy(picked, INPUTS), WANTED)).toContain('root hole');

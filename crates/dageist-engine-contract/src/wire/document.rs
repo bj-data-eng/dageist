@@ -318,7 +318,7 @@ impl WireNativeStep {
     }
 }
 
-/// Dtype observations for what an expression begins with and each of its methods in order.
+/// Dtype observations for the root of an expression and each of its methods, in order.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WireExpressionDtypes {

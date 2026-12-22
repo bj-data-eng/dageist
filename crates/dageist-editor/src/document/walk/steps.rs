@@ -190,11 +190,11 @@ impl Walker<'_> {
         Ok(())
     }
 
-    /// Asks whether the share a frame's `quantile` is given may stand: one value, and a number, as
-    /// the table of `Expr.quantile` says for each column Polars computes a quantile of. Polars
-    /// reads the share once for each such column and refuses it with that method's words, and
-    /// reads it for none where every column is a string, a Boolean or of a dtype it resolves to
-    /// `Null` at schema resolution.
+    /// Asks whether the share a frame's `quantile` is given may stand: a scalar of a numeric dtype,
+    /// as the table of `Expr.quantile` says for each column Polars computes a quantile of.
+    /// Polars reads the share once for each such column and refuses it with that method's
+    /// words, and reads it for none where every column is a string, a Boolean or of a dtype it
+    /// resolves to `Null` at schema resolution.
     pub(super) fn quantile_share(
         &mut self,
         found: &[(String, Operand)],
@@ -253,7 +253,7 @@ impl Walker<'_> {
         if insertion_points.is_empty() {
             return Ok(());
         }
-        // The share is one value, which Polars checks as it reads it for the first of them.
+        // The share is a scalar, which Polars checks as it reads it for the first of them.
         if let Some((parameter, given)) =
             given_other_than_a_scalar(admitted_entry(self.step), found)
             && let Err(refusal) =
@@ -283,8 +283,8 @@ impl Walker<'_> {
     /// Walks the method of an expression that Python runs over the columns of the table for `shift`
     /// and `fill_null`: a select of `col(name).method(...)` of each column it picks, with the
     /// arguments the step is given. Python's `shift` takes every column, and its `fill_null`
-    /// the columns of the dtypes that the Python type of its value lists where that is a number
-    /// or a Boolean written alone, and every column where it is any other expression or a
+    /// the columns of the dtypes that the Python type of its value lists where that is a numeric
+    /// or Boolean literal written alone, and every column where it is any other expression or a
     /// strategy. What the tables say of the method for the dtype of each column, and what the
     /// walk of an expression says of the arguments it meets there, is said of the step, at the
     /// argument that is refused.
@@ -303,8 +303,8 @@ impl Walker<'_> {
         );
         let mut names = Vec::new();
         for field in self.source.iter() {
-            // A dtype that has no class is none of the numbers, the Boolean and the dtype Null that
-            // Python lists, so a number or a Boolean written bare does not fill it.
+            // A dtype that has no class is none of the numeric dtypes, `Boolean` and `Null` that
+            // Python lists, so a numeric or Boolean literal written bare does not fill it.
             let picked = match (scalar, Representative::of(field.dtype())) {
                 (None, _) => true,
                 (Some(scalar), Some(class)) => fill::fills(class, Some(scalar), supertype),

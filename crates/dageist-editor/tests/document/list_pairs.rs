@@ -163,10 +163,11 @@ fn a_cast_null() -> Value {
 
 #[test]
 fn a_set_beside_a_null_is_allowed_in_every_context() {
-    // Polars means to accept a set beside a null, and panics where the null is one value met by
-    // many lists, which is a Polars bug (#292) the worker reports and the grid `list-set-nulls`
-    // names: the walk allows a null literal, with a dtype or without one, or cast, as the other
-    // list of each of the four sets, whatever the position and whatever follows.
+    // Polars means to accept a set beside a null, and panics where the null is a scalar broadcast
+    // to many lists, which is a Polars bug (#292) the worker reports and the grid
+    // `list-set-nulls` names: the walk allows a null literal, with a dtype or without one, or
+    // cast, as the other list of each of the four sets, whatever the position and whatever
+    // follows.
     let nulls = [
         ("untyped", expression_from(a_null(), Vec::new())),
         ("typed", expression_from(a_null_with_dtype(), Vec::new())),
@@ -233,7 +234,11 @@ fn a_null_that_is_the_receiver_of_a_set_is_allowed_as_the_other_list_is() {
                 json!({ "other": column_argument("integers") }),
             )],
         );
-        assert_eq!(refused_by(expression), None, "{method} of a typed null");
+        assert_eq!(
+            refused_by(expression),
+            None,
+            "{method} of a null with an explicit dtype"
+        );
     }
 }
 
@@ -252,7 +257,7 @@ fn a_cast_null_that_a_set_follows_is_allowed_as_a_receiver() {
 }
 
 #[test]
-fn a_set_of_a_list_of_nulls_is_not_met_by_nulls() {
+fn a_set_of_a_list_of_nulls_takes_no_list_of_nulls_as_operand() {
     assert_eq!(
         refused_by(on(
             "nulls",
@@ -349,7 +354,7 @@ fn a_column_that_is_no_list_is_not_given_for_the_indices_of_gather() {
     );
 }
 
-fn number_root() -> Value {
+fn integer_root() -> Value {
     call("polars.lit", json!({ "value": { "integer": 1 } }))
 }
 
@@ -386,7 +391,7 @@ fn a_numeric_literal_is_no_list_of_indices_no_array_and_no_value_beside_an_array
     );
     // The literal stays dynamic through the calls that keep it so, and when it is the value that is
     // joined to an array.
-    let kept_dynamic = || expression_from(number_root(), vec![call("Expr.abs", json!({}))]);
+    let kept_dynamic = || expression_from(integer_root(), vec![call("Expr.abs", json!({}))]);
     assert_eq!(
         refused_by(on(
             "integers",
@@ -403,7 +408,7 @@ fn a_numeric_literal_is_no_list_of_indices_no_array_and_no_value_beside_an_array
     );
     assert_eq!(
         refused_by(expression_from(
-            number_root(),
+            integer_root(),
             vec![call(
                 "Expr.list.concat",
                 json!({ "other": many(vec![column_argument("two")]) })
@@ -412,7 +417,7 @@ fn a_numeric_literal_is_no_list_of_indices_no_array_and_no_value_beside_an_array
         .as_deref(),
         rule
     );
-    // Beside a list a number is a value to join, which the tables and the rows decide.
+    // Beside a list a numeric literal is a value to join, which the tables and the rows decide.
     assert_ne!(
         refused_by(on(
             "integers",
@@ -426,7 +431,7 @@ fn a_numeric_literal_is_no_list_of_indices_no_array_and_no_value_beside_an_array
 }
 
 #[test]
-fn a_list_of_structs_that_implode_makes_is_not_walked_as_a_list_of_numbers() {
+fn a_list_of_structs_that_implode_makes_is_not_walked_as_a_list_of_numeric_values() {
     // A struct, imploded, is a list of structs, which Polars has no kernel of a set for, and panics
     // on with a table of three rows in the in-memory and the streaming engine where it names a
     // typed error for the bare struct (#237, #292). The walk gives a list of structs no class, so

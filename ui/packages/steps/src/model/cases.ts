@@ -33,8 +33,8 @@ export function casesOf(layout: WhenLayout): readonly CaseDrawing[] {
 
 /**
  * Returns the way from a step to the list of tests of a case of the expression at `path`: the
- * `predicates` of the `when` the expression begins with for the first case, and those of the
- * method that begins a further one.
+ * `predicates` of the root `when` for the first case, and those of the method that begins a
+ * further one.
  */
 export function predicatesPathOf(path: Path, held: CaseDrawing): Path {
   const owner =

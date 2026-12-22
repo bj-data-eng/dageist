@@ -15,9 +15,9 @@
 //! keys are as many as the table has rows, of which the first is that value and the rest are the
 //! bytes of memory that were never written, which are different from one run to the next. The cell
 //! is held to Polars by what Polars gives of the same keys made a column of the table by a select,
-//! where the sum of the call over a number is that value in each row: the keys of the group by are
-//! those values, once each, or they are not what Polars wrote. Each cell is asked in a child
-//! process, the engine and Polars both, for a window of values read from memory that was not
+//! where the sum of the call over a numeric literal is that value in each row: the keys of the
+//! group by are those values, once each, or they are not what Polars wrote. Each cell is asked in a
+//! child process, the engine and Polars both, for a window of values read from memory that was not
 //! written may be read from memory that is not held.
 //!
 //! The engine refuses a key whose window reads no column of the table, with a call that makes
@@ -87,19 +87,19 @@ fn keys_of() -> Vec<Keys> {
             }),
         });
     };
-    add("the maximum of the call over a number", |c| {
+    add("the maximum of the call over a numeric literal", |c| {
         over(
             &with_method(c, "Expr.max", json!({})),
             partition(integer_literal(2)),
         )
     });
-    add("the first of the call over a number", |c| {
+    add("the first of the call over a numeric literal", |c| {
         over(
             &with_method(c, "Expr.first", json!({})),
             partition(integer_literal(2)),
         )
     });
-    add("the running sum of the call over a number", |c| {
+    add("the running sum of the call over a numeric literal", |c| {
         over(
             &with_method(c, "Expr.cum_sum", json!({})),
             partition(integer_literal(2)),
@@ -109,7 +109,7 @@ fn keys_of() -> Vec<Keys> {
         over(&sum(c), partition(column("n")))
     });
     add(
-        "the sum of the call added to a column, over a number",
+        "the sum of the call added to a column, over a numeric literal",
         |c| {
             over(
                 &sum(&with_method(c, "Expr.add", json!({ "other": column("n") }))),
@@ -118,7 +118,7 @@ fn keys_of() -> Vec<Keys> {
         },
     );
     add(
-        "the sum of the call over a number, added to a column",
+        "the sum of the call over a numeric literal, added to a column",
         |c| {
             with_method(
                 &over(&sum(c), partition(integer_literal(2))),
@@ -127,18 +127,19 @@ fn keys_of() -> Vec<Keys> {
             )
         },
     );
-    add("the sum of a number over a number", |_| {
-        over(&sum(&integer_literal(1)), partition(integer_literal(2)))
-    });
-    add("the sum of a column over a number", |_| {
+    add(
+        "the sum of a numeric literal over a numeric literal",
+        |_| over(&sum(&integer_literal(1)), partition(integer_literal(2))),
+    );
+    add("the sum of a column over a numeric literal", |_| {
         over(&sum(&column("m")), partition(integer_literal(2)))
     });
-    add("a number over a number", |_| {
+    add("a numeric literal over a numeric literal", |_| {
         over(&integer_literal(1), partition(integer_literal(2)))
     });
     for (label, arguments) in over_options() {
         shapes.push(Keys {
-            label: format!("the sum of the call over a number, with {label}"),
+            label: format!("the sum of the call over a numeric literal, with {label}"),
             build: Box::new(move |c| Made {
                 positional: vec![],
                 named: vec![("made", over(&sum(c), arguments.clone()))],
@@ -146,14 +147,14 @@ fn keys_of() -> Vec<Keys> {
         });
     }
     shapes.push(Keys {
-        label: "the sum of the call over a number, given by position".to_owned(),
+        label: "the sum of the call over a numeric literal, given by position".to_owned(),
         build: Box::new(|c| Made {
             positional: vec![over(&sum(c), partition(integer_literal(2)))],
             named: vec![],
         }),
     });
     shapes.push(Keys {
-        label: "the sum of the call over a number, beside a column".to_owned(),
+        label: "the sum of the call over a numeric literal, beside a column".to_owned(),
         build: Box::new(|c| Made {
             positional: vec![column("n")],
             named: vec![("made", over(&sum(c), partition(integer_literal(2))))],
@@ -294,8 +295,8 @@ fn known() -> Vec<Known<Kind>> {
         [
             "LazyGroupBy.len",
             "LazyGroupBy.agg",
-            "LazyGroupBy.agg, a number by name",
-            "LazyGroupBy.agg, a number by position",
+            "LazyGroupBy.agg, a numeric literal by name",
+            "LazyGroupBy.agg, a numeric literal by position",
         ],
     );
     // The windows that count their rows alone, which give as many keys as the call makes, and which
@@ -304,10 +305,10 @@ fn known() -> Vec<Known<Kind>> {
         KEYS.iter().map(|key| key.label.as_str()).filter(|label| {
             matches!(
                 *label,
-                "the maximum of the call over a number"
-                    | "the first of the call over a number"
-                    | "the sum of the call over a number, given by position"
-            ) || (label.starts_with("the sum of the call over a number, with ")
+                "the maximum of the call over a numeric literal"
+                    | "the first of the call over a numeric literal"
+                    | "the sum of the call over a numeric literal, given by position"
+            ) || (label.starts_with("the sum of the call over a numeric literal, with ")
                 && !label.ends_with("mapping_strategy explode"))
         })
     };
@@ -352,7 +353,7 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             Pattern::new()
-                .is("keys", "the running sum of the call over a number")
+                .is("keys", "the running sum of the call over a numeric literal")
                 .one_of(
                     "call",
                     [
@@ -372,7 +373,7 @@ fn known() -> Vec<Known<Kind>> {
             Kind::Stricter,
             Pattern::new().is(
                 "keys",
-                "the sum of the call added to a column, over a number",
+                "the sum of the call added to a column, over a numeric literal",
             ),
             "the call makes as many values as the table has rows, which Polars accepts beside a \
              column or added to one, and the walk refuses a count of values that the data or the \

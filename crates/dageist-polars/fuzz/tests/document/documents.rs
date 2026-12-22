@@ -173,7 +173,7 @@ fn dtype(resolution: &Resolution) -> DataType {
     }
 }
 
-/// The dtype after the first call of `expression`, then after each of its methods.
+/// The dtype after the root of `expression`, then after each of its methods.
 fn dtypes(expression: &ExpressionDtypes) -> Vec<DataType> {
     std::iter::once(expression.root())
         .chain(expression.methods())
@@ -187,7 +187,7 @@ fn strings(frame: &DataFrame, name: &str) -> Vec<Option<String>> {
         .expect("a column")
         .as_materialized_series()
         .str()
-        .expect("text")
+        .expect("strings")
         .iter()
         .map(|value| value.map(str::to_owned))
         .collect()
@@ -230,15 +230,16 @@ fn string_values(frame: &DataFrame, name: &str) -> Vec<String> {
 
 #[test]
 fn the_hand_computed_calendar_matches_the_dates_it_stands_for() {
-    // The anchors for every number in this file: Polars' own string representation of them.
+    // The anchors for the `Datetime` and `Date` integers of this file: Polars' own string
+    // representation of them.
     let datetime = Series::new("at".into(), [at(2, 13, 30)])
         .cast(&datetime())
         .and_then(|series| series.cast(&DataType::String))
-        .expect("text");
+        .expect("strings");
     assert_eq!(
         datetime
             .str()
-            .expect("text")
+            .expect("strings")
             .get(0)
             .map(|string| &string[..19]),
         Some("2026-03-02 13:30:00")
@@ -246,8 +247,8 @@ fn the_hand_computed_calendar_matches_the_dates_it_stands_for() {
     let day = Series::new("on".into(), [date(5)])
         .cast(&DataType::Date)
         .and_then(|series| series.cast(&DataType::String))
-        .expect("text");
-    assert_eq!(day.str().expect("text").get(0), Some("2026-03-05"));
+        .expect("strings");
+    assert_eq!(day.str().expect("strings").get(0), Some("2026-03-05"));
 }
 
 #[test]
@@ -508,7 +509,7 @@ fn the_expressions_inside_a_condition_are_resolved_in_their_context() {
 }
 
 #[test]
-fn a_connected_list_begins_an_expression_as_a_literal_of_its_dtype() {
+fn a_connected_list_at_the_root_is_a_literal_of_its_dtype() {
     let report = run();
     let holidays = expression_at(
         &report,

@@ -189,7 +189,7 @@ fn components_of(text: &str) -> Vec<(&'static str, i64)> {
     let mut parts = Vec::new();
     let mut numbers = day
         .split('-')
-        .map(|number| number.parse::<i64>().expect("a number"));
+        .map(|number| number.parse::<i64>().expect("an integer"));
     if !day.is_empty() && day.contains('-') {
         for name in ["year", "month", "day"] {
             parts.push((name, numbers.next().expect("a part of a date")));
@@ -200,7 +200,7 @@ fn components_of(text: &str) -> Vec<(&'static str, i64)> {
         let (whole_seconds, fraction) = clock.split_once('.').unwrap_or((clock, ""));
         let mut numbers = whole_seconds
             .split(':')
-            .map(|number| number.parse::<i64>().expect("a number"));
+            .map(|number| number.parse::<i64>().expect("an integer"));
         for name in ["hour", "minute", "second"] {
             parts.push((name, numbers.next().expect("a part of a time")));
         }
@@ -308,9 +308,9 @@ fn refused_by(report: &Report, rule: &str) -> bool {
 #[test]
 fn a_count_of_exactly_one_beside_the_rows_is_refused_though_the_engine_that_runs_steps_takes_it() {
     // Exception, stricter by design: the streaming engine, which the steps run on, broadcasts a
-    // range or a repeat of a scalar to the rows, where Python Polars 2.2.0's in-memory engine
+    // range or a repeat of one value to the rows, where Python Polars 2.2.0's in-memory engine
     // refuses it with "Series literal, length 1 doesn't match the DataFrame height of 7". A count
-    // is not one value, and the editor refuses it as the in-memory engine does.
+    // is not a scalar, and the editor refuses it as the in-memory engine does.
     let ones = [
         (
             "int_range",
@@ -362,7 +362,7 @@ fn a_count_of_exactly_one_beside_the_rows_is_refused_though_the_engine_that_runs
 
 #[test]
 fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
-    // A column's first value is a scalar, whose number is the data's: `n` holds the number 3.
+    // A column's first value is a scalar that the data decide: `n` holds the integer 3.
     let first = |name: &str| col_then(name, vec![call("Expr.first", json!({}))]);
     let cases: Vec<(&str, Value)> = vec![
         (
@@ -422,7 +422,7 @@ fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
             ]),
         ),
         (
-            "int_range of a number typed as a dtype",
+            "int_range of an integer with an explicit dtype",
             int_range(vec![
                 (
                     "start",
@@ -505,7 +505,8 @@ fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
 #[test]
 fn a_range_of_more_values_than_polars_holds_is_refused_where_the_step_is_walked() {
     // Polars is built with an index of 32 bits, so a column of more than 4294967295 values panics
-    // with "Polars' maximum length reached": the plan is built, which no rows are run on.
+    // with "Polars' maximum length reached": this test builds the query plan and does not execute
+    // it.
     let too_many = [
         (
             "int_range of one past the most",
@@ -564,7 +565,7 @@ fn a_join_pairs_the_output_names_of_two_ranges_as_polars_names_them() {
     let minimum = |start: &Value| on_root(start, vec![call("Expr.arg_min", json!({}))]);
     let first = |name: &str| col_then(name, vec![call("Expr.first", json!({}))]);
     let cases = [
-        ("int_range of nothing", int_range(vec![])),
+        ("int_range without arguments", int_range(vec![])),
         (
             "int_range of an end",
             int_range(vec![("start", integer_literal(2))]),
@@ -574,7 +575,7 @@ fn a_join_pairs_the_output_names_of_two_ranges_as_polars_names_them() {
             int_range(vec![("start", first("a")), ("end", integer_literal(9))]),
         ),
         (
-            "linear_space of numbers",
+            "linear_space of integers",
             linear_space(vec![
                 ("start", integer_literal(0)),
                 ("end", integer_literal(1)),
@@ -633,10 +634,11 @@ fn a_join_pairs_the_output_names_of_two_ranges_as_polars_names_them() {
 
 #[test]
 fn a_range_is_always_lazy_and_never_offers_eager() {
-    // Polars' `eager` makes a series where the engine's steps make plans: the parameter is in the
-    // signature, which the catalogue holds as Python writes it, and a step that sets it is refused
-    // where it is built. The entries are the catalogue's, so that a function added to it that has
-    // the parameter is held too: every function with a keyword-only `eager` that is not offered.
+    // Polars' `eager` makes a series where the engine's steps make query plans: the parameter is in
+    // the signature, which the catalogue holds as Python writes it, and a step that sets it is
+    // refused where it is built. The entries are the catalogue's, so that a function added to
+    // it that has the parameter is held too: every function with a keyword-only `eager` that is
+    // not offered.
     let ids: Vec<&str> = dageist_catalog::entries()
         .iter()
         .filter(|entry| {
@@ -719,15 +721,15 @@ fn a_zero_interval_is_refused_where_polars_gives_no_values_for_the_end_before_th
     };
     let cases = [
         (
-            "date_range of nothing",
+            "date_range of a zero interval",
             date_range(with(backwards("2024-02-01", "2024-01-01"), "0d")),
         ),
         (
-            "date_range below nothing",
+            "date_range of a negative interval",
             date_range(with(backwards("2024-02-01", "2024-01-01"), "-1d")),
         ),
         (
-            "datetime_range of nothing",
+            "datetime_range of a zero interval",
             datetime_range(with(
                 vec![
                     ("start", datetime("2024-01-02 00:00:00")),
@@ -737,7 +739,7 @@ fn a_zero_interval_is_refused_where_polars_gives_no_values_for_the_end_before_th
             )),
         ),
         (
-            "time_range below nothing",
+            "time_range of a negative interval",
             time_range(with(
                 vec![("start", time("05:00:00")), ("end", time("00:00:00"))],
                 "-1h",
@@ -796,10 +798,9 @@ fn a_zero_interval_is_refused_where_polars_gives_no_values_for_the_end_before_th
 
 #[test]
 fn a_count_of_exactly_one_is_refused_as_every_argument_that_polars_broadcasts_it_to() {
-    // Stricter by design, as for a select beside the rows: the streaming engine meets a count of
-    // one with each of the values of an operand, a fill and an exponent, where Python's
-    // in-memory engine refuses it. A count is not one value, and the editor refuses all of
-    // them.
+    // Stricter by design, as for a select beside the rows: the streaming engine broadcasts a count
+    // of one to each of the values of an operand, a fill and an exponent, where Python's in-memory
+    // engine refuses it. A count is not a scalar, and the editor refuses all of them.
     let one = || {
         int_range(vec![
             ("start", integer_literal(0)),
@@ -847,11 +848,11 @@ fn a_count_of_exactly_one_is_refused_as_every_argument_that_polars_broadcasts_it
 }
 
 #[test]
-fn a_condition_of_identical_branches_drops_its_predicate_only_where_they_are_one_value() {
+fn a_condition_of_identical_branches_drops_its_predicate_only_where_they_are_a_scalar() {
     // Python Polars 2.2.0, in the in-memory and the streaming engine: where both values of a
-    // condition are the same one value, the predicate is met by it, and the condition is as long as
-    // the predicate; where they are the same many values or the same count, a predicate that is not
-    // as many refuses it with "shapes of `self`, `mask` and `other` are not suitable for
+    // condition are the same scalar, it is broadcast to the predicate, and the condition is as long
+    // as the predicate; where they are the same many values or the same count, a predicate that is
+    // not as many refuses it with "shapes of `self`, `mask` and `other` are not suitable for
     // `zip_with`" or "zip node received non-equal length inputs".
     let when = |predicate: Value, branch: Value| {
         expression_from(
@@ -891,7 +892,7 @@ fn a_condition_of_identical_branches_drops_its_predicate_only_where_they_are_one
             false,
         ),
         (
-            "the first two flags as the predicate",
+            "the first two Booleans as the predicate",
             when(on_column("f", vec![head(2)]), column_argument("a")),
             false,
         ),
@@ -901,7 +902,7 @@ fn a_condition_of_identical_branches_drops_its_predicate_only_where_they_are_one
             true,
         ),
         (
-            "a number in both",
+            "an integer literal in both",
             when(column_argument("f"), integer_literal(1)),
             true,
         ),
@@ -952,7 +953,7 @@ fn a_range_of_times_is_not_asked_of_polars_where_its_bounds_are_not_read() {
         ("Int128", Some("Int128")),
         ("Float32", Some("Float32")),
         ("Float64", Some("Float64")),
-        ("a float typed without a dtype", None),
+        ("a float literal without an explicit dtype", None),
         ("Int64", Some("Int64")),
     ];
     let mut found = Vec::new();
@@ -991,10 +992,10 @@ fn a_range_of_times_is_not_asked_of_polars_where_its_bounds_are_not_read() {
 #[test]
 fn a_repeat_of_a_list_or_an_array_is_taken_as_polars_takes_it() {
     // Python Polars 2.2.0: `repeat(l.first(), 3)` of a column of lists gives three lists, and so do
-    // arrays. The tables made one value of a dtype by casting a number to it, which no list, array
-    // or struct takes, and refused them with a reason that is not true of the value. A struct is
-    // measured with the first value of a column of two fields, and a column of one field is taken
-    // too.
+    // arrays. The tables made one value of a dtype by casting an integer to it, which no list,
+    // array or struct takes, and refused them with a reason that is not true of the value. A
+    // struct is measured with the first value of a column of two fields, and a column of one
+    // field is taken too.
     let mut found = Vec::new();
     for column in ["l", "arr", "st"] {
         let value = on_column(column, vec![call("Expr.first", json!({}))]);

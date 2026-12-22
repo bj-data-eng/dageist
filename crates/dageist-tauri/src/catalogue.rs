@@ -163,7 +163,7 @@ pub(crate) enum SettingView {
     Column {
         column: String,
     },
-    /// An expression whose first call is `polars.element`, followed by this method.
+    /// An expression whose root is `polars.element`, followed by this method.
     Element {
         method: &'static str,
     },
@@ -887,7 +887,7 @@ mod tests {
     #[test]
     fn the_calls_of_a_condition_apply_to_a_condition() {
         let view = view();
-        // `polars.when(*predicates, **constraints)` starts one, `Then.otherwise(statement)`
+        // `polars.when(*predicates, **constraints)` is the root of one, `Then.otherwise(statement)`
         // ends it, and both are of the condition family.
         let when = entry(&view, "polars.when");
         assert_eq!(when["applies"], "condition");

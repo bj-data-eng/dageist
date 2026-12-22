@@ -99,7 +99,7 @@ fn integer_literal(value: &Value) -> Option<i64> {
         return None;
     }
     match root.argument("value")? {
-        Value::Integer(number) => Some(*number),
+        Value::Integer(integer) => Some(*integer),
         _ => None,
     }
 }

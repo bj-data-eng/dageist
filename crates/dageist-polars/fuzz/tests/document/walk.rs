@@ -49,7 +49,7 @@ fn inputs() -> Inputs {
             "on",
             parameter_scalar(Scalar::new(DataType::Boolean, AnyValue::Boolean(true))),
         )
-        .expect("a flag");
+        .expect("a Boolean");
     inputs
         .add_list(
             "holidays",
@@ -116,7 +116,8 @@ fn item(name: &str, at: usize) -> Vec<Segment> {
     vec![parameter(name), Segment::Item(at)]
 }
 
-/// The expression argument that begins with the connected input `name` and continues with `then`.
+/// The expression argument with the connected input `name` as its root, followed by the methods
+/// `then`.
 fn from_input(name: &str, then: Vec<Value>) -> Value {
     expression_from(json!({ "input": name }), then)
 }

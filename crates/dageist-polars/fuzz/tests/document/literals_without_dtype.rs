@@ -97,9 +97,9 @@ fn compare(method: &str, other: Value) -> Value {
 }
 
 #[test]
-fn a_number_that_fits_the_column_it_is_used_with_gives_what_polars_gives() {
-    // The number adapts to the column: `u8 - 1` is a `UInt8` and `f32 - 1` a `Float32`, a float
-    // literal beside integers makes a `Float64`, and a number in front of the column adapts as one
+fn a_numeric_literal_that_fits_the_column_it_is_used_with_gives_what_polars_gives() {
+    // The literal adapts to the column: `u8 - 1` is a `UInt8` and `f32 - 1` a `Float32`, a float
+    // literal beside integers makes a `Float64`, and a literal in front of the column adapts as one
     // behind it does.
     let cases = [
         (
@@ -164,11 +164,11 @@ fn a_number_that_fits_the_column_it_is_used_with_gives_what_polars_gives() {
 }
 
 #[test]
-fn a_number_raised_to_a_power_or_divided_keeps_the_dtype_polars_gives_it() {
-    // A number in front of `**` is no operand that adapts: `2 ** u8` is an `Int32`, as the number
-    // is alone, and `2 ** f32` a `Float32`, which the exponent decides. A float literal in front of
-    // `/` is a `Float64` beside any float, where an integer literal adapts to the float: `1.5 /
-    // f32` is a `Float64` and `2 / f32` a `Float32`.
+fn a_numeric_literal_raised_to_a_power_or_divided_keeps_the_dtype_polars_gives_it() {
+    // A numeric literal in front of `**` is no operand that adapts: `2 ** u8` is an `Int32`, as the
+    // literal is alone, and `2 ** f32` a `Float32`, which the exponent decides. A float literal in
+    // front of `/` is a `Float64` beside any float, where an integer literal adapts to the
+    // float: `1.5 / f32` is a `Float64` and `2 / f32` a `Float32`.
     let number = |value: i64| call("polars.lit", json!({ "value": { "integer": value } }));
     let fractional = |value: f64| call("polars.lit", json!({ "value": { "float": value } }));
     let cases = [
@@ -283,9 +283,10 @@ fn walked_in(entry: &str, parameter: &str, item: Value) -> Option<Representative
 
 #[test]
 fn an_integer_raised_to_a_float_is_not_known_where_it_ends_or_is_a_key_and_a_float_it_fits_is() {
-    // Polars gives `i8 ** 1.5` the unresolved dtype of the number, which a select resolves to a
+    // Polars gives `i8 ** 1.5` the unresolved dtype of the literal, which a select resolves to a
     // `Float64` where it ends and a sort key or a join's key does not: it refuses them for it.
-    // The walk says none of them, for a call after it or an operand that meets it adapts it.
+    // The walk says none of them, for a call after it, or another operand of its operation, adapts
+    // it.
     let power = || {
         on_a_column(
             "i8",
@@ -298,7 +299,7 @@ fn an_integer_raised_to_a_float_is_not_known_where_it_ends_or_is_a_key_and_a_flo
     );
     assert_eq!(walked_in("LazyFrame.select", "exprs", power()), None);
     assert_eq!(walked_in("LazyFrame.sort", "by", power()), None);
-    // A float it fits is no unresolved number: `f32 ** 1.5` is a `Float32` everywhere.
+    // A float it fits gives no unresolved result: `f32 ** 1.5` is a `Float32` everywhere.
     let float = on_a_column(
         "f32",
         call("Expr.pow", json!({ "exponent": float_literal(1.5) })),
@@ -310,8 +311,8 @@ fn an_integer_raised_to_a_float_is_not_known_where_it_ends_or_is_a_key_and_a_flo
 }
 
 #[test]
-fn an_integer_raised_to_a_float_adapts_to_what_it_meets_and_is_not_said_to_be_a_float64() {
-    // The unresolved float that `i8 ** 1.5` is adapts to the operand it meets as the number does:
+fn an_integer_raised_to_a_float_adapts_to_the_other_operand_and_is_not_said_to_be_a_float64() {
+    // The unresolved float that `i8 ** 1.5` is adapts to the other operand as the literal does:
     // `f32 / (i8 ** 1.5)` is a `Float32`, so the dtype of the power is not a `Float64` the walk
     // may say, and it says none.
     let power = col_then(
@@ -328,9 +329,9 @@ fn an_integer_raised_to_a_float_adapts_to_what_it_meets_and_is_not_said_to_be_a_
 fn a_boolean_floor_divided_by_a_float_is_refused_as_polars_refuses_it() {
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let context = engine_context(&request);
-    // Polars adapts the number to a Boolean, which it cannot floor divide, though it divides a
+    // Polars adapts the literal to a Boolean, which it cannot floor divide, though it divides a
     // Boolean by a float literal with an explicit dtype, and takes the integer 1 and the other
-    // arithmetic with the number as they are: `f // 1.5` is refused, `f // 1` and `f * 1.5` are
+    // arithmetic with the literal as they are: `f // 1.5` is refused, `f // 1` and `f * 1.5` are
     // not.
     let refused = |method: &str, number: Value| {
         let item = on_a_column("f", call(method, json!({ "other": number })));
@@ -360,9 +361,9 @@ fn a_boolean_floor_divided_by_a_float_is_refused_as_polars_refuses_it() {
 }
 
 #[test]
-fn a_comparison_with_a_number_is_a_boolean_whatever_dtype_the_number_takes() {
+fn a_comparison_with_a_numeric_literal_is_a_boolean_whatever_dtype_the_literal_takes() {
     // The result of a comparison does not depend on the dtype of its operand, so it is known
-    // beside a column the number fits and beside one it does not.
+    // beside a column the literal fits and beside one it does not.
     let cases = [
         (
             on_a_column("a", compare("Expr.gt", integer_literal(1))),
@@ -446,7 +447,7 @@ fn an_integer_that_does_not_fit_the_column_is_not_given_the_columns_dtype() {
 }
 
 #[test]
-fn what_follows_a_number_beside_a_column_is_asked_of_the_tables() {
+fn what_follows_a_numeric_literal_beside_a_column_is_asked_of_the_tables() {
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let context = engine_context(&request);
     // After `u8 - 1` the expression has a `UInt8`, and after `a > 1` a `Boolean`, so what follows
@@ -486,7 +487,7 @@ fn what_follows_a_number_beside_a_column_is_asked_of_the_tables() {
             .expect("the in-process engine answers");
         assert!(
             walk.refusal().is_some(),
-            "the walk does not ask what follows the number"
+            "the walk does not ask what follows the literal"
         );
         assert!(source().lazy().select([polars_item]).collect().is_err());
     }
@@ -495,7 +496,7 @@ fn what_follows_a_number_beside_a_column_is_asked_of_the_tables() {
 /// Numeric literals without an explicit dtype, each as the document holds it and as Polars does:
 /// ones that fit a narrow column and ones that do not, integers and floats.
 #[test]
-fn a_number_among_the_values_of_a_condition_adapts_only_to_what_it_fits() {
+fn a_numeric_literal_among_the_values_of_a_condition_adapts_only_to_what_it_fits() {
     let condition = |then: &str, otherwise: Value| {
         expression_from(
             call(
@@ -534,7 +535,7 @@ fn a_number_among_the_values_of_a_condition_adapts_only_to_what_it_fits() {
 }
 
 #[test]
-fn a_number_that_stands_alone_or_counts_rows_or_adapts_unambiguously_is_still_known() {
+fn a_numeric_literal_that_stands_alone_or_counts_rows_or_adapts_unambiguously_is_still_known() {
     // `lit(1).is_null()` is a Boolean, `shift(1)` leaves the column's dtype, and `0` beside
     // integers is an integer: the engine can say so, and the editor offers what follows.
     let null = expression_from(
@@ -565,7 +566,7 @@ fn a_number_that_stands_alone_or_counts_rows_or_adapts_unambiguously_is_still_kn
 }
 
 #[test]
-fn a_number_that_is_a_conditions_predicate_is_refused_as_polars_refuses_it() {
+fn a_numeric_literal_that_is_a_conditions_predicate_is_refused_as_polars_refuses_it() {
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let context = engine_context(&request);
     let item = expression_from(
@@ -597,7 +598,7 @@ fn a_number_that_is_a_conditions_predicate_is_refused_as_polars_refuses_it() {
         .expect("the in-process engine answers");
     assert!(
         walk.refusal().is_some(),
-        "the walk allows a number as a predicate"
+        "the walk allows a numeric literal as a predicate"
     );
     // Polars refuses it when it runs.
     let refused = source()
@@ -609,8 +610,8 @@ fn a_number_that_is_a_conditions_predicate_is_refused_as_polars_refuses_it() {
 
 #[test]
 fn numeric_literals_without_an_explicit_dtype_alone_in_a_condition_have_no_dtype_to_give() {
-    // `when(f).then(1).otherwise(1)` is numbers Polars cannot always resolve: as a key of a sort
-    // it refuses it, as the fuzz target found. The walk does not say what it gives.
+    // `when(f).then(1).otherwise(1)` holds numeric literals that Polars cannot always resolve: as
+    // a key of a sort it refuses it, as the fuzz target found. The walk does not say what it gives.
     let item = expression_from(
         call(
             "polars.when",
@@ -625,11 +626,11 @@ fn numeric_literals_without_an_explicit_dtype_alone_in_a_condition_have_no_dtype
 }
 
 #[test]
-fn a_condition_with_no_otherwise_that_holds_a_number_is_not_known_to_end() {
+fn a_condition_with_no_otherwise_that_holds_a_numeric_literal_is_not_known_to_end() {
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let context = engine_context(&request);
     // Polars refuses `when(f).then(1)` where it runs, as the fuzz target found, so whether the
-    // expression may end where it stands is not known, though the tables allow it.
+    // expression may end in its context is not known, though the tables allow it.
     let item = expression_from(
         call(
             "polars.when",

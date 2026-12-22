@@ -621,7 +621,7 @@ fn the_methods_that_take_another_list_are_written_as_python_takes_them_and_read_
 fn a_list_of_plain_values_given_to_a_method_that_takes_another_list_is_the_list_literal_python_reads()
  {
     // Python takes `[1, 2]` given where it takes another list or the indices to gather as the list
-    // literal that `pl.lit([1, 2])` is, one value, and not as two integer expressions.
+    // literal that `pl.lit([1, 2])` is, a scalar, and not as two integer expressions.
     for (plain, explicit) in [
         (
             "lf.with_columns(pl.col(\"a\").list.set_union([1, 2]))\n",
@@ -700,12 +700,12 @@ fn a_list_of_strings_given_to_concat_is_refused_and_never_read_as_a_list_literal
     assert_ne!(columns, explicit_list);
     // A first item that is an integer makes the whole list one list literal, a string among the
     // rest too.
-    let numbers_first = read(
+    let integer_first = read(
         "lf.with_columns(pl.col(\"a\").list.concat([1, \"b\"]))\n",
         TimeZonePolicy::Validate,
     )
     .expect("read");
-    let written = write(&numbers_first).expect("written");
+    let written = write(&integer_first).expect("written");
     assert_eq!(
         written,
         "lf.with_columns(pl.col(\"a\").list.concat(pl.lit([1, \"b\"])))\n"

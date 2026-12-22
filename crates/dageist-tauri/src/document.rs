@@ -56,7 +56,7 @@ pub struct NamedArgumentView {
     value: ArgumentView,
 }
 
-/// What an expression begins with.
+/// The root of an expression.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum RootView {
@@ -80,7 +80,7 @@ pub struct PairView {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ArgumentView {
-    /// An expression: what it begins with, then its methods, in `methods`.
+    /// An expression: its root, then its methods, in `methods`.
     Expression {
         root: RootView,
         methods: Vec<CallView>,
@@ -167,11 +167,11 @@ fn argument_view(value: &Value) -> ArgumentView {
             names: names.clone(),
         },
         Value::Field(name) => ArgumentView::Field { name: name.clone() },
-        Value::Integer(number) => ArgumentView::Integer {
-            shown: Literal::Integer(*number).shown(),
+        Value::Integer(integer) => ArgumentView::Integer {
+            shown: Literal::Integer(*integer).shown(),
         },
-        Value::Float(number) => ArgumentView::Float {
-            shown: Literal::Float(*number).shown(),
+        Value::Float(float) => ArgumentView::Float {
+            shown: Literal::Float(*float).shown(),
         },
         Value::String(value) => ArgumentView::String {
             value: value.clone(),
@@ -287,7 +287,7 @@ impl ExpressionRequest {
     }
 }
 
-/// What an expression begins with, for an edit that changes only that.
+/// The root of an expression, for an edit that changes only the root.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) enum RootRequest {
@@ -461,9 +461,9 @@ pub(crate) enum EditRequest {
     UngroupItem { item: EditLocation },
     /// A group made a group of another function, with the tests it held.
     SwapGroup { group: EditLocation, entry: String },
-    /// A further case put into a condition that begins with `when`.
+    /// A further case put into a condition whose root is `when`.
     InsertCase { condition: EditLocation, at: usize },
-    /// A further case taken away from a condition that begins with `when`.
+    /// A further case taken away from a condition whose root is `when`.
     RemoveCase { condition: EditLocation, at: usize },
     /// An entry put into pairs.
     InsertPair {
@@ -476,18 +476,18 @@ pub(crate) enum EditRequest {
     RemovePair { pair: EditLocation },
     /// An entry of pairs moved to the position `to`.
     MovePair { pair: EditLocation, to: usize },
-    /// What an expression begins with, changed.
+    /// The root of an expression, changed.
     SetRoot {
         expression: EditLocation,
         root: RootRequest,
     },
-    /// An expression made to begin with a function.
+    /// An expression given a root function.
     SetRootFunction {
         expression: EditLocation,
         entry: String,
     },
-    /// The expression up to a method, or its first call, made the first argument of a function that
-    /// begins the expression instead.
+    /// The expression up to a method, or its root alone, made the first argument of a root
+    /// function, which takes the place of that part.
     WrapExpression {
         location: EditLocation,
         entry: String,
@@ -851,9 +851,9 @@ pub(crate) enum ProblemView {
     /// A function with no expression parameter that an expression could be the first argument of.
     TakesNoExpression { entry: &'static str },
     /// An expression or entry that is no group of conditions; `entry` is null for an expression
-    /// that begins with no call.
+    /// whose root is not a call.
     NotAGroup { entry: Option<&'static str> },
-    /// An expression that does not begin with `when`, as a condition does.
+    /// An expression whose root is not `when`, as a condition's is.
     NotACondition { entry: Option<&'static str> },
     /// An option Polars refuses every other word of.
     CannotAdd { reason: String },

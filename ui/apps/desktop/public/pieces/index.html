@@ -303,9 +303,9 @@
     </template>
 
     <!--
-      A card for the block that is typed in: a text value enlarged and live,
-      its states, and two steps that hold a typed name, a typed text value
-      and a typed number.
+      A card for the block that is typed in: a string enlarged and live,
+      its states, and two steps that hold a typed name, a typed string
+      and a typed numeric literal.
     -->
     <template id="card-type">
       <section class="card">
@@ -314,7 +314,7 @@
 
         <div class="stage">
           <label class="type is-text">
-            <input value="unknown" aria-label="A text value" spellcheck="false" />
+            <input value="unknown" aria-label="A string" spellcheck="false" />
           </label>
         </div>
 
@@ -339,7 +339,7 @@
             <figcaption>typing</figcaption>
           </figure>
           <figure>
-            <label class="type is-number is-wrong">
+            <label class="type is-numeric is-wrong">
               <input value="1.5" aria-label="rejected" tabindex="-1" readonly />
             </label>
             <figcaption>rejected</figcaption>
@@ -397,7 +397,7 @@
             <span class="seam"></span>
             <span data-piece="live" data-fn="fill_null" data-type="text:unknown"></span>
             <span class="seam"></span>
-            <span data-piece="live" data-fn="shift" data-type="number:1"></span>
+            <span data-piece="live" data-fn="shift" data-type="numeric:1"></span>
           </span>
           <span class="returns"><b>String</b></span>
         </div>
@@ -606,7 +606,7 @@
               <button type="button" class="side side-add" aria-label="Add">+</button>
             </span>
             <span class="seam"></span>
-            <span data-piece="live" data-fn="shift" data-type="number:1"></span>
+            <span data-piece="live" data-fn="shift" data-type="numeric:1"></span>
           </span>
           <span class="returns"><b>String</b></span>
         </div>

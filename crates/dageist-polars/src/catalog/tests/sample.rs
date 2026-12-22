@@ -315,7 +315,7 @@ fn the_builders_hold_a_sample_with_replacement_to_what_the_tests_ask() {
         assert!(held(entry, replacing(fraction(3.5))), "{entry}");
         assert!(!held(entry, replacing(count(1_000))), "{entry}");
         assert!(!held(entry, replacing(fraction(3.0))), "{entry}");
-        // The same numbers without replacement are built, where Polars refuses them first.
+        // The same numeric values without replacement are built, where Polars refuses them first.
         assert!(!held(entry, count(1_001)), "{entry}");
         assert!(!held(entry, fraction(3.5)), "{entry}");
         assert!(

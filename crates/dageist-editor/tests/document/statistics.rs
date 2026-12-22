@@ -7,10 +7,10 @@ use serde_json::{Value, json};
 use crate::order::{gives, join_walk, method, select_after, select_walk};
 use crate::support::{call, col_then, column_argument, expression_from};
 
-/// The expression argument `polars.lit(number)` of a float.
-fn float(number: f64) -> Value {
+/// The expression argument `polars.lit(value)` of a float.
+fn float(value: f64) -> Value {
     expression_from(
-        call("polars.lit", json!({ "value": { "float": number } })),
+        call("polars.lit", json!({ "value": { "float": value } })),
         vec![],
     )
 }
@@ -89,7 +89,7 @@ fn the_walk_gives_a_value_for_each_row_after_the_running_and_bitwise_methods_tha
 
 #[test]
 fn an_aggregate_beside_a_column_is_refused_in_a_join_key_as_any_aggregate_is() {
-    // Each aggregate is one value, which a join's key may not hold beside the column `k`; it is
+    // Each aggregate is a scalar, which a join's key may not hold beside the column `k`; it is
     // cast to an integer first, so that the refusal is for the key and not for the comparison.
     for (entry, arguments, _) in aggregates() {
         let key = col_then(

@@ -39,10 +39,11 @@
 //!   another `on`, of two columns of every pair of classes as `on`, given or left to every column
 //!   but the index, of three columns of the dtypes the fold of the values reads apart, an integer
 //!   beside a decimal among them, which the walk cannot tell the dtype of (#413), and of four of
-//!   those that meet differently, in the order they are named, of three datetimes, durations and
-//!   decimals of the time units, time zones, precisions and scales that meet in an order of their
-//!   own, of two of every time unit, time zone, precision and scale, and with the names it adds
-//!   given, left to their defaults, meeting a column or each other;
+//!   those that the fold treats differently, in the order they are named, of three datetimes,
+//!   durations and decimals of the time units, time zones, precisions and scales whose supertype
+//!   Polars finds in an order of their own, of two of every time unit, time zone, precision and
+//!   scale, and with the names it adds given, left to their defaults, meeting a column or each
+//!   other;
 //! - a name written as a pattern for the columns of each step, which Polars reads as the columns it
 //!   picks;
 //! - the dtype each column is given and the rows each step gives, at schema resolution and in the
@@ -57,26 +58,26 @@
 //!   the step names its columns, as `drop` does, and the walk does not check that a name is a
 //!   column of the table for any step;
 //! - a pattern that picks a column the step refuses, an `explode` of a pattern that picks no
-//!   column, and a pattern that picks the columns of an unpivot that have no dtype in common: the
-//!   walk does not read which columns a pattern picks (#412), and leaves them to Polars, which
-//!   refuses an `explode` of a column that is no list or array, an `explode` of a pattern that
-//!   picks no column and an `unnest` of a column that is no struct, and panics at schema resolution
-//!   of an `unpivot` of columns with no supertype; Polars keeps the table for an `unnest` of a
-//!   pattern that picks no column, which no cell crosses, since the walk does not read what a
-//!   pattern picks (#412); the patterns the grids hold pick what the step takes;
+//!   column, and a pattern that picks the columns of an unpivot that have no supertype: the walk
+//!   does not read which columns a pattern picks (#412), and leaves them to Polars, which refuses
+//!   an `explode` of a column that is no list or array, an `explode` of a pattern that picks no
+//!   column and an `unnest` of a column that is no struct, and panics at schema resolution of an
+//!   `unpivot` of columns with no supertype; Polars keeps the table for an `unnest` of a pattern
+//!   that picks no column, which no cell crosses, since the walk does not read what a pattern picks
+//!   (#412); the patterns the grids hold pick what the step takes;
 //! - an array or a struct as the dtype of a pair, a decimal, a binary, a categorical and an enum,
 //!   for which a document has no word, a list of another inner dtype than integers and strings,
 //!   which the tables hold no cast to, and a datetime or a duration in a time zone or time unit the
 //!   targets do not hold, which the grammar writes as the others and the walk claims as the dtype
 //!   it is written with;
-//! - a quick run keeps one column of each kind (`Column::kind`) of class for the grids that cross
-//!   the classes, as the axis says, which holds where the time unit, time zone, precision or scale
-//!   of a column does not change what a step does. The values of an unpivot meet by the supertype
-//!   of the dtypes of its columns, which reads them, so its grid of datetimes, durations and
-//!   decimals crosses every time unit, time zone, precision and scale; the grids named for every
-//!   column cross the whole world, and the grids of the casts keep every dtype word at every scale,
-//!   but for the second pair of two and the last of two pairs of one column, which keep a float, a
-//!   string and a Boolean;
+//! - a quick run keeps one column of each dtype group of class (`Column::dtype_group`) for the
+//!   grids that cross the classes, as the axis says, which holds where the time unit, time zone,
+//!   precision or scale of a column does not change what a step does. An unpivot casts its values
+//!   to the supertype of the dtypes of its columns, which reads them, so its grid of datetimes,
+//!   durations and decimals crosses every time unit, time zone, precision and scale; the grids
+//!   named for every column cross the whole world, and the grids of the casts keep every dtype word
+//!   at every scale, but for the second pair of two and the last of two pairs of one column, which
+//!   keep a float, a string and a Boolean;
 //! - the second column of the grids of two pairs, of two columns exploded and of a column unpivoted
 //!   as `on` or `index`: a fixed one, the world's integers `n` or its list of integers, which the
 //!   axis of one choice that carries it names, where the other grids of the step cross the second
@@ -314,7 +315,7 @@ fn separators() -> Choices<Option<&'static str>> {
         [
             ("unset", None),
             ("an underscore", Some("_")),
-            ("an empty text", Some("")),
+            ("an empty string", Some("")),
         ],
     )
 }
@@ -405,12 +406,12 @@ fn targets_named(name: &'static str) -> Choices<Target> {
         "a document holds no word for a decimal, so a step cannot cast to one",
     )
     .leave_out(
-        "a list of another element than integers and text, or of a list",
+        "a list of another inner dtype than integers and strings, or of a list",
         "the tables measured a cast to these two lists and hold no line for a cast to another, so \
          the walk says of another only what it says of these two",
     )
     .leave_out(
-        "a datetime or a length of time in another zone or unit than these",
+        "a datetime or a duration in another time zone or time unit than these",
         "the walk claims the dtype a cast gives as the one it is written with, so the grid holds \
          each time unit of a datetime, naive and in UTC, and of a duration, and one other time \
          zone in the time unit the tables measured: a time zone and a time unit are read as the \
@@ -559,7 +560,7 @@ fn two_pairs_of_a_cast_are_what_polars_says() {
 }
 
 /// The dtypes the last of two pairs of one column casts it to: a float, a string and a Boolean,
-/// which the first pair of every dtype word then meets, a dtype the column casts to as well as one
+/// each crossed with a first pair of every dtype word, a dtype the column casts to as well as one
 /// it does not.
 fn last_targets() -> Choices<Target> {
     targets_named("last target").keep_unless(|label, _| {
@@ -782,11 +783,12 @@ fn explode_several_verdicts() -> Verdicts<Outcome> {
                 "first column",
                 "the world's list of integers",
                 "every other list or array as the first column",
-                "the step reads each column as a column of its own dtype and meets the number of \
-                 values each holds on a row, so the first column is the one list whose rows hold \
-                 two values, zero and one, which the second column of every class meets; a list of \
-                 another element or an array of its width on every row is the second column, and \
-                 the grid of one column crosses every list and array alone",
+                "the step reads each column as a column of its own dtype and compares the number \
+                 of values each holds on a row, so the first column is the one list whose rows \
+                 hold two values, zero and one, which the grid pairs with the second column of \
+                 every class; a list of another inner dtype, or an array with its width on every \
+                 row, is the second column, and the grid of one column crosses every list and \
+                 array alone",
             ),
             |_, ()| {},
         )
@@ -1404,9 +1406,9 @@ fn table_of_picks(picks: &[&Pick]) -> DataFrame {
 /// The columns the fold of an unpivot's values reads apart: the dtype Null, a string, a binary, a
 /// categorical and an enum, which the rule of the values reads, and an integer of each signedness,
 /// a decimal, a date, a datetime naive and time-zone-aware, a list and an array, which the tables
-/// read as `polars.coalesce` of two columns of them, and which three columns meet in an order of
-/// their own. An integer beside a decimal, in either order, among them is a pair that the tables
-/// answer by class alone, which the walk cannot tell the dtype of (#413).
+/// read as `polars.coalesce` of two columns of them, and for which Polars finds the supertype of
+/// three columns in an order of their own. An integer beside a decimal, in either order, among them
+/// is a pair that the tables answer by class alone, which the walk cannot tell the dtype of (#413).
 fn supertype_picks(name: &'static str) -> Choices<Pick> {
     let mut axis = Choices::new(name);
     for label in [
@@ -1431,33 +1433,34 @@ fn supertype_picks(name: &'static str) -> Choices<Pick> {
         "the fold reads whether a column is a binary, a categorical, an enum, a string, the dtype \
          Null or another dtype, and the tables read each other by its class: the grid of pairs \
          crosses every dtype of the world, the grid of datetimes the time units, time zones and \
-         precisions, the grid of three datetimes the order they meet in, and the grid of four a \
-         fourth position. A float, a time, a duration, a list of another inner dtype and a \
-         datetime of another time unit meet as the pairs say, and a decimal of another precision \
-         or scale as the grid of datetimes says; an integer of another width beside a decimal \
-         meets as an Int64 does, since the tables read the class of the integer and the walk \
-         cannot tell the dtype of any (#413)",
+         precisions, the grid of three datetimes the order in which Polars finds their supertype, \
+         and the grid of four a fourth position. A float, a time, a duration, a list of another \
+         inner dtype and a datetime of another time unit combine as the pairs say, and a decimal \
+         of another precision or scale as the grid of datetimes says; an integer of another width \
+         beside a decimal combines as an Int64 does, since the tables read the class of \
+         the integer and the walk cannot tell the dtype of any (#413)",
     )
     .leave_out(
         "an array of another width than the world's, a struct of other fields than the world's",
         "the tables measured arrays of one width and a struct of two fields, and say nothing of \
-         what arrays of two widths or structs of other fields meet in, which the walk does not \
-         know and marks the step not known for, as it does for a coalesce of them, and Polars \
+         the supertype of arrays of two widths or of structs of other fields, which the walk does \
+         not know and marks the step not known for, as it does for a coalesce of them, and Polars \
          resolves the arrays at schema resolution and panics at schema resolution of structs whose \
-         fields have no dtype in common; the world holds one width and one struct, so no cell \
-         crosses them, and an editor test holds the walk saying so",
+         fields have no supertype; the world holds one width and one struct, so no cell crosses \
+         them, and an editor test holds the walk saying so",
     )
     .leave_out(
-        "a struct of one field beside a number",
-        "Polars meets a struct of one field and a number as the struct, and resolves a struct of \
-         two fields or more beside a number to the struct too, refusing it only at execution on a \
-         row (`'unpivot' not supported for dtype`); the tables hold a refusal at execution for the \
-         world's two-field struct beside a number (`must specify one field in the struct`), so the \
-         walk refuses the class whatever the fields, which is stricter by design",
+        "a struct of one field beside a numeric column",
+        "Polars finds the struct as the supertype of a struct of one field and a numeric column, \
+         and resolves a struct of two fields or more beside a numeric column to the struct too, \
+         refusing it only at execution on a row (`'unpivot' not supported for dtype`); the tables \
+         hold a refusal at execution for the world's two-field struct beside a numeric column \
+         (`must specify one field in the struct`), so the walk refuses the class whatever the \
+         fields, which is stricter by design",
     )
     .leave_out(
         "an enum beside an enum of other categories, a categorical beside a categorical of other categories",
-        "Polars finds no dtype in common for two enums whose categories differ, or two \
+        "Polars finds no supertype of two enums whose categories differ, or of two \
          categoricals of different categories, and panics at schema resolution; the walk reads a \
          dtype it has no class of by its name, which two enums or two categoricals share, so it \
          cannot tell them apart (#237), and the world holds one column of each",
@@ -1492,8 +1495,8 @@ fn on_columns(count: usize) -> Vec<String> {
 }
 
 /// Three columns as `on`, which Polars takes one after another with the dtype it found for the ones
-/// before, in the order they are named: the first two may have a dtype in common that the third has
-/// no dtype in common with, and the order decides some.
+/// before, in the order they are named: the first two may have a supertype with which the third has
+/// none, and the order decides some.
 fn unpivot_three_verdicts() -> Verdicts<Outcome> {
     Grid::<Point>::new("frame-unpivot-three")
         .axis(supertype_picks("first column"), |point, first| {
@@ -1526,7 +1529,7 @@ fn three_columns_unpivoted_are_what_polars_says() {
     unpivot_three_verdicts().assert_agree(&known(), 15_000);
 }
 
-/// The columns of the grid of four: one of each of the dtypes that the fold of the others may meet
+/// The columns of the grid of four: one of each of the dtypes that the fold of the others may take
 /// in a position of its own.
 fn four_picks(name: &'static str) -> Choices<Pick> {
     let mut axis = Choices::new(name);
@@ -1535,10 +1538,10 @@ fn four_picks(name: &'static str) -> Choices<Pick> {
     }
     axis.leave_out(
         "every other dtype",
-        "the grid of three crosses more dtypes in three positions, and this grid holds that a \
-         fourth column meets what the first three were found to meet, as Polars finds it one \
-         column after another, with a dtype of each class that the fold meets differently: a \
-         string, an integer of each signedness, a date, a list and a binary",
+        "the grid of three crosses more dtypes in three positions, and this grid holds that the \
+         fold finds the supertype of a fourth column and of what it found for the first three, as \
+         Polars does one column after another, with a dtype of each class that the fold treats \
+         differently: a string, an integer of each signedness, a date, a list and a binary",
     )
 }
 
@@ -1634,15 +1637,15 @@ fn parameterised_picks(name: &'static str) -> Choices<Pick> {
         axis = axis.with(label, pick);
     }
     axis.leave_out(
-        "every dtype that is no moment, length of time or decimal",
+        "every dtype that is no `Date`, `Time`, `Datetime`, `Duration` or decimal",
         "the grid of pairs of the world's columns crosses them, and this grid holds the time \
          units, time zones, precisions and scales that a quick run of that one keeps one of",
     )
 }
 
-/// The datetimes, durations and decimals that three columns meet in an order of their own: one of
-/// each time unit, a datetime in each of two time zones and a naive one, and a decimal of two
-/// precisions and scales.
+/// The datetimes, durations and decimals for which Polars finds the supertype of three columns in
+/// an order of their own: one of each time unit, a datetime in each of two time zones and a naive
+/// one, and a decimal of two precisions and scales.
 fn three_parameterised_picks(name: &'static str) -> Choices<Pick> {
     let kept = [
         "Date",
@@ -1662,12 +1665,12 @@ fn three_parameterised_picks(name: &'static str) -> Choices<Pick> {
         }
     }
     axis.leave_out(
-        "the other units, zones, precisions and scales, and every dtype that is no moment, length of \
-         time or decimal",
-        "the grid of datetimes crosses every one of them as two, and this grid holds that a third \
-         meets what the two were found to meet: a time unit that is coarser or finer, a time zone \
-         and a naive one and two time zones, and a decimal that is wider or has a larger scale \
-         than another",
+        "the other units, zones, precisions and scales, and every dtype that is no `Date`, \
+         `Time`, `Datetime`, `Duration` or decimal",
+        "the grid of datetimes crosses every one of them as two, and this grid holds the \
+         supertype of a third column and of what Polars found for the two: a time unit that is \
+         coarser or finer, a time zone and a naive one and two time zones, and a decimal that is \
+         wider or has a larger scale than another",
     )
 }
 
@@ -1712,7 +1715,7 @@ fn datetimes_and_decimals_of_every_time_unit_and_time_zone_unpivoted_are_what_po
 }
 
 /// Three datetimes, durations or decimals as `on`, whose time zone, time unit and precision the
-/// fold keeps from one meeting to the next.
+/// fold keeps from one supertype to the next.
 fn unpivot_three_parameterised_verdicts() -> Verdicts<Outcome> {
     Grid::<Point>::new("frame-unpivot-three-parameterised")
         .axis(three_parameterised_picks("first column"), |point, first| {
@@ -1963,12 +1966,12 @@ fn patterned() -> Choices<Patterned> {
         }
     }
     axis.leave_out(
-        "a pattern that picks a column the step refuses, an explode or an unnest of a pattern that picks none, or columns of an unpivot with no dtype in common",
+        "a pattern that picks a column the step refuses, an explode or an unnest of a pattern that picks none, or columns of an unpivot with no supertype",
         "the walk does not read which columns a pattern picks (#412), so it allows the step where \
          Polars refuses it: an `explode` of a pattern that picks a column that is no list or \
          array, or picks no column, and an `unnest` of one that picks a column that is no struct, \
          which Polars refuses, and an `unpivot` whose `on`, or whose `index` where `on` is left \
-         out, picks columns that have no dtype in common, which Polars panics on at schema \
+         out, picks columns that have no supertype, which Polars panics on at schema \
          resolution; Polars keeps the table for an `unnest` of a pattern that picks no column, and \
          no cell crosses that case, since the walk does not read what a pattern picks; the cells \
          of the axis are the patterns that pick a column the step takes",
@@ -2061,15 +2064,16 @@ fn same_dtypes(point: &Point) -> Result<(), String> {
     let literals = |_: &str| None;
     let connected = Connected::new(&tables, &literals);
     let planned = panics::watch(|| ask::schema_of(one, 0, &case.working, connected))
-        .map_err(|panic| format!("Polars panicked planning the step: {panic}"))?
+        .map_err(|panic| format!("Polars panicked at schema resolution of the step: {panic}"))?
         .ok_or("the step cannot be asked")?
-        .map_err(|refused| format!("Polars refused the plan: {}", refused.reason))?;
+        .map_err(|refused| format!("Polars refused at schema resolution: {}", refused.reason))?;
     let ran = panics::watch(|| ask::collect(one, 0, &case.working, connected, 100))
-        .map_err(|panic| format!("Polars panicked running the step: {panic}"))??;
+        .map_err(|panic| format!("Polars panicked at execution of the step: {panic}"))??;
     let expected_schema = expected.schema();
     if planned.len() != expected_schema.len() || ran.width() != expected.width() {
         return Err(format!(
-            "the step gives {} columns planned and {} run, where Polars' own method gives {}",
+            "the step gives {} columns at schema resolution and {} at execution, where Polars' \
+             own method gives {}",
             planned.len(),
             ran.width(),
             expected_schema.len()
@@ -2080,8 +2084,8 @@ fn same_dtypes(point: &Point) -> Result<(), String> {
         if planned_here.map(|(held, dtype)| (held.as_str(), dtype)) != Some((name.as_str(), dtype))
         {
             return Err(format!(
-                "the step plans {planned_here:?} as the column {index}, where Polars' own method \
-                 gives {name}: {dtype}"
+                "the schema of the step gives {planned_here:?} as the column {index}, where \
+                 Polars' own method gives {name}: {dtype}"
             ));
         }
         if ran
@@ -2153,9 +2157,9 @@ fn reshapes() -> Vec<Reshape> {
         Reshape {
             left_out: (
                 "a cast to another dtype, with strict false, of several columns or of a column given two pairs",
-                "a select reads the dtypes of the table the step gives, which the grids of the step hold equal to Polars' plan, and each dtype it takes is held by the grids of its calls",
+                "a select reads the dtypes of the table the step gives, which the grids of the step hold equal to those of Polars' own method, and each dtype it takes is held by the grids of its calls",
             ),
-            label: "cast to text",
+            label: "cast to string",
             entry: CAST,
             build: |held| {
                 (
@@ -2167,16 +2171,17 @@ fn reshapes() -> Vec<Reshape> {
         Reshape {
             left_out: (
                 "a cast of every column to another dtype, with strict false",
-                "a select reads the dtypes of the table the step gives, which the grids of the step hold equal to Polars' plan, and each dtype it takes is held by the grids of its calls",
+                "a select reads the dtypes of the table the step gives, which the grids of the step hold equal to those of Polars' own method, and each dtype it takes is held by the grids of its calls",
             ),
-            label: "cast every column to text",
+            label: "cast every column to string",
             entry: CAST,
             build: |held| (only(held), json!({ "dtypes": dtype("String") })),
         },
         Reshape {
             left_out: (
-                "an explode with its flags, of several columns or of a name written twice",
-                "a select reads the dtypes of the table the step gives, which the grids of the step hold equal to Polars' plan, and each dtype it takes is held by the grids of its calls",
+                "an explode with its Boolean parameters, of several columns or of a name written \
+                 twice",
+                "a select reads the dtypes of the table the step gives, which the grids of the step hold equal to those of Polars' own method, and each dtype it takes is held by the grids of its calls",
             ),
             label: "explode",
             entry: EXPLODE,
@@ -2190,7 +2195,7 @@ fn reshapes() -> Vec<Reshape> {
         Reshape {
             left_out: (
                 "an unnest with a separator, of several columns or of every struct",
-                "a select reads the dtypes of the table the step gives, which the grids of the step hold equal to Polars' plan, and each dtype it takes is held by the grids of its calls",
+                "a select reads the dtypes of the table the step gives, which the grids of the step hold equal to those of Polars' own method, and each dtype it takes is held by the grids of its calls",
             ),
             label: "unnest",
             entry: UNNEST,
@@ -2204,7 +2209,7 @@ fn reshapes() -> Vec<Reshape> {
         Reshape {
             left_out: (
                 "an unpivot of several columns, with an index left out or the names it adds given",
-                "a select reads the dtypes of the table the step gives, which the grids of the step hold equal to Polars' plan, and each dtype it takes is held by the grids of its calls",
+                "a select reads the dtypes of the table the step gives, which the grids of the step hold equal to those of Polars' own method, and each dtype it takes is held by the grids of its calls",
             ),
             label: "unpivot",
             entry: UNPIVOT,
@@ -2219,7 +2224,7 @@ fn reshapes() -> Vec<Reshape> {
 }
 
 /// The calls a select after a step makes of a column: no call, one that every dtype takes, one that
-/// reads the value, and one that only numbers take.
+/// reads the value, and one that only numeric dtypes take.
 fn selects() -> Choices<Option<&'static str>> {
     let mut axis = Choices::new("select").with("the column alone", None);
     for entry in ["Expr.is_null", "Expr.first", "Expr.max", "Expr.abs"] {
@@ -2229,7 +2234,8 @@ fn selects() -> Choices<Option<&'static str>> {
         "every other call",
         "the grids of the calls hold each on a column of every dtype; a select after a step reads \
          the dtype the step gives, which these four calls tell apart: one every dtype takes, one \
-         that reads a value, one that reads the order of the values and one that only numbers take",
+         that reads a value, one that reads the order of the values and one that only numeric \
+         dtypes take",
     )
 }
 
@@ -2374,13 +2380,13 @@ fn step_of(label: &str) -> &'static Reshape {
 
 #[test]
 fn a_select_after_a_cast_to_string_is_judged_on_the_dtypes_polars_gives() {
-    then_verdicts(step_of("cast to text"), "frame-reshape-then-cast").assert_agree(&known(), 630);
+    then_verdicts(step_of("cast to string"), "frame-reshape-then-cast").assert_agree(&known(), 630);
 }
 
 #[test]
 fn a_select_after_a_cast_of_every_column_is_judged_on_the_dtypes_polars_gives() {
     then_verdicts(
-        step_of("cast every column to text"),
+        step_of("cast every column to string"),
         "frame-reshape-then-cast-all",
     )
     .assert_agree(&known(), 630);
@@ -2434,7 +2440,7 @@ fn no_column_steps() -> Choices<(&'static str, Value)> {
             (UNPIVOT, json!({ "on": columns(&[]) })),
         )
         .with(
-            "cast every column to text",
+            "cast every column to string",
             (CAST, json!({ "dtypes": dtype("String") })),
         )
         .with(
@@ -2535,8 +2541,8 @@ fn known_by_design() -> Vec<Known<Kind>> {
     ]
 }
 
-/// The dtypes a string of digits, which the world's string is, is cast to as a number or a
-/// duration.
+/// The numeric dtypes and the `Duration` dtypes that a string of digits, which the world's string
+/// is, is cast to.
 const DIGITS_CAST_TO: [&str; 16] = [
     "Int8",
     "Int16",
@@ -2556,9 +2562,9 @@ const DIGITS_CAST_TO: [&str; 16] = [
     "Duration(ns)",
 ];
 
-/// The cast of the world's string to a number or a duration, which the tables refuse at execution
-/// because they measured the string `1d`, and Polars allows because the world's string is of
-/// digits.
+/// The cast of the world's string to a numeric dtype or a `Duration`, which the tables refuse at
+/// execution because they measured the string `1d`, and Polars allows because the world's string is
+/// of digits.
 fn digits_cast(axis: &'static str) -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
@@ -2566,15 +2572,16 @@ fn digits_cast(axis: &'static str) -> Known<Kind> {
             .is("column", "String")
             .is("table", ROWS)
             .one_of(axis, DIGITS_CAST_TO),
-        "the tables were measured with the string 1d, which is no number, and the world's string \
-         is of digits, which Polars parses as the number or the duration it casts it to (#226)",
+        "the tables were measured with the string 1d, which is not numeric, and the world's \
+         string is of digits, which Polars parses as the numeric value or the duration it casts \
+         it to (#226)",
     )
     .saying("tables of Polars at Execution: conversion from `str`")
 }
 
 /// The same of the world's list or array of strings cast to a list of integers: Polars casts each
 /// element as it casts the string, and the tables measured a list and an array of a string that is
-/// no number.
+/// not numeric.
 fn digits_cast_in_a_list(axis: &'static str) -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
@@ -2582,9 +2589,9 @@ fn digits_cast_in_a_list(axis: &'static str) -> Known<Kind> {
             .one_of("column", ["List(String)", "Array(String, 2)"])
             .is("table", ROWS)
             .is(axis, "List(Int64)"),
-        "the tables were measured with a list and an array of a string that is no number, and the \
-         elements of the world's lists of strings are of digits, which Polars parses as the number \
-         it casts each to (#226)",
+        "the tables were measured with a list and an array of a string that is not numeric, and \
+         the elements of the world's lists of strings are of digits, which Polars parses as the \
+         numeric value it casts each to (#226)",
     )
     .saying("tables of Polars at Execution: conversion from `str`")
 }
@@ -2593,7 +2600,7 @@ fn digits_cast_in_a_list(axis: &'static str) -> Known<Kind> {
 fn known_where_the_rows_decide() -> Vec<Known<Kind>> {
     let text = "the tables record a cast of the world's struct to string as refused, which it is \
                 where the cast is strict and a row holds a struct whose fields are all null; the \
-                cast an unpivot makes of the values to their common dtype is not strict, and \
+                cast an unpivot makes of the values to their supertype is not strict, and \
                 writes that row as the other rows: the rows decide";
     vec![
         digits_cast("target"),
@@ -2647,9 +2654,9 @@ fn known_no_class() -> Vec<Known<Kind>> {
 
 /// A cell where Polars resolves the values of an unpivot to a binary, which it takes a string
 /// beside, and cannot cast the values of another column to it where it executes the step on a table
-/// that holds a value of it. A list or an array beside a string meets the same deliberate error of
-/// the cast an unpivot makes of its values, which only execution meets, but the walk refuses that
-/// pair: it reads a binary, a categorical and an enum by a rule of the dtypes the values meet in,
+/// that holds a value of it. A list or an array beside a string gets the same deliberate error of
+/// the cast an unpivot makes of its values, which only execution gives, but the walk refuses that
+/// pair: it reads a binary, a categorical and an enum by a rule of the supertype of the values,
 /// which models the schema resolution, and a list or an array beside a string through the tables,
 /// which hold no measurement of how Polars executes one, and which refuse the pair on every table,
 /// as a stricter walk than Polars where the table has no row.
@@ -2661,15 +2668,15 @@ fn schema_resolves_a_binary(pattern: Pattern) -> Known<Kind> {
          cannot cast the non-null values of a date, a time, a datetime, a duration, a decimal, a \
          categorical, an enum, a list or an array to it, where a table of no row or of nulls alone \
          executes: its schema and its result disagree, and the walk models the schema, as its rule \
-         of the dtypes the values meet in reads a binary, where it reads a list or an array beside \
+         of the supertype of the values reads a binary, where it reads a list or an array beside \
          a string through the tables, which hold no measurement of how Polars executes one (a \
          Polars bug candidate, #292)",
     )
     .saying("'unpivot' not supported for dtype")
 }
 
-/// The words of what the walk cannot tell where the columns of an unpivot meet an integer and a
-/// decimal.
+/// The words of what the walk cannot tell where an unpivot combines an integer column and a
+/// decimal column.
 const SUPERTYPE_NOT_KNOWN: &str =
     "the supertype of the two columns `unpivot` combines is not known";
 
@@ -2691,8 +2698,9 @@ fn decimals() -> Vec<String> {
     labels_of(|dtype| matches!(dtype, DataType::Decimal(..)))
 }
 
-/// What the walk cannot tell of an unpivot where the dtype two columns meet in, or one met with the
-/// ones before, is an integer beside a decimal, and Polars resolves a dtype and allows it.
+/// What the walk cannot tell of an unpivot where the supertype of two columns, or of a column and
+/// those before it, is that of an integer beside a decimal, and Polars resolves a dtype and allows
+/// it.
 ///
 /// The tables answer an integer beside a decimal by their class alone, which says the result is a
 /// decimal and gives no precision or scale, so the walk marks the step not known from that pair on
@@ -2703,9 +2711,9 @@ fn decimals() -> Vec<String> {
 fn known_integer_beside_a_decimal() -> Vec<Known<Kind>> {
     let (integer, decimal) = (integers(), decimals());
     let with_null: Vec<String> = integer.iter().cloned().chain(["Null".to_owned()]).collect();
-    // What a decimal that an integer meets in, which is a decimal, takes beside it, and Polars
-    // resolves the decimal still: an integer, the dtype Null and a decimal. A string beside it is
-    // not among them, for Polars resolves a string for the three.
+    // The supertype of an integer and a decimal is a decimal. Beside it, Polars resolves a decimal
+    // still for an integer, the dtype Null and a decimal. A string is not among them, for Polars
+    // resolves a string for the three.
     let takes: Vec<String> = integer
         .iter()
         .cloned()
@@ -2715,12 +2723,12 @@ fn known_integer_beside_a_decimal() -> Vec<Known<Kind>> {
     let temporals = ["Date", "Datetime(us)", "Datetime(us, UTC)"];
     let pair = "the tables answer an integer beside a decimal by their class alone, which says the \
                 result is a decimal and gives no precision or scale, so the walk cannot tell what \
-                the step gives; Polars resolves the decimal they meet in (#413)";
+                the step gives; Polars resolves their supertype, a decimal (#413)";
     let after = "the tables answer an integer beside a decimal by their class alone, which says \
                  the result is a decimal and gives no precision or scale, so the walk cannot tell \
                  what the step gives from that pair on and leaves the column after it unread; \
-                 Polars resolves the decimal they meet in, and an integer, the dtype Null or a \
-                 decimal after it meets that (#413)";
+                 Polars resolves a decimal as their supertype and takes an integer, the dtype \
+                 Null or a decimal after it beside that (#413)";
     let text_after = "the tables answer an integer beside a decimal by their class alone, which \
                       says the result is a decimal and gives no precision or scale, so the walk \
                       cannot tell what the step gives from that pair on and leaves the column \
@@ -2728,24 +2736,24 @@ fn known_integer_beside_a_decimal() -> Vec<Known<Kind>> {
                       String, for the three, where it resolves the decimal for an integer, the \
                       dtype Null or a decimal after them, which the walk, having stopped at the \
                       pair, cannot tell (#413)";
-    let whole_then = "two columns that meet in an integer, two integers or an integer and the \
-                      dtype Null, are followed by a decimal, which the tables answer beside an \
+    let whole_then = "two columns whose supertype is an integer, two integers or an integer and \
+                      the dtype Null, are followed by a decimal, which the tables answer beside an \
                       integer by their class alone, which says the result is a decimal and gives \
                       no precision or scale, so the walk cannot tell what the step gives; Polars \
-                      resolves the decimal they meet in, and an integer or a decimal after it \
-                      meets that (#413)";
+                      resolves a decimal as their supertype and takes an integer or a decimal \
+                      after it beside that (#413)";
     let decimal_then = "a decimal, alone or with the dtype Null or another decimal, is followed by \
                         an integer, which the tables answer beside a decimal by their class alone, \
                         which says the result is a decimal and gives no precision or scale, so the \
-                        walk cannot tell what the step gives; Polars resolves the decimal they \
-                        meet in (#413)";
-    let temporal = "a date or a datetime beside an integer meets, as the tables say, in an integer, \
-                  which they answer beside a decimal by their class alone, which says the result \
-                  is a decimal and gives no precision or scale, so the walk cannot tell what the \
-                  step gives; Polars resolves the decimal they meet in and refuses the step where \
-                  a row holds a date or a datetime (`'unpivot' not supported for dtype`), which a \
-                  table of no row or of nulls alone does not hold, so its schema and its result \
-                  disagree (a Polars bug candidate, #292, and #413)";
+                        walk cannot tell what the step gives; Polars resolves their supertype, a \
+                        decimal (#413)";
+    let temporal = "the supertype of a date or a datetime and an integer is, as the tables say, an \
+                  integer, which they answer beside a decimal by their class alone, which says the \
+                  result is a decimal and gives no precision or scale, so the walk cannot tell \
+                  what the step gives; Polars resolves their supertype, a decimal, and refuses the \
+                  step where a row holds a date or a datetime (`'unpivot' not supported for \
+                  dtype`), which a table of no row or of nulls alone does not hold, so its schema \
+                  and its result disagree (a Polars bug candidate, #292, and #413)";
     let line = |pattern: Pattern, reason: &'static str| {
         Known::new(Kind::CannotTellPolarsAllows, pattern, reason).saying(SUPERTYPE_NOT_KNOWN)
     };
@@ -2886,9 +2894,9 @@ fn known_polars_bugs() -> Vec<Known<Kind>> {
                 .is("strict", "false")
                 .one_of("table", ["no rows", "every column all null"]),
             "the tables record the cast that is not strict of a struct to a dtype that is no struct \
-             as refused, because the rows of the world's struct are run to a struct where the schema \
-             says the dtype; a table of no row or of nulls alone is run to the dtype the schema \
-             says, which Polars allows: stricter by design",
+             as refused, because execution gives a struct for the rows of the world's struct where \
+             the schema says the dtype; for a table of no row or of nulls alone, execution gives \
+             the dtype the schema says, which Polars allows: stricter by design",
         )
         .saying("the schema says"),
     ]

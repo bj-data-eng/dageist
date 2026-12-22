@@ -69,12 +69,12 @@ fn counts() -> Choices<Count> {
     Choices::of(
         "count",
         [
-            ("typed 3", Count::Literal(3)),
-            ("typed 0", Count::Literal(0)),
-            ("typed -1", Count::Literal(-1)),
-            ("a sum typed 3", Count::Sum(3)),
-            ("a sum typed 0", Count::Sum(0)),
-            ("a sum typed -1", Count::Sum(-1)),
+            ("literal 3", Count::Literal(3)),
+            ("literal 0", Count::Literal(0)),
+            ("literal -1", Count::Literal(-1)),
+            ("a literal sum of 3", Count::Sum(3)),
+            ("a literal sum of 0", Count::Sum(0)),
+            ("a literal sum of -1", Count::Sum(-1)),
             ("rows: 3", Count::Rows("q_three")),
             ("rows: 0", Count::Rows("q_none")),
             ("rows: -1", Count::Rows("q_below")),
@@ -83,7 +83,7 @@ fn counts() -> Choices<Count> {
             ("rows: 3.0", Count::Rows("q_float")),
             ("rows: -1.0", Count::Rows("q_float_below")),
             ("rows: a float that is null", Count::Rows("q_float_null")),
-            ("rows: 3 as text", Count::Rows("q_text")),
+            ("rows: 3 as a string", Count::Rows("q_text")),
         ],
     )
 }
@@ -193,7 +193,7 @@ fn known() -> Vec<Known<Kind>> {
                     "rows: 3.0",
                     "rows: -1.0",
                     "rows: a float that is null",
-                    "rows: 3 as text",
+                    "rows: 3 as a string",
                 ],
             ),
             "the tables record the in-memory engine refusing a count that is not an integer, with \
@@ -205,10 +205,9 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             Pattern::new().contains_one_of("context", ["condition."]),
-            "a count of values that the rows decide is as many as the rows or one value in the \
-             contexts of a condition, and the walk refuses it there by the rule \
-             values-meet-in-count, whatever the count is, where Polars accepts the one that \
-             matches: stricter by design",
+            "in the contexts of a condition, Polars accepts a count of values that the rows \
+             decide where it is one value or as many as the rows. The walk refuses it there by the \
+             rule values-meet-in-count, whatever the count is: stricter by design",
         )
         .saying("values-meet-in-count"),
         Known::new(
@@ -216,7 +215,11 @@ fn known() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of(
                     "count",
-                    ["a sum typed 3", "a sum typed 0", "a sum typed -1"],
+                    [
+                        "a literal sum of 3",
+                        "a literal sum of 0",
+                        "a literal sum of -1",
+                    ],
                 )
                 .is("table", "no rows"),
             "a table of zero rows has no group to evaluate the order of a window for, which Polars \
@@ -236,7 +239,7 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             Pattern::new()
-                .is("count", "typed -1")
+                .is("count", "literal -1")
                 .is("table", "no rows"),
             "a table of zero rows has no group or row to evaluate the repeat for, so that Polars \
              accepts a negative count it refuses where it makes the values, and the walk refuses \

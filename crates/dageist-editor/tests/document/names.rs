@@ -80,7 +80,7 @@ fn replace(pattern: &str, value: &str, literal: Option<bool>) -> Value {
     call("Expr.name.replace", arguments)
 }
 
-/// The names the first item of a select is written under at its first call and after each call.
+/// The names the first item of a select is written under at its root and after each method.
 fn names_of(methods: Vec<Value>) -> Vec<Option<String>> {
     let walk = selecting(vec![col_then("Ab", methods)]);
     assert_eq!(rule_of(&walk), None);
@@ -293,7 +293,7 @@ fn pivoting(aggregate: Value) -> Walk {
 #[test]
 fn keep_reads_element_in_a_pivots_aggregate_as_the_values_it_aggregates() {
     // Polars puts the values of a group in place of `element()`, so `keep` finds a column, before
-    // or after a method that takes one value of them, and whatever the expression has besides.
+    // or after an aggregation of them, and whatever the expression has besides.
     for after in [
         vec![without_arguments("Expr.name.keep")],
         vec![
@@ -359,7 +359,7 @@ fn the_names_a_select_writes_are_the_names_the_last_call_gives_them() {
     );
 }
 
-/// The names of the first item of a select at its first call and after each call, as the walk gives
+/// The names of the first item of a select at its root and after each method, as the walk gives
 /// them.
 fn all_names(root: Value, methods: Vec<Value>) -> Vec<Option<Vec<String>>> {
     let walk = selecting(vec![expression_from(root, methods)]);
@@ -610,7 +610,7 @@ fn otherwise(value: Value) -> Value {
     call("Then.otherwise", json!({ "statement": value }))
 }
 
-fn a_number() -> Value {
+fn a_numeric_literal() -> Value {
     integer_literal(1)
 }
 
@@ -633,14 +633,14 @@ fn keep_takes_the_values_of_a_condition_before_its_predicate_as_polars_finds_the
     assert_eq!(
         kept(
             when_k_is_positive(),
-            vec![then(column("Ab")), otherwise(a_number())]
+            vec![then(column("Ab")), otherwise(a_numeric_literal())]
         ),
         ab
     );
     assert_eq!(
         kept(
             when_k_is_positive(),
-            vec![then(a_number()), otherwise(column("Ab"))]
+            vec![then(a_numeric_literal()), otherwise(column("Ab"))]
         ),
         ab
     );
@@ -648,7 +648,7 @@ fn keep_takes_the_values_of_a_condition_before_its_predicate_as_polars_finds_the
     assert_eq!(
         kept(
             when_k_is_positive(),
-            vec![then(a_number()), otherwise(a_number())]
+            vec![then(a_numeric_literal()), otherwise(a_numeric_literal())]
         ),
         k
     );
@@ -657,7 +657,7 @@ fn keep_takes_the_values_of_a_condition_before_its_predicate_as_polars_finds_the
         kept(
             when_k_is_positive(),
             vec![
-                then(a_number()),
+                then(a_numeric_literal()),
                 call(
                     "Then.when",
                     json!({ "predicates": many(vec![col_then(
@@ -665,8 +665,14 @@ fn keep_takes_the_values_of_a_condition_before_its_predicate_as_polars_finds_the
                         vec![call("Expr.gt", json!({ "other": integer_literal(0) }))],
                     )]) })
                 ),
-                call("ChainedWhen.then", json!({ "statement": a_number() })),
-                call("ChainedThen.otherwise", json!({ "statement": a_number() })),
+                call(
+                    "ChainedWhen.then",
+                    json!({ "statement": a_numeric_literal() })
+                ),
+                call(
+                    "ChainedThen.otherwise",
+                    json!({ "statement": a_numeric_literal() })
+                ),
             ]
         ),
         Ok(listed(&["Ab"]))
@@ -678,7 +684,10 @@ fn keep_takes_the_columns_that_constraints_name() {
     let constraint = |name: &str| json!({ "pairs": [[{ "columns": [name] }, integer_literal(1)]] });
     let when = call("polars.when", json!({ "constraints": constraint("k") }));
     assert_eq!(
-        kept(when, vec![then(a_number()), otherwise(a_number())]),
+        kept(
+            when,
+            vec![then(a_numeric_literal()), otherwise(a_numeric_literal())]
+        ),
         Ok(listed(&["k"]))
     );
     assert_eq!(

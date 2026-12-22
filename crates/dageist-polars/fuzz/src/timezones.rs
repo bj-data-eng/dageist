@@ -131,7 +131,7 @@ pub fn spellings() -> Choices<Spelling> {
         })
         .leave_out(
             "two spellings at once",
-            "the zone lookup and the offset pattern read the whole text, so each branch they \
+            "the zone lookup and the offset pattern read the whole string, so each branch they \
              have is reached by one spelling, and a pair would multiply the cells fourteen times \
              over",
         )
@@ -145,7 +145,7 @@ pub fn spellings() -> Choices<Spelling> {
 /// The zone group a database name is in: its area, such as `Europe`, the fixed offsets of `Etc`
 /// apart from its other names, or `no area` for a name such as `UTC`, `CET` or `Japan`.
 #[must_use]
-pub fn kind_of_zone(name: &str) -> &str {
+pub fn zone_group(name: &str) -> &str {
     match name.split_once('/') {
         None => "no area",
         Some(("Etc", rest))
@@ -188,7 +188,7 @@ pub fn database_names() -> Choices<String> {
 pub fn probes() -> Choices<String> {
     let mut axis = Choices::new("probe");
     for (label, text) in [
-        ("the empty text", ""),
+        ("the empty string", ""),
         ("the selector", "*"),
         ("a word of no zone", "foo"),
         ("whitespace only", " \t"),
@@ -218,16 +218,16 @@ pub fn probes() -> Choices<String> {
     axis
 }
 
-/// Every string of [`database_names`] and [`probes`], as an axis named `text`. A quick run keeps
-/// the first name of each [`kind_of_zone`] and every probe.
+/// Every string of [`database_names`] and [`probes`], as an axis named `string`. A quick run keeps
+/// the first name of each zone group ([`zone_group`]) and every probe.
 #[must_use]
 pub fn time_zone_strings() -> Choices<String> {
-    database_names().and(probes()).named("text").one_of_each(
+    database_names().and(probes()).named("string").one_of_each(
         Scale::of_run(),
-        "kind of zone, and every probe",
+        "zone group, and every probe",
         |label, text| {
             if label == text {
-                (0, kind_of_zone(text).to_owned())
+                (0, zone_group(text).to_owned())
             } else {
                 (1, label.to_owned())
             }

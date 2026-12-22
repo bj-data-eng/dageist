@@ -38,7 +38,7 @@ export interface ExpressionBlocksProps {
 
 /** What draws an expression and the list that adds a method to it. */
 export interface ExpressionDrawing {
-  /** Draws an expression as what it begins with and its methods. */
+  /** Draws an expression as its root and its methods. */
   readonly ExpressionBlocks: (props: ExpressionBlocksProps) => React.JSX.Element;
   /** Draws the list of methods that may be added at an index of an expression. */
   readonly MethodInsertion: (props: MethodInsertionProps) => React.JSX.Element;

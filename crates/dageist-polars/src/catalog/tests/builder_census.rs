@@ -300,8 +300,8 @@ fn with_option(
         }
         // A dtype is given in place of the `signed` a step always gives, and Python refuses both.
         ("Expr.reinterpret", "dtype") => given.retain(|(key, _)| *key != "signed"),
-        // The decay is given as one of four numbers and no more, so the one tried takes the place
-        // of the centre of mass the baseline gives.
+        // The decay is given as one of four numeric values and no more, so the one tried takes the
+        // place of the centre of mass the baseline gives.
         (_, "span" | "half_life" | "alpha")
             if entry.parameters().iter().any(|p| p.decay().is_some()) =>
         {

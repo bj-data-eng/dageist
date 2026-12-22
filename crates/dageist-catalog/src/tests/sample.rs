@@ -58,7 +58,7 @@ fn sample_is_refused_at_the_fraction_for_both_in_either_entry_and_no_other_entry
 }
 
 /// The marks of the two entries: the count and the fraction are roles, the fraction is given in
-/// place of the count, `Expr.sample` takes each as one value and the sample of a list does not, and
+/// place of the count, `Expr.sample` takes each as a scalar and the sample of a list does not, and
 /// only the sample of values is counted as a count of its own.
 #[test]
 fn the_entries_of_a_sample_carry_the_marks_that_say_how_each_parameter_is_read() {
@@ -74,9 +74,9 @@ fn the_entries_of_a_sample_carry_the_marks_that_say_how_each_parameter_is_read()
         assert_eq!(parameter("fraction").role(), Role::Share, "{id}");
         assert_eq!(parameter("fraction").in_place_of(), Some("n"), "{id}");
         assert!(parameter("seed").is_keyword_only(), "{id}");
-        let one_value = id == "Expr.sample";
-        assert_eq!(!parameter("n").broadcasts(), one_value, "{id}");
-        assert_eq!(!parameter("fraction").broadcasts(), one_value, "{id}");
+        let takes_a_scalar = id == "Expr.sample";
+        assert_eq!(!parameter("n").broadcasts(), takes_a_scalar, "{id}");
+        assert_eq!(!parameter("fraction").broadcasts(), takes_a_scalar, "{id}");
     }
     assert_eq!(
         Counting::of(entry("Expr.sample").expect("an entry"), &[]),

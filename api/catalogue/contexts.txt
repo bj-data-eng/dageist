@@ -59,7 +59,7 @@
 #   alias-is-no-join-key: A join key must not hold `alias`, nor `pl.row_index`, `pl.ones` or `pl.zeros`, which add one. Add the column with `with_columns` in a step before the join, or rename it with a `name` method.
 #   angle-is-not-of-a-struct: `arctan2` does not take a `Struct` as `y` or `x`. Apply it to a field, as `struct.field("a")` does, or to another column.
 #   append-without-upcast-meets-one-dtype: The expression and `other` of `append` with `upcast=False` must have one dtype. Cast them to one dtype, or set `upcast=True`.
-#   array-cut-is-of-a-constant: `n`, `offset` and `length` of `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` must be integer constants: an integer literal, a literal with an integer dtype, a cast of one to an integer dtype, or a difference of them. Write the number, or set `as_array=False`.
+#   array-cut-is-of-a-constant: `n`, `offset` and `length` of `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` must be integer constants: an integer literal, a literal with an integer dtype, a cast of one to an integer dtype, or a difference of them. Write an integer literal, or set `as_array=False`.
 #   array-place-is-in-the-width: `index` of `arr.get` must be within the width of the `Array`. Use an index within it, or set `null_on_oob=True`.
 #   array-cut-keeps-its-dtype: `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` do not take an `Array` of `Date`, `Datetime`, `Duration`, `Time` or `Decimal`. Set `as_array=False`, or cast the inner dtype.
 #   arrays-meet-at-one-width: The `Array` operands of a method that gives an `Array`, of `is_in`, `list.concat` and `arr.dot`, and the `Array` values of `then` and `otherwise` must have one known width; an `Array(Null)` given to `list.concat` may have any. Cast them to `List`, or slice them to one width with `arr.slice(..., as_array=True)`.
@@ -67,7 +67,7 @@
 #   column-place-is-in-the-table: `nth` takes indices `-n <= i < n` for a table of `n` columns, and `first` and `last` need a column. Use an index the table holds, or set `strict=False`.
 #   concat-arr-meets-one-dtype: The expressions of `concat_arr` must have one inner dtype, time unit and `Decimal` precision, and a literal without an explicit dtype stands only beside such literals, all integers or all floats. Cast them to one dtype.
 #   condition-predicate-is-boolean: The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.
-#   decimal-scale-is-in-range: `scale` of `str.to_decimal` must be `0 <= scale <= 38`.
+#   decimal-scale-is-in-range: `scale` of `str.to_decimal` must be `0 <= scale <= 38`. Set `scale` to an integer in that range.
 #   duration-is-valid: A duration must be a valid duration string, such as `1d` or `2h30m`, in bounds and accepted by its method; `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit. Correct it.
 #   element-dtype-is-implemented: On an `Array`, `arr.min`, `arr.max` and `reverse` need an integer or float inner dtype; `list.mean` takes no `List(Float16)`; and `list.set_union` and the other set methods take no inner dtypes with a `Struct` supertype, nor `Null` beside `Null`, `List` or `Array`. Cast the inner dtype.
 #   element-dtype-is-measured: This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Date` or `Datetime` only. Cast the inner dtype to one of them.
@@ -85,17 +85,17 @@
 #   folded-function-is-no-join-key: A join key must not hold `pl.datetime` or `pl.duration` of literals only. Read a column in one of its arguments, or add the column with `with_columns` in a step before the join.
 #   format-places-are-the-arguments: `f_string` of `pl.format` must hold only `{}` placeholders, one per expression in `args`, and write a literal brace as `{{` or `}}`. Correct the placeholders, or add or remove an expression.
 #   gather-indices-are-whole-numbers: The indices of `gather` must be of an integer dtype. Cast them to an integer dtype such as `Int64`.
-#   group-keys-depend-on-the-table: A `group_by` finished by `len` needs a key that reads the table, or keys of one value each. Use a key that reads a column, or add the values in a step before the `group_by`.
-#   group-window-reads-the-table: A `group_by` whose keys, `having` predicates and aggregations read no column takes a window function (`over`) only where every key is one value. Use a key or an aggregation that reads a column.
+#   group-keys-depend-on-the-table: A `group_by` finished by `len` needs a key that reads the table, or keys that are all scalars. Use a key that reads a column, or add the values in a step before the `group_by`.
+#   group-window-reads-the-table: A `group_by` whose keys, `having` predicates and aggregations read no column takes a window function (`over`) only where every key is a scalar. Use a key or an aggregation that reads a column.
 #   grouped-names-are-distinct: The output columns of `group_by` must have distinct names, keys and aggregations together. Rename one with `alias`.
 #   having-casts-to-boolean: A `having` predicate must be `Boolean`, or an integer, a float, a `Decimal` or null when it is the only predicate. Cast it to `Boolean`, or compare it with a value.
 #   having-gives-one-value: A `having` predicate must be one value per group. Use an aggregation such as `sum`, `first` or `all`.
 #   holidays-are-a-list-of-dates: `holidays` must be of dtype `List(Date)`. Cast it to `List(Date)`, or give a list literal of dates.
-#   integer-base-fits-thirty-two-bits: `base` of `str.to_integer`, given as a literal, must be `0 <= base <= 2^32 - 1`.
+#   integer-base-fits-thirty-two-bits: `base` of `str.to_integer`, given as a literal, must be `0 <= base <= 2^32 - 1`. Set `base` to an integer in that range.
 #   is-in-takes-a-list: `other` of `is_in` must be a `List` or `Array` one level deeper than the expression. Implode it, or give a list literal.
 #   join-key-names-are-not-repeated: A join must not pair the same two key names twice. Remove the repeated pair, or add a renamed column with `with_columns` in a step before the join.
 #   json-path-is-valid: `json_path` of `str.json_path_match` must be a valid JSON path, such as `$.a` or `$[0]`. Correct it.
-#   kept-order-needs-keys-of-the-rows: With `maintain_order=True`, a `group_by` key must be one value or as long as the table. Use a column, or set `maintain_order=False`.
+#   kept-order-needs-keys-of-the-rows: With `maintain_order=True`, a `group_by` key must be a scalar or as long as the table. Use a column, or set `maintain_order=False`.
 #   key-flags-are-one-for-each-key: `descending`, `nulls_last` and `reverse` must each be one Boolean, or a list of one Boolean per key with no null. Give one per key, or a single Boolean.
 #   key-is-elementwise: A join key, or the key of `over` in `agg` or `having`, must be elementwise, compare no column with null or a literal its dtype cannot hold, and `replace` with no column. Add the column with `with_columns` in a step before.
 #   literal-beside-values-in-a-group: In `agg`, `having` or a `pivot` aggregate, `old` and `new` of `replace` and `replace_strict` of a literal never take values read from the group or an aggregation; other parameters take them where an aggregation follows. Use a column.
@@ -110,7 +110,7 @@
 #   open-number-is-not-floor-divided-by-a-null: An integer or float literal, or an expression of such literals, divided by a `Null` with `floordiv` or `truncdiv` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or give the null a dtype.
 #   open-number-is-not-reinterpreted: An integer or float literal, or an expression of such literals, followed by `reinterpret` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column.
 #   overlapping-is-not-leftmost: `str.extract_many` and `str.find_many` take not both `overlapping=True` and `leftmost=True`. Set one and remove the other.
-#   parameter-takes-one-value: The parameter must be one value, and not one selected by a method such as `head`, `filter` or `unique`. Write a literal, or an aggregation such as `sum` or `first`.
+#   parameter-takes-one-value: The parameter must be a scalar, and the result of a method such as `head`, `filter` or `unique` is not a scalar. Write a literal, or an aggregation such as `sum` or `first`.
 #   pattern-is-valid: A pattern must be a valid regular expression, such as `[0-9]+`. Correct it.
 #   pivot-aggregate-gives-one-value: A `pivot` aggregate must be one value per group. Use an aggregation such as `sum` or `first`.
 #   pivot-aggregate-reads-no-column: A `pivot` aggregate reads its values with `pl.element()`, `first()` or `nth(0)` only. Replace the column with `pl.element()`.
@@ -119,12 +119,12 @@
 #   reinterpret-takes-signed-or-a-dtype: `reinterpret` takes exactly one of `signed` and `dtype`. Set one and remove the other.
 #   replacement-list-meets-the-patterns: Where `patterns` and `replace_with` of `str.replace_many` are list literals, `replace_with` must be one string or as long as `patterns`. Give one replacement, or one per pattern.
 #   replacement-lists-hold-no-null: Where `patterns` and `replace_with` of `str.replace_many` are list literals, they must hold no null. Remove the null, or replace it with a string.
-#   replacement-values-match-in-number: `new` of `replace` and `replace_strict` must be one value or as long as `old`, and `default` one value or as long as the expression. Give one value, or as many as `old` for `new` and as the expression for `default`.
+#   replacement-values-match-in-number: `new` of `replace` and `replace_strict` must be a scalar or as long as `old`, and `default` a scalar or as long as the expression. Give a scalar, or as many values as `old` for `new` and as the expression for `default`.
 #   rolling-key-matches-the-values: `by` of a `rolling_*_by` method must be as long as the expression it follows. Use a column of the same table, or an expression of the same length.
-#   rolling-min-samples-fits-the-window: `min_samples` of `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`, `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile`, `rolling_rank`, `rolling_corr` and `rolling_cov` must be `<= window_size`.
+#   rolling-min-samples-fits-the-window: `min_samples` of `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`, `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile`, `rolling_rank`, `rolling_corr` and `rolling_cov` must be `<= window_size`. Decrease `min_samples`, or increase `window_size`.
 #   rolling-values-are-not-a-struct: `rolling_mean`, `rolling_median`, `rolling_quantile`, `rolling_std` and `rolling_var`, and their `_by` forms, do not take a `Struct`. Apply it to a field, as `struct.field("<name>")` does, or to another column.
 #   sample-takes-n-or-a-fraction: `sample` and `list.sample` take not both `n` and `fraction`. Set one and remove the other.
-#   seed-is-unsigned: `seed` must be an integer `>= 0`.
+#   seed-is-unsigned: `seed` must be an integer `>= 0`. Set `seed` to such an integer, or remove it.
 #   shift-fill-meets-the-shifted-dtype: `fill_value` of `shift` must have a supertype with the shifted dtype, which an integer or float literal without an explicit dtype lacks with a nested, `Binary`, `Categorical` or `Enum` dtype. Cast it to the shifted dtype, or remove it.
 #   strptime-dtype-is-a-time: `dtype` of `str.strptime` must be `Date`, `Datetime` or `Time`. Set it to one of them.
 #   struct-arithmetic-needs-numbers: `abs`, `neg`, `sign`, `clip` and `pow` take no `Struct`, and `+`, `-`, `*`, `/`, `//`, `%` and `truncdiv` take no `List` after a `Struct`, nor a numeric or `Boolean` operand beside a `Struct` with a `String`, `Date`, `Datetime` or `Time` field. Apply the operation to a field with `struct.field`.
@@ -143,13 +143,13 @@
 #   unnest-takes-structs: `unnest` takes `Struct` columns only. Remove the column from `columns` or `more_columns`.
 #   unpivot-names-meet-no-column: `variable_name` and `value_name` of `unpivot`, `variable` and `value` by default, must differ from each other and from every column of the table. Set them to new names.
 #   unpivot-values-share-a-dtype: The columns `unpivot` turns into values must have a supertype; `Binary`, `Categorical` and `Enum` have one only with `String`, `Null` and their own dtype. Cast them to `String` in a step before.
-#   values-meet-in-count: Operands must be one value or as long as one another, and `new` and `default` of `replace` and `replace_strict` one value where the expression is one. Use an aggregation such as `first`.
+#   values-meet-in-count: Operands must be scalars or as long as one another, and `new` and `default` of `replace` and `replace_strict` a scalar where the expression is one. Use an aggregation such as `first`.
 #   week-mask-has-a-business-day: `week_mask` must hold at least one `True`. Set at least one day to `True`.
 #   week-mask-is-seven-flags: `week_mask` must be seven Booleans, Monday first, with no null. Give one Boolean for each day of the week.
 #   window-input-is-not-counted: The expression before `over` must be as long as its group. Use an elementwise expression, or set `mapping_strategy` to `join` or `explode`.
-#   window-input-is-not-widened: The expression before `over` must not apply `dt.replace` to one value with any of `year` to `microsecond` as long as the table. Give each of these parameters one value, or apply `dt.replace` to a column.
+#   window-input-is-not-widened: The expression before `over` must not apply `dt.replace` to a scalar with any of `year` to `microsecond` as long as the table. Give each of these parameters a scalar, or apply `dt.replace` to a column.
 #   written-names-are-distinct: The output columns of `select` and `with_columns` must have distinct names, the fields that `struct.unnest` and `struct.field` write included. Rename one with `alias`.
-#   zfill-width-fits: `length` of `str.zfill` must be `<= 65535`.
+#   zfill-width-fits: `length` of `str.zfill` must be `<= 65535`. Decrease `length`.
 #
 # An outcome is `allowed <dtype of the result> <one|many>` (`-` for a step), or
 # `refused <stage>: <Polars' reason>`. A combination is allowed only when Polars resolved

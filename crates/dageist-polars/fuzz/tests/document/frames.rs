@@ -197,7 +197,7 @@ fn slice_starts_at_an_offset_that_counts_from_the_end_when_it_is_negative() {
     assert_eq!(kept_of(&slice(1, Some(2))), (4, 2));
     // Python: `ValueError: negative slice lengths (-1) are invalid for LazyFrame`.
     assert!(gives_no_table(&slice(0, Some(-1))));
-    // The offset has no default, and Python's binding takes it as a signed 64-bit number.
+    // The offset has no default, and Python's binding takes it as a signed 64-bit integer.
     assert!(gives_no_table(&one("LazyFrame.slice", json!({}))));
 }
 
@@ -320,7 +320,7 @@ fn fill_nan_puts_its_value_where_a_floating_point_column_holds_a_nan() {
             ("s".to_owned(), DataType::String)
         ]
     );
-    // A string makes the column a `String`, and the numbers in it are written as strings.
+    // A string makes the column a `String`, and its floats are written as strings.
     let text = filled(json!({ "string": "x" }));
     assert_eq!(schema(&text)[1], ("f".to_owned(), DataType::String));
     assert_eq!(
@@ -484,7 +484,7 @@ fn gather_every_keeps_each_nth_row_from_an_offset() {
     assert_eq!(names(&every(2, None)), A_F_S);
     // Python: `gather_every(n): n should be positive`.
     assert!(gives_no_table(&every(0, None)));
-    // Python's binding takes both as unsigned numbers: `OverflowError`.
+    // Python's binding takes both as unsigned integers: `OverflowError`.
     assert!(gives_no_table(&every(-1, None)));
     assert!(gives_no_table(&every(2, Some(-1))));
     // `n` has no default.
@@ -590,7 +590,7 @@ fn a_step_after_an_aggregate_is_judged_on_the_dtypes_the_aggregate_resolves() {
     ] {
         assert!(
             second(text).is_err(),
-            "{text} leaves `s` text, which abs refuses"
+            "{text} leaves `s` a `String`, which `abs` refuses"
         );
     }
     for count in ["LazyFrame.null_count", "LazyFrame.count"] {

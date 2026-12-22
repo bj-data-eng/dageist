@@ -153,10 +153,10 @@ fn a_decimal_has_38_digits_and_the_scale_given_and_a_negative_scale_is_refused()
 
 #[test]
 fn an_integer_is_read_in_the_base_given_as_the_dtype_given() {
-    let numbers = df!("t" => ["ff", "10", "z"]).expect("a table");
+    let digits = df!("t" => ["ff", "10", "z"]).expect("a table");
     let read = |arguments: Arguments| {
         let expr = method("Expr.str.to_integer", col("t"), &arguments).unwrap();
-        let out = run(numbers.clone().lazy().select([expr.alias("out")]));
+        let out = run(digits.clone().lazy().select([expr.alias("out")]));
         out.column("out")
             .expect("a column")
             .cast(&DataType::Int64)

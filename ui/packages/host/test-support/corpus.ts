@@ -23,8 +23,8 @@ export interface CorpusDocument {
 /** One file of the corpus. */
 export interface CorpusPart {
   /**
-   * What is connected to the node the documents are run on: the single values and lists their
-   * expressions may begin with.
+   * What is connected to the node the documents are run on: the values and lists that can be the
+   * root of their expressions.
    */
   readonly inputs: readonly InputView[];
   readonly documents: readonly CorpusDocument[];

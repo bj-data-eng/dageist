@@ -145,7 +145,8 @@ export function tauriHost(): Host | null {
         columns: request.columns,
         tables: request.tables,
       }),
-    openSampleWindow: async (keys) => invokeDecoded('open_sample_window', decodeTable, { keys }),
+    openSampleWorkingWindow: async (keys) =>
+      invokeDecoded('open_sample_working_window', decodeTable, { keys }),
     openSampleResult: async () => invokeDecoded('open_sample_result', decodeTable),
     fetchTableBlock: async (request: BlockRequest) =>
       invokeDecoded('table_block', (answer) => decodeBlock(answer, request.columns), {

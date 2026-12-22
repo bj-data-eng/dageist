@@ -242,7 +242,7 @@ pub(super) fn awaiting(entry: &Entry) -> Option<&'static str> {
                 "the frame sample selects projection, filtering and ordered subsets; add this operation on a small table with explicit row identity"
             }
             EntryKind::Function => {
-                "the expression-start sample uses column and literal starts; add a direct call with typed arguments and bounded rows"
+                "the sample of root functions uses column and literal roots; add a direct call with typed arguments and bounded rows"
             }
         },
     };

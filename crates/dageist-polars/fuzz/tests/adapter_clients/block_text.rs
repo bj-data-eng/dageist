@@ -207,7 +207,8 @@ fn a_null_is_a_missing_cell_whatever_the_dtype() {
             assert_eq!(
                 cells_of(&block, name)[3],
                 None,
-                "{name} in {served}: a null is no text, not even \"null\" or an empty one"
+                "{name} in {served}: a null is a missing cell, not the string \"null\" or an empty \
+                 string"
             );
         }
     }
@@ -235,7 +236,7 @@ fn a_block_of_a_selection_holds_only_the_columns_asked_for_as_strings() {
 }
 
 #[test]
-fn a_column_is_numeric_where_it_holds_numbers() {
+fn a_column_is_numeric_where_its_dtype_is_an_integer_a_float_or_a_decimal() {
     let folder = Folder::new("numeric");
     let written = write_table(&folder);
     let numeric = [

@@ -323,7 +323,7 @@ fn a_column_that_a_name_says_is_the_one_a_free_call_feeds() {
         ]) }),
     );
     assert_eq!(freedom_of(&named).values, columns(&[("out", false)]));
-    // An expression that begins with no column makes a column that has no name to be known by.
+    // An expression with no column at its root makes a column that has no name to be known by.
     let literal = select_all(vec![then(
         integer_literal(1),
         [call("Expr.mode", json!({}))],

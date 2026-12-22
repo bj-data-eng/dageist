@@ -13,7 +13,7 @@ builds it.
 | Entries and parameters | [`entries.rs`](../../../../crates/dageist-catalog/src/entries.rs), with the words in [`en.toml`](../../../../crates/dageist-editor/src/catalog/en.toml) |
 | Builders, with what Python does in the doc comment of each | [`builders/frames.rs`](../../../../crates/dageist-polars/src/catalog/builders/frames.rs) |
 | Which columns `fill_null` fills | [`fill.rs`](../../../../crates/dageist-catalog/src/fill.rs), which the walk and the builder both read |
-| Checks of a step in the walk | [`walk/steps.rs`](../../../../crates/dageist-editor/src/document/walk/steps.rs), and `sliced_by_a_number` in [`walk/counts.rs`](../../../../crates/dageist-editor/src/document/walk/counts.rs) for `slice` and `gather_every` |
+| Checks of a step in the walk | [`walk/steps.rs`](../../../../crates/dageist-editor/src/document/walk/steps.rs), and `sliced_by_an_integer` in [`walk/counts.rs`](../../../../crates/dageist-editor/src/document/walk/counts.rs) for `slice` and `gather_every` |
 | Rules, with their evidence in the doc comment of each | `Rule` in [`refusal.rs`](../../../../crates/dageist-engine-contract/src/refusal.rs), and the words in [`rules.rs`](../../../../crates/dageist-catalog/src/allowed/rules.rs) |
 | The rows and the counts of a step that the engine reports | `StepRows` and `Counted` in [`observations.rs`](../../../../crates/dageist-engine-contract/src/observations.rs) |
 | Value tests of each builder | [`catalog/tests/`](../../../../crates/dageist-polars/src/catalog/tests/mod.rs): `frame_aggregates.rs`, `frame_fills.rs`, `frame_reshape.rs` and `frame_rows.rs` |
@@ -51,7 +51,7 @@ for every builder.
 
 Polars refuses a `slice` whose offset and length together exceed `2^63 - 1`, the largest row index
 it counts. The walk refuses such a `slice`. The walk also refuses a `gather_every` with an `n` of
-zero (`sliced_by_a_number`). `with_row_index` names its `UInt32` column `index` unless the step
+zero (`sliced_by_an_integer`). `with_row_index` names its `UInt32` column `index` unless the step
 gives a name. Polars refuses a name that a column of the table has, with `duplicate column name`.
 
 ### A Table With No Columns Keeps Its Height
@@ -148,8 +148,8 @@ Polars reads the share of `quantile` once for each column it computes a quantile
 hold integers, floats, decimals and temporal dtypes. Polars refuses a share that is neither an
 integer nor a float, or that is the rows of a column, with the words of `Expr.quantile`. Where every
 column of the table is `Boolean`, `String`, `Null` or nested, Polars skips the share and allows any
-value of it. The walk asks for one value of the share, as it does for a parameter that takes one
-value. Polars refuses a share outside 0 to 1, and the walk leaves that check to Polars.
+value of it. The walk asks for a scalar share, as it does for a parameter that must be a
+scalar. Polars refuses a share outside 0 to 1, and the walk leaves that check to Polars.
 
 ### Unpivot
 

@@ -176,7 +176,7 @@ pub(super) fn picked(root: &Call, schema: Option<&Schema>, in_a_pivot: bool) -> 
     Some(Picked::Columns(columns))
 }
 
-/// Whether the first call reads the first or the last value of the columns it names, which is one
+/// Whether the root reads the first or the last value of the columns it names, which is one
 /// value for each and not the column.
 pub(super) fn is_a_value_of_named_columns(root: &Call) -> bool {
     matches!(root.entry_id(), "polars.first" | "polars.last") && !names_given(root).is_empty()

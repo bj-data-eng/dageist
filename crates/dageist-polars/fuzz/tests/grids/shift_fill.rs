@@ -76,15 +76,15 @@ pub(super) fn literal_of(class: Representative) -> Value {
 pub(super) fn fills() -> Choices<Value> {
     let mut axis = Choices::new("fill");
     for (label, number) in [
-        ("an open integer", integer_literal(1)),
-        ("an open number with a fraction", float_literal(0.5)),
+        ("a dynamic integer", integer_literal(1)),
+        ("a dynamic float", float_literal(0.5)),
     ] {
         for (calls, methods) in literals_without_dtype::calls()
             .into_iter()
             .filter(|(label, methods)| methods.len() <= 1 && !label.contains(", "))
         {
             let label = format!("{label}, {calls}");
-            if label.starts_with("an open number with a fraction")
+            if label.starts_with("a dynamic float")
                 && matches!(calls.as_str(), "Expr.product" | "Expr.cum_prod")
             {
                 axis = axis.leave_out(
@@ -117,7 +117,7 @@ pub(super) fn fills() -> Choices<Value> {
         axis = axis.with(label, value);
     }
     axis.leave_out(
-        "a null typed without a dtype, or of the dtype Null",
+        "a null literal without an explicit dtype, or of the dtype Null",
         "the table of the schema refuses the cast of an integer to the dtype Null for a shift's \
          fill, where Polars folds the null: a line of the grids of the literals names it",
     )

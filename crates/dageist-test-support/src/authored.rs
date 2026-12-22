@@ -45,7 +45,7 @@ pub fn previous_order(questions: QuestionContext<'_>) -> Document {
         )
         .expect("the column is named")
         .set_root(&expression, column_root("ordered_at").expect("a column"))
-        .expect("the expression starts from a column")
+        .expect("the root of the expression is a column")
         .insert_method(&expression, 0, "Expr.shift", None, questions)
         .expect("shift is inserted")
         .insert_method(&expression, 1, "Expr.over", None, questions)

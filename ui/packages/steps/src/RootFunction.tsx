@@ -51,8 +51,8 @@ import {
 } from './model/rootFunctions';
 
 /**
- * Marks what opens as soon as the function `entry` has been made what the expression at `path` of
- * the step `stepId` begins with: the first thing it must be given, or the list of methods after it
+ * Marks what opens as soon as the function `entry` has been made the root of the expression at
+ * `path` of the step `stepId`: the first thing it must be given, or the list of methods after it
  * where it must be given nothing.
  */
 export function markOpening(
@@ -78,8 +78,7 @@ export function markOpeningAfterWrap(
 }
 
 /**
- * Marks `opening`, which is of the function the expression at `path` of the step `stepId` begins
- * with.
+ * Marks `opening`, which is of the root function of the expression at `path` of the step `stepId`.
  */
 function mark(fresh: Fresh, stepId: string, path: Path, opening: Opening): void {
   switch (opening.kind) {
@@ -192,7 +191,7 @@ function ValueLines({ list, call, callPath, schema }: ValueLinesProps): React.JS
 export interface RootFunctionProps {
   /** The function's entry, or `null` where the catalogue lacks it. */
   readonly entry: EntryView | null;
-  /** The call the expression begins with. */
+  /** The root call of the expression. */
   readonly call: CallView;
   /** The way to the call in the step. */
   readonly callPath: Path;

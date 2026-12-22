@@ -1182,7 +1182,7 @@ fn an_argument_of_the_wrong_type_is_refused_at_the_item_it_was_put_in() {
 }
 
 #[test]
-fn a_number_that_is_not_finite_is_refused_where_it_was_put() {
+fn a_float_that_is_not_finite_is_refused_where_it_was_put() {
     let document = read(vec![step(
         "close",
         "LazyFrame.select",

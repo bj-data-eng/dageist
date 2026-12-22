@@ -1,11 +1,11 @@
 //! How an exponentially weighted method is told how fast the weights fall.
 //!
-//! Python's `ewm_mean`, `ewm_sum`, `ewm_std` and `ewm_var` take the decay as one of four numbers,
-//! `com`, `span`, `half_life` and `alpha`, of which exactly one is given, and `_prepare_alpha`
-//! checks the one given against its range and turns it into the smoothing factor `alpha` that
-//! Polars is asked with. Python raises each refusal before Polars runs, so it is the catalogue's to
-//! state, once, in Python's own words: the ranges, the formulas and the refusals here are what the
-//! rule of the walk and the builder of the engine both read.
+//! Python's `ewm_mean`, `ewm_sum`, `ewm_std` and `ewm_var` take the decay as one of four
+//! parameters, `com`, `span`, `half_life` and `alpha`, of which exactly one is given, and
+//! `_prepare_alpha` checks the one given against its range and turns it into the smoothing factor
+//! `alpha` that Polars is asked with. Python raises each refusal before Polars runs, so it is the
+//! catalogue's to state, once, in Python's own words: the ranges, the formulas and the refusals
+//! here are what the rule of the walk and the builder of the engine both read.
 
 use std::fmt::Write as _;
 
@@ -85,17 +85,17 @@ impl Decay {
 pub fn alpha_of(given: &[(Decay, f64)]) -> Result<f64, String> {
     match given {
         [] => Err("one of `com`, `span`, `half_life`, or `alpha` must be set".to_owned()),
-        [(way, number)] => way.alpha(*number),
+        [(way, float)] => way.alpha(*float),
         _ => Err(
             "parameters `com`, `span`, `half_life`, and `alpha` are mutually exclusive".to_owned(),
         ),
     }
 }
 
-/// The number as Python's `repr` writes it, which its refusals say what they found with: the
-/// shortest digits that read back as the number, in the fixed notation of `1e-4` up to `1e16` and
-/// in the scientific one beyond, with a point and a zero after an integer value, and an exponent of
-/// at least two digits.
+/// The float as Python's `repr` writes it, which its refusals say what they found with: the
+/// shortest digits that read back as the same float, in the fixed notation of `1e-4` up to `1e16`
+/// and in the scientific one beyond, with a point and a zero after an integer value, and an
+/// exponent of at least two digits.
 #[must_use]
 pub fn python_repr(number: f64) -> String {
     if number.is_nan() {
@@ -108,7 +108,7 @@ pub fn python_repr(number: f64) -> String {
     let scientific = format!("{:e}", number.abs());
     let (mantissa, exponent) = scientific
         .split_once('e')
-        .expect("a number in scientific notation has an exponent");
+        .expect("a float in scientific notation has an exponent");
     let exponent: i32 = exponent.parse().expect("an exponent is an integer");
     let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
     let sign = if number.is_sign_negative() { "-" } else { "" };
@@ -150,10 +150,10 @@ pub fn python_repr(number: f64) -> String {
 mod tests {
     use super::*;
 
-    /// The numbers and what Python's `repr` writes of each, as `python -I` printed them.
+    /// The floats and what Python's `repr` writes of each, as `python -I` printed them.
     #[test]
-    fn a_number_is_written_as_python_writes_it() {
-        for (number, written) in [
+    fn a_float_is_written_as_python_writes_it() {
+        for (float, written) in [
             (0.0, "0.0"),
             (-0.0, "-0.0"),
             (1.0, "1.0"),
@@ -178,7 +178,7 @@ mod tests {
             (9_007_199_254_740_992.0, "9007199254740992.0"),
             (4_294_967_296.0, "4294967296.0"),
         ] {
-            assert_eq!(python_repr(number), written, "{number:?}");
+            assert_eq!(python_repr(float), written, "{float:?}");
         }
     }
 
@@ -186,7 +186,7 @@ mod tests {
     /// printed it.
     #[test]
     fn the_decay_becomes_the_smoothing_factor_python_makes_of_it() {
-        for (way, number, alpha) in [
+        for (way, float, alpha) in [
             (Decay::Com, 0.0, 1.0),
             (Decay::Com, -0.0, 1.0),
             (Decay::Com, 0.5, 0.666_666_666_666_666_6),
@@ -215,14 +215,14 @@ mod tests {
             (Decay::Alpha, 1.0, 1.0),
             (Decay::Alpha, 5e-324, 5e-324),
         ] {
-            assert_eq!(way.alpha(number), Ok(alpha), "{way:?} {number:?}");
+            assert_eq!(way.alpha(float), Ok(alpha), "{way:?} {float:?}");
         }
     }
 
     /// The refusals of `_prepare_alpha`, in the words Python gave them.
     #[test]
     fn a_decay_outside_its_range_is_refused_in_python_words() {
-        for (way, number, said) in [
+        for (way, float, said) in [
             (Decay::Com, -1.0, "require `com` >= 0 (found -1.0)"),
             (Decay::Span, 0.0, "require `span` >= 1 (found 0.0)"),
             (Decay::Span, -0.0, "require `span` >= 1 (found -0.0)"),
@@ -257,11 +257,7 @@ mod tests {
                 "require 0 < `alpha` <= 1 (found 1.0000000000000002)",
             ),
         ] {
-            assert_eq!(
-                way.alpha(number),
-                Err(said.to_owned()),
-                "{way:?} {number:?}"
-            );
+            assert_eq!(way.alpha(float), Err(said.to_owned()), "{way:?} {float:?}");
         }
     }
 

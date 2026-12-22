@@ -60,14 +60,14 @@ pub(super) fn gather(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFram
             });
         }
         Some(Argument::Many(items)) => {
-            let numbers = items
+            let integers = items
                 .iter()
                 .map(|item| match item {
-                    Argument::Integer(number) => Ok(*number),
+                    Argument::Integer(integer) => Ok(*integer),
                     other => Err(Arguments::wrong("indices", KindName::Integer.name(), other)),
                 })
                 .collect::<Result<Vec<i64>, _>>()?;
-            lit(Series::new("".into(), numbers))
+            lit(Series::new("".into(), integers))
         }
         Some(_) => arguments.required_expression("indices")?,
     };

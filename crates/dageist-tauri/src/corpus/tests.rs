@@ -3,8 +3,7 @@
 //!
 //! Every expectation is written from what the catalogue and the tables say, not from what the
 //! generator made: the generator plans from the same tables, so a test that read its plan back
-//! would hold nothing. There is no earlier failing run of the corpus writer to show: the writer is
-//! new, so these tests establish what it holds and do not repeat a regression.
+//! would hold nothing.
 
 use std::collections::{BTreeSet, HashSet};
 use std::sync::OnceLock;
@@ -34,12 +33,11 @@ fn documents() -> Vec<&'static Reported> {
     parts().iter().flat_map(|part| &part.documents).collect()
 }
 
-/// Every call of every expression in the corpus.
 /// The integers and floats an argument writes, one written as a string included.
-fn numbers_written(value: &Value) -> Vec<f64> {
+fn numeric_values_written(value: &Value) -> Vec<f64> {
     match value {
-        Value::Integer(number) => vec![*number as f64],
-        Value::Float(number) => vec![*number],
+        Value::Integer(integer) => vec![*integer as f64],
+        Value::Float(float) => vec![*float],
         Value::String(string) => string.trim().parse::<f64>().into_iter().collect(),
         Value::Expression(expression) => {
             let root = match expression.root() {
@@ -49,16 +47,16 @@ fn numbers_written(value: &Value) -> Vec<f64> {
             root.into_iter()
                 .chain(expression.methods())
                 .flat_map(|call| call.arguments())
-                .flat_map(|given| numbers_written(given.value()))
+                .flat_map(|given| numeric_values_written(given.value()))
                 .collect()
         }
-        Value::List(items) => items.iter().flat_map(numbers_written).collect(),
+        Value::List(items) => items.iter().flat_map(numeric_values_written).collect(),
         Value::Pairs(pairs) => pairs
             .iter()
             .flat_map(|(key, entry)| {
-                numbers_written(key)
+                numeric_values_written(key)
                     .into_iter()
-                    .chain(numbers_written(entry))
+                    .chain(numeric_values_written(entry))
             })
             .collect(),
         _ => Vec::new(),
@@ -70,7 +68,7 @@ fn numbers_written(value: &Value) -> Vec<f64> {
 /// planner makes them, before any is run. The corpus table has three rows of nulls, and the list it
 /// connects two values, so a sample of at most three values with replacement is the most it asks.
 #[test]
-fn no_sample_of_the_corpus_holds_a_number_past_3() {
+fn no_sample_of_the_corpus_holds_a_numeric_argument_past_3() {
     let mut samples = 0;
     for (file, cases) in planned() {
         for case in cases {
@@ -82,10 +80,10 @@ fn no_sample_of_the_corpus_holds_a_number_past_3() {
                 samples += 1;
                 for name in ["n", "fraction"] {
                     if let Some(given) = call.argument(name) {
-                        for number in numbers_written(given) {
+                        for value in numeric_values_written(given) {
                             assert!(
-                                number <= 3.0,
-                                "{file}: {} gives {name} the number {number}",
+                                value <= 3.0,
+                                "{file}: {} gives {name} the numeric value {value}",
                                 case.name
                             );
                         }
@@ -140,7 +138,7 @@ fn held() -> &'static [Fact] {
     FACTS.get_or_init(|| facts(&documents()))
 }
 
-/// The calls of a document: its steps, and every first call and method of every expression inside
+/// The calls of a document: its steps, and each root call and method of every expression inside
 /// them.
 fn calls_of(document: &Document) -> Vec<&Call> {
     fn in_value<'a>(value: &'a Value, found: &mut Vec<&'a Call>) {
@@ -178,17 +176,17 @@ fn calls_of(document: &Document) -> Vec<&Call> {
     found
 }
 
-/// The methods the engine allows after a value of a shape in some context that the corpus holds
-/// nowhere the walk allows them, each with why. A method the engine allows after a count of values
-/// only with an argument that meets the count is one the corpus can give no such argument of: a
-/// list of many values is refused by the rule that the values a call meets meet in count, and the
-/// argument that `is_in` is allowed is a collection imploded, which the corpus does not give; the
-/// other array of `arr.dot` and the indices of `list.gather` are in the same case, a column of many
-/// values or an integer that Polars refuses as no `Array` and no `List`. A field read after a count
-/// of structs is the other: the values that differ are counted by `value_counts`, whose fields are
-/// the column's own name and the count, so the one name the corpus gives a field is no field of it.
-/// Renaming the fields is the third: a method added to an expression is given no names, and a
-/// struct is refused names that are not as many as its fields.
+/// The methods the engine allows after a value of some result length in some context that the
+/// corpus holds nowhere the walk allows them, each with why. The engine allows some methods after
+/// a counted number of values only with an argument of the same count. The corpus gives no such
+/// argument. The rule `values-meet-in-count` refuses a list of many values there. The argument that
+/// `is_in` is allowed is an imploded collection, which the corpus does not give. The other array of
+/// `arr.dot` and the indices of `list.gather` are in the same case. Polars refuses a column of many
+/// values or an integer there, as it is neither an `Array` nor a `List`. The second case is a field
+/// read after a count of structs. `value_counts` counts the values that differ. Its fields are the
+/// column's own name and the count. Thus the one name that the corpus gives a field is absent
+/// there. Renaming the fields is the third: a method added to an expression is given no names, and
+/// a struct is refused names that are not as many as its fields.
 const NOT_REACHED: [(&str, &str); 7] = [
     ("Expr.arr.dot", "counted"),
     ("Expr.is_in", "counted"),
@@ -199,8 +197,8 @@ const NOT_REACHED: [(&str, &str); 7] = [
     ("Expr.struct.rename_fields", "one"),
 ];
 
-/// What the engine allows of the methods, by the entry and the word of the shape, over every
-/// context and value of the grid.
+/// What the engine allows of the methods, by the entry and the word of the result length, over
+/// every context and value of the grid.
 fn allowed_methods() -> BTreeSet<(&'static str, &'static str)> {
     let grid = grid();
     let mut found = BTreeSet::new();
@@ -246,16 +244,15 @@ fn every_method_is_held_after_every_result_length_of_value_the_engine_allows_it_
 }
 
 #[test]
-fn every_function_that_begins_an_expression_and_every_call_of_a_condition_is_held_where_the_engine_allows_it()
- {
+fn every_root_function_and_every_call_of_a_condition_is_held_where_the_engine_allows_it() {
     let grid = grid();
     let root = grid.after_at(After::Root);
     for (number, entry) in grid.entries.iter().enumerate() {
         let id = entry.id().as_str();
-        let at_start = (0..grid.contexts.len())
+        let at_root = (0..grid.contexts.len())
             .any(|context| matches!(grid.cell(context, root, number), Cell::Allowed { .. }));
         match entry.applies() {
-            Applies::Function | Applies::Condition if at_start => {
+            Applies::Function | Applies::Condition if at_root => {
                 assert!(
                     held().iter().any(|fact| fact.entry == id
                         && fact.follows == Follows::Root
@@ -367,10 +364,10 @@ fn every_parameter_the_engine_offers_is_given_in_a_document_that_calls_its_entry
 }
 
 #[test]
-fn every_way_an_expression_begins_that_the_census_lists_is_held() {
+fn every_root_that_the_census_lists_is_held() {
     let census = committed("census.json");
     let roots: Vec<&Json> = census["roots"].as_array().expect("roots").iter().collect();
-    // What the expressions of the corpus's documents begin with, in the census's words.
+    // The roots of the expressions of the corpus's documents, in the census's words.
     let mut found: HashSet<String> = HashSet::new();
     for held in documents() {
         roots_of(&held.model, &mut found);
@@ -383,12 +380,12 @@ fn every_way_an_expression_begins_that_the_census_lists_is_held() {
         };
         assert!(
             found.contains(&word),
-            "no document begins an expression with {word}"
+            "no document has an expression whose root is {word}"
         );
     }
 }
 
-/// Notes what each expression of `document` begins with, in the census's words.
+/// Notes the root of each expression of `document`, in the census's words.
 fn roots_of(document: &Document, found: &mut HashSet<String>) {
     fn in_value(value: &Value, found: &mut HashSet<String>) {
         match value {
@@ -482,19 +479,19 @@ fn the_corpus_holds_each_outcome_of_a_step_each_state_of_its_rows_and_each_cause
 const NOT_HELD: &[(&str, &str)] = &[
     (
         "column-place-is-in-the-table",
-        "no document the corpus plans reads an index that the table it runs on lacks; one was not tried, and may be built; the grid of the indices of `nth` holds each cell of it to Polars",
+        "no document the corpus plans reads an index that the table it runs on lacks. Whether one is possible is untested. The grid of the indices of `nth` holds each such cell to Polars",
     ),
     (
         "one-or-zero-fits-the-dtype",
-        "no document the corpus plans gives `ones` or `zeros` a dtype that Python has neither one nor zero of; one was not tried, and may be built; the grid of the dtypes of `ones` and `zeros` holds each cell of it to Python and Polars",
+        "no document the corpus plans gives `ones` or `zeros` a dtype for which Python lacks both a one and a zero. Whether one is possible is untested. The grid of the dtypes of `ones` and `zeros` holds each such cell to Python and Polars",
     ),
     (
         "pivot-aggregate-reads-no-column",
-        "no document the corpus plans reads a column by its index or its name in a pivot's aggregate; one was not tried, and may be built; the grid of the roots in a pivot's aggregate holds each cell of it to Polars",
+        "no document the corpus plans reads a column by its index or its name in a pivot's aggregate. Whether one is possible is untested. The grid of the roots in a pivot's aggregate holds each such cell to Polars",
     ),
     (
         "name-keep-needs-a-column",
-        "no document the corpus plans keeps the name of an expression that reads no column, an integer literal or a string literal, the count of the rows or a range; one was not tried, and may be built; the grid of the roots of a name holds each cell of it to Polars",
+        "no document the corpus plans keeps the name of an expression without a column. Such expressions include integer and string literals, the row count and ranges. Whether such a document is possible is untested. The grid of the roots of a name holds each such cell to Polars",
     ),
     (
         "replacement-list-meets-the-patterns",
@@ -506,7 +503,7 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "flat-number-is-no-list",
-        "no document the corpus plans gives a literal without an explicit dtype as the indices `list.gather` takes, as the other `Array` of `arr.dot` or beside an `Array` that `list.concat` joins, for it edits the documents that are allowed and offers these a `List` or `Array` column; the grids of the `List` columns that meet another `List` column hold each cell of it to Polars",
+        "no document the corpus plans gives a literal without an explicit dtype as the indices `list.gather` takes, as the other `Array` of `arr.dot` or beside an `Array` that `list.concat` joins, for it edits the documents that are allowed and offers these a `List` or `Array` column; the grids of a `List` column beside another `List` column hold each cell of it to Polars",
     ),
     (
         "angle-is-not-of-a-struct",
@@ -546,7 +543,7 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "ewm-key-matches-the-values",
-        "no document the corpus plans gives the key of an exponentially weighted method of a `Duration` as one value beside many values or many beside one; the grid of the keys holds each cell of it to Polars",
+        "no document the corpus plans gives the key of an exponentially weighted method of a `Duration` as a scalar beside many values or many beside a scalar; the grid of the keys holds each cell of it to Polars",
     ),
     (
         "decimal-scale-is-in-range",
@@ -574,7 +571,7 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "rolling-key-matches-the-values",
-        "no document the corpus plans gives the key of a rolling window of a `Duration` as one value beside many values or many beside one; the grid of the keys holds each cell of it to Polars",
+        "no document the corpus plans gives the key of a rolling window of a `Duration` as a scalar beside many values or many beside a scalar; the grid of the keys holds each cell of it to Polars",
     ),
     (
         "rolling-min-samples-fits-the-window",
@@ -582,7 +579,7 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "literal-beside-values-in-a-group",
-        "no document the corpus plans gives a method that maps a literal, or replaces the values of one, the values of a group or one value of an aggregate beside it; the grid of the kernels of a group holds each cell of it to Polars",
+        "no document the corpus plans gives a method that maps a literal, or replaces the values of one, the values of a group or an aggregation beside it; the grid of the kernels of a group holds each cell of it to Polars",
     ),
     (
         "lookup-list-is-typed",
@@ -610,27 +607,27 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "one-column-is-needed",
-        "no document the corpus plans unnests a `Struct` of several fields where a filter needs one column; one was not tried, and may be built",
+        "no document the corpus plans unnests a `Struct` of several fields where a filter needs one column. Whether one is possible is untested",
     ),
     (
         "to-struct-names-are-distinct",
-        "no document the corpus plans names the fields of a `Struct` that a `List` or an `Array` is made into; one was not tried, and may be built",
+        "no document the corpus plans names the fields of a `Struct` that a `List` or an `Array` is made into. Whether one is possible is untested",
     ),
     (
         "struct-is-filled-forward-or-backward",
-        "no document the corpus plans fills a `Struct` by a `strategy`; one was not tried, and may be built",
+        "no document the corpus plans fills a `Struct` by a `strategy`. Whether one is possible is untested",
     ),
     (
         "written-names-are-distinct",
-        "no document the corpus plans writes one name twice by a field of a `Struct`; one was not tried, and may be built",
+        "no document the corpus plans writes one name twice by a field of a `Struct`. Whether one is possible is untested",
     ),
     (
         "arrays-meet-at-one-width",
-        "the `Array` columns of the corpus's tables are all of the one width the tables measure, 2, so none meets one of another width",
+        "the `Array` columns of the corpus's tables all have the width that the tables measure, 2. Thus no document gives an operation two of these columns with different widths",
     ),
     (
         "folded-function-is-no-join-key",
-        "the one document tried, a `Date` made of integer literals as a join's key, is refused by Polars as the tables record it before the rule is asked; another may hold it",
+        "no document the corpus plans joins on a `Datetime` or a `Duration` made of numeric literals; the editor's tests assert the refusal of each",
     ),
     (
         "group-window-reads-the-table",
@@ -642,7 +639,7 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "window-input-is-not-widened",
-        "no document the corpus plans gives a window function a value of one row that an expression widens; one was not tried, and may be built",
+        "no document the corpus plans gives a window function a value of one row that an expression widens. Whether one is possible is untested",
     ),
 ];
 
@@ -719,35 +716,35 @@ fn the_corpus_holds_a_refusal_by_each_rule_and_each_stage_of_polars_the_tables_g
 const UNKNOWN_NOT_HELD: &[(&str, &str)] = &[
     (
         "the-fields-of-a-struct",
-        "no document the corpus plans reads, drops or renames a field of a `Struct` whose fields the walk lost; one was not tried, and may be built",
+        "no document the corpus plans reads, drops or renames a field of a `Struct` whose fields the walk lost. Whether one is possible is untested",
     ),
     (
         "an-unnest-as-a-key",
-        "no document the corpus plans unnests a `Struct` as a join's key; one was not tried, and may be built",
+        "no document the corpus plans unnests a `Struct` as a join's key. Whether one is possible is untested",
     ),
     (
         "an-unnest-of-no-field",
-        "no document the corpus plans unnests a `Struct` that has no field; one was not tried, and may be built",
+        "no document the corpus plans unnests a `Struct` that has no field. Whether one is possible is untested",
     ),
     (
         "a-literal-without-dtype-in-a-key",
-        "no document the corpus plans makes a `Struct` of a literal without an explicit dtype as a join's key; one was not tried, and may be built",
+        "no document the corpus plans makes a `Struct` of a literal without an explicit dtype as a join's key. Whether one is possible is untested",
     ),
     (
         "several-columns-of-a-field-read",
-        "no document the corpus plans reads a `Struct` by several names outside a `select` or a `sort`; one was not tried, and may be built",
+        "no document the corpus plans reads a `Struct` by several names outside a `select` or a `sort`. Whether one is possible is untested",
     ),
     (
         "an-unnest-among-predicates",
-        "no document the corpus plans unnests a `Struct` beside another predicate of a `filter`; one was not tried, and may be built",
+        "no document the corpus plans unnests a `Struct` beside another predicate of a `filter`. Whether one is possible is untested",
     ),
     (
         "arithmetic-on-a-struct",
-        "no document the corpus plans calculates with a `Struct`, whose fields it does not make; one was not tried, and may be built",
+        "no document the corpus plans calculates with a `Struct`. The corpus leaves the fields of such a value unmade. Whether one is possible is untested",
     ),
     (
         "supertype-of-structs-with-other-fields",
-        "no document the corpus plans takes the supertype of a `Struct` and a `Struct` of other fields; one was not tried, and may be built",
+        "no document the corpus plans takes the supertype of two `Struct`s whose fields differ. Whether one is possible is untested",
     ),
 ];
 
@@ -890,7 +887,7 @@ fn every_document_writes_as_text_that_reads_back_as_the_same_document() {
 
 #[test]
 fn the_snapshot_is_what_the_host_reports() {
-    // What the node is connected to, which the expressions that begin with an input name.
+    // What the node is connected to, which the expressions whose root is an input name.
     let inputs = serde_json::to_value(
         crate::node::inputs_view(
             &super::source::inputs(&Representative::ALL.into_iter().collect()),

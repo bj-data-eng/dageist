@@ -26,8 +26,8 @@ that says what it decides:
   catalogue as the editor indexes it, with the parameters that the head of a step
   draws.
 - [offers.ts](../../../../ui/packages/steps/src/model/offers.ts): the offers of a
-  position, grouped for the lists, with the functions that an expression begins
-  with and their order.
+  position, grouped for the lists, with the root functions and
+  their order.
 - [rootFunctions.ts](../../../../ui/packages/steps/src/model/rootFunctions.ts):
   the layout of a top-level function.
 - [report.ts](../../../../ui/packages/steps/src/model/report.ts): a run's report,

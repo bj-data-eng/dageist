@@ -46,11 +46,11 @@ const LAST_YEAR: i64 = 262_142;
 fn cast(part: Part, least: i64, most: i64) -> Option<Option<i64>> {
     match part {
         Part::Rows => None,
-        Part::Integer(number) => Some((least..=most).contains(&number).then_some(number)),
-        Part::Float(number) => {
-            let held = number.is_finite() && number.abs() < 9.0e18;
+        Part::Integer(integer) => Some((least..=most).contains(&integer).then_some(integer)),
+        Part::Float(float) => {
+            let held = float.is_finite() && float.abs() < 9.0e18;
             #[allow(clippy::cast_possible_truncation)]
-            let integer = held.then(|| number.trunc() as i64);
+            let integer = held.then(|| float.trunc() as i64);
             Some(integer.filter(|integer| (least..=most).contains(integer)))
         }
     }

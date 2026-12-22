@@ -119,13 +119,13 @@ fn forms() -> Choices<Form> {
         match literals::null_of(class) {
             Some(null) => {
                 axis = axis.with(
-                    labelled(&dtype, &format!("a null typed as {class}")),
+                    labelled(&dtype, &format!("a null with the explicit dtype {class}")),
                     Form::of(null.expression()),
                 );
             }
             None => {
                 axis = axis.leave_out(
-                    format!("a null typed as {class}"),
+                    format!("a null with the explicit dtype {class}"),
                     "the editor writes no null of a nested class or a struct",
                 );
             }

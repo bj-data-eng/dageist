@@ -1,4 +1,4 @@
-//! The parameters that meet the value their method follows in a way of their own,
+//! The parameters with a role of their own beside the value their method follows,
 //! as Polars' documentation describes the methods: the other side of arithmetic
 //! and of a comparison, the value `shift` fills with, the rows it counts and the characters a
 //! method of the `str` namespace counts, and the quantile a quantile method reads.
@@ -214,7 +214,7 @@ fn a_parameter_that_is_needed_without_being_required_is_one_of_which_a_step_give
 }
 
 #[test]
-fn the_share_of_a_quantile_takes_numbers_only() {
+fn the_share_of_a_quantile_takes_numeric_dtypes_only() {
     // Polars takes a string or a `Datetime` as the quantile it writes in a select and refuses it
     // where a window or a pivot's aggregate evaluates the values of a group, so the editor offers
     // numeric values.
@@ -238,11 +238,11 @@ fn only_the_parameters_polars_reads_as_a_scalar_say_how_they_must_be_given_it() 
     // Python Polars 2.2.0, in a select: `shift`'s count and fill, `diff`'s count, a percentage
     // change's count, a quantile's and an approximate quantile's share, `top_k`'s and
     // `bottom_k`'s count and the offset and the length of `slice` refuse the rows, a count of
-    // values and the one value that `head` took of one value, with "must be a scalar value",
+    // values and the one value that `head` took of a scalar, with "must be a scalar value",
     // and so do the patterns of `contains_any` and of `replace_many` and what the latter
     // replaces them by, which refuse a list for each row. A count of values that `head` takes
-    // takes any of them. Every expression a range or a repeat takes is taken as one value, and
-    // refuses the rows, a count and the value that `head` took of one value alike, with "non-scalar
+    // takes any of them. Every expression a range or a repeat takes is taken as a scalar, and
+    // refuses the rows, a count and the value that `head` took of a scalar alike, with "non-scalar
     // start passed" or "must be a scalar value".
     let mut found: Vec<(&str, &str, catalog::ScalarForm)> = catalog::entries()
         .iter()
@@ -343,9 +343,9 @@ fn only_the_parameters_polars_reads_as_a_scalar_say_how_they_must_be_given_it() 
 fn a_numeric_literal_is_neither_adapted_nor_kept_beside_the_peer_of_a_list_method() {
     use crate::allowed::{LiteralWithoutDtype, operand_adapts, receiver_beside};
 
-    // Polars gives a numeric literal the dtype of what a list method meets it with only where the
-    // values meet as a list: the tables cannot say what it becomes beside a peer, so the walk keeps
-    // it open and leaves the call to the rules and the data.
+    // Polars gives a numeric literal the dtype of the other operand of a list method only where
+    // the two are combined as lists: the tables cannot say what it becomes beside a peer, so the
+    // walk keeps it open and leaves the call to the rules and the data.
     let mut peers = 0;
     for entry in catalog::entries() {
         for parameter in entry.parameters() {
@@ -354,12 +354,12 @@ fn a_numeric_literal_is_neither_adapted_nor_kept_beside_the_peer_of_a_list_metho
             }
             peers += 1;
             let id = entry.id().as_str();
-            for number in [
+            for literal in [
                 LiteralWithoutDtype::integer(1),
                 LiteralWithoutDtype::float(),
             ] {
                 assert_eq!(
-                    receiver_beside(entry, parameter.name(), number),
+                    receiver_beside(entry, parameter.name(), literal),
                     None,
                     "{id}"
                 );

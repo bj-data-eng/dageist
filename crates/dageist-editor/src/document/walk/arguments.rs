@@ -79,7 +79,7 @@ impl Walker<'_> {
         matches!(self.inputs.literal(name), Some(InputLiteral::List(_)))
     }
 
-    /// Whether `value` is, or holds, an expression that begins with a connected list.
+    /// Whether `value` is, or holds, an expression whose root is a connected list.
     fn root_is_a_list(&self, value: &Value) -> bool {
         match value {
             Value::Expression(expression) => {
@@ -351,7 +351,7 @@ impl Walker<'_> {
         Representative::of(self.source.get(name)?)
     }
 
-    /// The dtype a first call gives, where its arguments decide it: that of the column it reads, or
+    /// The dtype a root gives, where its arguments decide it: that of the column it reads, or
     /// of the dtype a literal is given.
     pub(super) fn root_dtype<'dtype>(
         &'dtype self,
@@ -402,7 +402,7 @@ impl Walker<'_> {
         }
     }
 
-    /// The class a first call gives, where its arguments decide it.
+    /// The class a root gives, where its arguments decide it.
     pub(super) fn root_class(&self, root: &Call) -> Result<Option<Representative>, EngineError> {
         Ok(match root.entry_id() {
             "polars.col" => self.column_of(root),

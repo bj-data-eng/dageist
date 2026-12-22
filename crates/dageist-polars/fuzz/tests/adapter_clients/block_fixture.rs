@@ -1,4 +1,4 @@
-//! The shared Parquet table and native block readers for block text tests.
+//! The shared Parquet table and native block readers for the `block_text` tests.
 
 use std::fs;
 use std::io::Cursor;
@@ -197,14 +197,14 @@ pub fn cells_of(block: &DataFrame, name: &str) -> Vec<Option<String>> {
     assert_eq!(
         column.dtype(),
         &DataType::String,
-        "{name} is written as text"
+        "{name} is written as strings"
     );
     (0..block.height())
         .map(|row| match column.get(row).expect("a cell") {
             AnyValue::Null => None,
             AnyValue::String(string) => Some(string.to_owned()),
             AnyValue::StringOwned(string) => Some(string.to_string()),
-            other => panic!("{name}: a cell is {other:?}, not text"),
+            other => panic!("{name}: a cell is {other:?}, not a string"),
         })
         .collect()
 }

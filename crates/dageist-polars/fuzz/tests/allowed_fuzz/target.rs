@@ -36,11 +36,11 @@ use super::reduce::candidates;
 const STRICTER_BY_DESIGN: [(&str, &str); 10] = [
     (
         "pivot-aggregate-gives-one-value",
-        "a pivot's aggregate gives one value for each group, though Polars lets a running value stand",
+        "a pivot's aggregate gives one value per group, though Polars lets a running value stand",
     ),
     (
         "arrays-meet-at-one-width",
-        "arrays that meet are of one width that is known, though Polars may not evaluate the branch that holds them",
+        "the arrays in an operation are of one width that is known, though Polars may not evaluate the branch that holds them",
     ),
     (
         "element-dtype-is-measured",
@@ -68,7 +68,7 @@ const STRICTER_BY_DESIGN: [(&str, &str); 10] = [
     ),
     (
         "nanosecond-moment-has-a-year",
-        "a datetime read as text in nanoseconds by a format that holds no year is not made, though Polars makes it where no text of the rows is one the format reads",
+        "the format string that parses a string into a `Datetime` in nanoseconds holds a year, though Polars accepts one without a year where each string of the rows fails to match it",
     ),
     (
         "element-dtype-is-implemented",
@@ -312,7 +312,7 @@ fn by_design(case: &Case, refused: &Refused, what: &str) -> Option<Result<CaseOu
 }
 
 /// The rule that is stricter than Polars' streaming engine by design: a default of many values
-/// beside a scalar, which the streaming engine meets with the one value and the in-memory engine
+/// beside a scalar. The streaming engine broadcasts the scalar there, and the in-memory engine
 /// refuses for the lengths the rule names.
 const REPLACEMENT_RULE: &str = "replacement-values-match-in-number";
 
@@ -384,7 +384,7 @@ fn by_in_memory_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Res
 ///
 /// The refusal is the refused subexpression's only where the subexpression is a replacement, the
 /// item holds no other replacement than those of the subexpression, and the refusal names the call
-/// the subexpression ends in: another replacement of the item, in its first call, its arguments or
+/// the subexpression ends in: another replacement of the item, in its root, its arguments or
 /// what follows the subexpression, may be what the in-memory engine refuses, which says nothing of
 /// the subexpression.
 fn refused_in_memory_where_the_data_leave_fewer(case: &Case, refused: &Refused) -> Option<String> {
@@ -508,7 +508,7 @@ fn is_a_later_method_of_the_expression(why: &str, refused: &str) -> bool {
 
 /// Whether Polars refused at a call inside an expression of which the tables said they could not
 /// tell whether it may end: `why` names the location of the expression before its colon, and
-/// `refused` is the location of Polars' refusal, which is a call of it, its first call or a method.
+/// `refused` is the location of Polars' refusal, which is a call of it, its root or a method.
 /// What the expression's calls give is not known, so what Polars refuses of one of them contradicts
 /// nothing the tables say.
 fn is_inside_an_expression_that_may_not_end_for_all_the_tables_know(
@@ -617,7 +617,7 @@ const DURATION_RULE: &str = "duration-is-valid";
 const TIME_ZONE_RULE: &str = "time-zone-is-valid";
 
 /// What Polars says of what a named rule is about, where it refuses the same: any
-/// of these words. The rule that a pivot's aggregate give one value is not Polars':
+/// of these words. The rule that a pivot's aggregate give one value per group is not Polars':
 /// it lets a running value stand, so it has no words, and Polars refusing a case it
 /// refuses is never for it.
 fn polars_words(rule: &str) -> &'static [&'static str] {
@@ -1039,8 +1039,10 @@ impl CaseTarget for AllowedTarget {
                             ));
                             return Ok(outcome);
                         }
-                        // A count that a key of a group by is made, which its keys meet: asked as
-                        // the keys of a select are, with the control that makes the count another.
+                        // A count that is a key of a group by, beside the
+                        // other keys: they are all asked as the items of a
+                        // `select`, with the control that makes the count
+                        // another.
                         if !case.document.steps()[0].methods().is_empty()
                             && let Some(selected) = keys_as_a_select(case)
                             && let Verdict::Refuses(alone) = predict(&selected).verdict
@@ -1496,7 +1498,7 @@ mod tests {
                 "{refused}"
             );
         }
-        // One before it, one of another expression, and a first call have none to be taken for.
+        // One before it, one of another expression, and a root have none to be taken for.
         for refused in [
             "step \"s\", exprs item 1, the root, predicates item 1, method 0",
             "step \"s\", exprs item 2, the root, predicates item 1, method 2",
@@ -1785,12 +1787,12 @@ mod tests {
         assert!(difference.contains("Polars gives"), "{difference}");
     }
     /// `sort(by=k / b.diff(drop))`: the rule refuses a division by a count of two beside rows of
-    /// three, and Polars refuses the key too, for it is not dropped: no call makes it one value.
+    /// three, and Polars refuses the key too, for it is not dropped: no call makes it a scalar.
     const A_COUNT_POLARS_REFUSES: &str = r#"{"a":"Date","b":"Int8","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.truediv","arguments":{"other":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[{"entry":"Expr.diff","arguments":{"null_behavior":{"choice":"drop"}}}]}}}}]}}]}}}}]}"#;
 
     #[test]
-    fn a_count_that_is_one_value_by_chance_is_stricter_by_design() {
+    fn a_count_that_is_a_scalar_by_chance_is_stricter_by_design() {
         // `filter(b.drop_nulls().diff(drop) < 1)`: the count is a scalar on the sample's rows,
         // which a filter's predicate takes, and Polars refuses it for lengths on more rows.
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

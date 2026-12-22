@@ -1,5 +1,5 @@
-//! What the aggregates of statistics, the arguments of a maximum and a minimum, the tests of
-//! truth, the approximations, the running minimum and product and the bitwise methods do in a
+//! What the aggregates of statistics, the arguments of a maximum and a minimum, `any` and `all`,
+//! the approximations, the running minimum and product and the bitwise methods do in a
 //! step, on the document-timing sample, whose `row_days` column holds `0, 2, 2, 0, 2, 2, 1` and
 //! whose `step_to` column holds `Intake, Pending, Complete, Intake, Review, Complete, Review`. Each
 //! expected cell is worked out by hand from the definition of the statistic, and the dtypes are
@@ -46,15 +46,15 @@ fn is_two() -> Value {
     )
 }
 
-/// The one cell the written step gives, read as a number.
+/// The one cell the written step gives, parsed as an `f64`.
 fn number(written: &str) -> f64 {
     let shown = cells(written);
     assert_eq!(shown.len(), 1, "{shown:?}");
     shown[0]
         .as_deref()
-        .expect("a number, not a null")
+        .expect("a float, not a null")
         .parse()
-        .expect("a number")
+        .expect("a float")
 }
 
 /// Whether the step is one Polars accepts as the engine runs it on the documents: it resolves the
@@ -88,7 +88,7 @@ fn is_valid(written: &str) -> bool {
     }
 }
 
-/// The preview shows a float to six decimals, so a cell is the number to within a millionth.
+/// The preview shows a float to six decimals, so a cell is the value to within a millionth.
 fn close(found: f64, wanted: f64, what: &str) {
     assert!(
         (found - wanted).abs() < 1e-5,
@@ -261,7 +261,7 @@ fn a_quantile_of_datetimes_is_a_datetime_of_booleans_a_float_and_one_of_strings_
         dtype_of(&written),
         DataType::Datetime(polars::prelude::TimeUnit::Microseconds, None)
     );
-    // Python Polars 2.2.0 takes the quantile of a boolean as it takes a number's.
+    // Python Polars 2.2.0 takes the quantile of a Boolean as it takes that of a numeric column.
     assert_eq!(
         dtype_of(&selecting(after(
             &is_two(),
@@ -381,7 +381,7 @@ fn an_entropy_is_minus_the_sum_of_each_share_times_its_logarithm() {
 }
 
 #[test]
-fn an_entropy_of_a_string_or_a_datetime_is_refused_and_one_of_numbers_is_not() {
+fn an_entropy_of_a_string_or_a_datetime_is_refused_and_one_of_integers_is_not() {
     assert!(is_valid(&selecting(method(
         "row_days",
         "Expr.entropy",
@@ -427,7 +427,7 @@ fn an_arg_max_and_an_arg_min_give_a_row_that_holds_the_largest_and_smallest() {
     // `Complete` the smallest, at rows 2 and 5.
     one_of(method("step_to", "Expr.arg_max", json!({})), &["4", "6"]);
     one_of(method("step_to", "Expr.arg_min", json!({})), &["2", "5"]);
-    // The rows with no value are not the largest or the smallest: `0, null, null, 0, null, null,
+    // The rows with a null are not the largest or the smallest: `0, null, null, 0, null, null,
     // 1`, where the one largest is at row 6.
     let with_a_gap = |entry: &str| selecting(after(&with_gaps(), vec![call(entry, json!({}))]));
     assert_eq!(cells(&with_a_gap("Expr.arg_max")), strings(&["6"]));
@@ -595,7 +595,7 @@ fn a_running_minimum_keeps_the_smallest_so_far_and_reverse_runs_from_the_last_ro
 }
 
 #[test]
-fn a_running_product_multiplies_the_values_so_far_and_gives_sixty_four_bits_to_a_narrow_number() {
+fn a_running_product_multiplies_the_values_so_far_and_gives_sixty_four_bits_to_a_narrow_integer() {
     let running = selecting(after(
         &days_plus_one(),
         vec![call("Expr.cum_prod", json!({}))],
@@ -633,7 +633,7 @@ fn the_bitwise_aggregates_fold_the_values_into_one() {
         assert_eq!(dtype_of(&written), DataType::Int64, "{entry}");
         assert_eq!(cells(&written), strings(&[expected]), "{entry}");
     }
-    // Of truths they are the truth of every, of some and of an odd number of them.
+    // Of Booleans, they say whether every value, some value or an odd number of values is true.
     for (entry, expected) in [
         ("Expr.bitwise_and", "false"),
         ("Expr.bitwise_or", "true"),

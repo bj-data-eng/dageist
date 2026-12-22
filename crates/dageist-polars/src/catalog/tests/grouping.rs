@@ -257,7 +257,7 @@ fn head_and_tail_give_rows_of_each_group_and_not_a_scalar() {
     assert_eq!(integer_values(&head, "x"), [Some(1), None]);
     let tail = shortcut("LazyGroupBy.tail", vec![("n", Argument::Integer(1))]);
     assert_eq!(integer_values(&tail, "x"), [Some(3), Some(4)]);
-    // Without a number, five rows of each group, which are all of these.
+    // Without `n`, five rows of each group, which are all of these.
     assert_eq!(shortcut("LazyGroupBy.head", Vec::new()).height(), 4);
 }
 

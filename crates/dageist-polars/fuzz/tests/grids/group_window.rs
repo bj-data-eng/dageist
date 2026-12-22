@@ -6,13 +6,13 @@
 //! - the result of each call of the catalogue that makes a count of values;
 //! - a column;
 //! - a numeric literal;
-//! - a range of a scalar, and a range of no value.
+//! - a range of one value, and an empty range.
 //!
 //! The table has zero, one, two or three rows.
 //!
 //! The window is the result of each call of the catalogue that keeps or aggregates values, made of
 //! a numeric literal over a numeric literal. The grids cross it with the options of `over`. It
-//! stands in one of these places:
+//! is in one of these contexts:
 //!
 //! - in a named or a positional aggregate, beside another aggregate or alone;
 //! - in the condition of `having`, which every call that finishes a group by follows.
@@ -87,14 +87,14 @@ fn over(expression: Value, arguments: Value) -> Value {
     then(expression, [call("Expr.over", arguments)])
 }
 
-/// The arguments of `over` that partition by a number.
+/// The arguments of `over` that partition by a numeric literal.
 fn by_an_integer() -> Value {
     json!({ "partition_by": many(vec![integer_literal(2)]) })
 }
 
 /// The keys of the group by: the calls of the catalogue that make a count of values, each made
 /// alone, beside a column and added to one, and the keys that make no call: a column, a numeric
-/// literal, its head, and a range of a scalar and of no value, which count the groups the calls
+/// literal, its head, a range of one value and an empty range, which count the groups the calls
 /// make three of otherwise.
 fn keys() -> Choices<Keys> {
     let calls = calls();
@@ -144,8 +144,8 @@ fn keys() -> Choices<Keys> {
             [call("Expr.head", json!({ "n": integer_literal(1) }))],
         )),
     )
-    .with("polars.int_range of a scalar", alone(range(1)))
-    .with("polars.int_range of none", alone(range(0)))
+    .with("polars.int_range of one value", alone(range(1)))
+    .with("an empty polars.int_range", alone(range(0)))
 }
 
 /// Keeps one call of each behaviour the tables measure: of two that the tables measured alike, in
@@ -168,7 +168,7 @@ fn alike(choices: Choices<&'static Entry>) -> Choices<&'static Entry> {
 }
 
 /// The calls of the catalogue that give a window its value: those that keep the values they follow
-/// and those that take one of them, given a numeric literal.
+/// and those that aggregate them, given a numeric literal.
 fn functions() -> Choices<&'static Entry> {
     alike(
         axes::calls_that_do("call", Does::Aggregates, &literals::FALLBACKS).and(
@@ -177,8 +177,9 @@ fn functions() -> Choices<&'static Entry> {
     )
 }
 
-/// The windows: each function over a number, the sum of a number over a number with each option of
-/// `over` the catalogue gives, and the windows that read a column or make several values.
+/// The windows: each function over a numeric literal, the sum of a numeric literal over another
+/// with each option of `over` the catalogue gives, and the windows that read a column or make
+/// several values.
 fn windows() -> Choices<Value> {
     let number_over = |function: Value| over(then(integer_literal(1), [function]), by_an_integer());
     let mut axis = Choices::new("window");
@@ -188,7 +189,7 @@ fn windows() -> Choices<Value> {
             continue;
         };
         axis = axis.with(
-            format!("{label} of a number, over a number"),
+            format!("{label} of a numeric literal, over a numeric literal"),
             number_over(function),
         );
     }
@@ -196,12 +197,12 @@ fn windows() -> Choices<Value> {
         axis = axis.leave_out(left.label.clone(), left.reason.clone());
     }
     axis = axis.with(
-        "a number over a number",
+        "a numeric literal over a numeric literal",
         over(integer_literal(1), by_an_integer()),
     );
     for (label, arguments) in over_options() {
         axis = axis.with(
-            format!("the sum of a number over a number, with {label}"),
+            format!("the sum of a numeric literal over a numeric literal, with {label}"),
             over(
                 then(integer_literal(1), [call("Expr.sum", json!({}))]),
                 arguments,
@@ -209,22 +210,25 @@ fn windows() -> Choices<Value> {
         );
     }
     axis.with(
-        "the sum of the range over a number",
+        "the sum of the range over a numeric literal",
         over(
             then(range(3), [call("Expr.sum", json!({}))]),
             by_an_integer(),
         ),
     )
     .with(
-        "a number over a column",
+        "a numeric literal over a column",
         over(
             integer_literal(1),
             json!({ "partition_by": many(vec![column("n")]) }),
         ),
     )
-    .with("a column over a number", over(column("m"), by_an_integer()))
     .with(
-        "the sum of a column over a number",
+        "a column over a numeric literal",
+        over(column("m"), by_an_integer()),
+    )
+    .with(
+        "the sum of a column over a numeric literal",
         over(
             column_then("m", vec![call("Expr.sum", json!({}))]),
             by_an_integer(),
@@ -232,8 +236,8 @@ fn windows() -> Choices<Value> {
     )
 }
 
-/// The options of `over` the catalogue gives, each as the arguments that partition by a number and
-/// take that option: an order is given where an option reads one.
+/// The options of `over` the catalogue gives, each as the arguments that partition by a numeric
+/// literal and take that option: an order is given where an option reads one.
 pub(super) fn over_options() -> Vec<(String, Value)> {
     let over = dageist_catalog::entries()
         .iter()
@@ -255,7 +259,7 @@ pub(super) fn over_options() -> Vec<(String, Value)> {
 
 /// How the group by is finished, from the calls of the catalogue that finish one: each is given
 /// what it needs, and the aggregates of `agg` are given by position and by name, of a column and of
-/// a number.
+/// a numeric literal.
 pub(super) fn finishes() -> Choices<Vec<Value>> {
     let aggregate = |arguments: Value| vec![call("LazyGroupBy.agg", arguments)];
     let sum_of_a_column = || column_then("m", vec![call("Expr.sum", json!({}))]);
@@ -275,16 +279,16 @@ pub(super) fn finishes() -> Choices<Vec<Value>> {
             aggregate(json!({ "named_aggs": named(vec![("out", sum_of_a_column())]) })),
         )
         .with(
-            "LazyGroupBy.agg, a number by position",
+            "LazyGroupBy.agg, a numeric literal by position",
             aggregate(json!({ "aggs": many(vec![integer_literal(1)]) })),
         )
         .with(
-            "LazyGroupBy.agg, a number by name",
+            "LazyGroupBy.agg, a numeric literal by name",
             aggregate(json!({ "named_aggs": named(vec![("out", integer_literal(1))]) })),
         )
 }
 
-/// Where the window stands in the aggregates.
+/// How the aggregates hold the window.
 fn aggregate_forms() -> Choices<usize> {
     Choices::of(
         "aggregate_form",
@@ -359,7 +363,7 @@ fn windows_at() -> Choices<usize> {
     )
 }
 
-/// The keys at the run's [`Scale`]: a quick run keeps the first call that makes a count of values
+/// The keys at the run's [`Scale`]: a quick run keeps the first root that makes a count of values
 /// alone, beside a column and added to one, and every key that makes no call. The calls make three
 /// values each, which is what the rules read of them.
 fn keys_of_run() -> Choices<usize> {
@@ -387,10 +391,10 @@ fn keys_of_run() -> Choices<usize> {
     )
 }
 
-/// The windows at the run's [`Scale`]: a quick run keeps, each of a number over a number, the first
-/// function that aggregates, the first that keeps the values and the first that gives a count of
-/// values of its own, and every other window, each of which stands for a way a window reads or
-/// sizes the rows.
+/// The windows at the run's [`Scale`]: a quick run keeps, each of a numeric literal over a numeric
+/// literal, the first function that aggregates, the first that keeps the values and the first that
+/// gives a count of values of its own, and every other window, each of which stands for a way a
+/// window reads or sizes the rows.
 fn windows_of_run() -> Choices<usize> {
     let aggregates: Vec<String> =
         axes::calls_that_do("call", Does::Aggregates, &literals::FALLBACKS)
@@ -416,27 +420,27 @@ fn windows_of_run() -> Choices<usize> {
          window",
         move |label, _| {
             label
-                .strip_suffix(" of a number, over a number")
+                .strip_suffix(" of a numeric literal, over a numeric literal")
                 .and_then(|function| functions.iter().find(|(each, _)| each == function))
                 .map_or_else(|| label.to_owned(), |(_, kind)| (*kind).to_owned())
         },
     )
 }
 
-/// The windows of the condition of `having`: the sum of a number over a number with each mapping
-/// strategy of `over`, and a window of a number, of a column and of a range, each with every
-/// finish. The functions of the catalogue stand in the aggregates, over every count of groups; here
-/// each call that finishes a group by follows the condition, and the other windows are held by the
-/// grid of the aggregates alone.
+/// The windows of the condition of `having`: the sum of a numeric literal over a numeric literal
+/// with each mapping strategy of `over`, and a window of a numeric literal, of a column and of a
+/// range, each with every finish. The functions of the catalogue stand in the aggregates, over
+/// every count of groups; here each call that finishes a group by follows the condition, and the
+/// other windows are held by the grid of the aggregates alone.
 fn windows_of_having() -> Choices<usize> {
     const KEPT: [&str; 7] = [
-        "the sum of a number over a number, with defaults",
-        "the sum of a number over a number, with mapping_strategy join",
-        "the sum of a number over a number, with mapping_strategy explode",
-        "a number over a number",
-        "the sum of the range over a number",
-        "a number over a column",
-        "the sum of a column over a number",
+        "the sum of a numeric literal over a numeric literal, with defaults",
+        "the sum of a numeric literal over a numeric literal, with mapping_strategy join",
+        "the sum of a numeric literal over a numeric literal, with mapping_strategy explode",
+        "a numeric literal over a numeric literal",
+        "the sum of the range over a numeric literal",
+        "a numeric literal over a column",
+        "the sum of a column over a numeric literal",
     ];
     windows_at().keep_unless(|label, _| {
         (!KEPT.contains(&label)).then(|| {
@@ -593,7 +597,7 @@ fn known_of_the_rule() -> Vec<Known<Kind>> {
             Kind::Stricter,
             aggregate_form(
                 vec![
-                    "polars.int_range of a scalar".to_owned(),
+                    "polars.int_range of one value".to_owned(),
                     "the head of a numeric literal".to_owned(),
                 ],
                 &["1 row", "2 rows", "3 rows"],
@@ -608,7 +612,7 @@ fn known_of_the_rule() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             Pattern::new()
-                .is("keys", "polars.int_range of none")
+                .is("keys", "an empty polars.int_range")
                 .one_of("aggregate_form", ["a named aggregate", "a positional aggregate"]),
             "the keys make no group, so that Polars evaluates no window of the aggregates and takes  \
                  the group by, whatever the table is; the engine does not know how many rows the table  \
@@ -680,7 +684,10 @@ fn known() -> Vec<Known<Kind>> {
         .saying("values-meet-in-count"),
         Known::new(
             Kind::Stricter,
-            Pattern::new().is("window", "Expr.bottom_k of a number, over a number"),
+            Pattern::new().is(
+                "window",
+                "Expr.bottom_k of a numeric literal, over a numeric literal",
+            ),
             "the walk refuses a window whose input is a count of values that the arguments decide, by \
              the rule window-input-is-not-counted, whatever the partition is: stricter by design",
         )
@@ -692,8 +699,8 @@ fn known() -> Vec<Known<Kind>> {
 fn known_of_having() -> Vec<Known<Kind>> {
     let finishes_of_agg = [
         "LazyGroupBy.agg",
-        "LazyGroupBy.agg, a number by name",
-        "LazyGroupBy.agg, a number by position",
+        "LazyGroupBy.agg, a numeric literal by name",
+        "LazyGroupBy.agg, a numeric literal by position",
     ];
     let mut lines = vec![known_where_the_groups_outnumber_the_rows(false)];
     lines.extend(vec![
@@ -704,22 +711,22 @@ fn known_of_having() -> Vec<Known<Kind>> {
                 .one_of(
                     "keys",
                     [
-                        "polars.int_range of none",
-                        "polars.int_range of a scalar",
+                        "an empty polars.int_range",
+                        "polars.int_range of one value",
                         "the head of a numeric literal",
                     ],
                 ),
             "the rule group-keys-depend-on-the-table reads the keys and the finish that counts the \
-             groups, and refuses a group by whose keys no column of the table decides and one is not \
-             one value, as Polars' plan of the groups would panic on where no aggregate reads the \
-             table; these keys make no group or one, which Polars plans and takes, and the engine \
+             groups. It refuses a group by whose keys no column of the table decides and one is \
+             not a scalar, as Polars' plan of the groups would panic on where no aggregate reads \
+             the table. These keys make no group or one, which Polars plans and takes, and the engine \
              does not ask the rows: stricter by design",
         )
         .saying("group-keys-depend-on-the-table"),
         Known::new(
             Kind::Stricter,
             Pattern::new()
-                .is("keys", "polars.int_range of none")
+                .is("keys", "an empty polars.int_range")
                 .one_of("finish", finishes_of_agg),
             "the keys make no group, so that Polars evaluates no window of the condition and takes the \
              group by, whatever the table is; the engine does not know how many rows the table has \
@@ -774,16 +781,16 @@ fn id_having(keys: &str, window: &str, finish: &str, rows: usize) -> String {
 /// the groups, and its process does not end.
 #[test]
 fn the_engine_refuses_where_the_keys_make_more_groups_than_the_table_has_rows() {
-    let window = "the sum of a number over a number, with defaults";
+    let window = "the sum of a numeric literal over a numeric literal, with defaults";
     let mut asked = Vec::new();
     for (keys, rows, outnumbered) in [
         ("polars.int_range", 0, true),
         ("polars.int_range", 1, true),
         ("polars.int_range", 2, true),
         ("polars.int_range", 3, false),
-        ("polars.int_range of a scalar", 0, true),
-        ("polars.int_range of a scalar", 1, false),
-        ("polars.int_range of none", 0, false),
+        ("polars.int_range of one value", 0, true),
+        ("polars.int_range of one value", 1, false),
+        ("an empty polars.int_range", 0, false),
     ] {
         asked.push((
             keys,

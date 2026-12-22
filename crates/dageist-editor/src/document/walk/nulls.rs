@@ -1,7 +1,7 @@
 //! Where a null reaches an expression, and the comparisons and aggregates that Polars
 //! folds or evaluates.
 
-use super::counts::{is_an_aggregation, is_counting, operands, wholly_single};
+use super::counts::{is_an_aggregation, is_counting, operands, wholly_scalar};
 use super::integers::{holds_a_replacement_of_columns, is_a_negative_integer};
 use crate::document::model::{admitted_entry, checked_call, checked_expression};
 use dageist_catalog::Comparison;
@@ -45,9 +45,9 @@ fn is_the_expression_it_follows(method: &Call) -> bool {
         }
 }
 
-/// Whether the calls of `expression` before the method `at` leave its first call as it was, for
+/// Whether the calls of `expression` before the method `at` leave its root as it was, for
 /// Polars does not make a node of a call that is the expression it follows, and simplifies a not of
-/// a not away: the method `at` is then the first it meets after the first call.
+/// a not away: the method `at` is then the first it meets after the root.
 pub(super) fn follows_the_root(expression: &Expression, at: usize) -> bool {
     let mut nots = 0_usize;
     for method in &expression.methods()[..at] {
@@ -60,7 +60,7 @@ pub(super) fn follows_the_root(expression: &Expression, at: usize) -> bool {
     nots.is_multiple_of(2)
 }
 
-/// The calls of an expression: its first call, then its methods.
+/// The calls of an expression: its root call, then its methods.
 fn calls_of(expression: &Expression) -> impl Iterator<Item = &Call> {
     std::iter::once(expression.root())
         .filter_map(|root| match root {
@@ -71,8 +71,7 @@ fn calls_of(expression: &Expression) -> impl Iterator<Item = &Call> {
 }
 
 /// Whether an expression holds, at any depth, a comparison with a null literal:
-/// one given it, or one that follows it at the first call. Polars folds it into a
-/// null.
+/// one given to it, or one at the root that it follows. Polars folds it into a null.
 fn folds_a_null(expression: &Expression) -> bool {
     let from_a_null = root_is_a_null(expression);
     expression.methods().iter().enumerate().any(|(at, method)| {
@@ -96,7 +95,7 @@ fn folds_a_null_before(expression: &Expression, upto: usize) -> bool {
 
 /// Whether the comparison `at` of an expression is one that a null reaches:
 /// Polars folds it into a null. It is reached where it is given a null or what
-/// folds into one, follows a fold, or begins with a null. What Polars folds
+/// folds into one, follows a fold, or has a null literal as its root. What Polars folds
 /// depends on dtypes, so any fold that can reach a comparison counts.
 fn is_reached_by_a_null(expression: &Expression, at: usize) -> bool {
     is_a_comparison(&expression.methods()[at])
@@ -124,11 +123,11 @@ fn holds_an_aggregate(expression: &Expression) -> bool {
 
 /// Whether an expression holds a call that `is_held` says yes to and that Polars evaluates, at any
 /// depth. A comparison that a null reaches is a null. The first of them drops what it follows and
-/// is given where that is one value or literals alone, and the comparisons after it compare a
-/// null, so they drop only what they are given where it is one value or literals alone, except
-/// one that is given a null, which drops what it follows too where that is one value or literals
-/// alone: what comes before the last that does is not evaluated. A side that is more is
-/// evaluated, and what it holds counts.
+/// is given where that is a scalar or literals alone, and the comparisons after it compare a
+/// null, so they drop only what they are given where it is a scalar or literals alone, except
+/// one that is given a null, which drops what it follows too where that is a scalar or literals
+/// alone: what comes before the last that does is not evaluated. Any other side is evaluated,
+/// and what it holds counts.
 pub(super) fn holds_what_polars_evaluates(
     expression: &Expression,
     is_held: &dyn Fn(&Call) -> bool,
@@ -174,8 +173,8 @@ pub(super) fn holds_what_polars_evaluates(
             None => root.into_iter().chain(methods).any(evaluated),
         };
     };
-    // A comparison that is given a null drops what it follows where that is one
-    // value or literals alone, as the first fold does, so what a later one drops
+    // A comparison that is given a null drops what it follows where that is a
+    // scalar or literals alone, as the first fold does, so what a later one drops
     // is not evaluated either: the last of them that does is where the key is
     // judged from.
     let first = (first..methods.len())
@@ -183,22 +182,22 @@ pub(super) fn holds_what_polars_evaluates(
         .find(|at| {
             is_a_comparison(&methods[*at])
                 && operands(&methods[*at]).into_iter().any(is_a_null)
-                && wholly_single(expression, *at, true)
+                && wholly_scalar(expression, *at, true)
         })
         .unwrap_or(first);
-    // What the first comparison follows is the first call and the methods before it,
-    // dropped as a whole where they are one value or literals alone.
-    let followed = !wholly_single(expression, first, true)
+    // What the first comparison follows is the root and the methods before it,
+    // dropped as a whole where they are a scalar or literals alone.
+    let followed = !wholly_scalar(expression, first, true)
         && root.into_iter().chain(&methods[..first]).any(evaluated);
-    // What a comparison that a null reaches is given is dropped where it is one
-    // value or literals alone, and what is not reached is evaluated.
+    // What a comparison that a null reaches is given is dropped where it is a
+    // scalar or literals alone, and what is not reached is evaluated.
     let after = methods[first..].iter().enumerate().any(|(at, method)| {
         if is_reached_by_a_null(expression, first + at) {
             // An interval with a null bound is folded whole, so what its other bound holds is
-            // not met, where a comparison evaluates what it is given that is more than one value.
+            // not met. A comparison evaluates an operand that is not a scalar.
             method.entry_id() != "Expr.is_between"
                 && operands(method).into_iter().any(|operand| {
-                    !wholly_single(operand, operand.methods().len(), true)
+                    !wholly_scalar(operand, operand.methods().len(), true)
                         && holds_what_polars_evaluates(operand, is_held)
                 })
         } else {
@@ -208,7 +207,7 @@ pub(super) fn holds_what_polars_evaluates(
     followed || after
 }
 
-/// Whether an expression reads a column: it begins with one, or a call in it is
+/// Whether an expression reads a column: its root is one, or a call in it is
 /// given an expression that does.
 pub(super) fn reads_a_column(expression: &Expression) -> bool {
     let calls = std::iter::once(expression.root())
@@ -257,8 +256,8 @@ pub(super) fn keeps_a_null(method: &Call) -> bool {
     )
 }
 
-/// Whether an expression begins with a function that makes a `Date`, a `Datetime` or a `Time` of
-/// parts, one of which is a null literal: the value is a null.
+/// Whether the root of an expression is a function that makes a `Date`, a `Datetime` or a `Time`
+/// of parts, one of which is a null literal: the value is a null.
 pub(super) fn root_is_a_temporal_with_a_null_part(expression: &Expression) -> bool {
     matches!(
         expression.root(),
@@ -268,7 +267,7 @@ pub(super) fn root_is_a_temporal_with_a_null_part(expression: &Expression) -> bo
     )
 }
 
-/// Whether an expression begins with a null literal.
+/// Whether the root of an expression is a null literal.
 pub(super) fn root_is_a_null(expression: &Expression) -> bool {
     matches!(
         expression.root(),
@@ -279,9 +278,9 @@ pub(super) fn root_is_a_null(expression: &Expression) -> bool {
 }
 
 /// Whether an expression holds, at any depth, a comparison of a null literal
-/// with what reads a column and is not one value. Polars decides the comparison
+/// with what reads a column and is not a scalar. Polars decides the comparison
 /// while it coerces the types, and leaves a null repeated to the length of what is compared, which
-/// is not elementwise, where that is many values, and the null alone where it is one value. A
+/// is not elementwise, where that is many values, and the null alone where it is a scalar. A
 /// comparison with what an earlier one decided is left to a limit: what Polars does with it
 /// depends on dtypes that the document does not decide.
 fn holds_a_null_comparison(expression: &Expression) -> bool {
@@ -293,7 +292,7 @@ fn holds_a_null_comparison(expression: &Expression) -> bool {
         root,
         Some(root) if root.entry_id() == "polars.col"
     ) || root.is_some_and(|root| operands(root).into_iter().any(reads_a_column));
-    // A comparison with a null that follows one value or literals alone folds into a null and
+    // A comparison with a null that follows a scalar or literals alone folds into a null and
     // drops what it follows, the calls before it and what they are given, unevaluated: a
     // comparison of a column with a null among them is not one Polars meets.
     let dropped = expression
@@ -306,7 +305,7 @@ fn holds_a_null_comparison(expression: &Expression) -> bool {
                     || (is_a_comparison_of_its_receiver(method)
                         && root_is_a_null(expression)
                         && follows_the_root(expression, *at)))
-                && wholly_single(expression, *at, true)
+                && wholly_scalar(expression, *at, true)
         })
         .map(|(at, _)| at + usize::from(root.is_some()))
         .max()
@@ -322,9 +321,9 @@ fn holds_a_null_comparison(expression: &Expression) -> bool {
             let given = operands(method);
             let null_given = given.iter().any(|operand| is_a_null(operand));
             let column_given = given.iter().any(|operand| {
-                reads_a_column(operand) && !wholly_single(operand, operand.methods().len(), true)
+                reads_a_column(operand) && !wholly_scalar(operand, operand.methods().len(), true)
             });
-            let column_before = reads && !wholly_single(expression, at, true);
+            let column_before = reads && !wholly_scalar(expression, at, true);
             let null_root = is_a_comparison_of_its_receiver(method)
                 && follows_the_root(expression, at)
                 && root_is_a_null(expression);
@@ -334,8 +333,8 @@ fn holds_a_null_comparison(expression: &Expression) -> bool {
         }
         reads |= operands(method).into_iter().any(reads_a_column);
     }
-    // A comparison with a null is a null whatever it is given, so what it is given that is one
-    // value or literals alone is not evaluated either, and a comparison of a column with a null
+    // A comparison with a null is a null whatever it is given, so what it is given that is a
+    // scalar or literals alone is not evaluated either, and a comparison of a column with a null
     // in it is not one Polars meets.
     let folds = |at: usize, method: &Call| {
         is_a_comparison(method)
@@ -358,13 +357,14 @@ fn holds_a_null_comparison(expression: &Expression) -> bool {
             operands(call)
                 .into_iter()
                 .filter(|operand| {
-                    !(folded && wholly_single(operand, operand.methods().len(), true))
+                    !(folded && wholly_scalar(operand, operand.methods().len(), true))
                 })
                 .any(holds_a_null_comparison)
         })
 }
 
-/// What the walk found of the comparisons of missing values with a number that a key holds.
+/// What the walk found of the comparisons of missing values with a numeric literal that a key
+/// holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Comparisons {
     /// Each is one the walk could judge, by the dtype of what is compared, or there is none.
@@ -376,8 +376,8 @@ pub(super) enum Comparisons {
 }
 
 /// Whether a key is not elementwise, as Polars takes it: it holds an aggregate
-/// beside what is not one value, or a column compared with a null. A key that is
-/// wholly one value is the whole key, which the tables measured, and Polars
+/// beside what is not a scalar, or a column compared with a null. A key that is
+/// wholly a scalar is the whole key, which the tables measured, and Polars
 /// allows it. It takes the null literal beside a column as elementwise, and an
 /// aggregate as not. The second expression is the key with each column of the dtype Null made the
 /// null literal, which only the comparison with a null reads.
@@ -386,7 +386,7 @@ pub(super) fn is_not_elementwise(
     with_nulls_for_null_columns: &Expression,
     comparisons: Comparisons,
 ) -> bool {
-    !wholly_single(key, key.methods().len(), true)
+    !wholly_scalar(key, key.methods().len(), true)
         && !holds_a_comparison_that_polars_may_fold(key)
         && comparisons == Comparisons::AllJudged
         && (holds_an_aggregate(key)
@@ -473,12 +473,12 @@ pub(super) fn with_null_columns_as_literals(
 /// the types: one with a null bound of a dtype, which it decides for some dtypes of what it bounds
 /// and not for others, or with a negative integer as a bound, which it decides at once where
 /// what it bounds is unsigned, as a count is, and keeps where it is not. What it leaves of a
-/// decided interval is a constant, which is one value where what is bounded is, and a constant
+/// decided interval is a constant, which is a scalar where what is bounded is, and a constant
 /// repeated to the length of what is bounded where that is many values. The document does not
-/// decide which dtype it is, so the key that holds one is judged to be one value that is taken
+/// decide which dtype it is, so the key that holds one is judged to be a scalar that is taken
 /// whole, and a limit of the fuzz tests holds the rest. A comparison of missing values with a
-/// number that some dtype cannot hold is found as the walk follows the expression, which knows what
-/// is compared.
+/// numeric literal that some dtype cannot hold is found as the walk follows the expression, which
+/// knows what is compared.
 fn holds_a_comparison_that_polars_may_fold(expression: &Expression) -> bool {
     calls_of(expression).any(|call| {
         (call.entry_id() == "Expr.is_between" && operands(call).into_iter().any(|operand| {

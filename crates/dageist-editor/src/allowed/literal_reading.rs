@@ -1,36 +1,38 @@
-//! What a string entered for an argument reads as: a number, a Boolean, a list, a date, a
-//! duration or a string, as the engine reads it, with the dtype Polars gives the result.
+//! What a string entered for an argument reads as, with the dtype Polars gives the result. It reads
+//! as an integer, a float, a Boolean, a list, a date, a duration or a string, as the engine reads
+//! it.
 //!
 //! A step document holds a literal as one of its types of argument, so what the editor
 //! needs from the engine is which of them the string it was given is. A string is read as each
 //! parameter that takes a literal would read it:
 //!
-//! - **A number** as the document's own JSON reader reads one, so what it reads here is what the
-//!   document holds once it is written: an integer an `i64` holds is an
-//!   [`Integer`](Literal::Integer), a number written with a decimal point or an exponent is a
-//!   [`Float`](Literal::Float), and `01`, `.5` and `+1` are no numbers. An integer beyond
-//!   [`MAX_SAFE_INTEGER`] is read as the float it is nearest to: a host writes a number as JSON,
-//!   which does not carry it exactly past that, and the document is not to read back another number
-//!   than the one that was read. A parameter that takes a float reads an integer as a float.
+//! - **A numeric literal** as the document's own JSON reader reads a JSON number. Thus, what it
+//!   reads here is what the document holds once it is written. An integer that an `i64` holds is an
+//!   [`Integer`](Literal::Integer). A JSON number written with a decimal point or an exponent is a
+//!   [`Float`](Literal::Float). `01`, `.5` and `+1` are not numeric. An integer beyond
+//!   [`MAX_SAFE_INTEGER`] is read as the float it is nearest to. A host writes a numeric literal as
+//!   a JSON number, which does not carry such an integer exactly. The document must read back the
+//!   value that was read. A parameter that takes a float reads an integer as a float.
 //! - **A Boolean** as Python writes one, `True` or `False`, with white space around it left out:
 //!   the text form of a step document reads no other word as one. It is a `Boolean`.
-//! - **A list** as Python writes a list of numbers, strings and Booleans, one deep: square brackets
-//!   around items apart by commas, each a number as above, a string between double or single
-//!   quotation marks, or a Boolean. It has the dtype Python gives a list of its items, `List` of
-//!   the dtype that types them, and is refused, with Python's words, where Python cannot read its
-//!   items as one dtype. A string that is no such list is read as a string only. Only an expression
-//!   and the `value` of `lit` read one.
+//! - **A list** as Python writes a list of integers, floats, strings and Booleans, one deep. It is
+//!   square brackets around items apart by commas. Each item is a numeric literal as above, a
+//!   string between double or single quotation marks, or a Boolean. It has the dtype Python gives a
+//!   list of its items, `List` of the dtype that types them, and is refused, with Python's words,
+//!   where Python cannot read its items as one dtype. A string that is no such list is read as a
+//!   string only. Only an expression and the `value` of `lit` read one.
 //! - **A date** as Polars parses a string as a date when it is given no format: `str.to_date`
 //!   infers it from a fixed list of patterns, and so does this. The document holds no date. The
 //!   date is carried as the ISO 8601 string of the day Polars parsed. The reading has the dtype
 //!   `Date`.
-//! - **A duration** as Polars parses a duration string: the string given to `dt.offset_by`, integer
-//!   amounts of units one after another, such as `1mo` or `2d12h`. A string entered for an
-//!   expression that takes a duration is a `String` literal like any other, which Polars parses at
-//!   execution. A parameter that takes a duration itself reads the string as one, with no dtype. A
-//!   duration whose months, weeks, days and nanoseconds do not fit an `i64` of nanoseconds, in the
-//!   length Polars gives it and in the longest it may be, is refused in every build, for Polars
-//!   converts them to nanoseconds without an overflow check.
+//! - **A duration** as Polars parses a duration string, which is the string given to
+//!   `dt.offset_by`. The string holds integer amounts of units one after another, such as `1mo` or
+//!   `2d12h`. A string entered for an expression that takes a duration is a `String` literal like
+//!   any other, which Polars parses at execution. A parameter that takes a duration itself reads
+//!   the string as one, with no dtype. Every build refuses a duration whose months, weeks, days and
+//!   nanoseconds are too large for an `i64` of nanoseconds. Polars converts them without an
+//!   overflow check. The limit applies to the length Polars gives the duration and to the longest
+//!   it may be.
 //! - **A pattern** as it is entered, with no dtype: it is not a value of any dtype, but the regular
 //!   expression a method searches for. Whether it is one, which depends on the Boolean parameter
 //!   that may make it a literal string, is for the step to say where it is built, with the reason,
@@ -42,9 +44,9 @@
 //!   is not a value of any dtype.
 //!
 //! [`read_literal`] answers with one [`Read`] or [`Unread`] for each reading. The target of an
-//! expression offers a number, a Boolean, a list and the string as entered, in this order. The
-//! target of [`ValueType::AnyOrList`] offers the same readings. The target of [`ValueType::Any`]
-//! leaves out the list.
+//! expression offers a numeric literal, a Boolean, a list and the string as entered, in this order.
+//! The target of [`ValueType::AnyOrList`] offers the same readings. The target of
+//! [`ValueType::Any`] leaves out the list.
 //!
 //! An empty string reads as no value.
 
@@ -125,12 +127,11 @@ pub enum Unread {
     NotNumeric,
     /// It is an integer written with a leading zero, such as `01`.
     LeadingZero,
-    /// It is a number no `f64` holds.
+    /// It is a numeric value that no `f64` holds.
     OutOfRange,
     /// It is a list whose items Python cannot read as one dtype, for this reason.
     NotAListOfOneDtype(String),
-    /// It is a number with a decimal point or an exponent, where an integer is
-    /// wanted.
+    /// It is a float, written with a decimal point or an exponent, where an integer is wanted.
     NotAnInteger,
     /// It is an integer beyond [`MAX_SAFE_INTEGER`], where an integer is
     /// wanted.
@@ -169,14 +170,13 @@ impl fmt::Display for Unread {
 
 impl std::error::Error for Unread {}
 
-/// What `text` reads as where it is entered for `target`: each way the parameter
-/// or expression reads it, in the order it offers them, a [`Read`] or why it is
-/// not that. The string is read as it is entered, white space included, except
-/// that a number may have white space around it. No value is read of an empty
-/// string.
+/// What `text` reads as where it is entered for `target`: each way the parameter or expression
+/// reads it, in the order it offers them, a [`Read`] or why it is not that. The string is read as
+/// it is entered, white space included, except that a numeric literal may have white space around
+/// it. No value is read of an empty string.
 ///
-/// An expression that takes a numeric or string literal reads a string that is a number as a
-/// number first and as a string after; a parameter that takes one type of value reads it as that.
+/// An expression that takes a numeric or string literal reads a numeric string first as a numeric
+/// literal and then as a string. A parameter that takes one type of value reads it as that.
 ///
 /// # Errors
 ///
@@ -192,8 +192,8 @@ pub fn read_literal(
     Ok(match target {
         LiteralTarget::Expression | LiteralTarget::Value(ValueType::Any | ValueType::AnyOrList) => {
             let mut readings = Vec::new();
-            if let Ok(number) = number(text) {
-                readings.push(Ok(Read::of_literal(number, questions)?));
+            if let Ok(literal) = numeric_literal(text) {
+                readings.push(Ok(Read::of_literal(literal, questions)?));
             }
             if let Some(boolean) = boolean(text) {
                 readings.push(Ok(Read::of_literal(boolean, questions)?));
@@ -210,10 +210,10 @@ pub fn read_literal(
             readings
         }
         LiteralTarget::Value(ValueType::Integer) => {
-            vec![read_number_as_literal(integer_literal(text), questions)?]
+            vec![read_parsed_literal(integer_literal(text), questions)?]
         }
         LiteralTarget::Value(ValueType::Float) => {
-            vec![read_number_as_literal(float_number(text), questions)?]
+            vec![read_parsed_literal(float_literal(text), questions)?]
         }
         LiteralTarget::Value(ValueType::String) => {
             vec![Ok(Read::of_literal(
@@ -229,7 +229,7 @@ pub fn read_literal(
     })
 }
 
-fn read_number_as_literal(
+fn read_parsed_literal(
     parsed: Result<Literal, Unread>,
     questions: QuestionContext<'_>,
 ) -> Result<Result<Read, Unread>, EngineError> {
@@ -245,7 +245,7 @@ const fn is_exact(value: i64) -> bool {
     value.unsigned_abs() <= MAX_SAFE_INTEGER.unsigned_abs()
 }
 
-/// The number `text` is, as the document reads one, before it is given a literal.
+/// The numeric value of `text`, as the document reads it, before it becomes a literal.
 fn written(text: &str) -> Result<WrittenNumber, Unread> {
     read_number(text).map_err(|problem| match problem {
         NotWritten::NotNumeric => Unread::NotNumeric,
@@ -254,9 +254,9 @@ fn written(text: &str) -> Result<WrittenNumber, Unread> {
     })
 }
 
-/// The number `text` is: an integer where it is written as one that can be
-/// written exactly, and otherwise a float.
-fn number(text: &str) -> Result<Literal, Unread> {
+/// The numeric literal that `text` is: an integer where it is written as one that can be written
+/// exactly, and otherwise a float.
+fn numeric_literal(text: &str) -> Result<Literal, Unread> {
     Ok(match written(text)? {
         WrittenNumber::Integer(value) if is_exact(value) => Literal::Integer(value),
         WrittenNumber::Integer(value) => Literal::Float(value as f64),
@@ -274,7 +274,7 @@ fn integer_literal(text: &str) -> Result<Literal, Unread> {
 }
 
 /// The float `text` is, which an integer is as well.
-fn float_number(text: &str) -> Result<Literal, Unread> {
+fn float_literal(text: &str) -> Result<Literal, Unread> {
     let value = match written(text)? {
         WrittenNumber::Integer(value) => value as f64,
         WrittenNumber::Float(value) | WrittenNumber::Large(value) => value,
@@ -306,8 +306,8 @@ fn list_reading(
     }
 }
 
-/// The list `text` is, written as Python writes a list of numbers, strings and Booleans, or `None`
-/// where it is no such list.
+/// The list `text` is, written as Python writes a list of integers, floats, strings and Booleans,
+/// or `None` where it is no such list.
 fn list(text: &str) -> Option<Literal> {
     let inner = text.trim().strip_prefix('[')?.strip_suffix(']')?;
     let mut items = Vec::new();
@@ -326,8 +326,8 @@ fn list(text: &str) -> Option<Literal> {
     Some(Literal::List(items))
 }
 
-/// The first item of `text`, a number, a Boolean or a string between quotation marks, and what
-/// follows it.
+/// The first item of `text`, a numeric literal, a Boolean or a string between quotation marks, and
+/// what follows it.
 fn list_item(text: &str) -> Option<(Literal, &str)> {
     let first = text.chars().next()?;
     if first == '"' || first == '\'' {
@@ -335,7 +335,7 @@ fn list_item(text: &str) -> Option<(Literal, &str)> {
     }
     let end = text.find(',').unwrap_or(text.len());
     let (word, after) = text.split_at(end);
-    let item = boolean(word).or_else(|| number(word.trim()).ok())?;
+    let item = boolean(word).or_else(|| numeric_literal(word.trim()).ok())?;
     Some((item, after))
 }
 

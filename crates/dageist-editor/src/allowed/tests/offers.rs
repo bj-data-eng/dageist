@@ -118,7 +118,7 @@ fn a_column_or_a_literal_given_its_dtype_gives_it() {
             ResultLength::FrameLength
         );
     }
-    // A literal is one value.
+    // A literal is a scalar.
     let literal = giving("polars.lit", &root, Representative::Int8);
     assert_eq!(result_of(&literal).as_deref(), Some("Int8"), "{literal:?}");
     assert_eq!(
@@ -130,8 +130,8 @@ fn a_column_or_a_literal_given_its_dtype_gives_it() {
 #[test]
 fn a_column_that_is_not_boolean_cannot_end_a_filters_predicate() {
     let root = InsertionPoint::new(Context::step(Outer::Filter), After::Root);
-    let number = giving("polars.col", &root, Representative::Int64);
-    let refusal = number
+    let integer = giving("polars.col", &root, Representative::Int64);
+    let refusal = integer
         .allowance()
         .expect("offered, to be continued")
         .can_end()
@@ -170,9 +170,9 @@ fn the_values_of_a_condition_that_ends_in_otherwise_give_the_dtype_it_is_told() 
         Context::step(Outer::Filter),
         After::Condition(ConditionState::Then),
     );
-    let number = giving("Then.otherwise", &ended, Representative::Int64);
-    assert_eq!(result_of(&number).as_deref(), Some("Int64"), "{number:?}");
-    let refusal = number
+    let integer = giving("Then.otherwise", &ended, Representative::Int64);
+    assert_eq!(result_of(&integer).as_deref(), Some("Int64"), "{integer:?}");
+    let refusal = integer
         .allowance()
         .expect("offered")
         .can_end()
@@ -607,7 +607,7 @@ fn a_function_is_offered_to_wrap_an_expression_where_it_takes_a_value_of_what_th
         column.reason().contains("takes no expression"),
         "{column:?}"
     );
-    // Only what begins an expression is asked of: no method, no step.
+    // Only what can be the root of an expression is asked of: no method, no step.
     assert!(wrapping.iter().all(|offered| matches!(
         offered.entry().applies(),
         dageist_catalog::Applies::Function | dageist_catalog::Applies::Condition
@@ -635,7 +635,7 @@ fn a_function_is_refused_where_the_expression_has_no_value_yet() {
 
 #[test]
 fn a_condition_holds_an_expression_as_its_predicate_only_where_the_expression_gives_a_boolean() {
-    let number = wraps(&select_after(Representative::Int64));
+    let integer = wraps(&select_after(Representative::Int64));
     let boolean = wraps(&select_after(Representative::Boolean));
     let when = |offered: &[crate::allowed::Offer]| {
         offered
@@ -644,10 +644,10 @@ fn a_condition_holds_an_expression_as_its_predicate_only_where_the_expression_gi
             .map(|offer| offer.verdict().clone())
             .expect("an offer of when")
     };
-    let refusal = when(&number)
+    let refusal = when(&integer)
         .refusal()
         .cloned()
-        .expect("a number is no test");
+        .expect("an integer is no test");
     assert_eq!(
         refusal.source(),
         RefusalSource::Rule(Rule::ConditionPredicateIsBoolean)

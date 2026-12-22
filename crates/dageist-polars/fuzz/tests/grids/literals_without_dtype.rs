@@ -28,8 +28,8 @@
 //! method that only integers take. How the literal stands, and the few methods given an operand or
 //! a value, are named cases.
 //!
-//! A second grid holds the class of a literal that begins a comparison that compares nulls, beside
-//! a column of every integer class, in every context.
+//! A second grid holds the class of a literal that is the root or the argument of a comparison that
+//! compares nulls, beside a column of every integer class, in a select and in a join's key.
 
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::{Entry, Family};
@@ -51,7 +51,7 @@ use serde_json::{Value, json};
 fn numeric_literals(integers_only: bool) -> Choices<Written> {
     let mut numeric_literals = literals::edge_integers()
         .and(literals::edge_floats())
-        .named("number");
+        .named("literal");
     // The original grids also asked these values between the edges and beyond Float32.
     for control in [
         Written::Integer(5),
@@ -73,20 +73,18 @@ fn numeric_literals(integers_only: bool) -> Choices<Written> {
         })
         .one_of_each(
             Scale::of_run(),
-            "kind of number",
+            "group of literals",
             |_, written| match written {
                 Written::Integer(value) if i32::try_from(*value).is_ok() => "an integer of Int32",
-                Written::Integer(_) => "an integer past Int32",
-                Written::Float(value) if value.abs() <= f64::from(f32::MAX) => {
-                    "a fraction of Float32"
-                }
-                _ => "a fraction past Float32",
+                Written::Integer(_) => "an integer out of the range of Int32",
+                Written::Float(value) if value.abs() <= f64::from(f32::MAX) => "a float of Float32",
+                _ => "a float out of the range of Float32",
             },
         )
 }
 
-/// How a literal stands: a named case of the shapes Polars leaves the dtype of an unresolved
-/// literal unresolved through.
+/// How a literal stands: a named case of the forms through which Polars leaves the dtype of an
+/// unresolved literal unresolved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Form {
     Alone,
@@ -103,15 +101,15 @@ enum Form {
 impl Form {
     const fn label(self) -> &'static str {
         match self {
-            Self::Alone => "the number",
-            Self::Repeated => "repeat of the number",
-            Self::BothValues => "a condition with both values open",
-            Self::Scalar => "a condition with one value open",
-            Self::InAStruct => "a struct of the number",
-            Self::InAStructOfAbs => "a struct of the absolute number",
-            Self::InAStructOfRepeat => "a struct of repeat of the number",
-            Self::StructValues => "a condition with both values structs of the number",
-            Self::CountedValues => "a condition with both values the counts of the number",
+            Self::Alone => "the literal",
+            Self::Repeated => "repeat of the literal",
+            Self::BothValues => "a condition with both values dynamic",
+            Self::Scalar => "a condition with one value dynamic",
+            Self::InAStruct => "a struct of the literal",
+            Self::InAStructOfAbs => "a struct of the absolute literal",
+            Self::InAStructOfRepeat => "a struct of repeat of the literal",
+            Self::StructValues => "a condition with both values structs of the literal",
+            Self::CountedValues => "a condition with both values the counts of the literal",
         }
     }
 
@@ -191,7 +189,7 @@ fn kept() -> (Vec<&'static Entry>, Vec<&'static Entry>) {
 pub(super) fn calls() -> Vec<(String, Vec<Value>)> {
     let (kept, few) = kept();
     let [abs, neg, max, sum] = ["Expr.abs", "Expr.neg", "Expr.max", "Expr.sum"]
-        .map(|name| dageist_catalog::entry(name).expect("an original open-number call"));
+        .map(|name| dageist_catalog::entry(name).expect("an original numeric call"));
     let original = [abs, neg, max, sum];
     let of = |does| -> Vec<&Entry> {
         axes::calls_that_do("call", does, &literals::FALLBACKS)
@@ -258,11 +256,11 @@ pub(super) fn calls() -> Vec<(String, Vec<Value>)> {
     // The methods given an operand or a value, and through a cast, a named case each.
     calls.extend([
         (
-            "add an open number".to_owned(),
+            "add a dynamic float".to_owned(),
             vec![with("Expr.add", "other", float_without_dtype())],
         ),
         (
-            "add a typed number".to_owned(),
+            "add a float with an explicit dtype".to_owned(),
             vec![with("Expr.add", "other", explicit_float())],
         ),
         (
@@ -274,7 +272,7 @@ pub(super) fn calls() -> Vec<(String, Vec<Value>)> {
             vec![with("Expr.eq_missing", "other", column(&int64))],
         ),
         (
-            "fill_null with an open number".to_owned(),
+            "fill_null with a dynamic literal".to_owned(),
             vec![with("Expr.fill_null", "value", float_without_dtype())],
         ),
         (
@@ -383,9 +381,9 @@ fn integer_calls() -> Vec<(String, Vec<Value>)> {
 /// literal stands in a key only: Polars takes its length for the rows of the other table, which the
 /// walk cannot.
 fn expressions(repeated: bool, integers_only: bool) -> Choices<CellExpression> {
-    let mut axis = Choices::new("chain");
+    let mut axis = Choices::new("expression");
     let mut add = |form: Form, label: &str, calls: Vec<Value>, family: Option<Family>| {
-        axis = std::mem::replace(&mut axis, Choices::new("chain")).with(
+        axis = std::mem::replace(&mut axis, Choices::new("expression")).with(
             format!("{}, {label}", form.label()),
             (CellExpression { form, calls }, family),
         );
@@ -422,7 +420,7 @@ fn expressions(repeated: bool, integers_only: bool) -> Choices<CellExpression> {
     }
     axis.one_of_each(
         Scale::of_run(),
-        "call family within each struct form, with other chains kept",
+        "call family within each struct form, with other expressions kept",
         |label, (expression, family)| match family {
             Some(family) => Ok((expression.form.label(), *family)),
             None => Err(label.to_owned()),
@@ -431,7 +429,7 @@ fn expressions(repeated: bool, integers_only: bool) -> Choices<CellExpression> {
     .map(|(expression, _)| expression)
 }
 
-/// Where the expression stands, and which of it is unresolved.
+/// The context of the expression, and which of it is dynamic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum LiteralContext {
     LeftWithoutDtype,
@@ -450,15 +448,18 @@ fn keys() -> Choices<LiteralContext> {
         "context",
         [
             (
-                "a left key open, the right typed",
+                "a left key dynamic, the right with an explicit dtype",
                 LiteralContext::LeftWithoutDtype,
             ),
             (
-                "a right key open, the left typed",
+                "a right key dynamic, the left with an explicit dtype",
                 LiteralContext::RightWithoutDtype,
             ),
-            ("both keys open", LiteralContext::BothWithoutDtype),
-            ("both keys typed", LiteralContext::BothExplicit),
+            ("both keys dynamic", LiteralContext::BothWithoutDtype),
+            (
+                "both keys with an explicit dtype",
+                LiteralContext::BothExplicit,
+            ),
         ],
     )
 }
@@ -469,12 +470,21 @@ fn elsewhere() -> Choices<LiteralContext> {
     Choices::of(
         "context",
         [
-            ("a select, open", LiteralContext::Select(false)),
-            ("a select, typed", LiteralContext::Select(true)),
-            ("a filter, open", LiteralContext::Filter(false)),
-            ("a filter, typed", LiteralContext::Filter(true)),
-            ("a sort key, open", LiteralContext::Sort(false)),
-            ("a sort key, typed", LiteralContext::Sort(true)),
+            ("a select, dynamic", LiteralContext::Select(false)),
+            (
+                "a select, with an explicit dtype",
+                LiteralContext::Select(true),
+            ),
+            ("a filter, dynamic", LiteralContext::Filter(false)),
+            (
+                "a filter, with an explicit dtype",
+                LiteralContext::Filter(true),
+            ),
+            ("a sort key, dynamic", LiteralContext::Sort(false)),
+            (
+                "a sort key, with an explicit dtype",
+                LiteralContext::Sort(true),
+            ),
         ],
     )
 }
@@ -490,7 +500,7 @@ struct Point {
 fn literal(number: &Written, explicit: bool) -> Value {
     let word = explicit.then(|| {
         literals::falls_back_to(number)
-            .expect("a number")
+            .expect("a numeric literal")
             .name()
             .to_owned()
     });
@@ -555,7 +565,7 @@ fn expression(number: &Written, chosen: &CellExpression, explicit: bool) -> Valu
 
 fn case_of(point: &Point) -> Result<Case, String> {
     let context = point.context.expect("a context");
-    let number = point.number.as_ref().expect("a number");
+    let number = point.number.as_ref().expect("a numeric literal");
     let chosen = point.expression.as_ref().expect("an expression");
     let world = World::get();
     let int64 = world.column("Int64");
@@ -691,10 +701,10 @@ fn known_bounds_of_a_condition() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new().one_of(
-            "chain",
+            "expression",
             [
-                "a condition with both values open, Expr.log, Expr.lower_bound",
-                "a condition with both values open, Expr.log10, Expr.lower_bound",
+                "a condition with both values dynamic, Expr.log, Expr.lower_bound",
+                "a condition with both values dynamic, Expr.log10, Expr.lower_bound",
             ],
         ),
         "Polars leaves the logarithm of a float literal without an explicit dtype unresolved as it \
@@ -715,7 +725,7 @@ fn known_keys() -> Vec<Known<Kind>> {
         known_bounds_of_a_condition(),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().has_one_of("chain", not_elementwise()),
+            Pattern::new().has_one_of("expression", not_elementwise()),
             "a key made wholly of a scalar, a literal or a condition of literals, is a scalar \
              that Polars takes whole whatever methods it holds, and the walk refuses the methods \
              that are not elementwise, a cumulative value, a difference, a rank, a fill, a shift, \
@@ -724,7 +734,7 @@ fn known_keys() -> Vec<Known<Kind>> {
         .saying("must be elementwise"),
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().is("context", "both keys open"),
+            Pattern::new().is("context", "both keys dynamic"),
             "the walk judges each key apart, so where a key holds an unresolved literal it cannot \
              tell the key, though Polars matches the two keys that hold the same unresolved \
              literal, as `dyn float` is `dyn float` on both sides",
@@ -732,8 +742,8 @@ fn known_keys() -> Vec<Known<Kind>> {
         .saying("keeps a dynamic dtype"),
         refused_for_the_number(
             Pattern::new()
-                .starts("chain", "a condition with both values open")
-                .has_one_of("chain", ["Expr.value_counts"]),
+                .starts("expression", "a condition with both values dynamic")
+                .has_one_of("expression", ["Expr.value_counts"]),
             "the walk does not carry the fields of the counts that a condition of unresolved \
              literals gives, so the key is not said to be unresolved, though Polars leaves the \
              literal unresolved in them",
@@ -741,31 +751,31 @@ fn known_keys() -> Vec<Known<Kind>> {
         refused_for_the_number(
             Pattern::new()
                 .starts(
-                    "chain",
-                    "a condition with both values structs of the number",
+                    "expression",
+                    "a condition with both values structs of the literal",
                 )
-                .contains_one_of("chain", [", field literal"]),
+                .contains_one_of("expression", [", field literal"]),
             "the walk does not carry the fields of a condition whose values are structs, so it \
              cannot tell a field read from it, though the field is as unresolved as the structs \
              are",
         ),
         refused_for_the_number(
             Pattern::new()
-                .starts("chain", "a condition with both values open")
-                .has_one_of("chain", ["Expr.log", "Expr.log10"]),
+                .starts("expression", "a condition with both values dynamic")
+                .has_one_of("expression", ["Expr.log", "Expr.log10"]),
             "a logarithm leaves a float literal unresolved and resolves an integer literal, and \
              the walk does not know the dtype of the values of a condition of unresolved literals, \
              so that it cannot tell which the key is, and does not say it is unresolved, though \
              Polars leaves it unresolved where the values are floats",
         ),
         refused_for_the_number(
-            Pattern::new().contains_one_of("chain", ["add an open number"]),
-            "the walk gives no dtype to two literals without an explicit dtype that meet, so the \
-             key is not said to be unresolved, though Polars leaves the sum of two unresolved \
-             literals unresolved",
+            Pattern::new().contains_one_of("expression", ["add a dynamic float"]),
+            "the dtype of the sum of two literals without an explicit dtype is unknown to the \
+             walk, so the key is not said to be unresolved, though Polars leaves that sum \
+             unresolved",
         ),
         refused_for_the_number(
-            Pattern::new().has_one_of("chain", ["Expr.product"]),
+            Pattern::new().has_one_of("expression", ["Expr.product"]),
             "Polars resolves the schema of the product of a float literal without an explicit \
              dtype as Int64 and executes it as Float64, a mismatch of its own between the dtype of \
              schema resolution and of execution (for the literal with an explicit dtype both are \
@@ -782,10 +792,10 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().starts("context", "a filter,").one_of(
-                "chain",
+                "expression",
                 [
-                    "a struct of repeat of the number, Expr.arg_unique",
-                    "a struct of repeat of the number, Expr.unique_counts",
+                    "a struct of repeat of the literal, Expr.arg_unique",
+                    "a struct of repeat of the literal, Expr.unique_counts",
                 ],
             ),
             "the repeated struct has one distinct value, so Polars broadcasts the single index or \
@@ -796,30 +806,30 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().starts("context", "a sort key,").one_of(
-                "chain",
+                "expression",
                 [
-                    "a struct of repeat of the number, Expr.arg_unique",
-                    "a struct of repeat of the number, Expr.mode",
-                    "a struct of repeat of the number, Expr.unique",
-                    "a struct of repeat of the number, Expr.unique_counts",
-                    "a struct of repeat of the number, Expr.value_counts",
+                    "a struct of repeat of the literal, Expr.arg_unique",
+                    "a struct of repeat of the literal, Expr.mode",
+                    "a struct of repeat of the literal, Expr.unique",
+                    "a struct of repeat of the literal, Expr.unique_counts",
+                    "a struct of repeat of the literal, Expr.value_counts",
                 ],
             ),
             "the repeated struct has one distinct value, so Polars accepts the resulting \
-             single-value sort key. The walk requires a compatible count before execution, which \
+             scalar sort key. The walk requires a compatible count before execution, which \
              these data-dependent methods do not give",
         )
         .saying("cannot end in `sort"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().starts("context", "a sort key,").one_of(
-                "chain",
+                "expression",
                 [
-                    "a struct of repeat of the number, Expr.bottom_k",
-                    "a struct of repeat of the number, Expr.head",
-                    "a struct of repeat of the number, Expr.limit",
-                    "a struct of repeat of the number, Expr.tail",
-                    "a struct of repeat of the number, Expr.top_k",
+                    "a struct of repeat of the literal, Expr.bottom_k",
+                    "a struct of repeat of the literal, Expr.head",
+                    "a struct of repeat of the literal, Expr.limit",
+                    "a struct of repeat of the literal, Expr.tail",
+                    "a struct of repeat of the literal, Expr.top_k",
                 ],
             ),
             "the default `k` and `n` keep all three repeats, matching the table's rows, so Polars \
@@ -829,7 +839,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
         .saying("cannot end in `sort"),
         Known::new(
             Kind::DtypeDiffers,
-            Pattern::new().has_one_of("chain", ["Expr.product", "Expr.cum_prod"]),
+            Pattern::new().has_one_of("expression", ["Expr.product", "Expr.cum_prod"]),
             "Polars resolves the schema of the product, and the cumulative product, of a float \
              literal without an explicit dtype as Int64 and executes it as Float64, a mismatch of \
              its own between the dtype of schema resolution and of execution (for the literal with \
@@ -859,14 +869,14 @@ fn an_integer_literal_stays_unresolved_through_the_methods_only_integers_take() 
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .has_one_of(
-                    "chain",
+                    "expression",
                     ["Expr.bitwise_and", "Expr.bitwise_or", "Expr.bitwise_xor"],
                 )
                 .one_of(
                     "context",
                     [
-                        "a left key open, the right typed",
-                        "a right key open, the left typed",
+                        "a left key dynamic, the right with an explicit dtype",
+                        "a right key dynamic, the left with an explicit dtype",
                     ],
                 ),
             "Polars leaves an integer literal without an explicit dtype unresolved through a \
@@ -878,11 +888,11 @@ fn an_integer_literal_stays_unresolved_through_the_methods_only_integers_take() 
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of(
-                "chain",
+                "expression",
                 [
-                    "the number, Expr.bitwise_and, Expr.lower_bound",
-                    "the number, Expr.bitwise_or, Expr.lower_bound",
-                    "the number, Expr.bitwise_xor, Expr.lower_bound",
+                    "the literal, Expr.bitwise_and, Expr.lower_bound",
+                    "the literal, Expr.bitwise_or, Expr.lower_bound",
+                    "the literal, Expr.bitwise_xor, Expr.lower_bound",
                 ],
             ),
             "Polars leaves an integer literal without an explicit dtype unresolved through a \
@@ -895,7 +905,7 @@ fn an_integer_literal_stays_unresolved_through_the_methods_only_integers_take() 
 }
 
 // ---------------------------------------------------------------------------
-// A literal that begins a comparison that compares nulls
+// A literal that is the root or the argument of a comparison that compares nulls
 
 #[derive(Default)]
 struct Missing {
@@ -920,7 +930,7 @@ fn missing_verdicts() -> Verdicts<Outcome> {
     });
     let numeric_literals = literals::edge_integers()
         .and(literals::edge_floats())
-        .named("number")
+        .named("literal")
         .thin(Scale::of_run(), 2);
     let grid = Grid::<Missing>::new("missing-start")
         .axis(integer, |point, column| point.column = Some(column.clone()))
@@ -933,7 +943,7 @@ fn missing_verdicts() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "order",
-                [("the column first", false), ("the number first", true)],
+                [("the column first", false), ("the literal first", true)],
             ),
             |point, first| point.first = *first,
         )
@@ -975,6 +985,6 @@ fn missing_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn the_dtype_of_a_literal_that_begins_a_missing_comparison_is_the_dtype_polars_gives() {
+fn the_dtype_of_a_missing_comparison_with_a_literal_is_the_dtype_polars_gives() {
     missing_verdicts().assert_agree(&[], 2_000);
 }

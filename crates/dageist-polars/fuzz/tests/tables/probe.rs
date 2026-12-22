@@ -13,7 +13,7 @@ use dageist_polars::polars_types::from_polars_dtype;
 
 use super::sample::{Frames, SAMPLE_ROWS};
 
-/// `text` without the number Polars counts its temporary columns by:
+/// `text` without the counters in the names that Polars gives its temporary columns:
 /// `_POLARS_TMP_PHYS_2512` is `_POLARS_TMP_PHYS_`.
 fn without_counters(text: &str) -> String {
     let mut kept = String::new();
@@ -37,7 +37,8 @@ fn without_counters(text: &str) -> String {
 
 /// `text` without the two lengths Polars counts when it says that the arguments of a call have
 /// different lengths: `have different lengths (2 != 1)` is `have different lengths`. A pivot's
-/// aggregate meets the values of each group, and which group Polars reports first is not fixed.
+/// aggregate is evaluated over the values of each group, and which group Polars reports first is
+/// not fixed.
 fn without_lengths(text: &str) -> String {
     const WORDS: &str = "have different lengths (";
     let mut kept = String::new();
@@ -95,8 +96,8 @@ pub(super) struct Measured {
 }
 
 impl Measured {
-    /// What the plan gives when it is one column: its dtype, and whether it is
-    /// one value among the three rows or a value for each.
+    /// What the plan gives when it is one column: its dtype, and its result length on the three
+    /// rows of the sample.
     pub(super) fn produces(&self) -> Option<Produces> {
         let mut columns = self.schema.iter();
         let (Some((_, dtype)), None) = (columns.next(), columns.next()) else {

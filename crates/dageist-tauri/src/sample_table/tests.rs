@@ -423,7 +423,7 @@ fn an_opened_table_reports_its_figures_as_strings() {
 }
 
 #[test]
-fn columns_say_which_of_them_hold_numbers() {
+fn columns_say_which_of_them_are_numeric() {
     let sample = SampleDirectory::empty("numeric");
     let table = open_working_window(&SampleGate::default(), &sample.path, SMALL, 5)
         .expect("the window opens");
@@ -563,14 +563,14 @@ fn working_window_command_refuses_more_keys_than_a_working_window_may_hold() {
         .manage(SampleGate::default())
         .manage(OpenTable::default())
         .manage(workspace())
-        .invoke_handler(tauri::generate_handler![super::open_sample_window])
+        .invoke_handler(tauri::generate_handler![super::open_sample_working_window])
         .build(mock_context(noop_assets()))
         .expect("the mock application builds");
     let window = WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
         .build()
         .expect("the mock window builds");
     let mut request = block_request(serde_json::json!({ "keys": 50_001 }));
-    request.cmd = "open_sample_window".into();
+    request.cmd = "open_sample_working_window".into();
 
     // The limit is checked before any sample is looked for or generated.
     let response = tauri::test::get_ipc_response(&window, request);

@@ -1,18 +1,18 @@
 //! The grids of this file ask whether a window refuses a value that a method took of a scalar, as
 //! Polars refuses it. They ask this for every parameter of the catalogue that takes an expression.
 //!
-//! The value `k.first().head(1)` is a scalar that `head` took of one: no row of a group takes it as
-//! the value of the group, so Python Polars 2.2.0 refuses a window over a call that is given it,
-//! wherever the call meets it, with "expressions must have matching group lengths", and accepts the
-//! same call given `k.first()`. This builds, for each
-//! expression parameter of each method and each function that begins an expression, the call of one
-//! value given the taken value for that parameter and the one value `k.first()`-like for the rest,
-//! windows it over `k`, and asks Polars and the walk. They must agree. The keys of `sort_by` are
+//! The value `k.first().head(1)` is one value that `head` took of a scalar: no row of a group takes
+//! it as the value of the group, so Python Polars 2.2.0 refuses a window over a call that is given
+//! it, wherever the call meets it, with "expressions must have matching group lengths", and accepts
+//! the same call given `k.first()`. This builds a call of a scalar for each expression parameter of
+//! each method and each root function. The call is given the taken value for that parameter, and a
+//! scalar like `k.first()` for each other one. This windows the call over `k` and asks Polars and
+//! the walk. They must agree. The keys of `sort_by` are
 //! asked of the rows of their receiver, which a window sorts by them, and the keys that rank rows,
 //! those of `sort_by` and of `arg_sort_by`, are asked again under each way a window gives its
 //! values, which a window that joins them or explodes them does not change. A parameter whose call
-//! cannot be built, or does not execute in Polars even given one value, is listed with why and
-//! checked by name, and a case is never skipped without being said.
+//! cannot be built is listed with why and checked by name. So is a parameter whose call does not
+//! execute in Polars even when given a scalar. The grid says each case that it skips.
 
 use dageist_catalog::{Applies, Counting, Dtypes, Entry, Kind, Parameter};
 use dageist_editor::document::{Document, Step};
@@ -92,7 +92,7 @@ fn expression_from(root: Call, methods: Vec<Call>) -> Expression {
     checked_expression(Root::Call(root), methods).expect("an expression")
 }
 
-/// One value that stands for a value of a dtype: the first value of a column, or an integer
+/// A scalar that stands for a value of a dtype: the first value of a column, or an integer
 /// literal.
 fn scalar(column_name: Option<&str>) -> Expression {
     match column_name {
@@ -104,7 +104,7 @@ fn scalar(column_name: Option<&str>) -> Expression {
 /// `expression` with one value taken of it: its first value, by `head(1)`.
 fn taken(expression: &Expression) -> Expression {
     let Root::Call(root) = expression.root() else {
-        panic!("a start")
+        panic!("a root call")
     };
     let mut methods = expression.methods().to_vec();
     methods.push(call(
@@ -117,8 +117,8 @@ fn taken(expression: &Expression) -> Expression {
     checked_expression(Root::Call(root.clone()), methods).expect("an expression")
 }
 
-/// The window over `k` that ends the expression, whose values are a value for each row of a group
-/// where `strategy` is `None`, and are joined into a list or exploded where it says so.
+/// The window over `k` that ends the expression, which gives one value per row of a group where
+/// `strategy` is `None`, and joins them into a list or explodes them where it says so.
 fn over(strategy: Option<&str>) -> Call {
     let mut arguments = vec![(
         "partition_by",
@@ -134,7 +134,7 @@ fn over(strategy: Option<&str>) -> Call {
 }
 
 /// Whether the parameter is a key of a sort of the rows of a receiver, which a window can give the
-/// rows of, or one value of.
+/// rows of, or a scalar of.
 fn is_a_sort_key(entry: &Entry, parameter: &Parameter) -> bool {
     entry.id().as_str() == "Expr.sort_by" && matches!(parameter.name(), "by" | "more_by")
 }
@@ -161,8 +161,8 @@ fn plain(parameter: &Parameter, receiver_dtype: &DataType) -> Option<Value> {
     })
 }
 
-/// The arguments of a call of `entry` that give `given` for the expression parameter `tested`, one
-/// value for each other expression parameter that must be given, and what the others need.
+/// The arguments of a call of `entry` that give `given` for the expression parameter `tested`,
+/// `filler` for each other expression parameter that must be given, and what the others need.
 fn arguments(
     entry: &'static Entry,
     tested: &Parameter,
@@ -223,7 +223,7 @@ fn polars_says(document: &Document, frame: &DataFrame) -> Said {
             return Said::Other("not run".to_owned());
         };
         if let Err(refused) = planned.schema {
-            return Said::Other(format!("while planning: {}", refused.reason));
+            return Said::Other(format!("at schema resolution: {}", refused.reason));
         }
         match ask::collect(step, 0, frame, connected, 100) {
             Ok(_) => Said::Accepts,
@@ -300,8 +300,8 @@ enum Found {
     },
 }
 
-/// What was found of one parameter in a window, and as the fill of a `shift`, which Polars reads as
-/// one value that it can tell is one before execution.
+/// What was found of one parameter in a window, and as the fill of a `shift`. Polars reads that
+/// fill as a scalar, which it must be able to tell before execution.
 struct Checked {
     window: Found,
     fill: Found,
@@ -628,7 +628,8 @@ fn eligible_parameters() -> Choices<Param> {
         (param.method() == "Expr.over")
             .then(|| "the outer window holds the call under test".to_owned())
     });
-    // The legacy count included methods whose own counting makes the argument's shape immaterial.
+    // This count includes the methods whose own counting makes the argument's result length
+    // immaterial.
     assert!(
         parameters.len() > 90,
         "only {} parameters",
@@ -716,10 +717,9 @@ fn window_known() -> Vec<Known<VerdictKind>> {
                 ],
             ),
             "the correlation and the covariance of a value beside a value that head took of one \
-             are a scalar for each group, which Polars allows a window over where the values \
-             are as many as one another, which the data decide; the walk refuses the window over \
-             a value taken of a scalar wherever it is met, so it is stricter than Polars by \
-             design",
+             are one value per group, which Polars allows a window over where the values are as \
+             many as one another, which the data decide; the walk refuses the window over a value \
+             taken of a scalar wherever it is met, so it is stricter than Polars by design",
         )
         .saying("Polars Accepts and the walk RefusesTheWindow"),
     );
@@ -727,11 +727,11 @@ fn window_known() -> Vec<Known<VerdictKind>> {
         Known::new(
             VerdictKind::Disagrees,
             Pattern::new().is("parameter", "Expr.dt.round(every)"),
-            "the duration of a round that is not a string literal is read at execution, and Polars \
-             divides by it in the time unit of a naive Datetime or one in UTC, so the walk refuses \
-             it there, as it refuses the column the window takes the first value of: stricter by \
-             design, the one value being a zero duration in the time unit being what it cannot \
-             tell",
+            "Where the duration of a round is not a string literal, Polars reads it at execution. \
+             It divides by the duration in the time unit of a naive Datetime or one in UTC. So the \
+             walk refuses it there, as it refuses the column that the window takes the first value \
+             of. This is stricter by design, because the walk cannot tell whether that value is a \
+             zero duration in the time unit",
         )
         .saying("duration-is-valid"),
     );
@@ -739,9 +739,10 @@ fn window_known() -> Vec<Known<VerdictKind>> {
 }
 
 /// The holidays of a business-day call that also needs a number of days or a start and an end,
-/// whose control the grid cannot build: it gives every other expression parameter the one value it
-/// gives the parameter under test, and no one value is a list of dates and a number of days, or a
-/// date, at once. The holidays of `is_business_day`, whose receiver is no parameter, are held.
+/// whose control the grid cannot build. The control gives every other expression parameter the
+/// scalar that it gives the parameter under test. One scalar cannot be a list of dates and also a
+/// number of days or a date. The holidays of `is_business_day`, whose receiver is no parameter, are
+/// held.
 fn known_no_filler_for_the_holidays() -> Known<VerdictKind> {
     Known::new(
         VerdictKind::Unavailable,
@@ -752,15 +753,15 @@ fn known_no_filler_for_the_holidays() -> Known<VerdictKind> {
                 "polars.business_day_count(holidays)",
             ],
         ),
-        "the call needs a number of days, or a start and an end, which the control gives the same \
-         one value as the holidays, and no one value of the sample is a list of dates and a \
-         number or a date at once; the grids of the business-day calls hold the holidays beside \
-         every class",
+        "the call needs a number of days, or a start and an end. The control gives them the same \
+         scalar as the holidays. A scalar of the sample cannot be a list of dates and also an \
+         integer or a date. The grids of the business-day calls hold the holidays beside every \
+         class",
     )
 }
 
 /// The key of a rolling method that follows a column, which the control the grid builds cannot
-/// give: the values of its sample are numbers and its keys are a scalar or the last of its
+/// give: the values of its sample are numeric and its keys are a scalar or the last of its
 /// columns tried.
 fn known_no_key_to_follow() -> Known<VerdictKind> {
     Known::new(
@@ -805,9 +806,9 @@ fn window_verdict(found: Found) -> Verdict {
     }
 }
 
-/// The parameters whose value is no part of the one value the call gives keep the scalar that a
-/// shift fill requires: what a replacement lists, the key that `min_by` and `max_by` pick by, the
-/// values `dot` multiplies and those the correlation and the covariance reduce.
+/// The parameters whose value is no part of the result of the call, so that the result stays the
+/// scalar that a shift fill requires: what a replacement lists, the key that `min_by` and `max_by`
+/// pick by, the values `dot` multiplies and those the correlation and the covariance reduce.
 const SCALAR_EXCEPTIONS: [&str; 11] = [
     "Expr.min_by(by)",
     "Expr.max_by(by)",
@@ -896,10 +897,10 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
                     "polars.sum_horizontal(exprs)",
                 ],
             ),
-            "the filler of the call is a numeric literal without an explicit dtype, which a \
-             function that meets its expressions gives no class and so no shape the walk counts \
-             on, so it cannot tell that the one value taken of it is no scalar for the fill of a \
-             shift, which Polars refuses (#227)",
+            "the filler of the call is a numeric literal without an explicit dtype. A function \
+             that coerces its expressions leaves it without a class and a result length that the \
+             walk counts on. So the walk misses that the value taken of it is not a scalar for the \
+             fill of a shift, which Polars refuses (#227)",
         )
         .saying("must be a scalar value"),
     );
@@ -983,9 +984,9 @@ fn a_window_and_a_shift_fill_judge_taken_values_for_each_parameter_as_polars_doe
         .assert_agree(&fill_known(), 88);
 }
 
-/// The keys that rank the rows of a table: those of a sort of the rows, which the receiver is the
-/// rows of or one value of, and the indices the rows take, which a window over a group never has
-/// the one value of.
+/// The keys that rank the rows of a table: those of a sort of the rows, where the receiver is the
+/// rows or a scalar of them, and the indices that the rows take, which a window over a group never
+/// has as a scalar.
 fn ranking_keys() -> Choices<(Param, bool)> {
     let eligible = eligible_parameters();
     let mut keys = Vec::new();
@@ -1003,7 +1004,7 @@ fn ranking_keys() -> Choices<(Param, bool)> {
     Choices::of("key", keys)
 }
 
-/// The three ways a window gives a value for a group: a value for each row, the group's values in a
+/// The three ways a window gives a value for a group: one value per row, the group's values in a
 /// list for each row, and the rows of a group in turn.
 fn mapping_strategies() -> Choices<&'static str> {
     Choices::of(
@@ -1016,10 +1017,10 @@ fn mapping_strategies() -> Choices<&'static str> {
 
 /// A key that a method took of a scalar ranks no rows in a window over a group, whatever way the
 /// window gives its values: the sort of the rows and the indices they take are refused by Polars
-/// there, and the walk must say the same. The sort of a scalar by it is a value of a scalar,
-/// which every way a window gives its values takes.
+/// there, and the walk must say the same. The sort of a scalar by it is one value, which every way
+/// a window gives its values takes.
 #[test]
-fn a_window_refuses_a_ranking_key_taken_of_one_value_under_every_mapping_strategy() {
+fn a_window_refuses_a_ranking_key_taken_of_a_scalar_under_every_mapping_strategy() {
     let frame = sample();
     Grid::<StrategyPoint>::new("taken-strategies")
         .axis(ranking_keys(), |point, (parameter, rows)| {
@@ -1040,7 +1041,8 @@ fn a_window_refuses_a_ranking_key_taken_of_one_value_under_every_mapping_strateg
                 point.rows,
             );
             // The rows ranked by a key that was taken of a scalar, and the indices they take, are
-            // refused; one value of the receiver sorted by it is a scalar, which a window takes.
+            // refused. A scalar of the receiver, sorted by that key, stays one value, which a
+            // window takes.
             let refused = point.rows || param.method() == "polars.arg_sort_by";
             let verdict = match (refused, checked.window) {
                 (true, Found::BothRefuseTheWindow) => Verdict::Refuses,
@@ -1060,7 +1062,8 @@ fn a_window_refuses_a_ranking_key_taken_of_one_value_under_every_mapping_strateg
         .assert_agree(&[], 18);
 }
 
-/// How many values the argument gives, including one value whose shape is only known on rows.
+/// How many values the argument gives, including one value whose result length is known only on
+/// the rows.
 #[derive(Clone, Copy, Debug)]
 enum ArgumentForm {
     One,
@@ -1155,7 +1158,7 @@ fn scalar_verdict(point: &ScalarPoint, frame: &DataFrame) -> Verdict {
 }
 
 #[test]
-fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_select_and_a_window()
+fn a_parameter_that_polars_reads_as_a_scalar_is_given_one_as_polars_asks_in_a_select_and_a_window()
 {
     let frame = sample();
     let parameters = axes::expression_parameters("parameter").keep_unless(|_, param| {
@@ -1174,7 +1177,7 @@ fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_s
     let forms = Choices::of(
         "argument",
         [
-            ("one value", ArgumentForm::One),
+            ("a scalar", ArgumentForm::One),
             ("a value taken of a scalar", ArgumentForm::Taken),
             ("a count", ArgumentForm::Count),
             ("the rows", ArgumentForm::Rows),
@@ -1193,7 +1196,7 @@ fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_s
                 VerdictKind::Disagrees,
                 Pattern::new().is("parameter", "Expr.get(index)"),
                 "the grid gives the index the first value of a column of the sample, which is out \
-                 of bounds of the one value `get` reads, so Polars refuses it at execution: the \
+                 of bounds of the scalar that `get` reads, so Polars refuses it at execution: the \
                  data decide, as for the index of `gather`",
             )
             .saying("out of bounds"),
@@ -1201,11 +1204,11 @@ fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_s
                 VerdictKind::Disagrees,
                 Pattern::new()
                     .one_of("parameter", ["Expr.sample(n)", "Expr.sample(fraction)"])
-                    .is("argument", "one value")
+                    .is("argument", "a scalar")
                     .is("context", "window"),
-                "the grid gives the count the first value of a column, one value, which a window \
-                 over the groups of the sample's rows takes a larger sample than a group holds of, \
-                 so Polars refuses it at execution: the rows of each group decide",
+                "the grid gives the count the first value of a column, a scalar. In a window over \
+                 the groups of the sample's rows, that count asks for a larger sample than a group \
+                 holds, so Polars refuses it at execution: the rows of each group decide",
             )
             .saying("cannot take a larger sample than the total population")],
             80,

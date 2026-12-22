@@ -54,7 +54,7 @@ pub(super) fn structs_of_other_fields(values: &[Valued], structs: &[Option<Field
 /// The class every value of a condition has, when they have the same one. A
 /// numeric literal without an explicit dtype adapts to the values beside it
 /// that have a dtype, as Polars gives it: an integer to integers and floats it
-/// fits, and a float only to floats. Among such numbers alone it has no class.
+/// fits, and a float only to floats. Among such literals alone it has no class.
 /// A condition of values of different dtypes has the supertype, which the
 /// tables do not give.
 pub(super) fn unify(values: &[Valued]) -> Option<Representative> {
@@ -73,7 +73,7 @@ pub(super) fn unify(values: &[Valued]) -> Option<Representative> {
     let same = |(class, literal_without_dtype): &(Representative, Option<LiteralWithoutDtype>)| {
         match literal_without_dtype {
             None => *class == first,
-            Some(number) => number.fits(first),
+            Some(literal) => literal.fits(first),
         }
     };
     classes.iter().all(same).then_some(first)

@@ -35,6 +35,7 @@ refusals and errors, documentation, comments, test names and identifiers.
 | NaN (a float value, not a null) | not a number |
 | integer; `Int8` … `Int128`, `UInt8` … `UInt128` | whole number |
 | float; `Float16`, `Float32`, `Float64` | a number with a fraction, a number |
+| numeric (of an integer, a float or a `Decimal`, as in Polars' numeric dtypes); numeric literal (an integer or a float literal) | a number, for a value |
 | Boolean | flag, true-or-false value |
 | string; `String` | text, a text, texts |
 | `Datetime`; naive, time-zone-aware; time unit | moment, a moment of no time zone |
@@ -43,12 +44,14 @@ refusals and errors, documentation, comments, test names and identifiers.
 | sub-list, sub-array (an element of a `List` or `Array` column that is itself a list or an array, as Polars' docstrings write them) | each list, each array, for the value of one row |
 | inner dtype (of a `List` or `Array`); width (of an `Array`) | element dtype, the dtype of its elements |
 | dtype; supertype | kind, the dtype two values meet in |
+| supertype; broadcast; operand | meet, for two values in one operation |
 | column (of a frame); field (of a `Struct` only); row | field for a frame's column |
 | expression; method; namespace (`str`, `dt`, `list`, `arr`, `struct`, `name`) | chain, link, start, piece |
 | parameter; argument; literal; literal without an explicit dtype | typed in, written without a dtype |
 | list literal (`[1, 2]`, `pl.lit([1, 2])`) | a list typed in |
 | context (`select`, `with_columns`, `filter`, `group_by`/`agg`, `over`) | place an expression stands |
 | aggregation; elementwise; window function (`over`) | a method that gives one value, a method that keeps the rows |
+| scalar (a result that Polars broadcasts); one value per row; one value per group | gives one value, for a scalar |
 | index, indices; offset; length | place, places |
 | cast; `strict` | converted, read as |
 | parse (a string into another dtype: `str.strptime`, `str.to_date`, `str.to_datetime`, `str.to_time`, `str.to_integer`, `str.to_decimal`) | cast, for a string read into another dtype |
@@ -68,15 +71,17 @@ refusals and errors, documentation, comments, test names and identifiers.
 | --- | --- |
 | workspace | A folder holding a graph, its step documents and their history. |
 | graph | The directed acyclic graph of nodes on the canvas. |
-| node | One source, transform, output or parameters node in the graph. |
+| node | One source, transform, output or Parameters node in the graph. |
 | canvas position; node bounds | Where a node is on the canvas; its position with the width and height it was given. |
 | step | One operation on a table inside a transform, such as `join` or `filter`. |
 | step document | The ordered steps of one transform, as stored. |
 | location | The path to a step, or to an expression, argument or element inside one, in a step document. |
 | table | The tabular data a source, a transform or a step gives: a Polars `DataFrame` or `LazyFrame`. |
 | catalogue | The Polars operations dageist offers, with their parameters. |
+| parameter kind | What a parameter of the catalogue holds, such as an expression, a dtype or a pattern. The argument of the parameter has the same kind. |
 | insertion point | Where an entry would be added in an expression: the context it is in and what precedes it. |
 | root | The function call, connected input or hole that an expression's methods follow. |
+| connected input | A table, a value or a list that a step reads from the graph by its name. A connected value is one value. A connected list holds the values of one column of another node's table. |
 | receiver | The expression a method is called on. |
 | step entry | A catalogue entry a step can begin with. |
 | syntax unit | One drawn element of an expression in the step editor. |

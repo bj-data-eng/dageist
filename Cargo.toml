@@ -64,12 +64,12 @@ exclude = ["vendor"]
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
-# A debug build is optimised lightly, dageist's crates and Polars alike, which runs the tests as
-# fast as a release build runs them and rebuilds an engine change faster than none did. Debug
-# assertions and overflow checks stay on, as in any debug build. A debugger that has to show
-# every variable wants `CARGO_PROFILE_DEV_OPT_LEVEL=0`. The build profiles reference of the
-# dageist-polars skill (.agents/skills/dageist-polars/references/build-profiles.md) gives the
-# measurements.
+# A debug build optimises dageist's crates and Polars at level 1. At this level the tests run about
+# as fast as in a release build. A rebuild of a change to the engine takes about a third of the time
+# of an unoptimised rebuild. Debug assertions and overflow checks are on, as in any debug build. For
+# a debugger that has to show every variable, set `CARGO_PROFILE_DEV_OPT_LEVEL=0`. The build
+# profiles reference of the dageist-polars skill
+# (.agents/skills/dageist-polars/references/build-profiles.md) gives the measurements.
 [profile.dev]
 opt-level = 1
 

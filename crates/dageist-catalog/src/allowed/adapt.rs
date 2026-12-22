@@ -133,8 +133,8 @@ pub const fn is_numeric(class: Representative) -> bool {
     is_integer(class) || is_float(class) || matches!(class, Representative::Decimal)
 }
 
-/// How the parameter `name` of `entry` meets the value its method follows, as the
-/// catalogue declares it.
+/// The role of the parameter `name` of `entry` beside the receiver, as the catalogue declares
+/// it.
 fn role(entry: &Entry, name: &str) -> Option<Role> {
     entry
         .parameters()
@@ -155,7 +155,7 @@ pub fn adapts_to_numeric_only(entry: &Entry, name: &str) -> bool {
         .is_some_and(Parameter::adapts_to_numeric_only)
 }
 
-/// Whether Polars broadcasts a receiver of one value to the many values of the parameter
+/// Whether Polars broadcasts a scalar receiver to the many values of the parameter
 /// `name` of `entry`, so that the call gives as many: a fact about the method, whatever the role
 /// of the parameter says of how a numeric literal without an explicit dtype adapts.
 pub fn broadcasts(entry: &Entry, name: &str) -> bool {
@@ -190,8 +190,8 @@ pub fn is_refused_as_a_count(entry: &Entry, name: &str, number: LiteralWithoutDt
 /// Whether Polars adapts a numeric literal without an explicit dtype that is the parameter
 /// `name` of the method `entry` to what the method follows, as it does the operand
 /// of arithmetic and of a comparison, the value `shift` fills with, an exponent, what a value
-/// is divided by and a bound. A method takes other expressions that do not meet what
-/// it follows as an operand does: a key to group or order by, or the duration to
+/// is divided by and a bound. A method also takes expressions that are not operands of what
+/// it follows: a key to group or order by, or the duration to
 /// offset a date by.
 pub fn operand_adapts(entry: &Entry, name: &str) -> bool {
     matches!(
@@ -212,7 +212,7 @@ pub fn operand_adapts(entry: &Entry, name: &str) -> bool {
 /// Whether the numeric literal without an explicit dtype that is the parameter `name` of `entry`
 /// leaves what the method gives unresolved: an integer raised to a float is the unresolved float
 /// the literal is. A select resolves it to a `Float64` where it ends, a sort key or a join's
-/// key does not, and an operand it meets adapts it as it does the literal, so `f32 / (i8 ** 1.5)`
+/// key does not, and an operand beside it adapts it as it does the literal, so `f32 / (i8 ** 1.5)`
 /// is a `Float32`: what it gives is not a dtype the tables can say. The same holds for a
 /// logarithm of an integer, a `Boolean` or a `Decimal` to such a base.
 pub fn is_left_unresolved(
@@ -269,10 +269,10 @@ pub enum Receiver {
     Keeps,
 }
 
-/// How the numeric literal without an explicit dtype that the method `entry` follows meets the
-/// operand `name`, where the operand says. `None` where Polars does not adapt it as an operand,
+/// How the numeric literal without an explicit dtype that the method `entry` follows adapts beside
+/// the operand `name`, where the operand says. `None` where Polars does not adapt it as an operand,
 /// or keep its dtype as one, that is, where the tables cannot say what it becomes: the value
-/// `shift` fills with, the rows it counts, or an expression that meets no operand.
+/// `shift` fills with, the rows it counts, or an expression that is no operand.
 pub fn receiver_beside(entry: &Entry, name: &str, number: LiteralWithoutDtype) -> Option<Receiver> {
     match role(entry, name)? {
         Role::Operand | Role::RoundedDivisor => Some(Receiver::Adapts),

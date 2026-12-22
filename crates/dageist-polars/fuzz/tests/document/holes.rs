@@ -1,4 +1,4 @@
-//! A hole is where the editor has not picked what an expression begins with. A step that holds one
+//! A hole stands where the editor has not picked the root of an expression. A step that holds one
 //! is walked up to it, reported incomplete at the hole's location, and not built; the steps after
 //! it are not run.
 
@@ -17,7 +17,7 @@ fn source() -> DataFrame {
     df!("a" => [1_i64, 2, 3], "b" => ["x", "y", "z"]).expect("the table")
 }
 
-/// The expression argument that begins with no call picked and continues with `then`.
+/// An expression argument whose root is a hole, followed by the methods `then`.
 fn hole(then: Vec<Value>) -> Value {
     expression_from(json!({ "hole": null }), then)
 }
@@ -61,7 +61,7 @@ fn a_step_with_a_hole_is_incomplete_at_the_hole_and_walked_up_to_it() {
     let Outcome::Incomplete { location } = first.outcome() else {
         panic!("incomplete, not {:?}", first.outcome());
     };
-    // The argument `n` of the shift, which is the first method, at the call it begins with.
+    // The argument `n` of the shift, which is the first method, at its root.
     assert_eq!(
         location.path(),
         [

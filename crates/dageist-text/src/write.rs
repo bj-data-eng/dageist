@@ -76,16 +76,16 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
     Ok(print(&Expr::trailed(Expr::name(FRAME), methods)))
 }
 
-/// One expression as text on one line, as [`write`] writes it inside a document: an integer or
-/// float literal, `True` or `False` that is `pl.lit` of it alone is written bare, and otherwise
-/// what it begins with and its methods.
-/// `location` is where the document holds it, which an error names. [`write`] breaks an expression
-/// too long for its line across lines; this writes it on one, whatever its length.
+/// One expression as text on one line, as [`write()`] writes it inside a document. An integer or
+/// float literal, `True` or `False` that is `pl.lit` of it alone is written bare. Every other
+/// expression is written as its root and its methods. `location` is where the document holds it,
+/// which an error names. [`write()`] breaks an expression too long for its line across lines; this
+/// writes it on one, whatever its length.
 ///
 /// # Errors
 ///
-/// When the expression begins with an input named by what is no Python identifier, or by `lf`,
-/// `pl`, `dg` or a Python keyword, which the text form cannot hold as a bare name.
+/// When the root of the expression is an input named by what is no Python identifier, or by `lf`,
+/// `pl`, `dg` or a Python keyword. The text form cannot hold such a name as a bare name.
 pub fn write_expression(
     expression: &Expression,
     location: &Location,
@@ -363,8 +363,8 @@ fn free(name: &str, location: &Location) -> Result<Expr, WriteError> {
     }
 }
 
-/// An expression: a numeric literal, `True` or `False` alone where it is `pl.lit` of one with no
-/// method after it, and otherwise what it begins with and its methods.
+/// An expression. Where it is `pl.lit` of a numeric literal, `True` or `False` with no method after
+/// it, it is that value alone. Otherwise it is its root and its methods.
 fn expression(expression: &Expression, location: &Location) -> Result<Expr, WriteError> {
     if let Some(value) = literal_without_dtype(expression) {
         return Ok(python(value));

@@ -151,7 +151,7 @@ pub enum Family {
     /// Methods that round a numeric value: `round`, `ceil`, `floor`, `truncate` and
     /// `round_sig_figs`. Each method gives the dtype of its receiver.
     Rounding,
-    /// Aggregations, which give one value for a whole group, such as `sum`, `min`, `max`, `len`,
+    /// Aggregations, which give one value per group, such as `sum`, `min`, `max`, `len`,
     /// `mean`, `median`, `std`, `quantile`, `arg_max`, `any` and `bitwise_and`.
     Aggregate,
     /// The methods of the `dt` namespace, for dates and times.
@@ -187,7 +187,8 @@ pub enum Family {
     /// Methods for nulls and NaNs, such as `fill_null`, `forward_fill`, `drop_nulls` and
     /// `null_count`.
     Nulls,
-    /// Methods that change the dtype or the values: `cast`, `replace` and `replace_strict`.
+    /// Methods that change the dtype or the values, such as `cast`, `replace`, `str.strptime` and
+    /// `to_physical`.
     Conversion,
     /// The name of the output of an expression: `alias`, and the methods of the `name` namespace.
     /// These methods keep the name, add to it, strip part of it, change its case or replace part
@@ -369,7 +370,7 @@ impl ValueType {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     /// An expression: a column, a value or a connected input, and then methods. A numeric or
-    /// string literal is an expression of one value. The dtype of the expression is in one of the
+    /// string literal is a scalar expression. The dtype of the expression is in one of the
     /// listed dtype groups.
     Expression(&'static [Dtypes]),
     /// The names of input columns.
@@ -426,8 +427,8 @@ pub enum Shape {
     PerItem(&'static str),
 }
 
-/// How an expression parameter meets the value its method follows, where Polars
-/// treats a numeric literal without an explicit dtype differently for it.
+/// The role an expression parameter plays beside the receiver, where Polars treats a numeric
+/// literal without an explicit dtype differently for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
     /// Nothing sets it apart: a key to group by, a duration to offset by.
@@ -494,9 +495,9 @@ pub enum Role {
     /// `Float64`.
     Member,
     /// The other list of a call that sets two lists beside each other, as `set_union`'s other is:
-    /// the elements of the list the method follows are met with the elements of this one. A list
-    /// literal is a list of its own dtype that Polars meets with the receiver's elements, where a
-    /// numeric literal is no list and adapts to no dtype.
+    /// the elements of the list the method follows and the elements of this one are operands of one
+    /// operation. A list literal is a list of its own dtype, whose elements are operands beside the
+    /// receiver's elements, where a numeric literal is no list and adapts to no dtype.
     Peer,
 }
 
@@ -509,19 +510,19 @@ impl Role {
     }
 }
 
-/// How a parameter that Polars takes as one value must be given it.
+/// How a parameter that Polars takes as a scalar must be given it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScalarForm {
-    /// One value that Polars can tell is one before execution: a numeric literal or an
-    /// aggregation, and neither the rows, nor a count of values, nor the one value that a method
-    /// took of one value, as the first of them is.
+    /// A scalar that Polars can tell is one before execution: a numeric literal or an
+    /// aggregation, and neither the rows, nor a count of values, nor the scalar that a method
+    /// took of a scalar, as the first of them is.
     Scalar,
 }
 
 /// What a parameter that gives a number of values is given as many of as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AsManyAs {
-    /// The values of the value the method follows, or one value, which Polars broadcasts to each.
+    /// The values of the value the method follows, or a scalar, which Polars broadcasts to each.
     TheReceiver,
     /// Exactly the values of the value the method follows, and as many as they: one value is not
     /// broadcast to many, nor many to one, as a rolling window's key is not.
@@ -654,7 +655,7 @@ impl Parameter {
     }
 
     /// The same parameter, which gives as many values as `as_many_as` or one: Polars refuses a
-    /// replacement whose `new` has other numbers of values than its `old` and is not one value,
+    /// replacement whose `new` has other numbers of values than its `old` and is not a scalar,
     /// and a strict one whose `default` has other numbers than the value it follows.
     const fn given_as_many_as(mut self, as_many_as: AsManyAs) -> Self {
         self.as_many_as = Some(as_many_as);
@@ -668,9 +669,9 @@ impl Parameter {
         self
     }
 
-    /// The same parameter, whose value meets the one the expression parameter `other` holds in a
-    /// dtype that is the supertype of both, as `replace_strict`'s `default` meets its `new`, and
-    /// `is_between`'s upper bound its lower one and the receiver. Polars refuses two dtypes that
+    /// The same parameter, whose value Polars casts, with that of the expression parameter
+    /// `other`, to the supertype of both dtypes, as it does `replace_strict`'s `default` and `new`,
+    /// and `is_between`'s upper bound, lower bound and receiver. Polars refuses two dtypes that
     /// have no supertype, and the tables, which judge each parameter apart, cannot say which pairs
     /// those are, so a call whose two dtypes differ is not judged.
     const fn sharing_a_dtype_with(mut self, other: &'static str) -> Self {
@@ -743,9 +744,9 @@ impl Parameter {
         self
     }
 
-    /// The same parameter, of which Polars broadcasts a receiver of one value to many values
+    /// The same parameter, of which Polars broadcasts a scalar receiver to many values
     /// where the expression is selected, as it does every other, but not where a window follows: a
-    /// window maps what it is given to as many values as it has, and the one value a component
+    /// window maps what it is given to as many values as it has, and the scalar a component
     /// widens is refused with the length of its output. `dt.replace`'s components are so.
     const fn not_broadcasting_in_a_window(mut self) -> Self {
         self.broadcasts_in_a_window = false;
@@ -821,7 +822,7 @@ impl Parameter {
         self
     }
 
-    /// The same parameter, which Polars takes as one value and refuses to be given anything else,
+    /// The same parameter, which Polars takes as a scalar and refuses to be given anything else,
     /// as `shift`'s `n` is.
     const fn reading_a_scalar(mut self, how: ScalarForm) -> Self {
         self.scalar_form = Some(how);
@@ -853,7 +854,7 @@ impl Parameter {
         self.name
     }
 
-    /// How the parameter must be one value, where Polars takes it as one: it is refused the rows
+    /// How the parameter must be a scalar, where Polars takes it as one: it is refused the rows
     /// and a count of values.
     #[must_use]
     pub const fn scalar_form(&self) -> Option<ScalarForm> {
@@ -890,7 +891,7 @@ impl Parameter {
         self.default
     }
 
-    /// How the parameter meets the value its method follows.
+    /// The role of the parameter beside the receiver.
     #[must_use]
     pub const fn role(&self) -> Role {
         self.role
@@ -929,11 +930,11 @@ impl Parameter {
         self.non_strict_beside
     }
 
-    /// Whether a receiver of one value is broadcast to the many values the parameter is given,
+    /// Whether a scalar receiver is broadcast to the many values the parameter is given,
     /// so that the method gives as many: Polars broadcasts the receiver against the operand. It is
     /// a fact about the method in Polars, apart from how a numeric literal without an explicit
     /// dtype adapts, which the role says. True for every expression parameter but those that take
-    /// one value only or list the values they take.
+    /// a scalar only or list the values they take.
     #[must_use]
     pub const fn broadcasts(&self) -> bool {
         self.broadcasts
@@ -966,7 +967,7 @@ impl Parameter {
         self.names_the_fields_of_the_result
     }
 
-    /// Whether a receiver of one value is broadcast to the many values the parameter is given
+    /// Whether a scalar receiver is broadcast to the many values the parameter is given
     /// where a window follows too, as it is where the expression is selected: false for the
     /// components of `dt.replace`, whose widened value a window refuses.
     #[must_use]
@@ -1011,8 +1012,7 @@ impl Parameter {
         self.adapts_to_numeric_only
     }
 
-    /// The expression parameter whose value this one meets in the supertype of both dtypes, if
-    /// it meets one.
+    /// The expression parameter with which this one shares a supertype, if there is one.
     #[must_use]
     pub const fn shares_a_dtype_with(&self) -> Option<&'static str> {
         self.shares_a_dtype_with
@@ -1066,7 +1066,7 @@ pub enum EntryKind {
     GroupedEnd,
     /// An expression made from the function's arguments.
     Function,
-    /// The `when` that begins a `when-then-otherwise` expression.
+    /// The `when` that is the root of a `when-then-otherwise` expression.
     Condition,
     /// A call within a `when-then-otherwise` expression.
     ConditionStep,

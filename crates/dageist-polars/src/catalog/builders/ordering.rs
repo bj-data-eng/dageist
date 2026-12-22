@@ -204,7 +204,7 @@ pub(super) fn bottom_k_by(expr: Expr, arguments: &Arguments) -> Result<Expr, Bui
     Ok(expr.bottom_k_by(count_or_default(arguments, "k", 5)?, by, reverse))
 }
 
-/// The row of the first value that is the element, which is one value.
+/// The row of the first value that is the element, which is a scalar.
 pub(super) fn index_of(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.index_of(arguments.required_expression("element")?))
 }

@@ -201,7 +201,7 @@ fn literals_match_independent_wire_bytes_and_reject_nonfinite_bits() {
 }
 
 #[test]
-fn numbers_reject_noncanonical_spellings_and_overflow() {
+fn numeric_values_reject_noncanonical_spellings_and_overflow() {
     for (kind, field, spellings) in [
         (
             SIGNED_MINIMUM,
@@ -286,7 +286,7 @@ fn scalar_admission_enforces_shape_dtype_and_range() {
         serde_json::from_value::<WireScalar>(wire)
             .unwrap()
             .into_model(),
-        Err(ModelError::Scalar(ScalarError::ListElementDtype {
+        Err(ModelError::Scalar(ScalarError::ListInnerDtype {
             index: 1,
             expected: Dtype::Int8,
             found: Dtype::Int16

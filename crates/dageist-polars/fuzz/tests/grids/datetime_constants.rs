@@ -140,7 +140,7 @@ fn datetimes() -> Choices<DatetimeArguments> {
         ("year 1676.5", with_year(Num::Float(1676.5))),
     ];
     Choices::of(
-        "moment",
+        "datetime",
         constants
             .into_iter()
             .map(|(label, parts)| (label, DatetimeArguments::Constants(integer_parts(parts))))
@@ -280,7 +280,7 @@ fn known() -> Vec<Known<Kind>> {
         known.push(
             Known::new(
                 Kind::PolarsPanicked,
-                Pattern::new().one_of("moment", WRAPPING),
+                Pattern::new().one_of("datetime", WRAPPING),
                 "a debug build of Polars panics where it multiplies the microseconds by 1000 in an \
                  `i32` and the product wraps, which the release wraps around to the nanoseconds \
                  the engine counts: a difference only a debug build makes",
@@ -291,7 +291,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkPanicked,
                 Pattern::new()
-                    .one_of("moment", WRAPPING)
+                    .one_of("datetime", WRAPPING)
                     .is("context", "both bounds of a range"),
                 "the range question runs the constants of its bounds in Polars, which a debug \
                  build panics on where the microseconds times 1000 wrap in an `i32`, as the release \
@@ -304,7 +304,7 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .one_of("moment", NOT_A_DATETIME)
+                .one_of("datetime", NOT_A_DATETIME)
                 .one_of("unit", ["omitted", "ms", "us", "ns"]),
             "a date or a time that does not exist is refused by Polars with an error at execution, \
              and the walk reads no constant of the parts of a datetime",
@@ -351,7 +351,7 @@ fn polars_panics(parts: Parts) -> bool {
         DataFrame::new(1, vec![Series::new("row".into(), [0_i64]).into()])
             .expect("a table")
             .lazy()
-            .select([made.alias("moment")])
+            .select([made.alias("datetime")])
             .collect()
             .is_ok()
     })
@@ -410,7 +410,7 @@ fn nanosecond_range(parts: Parts) -> RangeRequest {
         Box::new(TemporalConstant::Literal {
             value: match value {
                 Num::Integer(number) => LiteralValue::Integer(number),
-                Num::Float(number) => LiteralValue::float(number).expect("a finite number"),
+                Num::Float(number) => LiteralValue::float(number).expect("a finite float"),
             },
             dtype: None,
             allow_object: false,
@@ -475,7 +475,7 @@ fn the_datetimes_the_range_question_refuses_in_nanoseconds_are_those_polars_pani
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let edges = Choices::of(
-            "moment",
+            "datetime",
             datetimes()
                 .iter()
                 .filter_map(|(label, datetime)| match datetime {

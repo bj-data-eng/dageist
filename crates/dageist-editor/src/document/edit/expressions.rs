@@ -1,8 +1,8 @@
-//! Edits of an expression: the call it begins with, and the methods that follow.
+//! Edits of an expression: its root, and the methods that follow.
 //!
 //! The `Location` of an expression is the way from its step to the argument that
 //! holds it. The `Location` of a method is that way and one more segment, the
-//! method's. Methods are counted from the first after the first call.
+//! method's. Methods are counted from the first after the root.
 
 use crate::allowed::InsertionPoint;
 use dageist_catalog::EntryKind;
@@ -20,8 +20,8 @@ impl Document {
     /// The document with the expression at `expression` made again from
     /// `root`, with the methods it had.
     ///
-    /// Picking a column, an input or a hole to begin with is this edit. To
-    /// begin with a function, see [`set_root_function`](Self::set_root_function), which
+    /// Picking a column, an input or a hole as the root is this edit. To make
+    /// a function the root, see [`set_root_function`](Self::set_root_function), which
     /// also makes the methods of a `pl.when` expression.
     ///
     /// # Errors
@@ -35,8 +35,8 @@ impl Document {
         })
     }
 
-    /// The document with the expression at `expression` made again to begin
-    /// with the function `entry`, with the methods it had after its first call.
+    /// The document with the expression at `expression` made again with the
+    /// function `entry` as its root, with the methods it had.
     ///
     /// The function is added as the catalogue says: each argument it must be
     /// given that is an expression is a hole, and `polars.when` is also added
@@ -72,10 +72,10 @@ impl Document {
     }
 
     /// The document with the expression up to and including `location` made the first value of the
-    /// function `entry`, which begins the expression instead, and the methods after `location` kept
-    /// after the function.
+    /// function `entry`, which is the root of the expression instead, and the methods after
+    /// `location` kept after the function.
     ///
-    /// `location` is a method, which the expression comes to as its last, or the first call of an
+    /// `location` is a method, which the expression comes to as its last, or the root of an
     /// expression, which is then the whole expression. The first value is the first the function
     /// takes of an expression, as [`allowed::wrapped_parameter`](crate::allowed::wrapped_parameter)
     /// says: the one item of its list of values, or its first argument, such as the `year` of
@@ -87,7 +87,7 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the `Location` names no method or first call of an expression, `entry` is not in the
+    /// When the `Location` names no method or root of an expression, `entry` is not in the
     /// catalogue or is not a root function, the function takes no expression
     /// to wrap the expression in ([`EditProblem::TakesNoExpression`]), or the model refuses the
     /// result: the expression up to `location` is not a whole expression, as a condition
@@ -124,7 +124,7 @@ impl Document {
 
     /// The document with a call of the method `entry` put into the expression
     /// at `expression`, so that it is the `at`th method, counted from the first
-    /// after the first call, and the methods from there on follow it. `at` is
+    /// after the root, and the methods from there on follow it. `at` is
     /// the number of methods to add it at the end.
     ///
     /// `insertion_point` is where the offers say the method stands: what it follows and
@@ -274,8 +274,8 @@ impl Document {
     }
 }
 
-/// The `Location` of the expression whose first call or method `location` is, and the index of the
-/// method, which is `None` for the first call.
+/// The `Location` of the expression whose root or method `location` is, and the index of the
+/// method, which is `None` for the root.
 fn wrapped_through(location: &Location) -> Result<(Location, Option<usize>), EditError> {
     if let Some((Segment::Root, before)) = location.path().split_last() {
         let mut expression = Location::of_step(

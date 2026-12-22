@@ -71,8 +71,8 @@ impl Walker<'_> {
         if widened && entry.id().as_str() == "Expr.over" {
             return Ok(Some(rule_refusal(Rule::WindowInputIsNotWidened)));
         }
-        // Polars cannot extract the length that slices a value from a negative number, whatever
-        // the value and its dtype are, so it is said first.
+        // Polars cannot extract the length that slices a value from a negative numeric literal,
+        // whatever the value and its dtype are, so it is said first.
         if let Some(said) = negative_or_float_slice_length(method, self.questions)?
             && let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(&said)
         {
@@ -86,11 +86,11 @@ impl Walker<'_> {
         {
             return Ok(Some(refusal));
         }
-        // A window takes a value as long as its group. One value that a method took of one value is
-        // that of no row of it, where the aggregate of one value is the value of the group, unless
+        // A window takes a value as long as its group. A value that a method took of a scalar is
+        // that of no row of it, where the aggregate of a scalar is the value of the group, unless
         // the window joins the values of a group or explodes them.
         // A call that ranks the rows of the group by such a value is refused by it whatever the
-        // window makes of the values, as the key of the ranking is one value where the
+        // window makes of the values, as the key of the ranking is a scalar where the
         // group has many, so its refusal names no `mapping_strategy`.
         let ranked = matches!(
             cur,
@@ -145,7 +145,7 @@ impl Walker<'_> {
         // explicit dtype, which is made of literals alone or reads an integer other than an
         // `Int32`: Polars makes the set to look in as a series of the dynamic dtype, and panics
         // where the value is made of literals, and where it is the other, which is the
-        // dtype the open numbers fall back to, as a group by or a window evaluates it, in
+        // dtype that dynamic literals fall back to, as a group by or a window evaluates it, in
         // the engine that runs it in memory.
         if ((matches!(*cur, Cur::Value { .. }) && receiver_is_literal)
             || reads_another_integer(cur))
@@ -163,14 +163,14 @@ impl Walker<'_> {
         {
             return Ok(Some(rule_refusal(Rule::BoundNeedsADtype)));
         }
-        // A number that Polars keeps open, reinterpreted: Polars refuses it for a `dtype` at schema
+        // A dynamic literal, reinterpreted: Polars refuses it for a `dtype` at schema
         // resolution, and for `signed` at execution, as the dtype it resolves is the
         // one the literal falls back to and the rows are made of the dynamic one. The tables read
-        // such a number as the dtype it falls back to and would say it is allowed.
+        // such a literal as the dtype it falls back to and would say it is allowed.
         if follows_a_dynamic_value && method.entry_id() == "Expr.reinterpret" {
             return Ok(Some(rule_refusal(Rule::OpenNumberIsNotReinterpreted)));
         }
-        // A number that Polars keeps open, divided by a null that has no dtype of a number, floor
+        // A dynamic literal, divided by a null that has no numeric dtype, floor
         // divided or with the quotient rounded toward zero: Polars divides it through a kernel that
         // borrows the null as a series of the dtype the dynamic literal falls back to, and panics
         // where it is none.
@@ -209,7 +209,10 @@ impl Walker<'_> {
             // The clause is the literal as written, where it is one; the shifted dtype is the
             // case's.
             return Ok(Some(
-                match method.argument("fill_value").and_then(number_written) {
+                match method
+                    .argument("fill_value")
+                    .and_then(numeric_literal_written)
+                {
                     Some(written) => rule_refusal_because(
                         Rule::MomentIsNotShiftedInAnOpenNumber,
                         &format!("`fill_value={written}`"),
@@ -253,8 +256,8 @@ impl Walker<'_> {
         {
             return Ok(Some(rule_refusal_because(rule, &said)));
         }
-        // A literal clipped by a struct: Polars reads the struct as the bound of the number it
-        // clips through a kernel that borrows the number's series from it, and panics,
+        // A literal clipped by a struct: Polars reads the struct as the bound of the literal it
+        // clips through a kernel that borrows the literal's series from it, and panics,
         // where it refuses the clip of a string, a Boolean or a null as no dtype it takes.
         if matches!(*cur, Cur::Value { .. })
             && receiver_is_literal
@@ -271,9 +274,9 @@ impl Walker<'_> {
             )));
         }
         // A struct filled with a numeric literal without an explicit dtype, as a key of a group by:
-        // Polars fills it with a struct of the number, and its streaming engine panics where the
-        // filled struct is a key of the groups, or refuses the cast of the number to a string field
-        // of the struct.
+        // Polars fills it with a struct of the literal, and its streaming engine panics where the
+        // filled struct is a key of the groups, or refuses the cast of the literal to a string
+        // field of the struct.
         if matches!(
             cur,
             Cur::Value {
@@ -295,7 +298,7 @@ impl Walker<'_> {
 
 /// An integer or float literal as the text form writes it, where `value` is one, given alone or
 /// as `pl.lit` of one with no methods.
-fn number_written(value: &Value) -> Option<String> {
+fn numeric_literal_written(value: &Value) -> Option<String> {
     let value = match value {
         Value::Expression(expression) => match expression.root() {
             dageist_engine_contract::Root::Call(root)
@@ -308,8 +311,8 @@ fn number_written(value: &Value) -> Option<String> {
         value => value,
     };
     match value {
-        Value::Integer(number) => Some(number.to_string()),
-        Value::Float(number) => Some(format!("{number:?}")),
+        Value::Integer(integer) => Some(integer.to_string()),
+        Value::Float(float) => Some(format!("{float:?}")),
         _ => None,
     }
 }

@@ -120,14 +120,14 @@ pub(crate) const CORPUS: Snapshot = Snapshot {
     files: &[
         Fixture {
             name: "corpus-roots.json",
-            holds: "Each way that an expression begins: a column, a connected value or list, a \
-                    literal, a hole and each function. The file also holds the conditions and one \
-                    in each context.",
+            holds: "Each root of an expression: a column, a connected value or list, a literal, \
+                    a hole and each function. The file also holds the conditions and one in each \
+                    context.",
         },
         Fixture {
             name: "corpus-methods.json",
-            holds: "Each method after each shape of value that the engine allows before it. The \
-                    file also holds one method in each context.",
+            holds: "Each method after a value of each result length that the engine allows before \
+                    it. The file also holds one method in each context.",
         },
         Fixture {
             name: "corpus-parameters.json",
@@ -200,7 +200,7 @@ pub(crate) const MEMORY: Snapshot = Snapshot {
     test: "memory::tests::the_snapshot_is_what_the_host_reports",
     refresh: "DAGEIST_REFRESH_MEMORY",
     fails_after: "what the host writes of the memory of the machine and of the engine worker, \
-                  the text of a size, or the command `engine_memory`",
+                  the string of a size, or the command `engine_memory`",
     files: &[Fixture {
         name: "memory.json",
         holds: "The views of the memory of the machine and of the engine worker. The test builds \
@@ -342,8 +342,8 @@ pub(crate) const OFFERS: Snapshot = Snapshot {
         },
         Fixture {
             name: "literal-sample-values.json",
-            holds: "What `read_literal` reads from each number and string that the starting \
-                    steps of the editor hold.",
+            holds: "What `read_literal` reads from each numeric and string literal that the \
+                    starting steps of the editor hold.",
         },
         Fixture {
             name: "options.json",

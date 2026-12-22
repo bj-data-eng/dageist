@@ -101,7 +101,7 @@ impl From<ListOrigin> for Origin {
 pub enum InputKind {
     /// A table, with its columns in order.
     Table(Vec<ColumnDescription>),
-    /// A single value.
+    /// A connected value.
     Value {
         /// The short name of its dtype.
         dtype: String,
@@ -160,7 +160,7 @@ impl InputDescription {
 pub enum InputBinding {
     /// A lazy frame, whose schema can be resolved by the engine.
     Table(Frame),
-    /// A single typed value.
+    /// A connected value.
     Value(Scalar),
     /// A materialized column or parameter list.
     List(ConnectedColumn),
@@ -185,7 +185,7 @@ struct Connected {
 /// The dtype and shape of a connected value or list, as seen by the editor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputLiteral<'a> {
-    /// A single value.
+    /// A connected value.
     Value(&'a Dtype),
     /// The elements of a connected column or parameter list.
     List(&'a Dtype),
@@ -303,7 +303,7 @@ impl Inputs {
         )
     }
 
-    /// Binds a single value set on the graph.
+    /// Binds a value set on the graph.
     ///
     /// # Errors
     ///

@@ -5,20 +5,21 @@
 //! The methods are `Expr.is_sorted`, which says whether the values are in order, `get`, which gives
 //! the value at an index, `rle`, which gives each run of equal values with its length,
 //! `to_physical`, which gives the values as they are stored, and `arr.reverse`, which reverses each
-//! array of a column of arrays.
+//! sub-array of an `Array` column.
 //!
-//! Python refuses nothing of these before Polars is asked: `is_sorted` passes its two Boolean
-//! parameters on as they are, each a Boolean or `None`; `get` reads its `index` as an expression,
-//! and a number written alone is a literal; `arr.reverse` is `eval(element().reverse())`. Polars
-//! refuses, whatever the values, a `get` whose index is not one value at schema resolution, and a
-//! receiver that is no array for `arr.reverse`. What the rows decide, an index out of bounds, an
-//! index that is no integer, and the values a call after `rle` reads, is for a `Known` line.
+//! Python refuses nothing of these before Polars is asked. `is_sorted` passes its two Boolean
+//! parameters on as they are, each a Boolean or `None`. `get` reads its `index` as an expression,
+//! so that a Python `int` or `float` is a literal. `arr.reverse` is `eval(element().reverse())`.
+//! Whatever the values, Polars refuses a `get` whose index is not a scalar at schema resolution. It
+//! also refuses an `arr.reverse` of a receiver that is no array. What the rows decide, an index out
+//! of bounds, an index that is no integer, and the values a call after `rle` reads, is for a
+//! `Known` line.
 //!
 //! What the grids cross:
 //!
 //! - the receiver of each method: a column of every class and dtype of the world, lists, arrays and
 //!   structs included, each time unit, time zone and precision a column of its own, in each form:
-//!   the column, one value of it, its first row, and a literal of the class (the grid of the
+//!   the column, its first value, its first row, and a literal of the class (the grid of the
 //!   receivers);
 //! - each engine Polars executes a query with, the one it picks, the in-memory one and the
 //!   streaming one, in every grid but the grid of the indexes of `get`, which asks the one it
@@ -27,7 +28,7 @@
 //!   pivot's aggregate (the grids of the contexts, of a call after a method, of the elements
 //!   `to_physical` stores and of the made indexes);
 //! - a call after each method, which reads what it gives: an aggregation, a slice of the rows and
-//!   of each array, a call of the dtype, a field of the struct `rle` gives, and a window around
+//!   of each sub-array, a call of the dtype, a field of the struct `rle` gives, and a window around
 //!   them;
 //! - the elements `to_physical` stores as another dtype, in a list, an array and a struct, and a
 //!   call that reads them;
@@ -181,15 +182,15 @@ impl Made {
             Self::FirstOfFirst => "the first value of the first value",
             Self::FirstPlusOne => "the first value and one",
             Self::LenLessOne => "the rows less one",
-            Self::LiteralPlusLiteral => "a number and a number",
-            Self::ExplicitLiteralPlusLiteral => "a number of Int64 and a number",
-            Self::FirstOfLiteral => "the first value of a number",
-            Self::GetOfLiteral => "the value get gives of a number",
+            Self::LiteralPlusLiteral => "an integer literal and another",
+            Self::ExplicitLiteralPlusLiteral => "an integer literal as Int64 and another",
+            Self::FirstOfLiteral => "the first value of an integer literal",
+            Self::GetOfLiteral => "the value get gives of an integer literal",
             Self::Max => "the maximum",
             Self::Sum => "the sum",
             Self::SumOfTwo => "the sum of two values",
-            Self::SumHead => "the sum cut to one value",
-            Self::FirstHead => "the first value cut to one value",
+            Self::SumHead => "the sum sliced to one value",
+            Self::FirstHead => "the first value sliced to one value",
         }
     }
 
@@ -387,7 +388,7 @@ fn afters() -> Choices<After> {
             json!({ "index": doc::integer_literal(0) }),
         )],
     );
-    // The slices of the rows, and the slices of each array as an array, which the width of the
+    // The slices of the rows, and the slices of each sub-array as an array, which the width of the
     // array the slice makes is read from.
     add(
         Which::ArrReverse,
@@ -908,7 +909,7 @@ fn stored_elements() -> Choices<Stored> {
         );
     }
     axis.leave_out(
-        "a list or an array of datetimes in a zone, of lengths of time, of times of day \
+        "a list or an array of time-zone-aware datetimes, of durations, of times \
          or of decimals",
         "`to_physical` stores their elements as Int64, or as Int128 for a decimal, which Polars \
          accepts, and the tables hold no row of them, so the walk refuses it by the rule \
@@ -916,7 +917,7 @@ fn stored_elements() -> Choices<Stored> {
          crosses each of these lists and arrays, with the line that holds the refusal citing #429",
     )
     .leave_out(
-        "a list or an array of datetimes in no zone in the milliseconds or the \
+        "a list or an array of naive datetimes in the milliseconds or the \
          nanoseconds",
         "the walk reads them as the class of naive Datetimes, as it reads those of the \
          microseconds, and `to_physical` stores them as the same Int64, a list or an array of \
@@ -924,7 +925,7 @@ fn stored_elements() -> Choices<Stored> {
          them",
     )
     .leave_out(
-        "a list or an array of integers, floats, text, flags or nulls",
+        "a list or an array of integers, floats, strings, Booleans or nulls",
         "`to_physical` gives them as they are, so a read after it is the read of the list or the \
          array itself, which the grids of the lists and arrays hold for each inner dtype; those \
          the tables do not measure, the numerics of other widths and the nulls, the walk refuses \
@@ -938,7 +939,7 @@ fn stored_elements() -> Choices<Stored> {
          either (#237)",
     )
     .leave_out(
-        "a struct of a column of another unit, zone, precision or class, its field",
+        "a struct of a column of another time unit, time zone, precision or class, its field",
         "the fields crossed hold each way a dtype is stored: a date, a naive and a time-zone-aware \
          Datetime, a Duration, a Time, a decimal, and a list and an array of dates, as an integer \
          of the width `to_physical` gives, and every other dtype is stored as it is; the grid of \
@@ -948,26 +949,26 @@ fn stored_elements() -> Choices<Stored> {
         "the reads min and sort of a list or an array",
         "`list.min`, `list.sort` and `arr.sort` give the elements, or a list or an array of them, \
          as their own dtype before `to_physical` and as the stored one after, as `list.max`, \
-         `first` and `get` do; `arr.min` and `arr.max` of an array of dates or of naive Datetimes \
+         `first` and `get` do. `arr.min` and `arr.max` of an array of dates or of naive Datetimes \
          panic in Polars 2.2.0 before `to_physical`, which the tables refuse by \
-         element-dtype-is-implemented, and give the stored numbers after; the tables hold a line \
+         element-dtype-is-implemented, and give the stored integers after. The tables hold a line \
          of each for the stored class, which the walk reads",
     )
     .leave_out(
         "the reads mean, median, std and var of a list or an array",
-        "after `to_physical` they give a `Float64` of the stored numbers; before it, `mean` and \
-         `median` give a Datetime for a list of dates or of Datetimes, which the tables hold, and \
-         a `Float64` of the numbers for an array of them, for which the tables hold a Datetime \
-         that the rows refuse, `std` gives a `Float64` of nulls for both, for which the tables \
-         hold a Datetime that the rows refuse, and `var` is refused by Polars for a list of them, \
-         which the tables hold, and gives a `Float64` of nulls for an array of them, for which the \
-         tables hold a Datetime that the rows refuse; the tables hold a line of each for the \
-         stored class, which the walk reads",
+        "after `to_physical` they give a `Float64` of the stored integers. Before it, `mean` and \
+         `median` give a Datetime for a list of dates or of Datetimes, which the tables hold. For \
+         an array of them they give a `Float64` of the integers, for which the tables hold a \
+         Datetime that the rows refuse. `std` gives a `Float64` of nulls for both, for which the \
+         tables hold a Datetime that the rows refuse. `var` is refused by Polars for a list of \
+         them, which the tables hold. It gives a `Float64` of nulls for an array of them, for \
+         which the tables hold a Datetime that the rows refuse. The tables hold a line of each for \
+         the stored class, which the walk reads",
     )
     .leave_out(
         "the reads n_unique, arg_min and arg_max of a list or an array",
         "they give a `UInt32` whether the elements are stored as they are or as \
-         numbers, so no dtype that `to_physical` changes is read by them",
+         integers, so no dtype that `to_physical` changes is read by them",
     )
     .leave_out(
         "the reads of a struct's field other than sum and max",
@@ -986,7 +987,7 @@ fn stored_grid() -> Verdicts<Outcome> {
         .axis(
             ExpressionContext::axis("context").keep_unless(|_, expression_context| {
                 (*expression_context == ExpressionContext::PivotAggregate).then(|| {
-                    "a pivot's aggregate begins with element(), whose class the walk does not \
+                    "the root of a pivot's aggregate is element(), whose class the walk does not \
                      know, so a call that reads what `to_physical` stores of it cannot be told: \
                      the grid of the contexts crosses it with no call after"
                         .to_owned()
@@ -1139,7 +1140,7 @@ fn get_null_on_oob_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "form",
-                [("a column", Form::Column), ("one value", Form::Scalar)],
+                [("a column", Form::Column), ("a scalar", Form::Scalar)],
             )
             .leave_out(
                 "every other form",
@@ -1182,7 +1183,7 @@ fn indexes_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "form",
-                [("a column", Form::Column), ("one value", Form::Scalar)],
+                [("a column", Form::Column), ("a scalar", Form::Scalar)],
             )
             .leave_out(
                 "every other form",
@@ -1263,10 +1264,9 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("form", "the first row"),
-            "the first row is a scalar on every table that has a row, which Polars meets with \
-             each of the rows of the others or accepts as a scalar, and the walk reads it as a \
-             count the data decide, which is neither a scalar nor the table's rows: stricter by \
-             design",
+            "the first row is a scalar on every table that has a row, which Polars broadcasts to \
+             the rows of the others or accepts as a scalar. The walk reads it as a count the data \
+             decide, which is neither a scalar nor the table's rows: stricter by design",
         )
         .saying_one_of(&[
             "rule values-meet-in-count",
@@ -1275,7 +1275,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("context", "pivot aggregate"),
-            "Polars lets an aggregation that gives a value for each row of its group stand in a \
+            "Polars lets an aggregation that gives one value per row of its group stand in a \
              pivot where the walk refuses it: stricter by design",
         )
         .saying("rule pivot-aggregate-gives-one-value"),
@@ -1314,9 +1314,9 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
             rle().is("form", "a column"),
             "every column of the sample holds three values of which no two neighbours are equal, \
              and the column of nulls is one run, so the runs are as many as the table's rows, or \
-             one; Polars meets them with what stands beside them, and the walk reads them as a \
-             count the data decide and refuses them where the count must be one or the rows: \
-             stricter by design, on a sample whose runs are its rows by chance (#232)",
+             one. Polars combines them with the other operands. The walk reads them as a count \
+             the data decide and refuses them where the count must be one or the rows: stricter \
+             by design, on a sample whose runs are its rows by chance (#232)",
         )
         .saying_one_of(&[
             "rule values-meet-in-count",
@@ -1333,10 +1333,10 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
         .saying("the table with no rows give Struct(value:"),
         Known::new(
             Kind::WalkRefusesOnly,
-            rle().one_of("form", ["a literal", "one value"]),
+            rle().one_of("form", ["a literal", "a scalar"]),
             "the runs of a scalar are one run, a column of one row, which the walk counts as \
-             exactly one and not as a scalar, and refuses where the count must be one value or \
-             the table's rows; Polars accepts that run as the value of a condition and as the \
+             exactly one and not as a scalar. It refuses the run where it requires a scalar or \
+             the table's rows. Polars accepts that run as the value of a condition and as the \
              partition of a window: stricter by design",
         )
         .saying_one_of(&[
@@ -1426,7 +1426,7 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
         .saying_one_of(&["Datetime(", "Duration(", "Decimal("]),
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().is("index", "a number and a number"),
+            Pattern::new().is("index", "an integer literal and another"),
             "an integer literal without an explicit dtype that is added to another has the dtype \
              Polars resolves beside it, which the walk leaves not known (#227)",
         )
@@ -1436,9 +1436,9 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
             Pattern::new()
                 .contains_one_of(axis, ["Expr.to_physical"])
                 .contains_one_of("receiver", ["List(", "Array("]),
-            "the tables measure `to_physical` of a list or an array by the dtype of its elements, \
-             on those of the integers and Float64, strings, Booleans, dates and naive Datetimes; \
-             the rule element-dtype-is-measured refuses the others, which Polars accepts, giving \
+            "the tables measure `to_physical` of a list or an array by its inner dtype, on the \
+             integers and Float64, strings, Booleans, dates and naive Datetimes. The rule \
+             element-dtype-is-measured refuses the others, which Polars accepts, giving \
              the list or the array of the dtype it stores the elements as, as the walk tells of a \
              field of a struct (#429)",
         )
@@ -1489,9 +1489,9 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
                     "Expr.arr.reverse then arr.slice as an array",
                 ],
             ),
-            "Polars 2.2.0 panics on the first values, the last values or a slice of each array \
-             sliced as an array, where the column holds a null array, with or without \
-             `arr.reverse` before the slice, and Polars' main branch panics so too (a Polars bug \
+            "Polars 2.2.0 panics on the first values, the last values or a slice of each \
+             sub-array sliced as an array, where the column holds a null array, with or without \
+             `arr.reverse` before the slice. Polars' main branch panics so too (a Polars bug \
              candidate, #292)",
         )
         .saying("length of values"),
@@ -1613,6 +1613,6 @@ fn every_index_of_get_is_what_polars_says() {
 }
 
 #[test]
-fn an_index_that_is_one_value_before_execution_is_what_polars_says_in_every_context() {
+fn a_made_index_of_get_is_what_polars_says_in_every_context() {
     made_indexes_grid().assert_agree(&known(), 500);
 }

@@ -32,8 +32,8 @@ function plus<Name extends ListName>(
 }
 
 describe('the census the host wrote', () => {
-  it('lists the kinds of what an expression begins with, of parameter and of option, the classes of dtype, the causes and rules of a refusal, the states of a step and the kinds of input and of value', () => {
-    // Each kind of what an expression begins with: a column, a connected value and list, a hole,
+  it('lists the kinds of root of an expression, of parameter and of option, the classes of dtype, the causes and rules of a refusal, the states of a step and the kinds of input and of value', () => {
+    // Each kind of root of an expression: a column, a connected value and list, a hole,
     // five kinds of literal.
     const roots = new Set(census.roots.map((root) => root.kind));
     expect(roots).toEqual(
@@ -105,8 +105,8 @@ describe('the census the host wrote', () => {
 
   it('parses the entered input of a date and of a duration where a literal target takes one, and no other temporal value', () => {
     // A date is parsed as the string of the day with the class Date, in a literal target that takes a date; a
-    // duration has no class. Neither begins an expression: the literal an expression begins with is
-    // an integer, a float, a string, a Boolean or a list.
+    // duration has no class. Neither is the root of an expression: a root literal is an integer, a
+    // float, a string, a Boolean or a list.
     const targets = census.literalReadings.map((reading) => reading.target.kind);
     expect(targets).toContain('duration');
     expect(census.literalReadings).toContainEqual({
@@ -119,7 +119,7 @@ describe('the census the host wrote', () => {
 });
 
 describe('a variant the census gains that the editor lacks', () => {
-  it('is refused by the host’s decoder where it is a kind of what an expression begins with that the contract does not name', () => {
+  it('is refused by the host’s decoder where it is a kind of root that the contract does not name', () => {
     const odd = { ...census, roots: [...census.roots, { kind: 'dateTime' }] };
 
     expect(() => decodeCensus(odd)).toThrow(DecodeError);
@@ -158,7 +158,7 @@ describe('a variant the census gains that the editor lacks', () => {
     ).toEqual(['root function polars.a_new_start']);
   });
 
-  it('fails the check where it is a literal of a kind the grid test begins no expression with, such as a date', () => {
+  it('fails the check where it is a literal of a kind that is no root in the grid test, such as a date', () => {
     const withDate: Census = {
       ...plus('literalValues', { literal: 'date', dtype: 'Date', readable: false }),
       roots: [...census.roots, { kind: 'literal', literal: 'date' }],

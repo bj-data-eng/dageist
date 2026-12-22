@@ -9,9 +9,9 @@
 //!   predicate (`all_horizontal` of several), which the native `remove` keeps the rows it is not
 //!   true of by, so a row where it is null is kept. Python reads a predicate that is a bare `True`
 //!   or `False` apart (it skips a `False`, clears the table for a `True`, and raises `TypeError`
-//!   for a bare number or a string that is no column), which a document does not write: its `True`
-//!   is `polars.lit(True)`, an expression like any other (issue 408 tracks telling the two apart),
-//!   so the several forms below hold the Booleans as expressions;
+//!   for a bare numeric value or a string that is no column), which a document does not write: its
+//!   `True` is `polars.lit(True)`, an expression like any other (issue 408 tracks telling the two
+//!   apart), so the several forms below hold the Booleans as expressions;
 //! - `gather` makes a list of integers an `Int64` series and any other `indices` an expression (an
 //!   integer written alone is `lit` of it), selects it from the table, and gives the native
 //!   `gather` that table of indices, which Polars refuses unless it is one column of an integer
@@ -21,7 +21,7 @@
 //!
 //! What the grids cross:
 //!
-//! - `remove`'s one predicate for a column of every class, as a column, one value of it, its first
+//! - `remove`'s one predicate for a column of every class, as a column, a scalar of it, its first
 //!   row, a literal of its class, a null of its dtype and a numeric literal, on three tables (three
 //!   rows with a null among them, no rows, every column all null) and in each of Polars' engines;
 //!   one constraint, the column equal to each of those forms; the forms of several predicates and
@@ -29,7 +29,7 @@
 //!   others and twice, a Boolean column, a constraint, and both; and a predicate of every class,
 //!   those forms of it, before and after a Boolean column, which Polars combines with
 //!   `all_horizontal`, casting;
-//! - `gather`'s indices for a column of every class, as a column, one value of it, its first row, a
+//! - `gather`'s indices for a column of every class, as a column, a scalar of it, its first row, a
 //!   literal of its class and a null of its dtype, with `null_on_oob` unset, true and false; every
 //!   integer a document writes at its edges, and list literals of integers, at the indices that are
 //!   in the rows, out of bounds, negative and no index; expressions of integers that differ in how
@@ -49,8 +49,8 @@
 //!
 //! What the axes leave out, and why, each on its axis and named in the tally:
 //!
-//! - a Boolean, a number or a string written alone as a predicate, as Python reads it: a document
-//!   writes its values as `lit` of them (issue 408 tracks what a bare value is);
+//! - a Boolean, a numeric value or a string written alone as a predicate, as Python reads it: a
+//!   document writes its values as `lit` of them (issue 408 tracks what a bare value is);
 //! - a series or an array of Booleans as a mask, which a document holds none of;
 //! - a `LazyFrame` of indices, since another table is another node, and a `Series` or an array of
 //!   indices, which a document holds none of;
@@ -137,7 +137,7 @@ fn value_forms() -> Choices<Form> {
         "form",
         [
             ("a column", Form::Column),
-            ("one value", Form::Scalar),
+            ("a scalar", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
             ("a null of the dtype", Form::NullWithDtype),
@@ -148,7 +148,7 @@ fn value_forms() -> Choices<Form> {
 
 /// What a grid leaves out of the forms of a value: Python reads one written alone.
 const WRITTEN_ALONE: (&str, &str) = (
-    "a flag, a number or a string written alone",
+    "a Boolean, a numeric value or a string written alone",
     "Python reads a value written alone apart from the expression `lit` of it (as a predicate a \
      Boolean clears the table or is skipped, and a string names a column), which a document does \
      not write: its values are `lit` of them, which the forms of the grid hold (#408)",
@@ -190,7 +190,7 @@ fn index_forms() -> Choices<Form> {
         "form",
         [
             ("a column", Form::Column),
-            ("one value", Form::Scalar),
+            ("a scalar", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
             ("a null of the dtype", Form::NullWithDtype),
@@ -814,7 +814,7 @@ fn the_literal_indices_of_a_gather_are_what_polars_says() {
 }
 
 /// An expression of integers that tells apart what the indices are made of: the columns of indices
-/// in bounds and out of bounds, one value and the first rows of them, a sum, a column that is made,
+/// in bounds and out of bounds, a scalar and the first rows of them, a sum, a column that is made,
 /// and several columns.
 fn index_expressions() -> Vec<(&'static str, Value, Option<Expr>)> {
     let n = || col("n");
@@ -1173,7 +1173,7 @@ fn several_items() -> Vec<Items> {
             named: vec![],
         },
         Items {
-            label: "one value beside a column",
+            label: "a scalar beside a column",
             exprs: vec![head_of("n", 1), column("m")],
             named: vec![],
         },
@@ -1319,15 +1319,16 @@ fn same_dtypes(point: &Point) -> Result<(), String> {
     let literals = |_: &str| None;
     let connected = Connected::new(&tables, &literals);
     let planned = panics::watch(|| ask::schema_of(one, 0, &case.working, connected))
-        .map_err(|panic| format!("Polars panicked planning the step: {panic}"))?
+        .map_err(|panic| format!("Polars panicked at schema resolution of the step: {panic}"))?
         .ok_or("the step cannot be asked")?
-        .map_err(|refused| format!("Polars refused the plan: {}", refused.reason))?;
+        .map_err(|refused| format!("Polars refused at schema resolution: {}", refused.reason))?;
     let ran = panics::watch(|| ask::collect(one, 0, &case.working, connected, 100))
-        .map_err(|panic| format!("Polars panicked running the step: {panic}"))??;
+        .map_err(|panic| format!("Polars panicked at execution of the step: {panic}"))??;
     let expected_schema = expected.schema();
     if planned.len() != expected_schema.len() || ran.width() != expected.width() {
         return Err(format!(
-            "the step gives {} columns planned and {} run, where Polars' own method gives {}",
+            "the step gives {} columns at schema resolution and {} at execution, where Polars' \
+             own method gives {}",
             planned.len(),
             ran.width(),
             expected_schema.len()
@@ -1338,8 +1339,8 @@ fn same_dtypes(point: &Point) -> Result<(), String> {
         if planned_here.map(|(held, dtype)| (held.as_str(), dtype)) != Some((name.as_str(), dtype))
         {
             return Err(format!(
-                "the step plans {planned_here:?} as the column {index}, where Polars' own method \
-                 gives {name}: {dtype}"
+                "the schema of the step gives {planned_here:?} as the column {index}, where \
+                 Polars' own method gives {name}: {dtype}"
             ));
         }
         if ran
@@ -1580,7 +1581,7 @@ fn first_row_of_a_predicate() -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         Pattern::new().is("form", "the first row"),
-        "the first row is one row on every table that has one, which Polars takes as the one value \
+        "the first row is one row on every table that has one, which Polars takes as the scalar \
          it is where it is a predicate, and the walk reads it as a count the data decide, which is \
          neither a scalar nor the table's rows, and refuses it as it does a filter's: stricter by \
          design (#232)",
@@ -1619,14 +1620,14 @@ const CASTS_TO_BOOLEAN: [&str; 5] = ["Int8", "UInt8", "Float16", "Decimal(10, 2)
 /// The forms of a predicate other than a numeric literal, which is of no class of a column.
 const ALL_BUT_A_LITERAL_WITHOUT_DTYPE: [&str; 5] = [
     "a column",
-    "one value",
+    "a scalar",
     "the first row",
     "a literal",
     "a null of the dtype",
 ];
 
 /// The forms of a predicate that read the column of the cell, a value of which reaches the cast.
-const FORMS_THAT_READ_THE_COLUMN: [&str; 3] = ["a column", "one value", "the first row"];
+const FORMS_THAT_READ_THE_COLUMN: [&str; 3] = ["a column", "a scalar", "the first row"];
 
 /// The tables on which no value reaches the cast that `all_horizontal` makes.
 const NO_VALUE_REACHES_THE_CAST: [&str; 2] = ["no rows", "every column all null"];
@@ -1822,10 +1823,11 @@ fn known_seq_item() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("step", "with_columns_seq")
                 .is("form", "the first row"),
-            "the first row is one row on every table that has one, which Polars broadcasts to the rows of \
-             the table as it does one value, and the walk reads it as a count the data decide, which \
-             is neither a scalar nor the table's rows, and refuses it as a column `with_columns` adds, \
-             which has as many values as the table has rows: stricter by design (#232)",
+            "the first row is one row on every table that has one, which Polars broadcasts to the \
+             rows of the table as it does a scalar, and the walk reads it as a count the data \
+             decide, which is neither a scalar nor the table's rows, and refuses it as a column \
+             `with_columns` adds, which has as many values as the table has rows: stricter by \
+             design (#232)",
         )
         .saying("rule values-meet-in-count"),
     ]);
@@ -1838,10 +1840,10 @@ fn known_seq_several() -> Vec<Known<Kind>> {
     known.extend([
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("items", "one value beside a column"),
-            "the first row is one row on every table that has one, which Polars broadcasts as the one \
-             value it is, and the walk reads it as a count the data decide, which is neither one \
-             value nor the table's rows, and refuses it beside a column: stricter by design (#232)",
+            Pattern::new().is("items", "a scalar beside a column"),
+            "the first row is one row on every table that has one, which Polars broadcasts as the \
+             scalar it is, and the walk reads it as a count the data decide, which is neither a \
+             scalar nor the table's rows, and refuses it beside a column: stricter by design (#232)",
         )
         .saying("rule values-meet-in-count"),
         Known::new(
@@ -1856,7 +1858,7 @@ fn known_seq_several() -> Vec<Known<Kind>> {
                 ],
             ),
             "the first two values of a column are as many as the rows of a table of no rows, which \
-             is zero, so Polars meets them with the rows there, and the walk reads two values as a \
+             is zero, so Polars combines them with the rows there, and the walk reads two values as a \
              count the data decide, which is neither a scalar nor the table's rows: the sample's \
              rows by chance (#232)",
         )

@@ -240,7 +240,7 @@ fn truncate_cuts_after_the_decimals_toward_zero() {
 }
 
 #[test]
-fn significant_figures_keep_the_leading_digits_of_a_number() {
+fn significant_figures_keep_the_leading_digits_of_a_float() {
     // The example of Polars' documentation.
     let frame = df!("x" => [0.01234_f64, 3.333, 1234.0]).unwrap();
     let two = Arguments::new().with("digits", integer_literal(2));
@@ -310,7 +310,7 @@ fn a_number_of_decimal_places_python_cannot_take_as_a_u32_is_out_of_range() {
 }
 
 #[test]
-fn significant_figures_must_be_given_and_fit_a_signed_32_bit_number() {
+fn significant_figures_must_be_given_and_fit_a_signed_32_bit_integer() {
     let missing = method("Expr.round_sig_figs", col("f"), &no_arguments()).unwrap_err();
     assert!(matches!(
         missing,

@@ -2,25 +2,24 @@
 //! Polars: where each expression in it stands, what each call of it follows,
 //! whether each call may stand there and whether the expression may end.
 //!
-//! The walk follows the document as execution does: the arguments of a call
-//! first, each expression from its first call method by method, the way it is
-//! placed in the named positions that hold it. Every call of an expression is asked of
-//! [`allowed::offer`], at the `InsertionPoint` the expression has come to, with the dtypes of
-//! the arguments chosen for its expression parameters, the options it is given,
-//! and, for the first call, the dtype of the column or literal it reads. Every
-//! expression that a position holds is asked whether it may end there, and a
-//! join's key whether it holds an aggregate beside a column, or a column compared
-//! with a null. A join's keys are also asked whether they pair the same two output
-//! names twice, which Polars refuses, and `on` is walked against both tables, as
-//! Polars reads it. The options a step is given are asked of [`dageist_catalog::allowed::options`].
+//! The walk follows the document as execution does: the arguments of a call first, each expression
+//! from its root method by method, the way it is placed in the named positions that hold it.
+//! Every call of an expression is asked of [`allowed::offer`](crate::allowed::offer), at the
+//! `InsertionPoint` the expression has come to, with the dtypes of the arguments chosen for its
+//! expression parameters, the options it is given, and, for the root, the dtype of the column
+//! or literal it reads. Every expression that a position holds is asked whether it may end there,
+//! and a join's key whether it holds an aggregate beside a column, or a column compared with a
+//! null. A join's keys are also asked whether they pair the same two output names twice, which
+//! Polars refuses, and `on` is walked against both tables, as Polars reads it. The options a step
+//! is given are asked of [`dageist_catalog::allowed::options`].
 //!
 //! The tables are measured, so what they cannot say is not guessed: an expression
 //! whose dtype is not known where a method follows it is not asked from there
 //! on, and the walk says it cannot tell.
 //!
-//! An expression that begins with a hole waits for a function, so the walk puts its questions off
-//! until one is picked. An expression that begins with a connected input is walked as a literal of
-//! the dtype of that input. The lines of the tables for a literal then judge it. A name without a
+//! An expression whose root is a hole waits for a function, so the walk puts its questions off
+//! until one is picked. An expression whose root is a connected input is walked as a literal of the
+//! dtype of that input. The lines of the tables for a literal then judge it. A name without a
 //! connected input leaves what follows it unknown.
 
 mod arguments;
@@ -72,7 +71,7 @@ impl WalkedCall {
         }
     }
 
-    /// What the call follows: no value for the first call, otherwise the value or the
+    /// What the call follows: no value for the root, otherwise the value or the
     /// condition before it. `None` where that is not known, because the dtype
     /// of what comes before it is not.
     #[must_use]
@@ -80,10 +79,10 @@ impl WalkedCall {
         self.follows
     }
 
-    /// Whether the call may stand there and what it gives, as [`allowed::offer`]
-    /// answered. `None` where it was not asked. Where the dtype of an argument
-    /// was not known it was asked with the arguments that were, so what it says
-    /// the call gives is not what the expression has; the `InsertionPoint` values say that.
+    /// Whether the call may stand there and what it gives, as
+    /// [`allowed::offer`](crate::allowed::offer) answered. `None` where it was not asked. Where the
+    /// dtype of an argument was not known it was asked with the arguments that were, so what it
+    /// says the call gives is not what the expression has; the `InsertionPoint` values say that.
     #[must_use]
     pub const fn verdict(&self) -> Option<&Verdict> {
         self.verdict.as_ref()
@@ -107,11 +106,11 @@ pub struct WalkedExpression {
 }
 
 impl WalkedExpression {
-    /// Whether the walk gives the expression no expression: it begins with what picks no column, it
-    /// is an unnest of a struct of no field, it is a call given what gives none that the call does
-    /// not leave out, it begins with a function that flattens its inputs and is given only what
-    /// gives none, or it follows one of these. An expression at a position no context names is not
-    /// told, and is false.
+    /// Whether the walk gives the expression no expression. This is so where its root picks no
+    /// column, or where it is an unnest of a struct of no field. It is so for a call that is given
+    /// what gives none and does not leave it out. It is so where its root is a function that
+    /// flattens its inputs and each input gives none. It is also so for what follows one of these.
+    /// An expression at a position no context names is not told, and is false.
     #[must_use]
     pub const fn gives_no_expression(&self) -> bool {
         self.gives_none
@@ -137,9 +136,9 @@ impl WalkedExpression {
         &self.calls
     }
 
-    /// The `InsertionPoint` of each method, in order, and after them the one a method
-    /// added at the end would stand in. `None` where the context or what comes
-    /// before is not known. They are what [`allowed::offers`] is asked at.
+    /// The `InsertionPoint` of each method, in order, and after them the one a method added at the
+    /// end would stand in. `None` where the context or what comes before is not known. They are
+    /// what [`allowed::offers`](crate::allowed::offers()) is asked at.
     #[must_use]
     pub fn insertion_points(&self) -> Vec<Option<InsertionPoint>> {
         let follows = self
@@ -161,7 +160,7 @@ impl WalkedExpression {
         &self.fields
     }
 
-    /// The names of the columns the expression gives at its first call and after each of its
+    /// The names of the columns the expression gives at its root and after each of its
     /// methods, in the order of [`calls`](Self::calls), each as the walk found them, one for each
     /// column the expression gives, and none where it does not know them: a pattern, which picks
     /// columns the walk does not read, or a name that no call before decided.
@@ -185,10 +184,10 @@ impl WalkedExpression {
         self.ending.as_ref()
     }
 
-    /// How many values the expression gives, where that is neither one value nor as many as the
-    /// table has rows: what the arguments fix of it, such as `head(2)` of a column giving at most
-    /// two values, and where they fix no count, that the count is not known. `None` where the
-    /// expression gives one value or as many as the rows, or where the walk could not say what it
+    /// How many values the expression gives, where that is neither a scalar nor one value per row.
+    /// It holds what the arguments fix of the count, such as at most two values for `head(2)` of a
+    /// column. Where they fix no count, it says that the count is not known. `None` where the
+    /// expression gives a scalar or one value per row, or where the walk could not say what it
     /// gives.
     #[must_use]
     pub const fn count(&self) -> Option<Count> {
@@ -275,9 +274,8 @@ impl Walk {
 }
 
 impl Step {
-    /// What the tables of allowed combinations say of the step as the
-    /// `index`th of a document, when it begins with a table with the schema
-    /// `source`. `inputs` are what its `table` arguments name.
+    /// What the tables of allowed combinations say of the step as the `index`th of a document, when
+    /// its input table has the schema `source`. `inputs` are what its `table` arguments name.
     ///
     /// # Errors
     ///
@@ -340,7 +338,7 @@ impl Step {
         walker.run_over_columns()?;
         walker.reshape_columns()?;
         walker.gather_indices();
-        walker.sliced_by_a_number();
+        walker.sliced_by_an_integer();
         walker.key_names();
         questions.request.check()?;
         Ok(Walk {
@@ -351,24 +349,23 @@ impl Step {
     }
 }
 
-/// What a value that a method took of one value is to Polars. It is one value that no row of a
-/// group takes as the value of the group, which a window refuses, and one that Polars cannot tell
-/// is one before execution, which the parameters that must be a scalar refuse. The two are carried
-/// by what a call reads, and not by the same parameters of it.
+/// What a taken value is to Polars: a scalar that a method took from a scalar. No row of a group
+/// takes it as the value of the group, so a window refuses it. Polars cannot tell before execution
+/// that it is a scalar, so the parameters that must be a scalar refuse it. The two refusals are
+/// carried by what a call reads, and not by the same parameters of it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct Taken {
     /// Whether a window refuses it.
     window: bool,
     /// Whether a parameter that must be a scalar refuses it.
     scalar: bool,
-    /// Whether it ranks the rows of a group by one value that a method took of one value, which no
-    /// row of the group is the value of: a window refuses the call that ranks them, whatever it
-    /// gives after.
+    /// Whether it ranks the rows of a group by a taken value, which is the value of no row of the
+    /// group. A window refuses the call that ranks them, whatever it gives after.
     ranked: bool,
 }
 
 impl Taken {
-    /// What a method that takes some of the values gives of one value.
+    /// What a method that takes some of the values gives of a scalar.
     const ALL: Self = Self {
         window: true,
         scalar: true,
@@ -383,8 +380,8 @@ impl Taken {
         }
     }
 
-    /// Only where the value is one: a count and the rows are refused by their shape, and a ranking
-    /// by a value that was taken stays one.
+    /// Only where the value is a scalar. A count and one value per row are refused by their result
+    /// length, and a ranking by a taken value keeps its mark.
     fn if_one(self, result_length: ResultLength) -> Self {
         if result_length == ResultLength::Scalar {
             self
@@ -397,8 +394,7 @@ impl Taken {
     }
 }
 
-/// What an expression held by an argument has: the class it gives, if known,
-/// and whether it gives one value.
+/// What an expression held by an argument has: the class it gives, if known, and its result length.
 #[derive(Clone, Copy)]
 struct Operand {
     dtype: Option<Representative>,
@@ -413,11 +409,11 @@ struct Operand {
     dynamic: bool,
     /// Whether it is a dynamic literal as a function that finds the supertype of it
     /// and other expressions does, which a cumulative sum and a fill of nulls settle and an
-    /// aggregate gives a dtype to, as [`ForLookup::Dynamic`] says.
+    /// aggregate gives a dtype to, as [`ForLookup::Dynamic`](literals::ForLookup::Dynamic) says.
     dynamic_in_supertype: bool,
-    /// Whether it is the values of such a number gathered into one list, or such a list through
-    /// the calls that keep a list, which `is_in` looks a value up in: Polars makes the set to look
-    /// in as a series of the dynamic dtype and panics where the value is a literal.
+    /// Whether it is the values of such a literal gathered into one list, or such a list through
+    /// the calls that keep a list. `is_in` looks a value up in such a list. Polars makes the set
+    /// to look in as a series of the dynamic dtype and panics where the value is a literal.
     gathered_dynamic: bool,
     result_length: ResultLength,
     /// Whether it is made of literals alone: a value that no column and no aggregate of the table
@@ -426,12 +422,12 @@ struct Operand {
     /// How many values it gives where its result length is [`ResultLength::Counted`], as far as
     /// the arguments fix it.
     count: Count,
-    /// Where it is one value that a method took of one value, or one that meets such a value (the
-    /// first zero or one values of it, which no row of a group takes as the value of the group):
-    /// which a window refuses and which a parameter read as one value refuses.
+    /// Whether it is a taken value, or one broadcast with a taken value. A window refuses it, and
+    /// so does a parameter read as a scalar. A taken value is the first zero or one values of a
+    /// scalar. No row of a group takes it as the value of the group.
     taken: Taken,
-    /// Whether the expression was walked to its end: a refused or unwalked one
-    /// has no shape either.
+    /// Whether the expression was walked to its end: a refused or unwalked one has no result
+    /// length either.
     known: bool,
     /// Whether how many values it gives can be relied on: not where a condition has one
     /// expression for all its values, whose predicate Polars drops where it optimizes the plan
@@ -489,8 +485,8 @@ enum Zone {
     Named(usize),
 }
 
-/// The class of one value of a condition, and whether it is a numeric literal
-/// without an explicit dtype, which adapts to the numbers beside it.
+/// The class of one value of a condition, and whether it is a numeric literal without an explicit
+/// dtype. Such a literal adapts to the numeric values beside it.
 type Valued = (Option<Representative>, Option<LiteralWithoutDtype>);
 
 /// What surrounds a method of an expression besides the expression before it.
@@ -502,18 +498,18 @@ struct Around<'a> {
     /// and the method follows it.
     receiver_literal_without_dtype: Option<LiteralWithoutDtype>,
     /// Whether the value the method follows is a dynamic literal, as the numeric
-    /// literal without an explicit dtype that begins the expression, or what the calls before the
-    /// method keep of it.
+    /// literal without an explicit dtype at the root of the expression is, or what the calls
+    /// before the method keep of it.
     follows_dynamic: bool,
     /// Whether the value the method follows is a dynamic literal as a function that
     /// finds the supertype of it does, which a cumulative sum settles and a function that finds
-    /// the supertype of numeric literals without an explicit dtype keeps open, as
-    /// [`ForLookup::Dynamic`] says.
+    /// the supertype of numeric literals without an explicit dtype keeps dynamic, as
+    /// [`ForLookup::Dynamic`](literals::ForLookup::Dynamic) says.
     follows_dynamic_in_supertype: bool,
     /// Whether the value the method follows is a numeric literal that Polars keeps without an
-    /// explicit dtype at the schema resolution of the call: the literal that begins the expression
-    /// or the values of a condition that are such literals, through the calls that keep it open,
-    /// until a cumulative sum or a call that settles it.
+    /// explicit dtype at the schema resolution of the call: the literal at the root of the
+    /// expression or the values of a condition that are such literals, through the calls that
+    /// keep it open, until a cumulative sum or a call that settles it.
     follows_a_dynamic_value: bool,
     /// The unit the `Datetime` or the `Duration` the method follows is counted in, where it is
     /// known.
@@ -521,7 +517,7 @@ struct Around<'a> {
     /// The width of the array the method follows, where it is known.
     width: Option<usize>,
     /// The precision and the scale of the decimal the method follows, where it is known: the dtype
-    /// of the column or the call that begins the expression, for the method that follows it
+    /// of the column or the call at the root of the expression, for the method that follows it
     /// directly, and none after a call, which no call that follows keeps.
     decimal: Option<(usize, usize)>,
     /// Whether the value the method follows is one that a part widened: a value of one row that a
@@ -534,11 +530,11 @@ struct Around<'a> {
     /// The dtype of no class of the tables that the method follows, where it is a column read as
     /// it is: a binary, a categorical or an enum.
     opaque: Option<Opaque>,
-    /// Whether the expression the method is part of begins with a connected list.
+    /// Whether the root of the expression the method is part of is a connected list.
     from_a_list: bool,
     /// The name the value the method follows is written under, where the expression knows it.
     output_name: Option<&'a str>,
-    /// The value the method gives is a null: the expression begins with a null literal, and the
+    /// The value the method gives is a null. The root of the expression is a null literal, and the
     /// method and each before it keep a null.
     null_kept: bool,
     /// Whether the value the method follows is made of literals alone.
@@ -546,7 +542,7 @@ struct Around<'a> {
     /// Whether the expression the method is part of stands alone where it is held, as what `agg`
     /// or `having` is given, and is no operand of another call.
     alone: bool,
-    /// Whether the method after it is an aggregate, which takes one value of what it gives.
+    /// Whether the method after it is an aggregate, which takes a scalar of what it gives.
     followed_by_an_aggregation: bool,
     /// Whether the expression the method is part of reads no column, which `name.keep` needs.
     reads_no_column: bool,
@@ -559,18 +555,18 @@ enum Cur {
         dtype: Option<Representative>,
         result_length: ResultLength,
         count: Count,
-        /// Where it is one value that a method took of one value, or one that meets such a value:
-        /// which a window refuses and which a parameter read as one value refuses.
+        /// Where it is a taken value, or one broadcast with a taken value. A window refuses it,
+        /// and so does a parameter read as a scalar.
         taken: Taken,
     },
     Condition {
         state: ConditionState,
         values: Vec<Valued>,
-        /// What the predicates and values seen so far give together: one value is broadcast to
-        /// each of them, and the others are as many as one another.
+        /// What the predicates and values seen so far give together. A scalar is broadcast to each
+        /// of them, and the others are as many as one another.
         broadcast_length: (ResultLength, Count),
-        /// Where a predicate or a value so far is one that a method took of one value: which a
-        /// window refuses and which a parameter read as one value refuses.
+        /// Where a predicate or a value so far is a taken value: a window refuses it, and so does
+        /// a parameter read as a scalar.
         taken: Taken,
         /// The zone of each value, where it is a `Datetime` whose zone is known, in the order of
         /// `values`.
@@ -581,14 +577,14 @@ enum Cur {
         /// The fields of each value, where it is a struct whose fields are known, in the order of
         /// `values`.
         structs: Vec<Option<Fields>>,
-        /// Whether every predicate and value so far gives one value, which a
-        /// condition of them gives too.
-        single: bool,
-        /// Whether every value so far gives one value: what the condition is
-        /// where its values are one expression, and the predicates are dropped.
-        values_single: bool,
-        /// Whether every predicate and value so far was walked to its end: a
-        /// refused one has no shape, so the condition has none.
+        /// Whether every predicate and value so far gives a scalar, which a condition of them
+        /// gives too.
+        scalar: bool,
+        /// Whether every value so far gives a scalar: what the condition is where its values are
+        /// one expression, and the predicates are dropped.
+        values_scalar: bool,
+        /// Whether every predicate and value so far was walked to its end: a refused one has no
+        /// result length, so the condition has none.
         known: bool,
     },
     /// Refused: no more is asked of it.
@@ -624,13 +620,15 @@ struct Walker<'a> {
     /// condition, a filter or a step that joins its predicates and constraints and is given
     /// more than one.
     none_is_left_out: bool,
-    /// How many comparisons of missing values with a number that some dtype cannot hold the walk
-    /// met whose dtype of what is compared it could not use, as that is one value, whose dtype
-    /// decides what Polars does and which a limit of the fuzz tests covers, or is not known.
+    /// How many comparisons of missing values with a numeric value that some dtype cannot hold had
+    /// a compared dtype that the walk could not use. That dtype is not known, or the compared
+    /// value is a scalar. The dtype of a scalar decides what Polars does, and a limit of the
+    /// fuzz tests covers that case.
     undecided_folds: usize,
-    /// How many comparisons of missing values of a column the walk met that Polars decides for no
-    /// value of the column, and that end with values for each row: what each leaves is
-    /// a constant repeated to the length of the column, wherever it stands in a key.
+    /// How many expressions the walk met that end with one value per row and hold a comparison of
+    /// missing values that Polars decides. Polars does so because no value of the compared column
+    /// of integers can be the numeric literal. Such a comparison leaves a constant repeated to the
+    /// length of the column, wherever it stands in a key.
     repeated_comparisons: usize,
     /// How many unnests stood in a join's key, whose columns are written by how many keys the
     /// other table expands to.
@@ -644,11 +642,10 @@ struct Walker<'a> {
     written: Vec<(Location, Option<Vec<String>>, bool)>,
     /// The name a pair gives the expression it holds, while that is walked.
     pair_key: Option<String>,
-    /// The items of a select, where each is, and what it gives: the values of the items are met
-    /// by one another in the table the select gives.
+    /// The items of a select, where each is, and what it gives: the items are broadcast with one
+    /// another in the table the select gives.
     selected: Vec<(Location, ResultLength, Count)>,
-    /// Where an expression begins with a connected list that still gives a count of its
-    /// values.
+    /// Where an expression whose root is a connected list still gives a count of its values.
     of_lists: Vec<Location>,
 }
 

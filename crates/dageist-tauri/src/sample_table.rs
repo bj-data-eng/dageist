@@ -318,7 +318,7 @@ pub fn table_block_bytes(
 ///
 /// The first call generates the sample into the application cache.
 #[tauri::command]
-pub async fn open_sample_window<R: Runtime>(
+pub async fn open_sample_working_window<R: Runtime>(
     app: AppHandle<R>,
     keys: u32,
 ) -> Result<TableView, ErrorView> {

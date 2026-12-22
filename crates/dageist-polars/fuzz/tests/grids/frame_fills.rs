@@ -5,31 +5,32 @@
 //!
 //! - `shift` is the select of every column but the column of height, shifted by the method of an
 //!   expression, with the column of height beside, so a table of no column keeps its rows;
-//! - `fill_null` fills the columns of the dtypes its `value` is the Python type of, and the columns
-//!   of the dtype Null, where `value` is a Python number or `bool`: the integers, floats and
-//!   decimals of the dtype list Python holds where `matches_supertype` is true, `Int64` or
-//!   `Float64` where it is false, `Boolean` for a `bool`; the other columns are kept as they are.
-//!   Any other `value` (an expression, a literal given a dtype among them) and every strategy fill
-//!   every column by the method of an expression, on the table with its column of height. The
-//!   document writes a numeric or Boolean literal without an explicit dtype as Python does, so
-//!   `polars.lit(5)` is Python's `5`, and `polars.lit(5, dtype=Int64)` is the expression it is. It
-//!   refuses a value and a strategy given both, neither, and a `limit` beside anything but the
-//!   strategy `forward` or `backward`, before it asks Polars;
+//! - `fill_null` with a Python `int`, `float` or `bool` as `value` fills the columns of the dtypes
+//!   of that Python type and the columns of the dtype Null. For an `int` or a `float`, these dtypes
+//!   are the integers, floats and decimals of the dtype list Python holds where `matches_supertype`
+//!   is true, and `Int64` or `Float64` where it is false. For a `bool`, the dtype is `Boolean`. The
+//!   other columns are kept as they are. Any other `value` (an expression, a literal given a dtype
+//!   among them) and every strategy fill every column by the method of an expression, on the table
+//!   with its column of height. The document writes a numeric or Boolean literal without an
+//!   explicit dtype as Python does, so `polars.lit(5)` is Python's `5`, and `polars.lit(5,
+//!   dtype=Int64)` is the expression it is. It refuses a value and a strategy given both, neither,
+//!   and a `limit` beside anything but the strategy `forward` or `backward`, before it asks Polars;
 //! - `clear(n)` is the table of the schema with `n` rows of nulls, and with no rows where `n` is
 //!   zero or the table has no column; the rows of a negative `n` are refused;
 //! - `unique` is the native step, whose `subset` is a list of expressions, each a column or a value
 //!   Polars adds to the table as a column of its own for the rows to be compared by, and whose
 //!   `keep` is one of Python's four words. Python reads each key as a column name, a selector or an
-//!   expression, and refuses a number or a Boolean written bare before it asks Polars.
+//!   expression, and refuses a bare numeric or Boolean literal before it asks Polars.
 //!
 //! What the grids cross:
 //!
-//! - `shift`'s count `n` and `fill_value` in every form an expression takes (a column, one value,
-//!   the first row, a literal, a typed null, a numeric, string or Boolean literal without an
-//!   explicit dtype, and a list literal) beside the integers and the floats at their edges given
-//!   each dtype or no explicit dtype, the decimal among them, over a column of every class, on
-//!   three tables: three rows with a null among them, no rows, and every column all null, in each
-//!   of Polars' engines, which part on a count that is no integer and on a shift filled in memory;
+//! - `shift`'s count `n` and `fill_value` in every form an expression takes (a column, its first
+//!   value, the first row, a literal, a null with an explicit dtype, a numeric, string or Boolean
+//!   literal without an explicit dtype, and a list literal) beside the integers and the floats at
+//!   their edges given each dtype or no explicit dtype, the decimal among them, over a column of
+//!   every class, on three tables: three rows with a null among them, no rows, and every column all
+//!   null, in each of Polars' engines, which part on a count that is no integer and on a shift
+//!   filled in memory;
 //! - `fill_null`'s `value` in the same forms with `matches_supertype` unset, true and false; every
 //!   strategy with `limit` at the edges of the integers; and every way a `value`, a strategy and a
 //!   `limit` are given together, which Python refuses where they are not one of the two;
@@ -62,16 +63,16 @@
 //!   every dtype are crossed, and so are list literals, but the picks by the Python type of a
 //!   string, a date, a datetime, a duration and a time are not, which the document cannot write
 //!   alone (#408);
-//! - the spelling of a number or a Boolean as `pl.lit` of it: the text form reads `pl.lit(n)` as
-//!   the bare `n`, as the document holds one for the other, so Python's `lf.fill_null(pl.lit(0))`,
-//!   which fills every column, and `lf.unique(pl.lit(5))`, which Python runs, are not written, and
-//!   the cells ask a number or a Boolean as the document holds it, with no dtype and with one
-//!   (#408);
+//! - the spelling `pl.lit` of a numeric or Boolean literal. The text form reads `pl.lit(n)` as the
+//!   bare `n`, as the document holds one for the other. So Python's `lf.fill_null(pl.lit(0))`,
+//!   which fills every column, and `lf.unique(pl.lit(5))`, which Python runs, are not written. The
+//!   cells ask a numeric or Boolean literal as the document holds it, without an explicit dtype and
+//!   with one (#408);
 //! - a list of lists, which the editor does not write as a literal, and a list of a struct or a
 //!   decimal;
-//! - a quick run keeps the first column of each kind (`Column::kind`) of column the world holds
-//!   (`columns_of_run`) for the grids that cross the arguments, since each step reads the dtype of
-//!   a column and not its time unit, time zone or precision; the grids of the dtypes and of the
+//! - a quick run keeps the first column of each dtype group (`Column::dtype_group`) that the world
+//!   holds (`columns_of_run`) for the grids that cross the arguments. Each step reads the dtype of
+//!   a column and not its time unit, time zone or precision. The grids of the dtypes and of the
 //!   whole table cross every column.
 
 use dageist_catalog::allowed::Representative;
@@ -136,9 +137,10 @@ fn shaped(frame: &DataFrame, table: Table) -> DataFrame {
     }
 }
 
-/// What `fill_null` is given as its `value` in the grids of the dtypes: the number or the Boolean
-/// Python reads by its type, which picks the columns it fills, and the same each given its dtype,
-/// which Python reads as an expression and fills every column with.
+/// What `fill_null` is given as its `value` in the grids of the dtypes. It is a numeric or Boolean
+/// literal without an explicit dtype, which Python reads by its type and which picks the columns it
+/// fills. It is also each of those literals given its dtype, which Python reads as an expression
+/// and fills every column with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Filler {
     /// An integer literal without an explicit dtype, Python's `int`.
@@ -168,11 +170,11 @@ impl Filler {
     fn label(self) -> &'static str {
         match self {
             Self::IntegerWithoutDtype => "an integer",
-            Self::FloatWithoutDtype => "a number with a fraction",
-            Self::BooleanWithoutDtype => "a flag",
+            Self::FloatWithoutDtype => "a float",
+            Self::BooleanWithoutDtype => "a Boolean",
             Self::Int64 => "an integer as Int64",
-            Self::Float64 => "a number with a fraction as Float64",
-            Self::Boolean => "a flag as Boolean",
+            Self::Float64 => "a float as Float64",
+            Self::Boolean => "a Boolean as Boolean",
         }
     }
 
@@ -193,8 +195,7 @@ impl Filler {
         written.expression(word)
     }
 
-    /// Whether Python reads the value as the number or the Boolean of its type, which picks the
-    /// columns.
+    /// Whether Python reads the value by its numeric or Boolean type, which picks the columns.
     const fn is_python_scalar(self) -> bool {
         matches!(
             self,
@@ -203,7 +204,7 @@ impl Filler {
     }
 
     /// The value as Polars' own method is given it: a numeric literal without an explicit dtype is
-    /// open, as Python's is.
+    /// dynamic, as Python's is.
     fn native(self) -> polars::prelude::Expr {
         match self {
             Self::IntegerWithoutDtype => lit(1_i64),
@@ -377,9 +378,9 @@ fn case(point: &Point) -> Result<Case, String> {
     )
 }
 
-/// What a quick run keeps of the columns: one of each kind (`Column::kind`) of class, as the grids
-/// of the other methods do. The grids of the dtypes cross every column, each class of integer and
-/// float among them, which Python's `fill_null` tells apart.
+/// What a quick run keeps of the columns: one column of each dtype group (`Column::dtype_group`),
+/// as the grids of the other methods do. The grids of the dtypes cross every column, each class of
+/// integer and float among them, which Python's `fill_null` tells apart.
 fn classes() -> Choices<Column> {
     World::get().columns_of_run("column")
 }
@@ -409,28 +410,28 @@ fn expression_of(operand: &Operand) -> Result<Value, String> {
     }
 }
 
-/// The kind of a dtype word a literal is given: no dtype, or the kind of its class.
+/// The dtype group of the dtype word a literal is given: no dtype, or the group of its class.
 fn dtype_group_of_word(word: Option<&str>) -> &'static str {
     word.map_or("no dtype", |word| {
         Representative::from_name(word).map_or("a dtype of no class", axes::dtype_group_of_run)
     })
 }
 
-/// The kind of an operand a quick run keeps one of: the form of a column and the kind of the
-/// column; for a literal without an explicit dtype, the kind of its value, the sign and class of an
-/// integer among them; and for a literal given a dtype, the kind of its value and of the dtype.
+/// The group of an operand, of which a quick run keeps one. For a column, it is the form and the
+/// dtype group of the column. For a literal, it is the type of its value and the dtype group of its
+/// dtype, and for an integer without an explicit dtype also its sign and class.
 fn kind_of_operand(operand: &Operand) -> String {
     match operand {
         Operand::Column(held, form) => format!("{form:?} of {}", held.dtype_group()),
         Operand::Literal(written, word) => {
             let kind = match (written, word) {
                 (Written::Integer(number), None) => {
-                    format!("whole {:?}", literals::sign_and_dtype_of_integer(*number))
+                    format!("integer {:?}", literals::sign_and_dtype_of_integer(*number))
                 }
-                (Written::Integer(_), Some(_)) => "whole".to_owned(),
-                (Written::Float(_), _) => "a number with a fraction".to_owned(),
+                (Written::Integer(_), Some(_)) => "integer".to_owned(),
+                (Written::Float(_), _) => "a float".to_owned(),
                 (Written::String(_), _) => "a string".to_owned(),
-                (Written::Boolean(_), _) => "a flag".to_owned(),
+                (Written::Boolean(_), _) => "a Boolean".to_owned(),
                 (Written::Null, _) => "a null".to_owned(),
             };
             format!("{kind} as {}", dtype_group_of_word(word.as_deref()))
@@ -442,8 +443,8 @@ fn kind_of_operand(operand: &Operand) -> String {
 /// world it reads, if it reads one.
 type Given = (Value, Option<String>);
 
-/// Every form of an expression a parameter is given, at a quick run one of each kind the code
-/// tells apart.
+/// Every form of an expression a parameter is given. A quick run keeps one of each group that
+/// [`kind_of_operand`] gives.
 fn expressions(name: &'static str) -> Choices<Given> {
     let mut axis = operands(name);
     for (label, written) in [
@@ -454,7 +455,7 @@ fn expressions(name: &'static str) -> Choices<Given> {
     }
     let kept = axis.one_of_each(
         Scale::of_run(),
-        "form of a column, kind of a literal and dtype given",
+        "form of a column, type of a literal's value and dtype given",
         |_, operand| kind_of_operand(operand),
     );
     let mut made = Choices::new(name);
@@ -470,8 +471,8 @@ fn expressions(name: &'static str) -> Choices<Given> {
             Err(reason) => made = made.leave_out(label, reason),
         }
     }
-    // A number or a null given the dtype Decimal, which a quick run's thinning by kind of dtype
-    // would take for one of the numbers.
+    // A numeric literal or a null given the dtype Decimal. A quick run's thinning by dtype group
+    // would take it for one of the other numeric dtypes.
     for (word_label, word) in literals::dtype_words().iter() {
         if word_label != Representative::Decimal.name() {
             continue;
@@ -750,7 +751,7 @@ fn clear_counts() -> Choices<Option<i64>> {
     Choices::of(
         "count",
         [
-            ("the default of none", None),
+            ("the default of zero", None),
             ("-1", Some(-1)),
             ("0", Some(0)),
             ("1", Some(1)),
@@ -793,16 +794,22 @@ fn keys() -> Vec<(&'static str, Keys)> {
     ];
     for (label, form) in [
         ("the column", Form::Column),
-        ("one value of the column", Form::Scalar),
+        ("the first value of the column", Form::Scalar),
         ("the first row of the column", Form::FirstRow),
         ("a literal of its class", Form::Literal),
-        ("a typed null of its class", Form::NullWithDtype),
-        ("an integer with no dtype", Form::IntegerWithoutDtype),
+        (
+            "a null of its class with an explicit dtype",
+            Form::NullWithDtype,
+        ),
+        (
+            "an integer without an explicit dtype",
+            Form::IntegerWithoutDtype,
+        ),
     ] {
         all.push((label, Keys::Of(vec![Key::Held(form)])));
     }
     all.push((
-        "a flag with no dtype",
+        "a Boolean without an explicit dtype",
         Keys::Of(vec![Key::BooleanWithoutDtype]),
     ));
     all.push((
@@ -817,8 +824,8 @@ fn keys() -> Vec<(&'static str, Keys)> {
 }
 
 /// Every column with every `subset` it can be given, a pair only where the column has the forms the
-/// `subset` holds: a literal or a typed null of a class the editor writes no literal of is left
-/// out, with the reason, where it is no cell to judge.
+/// `subset` holds: a literal or a null with the explicit dtype of a class the editor writes no
+/// literal of is left out, with the reason, where it is no cell to judge.
 fn columns_and_keys() -> Choices<(Column, Keys)> {
     let mut axis = Choices::new("column and subset");
     for (column_label, column) in World::get().columns("column").iter() {
@@ -1083,16 +1090,16 @@ fn same_dtypes(point: &Point) -> Result<(), String> {
     let literals = |_: &str| None;
     let connected = Connected::new(&tables, &literals);
     let planned = panics::watch(|| ask::schema_of(one, 0, &case.working, connected))
-        .map_err(|panic| format!("Polars panicked planning the step: {panic}"))?
+        .map_err(|panic| format!("Polars panicked at schema resolution: {panic}"))?
         .ok_or("the step cannot be asked")?
-        .map_err(|refused| format!("Polars refused the plan: {}", refused.reason))?;
+        .map_err(|refused| format!("Polars refused at schema resolution: {}", refused.reason))?;
     let ran = panics::watch(|| ask::collect(one, 0, &case.working, connected, 100))
-        .map_err(|panic| format!("Polars panicked running the step: {panic}"))??;
+        .map_err(|panic| format!("Polars panicked at execution: {panic}"))??;
     let expected_schema = expected.schema();
     for (name, dtype) in expected_schema.iter() {
         if planned.get(name) != Some(dtype) {
             return Err(format!(
-                "the step plans {} for {name}, where Polars' own method gives {dtype}",
+                "schema resolution gives {} for {name}, where Polars' own method gives {dtype}",
                 planned
                     .get(name)
                     .map_or_else(|| "no column".to_owned(), |held| held.to_string()),
@@ -1100,7 +1107,7 @@ fn same_dtypes(point: &Point) -> Result<(), String> {
         }
         if ran.schema().get(name) != Some(dtype) {
             return Err(format!(
-                "the step runs to {} for {name}, where Polars' own method gives {dtype}",
+                "execution gives {} for {name}, where Polars' own method gives {dtype}",
                 ran.schema()
                     .get(name)
                     .map_or_else(|| "no column".to_owned(), |held| held.to_string()),
@@ -1109,29 +1116,30 @@ fn same_dtypes(point: &Point) -> Result<(), String> {
     }
     if planned.len() != expected_schema.len() || ran.width() != expected.width() {
         return Err(format!(
-            "the step gives {} columns planned and {} run, where Polars' own method gives {}",
+            "schema resolution gives {} columns and execution {}, where Polars' own method \
+             gives {}",
             planned.len(),
             ran.width(),
             expected.width()
         ));
     }
-    // The values too: a number written alone fills the columns Python picks and no other, which
-    // only the nulls that stay and the nulls that are filled tell apart where the dtype is the same
-    // either way, as an integer filled into integers is. A unique gives the rows in no order, so
-    // its values are the grid of its own rows, `frame-unique`'s.
+    // The values too: a numeric literal without an explicit dtype fills the columns Python picks,
+    // and the other columns keep their nulls. Where the dtype is the same either way, as for an
+    // integer filled into integers, the nulls are what tells the two apart. A unique gives the rows
+    // in no order, so its values are the grid of its own rows, `frame-unique`'s.
     for (name, _) in expected_schema
         .iter()
         .filter(|_| point.entry != Some(UNIQUE))
     {
         let (Some(wanted), Some(got)) = (expected.column(name).ok(), ran.column(name).ok()) else {
-            return Err(format!("the step runs to no column {name}"));
+            return Err(format!("execution gives no column {name}"));
         };
         if !got
             .as_materialized_series()
             .equals_missing(wanted.as_materialized_series())
         {
             return Err(format!(
-                "the step runs to {:?} for {name}, where Polars' own method gives {:?}",
+                "execution gives {:?} for {name}, where Polars' own method gives {:?}",
                 got.as_materialized_series(),
                 wanted.as_materialized_series(),
             ));
@@ -1160,11 +1168,11 @@ type Step = (&'static str, Value, Option<Filler>);
 /// The steps whose dtypes the grid holds: the default shift and one that fills, `fill_null` given
 /// each class of value (an integer, a float and a Boolean, written without an explicit dtype and
 /// given one) under each setting of `matches_supertype`, each strategy to fill with, and the steps
-/// that keep the schema. Python reads `matches_supertype` only where `value` is a number or a
-/// Boolean written alone, and ignores it for an expression, so a value given a dtype is one step
-/// whatever the setting is: `crossed` asks for the three settings of it all the same, which the
-/// grid of the dtypes does as the control that the setting changes nothing there, and its absence
-/// names the two settings left out.
+/// that keep the schema. Python reads `matches_supertype` only where `value` is a numeric literal
+/// without an explicit dtype. It ignores the setting for a Boolean and for an expression, so a
+/// value given a dtype is one step whatever the setting is: `crossed` asks for the three settings
+/// of it all the same, which the grid of the dtypes does as the control that the setting changes
+/// nothing there, and its absence names the two settings left out.
 fn dtype_steps(crossed: bool) -> Choices<Step> {
     let mut axis = Choices::new("step")
         .with("shift", (SHIFT, json!({}), None))
@@ -1235,7 +1243,7 @@ fn every_step_resolves_and_executes_to_the_dtypes_polars_gives() {
 // A select after each step, on the table the step gives
 
 /// The calls a select after a step makes of a column: no call, one that every dtype takes, one that
-/// reads the value, and one that only numbers take, so that the walk refuses some of the cells and
+/// reads the value, and one for numeric dtypes only, so that the walk refuses some of the cells and
 /// the dtype of the table it reads is held where it allows others.
 fn selects() -> Choices<Option<&'static str>> {
     let mut axis = Choices::new("select").with("the column alone", None);
@@ -1414,13 +1422,13 @@ fn every_step_over_a_table_of_no_column_gives_the_rows_python_gives() {
 // ---------------------------------------------------------------------------
 // What the grids know of where the walk and Polars part
 
-/// The forms of a value that are a scalar: a literal, one value of a column, a string or a Boolean
-/// literal, and a typed null; a column and the first row of one are not.
+/// The forms of a value that are a scalar: a literal, the first value of a column, a string or a
+/// Boolean literal, and a null with an explicit dtype; a column and the first row of one are not.
 const SCALAR_FORMS: [&str; 5] = [
     " a literal",
-    " one value",
+    " a scalar",
     " literal",
-    "a typed null",
+    "a null with an explicit dtype",
     " as ",
 ];
 
@@ -1466,8 +1474,8 @@ fn known_unbuildable_here() -> Vec<Known<Kind>> {
             Pattern::new().one_of(
                 "step",
                 [
-                    "fill_null a flag as Boolean supertype unset",
-                    "fill_null a number with a fraction as Float64 supertype unset",
+                    "fill_null a Boolean as Boolean supertype unset",
+                    "fill_null a float as Float64 supertype unset",
                     "fill_null an integer as Int64 supertype unset",
                     "fill_null max",
                     "fill_null mean",
@@ -1510,38 +1518,39 @@ const NO_CLASS_AND_NESTED: [&str; 6] = [
     "empty lists",
 ];
 
-/// Why the walk refuses a shift whose fill has no dtype in common with what it shifts, where
+/// Why the walk refuses a shift whose fill has no supertype with what it shifts, where
 /// Polars' streaming engine, which is the one it picks, runs it on some counts and tables.
 const NO_SUPERTYPE: &str = "Polars' streaming engine, which is the one it picks, does not \
-     refuse a shift whose fill has no dtype in common with what it shifts at schema resolution, \
-     and panics at execution where the shift keeps some of the rows and fills the others, and \
-     gives a column where the count keeps all the rows or no row, or the table has no row, which \
-     the count and the rows decide and the walk does not read: it refuses every such shift by the \
-     rule, as the development branch does at schema resolution, stricter by design where the count \
-     keeps no row, or all of them, or the table has no row";
+     refuse at schema resolution a shift whose fill has no supertype with what it shifts. At \
+     execution it panics where the shift keeps some of the rows and fills the others. It gives a \
+     column where the count keeps all the rows or no row, or the table has no row. The count and \
+     the rows decide which, and the walk reads neither: it refuses every such shift by the rule, \
+     as the development branch does at schema resolution, stricter by design where the count keeps \
+     no row, or all of them, or the table has no row";
 
-/// A struct shifted with a numeric literal without an explicit dtype, which the development branch
-/// resolves to the dtype of the number as well, and which the source of Polars 2.2.0 marks to raise
-/// a type error in 3.0, where no row holds a struct to keep or to fill, in each engine.
+/// A struct shifted with a numeric literal without an explicit dtype where no row holds a struct
+/// to keep or to fill. Each engine and the development branch resolve it to the dtype of the
+/// literal, and the source of Polars 2.2.0 marks it to raise a type error in 3.0.
 const STRUCT_SHIFT_FILLED_WITHOUT_DTYPE_WHERE_NO_ROW_HOLDS_ONE: &str = "a struct shifted with a numeric \
-     literal without an explicit dtype, where the table has no row or holds nulls alone: Polars \
-     resolves the column to the dtype of the number and gives a column of it instead of the \
-     struct, in each of its engines and in the development branch, and its source marks the form \
-     to raise a type error in 3.0, where a row that holds a struct is refused by its in-memory \
-     engine and panics its streaming engine where the shift keeps some of the rows and fills the \
-     others (a Polars bug candidate, #292): the walk refuses it by the rule, as the form is meant \
-     to be refused, stricter by design where no row holds a struct";
+     literal without an explicit dtype, where the table has no row or holds nulls alone. Polars \
+     resolves the column to the dtype of the literal and gives a column of it instead of the \
+     struct, in each of its engines and in the development branch. Its source marks the form to \
+     raise a type error in 3.0. Where a row holds a struct, its in-memory engine refuses the shift \
+     and its streaming engine panics where the shift keeps some of the rows and fills the others \
+     (a Polars bug candidate, #292). The walk refuses it by the rule, as the form is meant to be \
+     refused: stricter by design where no row holds a struct";
 
 /// A struct shifted with a numeric literal without an explicit dtype on the three rows of the
 /// tables, in Polars' streaming engine.
 const STRUCT_SHIFT_FILLED_WITHOUT_DTYPE_ON_ROWS: &str = "a struct shifted with a numeric literal without \
-     an explicit dtype, on three rows that hold a struct: Polars' streaming engine, which is the \
-     one it picks, gives a column of the dtype of the number where the count fills every row, and \
-     a struct whose fields are cast to the dtype of the number, a string among them becoming nulls \
-     (a Polars bug candidate, #292), where it keeps them all, and panics where it keeps some of \
-     them and fills the others, where its in-memory engine refuses every count; the walk refuses \
-     it by the rule, as the form is meant to be refused and the source of Polars 2.2.0 marks it to \
-     raise a type error in 3.0: stricter by design where the count keeps no row, or all of them";
+     an explicit dtype, on three rows that hold a struct. Polars' streaming engine, which is the \
+     one it picks, gives a column of the dtype of the literal where the count fills every row. \
+     Where the count keeps every row, it gives a struct whose fields are cast to the dtype of the \
+     literal, a string among them becoming nulls (a Polars bug candidate, #292). It panics where \
+     the count keeps some rows and fills the others, and the in-memory engine refuses every \
+     count. The walk refuses it by the rule, as the form is meant to be refused and the source of \
+     Polars 2.2.0 marks it to raise a type error in 3.0: stricter by design where the count keeps \
+     no row, or all of them";
 
 /// The line that names `pattern` for the cells of Polars' streaming engine, which is the one Polars
 /// picks: those of the grids that ask each engine, in the engine Polars picks and in the streaming
@@ -1616,10 +1625,9 @@ fn known_by_design() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().contains_one_of("value", [" the first row"]),
-            "the first row is a scalar on every table that has a row, which Polars meets with \
-             each of the rows of the others or takes as a scalar, and the walk reads it as a \
-             count the data decide, which is neither a scalar nor the table's rows: stricter \
-             by design",
+            "the first row is a scalar on every table that has a row, which Polars broadcasts to \
+             the rows of the others or takes as a scalar. The walk reads it as a count the data \
+             decide, which is neither a scalar nor the table's rows: stricter by design",
         )
         .saying("rule values-meet-in-count"),
         Known::new(
@@ -1742,9 +1750,9 @@ fn known_by_design() -> Vec<Known<Kind>> {
 }
 
 /// What the walk refuses and Polars allows where the table has no row, or holds nulls alone, in
-/// every engine or in memory: the shifts whose fill is built from the rows it reads, which hold no
-/// value to build it from, and the in-memory engine that gives the column of a datetime filled with
-/// a number.
+/// every engine or in memory. One case is a shift whose fill is built from the rows it reads, where
+/// no row holds a value to build it from. Another is the in-memory engine, which gives the column
+/// of a datetime filled with a numeric literal.
 fn known_in_memory() -> Vec<Known<Kind>> {
     let mut known = vec![
         Known::new(
@@ -1753,12 +1761,11 @@ fn known_in_memory() -> Vec<Known<Kind>> {
                 .contains_one_of("column", ["Date", "Duration(", "Time"])
                 .is("engine", "in memory"),
             "the in-memory engine casts a numeric literal without an explicit dtype to the date, \
-             the datetime, the duration or the time it fills a shift with, and gives the column \
-             whatever the count and the rows, where the streaming engine panics where the shift \
-             keeps some of the rows and fills the others, and gives the dtype of the number where \
-             it fills all of them; the release that follows Polars 2.2.0 refuses the shift in \
-             every engine at schema resolution: the walk refuses every such shift, stricter by \
-             design",
+             the datetime, the duration or the time it fills a shift with. It gives the column \
+             whatever the count and the rows. The streaming engine panics where the shift keeps \
+             some of the rows and fills the others, and gives the dtype of the literal where it \
+             fills all of them. The release that follows Polars 2.2.0 refuses the shift in every \
+             engine at schema resolution: the walk refuses every such shift, stricter by design",
         )
         .saying("moment-is-not-shifted-in-an-open-number"),
         Known::new(
@@ -1767,8 +1774,9 @@ fn known_in_memory() -> Vec<Known<Kind>> {
                 .is("engine", "in memory")
                 .one_of("table", ["no rows", "every column all null"])
                 .contains_one_of("value", ["Categorical", "Enum"]),
-            "a column shifted with the one value of a column of Categorical or Enum as its fill, \
-             where the table has no row or holds nulls alone: the fill is a null of that dtype, \
+            "a column shifted with the first value of a column of Categorical or Enum as its \
+             fill, where the table has no row or holds nulls alone. The fill is a null of that \
+             dtype, \
              which the in-memory engine casts to the dtype of the column and so gives it, and \
              gives a column of the dtype Null the dtype of the fill. Where a row holds a value, it \
              casts the value to the physical code of its category in a column of integers, \
@@ -1799,10 +1807,10 @@ fn known_in_memory_methods() -> Vec<Known<Kind>> {
                 .is("column", "Binary")
                 .is("engine", "in memory"),
             "the in-memory engine has no method of `shift_and_fill` for a binary, which the \
-             streaming engine has, so it refuses every fill of a binary, a string, a null of the \
-             dtype Null and one value of a binary column among them, which the walk allows; the \
-             development branch of Polars refuses it in memory too (a Polars bug candidate, \
-             #292)",
+             streaming engine has. So the in-memory engine refuses every fill of a binary, a \
+             string, a null of the dtype Null and the first value of a binary column among them, \
+             which the walk allows. The development branch of Polars refuses it in memory too (a \
+             Polars bug candidate, #292)",
         )
         .saying("`shift_and_fill` operation not supported for dtype `binary`"),
         Known::new(
@@ -1863,9 +1871,9 @@ fn known_ranges() -> Vec<Known<Kind>> {
     .chain(where_a_literal_does_not_cast(
         Kind::BuildRefusesOnly,
         "the value does not cast to the dtype it is given: an integer out of its range, a \
-             float that overflows it or a number given the dtype Null. The engine refuses the step \
-             when it builds the literal, as Python's lit does, and the walk allows it, though it \
-             could foretell it by casting the value as the catalogue does (#225)",
+             float that overflows it or a numeric literal given the dtype Null. The engine refuses \
+             the step when it builds the literal, as Python's lit does, and the walk allows it, though \
+             it could foretell it by casting the value as the catalogue does (#225)",
         &["conversion from `", "casting from ", "cannot cast "],
     ))
     .collect::<Vec<_>>()
@@ -1878,10 +1886,10 @@ fn known_values() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new().contains_one_of("value", SCALAR_FORMS),
             "a literal is a scalar, which Polars casts to the dtype it fills or broadcasts as it \
-             does not a column, and the tables measure the argument as a column of its dtype: a \
+             does not a column, and the tables measure the argument as a column of its dtype. A \
              string, a Boolean, a duration, a list, an array or a struct filled into another dtype \
              is refused by the tables, at execution or at schema resolution, where Polars casts \
-             the one value (#258)",
+             the scalar (#258)",
         )
         .saying_one_of(&[
             "tables of Polars at Execution: Polars panicked: should not fail: SchemaMismatch",
@@ -1894,10 +1902,13 @@ fn known_values() -> Vec<Known<Kind>> {
         ]),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().contains_one_of("value", ["a typed null", "null as ", "Null "]),
-            "Polars gives a typed null the dtype of what it fills or is filled by without casting \
-             any value, where the tables measure the unsupported cast of the non-null values of \
-             the dtype (#228)",
+            Pattern::new().contains_one_of(
+                "value",
+                ["a null with an explicit dtype", "null as ", "Null "],
+            ),
+            "Polars gives a null with an explicit dtype the dtype of what it fills or is filled by \
+             without casting any value, where the tables measure the unsupported cast of the \
+             non-null values of the dtype (#228)",
         )
         .saying_one_of(&[
             "casting from ",
@@ -1906,7 +1917,7 @@ fn known_values() -> Vec<Known<Kind>> {
         ]),
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new().contains_one_of("value", ["a typed null", "null as "]),
+            Pattern::new().contains_one_of("value", ["a null with an explicit dtype", "null as "]),
             "Polars refuses a null given a dtype beside a column of another dtype, where it finds \
              no supertype of the two or cannot cast a list or an array to it, as it does for a \
              value of the dtype, which a null is not: the tables measure the dtype beside the \
@@ -1956,13 +1967,13 @@ fn known_counts() -> Vec<Known<Kind>> {
                     "as String",
                     "string literal",
                     "null as",
-                    " a typed null",
-                    " one value",
+                    " a null with an explicit dtype",
+                    " a scalar",
                 ],
             ),
             "Polars reads the count of shift as an integer that fits an index and is no null, at \
-         execution, and refuses a float, a string, a null or a number beyond them; the walk reads \
-         no value of a count (#229)",
+         execution. It refuses a float, a string, a null or an integer that does not fit; the walk \
+         reads no value of a count (#229)",
         )
         .saying_one_of(&["invalid value of 'n' in shift", "must not be null"]),
     ]

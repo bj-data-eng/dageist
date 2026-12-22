@@ -59,7 +59,7 @@ const VIOLATING: &str = "violating";
 /// The file a launch that ended idle leaves behind.
 const IDLE_EXIT: &str = "idle-exit";
 
-/// The number the file `name` of `root` holds, or 0 where there is none.
+/// The count that the file `name` of `root` holds, or 0 where there is none.
 fn count_in(root: &Path, name: &str) -> usize {
     fs::read_to_string(root.join(name)).map_or(0, |contents| contents.parse().unwrap())
 }

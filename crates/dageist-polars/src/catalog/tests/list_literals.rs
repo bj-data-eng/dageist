@@ -19,7 +19,7 @@ fn listed(items: Vec<Argument>, dtype: Option<DataType>) -> Arguments {
     }
 }
 
-/// The dtype of the one value the list is and the values it holds as strings, selected from a
+/// The dtype of the scalar the list is and the values it holds as strings, selected from a
 /// table of one row.
 fn selected(arguments: &Arguments) -> (DataType, String) {
     let built = function("polars.lit", arguments).expect("the list builds");
@@ -141,15 +141,11 @@ fn a_list_literal_stays_a_scalar_beside_the_rows() {
     )
     .expect("builds");
     let out = run(frame.select([built.alias("out")]));
-    assert_eq!(
-        out.height(),
-        1,
-        "a list is one value, not a value for each row"
-    );
+    assert_eq!(out.height(), 1, "a list is a scalar, not one value per row");
 }
 
-/// The elements of the one value the list is, as the series Polars holds, selected from a table
-/// of one row.
+/// The elements of the scalar the list is, as the series Polars holds, selected from a table of one
+/// row.
 fn elements(items: Vec<Argument>, element: DataType) -> polars::prelude::Series {
     let built = function(
         "polars.lit",
@@ -160,7 +156,7 @@ fn elements(items: Vec<Argument>, element: DataType) -> polars::prelude::Series 
     let out = run(frame.select([built.alias("out")]));
     let value = out.column("out").expect("a column").get(0).expect("a row");
     let polars::prelude::AnyValue::List(series) = value else {
-        panic!("a list is one value of a list, not {value:?}");
+        panic!("a list is a scalar of a list dtype, not {value:?}");
     };
     assert_eq!(series.dtype(), &element);
     series
@@ -217,7 +213,7 @@ fn an_integer_or_a_boolean_is_read_as_a_float_that_rounds_to_its_dtype() {
         wide.f32().expect("32-bit").iter().collect::<Vec<_>>(),
         [Some(16_777_216.0), Some(0.5), Some(1.0)]
     );
-    // Past what 32 bits hold the number is infinite, as Python makes it.
+    // Past what 32 bits hold the float is infinite, as Python makes it.
     let over = elements(vec![Argument::Float(1e39)], DataType::Float32);
     assert_eq!(over.f32().expect("32-bit").get(0), Some(f32::INFINITY));
     assert!(refused(vec![string("1")], DataType::Float64));

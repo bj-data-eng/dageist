@@ -132,7 +132,7 @@ fn replacing_the_workspace_invalidates_a_document_edit_at_the_same_revision() {
 }
 
 #[test]
-fn the_document_is_sent_as_the_calls_it_holds_with_numbers_as_the_engine_words_them() {
+fn the_document_is_sent_as_the_calls_it_holds_with_numeric_literals_as_the_engine_words_them() {
     let documents = documents_of(&small_text());
     let sent = state(&documents);
     assert_eq!(sent["revision"], 1);
@@ -311,7 +311,7 @@ fn a_method_inserted_at_the_insertion_point_the_report_gives_gets_the_default_th
     assert_eq!(methods[1]["arguments"], json!([]));
 }
 
-/// The way to the number the shift of `small_text` is given, which is a literal.
+/// The way to the numeric literal that the shift of `small_text` is given.
 fn shifted_by() -> Value {
     json!([
         { "kind": "parameter", "name": "named_exprs" },
@@ -328,7 +328,7 @@ fn shift_count(sent: &Value) -> &Value {
 }
 
 #[test]
-fn a_method_inserted_after_a_literal_leaves_the_literal_where_it_begins_the_expression() {
+fn a_method_inserted_after_a_literal_leaves_the_literal_as_the_root() {
     let sent = edit(
         documents_of(&small_text()),
         1,
@@ -356,7 +356,7 @@ fn a_method_inserted_after_a_literal_leaves_the_literal_where_it_begins_the_expr
 }
 
 #[test]
-fn a_literal_that_begins_an_expression_with_methods_is_retyped_with_its_methods_kept() {
+fn a_literal_root_with_methods_is_retyped_with_its_methods_kept() {
     let documents = documents_of(&small_text());
     let make = |revision: u64, edit: Value| {
         edit_view(
@@ -377,7 +377,7 @@ fn a_literal_that_begins_an_expression_with_methods_is_retyped_with_its_methods_
             "insertionPoint": null
         }),
     );
-    // The integer literal is entered again at its location: the first call is another literal and
+    // The integer literal is entered again at its location: the root is another literal and
     // the method stays.
     make(
         2,
@@ -455,13 +455,13 @@ fn an_expression_wrapped_in_a_function_is_its_first_argument_and_the_methods_aft
 
 /// A filter `kept` of two tests, the second a group of two.
 fn filtered_text() -> String {
-    let test = |name: &str, number: i64| {
+    let test = |name: &str, integer: i64| {
         json!({ "expression": { "root": {
             "entry": "polars.col",
             "arguments": { "name": { "columns": [name] } }
         }, "methods": [{ "entry": "Expr.gt", "arguments": { "other": { "expression": { "root": {
             "entry": "polars.lit",
-            "arguments": { "value": { "integer": number } }
+            "arguments": { "value": { "integer": integer } }
         }, "methods": [] } } } }] } })
     };
     json!({ "version": 1, "steps": [

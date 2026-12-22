@@ -425,7 +425,7 @@ fn assert_only_array_changed(
     );
 }
 
-/// A generator of numbers that is the same on every run.
+/// A generator of integers that is the same on every run.
 struct Dice(u64);
 
 impl Dice {
@@ -433,7 +433,7 @@ impl Dice {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
-        usize::try_from(self.0 % u64::try_from(limit.max(1)).expect("a limit")).expect("a number")
+        usize::try_from(self.0 % u64::try_from(limit.max(1)).expect("a limit")).expect("an integer")
     }
 
     fn pick<'a, T>(&mut self, items: &'a [T]) -> Option<&'a T> {

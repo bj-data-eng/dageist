@@ -1,12 +1,12 @@
 /**
- * @file An expression: what it begins with, then its methods, each behind a caret, written out as a
- * line of code. An expression begins with a column, a connected input, or a function such as
- * `when`, which is set out on lines of its own: each case's condition and the value it gives after
+ * @file An expression: its root, then its methods, each behind a caret, written out as a line of
+ * code. The root is a column, a connected input, or a function such as `when`, which is set out on
+ * lines of its own: each case's condition and the value it gives after
  * the word `then`, a faint word that adds a case, the value after `otherwise`, and the expression's
- * methods carrying on from it on a last line. The word that names a thing, a method's name or what
- * the expression begins with, opens the list it is swapped from and ends that list with adding a
- * method after it and taking it away. A method's name also drags it to another index among the
- * expression's methods. Taking away what an expression begins with takes the whole expression away.
+ * methods carrying on from it on a last line. The word that names a thing, a method's name or the
+ * root, opens the list it is swapped from and ends that list with adding a method after it and
+ * taking it away. A method's name also drags it to another index among the expression's methods.
+ * Taking away the root of an expression takes the whole expression away.
  *
  * What is drawn is the expression the document holds, and every pick is sent as an edit at the
  * location of what was picked, which the engine makes.
@@ -277,12 +277,12 @@ function ArgumentSlot({
         })();
   // The argument stands in the context of the expression, and is the argument of the method where
   // the engine has reported where the method stands.
-  const start = within(outer, parameter.contextPosition);
+  const atRoot = within(outer, parameter.contextPosition);
   const slot: FitSlot | null =
-    start.length === 0 && insertionPoint === null
+    atRoot.length === 0 && insertionPoint === null
       ? null
       : {
-          rootContextPositions: start.length === 0 ? null : start,
+          rootContextPositions: atRoot.length === 0 ? null : atRoot,
           argument:
             insertionPoint === null
               ? null
@@ -358,8 +358,8 @@ interface MethodTokenProps {
   readonly index: number;
   readonly call: CallView;
   /**
-   * The dtypes after what the expression begins with and after each of its methods, when the engine
-   * has reported them.
+   * The dtypes after the root of the expression and after each of its methods, when the engine has
+   * reported them.
    */
   readonly dtypes: ExpressionDtypes | undefined;
   readonly schema: Schema;
@@ -622,8 +622,8 @@ function wordOfCondition(
 }
 
 /**
- * Draws `expression` as what it begins with and its methods. The parts sit directly in their row,
- * so a long expression breaks before a caret and never drops to a new line as a whole.
+ * Draws `expression` as its root and its methods. The parts sit directly in their row, so a long
+ * expression breaks before a caret and never drops to a new line as a whole.
  */
 export function ExpressionBlocks({
   expression,
@@ -667,16 +667,16 @@ export function ExpressionBlocks({
   const unset = root.kind === 'hole';
   const rootInput = root.kind === 'input' ? findInput(node, root.name) : null;
   const column = name === null ? null : findColumn(schema, name);
-  // The word the expression begins with, which that first list of methods opens against.
+  // The root word of the expression, which that first list of methods opens against.
   const [rootWord, setRootWord] = useState<HTMLElement | null>(null);
   const adding: Insertion | null =
     insertion ??
     (opensMethods && rootWord !== null ? { at: methods.length, anchor: rootWord } : null);
-  // What the expression may begin with: the functions, the connected inputs and the columns the
-  // engine allows.
+  // What may be the root of the expression: the functions, the connected inputs and the columns
+  // the engine allows.
   const rootList = useListState();
   const rootKnown = contextPositions.length > 0;
-  // A function the expression begins with has options, which are set from the word it is named by.
+  // A root function has options, which are set from the word it is named by.
   const rootEntry = rootCall === null ? null : (catalogue.entries.get(rootCall.entry) ?? null);
   const rootFunctionLayout = rootFunctionLayoutOf(rootEntry);
   const toggleRootOption = useOptionToggle(rootPath);
@@ -692,8 +692,7 @@ export function ExpressionBlocks({
     schema,
     node,
   );
-  // What is typed into the list of a literal the expression begins with is parsed as the literal
-  // it is retyped as.
+  // What is typed into the list of a root literal is parsed as the literal it is retyped as.
   const rootReadings = useReadLiteral(
     rootList.open && expressionBody.body === 'literal'
       ? {
@@ -709,7 +708,7 @@ export function ExpressionBlocks({
       setInsertion({ at, anchor });
     };
   };
-  // An expression is taken away by the word it begins with, and a method is added after it.
+  // An expression is taken away by its root word, and a method is added after it.
   const expressionActions = actionsOf('root');
   const removeExpression = expressionActions.remove
     ? { label: 'Remove the expression', onPress: onRemove }

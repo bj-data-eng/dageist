@@ -103,17 +103,17 @@ pub fn left_out() -> &'static [LeftOut] {
 //   - the reflected forms, `__radd__`, `__rsub__`, `__rmul__`, `__rtruediv__`, `__rfloordiv__`,
 //     `__rmod__`, `__rpow__`, `__rand__`, `__ror__` and `__rxor__`, are the same operations with
 //     the sides swapped, which is what Python does when the value on the left of the operator is
-//     not an expression. A step puts a value on the left by beginning its expression with that
-//     value, as `lit(2)` and then `Expr.sub`, so each reflected form is the entry of its own
+//     not an expression. A step puts a value on the left by making that value the root of its
+//     expression, as `lit(2)` and then `Expr.sub`, so each reflected form is the entry of its own
 //     operation with the expression on the other side;
 //   - `__pos__` returns the expression it is given, as `LazyFrame.clone` returns its frame.
 // - `Expr.list.__getitem__` is Python's subscript for `Expr.list.get`, which has its own entry; a
 //   subscript by an expression or an index is the same call as `get`.
 // - `polars.escape_regex` gives a Python string, the string with the characters of a pattern
-//   escaped, and not an expression, so no function of the catalogue that begins an expression is
-//   its form. What a step needs of it is there already: every method that takes a pattern takes
-//   `literal`, which matches the pattern as a literal string, and `Expr.str.escape_regex` escapes
-//   the strings of a column or a literal.
+//   escaped, and not an expression, so no root function of the catalogue is its form. What a step
+//   needs of it is there already: every method that takes a pattern takes `literal`, which matches
+//   the pattern as a literal string, and `Expr.str.escape_regex` escapes the strings of a column or
+//   a literal.
 // - The functions of the names of columns that Python writes as a shorter way to the method of a
 //   column, `polars.sum`, `mean`, `min`, `max`, `median`, `std`, `var`, `quantile`, `n_unique`,
 //   `approx_n_unique`, `head`, `tail`, `cum_sum`, `cum_count`, `count`, `implode` and `any`, are
@@ -155,7 +155,7 @@ pub fn left_out() -> &'static [LeftOut] {
 //   no table of the walk measures, so it waits for a way to say what a column holds.
 // - `Expr.item` gives the single value of an expression and refuses one that has none or more than
 //   one, with "aggregation 'item' expected a single value, got 4 values". The shapes of the walk
-//   say when it is accepted without the rows: after one value, which it gives again, and after a
+//   say when it is accepted without the rows: after a scalar, which it gives again, and after a
 //   count of exactly one; and when it is refused: after a count of more than one, and after none
 //   unless `allow_empty` says so. What it is for is to find out that a table holds one row, and the
 //   rows are no shape of the walk: the editor, which is strict where the data decide, would refuse

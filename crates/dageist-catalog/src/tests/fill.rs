@@ -76,7 +76,7 @@ fn only_a_numeric_or_boolean_literal_without_an_explicit_dtype_is_a_scalar_witho
 #[test]
 fn a_scalar_without_dtype_fills_the_columns_of_its_python_type_and_the_dtype_null() {
     use Representative as R;
-    let numbers = [
+    let numeric_classes = [
         R::Int8,
         R::Int16,
         R::Int32,
@@ -102,7 +102,7 @@ fn a_scalar_without_dtype_fills_the_columns_of_its_python_type_and_the_dtype_nul
     for scalar in [Scalar::Integer, Scalar::Float] {
         assert_eq!(
             sorted(filled_classes(scalar, true)),
-            with(numbers.to_vec()),
+            with(numeric_classes.to_vec()),
             "{scalar:?} with a supertype"
         );
     }

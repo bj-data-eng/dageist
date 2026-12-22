@@ -2,7 +2,7 @@
 //!
 //! The engine owns what one request may make it hold. A caller that asks for more gets a
 //! [`LimitExceeded`] before the work starts, and the engine goes on serving the requests that
-//! follow. A limit is a fixed number, so it is the same for every client. The host asks the
+//! follow. A limit is a constant, so it is the same for every client. The host asks the
 //! functions of the engine and repeats no limit.
 //!
 //! One limit bounds a call: [`Limit::ZfillCharacters`]. The settings of the engine and Polars bound

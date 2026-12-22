@@ -38,20 +38,23 @@ fn argument(id: &str, parameter: &'static str, receiver: Representative) -> Slot
 
 #[test]
 fn a_literal_fits_where_the_dtype_polars_gives_it_does() {
-    // `dt.offset_by` takes a duration written as a string: a number is no duration.
+    // `dt.offset_by` takes a duration written as a string: a numeric literal is no duration.
     let by = argument("Expr.dt.offset_by", "by", Representative::Datetime);
     let string = fit(&Candidate::Literal(Literal::String("1d".to_owned())), &by).expect("a class");
     assert_eq!(string.dtype(), Representative::String);
     assert!(string.verdict().is_allowed(), "{string:?}");
-    for number in [Literal::Integer(1), Literal::Float(1.5)] {
-        let found = fit(&Candidate::Literal(number.clone()), &by).expect("a class");
-        let refusal = found.verdict().refusal().expect("a number is no duration");
+    for literal in [Literal::Integer(1), Literal::Float(1.5)] {
+        let found = fit(&Candidate::Literal(literal.clone()), &by).expect("a class");
+        let refusal = found
+            .verdict()
+            .refusal()
+            .expect("a numeric literal is no duration");
         assert!(
             matches!(refusal.source(), RefusalSource::Polars(_)),
-            "{number:?}: {refusal:?}"
+            "{literal:?}: {refusal:?}"
         );
     }
-    // `sub` takes a number after a float: 1.5 is a Float64, and a string is no number.
+    // `sub` takes a numeric literal after a float: 1.5 is a Float64, and a string is not numeric.
     let other = argument("Expr.sub", "other", Representative::Float64);
     let float = fit(&Candidate::Literal(Literal::Float(1.5)), &other).expect("a class");
     assert_eq!(float.dtype(), Representative::Float64);
@@ -83,11 +86,11 @@ fn a_column_and_an_input_fit_by_the_class_of_their_dtype() {
 }
 
 #[test]
-fn a_candidate_that_begins_an_expression_is_judged_by_the_context_it_is_in() {
+fn a_candidate_at_the_root_is_judged_by_the_context_it_is_in() {
     let filter = Slot::new(Some(Context::step(Outer::Filter)), None).expect("a slot");
-    // A column is offered as what a predicate begins with, and may end it only if it is a Boolean.
-    let number = fit(&Candidate::Column(Representative::Int64), &filter).expect("a class");
-    let allowance = number.verdict().allowance().expect("it may stand");
+    // A column is offered as the root of a predicate, and may end it only if it is a Boolean.
+    let integer = fit(&Candidate::Column(Representative::Int64), &filter).expect("a class");
+    let allowance = integer.verdict().allowance().expect("it may stand");
     let refusal = allowance
         .can_end()
         .refusal()
@@ -364,7 +367,7 @@ fn an_option_that_cannot_be_added_says_why_with_the_refusal_of_its_first_other_w
 }
 
 #[test]
-fn a_comparison_with_a_number_gives_a_boolean_whether_or_not_the_number_fits() {
+fn a_comparison_with_a_numeric_literal_gives_a_boolean_whether_or_not_the_literal_fits() {
     // The result of a comparison does not depend on the dtype of its operand.
     for (receiver, literal) in [
         (Representative::UInt8, Literal::Integer(1)),
@@ -389,10 +392,9 @@ fn a_comparison_with_a_number_gives_a_boolean_whether_or_not_the_number_fits() {
 
 #[test]
 fn a_candidate_that_stands_and_is_an_argument_has_the_verdict_of_the_argument_where_both_allow() {
-    // `shift`'s `n` after an integer column is an argument, and in a select it is also the
-    // beginning of an expression. A `1.0` literal there is allowed by both, and the call it is
-    // given to gives one value for each row, where an expression that is a literal alone is one
-    // value.
+    // `shift`'s `n` after an integer column is an argument, and in a select it is also the root of
+    // an expression. A `1.0` literal there is allowed by both. The call it is given to gives one
+    // value per row, where an expression that is a literal alone is a scalar.
     let insertion_point = InsertionPoint::new(select(), after(Representative::Int64));
     let as_argument = ArgumentSlot::new(entry("Expr.shift"), "n", insertion_point);
     let candidate = Candidate::Literal(Literal::Float(1.0));
@@ -417,9 +419,9 @@ fn a_candidate_that_stands_and_is_an_argument_has_the_verdict_of_the_argument_wh
 
 #[test]
 fn a_candidate_that_stands_and_is_an_argument_is_refused_where_either_refuses() {
-    // A string is no number for `sub`, which refuses it as an argument; the beginning of an
-    // expression refuses what the rule of a filter's predicate refuses to end, which is not a
-    // refusal to stand.
+    // A string is not numeric for `sub`, which refuses it as an argument. The root of an expression
+    // refuses what the rule of a filter's predicate refuses to end, which is not a refusal to
+    // stand.
     let insertion_point = InsertionPoint::new(select(), after(Representative::Float64));
     let as_argument = ArgumentSlot::new(entry("Expr.sub"), "other", insertion_point);
     let string = Candidate::Literal(Literal::String("x".to_owned()));
@@ -439,11 +441,11 @@ fn a_candidate_that_stands_and_is_an_argument_is_refused_where_either_refuses() 
 }
 
 #[test]
-fn a_candidate_that_stands_and_is_an_argument_may_end_as_the_expression_it_begins_may() {
-    // `shift`'s `n` stands in a select, where the call it is given to may end an expression, and
-    // the `1.0` given to it also begins the expression in a filter's predicate, which may not end
-    // as a number. Whether the candidate's own expression may end is that expression's to say,
-    // and what the call gives is the argument's.
+fn a_candidate_that_is_a_root_and_an_argument_may_end_as_its_own_expression_may() {
+    // `shift`'s `n` stands in a select, where the call it is given to may end an expression. The
+    // `1.0` given to it is also the root of the expression in a filter's predicate. That expression
+    // may not end with a numeric value. Whether the candidate's own expression may end is that
+    // expression's to say, and what the call gives is the argument's.
     let insertion_point = InsertionPoint::new(select(), after(Representative::Int64));
     let as_argument = ArgumentSlot::new(entry("Expr.shift"), "n", insertion_point);
     let candidate = Candidate::Literal(Literal::Float(1.0));
@@ -459,12 +461,12 @@ fn a_candidate_that_stands_and_is_an_argument_may_end_as_the_expression_it_begin
     let argument_only = allowance_in(Slot::new(None, Some(as_argument)).expect("a slot"));
     let root_only = allowance_in(Slot::new(filter, None).expect("a slot"));
     let both = allowance_in(Slot::new(filter, Some(as_argument)).expect("a slot"));
-    // The call may end an expression, and the number may not end a predicate.
+    // The call may end an expression, and the literal may not end a predicate.
     assert!(argument_only.can_end().is_allowed());
     let refusal = root_only
         .can_end()
         .refusal()
-        .expect("a number ends no predicate");
+        .expect("a numeric literal ends no predicate");
     assert_eq!(
         refusal.source(),
         RefusalSource::Rule(Rule::FilterPredicateIsBoolean)

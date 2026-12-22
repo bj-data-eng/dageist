@@ -9,8 +9,7 @@
 //! each a text file under `api/catalogue/`, one combination to a line, sorted:
 //!
 //! - the **table of counts**: each context that an expression can end in. For each context, the
-//!   table says if an expression gives one value, as many values as the table has rows, or another
-//!   number of values.
+//!   table says if an expression gives a scalar, one value per row or a counted number of values.
 //! - the **dtype table**: each expression method on a receiver of each [representative
 //!   dtype](dageist_catalog::allowed::Representative), and, for each expression parameter, with an
 //!   argument of each of them.
@@ -22,20 +21,20 @@
 //!   a choice.
 //!
 //! Some rules are not Polars' to hold, and are named in [`Rule`](dageist_engine_contract::Rule) and
-//! applied beside the tables. [`offers`] and [`offer`] answer, from the committed
-//! tables the catalogue embeds and those rules, whether an entry may stand
-//! at a [`InsertionPoint`], and give a reason for each refusal. Chosen arguments that
-//! require a probe are checked through the engine's question interface.
-//! [`rule_forbids`](dageist_catalog::allowed::rule_forbids) answers from the rules alone,
+//! applied beside the tables. [`offers()`] and [`offer`] answer, from the committed tables the
+//! catalogue embeds and those rules, whether an entry may stand at a [`InsertionPoint`]. They give
+//! a reason for each refusal. Chosen arguments that require a probe are checked through the
+//! engine's question interface. [`rule_forbids`](dageist_catalog::allowed::rule_forbids) answers
+//! from the rules alone,
 //! [`rule_forbids_a_key_known_not_elementwise`](dageist_catalog::allowed::rule_forbids_a_key_known_not_elementwise)
-//! for a join's key whose whole expression holds an aggregate beside a column,
-//! or a column compared with a null, and
+//! for a join's key whose whole expression holds an aggregate beside a column, or a column compared
+//! with a null, and
 //! [`rule_forbids_a_repeated_pair_of_key_names`](dageist_catalog::allowed::rule_forbids_a_repeated_pair_of_key_names)
 //! for a join's key that makes a pair of output names again.
 //!
-//! [`read_literal`] answers what a string entered for an argument is: a number, a Boolean, a list
-//! of them and strings, a date or a duration, as the engine reads it, with the dtype Polars gives
-//! it.
+//! [`read_literal`] answers what a string entered for an argument is, as the engine reads it, with
+//! the dtype Polars gives it. It can be an integer, a float, a Boolean, a list of these and
+//! strings, a date or a duration.
 
 mod candidates;
 mod fields;

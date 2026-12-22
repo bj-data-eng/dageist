@@ -20,14 +20,14 @@
 //!
 //! What the grids cross:
 //!
-//! - the receiver, a column of every class in each of its forms (a column, one value, the first row
+//! - the receiver, a column of every class in each of its forms (a column, a scalar, the first row
 //!   and a literal), with each Boolean parameter set: the classes that are no string are refused by
 //!   Polars and by the walk, whichever the Boolean parameters are;
 //! - the patterns: a column of every class in each form, a null literal of each class, a numeric
 //!   literal at the edges given each dtype or none, and a null given each dtype or none, beside a
 //!   string receiver;
 //! - the list literals: every sequence of the classes of their elements to three, the list of one
-//!   element of each class with the dtype of a list of it, the list of a scalar at each edge of
+//!   element of each class with the dtype of a list of it, the list of one value at each edge of
 //!   every class and one string at each edge of the strings, and every sequence of the classes of
 //!   their elements to three given every dtype word;
 //! - the patterns made of expressions: a column of every class imploded once and twice, its first
@@ -473,18 +473,18 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
         Nulls::No => {}
         Nulls::TheReceiver => match named(&spec.receiver) {
             Some(name) => all_null(&name, &mut working)?,
-            None => return Err("the receiver reads no column of text".to_owned()),
+            None => return Err("the receiver reads no string column".to_owned()),
         },
         Nulls::ThePatterns => match named(&spec.patterns) {
             Some(name) => all_null(&name, &mut working)?,
-            None => return Err("the patterns read no column of text".to_owned()),
+            None => return Err("the patterns read no string column".to_owned()),
         },
     }
     if let (Some(strings), Some(column)) = (&spec.sample, spec.receiver.reads()) {
         let values: Vec<Option<&str>> = strings.iter().map(Option::as_deref).collect();
         working
             .with_column(Series::new(column.name.as_str().into(), values).into())
-            .map_err(|error| format!("the text cannot be set: {error}"))?;
+            .map_err(|error| format!("the strings cannot be set: {error}"))?;
     }
     let beside = match spec.beside {
         Beside::Alone => None,
@@ -675,7 +675,7 @@ fn receiver_boolean_parameters_grid() -> Verdicts<Outcome> {
             point.receiver = Held::column(column);
         })
         .axis(
-            boolean_parameter_subsets("flags"),
+            boolean_parameter_subsets("Boolean parameters"),
             |point, boolean_parameters| point.boolean_parameters = *boolean_parameters,
         )
         .judge(|point| judged(point, &question))
@@ -701,40 +701,40 @@ fn patterns_grid() -> Verdicts<Outcome> {
 }
 
 /// The list literals: every sequence of the classes of their elements, the list of one element of
-/// each class with the dtype of a list of it, the list of a scalar at each edge of every class and
+/// each class with the dtype of a list of it, the list of one value at each edge of every class and
 /// the strings at the edges, each as a list of one.
 fn list_literals() -> Choices<Held> {
     let mut axis = Choices::new("patterns");
     for (label, list) in lists::sequences_of_run(3).iter() {
         axis = axis.with(
-            format!("typed {label}"),
+            format!("list literal {label}"),
             Held::ListLiteral(list.clone(), None),
         );
     }
     for class in Representative::ALL {
         if let Some((list, word)) = lists::one_of_class(class) {
             axis = axis.with(
-                format!("typed {}", list.label_as(Some(&word))),
+                format!("list literal {}", list.label_as(Some(&word))),
                 Held::ListLiteral(list, Some(word)),
             );
         }
     }
     for (label, list) in lists::of_each_value().iter() {
         axis = axis.with(
-            format!("typed {label} at an edge"),
+            format!("list literal {label} at an edge"),
             Held::ListLiteral(list.clone(), None),
         );
     }
     for (label, written) in literals::of_run(literals::edge_strings(), 4).iter() {
         axis = axis.with(
-            format!("typed text [{label}]"),
+            format!("list literal of a string [{label}]"),
             Held::ListLiteral(Listed::of(vec![written.clone()]), None),
         );
     }
     axis.leave_out(
         "a list of lists",
-        "a document holds a list literal, one deep: the elements it writes are numbers, strings, \
-         Booleans and nulls",
+        "a document holds a list literal, one deep: the elements it writes are integers, floats, \
+         strings, Booleans and nulls",
     )
     .leave_out(
         "a list of more than three elements",
@@ -765,7 +765,7 @@ fn list_literal_grid() -> Verdicts<Outcome> {
         })
         .axis(list_literals(), |point, held| point.give(held.clone()))
         .axis(
-            boolean_parameter_subsets("flags"),
+            boolean_parameter_subsets("Boolean parameters"),
             |point, boolean_parameters| point.boolean_parameters = *boolean_parameters,
         )
         .judge(|point| judged(point, &question))
@@ -778,14 +778,14 @@ fn list_literal_dtypes() -> Choices<Held> {
     for (_, list) in lists::sequences_of_run(3).iter() {
         for (_, word) in lists::dtype_words_of_run().iter() {
             axis = axis.with(
-                format!("typed {}", list.label_as(word.as_deref())),
+                format!("list literal {}", list.label_as(word.as_deref())),
                 Held::ListLiteral(list.clone(), word.clone()),
             );
         }
     }
     axis.leave_out(
-        "a list of more than three elements given a dtype word, but a date, a datetime in no time zone, \
-         a time of day or a length of time itself",
+        "a list of more than three elements given a dtype word, but `Date`, a naive `Datetime`, \
+         `Time` or `Duration` itself",
         "Python 2.2.0 accepts a list of two elements or more given the dtype of a list exactly \
          when it accepts each pair of its elements, and one given any other scalar dtype itself, a \
          time-zone-aware Datetime included, exactly when it accepts its first element alone, on \
@@ -794,8 +794,8 @@ fn list_literal_dtypes() -> Choices<Held> {
          every first element. A longer list was not asked, and is read as these two rules say",
     )
     .leave_out(
-        "a list of more than three elements given a date, a datetime in no time zone, a time of day or \
-         a length of time itself",
+        "a list of more than three elements given `Date`, a naive `Datetime`, `Time` or `Duration` \
+         itself",
         "Python 2.2.0 ignores such a dtype for some lists, which it then infers from their \
          elements, and refuses the others, in a way that neither a pair of the elements nor the \
          first one tells, so the lists to three do not tell what a longer one is; the lists of \
@@ -804,8 +804,8 @@ fn list_literal_dtypes() -> Choices<Held> {
     .leave_out(
         "the one value at each edge of a class beside a dtype word that is not its own",
         "a value that a dtype cannot hold is refused at execution, whatever reads the list: the \
-         grid of the typed lists holds it in a select (`typed-list-values`), and the grid of the \
-         list literals crosses a list of one element of each class beside its own word",
+         grid `list-literal-values` holds it in a select, and the grid of the list literals \
+         crosses a list of one element of each class beside its own word",
     )
 }
 
@@ -841,7 +841,7 @@ fn built(name: &'static str) -> Choices<Held> {
         }
         axis = axis
             .with(
-                format!("{label} one value imploded"),
+                format!("{label} a scalar imploded"),
                 Held::Imploded(column.clone(), Form::Scalar, 1),
             )
             .with(
@@ -937,12 +937,12 @@ fn lengths(name: &'static str) -> Choices<Held> {
                 .collect(),
         );
         axis = axis.with(
-            format!("typed {}", list.label()),
+            format!("list literal {}", list.label()),
             Held::ListLiteral(list.clone(), None),
         );
         if !inner_dtypes.contains(&InnerDtype::String) {
             axis = axis.with(
-                format!("typed {}", list.label_as(Some(LIST_OF_STRINGS))),
+                format!("list literal {}", list.label_as(Some(LIST_OF_STRINGS))),
                 Held::ListLiteral(list, Some(LIST_OF_STRINGS.to_owned())),
             );
         }
@@ -1103,15 +1103,15 @@ fn replacement_forms_grid() -> Verdicts<Outcome> {
                 "patterns",
                 [
                     (
-                        "typed [a]",
+                        "list literal [a]",
                         Held::ListLiteral(Listed::of(vec![a_string()]), None),
                     ),
                     (
-                        "typed [a, a]",
+                        "list literal [a, a]",
                         Held::ListLiteral(Listed::of(vec![a_string(), a_string()]), None),
                     ),
                     (
-                        "typed [a, null]",
+                        "list literal [a, null]",
                         Held::ListLiteral(
                             Listed::of(vec![a_string(), InnerDtype::Null.written()]),
                             None,
@@ -1124,7 +1124,7 @@ fn replacement_forms_grid() -> Verdicts<Outcome> {
                 ],
             )
             .leave_out(
-                "the lists of no text, of three strings and of nulls alone",
+                "the empty list and the lists of three strings and of nulls alone",
                 "the grid of the lengths crosses every list of strings and nulls to three with \
                  every other, which is more than a form of what replaces the patterns needs: each \
                  form here is judged beside one string, two strings, two strings and a null among \
@@ -1162,7 +1162,7 @@ fn replacement_lists_grid() -> Verdicts<Outcome> {
                 "patterns",
                 [
                     (
-                        "typed [a]",
+                        "list literal [a]",
                         Held::ListLiteral(Listed::of(vec![a_string()]), None),
                     ),
                     (
@@ -1174,9 +1174,9 @@ fn replacement_lists_grid() -> Verdicts<Outcome> {
             .leave_out(
                 "the other lists of patterns",
                 "the grid of the lengths crosses the list literals of strings and nulls with each \
-                 other, and the forms of the patterns beside one string are crossed by the grid of \
-                 the forms of what replaces them: the lists here are what a list literal as what \
-                 replaces them is met beside, one the walk reads and one that the rows decide",
+                 other, and the forms of the patterns beside one string are crossed by the grid \
+                 of the forms of what replaces them. Each list here stands beside a list literal \
+                 as the replacement: the walk reads one, and the rows decide the other",
             ),
             |point, held| point.give(held.clone()),
         )
@@ -1256,7 +1256,7 @@ fn samples() -> Choices<Vec<Option<String>>> {
         [
             ("é, a null and AB", rows([Some("é"), None, Some("AB")])),
             (
-                "an empty text and ab",
+                "an empty string and ab",
                 rows([Some(""), Some("ab"), Some("é ab")]),
             ),
             ("all null", rows([None, None, None])),
@@ -1292,7 +1292,7 @@ fn samples_grid() -> Verdicts<Outcome> {
                     .iter()
                     .map(|(label, written)| {
                         (
-                            format!("typed text [{label}]"),
+                            format!("list literal of a string [{label}]"),
                             Held::ListLiteral(Listed::of(vec![written.clone()]), None),
                         )
                     }),
@@ -1300,7 +1300,7 @@ fn samples_grid() -> Verdicts<Outcome> {
             |point, held| point.give(held.clone()),
         )
         .axis(
-            boolean_parameter_subsets("flags"),
+            boolean_parameter_subsets("Boolean parameters"),
             |point, boolean_parameters| point.boolean_parameters = *boolean_parameters,
         )
         .judge(|point| judged(point, &question))
@@ -1314,7 +1314,7 @@ fn context_patterns() -> Choices<Held> {
         "patterns",
         [
             (
-                "typed [a, a]".to_owned(),
+                "list literal [a, a]".to_owned(),
                 Held::ListLiteral(Listed::of(vec![a_string(), a_string()]), None),
             ),
             (
@@ -1386,7 +1386,7 @@ fn known() -> Vec<Known<Kind>> {
             Kind::Unbuildable,
             Pattern::new()
                 .one_of("method", ["Expr.str.contains_any", "Expr.str.replace_many"])
-                .contains_one_of("flags", ["leftmost", "overlapping"]),
+                .contains_one_of("Boolean parameters", ["leftmost", "overlapping"]),
             "a Boolean parameter a method does not take is no parameter of it in Python's \
              signature, so no document sets it",
         )
@@ -1413,16 +1413,16 @@ fn known_strings() -> Vec<Known<Kind>> {
             Kind::Unbuildable,
             Pattern::new()
                 .is("table", "strings that are all null as the patterns")
-                .is("patterns", "typed [a, a]"),
+                .is("patterns", "list literal [a, a]"),
             "a list literal reads no column, so there is no string column to make null as the \
              patterns",
         )
-        .saying("the patterns read no column of text"),
+        .saying("the patterns read no string column"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("context", "pivot aggregate"),
-            "Polars lets an aggregation that gives a value for each row of its group stand in a \
-             pivot where the walk refuses it: stricter by design",
+            "Polars lets an aggregation that gives one value per row of its group stand in a pivot \
+             where the walk refuses it: stricter by design",
         )
         .saying("rule pivot-aggregate-gives-one-value"),
         Known::new(
@@ -1440,10 +1440,9 @@ fn known_strings() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("method", ["Expr.str.extract_many", "Expr.str.find_many"])
                 .contains_one_of("patterns", [" the first row"]),
-            "the first row is a scalar on every table that has a row, which Polars meets with \
-             each of the rows of the others or accepts as a scalar, and the walk reads it as a \
-             count the data decide, which is neither a scalar nor the table's rows: stricter by \
-             design",
+            "the first row is a scalar on every table that has a row, which Polars broadcasts to \
+             the rows of the others or accepts as a scalar, and the walk reads it as a count the \
+             data decide, which is neither a scalar nor the table's rows: stricter by design",
         )
         .saying("rule values-meet-in-count"),
         Known::new(
@@ -1473,7 +1472,7 @@ fn known_strings() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .is("method", "Expr.str.replace_many")
-                .contains_one_of("replace_with", ["List(String) one value", "imploded"]),
+                .contains_one_of("replace_with", ["List(String) a scalar", "imploded"]),
             "the number of the strings a column of lists or an implode of a column gives is what \
              the rows hold, and Polars refuses a list of replacements that is neither one string \
              nor as long as the patterns at execution: the rows decide, which the walk does not \
@@ -1488,7 +1487,7 @@ fn known_strings() -> Vec<Known<Kind>> {
                     "patterns",
                     [" taken as an expression", "filtered to no rows"],
                 )
-                .contains_one_of("replace_with", ["typed "]),
+                .contains_one_of("replace_with", ["list literal "]),
             "the patterns are a list that an expression gives the same on every table, a column \
              filtered to zero rows and imploded or a list literal taken as its first value, which \
              Polars refuses on every table that has rows, for a list of replacements that is \
@@ -1501,7 +1500,7 @@ fn known_strings() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .is("method", "Expr.str.replace_many")
-                .contains_one_of("patterns", ["typed "])
+                .contains_one_of("patterns", ["list literal "])
                 .contains_one_of(
                     "replace_with",
                     [" taken as an expression", "filtered to no rows"],
@@ -1518,7 +1517,7 @@ fn known_strings() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new()
                 .one_of("receiver", NO_CLASS)
-                .contains_one_of("flags", ["overlapping and leftmost"]),
+                .contains_one_of("Boolean parameters", ["overlapping and leftmost"]),
             "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
              what a call gives of one or whether it accepts one, and does not reach the rule that \
              refuses matches that overlap and the match that begins first together, which Python \
@@ -1529,7 +1528,7 @@ fn known_strings() -> Vec<Known<Kind>> {
             Kind::PolarsPanicked,
             Pattern::new()
                 .is("method", "Expr.str.extract_many")
-                .is("patterns", "typed text [\"\"]"),
+                .is("patterns", "list literal of a string [\"\"]"),
             "Polars panics in `extract_many` with an empty string among the patterns over a string \
              of characters of more than one byte, which it slices inside a character; the call is \
              meant to be accepted, and it gives an empty string for each match over a string of \

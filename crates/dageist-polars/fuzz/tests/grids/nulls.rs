@@ -277,7 +277,7 @@ fn original_literals() -> Choices<Literal> {
             if word.is_none() && matches!(value, Written::String(_)) {
                 literals = literals.leave_out(
                     value.label(),
-                    "the original grid uses a string as the spelling of a number or a Boolean with an explicit dtype",
+                    "the original grid uses a string as the spelling of a numeric or Boolean value with an explicit dtype",
                 );
                 continue;
             }

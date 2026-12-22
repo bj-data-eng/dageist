@@ -160,11 +160,11 @@ pub(super) fn by_rules(
     // A numeric literal without an explicit dtype is a scalar of the dtype it adapts to, so it is
     // nested as a value that is no list is.
     if let After::Value { dtype, .. } = insertion_point.after {
-        let numbers = chosen
+        let literals = chosen
             .literals_without_dtype
             .iter()
             .map(|name| (*name, Representative::Int64));
-        for (name, argument) in chosen.arguments.iter().copied().chain(numbers) {
+        for (name, argument) in chosen.arguments.iter().copied().chain(literals) {
             if let Some((rule, said)) = forbids_argument_of_classes(id, name, dtype, argument) {
                 return Some(rule_refusal_because(rule, &said));
             }

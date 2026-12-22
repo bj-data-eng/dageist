@@ -30,11 +30,11 @@ An interval is a string literal that Polars parses as a
 [duration string](temporal-kinds.md#the-duration-string). The engine refuses an interval whose
 amounts add up to more than an `i64` of nanoseconds before Polars is asked, in every build.
 
-## One value for each argument
+## A scalar for each argument
 
-Polars reads each bound, the number of samples, the value and the number of times as one value. It
-must tell before execution that the argument is one value. It refuses the rows, a count of values
-and the one value that `head` took of one value. Its words are "non-scalar start passed" or "must
+Polars reads each bound, the number of samples, the value and the number of times as a scalar. It
+must tell before execution that the argument is a scalar. It refuses the rows, a count of values
+and the value that `head` takes of a scalar. Its words are "non-scalar start passed" or "must
 be a scalar value". The rule `parameter-takes-one-value` says this.
 
 The tables measure each such argument with the number 1 of its dtype, as they do the count of
@@ -196,7 +196,7 @@ null. A string can be given as the number of samples. A `Time` can be made of a 
 
 ## A range beside other calls
 
-A range is a count and not one value. The rule `window-input-is-not-counted` refuses it in a
+A range is a count and not a scalar. The rule `window-input-is-not-counted` refuses it in a
 window. [The table of counts](counts-of-values.md) says where a join key or a sort key accepts it.
 The `*_ranges` functions give a list for each row, and `Expr.item` has no entry.
 [`left_out.rs`](../../../../crates/dageist-catalog/src/left_out.rs) gives the reasons.

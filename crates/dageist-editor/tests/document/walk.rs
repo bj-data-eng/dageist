@@ -593,7 +593,7 @@ fn a_literal_without_dtype_is_asked_of_the_tables_as_the_dtype_polars_gives_it()
 
 #[test]
 fn a_literal_without_dtype_that_ends_a_condition_takes_the_dtype_of_the_values_beside_it() {
-    // `when(f).then(a).otherwise(0)`: the number adapts to the integers `a` holds, so the
+    // `when(f).then(a).otherwise(0)`: the numeric literal adapts to the integers `a` holds, so the
     // condition gives `Int64`, as Polars gives it.
     let condition = expression_from(
         call(
@@ -627,7 +627,7 @@ fn a_literal_without_dtype_that_ends_a_condition_takes_the_dtype_of_the_values_b
 }
 
 #[test]
-fn a_window_key_that_holds_a_single_value_beside_a_column_is_not_refused() {
+fn a_window_key_that_holds_a_scalar_beside_a_column_is_not_refused() {
     // Polars accepts the key of a window that is not elementwise, where the
     // window stands in a select, a with_columns or a filter.
     let mixed = || {
@@ -925,7 +925,7 @@ fn a_null_that_two_nots_undo_is_still_the_null_a_comparison_is_given() {
 fn a_comparison_with_a_null_drops_what_it_follows_where_that_is_a_scalar() {
     // `(k - (k != null)).len() <= null` is a null that Polars folds before it meets the
     // comparison of the column with a null inside the subtraction, so the key is allowed; a
-    // comparison with a null after what is not one value drops no value, and its column is met.
+    // comparison with a null after what is not a scalar drops no value, and its column is met.
     let rule = Some(RefusalSource::Rule(Rule::KeyIsElementwise));
     let in_a_condition = |predicate: Value| {
         expression_from(
@@ -1209,7 +1209,7 @@ fn a_subtraction_with_a_null_leaves_an_aggregate_in_a_join_key() {
 fn a_fold_drops_an_aggregate_only_from_a_side_that_is_a_scalar_or_literals() {
     // Polars refuses `(k - a.sum()) > (b.first() == null)` as not elementwise: it
     // folds the comparison, but evaluates the side that holds a column beside the
-    // aggregate. It drops a side that is one value or literals alone.
+    // aggregate. It drops a side that is a scalar or literals alone.
     let rule = Some(RefusalSource::Rule(Rule::KeyIsElementwise));
     let aggregate = || col_then("a", vec![call("Expr.sum", json!({}))]);
     let folds = || {
@@ -1243,7 +1243,7 @@ fn a_fold_drops_an_aggregate_only_from_a_side_that_is_a_scalar_or_literals() {
         ],
     );
     assert_eq!(joined_on(mixed_given), rule);
-    // One value on each side is dropped.
+    // A scalar on each side is dropped.
     let single = col_then(
         "a",
         vec![call("Expr.first", json!({})), compared("Expr.gt", folds())],
@@ -1254,7 +1254,7 @@ fn a_fold_drops_an_aggregate_only_from_a_side_that_is_a_scalar_or_literals() {
 #[test]
 fn an_aggregate_that_the_first_fold_drops_stays_dropped_for_the_comparisons_after_it() {
     // `a.len() <= null == h <= h`: the first comparison folds into a null and
-    // drops the aggregate it follows, which is one value, and the comparisons
+    // drops the aggregate it follows, which is a scalar, and the comparisons
     // that follow compare a null, so the key is no more refused for the aggregate
     // than `a.len() <= null` is.
     let key = col_then(
@@ -1359,7 +1359,7 @@ fn a_null_compared_with_a_column_root() -> Vec<Value> {
 
 #[test]
 fn a_comparison_with_a_null_that_follows_a_scalar_drops_a_null_compared_before_it() {
-    // `(null > h).last() >= null`: the comparison with a null follows one value, which it drops
+    // `(null > h).last() >= null`: the comparison with a null follows a scalar, which it drops
     // with what that value holds, so `null > h` is not met and Polars allows the key, as it does
     // with a subtraction after it.
     let key = |methods: Vec<Value>| {
@@ -1390,7 +1390,7 @@ fn a_comparison_with_a_null_that_follows_a_scalar_drops_a_null_compared_before_i
 
 #[test]
 fn a_comparison_with_a_null_drops_a_null_compared_before_it_only_where_it_follows_a_scalar() {
-    // Without the `.last()` the comparison follows `null > h`, which is more than one value, so
+    // Without the `.last()` the comparison follows `null > h`, which is not a scalar, so
     // no value is dropped, and with the `.last()` but no comparison with a null after it no value
     // drops it either.
     let rule = Some(RefusalSource::Rule(Rule::KeyIsElementwise));
@@ -1480,9 +1480,9 @@ fn a_column_compared_with_the_null_that_a_dropping_comparison_gives_is_left_to_a
 
 #[test]
 fn a_call_refused_without_the_dtype_of_an_argument_says_so() {
-    // `b.sub(1)` takes a string and a number that is given no dtype, which the walk
+    // `b.sub(1)` takes a string and a numeric literal that is given no dtype, which the walk
     // cannot say the dtype of: the subtraction is refused for any dtype the
-    // number might take, and the reason is Polars' for one of them. `b.sub(a)`
+    // literal might take, and the reason is Polars' for one of them. `b.sub(a)`
     // is refused with every dtype known.
     let select = |argument: Value| {
         walk_of(
@@ -1490,12 +1490,14 @@ fn a_call_refused_without_the_dtype_of_an_argument_says_so() {
             json!({ "exprs": many(vec![col_then("b", vec![compared("Expr.sub", argument)])]) }),
         )
     };
-    let number = expression_from(
+    let literal = expression_from(
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         vec![],
     );
-    let blind = select(number);
-    let refusal = blind.refusal().expect("a string minus a number is refused");
+    let blind = select(literal);
+    let refusal = blind
+        .refusal()
+        .expect("a string minus a numeric literal is refused");
     assert!(refusal.argument_unknown());
     let known = select(column_argument("a"));
     let refusal = known.refusal().expect("a string minus a column is refused");
@@ -1504,7 +1506,7 @@ fn a_call_refused_without_the_dtype_of_an_argument_says_so() {
 
 #[test]
 fn a_comparison_of_an_aggregate_with_a_null_is_no_comparison_of_a_column() {
-    // `f.first() == null` is one value, and what is compared with it is a column
+    // `f.first() == null` is a scalar, and what is compared with it is a column
     // compared with a value that is not null.
     let key = col_then(
         "b",
@@ -1526,7 +1528,7 @@ fn a_comparison_of_an_aggregate_with_a_null_is_no_comparison_of_a_column() {
 #[test]
 fn a_condition_whose_values_are_one_expression_has_the_result_length_of_that_expression() {
     // Polars simplifies `when(p).then(1).otherwise(1)` to `1`, and drops the
-    // predicate, whatever it gives: the condition is one value, so a window that
+    // predicate, whatever it gives: the condition is a scalar, so a window that
     // joins after it is not known to give a list.
     let literal = || {
         expression_from(
@@ -1563,7 +1565,7 @@ fn a_condition_whose_values_are_one_expression_has_the_result_length_of_that_exp
         );
         expression_at(&walk, &item("exprs", 0)).insertion_points()
     };
-    // One expression twice: one value.
+    // One expression twice: a scalar.
     assert_eq!(insertion_points(literal()).last(), Some(&None));
     // Two values: a value for each row, as the predicate is, and a list.
     let other = expression_from(
@@ -1654,7 +1656,7 @@ fn the_values_of_a_condition_need_be_boolean_in_a_filter_only_where_it_ends_the_
 }
 
 #[test]
-fn a_join_key_that_holds_a_single_value_beside_a_column_is_refused_by_a_rule() {
+fn a_join_key_that_holds_a_scalar_beside_a_column_is_refused_by_a_rule() {
     let key = col_then(
         "k",
         vec![call(
@@ -1677,7 +1679,7 @@ fn a_join_key_that_holds_a_single_value_beside_a_column_is_refused_by_a_rule() {
     );
     assert_eq!(refusal.location().path(), item("left_on", 0).as_slice());
 
-    // A key that is wholly one value is the whole key.
+    // A key that is wholly a scalar is the whole key.
     let whole = col_then("k", vec![call("Expr.sum", json!({}))]);
     let accepted = walk_of(
         "LazyFrame.join",
@@ -1716,17 +1718,16 @@ fn a_call_that_may_not_be_where_it_is_is_the_first_refusal_and_stops_its_express
     assert_eq!(item.insertion_points()[1..], [None, None]);
 }
 
-/// The expression argument that begins with the connected input `name` and
-/// continues with `then`.
+/// The expression argument whose root is the connected input `name` and whose methods are `then`.
 fn from_input(name: &str, then: Vec<Value>) -> Value {
     expression_from(json!({ "input": name }), then)
 }
 
 #[test]
-fn an_expression_that_begins_with_a_connected_value_is_walked_as_a_literal_of_its_dtype() {
+fn an_expression_whose_root_is_a_connected_value_is_walked_as_a_literal_of_its_dtype() {
     // A connected value is run as a literal of its dtype, so what is true of
-    // `lit` of an integer is true of it: one value, and a test for a null
-    // of one value is a Boolean, one value.
+    // `lit` of an integer is true of it: it is a scalar, and its null test is a
+    // Boolean scalar.
     let walk = walk_of(
         "LazyFrame.select",
         json!({ "exprs": many(vec![from_input(
@@ -1922,7 +1923,7 @@ fn uses_that_take_a_count_of_values_stay_allowed_for_a_connected_list() {
         )]) }),
     );
     assert_eq!(filtered.refusal(), None);
-    // The length of the list, and an aggregate of it, are one value: that is added to every row.
+    // The length of the list, and an aggregate of it, are scalars: each is added to every row.
     for method in ["Expr.len", "Expr.sum"] {
         let walk = adding_day(from_input("holidays", vec![call(method, json!({}))]));
         assert_eq!(walk.refusal(), None, "{method}");
@@ -1962,8 +1963,8 @@ fn a_connected_input_is_held_to_what_a_context_needs_of_the_dtype_it_gives() {
         expression_at(&boolean, &item("predicates", 0)).ending(),
         Some(&Ending::Allowed)
     );
-    let number = predicate("cutoff");
-    let refusal = number.refusal().expect("an integer is no predicate");
+    let integer = predicate("cutoff");
+    let refusal = integer.refusal().expect("an integer is no predicate");
     assert!(refusal.at_end());
     assert_eq!(
         refusal.refusal().source(),

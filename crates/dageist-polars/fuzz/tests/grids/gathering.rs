@@ -24,7 +24,7 @@
 //!
 //! - no expression, for the functions that Python lets be written so, which are `len` and `format`;
 //! - one expression: a column of every class and dtype of the world, lists, arrays and structs
-//!   included, and how it is given: the column, one value of it, its first row, which runs on a
+//!   included, and how it is given: the column, a scalar of it, its first row, which runs on a
 //!   table of no rows and has no null among its values, a literal of the class, and a null of its
 //!   dtype;
 //! - two expressions: every class beside every class, each a column, and the second of each form: a
@@ -38,16 +38,16 @@
 //!   beside one another: the time unit, the time zone and the precision are read at every depth;
 //! - arrays of widths that differ, one to five, beside arrays of other inner dtypes, a list and a
 //!   null: `concat_arr` gives an array as wide as all of them together;
-//! - three expressions, and a call of more, each a column of a class of each kind, and a call of
-//!   more whose datetimes, durations and decimals are of different time units, time zones and
-//!   precisions;
+//! - three expressions, and a call of more, each a column of one of the classes that are listed
+//!   below, and a call of more whose datetimes, durations and decimals are of different time units,
+//!   time zones and precisions;
 //! - each Boolean parameter of `arg_sort_by`, `descending`, `nulls_last` and `maintain_order`, not
 //!   set, true and false, beside a first expression of every class and a second of every class;
 //! - the template of `format`: the framework's strings, and the shapes of a brace: a placeholder, a
-//!   doubled brace, a brace that opens or closes no placeholder, a placeholder that holds a number,
+//!   doubled brace, a brace that opens or closes no placeholder, a placeholder that holds an index,
 //!   a name or a specification, each with no expression, one, two and three;
-//! - how many values each expression is: the rows of the table, one value of it, its first row, two
-//!   values, one value that a sum gives, a literal, a null, a numeric literal and the count of the
+//! - how many values each expression is: the rows of the table, a scalar of it, its first row, two
+//!   values, a scalar that a sum gives, a literal, a null, a numeric literal and the count of the
 //!   rows, in a select and in `with_columns`, alone and beside a column of the table;
 //! - the name each call gives, by a select that holds a column beside it;
 //! - every context: those of the tables, a window that does not join and one that does, and a
@@ -72,16 +72,17 @@
 //!   a select only, and with the receivers that the rule of each reads: a context does not read an
 //!   argument differently, and the grid of every context crosses each function with its base
 //!   arguments;
-//! - three expressions are crossed with a class of each kind, and a call of more with `Int64`,
-//!   `Float64`, `String`, `Boolean`, `Datetime` of each time unit, naive and in UTC, `Duration` of
-//!   each time unit, `Decimal` of two precisions, `Array(Int64, 2)` and `List(Int64)`: the grid of
-//!   the pairs crosses every column of the world beside every column in a full run, and one column
-//!   of each dtype group beside one of each in a quick run;
+//! - three expressions are crossed with integers, floats, strings, Booleans, dates, naive datetimes
+//!   and durations, a null, a decimal, a list, an array and a struct. A call of more is crossed
+//!   with `Int64`, `Float64`, `String`, `Boolean`, `Datetime` of each time unit, naive and in UTC,
+//!   `Duration` of each time unit, `Decimal` of two precisions, `Array(Int64, 2)` and
+//!   `List(Int64)`: the grid of the pairs crosses every column of the world beside every column in
+//!   a full run, and one column of each dtype group beside one of each in a quick run;
 //! - the widths are crossed with integers, floats, strings and Booleans, a list and a null, which
-//!   decide what `concat_arr` and `concat_list` meet in: the grid of the pairs crosses every column
-//!   of the world beside every column in a full run, and one column of each dtype group beside one
-//!   of each in a quick run, at the one width the world's arrays have;
-//! - no step makes an array of no values, so no width of zero is written.
+//!   decide the supertype of `concat_arr` and `concat_list`: the grid of the pairs crosses every
+//!   column of the world beside every column in a full run, and one column of each dtype group
+//!   beside one of each in a quick run, at the one width the world's arrays have;
+//! - no step makes an empty array, so no width of 0 is written.
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
@@ -579,9 +580,8 @@ fn receivers() -> Choices<Column> {
     World::get().columns_of_run("receiver")
 }
 
-/// The classes three expressions and more are crossed with, one of each kind: the integers, floats,
-/// strings, Booleans, dates, datetimes and durations, a null, a decimal, a list, an array and a
-/// struct.
+/// The classes that three expressions are crossed with: integers, floats, strings, Booleans, dates,
+/// naive datetimes and durations, a null, a decimal, a list, an array and a struct.
 const OF_EACH_DTYPE: [&str; 13] = [
     "Int8",
     "UInt64",
@@ -598,12 +598,13 @@ const OF_EACH_DTYPE: [&str; 13] = [
     "Struct(x: Int64, y: String)",
 ];
 
-/// The columns that three expressions and more are crossed with.
+/// The columns that three expressions are crossed with.
 fn of_each_dtype(name: &'static str) -> Choices<Column> {
     World::get().classes(name).keep_unless(|label, _| {
         (!OF_EACH_DTYPE.contains(&label)).then(|| {
             format!(
-                "three expressions are crossed with a class of each kind: \
+                "three expressions are crossed with integers, floats, strings, Booleans, dates, \
+                 naive datetimes and durations, a null, a decimal, a list, an array and a struct: \
                  {THE_PAIRS_CROSS_EVERY_COLUMN}"
             )
         })
@@ -688,8 +689,7 @@ fn forms_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of two datetimes in a time zone each: Polars finds no dtype that two time zones have in
-/// common.
+/// The grid of two datetimes in a time zone each: Polars finds no supertype of two time zones.
 fn zones_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-zones")
@@ -826,8 +826,8 @@ fn nested_known() -> Vec<Known<Kind>> {
 }
 
 /// The grid of two expressions that hold a unit, a zone or a precision at some depth of a list or
-/// an array, each beside each: what `concat_list` and `concat_arr` meet in is held to Polars in
-/// full.
+/// an array, each beside each: the supertype that `concat_list` and `concat_arr` take is held to
+/// Polars in full.
 fn nested_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-nested")
@@ -856,7 +856,7 @@ fn nested_grid() -> Verdicts<Outcome> {
 
 /// An expression for the grid of the widths: a column, an array of the world, an array of a width
 /// that `concat_arr` makes of copies of a column, a list and a null. It holds the classes that
-/// decide what `concat_arr` and `concat_list` meet in, and no array of a width of zero.
+/// decide the supertype of `concat_arr` and `concat_list`, and no array of width 0.
 fn widths(name: &'static str) -> Choices<Argument> {
     let world = World::get();
     Choices::new(name)
@@ -886,7 +886,7 @@ fn widths(name: &'static str) -> Choices<Argument> {
             Argument::Array(world.column("String").clone(), 3),
         )
         .with(
-            "an array of 3 flags",
+            "an array of 3 Booleans",
             Argument::Array(world.column("Boolean").clone(), 3),
         )
         .with(
@@ -898,13 +898,13 @@ fn widths(name: &'static str) -> Choices<Argument> {
             "every other class",
             format!(
                 "the widths are crossed with integers, floats, strings and Booleans, a list and a \
-                 null, which decide what `concat_arr` and `concat_list` meet in: \
+                 null, which decide the supertype of `concat_arr` and `concat_list`: \
                  {THE_PAIRS_CROSS_EVERY_COLUMN}, at the one width the world's arrays have"
             ),
         )
         .leave_out(
             "an array of width 0",
-            "no step makes an array of no values, so no width of zero is written",
+            "no step makes an empty array, so no width of 0 is written",
         )
 }
 
@@ -937,7 +937,7 @@ fn widths_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of three expressions, each a column of a class of each kind.
+/// The grid of three expressions, each a column of a class of [`OF_EACH_DTYPE`].
 fn threes_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-threes")
@@ -969,8 +969,8 @@ fn many_expressions() -> Choices<Vec<&'static str>> {
         for (label, classes) in [
             ("integers", vec!["Int64"]),
             ("integers and floats", vec!["Int64", "Float64"]),
-            ("integers and text", vec!["Int64", "String"]),
-            ("flags", vec!["Boolean"]),
+            ("integers and strings", vec!["Int64", "String"]),
+            ("Booleans", vec!["Boolean"]),
             ("datetimes", vec!["Datetime(us)"]),
             (
                 "datetimes of every unit",
@@ -985,7 +985,7 @@ fn many_expressions() -> Choices<Vec<&'static str>> {
                 ],
             ),
             (
-                "lengths of time of every unit",
+                "durations of every unit",
                 vec!["Duration(ms)", "Duration(us)", "Duration(ns)"],
             ),
             (
@@ -1058,7 +1058,7 @@ fn boolean_settings(name: &'static str) -> Choices<Option<bool>> {
 /// The Boolean parameters of `arg_sort_by`, each alone and together, set and not set. `descending`
 /// and `nulls_last` are one Boolean for every expression, and `multithreaded` is not crossed.
 fn boolean_parameter_settings() -> Choices<(Option<bool>, Option<bool>, Option<bool>)> {
-    Choices::new("flags")
+    Choices::new("Boolean parameters")
         .with("none set", (None, None, None))
         .with("descending", (Some(true), None, None))
         .with("descending false", (Some(false), None, None))
@@ -1164,25 +1164,25 @@ fn brace_shapes() -> Vec<(&'static str, &'static str)> {
         ("one placeholder", "{}"),
         ("two placeholders", "{}{}"),
         ("three placeholders", "{}{}{}"),
-        ("a placeholder among text", "a {} b {} c"),
+        ("a placeholder within a string", "a {} b {} c"),
         ("a doubled open brace", "{{"),
         ("a doubled close brace", "}}"),
-        ("a doubled pair around nothing", "{{}}"),
+        ("an empty doubled pair", "{{}}"),
         ("a doubled pair around a placeholder", "{{{}}}"),
         ("a placeholder after a doubled open brace", "{{{}"),
         ("a placeholder before a doubled close brace", "{}}}"),
-        ("an open brace that opens nothing", "{"),
-        ("a close brace that closes nothing", "}"),
+        ("an open brace that opens no placeholder", "{"),
+        ("a close brace that closes no placeholder", "}"),
         ("a placeholder and an open brace", "{}{"),
         ("a placeholder and a close brace", "{}}"),
         ("three open braces", "{{{"),
-        ("a number placeholder", "{0}"),
-        ("number placeholders in order", "{0}{1}"),
-        ("number placeholders reversed", "{1}{0}"),
-        ("a number placeholder twice", "{0}{0}"),
-        ("a number placeholder past the expressions", "{9}"),
-        ("a placeholder and a number placeholder", "{}{0}"),
-        ("a number placeholder and a placeholder", "{0}{}"),
+        ("an index placeholder", "{0}"),
+        ("index placeholders in order", "{0}{1}"),
+        ("index placeholders reversed", "{1}{0}"),
+        ("an index placeholder twice", "{0}{0}"),
+        ("an index placeholder out of bounds", "{9}"),
+        ("a placeholder and an index placeholder", "{}{0}"),
+        ("an index placeholder and a placeholder", "{0}{}"),
         ("a name placeholder of a column", "{k}"),
         ("a name placeholder of no column", "{zz}"),
         ("a name that is no name", "{1x}"),
@@ -1190,10 +1190,10 @@ fn brace_shapes() -> Vec<(&'static str, &'static str)> {
         ("a name of a letter outside ASCII", "{é}"),
         ("a specification of digits", "{:.2f}"),
         ("a specification of integers", "{:d}"),
-        ("a specification of text", "{:s}"),
+        ("a specification of strings", "{:s}"),
         ("an empty specification", "{:}"),
         ("a specification that is none", "{:zz}"),
-        ("a number placeholder with a specification", "{0:>8}"),
+        ("an index placeholder with a specification", "{0:>8}"),
         ("a name placeholder with an empty specification", "{k:}"),
     ]
 }
@@ -1206,7 +1206,7 @@ fn templates() -> Choices<String> {
         let literals::Written::String(string) = written else {
             panic!("an edge of the strings is a string");
         };
-        axis = axis.with(format!("the text {label}"), string.clone());
+        axis = axis.with(format!("the string {label}"), string.clone());
     }
     for (label, string) in brace_shapes() {
         axis = axis.with(label, string.to_owned());
@@ -1278,7 +1278,7 @@ fn template_classes_grid() -> Verdicts<Outcome> {
                 "template",
                 [
                     ("a placeholder", "{}"),
-                    ("a placeholder among text", "<{}>"),
+                    ("a placeholder within a string", "<{}>"),
                     ("a specification", "{:.1f}"),
                 ]
                 .map(|(label, template)| (label, template.to_owned())),
@@ -1341,8 +1341,8 @@ fn counts_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// How many values a condition is: a Boolean for each row, one value, its first row, two values,
-/// one value that a call gives, a literal and a null. `eager` of `arg_where`, the parameter that
+/// How many values a condition is: one Boolean per row, a scalar, its first row, two values, a
+/// scalar that a call gives, a literal and a null. `eager` of `arg_where`, the parameter that
 /// follows the condition, is not crossed.
 fn counted_conditions(name: &'static str) -> Choices<Argument> {
     let booleans = || World::get().column("Boolean").clone();
@@ -1350,7 +1350,7 @@ fn counted_conditions(name: &'static str) -> Choices<Argument> {
         |form: Form, methods: Vec<Value>| Argument::Of(Operand::Column(booleans(), form), methods);
     Choices::new(name)
         .with("a column", held(Form::Column, Vec::new()))
-        .with("one value", held(Form::Scalar, Vec::new()))
+        .with("a scalar", held(Form::Scalar, Vec::new()))
         .with("the first row", held(Form::FirstRow, Vec::new()))
         .with(
             "two values",
@@ -1360,11 +1360,14 @@ fn counted_conditions(name: &'static str) -> Choices<Argument> {
             ),
         )
         .with(
-            "one value of an aggregate",
+            "a scalar of an aggregate",
             held(Form::Column, vec![call("Expr.any", json!({}))]),
         )
         .with("a literal", held(Form::Literal, Vec::new()))
-        .with("a typed null", held(Form::NullWithDtype, Vec::new()))
+        .with(
+            "a null with an explicit dtype",
+            held(Form::NullWithDtype, Vec::new()),
+        )
         .leave_out(
             "eager",
             "`eager` of `arg_where` is in Python's signature and is not offered: it takes a \
@@ -1643,8 +1646,8 @@ fn known() -> Vec<Known<Kind>> {
     known
 }
 
-/// The functions that meet the count of their expressions, other than the ranking and the count of
-/// the rows.
+/// The functions that share one reason for the first row: those of the grid other than the ranking
+/// and the count of the rows.
 const COUNTED_AS_SCALAR: [&str; 4] = [
     "polars.arg_where",
     "polars.concat_arr",
@@ -1695,8 +1698,8 @@ fn first_rows(functions: &[&str], reason: &'static str) -> Vec<Known<Kind>> {
 /// The lines of the counts of the expressions, of the contexts and of what the walk is told apart
 /// from the tables: where Polars lets a count by, and where it does not say.
 fn counts_and_contexts() -> Vec<Known<Kind>> {
-    let first_row = "the first row is a scalar on every table that has a row, which Polars meets \
-                     with each of the rows of the others or takes as a scalar, and the walk reads \
+    let first_row = "the first row is a scalar on every table that has a row, which Polars \
+                     broadcasts to the rows of the others or takes as a scalar, and the walk reads \
                      it as a count the data decide, which is neither a scalar nor the table's \
                      rows: stricter by design";
     let ranked_first_row = "the first row is a scalar on every table that has a row, which the \
@@ -1712,10 +1715,10 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
     let without_dtype = "a numeric literal without an explicit dtype is an expression whose dtype the walk \
                 leaves not known beside another, where Polars settles it beside the other \
                 expression (#227)";
-    let three = "Polars meets three expressions or more by the supertype of one after another, to \
-                 which it casts each, which the pairs of the tables do not say, so the walk gives no \
-                 dtype of a call of three or more expressions of more than one class and leaves it \
-                 to Polars (#384)";
+    let three = "for three expressions or more, Polars takes the supertype of one expression after \
+                 another and casts each expression to it. The pairs of the tables do not give that \
+                 dtype. Thus the walk gives no dtype for such a call whose expressions are of more \
+                 than one class, and leaves it to Polars (#384)";
     let mut known = first_rows(&COUNTED_AS_SCALAR, first_row);
     known.extend(first_rows(&["polars.arg_sort_by"], ranked_first_row));
     known.extend(vec![
@@ -1725,8 +1728,8 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
                 "condition",
                 [
                     "a literal",
-                    "one value",
-                    "one value of an aggregate",
+                    "a scalar",
+                    "a scalar of an aggregate",
                     "the first row",
                     "two values",
                 ],
@@ -1738,7 +1741,7 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .is("function", "polars.arg_where")
-                .one_of("form", ["a literal", "one value"]),
+                .one_of("form", ["a literal", "a scalar"]),
             positions,
         )
         .saying_one_of(&["rule values-meet-in-count", "cannot end in"]),
@@ -1747,7 +1750,7 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("function", "polars.arg_where")
                 .is("context", "group_key")
-                .one_of("form", ["a literal", "a typed null"]),
+                .one_of("form", ["a literal", "a null with an explicit dtype"]),
             "Polars' streaming engine panics when it builds the query plan of a grouping by the \
              indices of the true values of a scalar, where its in-memory engine answers (#292)",
         )
@@ -1767,7 +1770,7 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("context", "pivot aggregate"),
-            "Polars lets an aggregate that gives a value for each row of its group stand in a \
+            "Polars lets an aggregate that gives one value per row of its group stand in a \
              pivot where the walk refuses it: stricter by design",
         )
         .saying("rule pivot-aggregate-gives-one-value"),
@@ -1777,9 +1780,9 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
                 .is("function", "polars.format")
                 .contains_one_of(
                     "template",
-                    ["number placeholder", "name placeholder", "specification"],
+                    ["index placeholder", "name placeholder", "specification"],
                 ),
-            "Polars' `format` reads a placeholder that holds a number, a name or a specification, \
+            "Polars' `format` reads a placeholder that holds an index, a name or a specification, \
              as `{0}`, `{name}`, `{:.2f}` and `{:}`, and runs it, and the catalogue does not offer \
              it: the template writes `{}` for each expression and doubles a brace to write it, so \
              a placeholder other than `{}` is refused in the words that say so, \
@@ -1793,7 +1796,7 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .one_of("function", ["polars.concat_arr", "polars.concat_list"])
-                .is("first", "an open number"),
+                .is("first", "a dynamic literal"),
             without_dtype,
         )
         .saying("is not known"),
@@ -1801,7 +1804,7 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .one_of("function", ["polars.concat_arr", "polars.concat_list"])
-                .is("second", "an open number"),
+                .is("second", "a dynamic literal"),
             without_dtype,
         )
         .saying("is not known"),
@@ -1824,9 +1827,10 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
 /// The lines of the dtypes Polars gives without casting a value, and of the panics it has on a
 /// literal.
 fn casts_and_panics() -> Vec<Known<Kind>> {
-    let null_with_dtype = "Polars gives a typed null a Boolean, a string or the dtype of the expression \
-                      beside it without casting any value, where the tables measure the \
-                      unsupported cast of the non-null values of the dtype (#228)";
+    let null_with_dtype = "Polars gives a null with an explicit dtype a Boolean, a string or the \
+                      dtype of the expression beside it without casting any value, where the \
+                      tables measure the unsupported cast of the non-null values of the dtype \
+                      (#228)";
     let said = [
         "casting from ",
         "conversion from ",
@@ -1842,7 +1846,7 @@ fn casts_and_panics() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("function", ["polars.concat_list", "polars.format"])
-                .is("form", "a typed null"),
+                .is("form", "a null with an explicit dtype"),
             null_with_dtype,
         )
         .saying_one_of(&said),
@@ -1850,7 +1854,7 @@ fn casts_and_panics() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("function", ["polars.concat_list", "polars.format"])
-                .contains_one_of("operand", ["a typed null", "null as "]),
+                .contains_one_of("operand", ["a null with an explicit dtype", "null as "]),
             null_with_dtype,
         )
         .saying_one_of(&said),
@@ -1859,7 +1863,7 @@ fn casts_and_panics() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("function", "polars.format")
                 .contains_one_of("operand", [" as Duration("]),
-            "Polars formats a literal of a duration as the string of the one value, where the \
+            "Polars formats a literal of a duration as the string of that scalar, where the \
              tables measure a column of durations, which it does not cast to a string (#258)",
         )
         .saying("casting from "),
@@ -1909,8 +1913,8 @@ fn casts_and_panics() -> Vec<Known<Kind>> {
                 .one_of("function", ["polars.concat_list", "polars.format"])
                 .contains_one_of("operand", [" as Date", " as Datetime("]),
             "Polars panics where a date literal is out of the range of `Date`, or a datetime at \
-             the edge of `Int64` is formatted, when it makes the value to meet what is beside it \
-             (#292)",
+             the edge of `Int64` is formatted, when it makes the value that it broadcasts to what \
+             is beside it (#292)",
         )
         .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
     ]

@@ -184,7 +184,7 @@ fn a_cast_gives_the_dtype_it_is_given_and_is_strict_unless_it_is_not_or_wraps() 
             &Chosen::default().with_options(options),
         )
     };
-    // A string that is a duration casts to no number, and Polars refuses it as a strict cast.
+    // A duration string does not cast to an integer, and Polars refuses its strict cast.
     let strict = cast(Representative::String, &[("dtype", "UInt64")]);
     assert_eq!(
         strict.refusal().map(|refusal| refusal.source()),
@@ -231,7 +231,7 @@ fn a_cast_gives_the_dtype_it_is_given_and_is_strict_unless_it_is_not_or_wraps() 
 }
 
 #[test]
-fn the_tests_of_nan_and_infinity_take_numbers_and_null_and_refuse_the_rest() {
+fn the_tests_of_nan_and_infinity_take_integers_floats_and_null_and_refuse_the_rest() {
     let checks = [
         ("Expr.is_nan", col("a").is_nan()),
         ("Expr.is_not_nan", col("a").is_not_nan()),
@@ -267,7 +267,7 @@ fn the_tests_of_nan_and_infinity_take_numbers_and_null_and_refuse_the_rest() {
 }
 
 #[test]
-fn a_count_of_nulls_is_one_value_of_the_index_type_and_has_nulls_is_one_boolean() {
+fn a_count_of_nulls_is_a_scalar_of_the_index_dtype_and_has_nulls_is_a_boolean_scalar() {
     let insertion_point = select_after(Representative::String);
     let count = offer(
         entry("Expr.null_count"),
@@ -300,7 +300,7 @@ fn a_count_of_nulls_is_one_value_of_the_index_type_and_has_nulls_is_one_boolean(
 }
 
 #[test]
-fn the_tests_of_repetition_give_a_value_for_each_row_and_are_not_elementwise() {
+fn the_tests_of_repetition_give_one_value_per_row_and_are_not_elementwise() {
     for id in [
         "Expr.is_duplicated",
         "Expr.is_unique",
@@ -343,7 +343,7 @@ fn the_tests_of_repetition_give_a_value_for_each_row_and_are_not_elementwise() {
 }
 
 #[test]
-fn an_array_may_be_replaced_by_an_array_given_what_replaces_it_that_polars_meets_it_with() {
+fn an_array_may_be_replaced_by_an_array_given_what_replaces_it_that_polars_allows_it_with() {
     // What an array is replaced by cannot be another array beside a default, which Polars finds no
     // dtype for, so the dtype of what is replaced is not refused for that: with integers for what
     // replaces it and for the default, Polars allows an array for it, and the tables, which ask
@@ -385,8 +385,8 @@ fn a_strict_replacement_casts_its_replacements_leniently_beside_a_default_and_st
         );
         selected(Representative::String, Representative::String, values)
     };
-    // A string that is a duration casts to no number: Polars gives a null for it beside a default,
-    // as a cast that is not strict does, and refuses it without one.
+    // A duration string does not cast to an integer. Polars gives a null for it beside a default,
+    // as a lenient cast does, and refuses it without one.
     assert_eq!(replace(true), Seen::Ran(DataType::UInt16));
     assert_eq!(replace(false), Seen::Refused(Stage::Execution));
     let asked = |arguments: &[(&str, Representative)]| {

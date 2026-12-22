@@ -314,21 +314,22 @@ what review rounds have found.
 `default-members = ["."]` limits unqualified Cargo commands to the core.
 Product packages share the root lockfile.
 
-No blanket workspace tests. Cargo commands keep Cargo's default parallelism,
-also when several run at the same time, while only this repository's work is
-using the machine; when other sessions or projects are building too, give each
-concurrent Cargo command one build job with `-j 1`. Start no heavy build or
+Do not run blanket workspace tests. While only this repository's work uses the
+machine, keep Cargo's default parallelism. Do this also when several Cargo
+commands run at the same time. When other sessions or projects also build, give
+each concurrent Cargo command one build job with `-j 1`. Start no heavy build or
 campaign while `pisct host status` reports less than about 120 GB of free disk.
 Keep default test parallelism unless host status recommends a limit.
 
-The root manifest's profiles: a debug build is optimised lightly, with debug
-assertions and overflow checks on, and runs the tests about as fast as a
-release build; `--release` builds as Polars builds its wheels and takes the
-longest; `--profile measure` is Polars as its release runs, for the tables and
-the campaigns. Every profile unwinds on a panic, as the
-[`dageist-polars` skill](.agents/skills/dageist-polars/SKILL.md) requires.
-[The build profiles reference](.agents/skills/dageist-polars/references/build-profiles.md)
-gives the reasons and the measurements.
+The root manifest sets the build profiles. A debug build has light optimisation,
+with debug assertions and overflow checks on. It runs the tests about as fast as
+a release build. `--release` builds as Polars builds its wheels and takes the
+longest. With `--profile measure`, Polars runs as its release does. This profile
+is for the tables and the campaigns. Every profile unwinds on a panic, as the
+[`dageist-polars` skill](.agents/skills/dageist-polars/SKILL.md) requires. [The
+build profiles
+reference](.agents/skills/dageist-polars/references/build-profiles.md) gives the
+reasons and the measurements.
 
 Core checks from the repository root. The integration tests inject the native
 adapter.
@@ -347,7 +348,7 @@ cargo test --offline --locked -p dageist-graph
 cargo clippy --offline --locked -p dageist-graph --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
 
-Pack checks from the repository root. The crate does not depend on Polars; its
+Pack checks from the repository root. The crate does not depend on Polars. Its
 tests run `git` to verify the packs it writes:
 
 ```sh
@@ -355,8 +356,8 @@ cargo test --offline --locked -p dageist-pack
 cargo clippy --offline --locked -p dageist-pack --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
 
-Syntax checks from the repository root. The crate does not depend on Polars;
-its tests include the notation fuzz target, which runs through `dageist-fuzz`:
+Syntax checks from the repository root. The crate does not depend on Polars. Its
+tests include the notation fuzz target, which runs through `dageist-fuzz`:
 
 ```sh
 cargo test --offline --locked -p dageist-syntax
@@ -373,8 +374,8 @@ cargo test --offline --locked -p dageist-text
 cargo clippy --offline --locked -p dageist-text --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
 
-Workspace checks from the repository root. The crate does not depend on Polars;
-its tests run `git` to check the repositories they make:
+Workspace checks from the repository root. The crate does not depend on Polars.
+Its tests run `git` to check the repositories they make:
 
 ```sh
 cargo test --offline --locked -p dageist-workspace
@@ -399,14 +400,14 @@ cargo clippy --offline --locked -p dageist-editor --all-targets --no-deps -- -F 
 
 Adapter checks from the repository root. Its tests exercise native Polars
 through the adapter's own contracts. The native access that only tests use is
-behind its off-by-default `test-util` feature, which the adapter's own tests
-and each package that tests against the engine turn on in their dependency;
-the audited API holds none of it. The same feature holds the builders of
-`sample` and `list.sample` to a sample with replacement of a thousand values
-and a fraction of 3, so that a test that asks more fails small; the product,
-built without it, has no such check. What the tests of several packages share
-without Polars is in `dageist-test-support`, and no package includes another's
-test file.
+behind the adapter's `test-util` feature, which is off by default. The adapter's
+own tests turn the feature on in their dependency, as does each package that
+tests against the engine. The audited API holds none of this access. With the
+feature, the builders of `sample` and `list.sample` limit a sample with
+replacement to a thousand values and a fraction of 3. Thus, a test that asks for
+more fails small. The product is built without the feature and has no such
+check. What the tests of several packages share without Polars is in
+`dageist-test-support`, and no package includes another's test file.
 
 ```sh
 cargo test --offline --locked -p dageist-polars
@@ -416,23 +417,19 @@ cargo clippy --offline --locked -p dageist-polars --all-targets --no-deps -- -F 
 [Check allocator selection](.agents/skills/dageist-polars/references/build-profiles.md#the-allocator)
 for each executable that runs Polars.
 
-The engine's native test harness, from the repository root. The package
-`dageist-polars-fuzz` is a workspace member outside `default-members`, so name
-it; it builds Polars. The editor, adapter and text integration targets are
-`adapter_clients`, `document`, `editor_queries` and `text_execution`. The
-`tables` target owns the measured artifacts. The other targets cover questions
-(`ask`), framework contracts (`framework`), the grids (`grids`, run at
-`DAGEIST_GRID_SCALE=quick` unless the user asks for every cell, which takes
-the longest; `DAGEIST_GRID_SAMPLE` projects a full run's time) and the
-campaign target's fixed seed and kept cases (`allowed_fuzz`); the
-campaigns are ignored and run on request, as
-[the campaigns reference](.agents/skills/dageist-fuzz/references/campaigns.md) says.
-`python_builder_oracle` runs generated documents through the released
-Python Polars; it is ignored and runs on request in a verified Python
-environment, as [the oracle reference of the `dageist-polars` skill](.agents/skills/dageist-polars/references/check-builder-results.md)
-says. The campaign target's fixed seed and kept cases run in the profile
-`measure` too, and the debug run is a stricter pass, as
-[the campaigns reference](.agents/skills/dageist-fuzz/references/campaigns.md) says:
+The engine's native test harness, from the repository root. The package `dageist-polars-fuzz` is a workspace
+member outside `default-members`, so name it. It builds Polars. The editor, adapter and text integration targets
+are `adapter_clients`, `document`, `editor_queries` and `text_execution`. The `tables` target owns the measured
+artifacts. The other targets cover questions (`ask`), framework contracts (`framework`), the grids (`grids`) and
+the campaign target's fixed seed and kept cases (`allowed_fuzz`). Run the grids at `DAGEIST_GRID_SCALE=quick`
+unless the user asks for every cell. A run of every cell takes the longest. `DAGEIST_GRID_SAMPLE` projects the
+time of a full run. The campaigns are ignored and run on request, as [the campaigns
+reference](.agents/skills/dageist-fuzz/references/campaigns.md) says. `python_builder_oracle` runs generated
+documents through the released Python Polars. It is ignored and runs on request in a verified Python environment,
+as [the oracle reference of the `dageist-polars`
+skill](.agents/skills/dageist-polars/references/check-builder-results.md) says. The campaign target's fixed seed
+and kept cases also run in the profile `measure`. The debug run is a stricter pass, as [the campaigns
+reference](.agents/skills/dageist-fuzz/references/campaigns.md) says:
 
 ```sh
 DAGEIST_GRID_SCALE=quick cargo test --offline --locked -p dageist-polars-fuzz
@@ -441,14 +438,14 @@ cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test ta
 cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
 
-A grid's cells can also be judged a second time by the real worker, the process the application runs, which
-`DAGEIST_GRID_WORKER` asks for and names by absolute path: an optional check on request, which no change requires.
-A grid not wired for it says `worker parity: not wired into this grid` in its tally. A panic, a failing value, a
-worker that ends and a cell that gets no answer in time are each the cell's outcome, which a `Known` line names with
-its reason like any other. The module doc of [parity.rs](crates/dageist-polars/fuzz/src/parity.rs) holds the names of
-the outcomes and the words of the tally, [panics.rs](crates/dageist-polars/fuzz/src/panics.rs) holds the panics, and
-[the worker parity reference](.agents/skills/dageist-fuzz/references/worker-parity.md) holds the cost and the
-commands.
+The real worker, which is the process that the application runs, can also judge a grid's cells a second time.
+`DAGEIST_GRID_WORKER` asks for this check and names the worker by absolute path. The check is optional and runs on
+request. No change requires it. A grid not wired for it says `worker parity: not wired into this grid` in its
+tally. A panic, a failing value, a worker that ends and a cell with no answer in time are each an outcome of the
+cell. A `Known` line names such an outcome with its reason, like any other outcome. The module doc of
+[parity.rs](crates/dageist-polars/fuzz/src/parity.rs) holds the names of the outcomes and the words of the tally.
+The module [panics.rs](crates/dageist-polars/fuzz/src/panics.rs) holds the panics. [The worker parity
+reference](.agents/skills/dageist-fuzz/references/worker-parity.md) holds the cost and the commands.
 
 ```sh
 cargo build --offline --locked --profile measure -p dageist-polars --bin dageist-polars-engine
@@ -485,21 +482,21 @@ npm --prefix ui run build
 npm --prefix ui run test
 ```
 
-`lint` first runs `ui/scripts/boundaries.mjs` for what a rule cannot say: a package
-imports only what its own `package.json` declares, and only `@dageist/host` names
-Tauri's global. The lint's import restrictions keep a feature from importing
-another feature and everything outside the host from importing Tauri.
+`lint` first runs `ui/scripts/boundaries.mjs` for what a rule cannot say. A
+package imports only what its own `package.json` declares. Only `@dageist/host`
+names Tauri's global. The lint's import restrictions keep a feature from
+importing another feature and everything outside the host from importing Tauri.
 
-`test` is Vitest. It tests the view's data layers only, the decoders in
-`ui/packages/host` and pure preparation functions, against the fixtures written
-from Rust, with expectations written by hand; React components have no tests.
-The lint denies warnings and reports unused suppressions.
-`npm --prefix ui run format` rewrites files; `format:check` only reports.
+`test` is Vitest. It tests the view's data layers only: the decoders in
+`ui/packages/host` and pure preparation functions. These tests use the fixtures
+written from Rust, with expectations written by hand. React components have no
+tests. The lint denies warnings and reports unused suppressions.
+`npm --prefix ui run format` rewrites files. `format:check` only reports.
 
-Fuzz framework checks from the repository root. The crate is a workspace
-member outside `default-members`, so name it. No production crate depends on
-it; consumers use it through a dev-dependency or an owner-local `fuzz/` package.
-The [crate guide](crates/dageist-fuzz/AGENTS.md) and
+Fuzz framework checks from the repository root. The crate is a workspace member
+outside `default-members`, so name it. No production crate depends on it.
+Consumers use it through a dev-dependency or an owner-local `fuzz/` package. The
+[crate guide](crates/dageist-fuzz/AGENTS.md) and
 [README](crates/dageist-fuzz/README.md) own the campaign and sanitizer
 procedures:
 
@@ -520,12 +517,10 @@ cargo clippy --offline --locked -p dageist-tauri --all-targets --no-deps -- -F u
 The `real_worker` target serves the sample workspace through the worker the `embedded-polars` host starts
 for itself, as [the host check reference](.agents/skills/dageist-host/references/check-the-host.md#check-the-host-through-a-real-worker) says.
 
-API audit checks from the repository root. The tool's own tests and its
-fixtures that run Cargo and rustdoc are in the
-[audit procedures](.agents/skills/dageist-polars/references/public-api-audits.md#check-the-tool). The last command
-[checks that the application side has no Polars](api/check-application-side.py):
-no package but the adapter, the harness and the host has a package built from
-`vendor/polars` in its dependency tree.
+API audit checks from the repository root. The tool's own tests and its fixtures that run Cargo and rustdoc are in
+the [audit procedures](.agents/skills/dageist-polars/references/public-api-audits.md#check-the-tool). The last
+command [checks that the application side has no Polars](api/check-application-side.py). Only the adapter, the
+harness and the host have a package built from `vendor/polars` in their dependency trees.
 
 ```sh
 CARGO_NET_OFFLINE=true cargo run --offline --locked --manifest-path api/generator/Cargo.toml -- --check
@@ -536,16 +531,17 @@ python3 api/check-application-side.py
 
 Run the release check after any change to a manifest, `Cargo.lock`,
 `rust-toolchain.toml` or `vendor/polars`. Polars' crates are built from
-`vendor/polars` by path, so Cargo prints their own compiler warnings; they are
-Polars', not dageist's, and do not fail the checks.
+`vendor/polars` by path, so Cargo prints their own compiler warnings. These
+warnings are Polars', not dageist's, and do not fail the checks.
 
 `cargo run --offline --locked -p dageist-tauri` opens the native application
-window and runs until it is closed. It is not a finite check; do not supervise
+window and runs until it is closed. It is not a finite check. Do not supervise
 it as one. Ordinary development uses a separate `measure` worker. The
-`embedded-polars` feature builds the release host with its own worker entry.
-See [the build and launch commands](.agents/skills/dageist-host/references/build-and-launch.md).
+`embedded-polars` feature builds the release host with its own worker entry. See
+[the build and launch
+commands](.agents/skills/dageist-host/references/build-and-launch.md).
 
 `cargo run --offline --locked -p dageist-tauri -- bridge` serves the host's
 commands to a browser on `127.0.0.1` and runs until it is stopped. It is a
-long-running process, not a finite check: start it for the browser preview,
-bound its lifetime when a task starts it, and stop it afterwards.
+long-running process, not a finite check. Start it for the browser preview. When
+a task starts it, bound its lifetime. Stop it afterwards.

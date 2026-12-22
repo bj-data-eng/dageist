@@ -60,7 +60,7 @@ const VERSIONS = [
   {
     id: 'add-wait',
     name: 'Adding',
-    note: "A faint method waits at the end of every chain, and a faint step after the last step. Click one for its list. Point at a block in a chain: its + puts a method after it and its × takes it away. On a step's head, + adds a step after it and × removes the step. A function such as when or coalesce can only start a chain: pick it where a new chain starts, or under Wrap in a function in the method list, which puts the chain so far inside it. What a function takes is a list under the step.",
+    note: "A faint method waits at the end of every chain, and a faint step after the last step. Click one for its list. Point at a block in a chain: its + puts a method after it and its × takes it away. On a step's head, + adds a step after it and × removes the step. A function such as when or coalesce can only be the root of a chain: pick it as the root of a new chain, or under Wrap in a function in the method list, which puts the chain so far inside it. What a function takes is a list under the step.",
     kind: 'add',
   },
   {
@@ -250,7 +250,7 @@ function makeFunction(piece, button, spec, fn) {
     const input = document.createElement('input');
     input.value = text;
     input.spellcheck = false;
-    input.setAttribute('aria-label', kind === 'number' ? 'A whole number' : 'A text value');
+    input.setAttribute('aria-label', kind === 'numeric' ? 'An integer' : 'A string');
     block.append(input);
     button.after(block);
     return;
@@ -542,7 +542,7 @@ function takes(slot, what) {
 /**
  * The methods on offer for a chain, in groups: each with a word on what it
  * gives, and what it takes: nothing, a `slot` for any value, `many` fields,
- * a `number` or a `text`. They stand for all the methods there are.
+ * a `numeric` or a `text`. They stand for all the methods there are.
  */
 /** @type {[string, [string, string, string][]][]} */
 const METHODS_ON_OFFER = [
@@ -576,7 +576,7 @@ const METHODS_ON_OFFER = [
     'Window',
     [
       ['over', 'within each group', 'many'],
-      ['shift', 'the value some rows away', 'number'],
+      ['shift', 'the value some rows away', 'numeric'],
       ['cum_sum', 'a running total', ''],
       ['cum_count', 'a running count', ''],
       ['rank', 'its place in order', ''],
@@ -590,7 +590,7 @@ const METHODS_ON_OFFER = [
       ['mul', 'times', 'slot'],
       ['truediv', 'divided by', 'slot'],
       ['abs', 'without its sign', ''],
-      ['round', 'to a number of decimals', 'number'],
+      ['round', 'to a number of decimals', 'numeric'],
     ],
   ],
   [
@@ -637,7 +637,7 @@ const STEPS_ON_OFFER = [
 
 /**
  * The functions on offer. A function is not called on a value, so it can
- * only stand where a chain starts. Each has a word on what it gives, and
+ * only be the root of a chain. Each has a word on what it gives, and
  * what its list under the step holds: `cases`, or `values`, one to a line.
  */
 /** @type {[string, string, string][]} */
@@ -850,14 +850,14 @@ function waitingLine(word, adds, cells = 0) {
   return lineOf(parts, true);
 }
 
-/** Returns the slot a chain starts from, with nothing picked: a value, an input, a field or a function. */
+/** Returns the root slot of a chain, with nothing picked: a value, an input, a field or a function. */
 function sourceSlot() {
   const slot = slotOf('none', 'field');
   slot.dataset.takes = 'function value input field';
   return slot;
 }
 
-/** Returns a chain with nothing in it yet: where it starts, and the method that waits. */
+/** Returns a chain with nothing in it yet: its root slot, and the method that waits. */
 function freshChain() {
   const chain = document.createElement('span');
   chain.className = 'chain';
@@ -899,13 +899,13 @@ function functionOf(name) {
 }
 
 /**
- * Starts a chain from the function called `name`, in place of `slot`. What
+ * Makes the function called `name` the root of a chain, in place of `slot`. What
  * the function takes is a list under the step or line the chain is on:
  * cases for when, and for the others values, one to a line.
- * @param {HTMLElement} slot Where the chain starts.
+ * @param {HTMLElement} slot The root slot of the chain.
  * @param {string} name
  */
-function startWith(slot, name) {
+function setRootFunction(slot, name) {
   const made = functionOf(name);
   const owner = slot.closest('.line, .row, .subrow');
   if (made === null || owner === null) return;
@@ -967,7 +967,8 @@ function wrapIn(slot, name) {
 
 /**
  * Puts a new value before the word that waits in `slot`, in the list of a
- * function that takes several: a chain to start and carry on.
+ * function that takes several: a chain whose root and methods are still to
+ * pick.
  * @param {HTMLElement} slot The word that waits.
  */
 function addValueLine(slot) {
@@ -1142,7 +1143,7 @@ function addMethod(slot, name) {
   if (!(pieceTemplate instanceof HTMLTemplateElement)) return;
   const what = METHOD_TAKES.get(name) ?? '';
   const typed = new Map([
-    ['number', 'number:1'],
+    ['numeric', 'numeric:1'],
     ['text', 'text:'],
   ]);
   const piece = pieceFor(pieceTemplate, {
@@ -1179,19 +1180,19 @@ function pendMethod(piece) {
 
 /**
  * Takes `piece` out of its chain, with its caret and any list its dots own.
- * The block a chain starts from stays.
+ * The root block of a chain stays.
  * @param {Element} piece
  */
 function removeMethod(piece) {
   const link = piece.parentElement;
-  const starts = link !== null && !link.classList.contains('link');
-  // The block a chain starts from stays, unless it is a function, which leaves an empty start.
-  if (link === null || (starts && piece.querySelector('.nest') === null)) return;
+  const isRoot = link !== null && !link.classList.contains('link');
+  // The root block of a chain stays, unless it is a function, which leaves an empty root slot.
+  if (link === null || (isRoot && piece.querySelector('.nest') === null)) return;
   for (const nest of piece.querySelectorAll('.nest')) {
     const name = nest.getAttribute('data-nest') ?? '';
     document.querySelector(`:is(.subrow, .lines)[data-nest="${name}"]`)?.remove();
   }
-  if (starts) {
+  if (isRoot) {
     const slot = sourceSlot();
     piece.replaceWith(slot);
     showSlot(slot);
@@ -1250,7 +1251,7 @@ function stepOf(verb) {
   num.className = 'num';
   row.append(num, head);
   if (key === 'add') {
-    // A column: a name to type, then a chain that starts from a field to pick.
+    // A column: a name to type, then a chain whose root is a field to pick.
     const label = document.createElement('label');
     label.className = 'type is-name';
     const input = document.createElement('input');
@@ -1441,7 +1442,7 @@ function drawHeld(slot) {
           const pair = document.createElement('span');
           pair.className = 'pair';
           // What a field is given is a name, unless the page says it is a plain value.
-          const kind = slot.dataset.gives === 'value' ? 'number' : 'name';
+          const kind = slot.dataset.gives === 'value' ? 'numeric' : 'name';
           pair.append(blockOf('column', field), blockOf(kind, given));
           return pair;
         })
@@ -1682,7 +1683,7 @@ function listOffers(slot, typed, chosen) {
   }
   if (takes(slot, 'value')) {
     const rows = [];
-    if (/^-?\d+$/.test(sought)) rows.push(offerRow('number', sought, 'Int64', false));
+    if (/^-?\d+$/.test(sought)) rows.push(offerRow('numeric', sought, 'Int64', false));
     if (typed !== '') rows.push(offerRow('text', typed, 'String', false));
     rows.push(offerRow('none', 'None', 'no value', false));
     groups.push(offerGroup('Value', null, rows));
@@ -1756,7 +1757,7 @@ function openSlot(slot) {
   input.setAttribute('aria-label', input.placeholder);
   // A value that was typed can be changed where it is typed.
   const kind = slot.dataset.kind;
-  if (!many && (kind === 'text' || kind === 'number')) input.value = slot.dataset.value ?? '';
+  if (!many && (kind === 'text' || kind === 'numeric')) input.value = slot.dataset.value ?? '';
   search.append(input);
   const list = document.createElement('span');
   list.className = 'offer-list';
@@ -1784,7 +1785,7 @@ function takeOffer(slot, row) {
     return;
   }
   if (row.dataset.kind === 'function') {
-    startWith(slot, value);
+    setRootFunction(slot, value);
     return;
   }
   if (takes(slot, 'verb')) {
@@ -1922,16 +1923,16 @@ document.addEventListener('keydown', (event) => {
 
 /**
  * Keeps a typed block as wide as what is in it, and marks it when what is
- * typed cannot be taken: a number that is not whole, or a name left empty.
+ * typed cannot be taken: a numeric literal that is no integer, or a name left empty.
  * @param {HTMLInputElement} input
  */
 function tend(input) {
   input.style.width = `${Math.max(input.value.length, 1)}ch`;
   const block = input.closest('.type');
   if (block === null || block.classList.contains('is-wrong')) return;
-  const wholeNumber = /^-?\d+$/.test(input.value);
+  const isInteger = /^-?\d+$/.test(input.value);
   const wrong =
-    (block.classList.contains('is-number') && !wholeNumber) ||
+    (block.classList.contains('is-numeric') && !isInteger) ||
     (block.classList.contains('is-name') && input.value.trim() === '');
   input.setAttribute('aria-invalid', String(wrong));
 }
@@ -2059,7 +2060,7 @@ const CALM_OFFERS = {
     ['coalesce', 'the first value there is'],
   ],
   value: [
-    ['0', 'a number'],
+    ['0', 'an integer'],
     ['"Company A"', 'in owner'],
     ['None', 'no value'],
   ],

@@ -8,16 +8,17 @@
 //!
 //! Python refuses what it checks before Polars is asked: a `form` of `normalize` that is none of
 //! `NFC`, `NFKC`, `NFD` and `NFKD`, and an `encoding` of `encode` that is neither `hex` nor
-//! `base64`, with a word or a number of the wrong dtype; the grid of the seeds of the catalogue
-//! holds the `seed` of `hash`, which Python passes on as a `UInt64`. Polars refuses, whatever the
-//! values, a JSON path that its parser does not read. What the rows decide, a string that is no
-//! JSON, a number that is no code point of Unicode and a division by zero, is for a `Known` line.
+//! `base64`, with a word or a numeric value of the wrong dtype; the grid of the seeds of the
+//! catalogue holds the `seed` of `hash`, which Python passes on as a `UInt64`. Polars refuses,
+//! whatever the values, a JSON path that its parser does not read. What the rows decide, a string
+//! that is no JSON, an integer that is no code point of Unicode and a division by zero, is for a
+//! `Known` line.
 //!
 //! What the grids cross:
 //!
 //! - the receiver of each method: a column of every class and dtype of the world, lists, arrays and
-//!   structs included, and how it is given: the column, one value of it, its first row and a
-//!   literal of the class;
+//!   structs included, and how it is given: the column, a scalar of it, its first row and a literal
+//!   of the class;
 //! - every context: those of the tables, a window that does not join and one that does, and a
 //!   pivot's aggregate;
 //! - the word of `form` and of `encoding`: each the call takes and the words Python refuses;
@@ -29,7 +30,7 @@
 //!   class and a numeric literal without an explicit dtype;
 //! - the `base` of `x_log_y` at the framework's edges, with each side of the bounds Polars holds it
 //!   to kept at a quick run;
-//! - each setting that is a Boolean, a choice or a number, one at a time.
+//! - each setting that is a Boolean, a choice or a numeric value, one at a time.
 //!
 //! Polars is asked as a step, in the rows of a table of three and of a table of zero rows, as the
 //! tables count a combination. A cell is agreed on where the walk and Polars both allow it with the
@@ -181,21 +182,21 @@ pub(super) fn operand_forms() -> Choices<Form> {
         "form",
         [
             ("a column", Form::Column),
-            ("one value", Form::Scalar),
+            ("a scalar", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
-            ("a typed null", Form::NullWithDtype),
+            ("a null with an explicit dtype", Form::NullWithDtype),
         ],
     )
 }
 
 /// The integers a call is given beside another value, at a quick run one of each group the code
-/// tells apart: the sign of the number, and the smallest integer class that holds it, so that zero,
-/// each side of each class's edges and each sign are kept.
+/// tells apart: the sign of the integer, and the smallest integer class that holds it, so that
+/// zero, each side of each class's edges and each sign are kept.
 pub(super) fn integers() -> Choices<Written> {
     literals::edge_integers().one_of_each(
         Scale::of_run(),
-        "the sign of the number and the smallest class of integers that holds it",
+        "the sign of the integer and the smallest class of integers that holds it",
         |_, written| match written {
             Written::Integer(number) => {
                 format!("{:?}", literals::sign_and_dtype_of_integer(*number))
@@ -290,7 +291,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
         let values: Vec<Option<&str>> = strings.iter().map(Option::as_deref).collect();
         working
             .with_column(Series::new(spec.receiver.name.as_str().into(), values).into())
-            .map_err(|error| format!("the text cannot be set: {error}"))?;
+            .map_err(|error| format!("the strings cannot be set: {error}"))?;
     }
     match spec.expression_context {
         ExpressionContext::Context(context) => contexts::at(context, held, working),
@@ -671,7 +672,7 @@ fn operands_grid() -> Verdicts<Outcome> {
         receivers = receivers.with(label, (column.clone(), Form::Column));
     }
     receivers = receivers.with(
-        "an open integer",
+        "a dynamic integer",
         (
             World::get().column("Int64").clone(),
             Form::IntegerWithoutDtype,
@@ -698,8 +699,8 @@ fn operands_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// An integer as the float a document writes it as for a parameter that takes a number, which is
-/// the same value where a `Float64` holds it exactly.
+/// An integer as the float a document writes it as for a parameter that takes a numeric value,
+/// which is the same value where a `Float64` holds it exactly.
 fn written_as_a_float(number: i64) -> Option<Written> {
     let float = number as f64;
     // `as i128` does not saturate, as `as i64` does at the top.
@@ -707,8 +708,8 @@ fn written_as_a_float(number: i64) -> Option<Written> {
 }
 
 /// The bases `x_log_y` is given: the framework's edges of the floats at the run's scale, the
-/// integers a quick run keeps one of each group of, written as numbers, and the bases a logarithm
-/// reads differently, which that thinning may drop: zero, one, below zero, between zero and one,
+/// integers a quick run keeps one of each group of, written as floats, and the bases a logarithm
+/// reads differently, which that thinning may drop: zero, one, negative, between zero and one,
 /// and the bases of a decimal logarithm, of a binary one and of a natural one.
 fn bases() -> Choices<Written> {
     let mut axis = Choices::new("base");
@@ -723,7 +724,7 @@ fn bases() -> Choices<Written> {
         };
         match written_as_a_float(*number) {
             Some(float) if !kept.contains(&float) => {
-                axis = axis.with(format!("{label} as a number"), float.clone());
+                axis = axis.with(format!("{label} as a float"), float.clone());
                 kept.push(float);
             }
             Some(_) => {}
@@ -775,7 +776,7 @@ fn bases_grid() -> Verdicts<Outcome> {
 }
 
 /// The settings of the methods, as an axis named `name`: each parameter that is a Boolean, a choice
-/// or a number at the framework's edges, one at a time.
+/// or a numeric value at the framework's edges, one at a time.
 fn settings(name: &'static str) -> Choices<(Which, String, Map<String, Value>)> {
     let mut axis = Choices::new(name);
     for which in Which::ALL {
@@ -803,7 +804,7 @@ fn settings(name: &'static str) -> Choices<(Which, String, Map<String, Value>)> 
     axis
 }
 
-/// The grid of each setting of each method that is a Boolean, a choice or a number.
+/// The grid of each setting of each method that is a Boolean, a choice or a numeric value.
 fn settings_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("value-method-settings")
@@ -889,15 +890,16 @@ pub(super) fn known_operands() -> Vec<Known<Kind>> {
     let mut known = where_a_literal_does_not_cast(
         Kind::BuildRefusesOnly,
         "the value does not cast to the dtype it is given: an integer out of its range, a \
-             float that overflows it or a number given the dtype Null. The step engine refuses the \
-             step when it builds the literal, as Python's lit does, and the walk allows it, though \
-             it could foretell it by casting the value as the catalogue does (#225)",
+             float that overflows it or a numeric literal given the dtype Null. The step engine \
+             refuses the step when it builds the literal, as Python's lit does, and the walk \
+             allows it, though it could foretell it by casting the value as the catalogue does \
+             (#225)",
         &["conversion from `", "casting from ", "cannot cast "],
     );
     known.extend([
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().is("receiver", "an open integer"),
+            Pattern::new().is("receiver", "a dynamic integer"),
             "an integer literal without an explicit dtype is a receiver whose dtype the walk \
              leaves not known beside an operand of another dtype, where Polars casts it to Int32 \
              and resolves the pair (#227)",
@@ -929,10 +931,9 @@ pub(super) fn known_operands() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().contains_one_of("operand", [" the first row"]),
-            "the first row is a scalar on every table that has a row, which Polars meets with \
-             each of the rows of the others or accepts as a scalar, and the walk reads it as a \
-             count the data decide, which is neither a scalar nor the table's rows: stricter by \
-             design",
+            "the first row is a scalar on every table that has a row, which Polars broadcasts to \
+             the rows of the others or accepts as a scalar, and the walk reads it as a count the \
+             data decide, which is neither a scalar nor the table's rows: stricter by design",
         )
         .saying("rule values-meet-in-count"),
         Known::new(
@@ -986,17 +987,17 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("context", "pivot aggregate"),
-                "Polars lets an aggregation that gives a value for each row of its group stand in \
+                "Polars lets an aggregation that gives one value per row of its group stand in \
                  a pivot where the walk refuses it: stricter by design",
             )
             .saying("rule pivot-aggregate-gives-one-value"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "the first row"),
-                "the first row is a scalar on every table that has a row, which Polars meets with \
-                 each of the rows of the others or accepts as a scalar, and the walk reads it as \
-                 a count the data decide, which is neither a scalar nor the table's rows: \
-                 stricter by design",
+                "the first row is a scalar on every table that has a row, which Polars broadcasts \
+                 to the rows of the others or accepts as a scalar, and the walk reads it as a \
+                 count the data decide, which is neither a scalar nor the table's rows: stricter \
+                 by design",
             )
             .saying_one_of(&[
                 "rule values-meet-in-count",
@@ -1013,11 +1014,11 @@ fn known() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("context", KEYS)
-                .one_of("form", ["one value", "a literal"]),
-            "a key that is wholly a scalar, a literal or the one value of a column, is taken \
-             whole by Polars whatever methods it holds, as a sort key or an order key of a window, \
-             and is not evaluated: the walk refuses a call of such a key by what it refuses at \
-             execution (the limit of a key that is wholly a scalar)",
+                .one_of("form", ["a scalar", "a literal"]),
+            "a key that is wholly a literal or the scalar of a column is taken whole by Polars \
+             whatever methods it holds, as a sort key or an order key of a window, and is not \
+             evaluated: the walk refuses a call of such a key by what it refuses at execution (the \
+             limit of a key that is wholly a scalar)",
         )
         .shared(),
     );

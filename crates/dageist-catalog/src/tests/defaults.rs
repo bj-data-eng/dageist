@@ -56,9 +56,9 @@ fn python_literals_are_parsed_as_python_writes_them() {
 }
 
 #[test]
-fn the_constant_python_names_math_e_is_parsed_as_the_number_it_is() {
+fn the_constant_python_names_math_e_is_parsed_as_the_float_it_is() {
     // `math.e` is Euler's number, the default of the base of a logarithm; Rust's constant of
-    // the same number is the independent value.
+    // the same float is the independent value.
     assert_eq!(read("math.e"), DefaultValue::Float(std::f64::consts::E));
 }
 
@@ -274,7 +274,7 @@ fn every_default_of_the_inventory_that_python_writes_as_a_literal_is_read() {
             // Only a literal begins with a digit, a sign, a dot or a quote; a name, a call, a
             // tuple or a list begins with something else. What is not parsed must not be one.
             let literal = first.is_ascii_digit() || matches!(first, '-' | '+' | '.' | '\'' | '"');
-            // `math.e` is the one name that is parsed, as the number it is, and `NO_DEFAULT` is
+            // `math.e` is the one name that is parsed, as the float it is, and `NO_DEFAULT` is
             // parsed as unset.
             let literal = literal || python == "math.e";
             let value = read(python);
@@ -298,7 +298,7 @@ fn only_the_rows_a_method_counts_and_the_bases_of_log_and_to_integer_are_express
  {
     // The document judges an expression to be at its default only for a parameter that counts
     // rows and has an integer for its default (`Role::Count`), which is `shift(n=1)`. The
-    // base of `log` defaults to Euler's number, and an expression of that number is not judged
+    // base of `log` defaults to Euler's number, and an expression of that float is not judged
     // to be at it: the editor draws the base inline, where "same as the default" is not said.
     // Another expression parameter that gets a default has to be looked at there first: the first
     // bound of `int_range`, which is 0 and is the end where only one bound is given, is drawn

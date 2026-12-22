@@ -234,10 +234,11 @@ fn a_replacement_of_a_string_literal_by_many_values_runs_and_polars_refuses_it_f
 }
 
 #[test]
-fn a_replacement_of_an_aggregate_by_many_values_is_met_by_each_as_polars_meets_it() {
+fn a_replacement_of_an_aggregate_by_many_values_broadcasts_it_to_each_as_polars_does() {
     // The first owner is a scalar, `Company A`, and what replaces its capital `A` is the owner
-    // of each of the seven rows: Polars meets the one with each of the many, for the rows and for
-    // a table with no rows, and the rule for the number of values of a replacement has no say.
+    // of each of the seven rows: Polars broadcasts the one to each of the many, for the rows and
+    // for a table with no rows, and the rule for the number of values of a replacement has no
+    // say.
     let written = selecting(json!({ "expression": {
         "root": crate::support::col_call("owner"),
         "methods": [

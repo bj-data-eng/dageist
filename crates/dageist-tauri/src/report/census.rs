@@ -1,10 +1,10 @@
 //! The census of every variant the step editor has to handle, written for the view's tests.
 //!
-//! The view draws what the host sends and decides nothing about it, so each thing the engine can
-//! send is a variant the view needs a plan for: a kind of first call, of parameter, of option, a
-//! class of dtype, a cause of a refusal, a state of a step and of its rows, a kind of input and of
-//! value the rows show. This module lists them all, from the Rust types, for the view's test to
-//! hold against what it can draw.
+//! The view draws what the host sends and decides nothing about it. Thus the view has to handle
+//! each variant that the engine can send: a kind of root, of parameter or of option, a class of
+//! dtype, a cause of a refusal, a state of a step and of its rows, and a kind of input and of
+//! value that the rows show. This module lists them all, from the Rust types, for the view's test
+//! to hold against what it can draw.
 //!
 //! Each list comes from the type that owns it, and a variant added to that type must reach the list
 //! without a hand edit:
@@ -285,7 +285,7 @@ fn states() -> Vec<Value> {
     found
 }
 
-// What an expression begins with.
+// The roots of an expression.
 
 fn inputs() -> Vec<InputView> {
     every_variant!(InputView;
@@ -309,8 +309,8 @@ fn inputs() -> Vec<InputView> {
     )
 }
 
-/// What an expression that begins with the input is, in the editor's words: a table is no first
-/// call, because a step brings it in whole and no expression reads it.
+/// What an expression whose root is the input is, in the editor's words. A table is no root: a
+/// step brings it in whole, and expressions do not read it.
 const fn input_root(input: &InputView) -> Option<&'static str> {
     match input {
         InputView::Table { .. } => None,
@@ -327,7 +327,7 @@ fn origins() -> Vec<OriginView> {
     )
 }
 
-/// An expression begins with a function that makes an expression or with a condition.
+/// The root of an expression can be a function that makes an expression, or a condition.
 const fn is_root_kind(kind: EntryKind) -> bool {
     match kind {
         EntryKind::Function | EntryKind::Condition => true,
@@ -419,10 +419,10 @@ fn literal_class(
 ) -> Result<Option<Representative>, EngineError> {
     match value {
         Held::Integer(integer) => Literal::Integer(*integer).class(questions),
-        Held::Float(number) => Literal::Float(*number).class(questions),
+        Held::Float(float) => Literal::Float(*float).class(questions),
         Held::String(string) => Literal::String(string.clone()).class(questions),
         Held::Boolean(_) => Ok(Some(Representative::Boolean)),
-        // A list literal is one value of the dtype of a list that Python's constructor of a
+        // A list literal is a scalar of the list dtype that Python's constructor of a
         // series gives its elements, which the walk reads as they are typed: an integer in a
         // list is of 64 bits, where one typed alone is settled by Polars as one of 32.
         Held::List(items) => {
@@ -751,7 +751,7 @@ fn cells() -> Vec<&'static str> {
     [Some(String::new()), None].iter().map(cell_word).collect()
 }
 
-// What the host sends besides the first call of an expression.
+// What the host sends besides the root of an expression.
 
 fn resolutions() -> Vec<ResolutionView> {
     every_variant!(ResolutionView;
@@ -866,12 +866,11 @@ fn edit_answers() -> Vec<&'static str> {
     )
 }
 
-/// What an expression in a document begins with, as the editor names the kinds of first call.
+/// The roots of an expression in a document, as the editor names the kinds of root.
 fn roots(literal_values: &[Value]) -> Vec<Value> {
     every_variant!(Root;
         Call => {
-            // A column, a numeric, string or Boolean literal, or another function that begins an
-            // expression.
+            // A column, a numeric, string or Boolean literal, or another root function.
             let mut called = vec![json!({ "kind": "column" })];
             called.extend(
                 literal_values

@@ -1,6 +1,6 @@
-//! Candidates for a slot against Polars' documented behavior: the dtype a typed
-//! literal has is the one Polars gives it, and a candidate fits where the
-//! tables allow its dtype.
+//! Candidates for a slot against Polars' documented behavior: a literal without
+//! an explicit dtype takes the dtype Polars gives it, and a candidate fits where
+//! the tables allow that dtype.
 
 use dageist_polars::polars_types::polars_example_dtype;
 
@@ -48,7 +48,7 @@ fn polars_dtype(expression: polars::prelude::Expr) -> DataType {
 }
 
 #[test]
-fn a_literal_with_dtype_has_the_dtype_polars_gives_it() {
+fn a_literal_without_an_explicit_dtype_has_the_dtype_polars_gives_it() {
     // An integer literal is the narrowest integer dtype it fits, a float literal a float, and a
     // string literal a String.
     let cases = [
@@ -78,8 +78,8 @@ fn a_literal_with_dtype_has_the_dtype_polars_gives_it() {
 }
 
 #[test]
-fn a_number_that_fits_the_receiver_gives_the_dtype_polars_gives_the_call() {
-    // `u8 - 1` is a `UInt8` and `f32 - 1` a `Float32`: the number adapts to the column, where the
+fn a_numeric_literal_that_fits_the_receiver_gives_the_dtype_polars_gives_the_call() {
+    // `u8 - 1` is a `UInt8` and `f32 - 1` a `Float32`: the literal adapts to the column, where the
     // tables, measured with a column of its own dtype, would say `Int32` and `Float64`. A float
     // literal beside integers makes a `Float64`.
     let cases = [
@@ -131,9 +131,9 @@ fn a_number_that_fits_the_receiver_gives_the_dtype_polars_gives_the_call() {
 }
 
 #[test]
-fn a_number_that_does_not_fit_the_receiver_leaves_what_arithmetic_gives_not_known() {
+fn a_numeric_literal_that_does_not_fit_the_receiver_leaves_what_arithmetic_gives_not_known() {
     // Polars widens the column: `u8 - 300` is a `UInt16`, which is not what the tables say of
-    // either dtype the number could take.
+    // either dtype the literal could take.
     let slot = argument("Expr.sub", "other", Representative::UInt8);
     let found = fit(&Candidate::Literal(Literal::Integer(300)), &slot).expect("a class");
     assert!(found.verdict().is_allowed(), "{found:?}");

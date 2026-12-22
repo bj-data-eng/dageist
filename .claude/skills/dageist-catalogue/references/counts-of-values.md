@@ -11,9 +11,9 @@ change to one. Each fact has one owner. Read the fact there.
 | The methods and functions that give a count, and what decides it | `Counting` and `Counting::of` in [counting.rs](../../../../crates/dageist-catalog/src/counting.rs) |
 | What is known of a count: exactly so many, at most so many, or not known | `Count` in [count.rs](../../../../crates/dageist-catalog/src/allowed/count.rs) |
 | The contexts that take a count, in Polars' words | [counts.txt](../../../../api/catalogue/counts.txt) and `count_refusal` in [eligibility.rs](../../../../crates/dageist-catalog/src/allowed/eligibility.rs) |
-| How the walk works a count out, the one value that a method took, the values that meet, and the connected list | the module comment of [counts.rs](../../../../crates/dageist-editor/src/document/walk/counts.rs) |
+| How the walk works a count out, a taken value, the values that Polars broadcasts, and the connected list | the module comment of [counts.rs](../../../../crates/dageist-editor/src/document/walk/counts.rs) |
 | The statement of each rule of counts, and the evidence for it | `rule_statement` in [rules.rs](../../../../crates/dageist-catalog/src/allowed/rules.rs): the statement and the comment of each arm |
-| The aggregations that give one value | `AGGREGATIONS` in [counts.rs](../../../../crates/dageist-editor/src/document/walk/counts.rs), held to the tables by [aggregates.rs](../../../../crates/dageist-editor/src/document/tests/aggregates.rs) |
+| The aggregations that give a scalar | `AGGREGATIONS` in [counts.rs](../../../../crates/dageist-editor/src/document/walk/counts.rs), held to the tables by [aggregates.rs](../../../../crates/dageist-editor/src/document/tests/aggregates.rs) |
 | How a method that gives a count joins the catalogue, and what the tables write for it | [add-entries.md](add-entries.md) |
 | How to refresh `counts.txt` | [refresh-the-tables.md](refresh-the-tables.md) |
 | The methods that the catalogue leaves out, with the reason for each | [left_out.rs](../../../../crates/dageist-catalog/src/left_out.rs) |

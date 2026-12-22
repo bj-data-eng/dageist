@@ -28,14 +28,14 @@ pub(crate) enum Parts {
     Expression(ExpressionSpans),
 }
 
-/// The spans of an expression: what it begins with, a call or one name, and its methods.
+/// The spans of an expression: its root, a call or one name, and its methods.
 #[derive(Debug, Clone)]
 pub(crate) struct ExpressionSpans {
     pub root: Root,
     pub methods: Vec<CallSpans>,
 }
 
-/// The span of what an expression begins with.
+/// The span of an expression's root.
 #[derive(Debug, Clone)]
 pub(crate) enum Root {
     Call(CallSpans),

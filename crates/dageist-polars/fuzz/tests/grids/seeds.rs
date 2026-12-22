@@ -82,10 +82,10 @@ fn seeds() -> Choices<Seed> {
     }
     // A document writes a seed as an integer, so what the editor does not build is one of a group
     // it reads alike: a quick run keeps a float with a fractional part and an integral float of
-    // each sign, and a string that parses as a number and one that does not.
+    // each sign, and a string that parses into a float and one that does not.
     let floats = literals::edge_floats().one_of_each(
         Scale::of_run(),
-        "sign of a number with a fraction and whether it is whole",
+        "sign of a float and whether it is integral",
         |_, written| match written {
             Written::Float(number) => (number.is_sign_negative(), number.fract() == 0.0),
             _ => (false, false),
@@ -96,7 +96,7 @@ fn seeds() -> Choices<Seed> {
     }
     let strings = literals::edge_strings().one_of_each(
         Scale::of_run(),
-        "text that is a number and text that is none",
+        "a string that parses into a float and a string that does not",
         |_, written| match written {
             Written::String(string) => string.trim().parse::<f64>().is_ok(),
             _ => false,
@@ -111,7 +111,7 @@ fn seeds() -> Choices<Seed> {
          a seed above its largest cannot be written",
     )
     .leave_out(
-        "a flag and a null",
+        "a Boolean and a null",
         "a document holds a Boolean for a parameter that takes a Boolean, and a seed left to its \
          default is the cell `not set`",
     )
@@ -232,7 +232,7 @@ struct Spec {
 }
 
 impl Spec {
-    /// The column the call follows: the one the cell gives, and for the sample of each list a
+    /// The column the call follows: the one the cell gives, and for the sample of each sub-list a
     /// column of lists, since a column of any other class is refused whatever the seed is, and
     /// the rule of the seed is held on a receiver the method takes.
     fn receiver(&self) -> &Column {

@@ -1,4 +1,4 @@
-//! Numbers in a document: a float comes back as the same `f64`, bit for bit,
+//! Numeric values in a document: a float comes back as the same `f64`, bit for bit,
 //! because its digits are parsed as IEEE 754 rounds a decimal to the nearest value.
 
 use dageist_catalog::entry;
@@ -37,7 +37,7 @@ fn literal(document: &Document) -> &Value {
 
 fn float_of(document: &Document) -> f64 {
     match literal(document) {
-        Value::Float(number) => *number,
+        Value::Float(float) => *float,
         other => panic!("not a float: {other:?}"),
     }
 }

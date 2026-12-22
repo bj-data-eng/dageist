@@ -280,8 +280,8 @@ fn names_of(columns: &Value, made: Columns) -> Columns {
     }
 }
 
-/// The column an expression makes: the column it begins with, or any where it begins with anything
-/// else, which the catalogue does not let a call rename. Whether a call follows the free call is
+/// The column an expression makes: the column of its root, or any where its root is anything else,
+/// which the catalogue does not let a call rename. Whether a call follows the free call is
 /// for the methods of the expression: where the free call is its last, the values it makes are the
 /// ones it gives.
 fn column_of(expression: &Value) -> Columns {

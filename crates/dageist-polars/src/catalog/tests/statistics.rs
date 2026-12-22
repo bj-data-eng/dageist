@@ -124,7 +124,7 @@ fn cov_divides_by_the_count_less_the_degrees_of_freedom() {
     }
 }
 
-/// Python hands `ddof` to Polars as an unsigned byte and refuses a number it cannot hold.
+/// Python hands `ddof` to Polars as an unsigned byte and refuses an integer it cannot hold.
 #[test]
 fn cov_refuses_the_degrees_of_freedom_a_byte_does_not_hold() {
     for ddof in [-1, 256] {

@@ -82,7 +82,7 @@ impl NamedArgument {
 /// The authored data of an argument.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
-    /// An expression: the call it begins with and its methods.
+    /// An expression: its root and its methods.
     Expression(Expression),
     /// Names of input columns.
     Columns(Vec<String>),
@@ -131,18 +131,18 @@ impl Value {
     }
 }
 
-/// What an expression or condition begins with.
+/// The root of an expression or condition.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Root {
-    /// An entry that begins the expression or condition.
+    /// The call of an entry, as the root of the expression or condition.
     Call(Call),
-    /// A connected single value or list, by name.
+    /// A connected value or list, by name.
     Input(String),
-    /// The editor has yet to choose what the expression begins with.
+    /// The editor has yet to choose the root of the expression.
     Hole,
 }
 
-/// What an expression begins with, and its methods in order.
+/// The root of an expression, and its methods in order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Expression {
     root: Root,
@@ -150,13 +150,13 @@ pub struct Expression {
 }
 
 impl Expression {
-    /// Holds what the expression begins with and its methods, for the caller's stage validation.
+    /// Holds the root and the methods of an expression, for the caller's stage validation.
     #[must_use]
     pub const fn from_parts(root: Root, methods: Vec<Call>) -> Self {
         Self { root, methods }
     }
 
-    /// An expression that begins with a hole and has no methods.
+    /// An expression whose root is a hole, with no methods.
     #[must_use]
     pub const fn hole() -> Self {
         Self::from_parts(Root::Hole, Vec::new())
@@ -168,7 +168,7 @@ impl Expression {
         Self::from_parts(Root::Input(name.into()), Vec::new())
     }
 
-    /// What the expression begins with.
+    /// The root of the expression.
     #[must_use]
     pub const fn root(&self) -> &Root {
         &self.root

@@ -1,6 +1,6 @@
 /**
  * @file Test support: builds the expressions of a step document by hand, so that a test can ask
- * the model what the editor does with each kind of what an expression begins with. It is not part
+ * the model what the editor does with each kind of root of an expression. It is not part
  * of the package's front door.
  */
 
@@ -8,7 +8,7 @@ import type { ArgumentView, CallView, RootView } from '@dageist/host';
 
 import type { ExpressionView } from '../src/model/doc';
 
-/** An expression that begins with `root`, followed by the methods `methods`. */
+/** An expression with the root `root`, followed by the methods `methods`. */
 export function expressionFrom(root: RootView, methods: readonly CallView[] = []): ExpressionView {
   return { kind: 'expression', root, methods };
 }
@@ -31,15 +31,15 @@ export function lit(value: ArgumentView): CallView {
   return { entry: 'polars.lit', arguments: [{ parameter: 'value', value }] };
 }
 
-/** What an expression begins with, where it is a call. */
+/** The root of an expression, where it is a call. */
 export function calls(call: CallView): RootView {
   return { kind: 'call', call };
 }
 
-/** What an expression begins with, where it is the connected input called `name`. */
+/** The root of an expression, where it is the connected input called `name`. */
 export function input(name: string): RootView {
   return { kind: 'input', name };
 }
 
-/** What an expression begins with, where no value was picked for it. */
+/** The root of an expression, where no value was picked for it. */
 export const HOLE_ROOT: RootView = { kind: 'hole' };

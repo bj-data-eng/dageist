@@ -278,7 +278,7 @@ fn argument_parameter(entry: &Entry) -> Option<&'static Parameter> {
 ///
 /// The first parameter, when it takes an expression, is given: what `from`
 /// had for its own, when that was picked; otherwise the default the tables
-/// allow there, a number or a string; otherwise no argument, where Polars is
+/// allow there, a numeric or string literal; otherwise no argument, where Polars is
 /// left to its default; otherwise a hole. The options `from` had are kept for
 /// the parameters `entry` has of the same name, `Kind` and shape. A parameter
 /// the method must be given and that is no argument is added as a hole for an

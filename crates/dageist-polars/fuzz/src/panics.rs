@@ -342,7 +342,7 @@ pub fn watch_checking<T>(
     outcome
 }
 
-/// The rows of the table [`known_answers`] asks about: a key and a number.
+/// The rows of the table [`known_answers`] asks about: a key and an integer.
 fn known_table() -> DataFrame {
     DataFrame::new(
         3,

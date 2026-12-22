@@ -1,37 +1,38 @@
 //! The grid of this file holds the set operations of two lists, beside a null, to Polars. It checks
 //! that the walk and Polars both allow or both refuse the step of each cell.
 //!
-//! `Expr.list.set_union`, `set_difference`, `set_intersection` and `set_symmetric_difference` meet
-//! the lists of the receiver with the lists of `other`. Polars means to accept a null as either:
-//! the documentation of the methods names no dtype or value they refuse, a null of a list is a null
-//! of a list in a select, a filter, `with_columns` and a window of one group, and on a table with
-//! no rows, and a set beside a list of nulls is a set. Where the null is a scalar that meets the
-//! lists of many rows or groups, its kernel reads the validity of the one beside the validity of
-//! the many and panics ("validity mask length must match the number of values"), in contexts and
-//! after calls that its engine decides: a Polars bug (#292), which the worker reports as "Polars
-//! panicked" and the walk does not refuse, as it models what Polars is meant to accept. This grid
-//! names the cells where it panics, and holds every other cell to Polars both ways.
+//! `Expr.list.set_union`, `set_difference`, `set_intersection` and `set_symmetric_difference`
+//! combine the lists of the receiver with the lists of `other`. Polars means to accept a null as
+//! either: the documentation of the methods names no dtype or value they refuse, a null of a list
+//! is a null of a list in a select, a filter, `with_columns` and a window of one group, and on a
+//! table with no rows, and a set beside a list of nulls is a set. Where the null is a scalar beside
+//! the lists of many rows or groups, its kernel reads the validity of the scalar beside the
+//! validity of those lists and panics ("validity mask length must match the number of values"), in
+//! contexts and after calls that its engine decides: a Polars bug (#292), which the worker reports
+//! as "Polars panicked" and the walk does not refuse, as it models what Polars is meant to accept.
+//! This grid names the cells where it panics, and holds every other cell to Polars both ways.
 //!
 //! What the grid crosses:
 //!
 //! - the side the null stands on, the receiver or the other list, beside a column of lists;
-//! - the null: a literal with no dtype, one given the dtype `List(Int64)`, one cast to it, one
-//!   integer null imploded (a list of one null), and a condition of nulls, on a literal, on an
-//!   aggregate and on a column, with and without an `otherwise`; the controls beside them, a column
-//!   of lists and a column of lists that are all null, which Polars takes in every context; and the
-//!   values that panic as a null does and are no null (the expressions that the review of this
-//!   batch found, one value of a column made by a call that gives a wrong validity: `floordiv` and
-//!   `truncdiv` of the first of a column of lists, its `diff` by 0 and a count made by `is_empty`
-//!   of a typed null), which Polars means to accept as well, and `implode` of a typed null added to
-//!   the first of a column, whose dtype the walk cannot tell (#237);
+//! - the null: a literal without an explicit dtype, one given the dtype `List(Int64)`, one cast to
+//!   it, one integer null imploded (a list of one null), and a condition of nulls, on a literal, on
+//!   an aggregate and on a column, with and without an `otherwise`; the controls beside them, a
+//!   column of lists and a column of lists that are all null, which Polars takes in every context;
+//!   and the values that panic as a null does and are no null (the expressions that the review of
+//!   this batch found, a scalar of a column made by a call that gives a wrong validity: `floordiv`
+//!   and `truncdiv` of the first of a column of lists, its `diff` by 0 and a count made by
+//!   `is_empty` of a null with an explicit dtype), which Polars means to accept as well, and
+//!   `implode` of a null with an explicit dtype added to the first of a column, whose dtype the
+//!   walk cannot tell (#237);
 //! - the four methods;
 //! - every context: those of the tables, a window that does not join and one that does, a pivot's
-//!   aggregate, the step `with_columns`, a group by with no key and a window over a key that is one
-//!   value;
+//!   aggregate, the step `with_columns`, a group by with no key and a window over a key that is a
+//!   scalar;
 //! - what follows the call: no call, `first`, `implode`, the sum and the greatest of the lengths, a
 //!   sort and a test of the lengths, where the engine Polars chooses for a group by or a window
 //!   executes a call it takes and panics on another. A context that needs a predicate is given the
-//!   call tested as one, and one that needs a value for each group the same tested for every value.
+//!   call tested as one, and one that needs one value per group the same tested for every value.
 //!
 //! Polars is asked as a step, on a table of three rows and on an empty table. A cell is agreed on
 //! where the walk and Polars both allow it with the dtype Polars gives, and a panic of Polars where
@@ -39,12 +40,14 @@
 //!
 //! What the axes leave out, and why:
 //!
-//! - the dtype of the typed null is `List(Int64)`: the grid `list-set-null-classes` crosses every
-//!   dtype word of a null literal, and a typed null of every class, beside a receiver of every
-//!   class in every context and the same four methods, with no call after the call;
+//! - the explicit dtype of the null is `List(Int64)`: the grid `list-set-null-classes` crosses
+//!   every dtype word of a null literal, and a null with the explicit dtype of every class, beside
+//!   a receiver of every class in every context and the same four methods, with no call after the
+//!   call;
 //! - the receiver and the other list are lists of integers: what the elements are does not change
-//!   what a validity of one beside the validity of many does, which `list-set-null-classes` holds,
-//!   and the grids of the pairs cross every class beside every class;
+//!   what the validity of a scalar beside the validity of many lists does, which
+//!   `list-set-null-classes` holds, and the grids of the pairs cross every class beside every
+//!   class;
 //! - a null that is an `Array`, which the document holds no dtype of, and a list of structs, which
 //!   the rule of the elements refuses first;
 //! - a null that a call other than `cast` and `implode` keeps or makes (`shift`, `sort`, `replace`,
@@ -75,7 +78,7 @@ const SETS: [&str; 4] = [
     "Expr.list.set_symmetric_difference",
 ];
 
-/// The dtype a null is given where it is typed, the one the column of lists has.
+/// The explicit dtype a null is given, the one the column of lists has.
 const LIST_OF_INT64: &str = "List(Int64)";
 
 /// The name of the column of lists that are all null, which the table of a cell holds beside the
@@ -89,14 +92,14 @@ enum Side {
     Other,
 }
 
-/// What a condition is asked on: a value that is one, or a column that is many.
+/// What a condition is asked on: a scalar, or a column with one value per row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Predicate {
-    /// A literal, `true`: one value.
+    /// A literal, `true`: a scalar.
     Literal,
-    /// An aggregate, the sum of a column compared with a number: one value.
+    /// An aggregate, the sum of a column compared with a numeric literal: a scalar.
     Aggregate,
-    /// A column compared with a number: a value for each row.
+    /// A column compared with a numeric literal: one value per row.
     Column,
 }
 
@@ -138,7 +141,7 @@ impl Predicate {
 /// What stands on that side.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Given {
-    /// A null literal that has no dtype.
+    /// A null literal without an explicit dtype.
     NullWithoutDtype,
     /// A null literal given the dtype of a list of integers.
     NullWithDtype,
@@ -146,7 +149,7 @@ enum Given {
     Cast,
     /// A null integer, imploded: a list of one null, which is no null.
     Imploded,
-    /// A condition of typed nulls, on a predicate, with or without an `otherwise`.
+    /// A condition of nulls with an explicit dtype, on a predicate, with or without an `otherwise`.
     Condition(Predicate, bool),
     /// The first of a column of lists, divided by one with `floordiv`.
     FloorDivided,
@@ -154,10 +157,11 @@ enum Given {
     TruncDivided,
     /// The first of a column of lists, its difference by 0.
     DiffByZero,
-    /// The first of a column of lists, its `list.head` of a count that `is_empty` of a typed null
-    /// makes.
+    /// The first of a column of lists, its `list.head` of a count that `is_empty` of a null with an
+    /// explicit dtype makes.
     ListHeadByIsEmpty,
-    /// A typed null imploded and added to the first of a column of numbers, cast to the lists.
+    /// A null with an explicit dtype, imploded and added to the first of a column of integers, cast
+    /// to the lists.
     ImplodedNullAdded,
     /// A column of lists, the control that is no null.
     Lists,
@@ -178,8 +182,14 @@ impl Given {
     /// Every form the grid crosses, with the label of the cell.
     fn all() -> Vec<(String, Self)> {
         let mut forms = vec![
-            ("a null with no dtype".to_owned(), Self::NullWithoutDtype),
-            ("a null typed as a list".to_owned(), Self::NullWithDtype),
+            (
+                "a null without an explicit dtype".to_owned(),
+                Self::NullWithoutDtype,
+            ),
+            (
+                "a null with an explicit list dtype".to_owned(),
+                Self::NullWithDtype,
+            ),
             ("a null cast to a list".to_owned(), Self::Cast),
             ("a null integer imploded".to_owned(), Self::Imploded),
         ];
@@ -205,11 +215,13 @@ impl Given {
                 Self::DiffByZero,
             ),
             (
-                "the first of a column of lists, list.head by is_empty of a typed null".to_owned(),
+                "the first of a column of lists, list.head by is_empty of a null with an explicit \
+                dtype"
+                    .to_owned(),
                 Self::ListHeadByIsEmpty,
             ),
             (
-                "an imploded typed null added to the first of a column".to_owned(),
+                "an imploded null with an explicit dtype added to the first of a column".to_owned(),
                 Self::ImplodedNullAdded,
             ),
             ("a column of lists".to_owned(), Self::Lists),
@@ -319,7 +331,7 @@ fn first_of_the_lists(pivot: bool) -> Value {
     then(lists(pivot), [call("Expr.first", json!({}))])
 }
 
-/// The first of a column of numbers, which a pivot's aggregate reads as the lengths of its lists.
+/// The first of a column of integers, which a pivot's aggregate reads as the lengths of its lists.
 fn first_of_the_integers(pivot: bool) -> Value {
     let (root, mut methods) = if pivot {
         (
@@ -333,7 +345,7 @@ fn first_of_the_integers(pivot: bool) -> Value {
     then(root, methods)
 }
 
-/// A condition whose values are typed nulls.
+/// A condition whose values are nulls with an explicit dtype.
 fn condition_of(predicate: Predicate, otherwise: bool, pivot: bool) -> Value {
     let mut methods = vec![call("When.then", json!({ "statement": null_with_dtype() }))];
     if otherwise {
@@ -421,7 +433,7 @@ fn held(point: &Point, context: CallContext) -> Result<Value, String> {
     Ok(then(receiver, methods))
 }
 
-/// What a context that needs a predicate, or one value for each group, follows the call with.
+/// What a context that needs a predicate, or one value per group, follows the call with.
 fn predicate_methods(context: CallContext) -> Vec<Value> {
     let CallContext::ExpressionContext(ExpressionContext::Context(context)) = context else {
         return Vec::new();
@@ -548,7 +560,7 @@ fn contexts_of_the_cell() -> Choices<CallContext> {
             [
                 ("with_columns", CallContext::WithColumns),
                 ("group by with no key", CallContext::GroupWithNoKey),
-                ("window over one value", CallContext::WindowOverAScalar),
+                ("window over a scalar", CallContext::WindowOverAScalar),
             ],
         ))
 }
@@ -579,8 +591,9 @@ fn set_nulls_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The labels of the nulls the grid crosses that are a scalar: a literal with no dtype, one typed
-/// and one cast, and the conditions whose predicate is a literal or an aggregate.
+/// The labels of the nulls the grid crosses that are a scalar: a literal without an explicit dtype,
+/// one with an explicit dtype and one cast, and the conditions whose predicate is a literal or an
+/// aggregate.
 fn scalar_nulls() -> Vec<String> {
     Given::all()
         .into_iter()
@@ -613,7 +626,7 @@ fn known() -> Vec<Known<Kind>> {
             Kind::PolarsPanicked,
             Pattern::new().one_of("null", scalar),
             "Polars means to accept a set beside a null or a value that is no list of its rows, \
-             and its kernel reads the validity of the one value beside the validity of the lists \
+             and its kernel reads the validity of the scalar beside the validity of the lists \
              of many rows or groups and panics, in the contexts and after the calls its engines \
              decide (a Polars bug candidate, #292)",
         )
@@ -631,9 +644,9 @@ fn known() -> Vec<Known<Kind>> {
                         "a condition on a column, a null alone",
                     ],
                 )
-                .is("context", "window over one value")
+                .is("context", "window over a scalar")
                 .is("tail", "first"),
-            "Polars means to accept a set beside a null for each row, and in a window over one value, \
+            "Polars means to accept a set beside one null per row, and in a window over a scalar, \
              which makes one group of the table, its kernel panics on the validity of the lists of the \
              group once `first` follows the call (a Polars bug candidate, #292)",
         )
@@ -647,8 +660,8 @@ fn known() -> Vec<Known<Kind>> {
                     "the first of a column of lists, truncdiv one",
                 ],
             ),
-            "`floordiv` and `truncdiv` of the first of a column of lists by a number run alone in \
-             every context, and beside a set Polars panics on an assertion about lengths in the \
+            "`floordiv` and `truncdiv` of the first of a column of lists by an integer run alone \
+             in every context, and beside a set Polars panics on an assertion about lengths in the \
              contexts and after the calls its engines decide, its in-memory engine in more of them \
              than its streaming engine (a Polars bug candidate, #292)",
         )
@@ -657,11 +670,13 @@ fn known() -> Vec<Known<Kind>> {
             Kind::PolarsPanicked,
             Pattern::new().is(
                 "null",
-                "the first of a column of lists, list.head by is_empty of a typed null",
+                "the first of a column of lists, list.head by is_empty of a null with an explicit \
+                dtype",
             ),
-            "Polars means to accept a count that is the `is_empty` of a typed null, which it takes in a \
-             select and panics on in a group by and a window (`entered unreachable code`), where a \
-             count that reads a column and a literal run in all three (a Polars bug candidate, #292)",
+            "Polars means to accept a count that is the `is_empty` of a null with an explicit \
+             dtype, which it takes in a select and panics on in a group by and a window (`entered \
+             unreachable code`), where a count that reads a column and a literal run in all three \
+             (a Polars bug candidate, #292)",
         )
         .saying("entered unreachable code"),
         // What the walk cannot tell or refuses of the contexts and calls around the set.
@@ -681,16 +696,18 @@ fn known() -> Vec<Known<Kind>> {
         .saying("is not known"),
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().is("null", "an imploded typed null added to the first of a column"),
-            "`implode` of a typed null list is a list of lists, which the tables have no class for, so \
-             the walk gives no dtype to what an operator makes of it, where Polars settles it (#237)",
+            Pattern::new().is("null", "an imploded null with an explicit dtype added to the first \
+                of a column"),
+            "`implode` of a null list with an explicit dtype is a list of lists, which the tables \
+             have no class for, so the walk gives no dtype to what an operator makes of it, where \
+             Polars settles it (#237)",
         )
         .saying("the dtype of the expression before `Expr.add` is not known"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("null", "a null cast to a list"),
-            "the walk gives a null cast to a list no dtype to meet the other list with, where Polars \
-             settles it (#228)",
+            "the walk does not know the dtype of a null cast to a list, and thus its supertype \
+             with the other list, where Polars settles it (#228)",
         )
         .saying("is not known"),
         Known::new(

@@ -1,12 +1,13 @@
 //! The grid of this file asks about `clip` with a numeric literal and a `Struct` column. Each is
 //! the receiver once, with the other as its bound. Every other column stands beside them.
 //!
-//! Polars casts the bound of a clip to the dtype of what it clips, and reads a struct as the bound
-//! of a number through a kernel that borrows the number's series from it: it panics there, in the
-//! in-memory and the streaming engine, so that the engine that asks it ends its process. The grid
-//! crosses every column the table holds, a struct of numerics, of numerics and a string, and
-//! numerics and strings beside them, with every literal, as the receiver and as the bound, in a
-//! select and in the aggregates of a group by, and holds the walk to what Polars does with each.
+//! Polars casts the bound of a clip to the dtype of what it clips. It reads a struct as the bound
+//! of a numeric value through a kernel that borrows a series of the numeric dtype from the struct.
+//! The kernel panics there, in the in-memory and the streaming engine, so that the engine that asks
+//! it ends its process. The grid crosses every column the table holds, a struct of numerics, of
+//! numerics and a string, and numerics and strings beside them, with every literal, as the receiver
+//! and as the bound, in a select and in the aggregates of a group by, and holds the walk to what
+//! Polars does with each.
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known};
@@ -97,14 +98,20 @@ fn literal_values() -> Choices<Value> {
     Choices::of(
         "literal",
         [
-            ("an open integer", integer_literal(5)),
-            ("an open number with a fraction", float_literal(0.5)),
+            (
+                "an integer literal without an explicit dtype",
+                integer_literal(5),
+            ),
+            (
+                "a fractional float literal without an explicit dtype",
+                float_literal(0.5),
+            ),
             ("an Int32 literal", literal_of(Representative::Int32)),
             ("an Int64 literal", literal_of(Representative::Int64)),
             ("a Float64 literal", literal_of(Representative::Float64)),
             ("a UInt8 literal", literal_of(Representative::UInt8)),
             ("a string", Written::String("a".to_owned()).expression(None)),
-            ("a flag", Written::Boolean(true).expression(None)),
+            ("a Boolean", Written::Boolean(true).expression(None)),
             ("a null", Written::Null.expression(None)),
         ],
     )
@@ -115,9 +122,9 @@ fn columns() -> Choices<&'static str> {
     Choices::of(
         "column",
         [
-            ("a struct of one number", "one"),
-            ("a struct of two numbers", "numbers"),
-            ("a struct of a number and a string", "mixed"),
+            ("a struct of one integer", "one"),
+            ("a struct of two integers", "numbers"),
+            ("a struct of an integer and a string", "mixed"),
             ("a column of Int64", "n"),
             ("a column of Float64", "f"),
             ("a column of String", "s"),

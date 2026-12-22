@@ -47,7 +47,7 @@ fn polars_git(arguments: &[&str]) -> String {
         arguments.join(" ")
     );
     String::from_utf8(output.stdout)
-        .expect("git prints text")
+        .expect("git prints UTF-8")
         .trim()
         .to_owned()
 }

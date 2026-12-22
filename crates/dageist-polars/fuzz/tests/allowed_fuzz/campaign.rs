@@ -504,7 +504,7 @@ mod tests {
     use super::*;
 
     /// Evaluates as the target does, except that a case that checked something and whose
-    /// text holds `needle` ends as one that missed its deadline: a failure of the class
+    /// canonical string holds `needle` ends as one that missed its deadline: a failure of the class
     /// that a process stopped for taking too long has, which no in-process evaluation can
     /// have.
     struct Misses<'a> {

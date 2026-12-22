@@ -11,7 +11,8 @@ use dageist_engine_contract::{DocumentDtype, Dtype, LiteralValue, Scalar};
 /// Resolves the dtype of the literal without an explicit dtype by asking for its schema on an empty
 /// frame.
 ///
-/// The reported dtype does not determine whether an authored number can adapt to an operand.
+/// The reported dtype does not determine whether an authored numeric literal can adapt to an
+/// operand.
 ///
 /// # Errors
 ///
@@ -54,8 +55,8 @@ pub fn cast_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scala
 
 pub(super) fn literal_argument(value: &LiteralValue) -> Argument {
     match value {
-        LiteralValue::Integer(number) => Argument::Integer(*number),
-        LiteralValue::Float(number) => Argument::Float(number.get()),
+        LiteralValue::Integer(integer) => Argument::Integer(*integer),
+        LiteralValue::Float(float) => Argument::Float(float.get()),
         LiteralValue::String(string) => Argument::String(string.clone()),
         LiteralValue::Boolean(boolean) => Argument::Boolean(Some(*boolean)),
         LiteralValue::Null => Argument::Boolean(None),

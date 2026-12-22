@@ -1,10 +1,10 @@
 //! How the engine writes a literal and the names in a step's summary: a
-//! number as Python writes it, so that an integral float keeps its fractional
+//! numeric literal as Python writes it, so that an integral float keeps its fractional
 //! part; a string quoted and escaped; a Boolean as `True`, `False` or `None`; a dtype as the
 //! attribute of `pl` that Python Polars names it by.
 //!
 //! These are the words of [`Step::summary`](super::Step::summary), of
-//! [`value_python`] and, for a number, of
+//! [`value_python`] and, for a numeric literal, of
 //! [`Literal::shown`](crate::allowed::Literal::shown).
 
 use std::fmt::Write as _;
@@ -29,8 +29,8 @@ pub fn value_python(value: &Value) -> Option<String> {
             ),
         },
         Value::Field(name) => string(name),
-        Value::Integer(number) => number.to_string(),
-        Value::Float(number) => dageist_engine_contract::format_float(*number),
+        Value::Integer(integer) => integer.to_string(),
+        Value::Float(float) => dageist_engine_contract::format_float(*float),
         Value::String(held)
         | Value::Choice(held)
         | Value::Duration(held)

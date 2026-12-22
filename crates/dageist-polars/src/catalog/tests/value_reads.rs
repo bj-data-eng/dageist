@@ -133,7 +133,7 @@ fn value_at(frame: &DataFrame, index: Expr, null_on_oob: Option<bool>) -> Series
     )
 }
 
-/// The value at an index is the one value of the column's own dtype: 20 at 1 of 10, 20, 30, 40,
+/// The value at an index is a scalar of the column's own dtype: 20 at 1 of 10, 20, 30, 40,
 /// 40 at -1, which counts from the end, 10 at -4, and a null of the same dtype out of bounds
 /// where `null_on_oob` is set, at 4 and at -5. A null typed as an integer gives a null. As Python
 /// Polars 2.2.0 gives.
@@ -220,7 +220,7 @@ fn get_keeps_the_dtype_and_gives_a_null_for_a_null_index() {
     );
     assert_eq!(string_series.dtype(), &DataType::String);
     assert_eq!(string_series.str().expect("a string").get(0), Some("b"));
-    // The index is the first value of another column, as an expression that is one value.
+    // The index is the first value of another column, as an expression that is a scalar.
     let index = col("x").first().cast(DataType::Int64) / lit(10) - lit(1) + lit(2);
     let read = selected(
         &frame,
@@ -238,7 +238,7 @@ fn get_is_given_an_index() {
     ));
 }
 
-/// Each run of equal values is a `len`, how many, as a number of 32 bits, and a `value`, in that
+/// Each run of equal values is a `len`, how many, as a `UInt32`, and a `value`, in that
 /// order, under the name of the column: 1, 1, 2, 2, 2, null, null, 1 are the runs 2 of 1, 3 of 2, 2
 /// of null and 1 of 1, and a null equals a null. As Python Polars 2.2.0 gives, in the in-memory
 /// engine.
@@ -374,7 +374,7 @@ fn to_physical_gives_the_values_as_they_are_stored() {
 /// A decimal of scale 2 is stored as 128 bits of its digits: 1.50 as 150 and -0.25 as -25, as
 /// Python Polars 2.2.0 gives.
 #[test]
-fn to_physical_gives_the_digits_of_a_decimal_as_a_number_of_128_bits() {
+fn to_physical_gives_the_digits_of_a_decimal_as_a_128_bit_integer() {
     let decimals = Series::new("c".into(), [Some(1.5_f64), None, Some(-0.25)])
         .cast(&DataType::Decimal(10, 2))
         .unwrap();

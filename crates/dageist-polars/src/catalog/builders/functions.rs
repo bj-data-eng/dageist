@@ -1,4 +1,4 @@
-//! Builders of the functions that begin an expression.
+//! Builders of the root functions of expressions.
 
 use super::super::refusals::repeat_count;
 use super::super::{Argument, Arguments, BuildError, backend_error};
@@ -297,10 +297,10 @@ fn datetime_part(expression: &Expr) -> DatetimePart {
         return DatetimePart::Rows;
     };
     match value.to_any_value() {
-        Some(AnyValue::Float32(number)) => DatetimePart::Float(f64::from(number)),
-        Some(AnyValue::Float64(number)) => DatetimePart::Float(number),
+        Some(AnyValue::Float32(float)) => DatetimePart::Float(f64::from(float)),
+        Some(AnyValue::Float64(float)) => DatetimePart::Float(float),
         Some(
-            number @ (AnyValue::Int8(_)
+            value @ (AnyValue::Int8(_)
             | AnyValue::Int16(_)
             | AnyValue::Int32(_)
             | AnyValue::Int64(_)
@@ -308,7 +308,7 @@ fn datetime_part(expression: &Expr) -> DatetimePart {
             | AnyValue::UInt16(_)
             | AnyValue::UInt32(_)
             | AnyValue::UInt64(_)),
-        ) => number
+        ) => value
             .extract::<i64>()
             .map_or(DatetimePart::Float(f64::INFINITY), DatetimePart::Integer),
         _ => DatetimePart::Rows,
@@ -520,8 +520,8 @@ fn list_elements(
 ) -> PolarsResult<Series> {
     match element {
         DataType::Float16 | DataType::Float32 | DataType::Float64 => {
-            let numbers: Vec<AnyValue<'static>> = values.iter().map(as_float).collect();
-            Series::from_any_values_and_dtype(name, &numbers, &DataType::Float64, true)?
+            let floats: Vec<AnyValue<'static>> = values.iter().map(as_float).collect();
+            Series::from_any_values_and_dtype(name, &floats, &DataType::Float64, true)?
                 .strict_cast(element)
         }
         DataType::Date | DataType::Datetime(..) | DataType::Time | DataType::Duration(_) => {
@@ -551,7 +551,7 @@ fn as_float(value: &AnyValue<'static>) -> AnyValue<'static> {
     match value {
         AnyValue::Boolean(boolean) => AnyValue::Float64(f64::from(u8::from(*boolean))),
         #[allow(clippy::cast_precision_loss)]
-        AnyValue::Int64(number) => AnyValue::Float64(*number as f64),
+        AnyValue::Int64(int) => AnyValue::Float64(*int as f64),
         other => other.clone(),
     }
 }
@@ -566,8 +566,8 @@ fn temporal_elements(
     kinds: ElementDtypes,
 ) -> PolarsResult<Series> {
     if !kinds.string {
-        let numbers: Vec<AnyValue<'static>> = values.iter().map(as_integer).collect();
-        return Series::from_any_values_and_dtype(name, &numbers, &DataType::Int64, true)?
+        let integers: Vec<AnyValue<'static>> = values.iter().map(as_integer).collect();
+        return Series::from_any_values_and_dtype(name, &integers, &DataType::Int64, true)?
             .strict_cast(element);
     }
     let strings = Series::from_any_values_and_dtype(name, values, &DataType::String, true)?;

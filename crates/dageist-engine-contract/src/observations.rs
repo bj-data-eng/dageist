@@ -15,14 +15,14 @@ pub enum Resolution {
     Several(Vec<Dtype>),
     /// A condition that still lacks its `then`, which has no dtype yet.
     Unfinished,
-    /// An expression that begins with `element`, whose dtype is that of what
-    /// the context that evaluates it supplies.
+    /// An expression whose root is `element`. The context that evaluates
+    /// `element` supplies its dtype.
     NoContext,
     /// Polars refuses the expression up to here, with this reason.
     Refused(Arc<EngineError>),
 }
 
-/// The dtype of what an expression begins with, and of the expression after each of its methods.
+/// The dtype of an expression's root, and of the expression after each of its methods.
 #[derive(Debug, Clone)]
 pub struct ExpressionDtypes {
     location: Location,
@@ -31,7 +31,7 @@ pub struct ExpressionDtypes {
 }
 
 impl ExpressionDtypes {
-    /// Records what the expression begins with, resolved, and the resolutions of its methods at one
+    /// Records the resolution of the expression's root and the resolutions of its methods at one
     /// location.
     #[must_use]
     pub const fn new(location: Location, root: Resolution, methods: Vec<Resolution>) -> Self {
@@ -49,7 +49,7 @@ impl ExpressionDtypes {
         &self.location
     }
 
-    /// What the call the expression begins with has, alone.
+    /// What the root of the expression has, alone.
     #[must_use]
     pub const fn root(&self) -> &Resolution {
         &self.root
@@ -67,7 +67,7 @@ impl ExpressionDtypes {
 pub enum RunCause {
     /// The step names a table that is not connected.
     UnknownTable(String),
-    /// An expression begins with an input that is not a connected value or
+    /// The root of an expression is an input that is not a connected value or
     /// list.
     UnknownInput(String),
     /// The catalogue could not build the call: an argument is missing, or

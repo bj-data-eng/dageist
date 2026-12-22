@@ -2,7 +2,7 @@
 //! Polars both allow or both refuse the step of each cell.
 //!
 //! `LazyFrame.max`, `min`, `mean`, `median`, `sum`, `std`, `var`, `quantile`, `null_count` and
-//! `count` each reduce every column of a table to one value. Python builds each from the native
+//! `count` each reduce every column of a table to one row. Python builds each from the native
 //! frame method, with a height column beside, and not from `pl.all().<method>()`: in its query
 //! plan, Polars makes a column of a dtype the method does not compute a null of that dtype, and the
 //! rest the method of an expression of that name, so what a column gives is what the plan of the
@@ -17,14 +17,14 @@
 //! - the table each runs on: three rows with a null, no rows, and every column all null;
 //! - the table each runs after: the frame steps that come before it, `drop_nulls` and `head`, and
 //!   each of the ten, which gives the one row of another dtype that the step then reduces;
-//! - `ddof` at every edge of the integers, `quantile`'s share at every edge of the numbers and in
-//!   every form an expression takes (a column, one value, the first row, a literal, a typed null
-//!   and a numeric literal without an explicit dtype), crossed with each of the six interpolations
-//!   and every class of column;
+//! - `ddof` at every edge of the integers, `quantile`'s share at every edge of the integers and
+//!   floats and in every form an expression takes (a column, a scalar, the first row, a literal, a
+//!   null with an explicit dtype and a numeric literal without an explicit dtype), crossed with
+//!   each of the six interpolations and every class of column;
 //! - the table of the column alone, with the shares that are literals: Polars reads a share once
-//!   for each column it computes a quantile of (numbers, decimals and the temporal dtypes), and for
-//!   no column where every column is a Boolean, a string, a null or nested, so the helper columns
-//!   of the world, which are numbers, are in the other grids and absent from this one;
+//!   for each column it computes a quantile of (the numeric and temporal dtypes), and for no column
+//!   where every column is a Boolean, a string, a null or nested, so the helper columns of the
+//!   world, two of which are integer columns, are in the other grids and absent from this one;
 //! - the whole table of the world at once, as a document gives it;
 //! - the dtype each column is given, in three grids: the schema the step resolves and the result of
 //!   its execution are held to what Polars' own aggregate of the table gives, for every column of
@@ -50,7 +50,7 @@
 //!   statistics of its rows;
 //! - a table of no column, from the grids of the columns, which have none to cross: its own grid
 //!   holds that each aggregate gives one row of no column, and the other grids hold every dtype;
-//! - Python's `ddof` outside a byte, which Python refuses as it turns the number into one: the
+//! - Python's `ddof` outside a byte, which Python refuses as it turns the integer into one: the
 //!   catalogue refuses it when it builds the step, a `Known` line of the `ddof` grid;
 //! - a share that is a column, which the table of the column alone does not hold, so the shares
 //!   that are columns are crossed with the helper columns of the world only.
@@ -230,17 +230,17 @@ fn columns() -> Choices<Column> {
     World::get().columns("column")
 }
 
-/// What a quick run keeps of the columns: one of each kind (`Column::kind`) a class stands for,
-/// where a step reads no dtype and the dtype is Polars' own; the grids that cross a setting of a
-/// step with a column.
+/// What a quick run keeps of the columns: one of each dtype group (`Column::dtype_group`), where a
+/// step reads no dtype and the dtype is Polars' own; the grids that cross a setting of a step with
+/// a column.
 fn columns_of_run() -> Choices<Column> {
     World::get().columns_of_run("column")
 }
 
 /// Whether the table holds the helper columns of the world beside the column a cell asks about.
-/// Polars reads a quantile's share once for each column it computes a quantile of, and the helpers
-/// are integers, which it does, so a table that holds them reads the share whatever the column is;
-/// the column alone is the table where it does not.
+/// Polars reads a quantile's share once for each column it computes a quantile of, and two of the
+/// helpers are integer columns, which it does, so a table that holds them reads the share whatever
+/// the column is; the column alone is the table where it does not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Beside {
     Helpers,
@@ -369,8 +369,8 @@ fn known_ddof() -> Vec<Known<Kind>> {
     ]
 }
 
-/// The shares outside 0 to 1, as the unthinned axis of the shares holds them: each number at an
-/// edge that is below 0 or above 1, and the largest of the column of integers.
+/// The shares outside 0 to 1, as the unthinned axis of the shares holds them: each integer or float
+/// at an edge that is below 0 or above 1, and the largest of the column of integers.
 fn shares_outside_0_to_1() -> Vec<String> {
     literals::every_value()
         .iter()
@@ -477,8 +477,8 @@ fn every_ddof_is_what_polars_says() {
 // ---------------------------------------------------------------------------
 // The share and the interpolation of quantile
 
-/// Which side of 0 and 1 a number is on, and the dtype of the literal it is written as: what the
-/// checks of a share tell apart.
+/// Which side of 0 and 1 a numeric value is on, and the dtype of the literal it is written as: what
+/// the checks of a share tell apart.
 fn kind_of_share(written: &Written) -> String {
     let side = |number: f64| {
         if number < 0.0 {
@@ -495,15 +495,16 @@ fn kind_of_share(written: &Written) -> String {
     };
     match written {
         Written::Integer(number) => format!("an integer {}", side(*number as f64)),
-        Written::Float(number) => format!("a fraction {}", side(*number)),
+        Written::Float(number) => format!("a float {}", side(*number)),
         Written::String(_) => "a string".to_owned(),
-        Written::Boolean(_) => "a flag".to_owned(),
+        Written::Boolean(_) => "a Boolean".to_owned(),
         Written::Null => "a null".to_owned(),
     }
 }
 
-/// Every form a share is given as: a literal of each value at an edge, a typed null, a number given
-/// a dtype, and what is no literal, the column, its first row and one value taken of it.
+/// Every form a share is given as: a literal of each value at an edge, a null with an explicit
+/// dtype, a numeric literal given a dtype, and what is no literal, the column, its first row and a
+/// scalar taken of it.
 fn shares(with_columns: bool) -> Choices<Value> {
     let mut axis: Choices<(Value, String)> = Choices::new("share");
     for (label, written) in literals::every_value().iter() {
@@ -537,7 +538,7 @@ fn shares(with_columns: bool) -> Choices<Value> {
             column_then("m", vec![call("Expr.max", json!({}))]),
         ),
         (
-            "the first row of the column of text",
+            "the first row of the column of strings",
             column_then("k", vec![call("Expr.first", json!({}))]),
         ),
         (
@@ -551,7 +552,7 @@ fn shares(with_columns: bool) -> Choices<Value> {
     }
     axis.one_of_each(
         Scale::of_run(),
-        "side of 0 and 1 and kind of number a literal is, and every other form",
+        "side of 0 and 1 and dtype of a literal, and every other form",
         |_, (_, key)| key.clone(),
     )
     .map(|(expression, _)| expression)
@@ -652,16 +653,16 @@ fn same_dtypes(point: &Point) -> Result<(), String> {
     let literals = |_: &str| None;
     let connected = Connected::new(&tables, &literals);
     let planned = panics::watch(|| ask::schema_of(one, 0, &case.working, connected))
-        .map_err(|panic| format!("Polars panicked planning the step: {panic}"))?
+        .map_err(|panic| format!("Polars panicked at schema resolution of the step: {panic}"))?
         .ok_or("the step cannot be asked")?
-        .map_err(|refused| format!("Polars refused the plan: {}", refused.reason))?;
+        .map_err(|refused| format!("Polars refused at schema resolution: {}", refused.reason))?;
     let ran = panics::watch(|| ask::collect(one, 0, &case.working, connected, 100))
-        .map_err(|panic| format!("Polars panicked running the step: {panic}"))??;
+        .map_err(|panic| format!("Polars panicked at execution of the step: {panic}"))??;
     let expected_schema = expected.schema();
     for (name, dtype) in expected_schema.iter() {
         if planned.get(name) != Some(dtype) {
             return Err(format!(
-                "the step plans {} for {name}, where Polars' own {} gives {dtype}",
+                "the schema of the step gives {} for {name}, where Polars' own {} gives {dtype}",
                 planned
                     .get(name)
                     .map_or_else(|| "no column".to_owned(), |held| held.to_string()),
@@ -680,7 +681,8 @@ fn same_dtypes(point: &Point) -> Result<(), String> {
     }
     if planned.len() != expected_schema.len() || ran.width() != expected.width() {
         return Err(format!(
-            "the step gives {} columns planned and {} run, where Polars' own {} gives {}",
+            "the step gives {} columns at schema resolution and {} at execution, where Polars' \
+             own {} gives {}",
             planned.len(),
             ran.width(),
             step.entry,
@@ -724,8 +726,8 @@ fn every_step_resolves_and_executes_to_the_dtypes_polars_gives() {
 // A select after each step, on the table the step gives
 
 /// The calls a select after a step makes of a column: no call, one that every dtype takes, one that
-/// reads the value, and one that only numbers take, so that the walk refuses some of the cells and
-/// the dtype of the table it reads is held where it allows others.
+/// reads the value, and one that only numeric dtypes take, so that the walk refuses some of the
+/// cells and the dtype of the table it reads is held where it allows others.
 fn selects() -> Choices<Option<&'static str>> {
     let mut axis = Choices::new("select");
     axis = axis.with("the column alone", None);

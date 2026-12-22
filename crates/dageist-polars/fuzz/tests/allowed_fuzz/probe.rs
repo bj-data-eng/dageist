@@ -66,7 +66,7 @@
 //!
 //! A predicate that the rule that it be a `Boolean` refused where no column of its dtype can be
 //! asked (Polars refuses it on its own for another call it holds, or it is in a pivot's aggregate)
-//! and Polars never evaluates, because a call after its condition makes it one value that Polars
+//! and Polars never evaluates, because a call after its condition makes it a scalar that Polars
 //! drops or folds, is asked in [`settle_by_evaluating_the_condition`]: the condition alone, in the
 //! place of the expression that holds it, with what follows it removed and its last value made to
 //! differ. Polars refusing that in the predicate, and allowing it with that predicate made `false`,
@@ -118,7 +118,7 @@ pub enum Showing {
     /// predicate is evaluated there, and it is the dropping that Polars allows the case for.
     WhereTheValuesDiffer,
     /// The rule that a condition's predicate be a `Boolean` refused a predicate that Polars allows
-    /// because it never evaluates it: a call that follows the condition makes it one value that
+    /// because it never evaluates it: a call that follows the condition makes it a scalar that
     /// Polars drops or folds. The condition standing alone, with what follows it removed and its
     /// values made to differ, is refused by Polars, and the same condition with the predicate
     /// made `false` is allowed, so it is the predicate that Polars refuses once it evaluates it.
@@ -143,7 +143,7 @@ impl Settled {
                 self.probe, self.reason
             ),
             Showing::TheSchemaMismatch => format!(
-                "the probe {} is refused by Polars ({}), where the call on a column of the dtype that reaches it has a plan and rows that differ as the tables say and one whose plan and rows agree is allowed",
+                "the probe {} is refused by Polars ({}), where the call on a column of the dtype that reaches it has a schema and rows that differ as the tables say and one whose schema and rows agree is allowed",
                 self.probe, self.reason
             ),
             Showing::ForAnyDtypeOfTheArgument => format!(
@@ -155,7 +155,7 @@ impl Settled {
                 self.probe, self.reason
             ),
             Showing::WhereTheConditionIsEvaluated => format!(
-                "Polars never evaluates the predicate where what follows its condition makes it one value, and refuses the condition alone {}, {}, which is allowed with the predicate made false: {}",
+                "Polars never evaluates the predicate where what follows its condition makes it a scalar, and refuses the condition alone {}, {}, which is allowed with the predicate made false: {}",
                 self.probe,
                 if is_refused_as_a_predicate_that_is_no_boolean(&self.reason) {
                     "for the rule's reason"
@@ -261,7 +261,7 @@ fn literal(integer: i64) -> Option<Expression> {
     checked_expression(Root::Call(lit), Vec::new()).ok()
 }
 
-/// The expression through the call that `at` names: the first call, or the methods up to the one;
+/// The expression through the call that `at` names: the root, or the methods up to the one;
 /// the whole expression for `None`.
 fn expression_up_to(expression: &Expression, at: Option<&Segment>) -> Option<Expression> {
     match at {
@@ -568,8 +568,9 @@ pub fn same_reason(source: &Source, tables: &str, probe: &str) -> bool {
         Source::Rule(rule) if *rule == STRUCT_FILL_RULE => {
             probe.contains("fill null strategy not yet supported")
         }
-        // A count that values meet, or a window is given, is refused as lengths that do not match.
-        Source::Rule(rule) if COUNT_MEETING_RULES.contains(rule) => is_a_refusal_of_lengths(probe),
+        // A count that is an operand beside other values, or that a window is given, is refused as
+        // lengths that do not match.
+        Source::Rule(rule) if COUNT_MATCHING_RULES.contains(rule) => is_a_refusal_of_lengths(probe),
         // Polars finds no dtype that two zones have in common, and says it of a comparison as it
         // does of a difference or a fill.
         Source::Rule(rule) if *rule == ZONE_RULE => {
@@ -581,10 +582,10 @@ pub fn same_reason(source: &Source, tables: &str, probe: &str) -> bool {
 
 /// The rules about a count of values that the data or the arguments decide, which Polars meets
 /// where a call is given values of other lengths than it takes.
-const COUNT_MEETING_RULES: [&str; 2] = ["values-meet-in-count", "window-input-is-not-counted"];
+const COUNT_MATCHING_RULES: [&str; 2] = ["values-meet-in-count", "window-input-is-not-counted"];
 
 /// How the tables word the reason of an expression whose count of values may not end an expression
-/// where the context takes only one value or the table's rows.
+/// where the context takes only a scalar or one value per row.
 const A_COUNT_THAT_MAY_NOT_END: &str =
     "An expression whose length the data or the arguments decide";
 
@@ -594,8 +595,8 @@ pub fn is_a_count_that_may_not_end(tables: &str) -> bool {
     tables.contains(A_COUNT_THAT_MAY_NOT_END) && tables.contains("cannot end in")
 }
 
-/// Whether Polars refused for values of lengths that do not meet what they meet, in the words of
-/// its two engines, of a sort, and of the call that zips the values of a condition.
+/// Whether Polars refused values whose lengths do not match, in the words of the in-memory engine,
+/// of the streaming engine, of a sort, and of the call that zips the values of a condition.
 pub fn is_a_refusal_of_lengths(reason: &str) -> bool {
     let reason = reason.to_ascii_lowercase();
     [
@@ -669,8 +670,7 @@ fn predicate_probe(found: &Found, rule: &str, predicate: Expression) -> Option<P
 }
 
 /// The probe of the expression that takes the refused location as an argument: the call that is
-/// given the count is the one that meets it beside its other operands, which the location alone
-/// does not hold.
+/// given the count takes it beside its other operands, which the location alone does not hold.
 fn enclosing_probe(found: &Found) -> Option<Probe> {
     if !found.rest.is_empty() || found.levels.len() < 2 {
         return None;
@@ -678,17 +678,17 @@ fn enclosing_probe(found: &Found) -> Option<Probe> {
     let (outer, consumed) = found.levels[found.levels.len() - 2];
     let at = found.path.get(consumed)?;
     let held = location_of_the_subexpression(found, false);
-    // A predicate of a condition is met by the condition, which its values complete: a condition of
-    // literal values with the predicate stands where the expression beginning with the condition's
-    // first call would.
+    // A predicate of a condition is an operand of the condition, which its values complete: a
+    // condition of literal values with the predicate stands where the expression with the
+    // condition's root would.
     if matches!(at, Segment::Root)
         && matches!(
             found.path.get(consumed + 1),
             Some(Segment::Parameter(name)) if name == "predicates"
         )
     {
-        let started = held.then(Segment::Root);
-        let inside = started
+        let root_at = held.then(Segment::Root);
+        let inside = root_at
             .clone()
             .then(Segment::Parameter("predicates".to_owned()))
             .then(Segment::Item(0));
@@ -696,7 +696,7 @@ fn enclosing_probe(found: &Found) -> Option<Probe> {
             subexpression: condition_of(found.expression.clone())?,
             filter: false,
             before: None,
-            at: vec![started, inside],
+            at: vec![root_at, inside],
         });
     }
     Some(Probe {
@@ -710,7 +710,7 @@ fn enclosing_probe(found: &Found) -> Option<Probe> {
 /// The name an expression is written under where no call of it renames it: a literal is `literal`,
 /// a column is its own name, and a struct is named as its first input is.
 fn name_written(expression: &Expression) -> Option<String> {
-    // An expression keeps the name its first call gives it unless a call renames it or reads a
+    // An expression keeps the name its root gives it unless a call renames it or reads a
     // field.
     let keeps_its_name = expression.methods().iter().all(|method| {
         let id = method.entry_id();
@@ -753,7 +753,7 @@ fn writers_of_a_name_probe(found: &Found, refused: &Refused) -> Option<Probe> {
     let Root::Call(root) = found.expression.root() else {
         return None;
     };
-    // Each writer stands as its first call, which gives the name it writes, without the calls that
+    // Each writer stands as its root, which gives the name it writes, without the calls that
     // go on from it and that Polars may refuse before it meets the names.
     let kept: Vec<Value> = match root.argument("exprs")? {
         Value::List(items) => items
@@ -809,7 +809,7 @@ fn probe_of_the_subexpression(found: &Found, source: &Source) -> Option<Probe> {
                 || *rule == ROLLING_SAMPLES_RULE
                 || *rule == ROLLING_KEY_RULE
                 || *rule == ROLLING_STRUCT_RULE
-                || COUNT_MEETING_RULES.contains(rule) =>
+                || COUNT_MATCHING_RULES.contains(rule) =>
         {
             expression_probe(found)
         }
@@ -867,8 +867,8 @@ const STRUCT_FILL_RULE: &str = "struct-is-filled-forward-or-backward";
 /// which Polars accepts and, where it refuses the names, shows as it does for `FIELD_NAMES_RULE`.
 const TO_STRUCT_NAMES_RULE: &str = "to-struct-names-are-distinct";
 
-/// The rule that arithmetic with a struct needs its fields to be numbers, whose refusal Polars
-/// shows by the operation it does not do on a struct or by the field that is no number.
+/// The rule that arithmetic with a struct needs its fields to be numeric, whose refusal Polars
+/// shows by the operation it does not do on a struct or by the field that is not numeric.
 const STRUCT_ARITHMETIC_RULE: &str = "struct-arithmetic-needs-numbers";
 
 /// The rule that a replacement take as many values as it is given the number of, whose refusal
@@ -880,7 +880,7 @@ const DURATION_RULE: &str = "duration-is-valid";
 
 /// The probe of a window given a duration that the tables refuse, as written, of the integers of
 /// the table, which the key of a `Date` or a `Datetime` follows where the case holds one, so that
-/// no null of the dtype `Null`, key of another dtype or lone value hides what Polars says of the
+/// no null of the dtype `Null`, key of another dtype or scalar hides what Polars says of the
 /// window. `None` for a call that follows no key.
 fn rolling_window_probe(found: &Found, case: &Case) -> Option<Probe> {
     let [Segment::Method(method)] = found.rest else {
@@ -1045,8 +1045,8 @@ fn refused_anywhere_as(probed: &Case, tables: Tables, refused: &Refused) -> bool
 pub fn settle(case: &Case, refused: &Refused) -> Option<Settled> {
     let found = find(case, &refused.location)?;
     let mut probes = vec![probe_of_the_subexpression(&found, &refused.source)];
-    // A count that may not end an expression where a call is given it is met by the call that
-    // takes it, beside its other operands, which a probe of the count alone does not hold.
+    // A count that may not end an expression where a call is given it is an operand of that call,
+    // and a probe of the count alone does not hold the other operands.
     if matches!(refused.source, Source::Polars) && is_a_count_that_may_not_end(&refused.reason) {
         probes.push(enclosing_probe(&found));
     }
@@ -1106,7 +1106,7 @@ pub fn expression_through_the_refused_call(
 
 /// The cases that ask Polars about the subexpression the tables refused, alone, as [`settle`] does,
 /// without asking: the case of the subexpression, and the case of what stands before the refused
-/// call in it, which is `None` where the call is the first call of the expression. `None` where the
+/// call in it, which is `None` where that call is the root of the expression. `None` where the
 /// subexpression has no probe.
 pub fn cases_of_the_subexpression(case: &Case, refused: &Refused) -> Option<Subexpression> {
     let found = find(case, &refused.location)?;
@@ -1369,7 +1369,7 @@ pub fn settle_on_a_value(
     })
 }
 
-/// Asks Polars about a function that begins an expression, which the tables refused for what it is
+/// Asks Polars about a root function, which the tables refused for what it is
 /// given, with a column of the dtype of each argument that Polars cannot fold, skip or leave null
 /// as it can the argument: first with each literal it is given a column of its dtype, which Polars
 /// folds when the call is asked alone, and then with every argument a column of the dtype that
@@ -1435,7 +1435,8 @@ pub fn settle_a_root_given_columns(
 /// Asks Polars about a predicate that a rule refused, apart from what the predicate holds: a
 /// column of the dtype that reaches its end, as the predicate of a condition or of a filter. The
 /// predicate as written may be refused first for a call inside it that the tables allow, as a
-/// comparison of a string with a number they were not told the dtype of, and then Polars refuses it
+/// comparison of a string with a numeric value of a dtype they were not told, and then Polars
+/// refuses it
 /// for another reason than the rule; and it may not be evaluated at all, as under the length of a
 /// condition. A column that has the dtype is not folded, and Polars refuses it as the rule says
 /// where it evaluates it, which shows the rule right about that dtype. The dtype is Polars' as
@@ -1741,12 +1742,12 @@ pub fn settle_as_a_key(case: &Case, refused: &Refused) -> Option<Settled> {
 }
 
 /// Asks Polars about the call the tables refused as not elementwise in a join's
-/// key, on a column, as the whole key. The subexpression that holds the call may be one
-/// value, as an aggregate then a running value is, which Polars allows as a key
+/// key, on a column, as the whole key. The subexpression that holds the call may be a
+/// scalar, as an aggregate then a running value is, which Polars allows as a key
 /// whatever it holds; where the key is folded, Polars never meets the call as
 /// anything else. The refused call, with its arguments, on a column of the dtype
 /// that reaches it, as the key of the same join, is the call as a key that is not
-/// one value. The dtype is Polars' as well as the tables', as for
+/// a scalar. The dtype is Polars' as well as the tables', as for
 /// [`settle_on_a_value`].
 pub fn settle_on_a_value_as_a_key(
     case: &Case,
@@ -2033,7 +2034,7 @@ pub fn settle_by_values_that_differ(case: &Case, refused: &Refused) -> Option<Se
 fn is_refused_for_its_predicate(case: &Case, location: &Location) -> bool {
     let path = location.path();
     // The predicate is the item after the last `predicates` the location goes through, and that is
-    // a condition's where a call of an expression holds it, the first call or a method, and not the
+    // a condition's where a call of an expression holds it, the root or a method, and not the
     // step's own, which a filter holds.
     let Some(at) = path
         .iter()
@@ -2106,7 +2107,7 @@ fn replaced_deep_in_value(value: &Value, path: &[Segment], with: &Expression) ->
     }
 }
 
-/// `expression` with the expression that `path` leads to, from its first call or one of its methods
+/// `expression` with the expression that `path` leads to, from its root or one of its methods
 /// and through the arguments of that call, however deep, replaced by `with`.
 fn replaced_deep(
     expression: &Expression,
@@ -2192,7 +2193,7 @@ fn condition_alone(expression: &Expression) -> Option<Expression> {
     checked_expression(expression.root().clone(), methods).ok()
 }
 
-/// `expression` with the expression that `path` leads to, from its first call or one of its methods
+/// `expression` with the expression that `path` leads to, from its root or one of its methods
 /// and through the arguments of that call, replaced by `with`.
 fn replaced_through(
     expression: &Expression,
@@ -2511,9 +2512,9 @@ mod tests {
      {
         // `when((h < 1.5).cum_count()).then(f).when(f).then(g).len()`: the length of a condition
         // never evaluates its predicate, and the predicate alone is refused for the comparison of a
-        // string with a number, which the tables do not refuse, before it is for what the rule is
-        // about. A column of the dtype that reaches the end of the predicate, the count, is refused
-        // as the rule says, in the context the predicate stands in.
+        // string with a numeric literal, which the tables do not refuse, before it is for what the
+        // rule is about. A column of the dtype that reaches the end of the predicate, the
+        // count, is refused as the rule says, in the context the predicate stands in.
         let found =
             settled_apart("stricter-a-count-as-the-predicate-of-a-condition-under-a-len.case")
                 .expect("a column of the dtype that Polars refuses as a predicate");
@@ -2527,9 +2528,9 @@ mod tests {
      {
         // `sort(by=lit(null).pow((h < 1.5).first()))`: Polars drops a sort key that is a literal
         // and never meets the power, and the probe of the power on a column is refused first for
-        // the comparison of a string with a number in its exponent, which the tables allow without
-        // knowing the dtype of the number. The power of a column of the dtype Null by a column of
-        // the dtype that the exponent has is refused as the tables say.
+        // the comparison of a string with a numeric literal in its exponent, which the tables allow
+        // without knowing the dtype of that literal. The power of a column of the dtype Null by a
+        // column of the dtype that the exponent has is refused as the tables say.
         let found = settled_apart("stricter-a-power-of-a-null-literal-in-a-sort-key.case")
             .expect("the call on columns of the dtypes that reach it");
         assert!(found.reason.contains("not supported"), "{}", found.reason);
@@ -2592,7 +2593,7 @@ mod tests {
     #[test]
     fn a_key_beside_another_key_is_asked_as_the_only_key_of_the_join() {
         // `join(left_on=[lit(1, Float32).cum_max(), f | 1], right_on=[key, key2])`: a literal is
-        // folded into one value, which Polars allows as a key, where the running maximum of a
+        // folded into a scalar, which Polars allows as a key, where the running maximum of a
         // column is not elementwise. The other key is refused first for what it holds when the
         // join is asked as it is written, so the key is asked as the only one of the join, as a
         // column of the dtype that reaches the call is.
@@ -2642,10 +2643,9 @@ mod tests {
     }
 
     #[test]
-    fn a_bitwise_call_on_a_list_in_a_key_of_one_value_is_refused_alone_where_polars_cannot_cast_it()
-    {
+    fn a_bitwise_call_on_a_list_in_a_scalar_key_is_refused_alone_where_polars_cannot_cast_it() {
         // `sort(by=when(lit(1, UInt8) | b).then(k).len())` with a list `b`: the length of the
-        // value is one number, so Polars never evaluates the call. The tables refuse it as
+        // value is a scalar, so Polars never evaluates the call. The tables refuse it as
         // Polars on one thread does, by failing to unpack the list as an integer; the streaming
         // engine on many threads fails to cast the list to that integer dtype.
         let found = settled("stricter-a-bitwise-or-of-a-list-in-a-sort-key-of-one-value.case");
@@ -2768,7 +2768,7 @@ mod tests {
     }
 
     #[test]
-    fn a_comparison_in_a_sort_key_of_one_value_is_refused_alone_for_the_same_reason() {
+    fn a_comparison_in_a_scalar_sort_key_is_refused_alone_for_the_same_reason() {
         let found = settled("stricter-a-comparison-in-a-sort-key-of-one-value.case");
         assert!(found.reason.contains("comparison"), "{}", found.reason);
     }
@@ -2845,7 +2845,7 @@ mod tests {
     #[test]
     fn a_probe_that_polars_refuses_for_another_reason_settles_nothing() {
         // Polars refuses `cum_sum` of dates as not supported, which is not a comparison of a string
-        // with a number.
+        // with a numeric value.
         let case = cum_sum_of("Date");
         let wrong = refused_at_the_method("cannot compare string with numeric type (u32)");
         assert_eq!(settle(&case, &wrong), None);
@@ -2952,7 +2952,7 @@ mod tests {
             "cannot - a struct with non-numeric field: (field: y, dtype: String)",
             "cannot - a struct with non-numeric field: (field: y, dtype: str)"
         ));
-        // A quotient by a column is refused in another word, where a field is no number.
+        // A quotient by a column is refused in another word, where a field is not numeric.
         assert!(same_reason(
             &rule,
             "cannot / a struct with non-numeric field: (field: g, dtype: String)",
@@ -3067,8 +3067,8 @@ mod tests {
     #[test]
     fn a_call_is_refused_on_a_value_with_an_argument_of_no_known_dtype_left_at_its_default() {
         // `lit("1d").log(base=1 // "1d")`: the base is refused first as written, and its dtype is
-        // not known, for a number beside a string has none, so no column stands in for it. The log
-        // of a string column, given no base, is refused as the tables say.
+        // not known, for a numeric literal beside a string has none, so no column stands in for it.
+        // The log of a string column, given no base, is refused as the tables say.
         let name = "a-call-given-an-argument-of-no-known-dtype.case";
         let case =
             Case::decode(&std::fs::read(path_of_a_probe(name)).expect("a case")).expect("a case");
@@ -3374,7 +3374,7 @@ mod tests {
     }
 
     #[test]
-    fn a_first_call_given_a_literal_is_settled_by_polars_refusing_it_given_a_column() {
+    fn a_root_given_a_literal_is_settled_by_polars_refusing_it_given_a_column() {
         // `join(right_on=[datetime(1, from_epoch(lit(null, List(Int64))), rk).len()])`: the tables
         // refuse the count of a null list for the dtype of the list, Polars never evaluates what
         // the length of a call is the length of, and allows the literal where the call is asked
@@ -3395,7 +3395,7 @@ mod tests {
     }
 
     #[test]
-    fn a_first_call_given_a_condition_that_no_row_takes_is_settled_by_polars_refusing_a_column() {
+    fn a_root_given_a_condition_that_no_row_takes_is_settled_by_polars_refusing_a_column() {
         // `with_columns(from_epoch(when(h <= a).then(time()), "ns"))` of a column `a` that is all
         // null: no row takes the condition, which has no `otherwise`, so the count meets only nulls
         // and Polars allows what the tables refuse for the dtype `Time`. Given a column of that
@@ -3415,7 +3415,7 @@ mod tests {
     }
 
     #[test]
-    fn a_first_call_is_not_settled_where_polars_allows_it_given_a_column_too() {
+    fn a_root_is_not_settled_where_polars_allows_it_given_a_column_too() {
         // The tables refused a count of an integer that Polars allows for an integer column as
         // well, so the literal is no reason, and the subexpression is evaluated and accepted.
         let case = Case::decode(
@@ -3532,7 +3532,7 @@ mod tests {
     fn an_arithmetic_given_no_known_dtype_is_settled_by_polars_refusing_it() {
         // `sort(by=g.over(order_by=[g - h.first().over(order_by=[k],
         // mapping_strategy=join)]).sum())`: the tables do not know the dtype of the window
-        // that joins after one value, which is subtracted from a string column, and refuse
+        // that joins after a scalar, which is subtracted from a string column, and refuse
         // the subtraction for every dtype it might give.
         let case =
             kept("stricter-an-arithmetic-given-no-known-dtype-in-a-sort-key-of-one-value.case");
@@ -3571,8 +3571,8 @@ mod tests {
 
     #[test]
     fn a_call_given_no_known_dtype_after_a_call_polars_refuses_settles_nothing() {
-        // The sum of strings is refused by Polars at the first call, so its refusal is not the
-        // second call's.
+        // The sum of strings is refused by Polars at the first method, so its refusal is not the
+        // second one's.
         let case = in_a_position(
             "LazyFrame.select",
             "exprs",
@@ -3996,8 +3996,8 @@ mod tests {
     }
 
     /// `sort(by=[when(predicate).then(value) methods])` on a `String` and a `List(Int64)`, the
-    /// condition being the first call of the key. `methods` follow it, each written as a call
-    /// without arguments, and `otherwise` ends the condition when there is one.
+    /// condition's `when` being the root of the key. `methods` follow the condition, each written
+    /// as a call without arguments, and `otherwise` ends the condition when there is one.
     fn sorted_by_a_condition(
         predicate: &str,
         value: &str,
@@ -4043,9 +4043,9 @@ mod tests {
         }
     }
 
-    /// A predicate that is no `Boolean` on its own: the string `a` compared with a number, which
+    /// A predicate that is no `Boolean` on its own: the string `a` compared with a float, which
     /// Polars refuses when it evaluates the comparison.
-    fn a_comparison_of_a_string_with_a_number() -> String {
+    fn a_comparison_of_a_string_with_a_float() -> String {
         r#"{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.ne","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"float":1.5}}},"methods":[]}}}}]}}"#
             .to_owned()
     }
@@ -4053,7 +4053,7 @@ mod tests {
     #[test]
     fn a_non_boolean_predicate_is_refused_where_its_condition_stands_alone_and_not_under_a_fold() {
         // The sort key is a scalar, which Polars drops. The predicate, a comparison of a string
-        // with a number, is refused where it is evaluated, and the dtype of the predicate is not
+        // with a float, is refused where it is evaluated, and the dtype of the predicate is not
         // one Polars gives, so no column of it can be asked.
         for name in [
             "stricter-a-non-boolean-predicate-in-a-sort-key-of-one-value.case",
@@ -4122,9 +4122,10 @@ mod tests {
     fn a_predicate_is_not_settled_where_the_value_it_guards_is_refused_only_at_execution() {
         // `sort(by=when(f).then(g.cast(Int8)).otherwise(k.cast(Int8)))`: the rule is asked about
         // the predicate, and Polars refuses the condition alone for the value the predicate
-        // guards, a string that is no number, at execution, with a refusal that has no location.
-        // Made `false` the predicate drops that value with its branch, so the control is allowed,
-        // and the case would be settled as the predicate's fault if the dropping were not seen.
+        // guards, a string that does not cast to `Int8`, at execution, with a refusal that has no
+        // location. Made `false` the predicate drops that value with its branch, so the
+        // control is allowed, and the case would be settled as the predicate's fault if the
+        // dropping were not seen.
         let to_an_integer = |name: &str| {
             format!(
                 r#"{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[{{"entry":"Expr.cast","arguments":{{"dtype":{{"dtype":"Int8"}}}}}}]}}}}"#
@@ -4164,7 +4165,7 @@ mod tests {
         // Both values are the column `b`, which Polars takes for one expression and drops the
         // predicate of, so the last value is a fill forward of it in the probe.
         let case = sorted_by_a_condition(
-            &a_comparison_of_a_string_with_a_number(),
+            &a_comparison_of_a_string_with_a_float(),
             &col_json("b"),
             Some(&col_json("b")),
             &["Expr.has_nulls"],
@@ -4192,7 +4193,7 @@ mod tests {
         // made `false` is refused too, so the refusal is no evidence about the predicate.
         let dt_date_of_string = r#"{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.cum_sum","arguments":{}}]}}"#;
         let case = sorted_by_a_condition(
-            &a_comparison_of_a_string_with_a_number(),
+            &a_comparison_of_a_string_with_a_float(),
             dt_date_of_string,
             None,
             &["Expr.has_nulls"],
@@ -4202,7 +4203,7 @@ mod tests {
             "Polars drops the sort key, so allows the case"
         );
         let evaluated = sorted_by_a_condition(
-            &a_comparison_of_a_string_with_a_number(),
+            &a_comparison_of_a_string_with_a_float(),
             dt_date_of_string,
             None,
             &[],
@@ -4252,7 +4253,7 @@ mod tests {
         let text = format!(
             r#"{{"a":"String","b":"List(Int64)","revision":5}}
 {{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.sort","arguments":{{"by":{{"list":[{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"list":[{}]}}}}}},"methods":[]}}}}]}}}}}}}}]}}"#,
-            a_comparison_of_a_string_with_a_number()
+            a_comparison_of_a_string_with_a_float()
         );
         if let Ok(case) = Case::decode(text.as_bytes()) {
             assert_eq!(
@@ -4288,7 +4289,7 @@ mod tests {
     }
 
     #[test]
-    fn a_count_meeting_a_folded_null_is_settled_by_polars_refusing_the_comparison_alone() {
+    fn a_count_beside_a_folded_null_is_settled_by_polars_refusing_the_comparison_alone() {
         // `sort(by=when(null.diff(drop) < null.fill_nan(b)).then(h).nan_max())`: Polars drops the
         // key, for the maximum is a scalar, and refuses the comparison on its own for the lengths.
         let case =
@@ -4347,7 +4348,7 @@ mod tests {
         for (source, tables) in [
             (
                 &rule,
-                "Operands must be one value or as long as one another, and `new` and `default` of `replace` and `replace_strict` one value where the expression is one. Use an aggregation such as `first`.",
+                "Operands must be scalars or as long as one another, and `new` and `default` of `replace` and `replace_strict` a scalar where the expression is one. Use an aggregation such as `first`.",
             ),
             (
                 &window,

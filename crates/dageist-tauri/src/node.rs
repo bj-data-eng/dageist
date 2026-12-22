@@ -64,7 +64,7 @@ pub struct SourceView {
     columns: Vec<NamedDtypeView>,
 }
 
-/// One input of the node: a table, a single value or a list.
+/// One input of the node: a table, a value or a list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum InputView {
@@ -74,7 +74,7 @@ pub enum InputView {
         from: OriginView,
         columns: Vec<NamedDtypeView>,
     },
-    /// A connected single value, as Polars writes it, or `null` where it is
+    /// A connected value, as Polars writes it, or `null` where it is
     /// null.
     Value {
         name: String,

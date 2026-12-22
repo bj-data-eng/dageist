@@ -542,12 +542,12 @@ fn claimed_and_given(expression: Value) -> (Option<Representative>, Option<DataT
     (walked, given)
 }
 
-/// Arrays of two and of three that meet are not arrays: Polars refuses to add them and gives a list
-/// where it fills one with the other or takes one for a value and the other for another of a
-/// condition, so the walk, which carries the width of an array, never claims an array for them, and
-/// claims one where the widths are the same.
+/// Two operands that are `Array`s of width 2 and 3 give no `Array`: Polars refuses to add them and
+/// gives a `List` where it fills one with the other or takes one for a value and the other for
+/// another of a condition, so the walk, which carries the width of an array, never claims an array
+/// for them, and claims one where the widths are the same.
 #[test]
-fn arrays_of_other_widths_are_not_met_as_arrays_and_those_of_one_width_are() {
+fn operands_of_different_array_widths_give_no_array_and_those_of_one_width_do() {
     let two = column_of(Representative::Array(Inner::Int64));
     let three = WIDE;
     let on = |column: &str, methods: Vec<Value>| expression_from(col_call(column), methods);
@@ -1153,7 +1153,7 @@ fn a_condition_that_holds_twice(inner: &Value, array: &str) -> Value {
 /// it resolves the schema of a condition without the call that is shared by both of its branches
 /// and accepts it, and its optimizer then panics on the plan, as it does of a `list` method given
 /// an array. Every method, of every class, is shared so by a condition after a column, and after
-/// one value taken of a column of two levels, which the tables lose the dtype of.
+/// a scalar taken of a column of two levels, which the tables lose the dtype of.
 #[test]
 fn a_refused_call_of_lists_or_arrays_is_not_run_into_a_panic_of_polars() {
     let array = column_of(Representative::Array(Inner::String));

@@ -9,7 +9,7 @@ use dageist_editor::document::{Document, ReadError};
 use dageist_engine_contract::{Dtype, Inputs, Segment, TimeZonePolicy};
 use serde_json::{Value, json};
 
-/// The expression argument that begins with no function picked and continues with `then`.
+/// The expression argument whose root is a hole and whose methods are `then`.
 fn hole(then: Vec<Value>) -> Value {
     expression_from(json!({ "hole": null }), then)
 }

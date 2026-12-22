@@ -6,7 +6,7 @@
 //! has its arguments by the Python name of each parameter, and a parameter that is left out takes
 //! its default: see [`is_default`].
 //!
-//! An argument that is an expression holds the call that begins it. The methods that follow are a
+//! An argument that is an expression holds its root. The methods that follow are a
 //! list of calls, one for each method or part of a condition. The methods of a `pl.when` expression
 //! are among them. A step that groups, a call of `group_by`, holds the calls on the group by in the
 //! same way. At most one is a `having`, and exactly one finishes the grouping.

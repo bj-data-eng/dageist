@@ -43,7 +43,7 @@ The entries are in [entries.rs](../../../../crates/dageist-catalog/src/entries.r
 Python's builders. `first`, `last`, `n_unique`, `any`, `all`, `reverse`, `unique` and
 `arr.reverse` are an evaluation over the elements of one list, as Python builds them.
 
-The role of a parameter decides how a numeric literal without an explicit dtype meets the inner
+The role of a parameter decides how a numeric literal without an explicit dtype adapts to the inner
 dtype. `Role::Element` is what `count_matches` counts. `Role::Member` is what `contains` looks
 for. `Role::Peer` is the other list of a call that sets two lists beside each other. The `Role`
 documentation in [lib.rs](../../../../crates/dageist-catalog/src/lib.rs) tells each meaning.
@@ -93,7 +93,7 @@ through the walk.
   of a call that needs the fields is then unknown to the walk.
 - The walk holds each set of fields once, by its index in a list, as it holds a time zone by its
   name. An operand and a method then carry a handle that can be copied.
-- `struct.unnest` writes a column for each field, so it gives no dtype of one value. Polars
+- `struct.unnest` writes a column for each field, so the call has no single dtype. Polars
   accepts an unnest in a join key where the other side's keys expand to as many columns. The
   tables measured one column, so the walk does not judge such a key.
 - `Expr.struct.with_fields`, `Expr.struct.eval` and `polars.field` take a body. The comment before

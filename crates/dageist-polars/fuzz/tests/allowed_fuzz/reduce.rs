@@ -1,5 +1,5 @@
 //! Smaller cases that are valid cases, for the framework's reduction: a simpler dtype for `a` or
-//! `b`, a call, a method or an option left out, an argument that is only its first call. Each is
+//! `b`, a call, a method or an option left out, an argument that is only its root. Each is
 //! built through the document's own constructors, so what they refuse is not offered, and nothing
 //! is repaired.
 

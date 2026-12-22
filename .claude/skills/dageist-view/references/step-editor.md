@@ -23,7 +23,7 @@ Group table, Select, Rename, Join table and Pivot table. The `head` of each entr
 [`en.toml`](../../../../crates/dageist-editor/src/catalog/en.toml) holds the name. A method keeps
 its Polars name, such as `shift`, `cum_sum` or `over`, because a plainer word only renames it.
 A dtype is always shown by its exact name, such as `Int64`, because dtypes decide which tables and
-values can meet.
+values a call can combine.
 
 ## Text, Not Boxes
 
@@ -55,11 +55,12 @@ expression stands for the expression. A faint `step` after the last step adds a 
 
 An expression is a root followed by methods, each behind a caret. It can stand wherever a
 value can. These places are what a new column holds, the position after `then` and `otherwise`,
-and a line of a condition. A column begins an expression when a method is added after it.
+and a line of a condition. A column becomes the root of an expression when a
+method is added after it.
 
 An expression that is too long for its row carries on set in, and it breaks before a caret. A drag
 of the name of a method moves the method. A function such as `when` is not called on a value, so
-it stands only where an expression begins.
+it stands only at the root of an expression.
 [`Expression.tsx`](../../../../ui/packages/steps/src/Expression.tsx) draws an expression.
 
 ## Lines Under A Step
@@ -121,7 +122,7 @@ engine formats each value that the view shows.
 ## Inputs, Not Variables
 
 A node declares no variables. What its steps can use comes from the nodes connected to it. These are
-tables, single values and lists. Each has a name, its dtypes and the node that it comes from. To
+tables, connected values and lists. Each has a name, its dtypes and the node that it comes from. To
 reuse logic, connect several nodes to the output of one node.
 
 ## A Step That Leaves The Lazy Query

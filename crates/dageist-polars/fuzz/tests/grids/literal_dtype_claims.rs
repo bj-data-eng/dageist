@@ -50,9 +50,9 @@ fn operations(specs: &[(&str, &str, Combine)]) -> Choices<Operation> {
 
 fn numbers() -> Choices<Written> {
     // The original sweep includes integers on both sides of the UInt32 limit and a float
-    // past the Float32 range, beside the smaller fitting and non-fitting values.
+    // out of the Float32 range, beside the smaller fitting and non-fitting values.
     Choices::of(
-        "number",
+        "numeric literal",
         [
             Written::Integer(1),
             Written::Integer(-1),
@@ -194,7 +194,10 @@ impl grid::Outcome for Claim {
 /// is given where the cell could be built.
 fn judge(point: &Point, working: &DataFrame) -> (Claim, Option<Case>) {
     let name = point.class.expect("a column's class").name();
-    let number = point.number.as_ref().expect("an untyped number");
+    let number = point
+        .number
+        .as_ref()
+        .expect("a numeric literal without an explicit dtype");
     let operation = point.operation.expect("an operation");
     let polars_number = match number {
         Written::Integer(number) => lit(*number),
@@ -307,7 +310,7 @@ fn compare(
 }
 
 #[test]
-fn a_number_beside_any_dtype_is_known_only_as_polars_gives_it() {
+fn a_numeric_literal_beside_any_dtype_is_known_only_as_polars_gives_it() {
     compare(
         "literal-without-dtype-beside-a-column",
         &[
@@ -321,7 +324,7 @@ fn a_number_beside_any_dtype_is_known_only_as_polars_gives_it() {
 }
 
 #[test]
-fn a_number_beside_any_dtype_in_arithmetic_and_logic_is_known_only_as_polars_gives_it() {
+fn a_numeric_literal_beside_any_dtype_in_arithmetic_and_logic_is_known_only_as_polars_gives_it() {
     compare(
         "literal-without-dtype-in-arithmetic-and-logic",
         &[
@@ -341,9 +344,9 @@ fn a_number_beside_any_dtype_in_arithmetic_and_logic_is_known_only_as_polars_giv
 }
 
 #[test]
-fn a_number_as_a_fill_value_is_known_only_as_polars_gives_it() {
+fn a_numeric_literal_as_a_fill_value_is_known_only_as_polars_gives_it() {
     let orders = axes::orders("order").keep_unless(|_, first| {
-        first.then(|| "this sweep fills a column's shift with the number".to_owned())
+        first.then(|| "this sweep fills a column's shift with the literal".to_owned())
     });
     compare(
         "literal-without-dtype-as-fill-value",

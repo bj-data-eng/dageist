@@ -35,7 +35,7 @@ pub enum DefaultValue {
     /// An empty `*` or `**` parameter: `()` or `{}`.
     Empty,
     /// Anything else Python can write: a name such as `DEFAULT_QUERY_OPT_FLAGS`,
-    /// a tuple, a number in hexadecimal. The engine does not read it as a value.
+    /// a tuple, an integer in hexadecimal. The engine does not read it as a value.
     Other,
 }
 
@@ -58,9 +58,9 @@ impl DefaultValue {
     /// Python allows between digits; single- or double-quoted strings, with the
     /// escapes `\\`, `\'`, `\"`, `\n`, `\t` and `\r`; the empty `()` and
     /// `{}`; `NO_DEFAULT` as unset; and the one name of the inventory's defaults that is a
-    /// number, `math.e`, as Euler's number. A string with any other escape, or with an
-    /// unescaped quote inside, is [`DefaultValue::Other`], as is a number
-    /// outside `i64` or `f64`.
+    /// float, `math.e`, as Euler's number. A string with any other escape, or with an
+    /// unescaped quote inside, is [`DefaultValue::Other`], as is a numeric
+    /// literal outside `i64` or `f64`.
     #[must_use]
     pub fn from_python(text: &str) -> Self {
         match text {
@@ -69,7 +69,7 @@ impl DefaultValue {
             "False" => Self::Boolean(false),
             "()" | "{}" => Self::Empty,
             "math.e" => Self::Float(std::f64::consts::E),
-            _ => number(text)
+            _ => numeric_literal(text)
                 .or_else(|| string(text).map(Self::String))
                 .unwrap_or(Self::Other),
         }
@@ -101,7 +101,7 @@ fn after_exponent(text: &str) -> Option<&str> {
     }
 }
 
-/// Which kind of decimal number `text`, without a sign, is written as.
+/// Which decimal numeric literal `text`, without a sign, is written as.
 enum Written {
     Integer,
     Float,
@@ -120,7 +120,7 @@ fn written(text: &str) -> Option<Written> {
     Some(kind)
 }
 
-fn number(text: &str) -> Option<DefaultValue> {
+fn numeric_literal(text: &str) -> Option<DefaultValue> {
     let (negative, unsigned) = match text.strip_prefix('-') {
         Some(rest) => (true, rest),
         None => (false, text.strip_prefix('+').unwrap_or(text)),

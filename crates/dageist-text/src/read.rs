@@ -774,16 +774,16 @@ fn free(name: &str, span: Span) -> Result<String, ReadError> {
 fn literal_value(kind: Kind, value: &LiteralValue, written: &Expr) -> Result<Value, ReadError> {
     Ok(match value {
         LiteralValue::Integer(digits) => {
-            let number = i64::from_str(digits).map_err(|_| {
+            let integer = i64::from_str(digits).map_err(|_| {
                 ReadError::new(written.span, Problem::IntegerOutOfRange(digits.clone()))
             })?;
-            value_from_literal(&EditorLiteral::Integer(number), kind)
+            value_from_literal(&EditorLiteral::Integer(integer), kind)
         }
         LiteralValue::Float(digits) => {
             // The syntax gives a float's digits as Rust reads them; one too large is infinite,
             // which the catalogue refuses.
-            let number = f64::from_str(digits).unwrap_or(f64::NAN);
-            value_from_literal(&EditorLiteral::Float(number), kind)
+            let float = f64::from_str(digits).unwrap_or(f64::NAN);
+            value_from_literal(&EditorLiteral::Float(float), kind)
         }
         LiteralValue::String(string) => match kind {
             Kind::Column => Value::Columns(vec![string.clone()]),
@@ -799,7 +799,7 @@ fn literal_value(kind: Kind, value: &LiteralValue, written: &Expr) -> Result<Val
     })
 }
 
-/// An expression: one that begins with `pl.<function>(…)`, an input or `...`, or a numeric
+/// An expression: one whose root is `pl.<function>(…)`, an input or `...`, or a numeric
 /// literal, `True` or `False` alone, which is `pl.lit` of it.
 fn read_expression(
     written: &Expr,

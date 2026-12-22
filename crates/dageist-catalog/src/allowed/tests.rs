@@ -504,7 +504,7 @@ fn an_entry_may_be_in_a_context_where_it_may_not_end_an_expression() {
         "{window:?}"
     );
     assert!(matches!(window.ends, Outcome::Refused(_)), "{window:?}");
-    // And in a pivot's aggregate, where a group's values are one value.
+    // And in a pivot's aggregate, where the result is one value per group.
     let window = cell("Expr.over", Context::step(Outer::PivotAggregate));
     assert!(
         matches!(window.continues, Outcome::Refused(_)),
@@ -525,7 +525,7 @@ fn a_table_that_lacks_one_of_the_two_lines_of_a_cell_does_not_read() {
 fn an_end_rule_about_a_dtype_does_not_refuse_what_it_does_not_know() {
     let predicate = Context::inside(Outer::Select, Nested::ConditionPredicate);
     let boolean = ResultDtype::of_class(Representative::Boolean);
-    let number = ResultDtype::of_class(Representative::Int64);
+    let integer = ResultDtype::of_class(Representative::Int64);
     // A dtype that is known to be something else breaks the rule, even one
     // that has no representative class.
     let list = ResultDtype::of_dtype(Dtype::List(Box::new(Dtype::List(Box::new(Dtype::Float64)))));
@@ -540,7 +540,7 @@ fn an_end_rule_about_a_dtype_does_not_refuse_what_it_does_not_know() {
             .find(|rule| rule_needs_boolean_end(*rule, context))
             .expect("a rule about the Boolean");
         assert_eq!(
-            forbids_end(context, Some(&number), ResultLength::FrameLength, 0),
+            forbids_end(context, Some(&integer), ResultLength::FrameLength, 0),
             Some(rule)
         );
         assert_eq!(
@@ -1013,9 +1013,9 @@ fn a_set_of_lists_is_refused_the_structs_polars_makes_the_elements_of_both_of_an
     assert!(panics(two.clone(), reordered.clone()));
     assert!(panics(reordered, two.clone()));
     assert!(panics(two.clone(), other_dtypes));
-    // A null beside nulls, lists and arrays, either way round: Polars has no kernel for the inner
-    // dtypes that meet a null in them, at execution, and takes a null beside numeric values and
-    // strings.
+    // A null beside nulls, lists and arrays, either way round: Polars has no kernel, at execution,
+    // where these inner dtypes and a null are operands, and takes a null beside numeric values
+    // and strings.
     for held in [
         Dtype::Null,
         list_of(Dtype::Int64),
@@ -1032,7 +1032,7 @@ fn a_set_of_lists_is_refused_the_structs_polars_makes_the_elements_of_both_of_an
     assert!(passes(Dtype::Int64, two.clone()));
     assert!(passes(Dtype::String, one.clone()));
     assert!(passes(Dtype::String, two.clone()));
-    // Structs of other fields do not meet, which Polars refuses as an error, and nor do a
+    // Structs of other fields have no supertype, which Polars refuses as an error, and nor do a
     // `Datetime`, a `Boolean` or a list beside a struct.
     assert!(passes(one.clone(), other_name));
     assert!(passes(one.clone(), two));
@@ -1098,17 +1098,17 @@ fn the_elements_of_a_set_of_lists_are_refused_what_the_rule_names_and_nothing_el
 
     let one = records(&[("x", Dtype::Int64)]);
     let two = records(&[("x", Dtype::Int64), ("y", Dtype::String)]);
-    let numbers = list_of(Dtype::Int64);
+    let integers = list_of(Dtype::Int64);
     for set in SETS_OF_LISTS {
-        let refused = forbids_argument(set, "other", &numbers, &list_of(one.clone()))
-            .expect("a number beside a struct of one field panics");
+        let refused = forbids_argument(set, "other", &integers, &list_of(one.clone()))
+            .expect("an integer beside a struct of one field panics");
         assert_eq!(
             refused.0,
             Rule::ElementDtypeIsImplemented,
             "{set}: {refused:?}"
         );
         assert!(
-            forbids_argument(set, "other", &numbers, &list_of(two.clone())).is_none(),
+            forbids_argument(set, "other", &integers, &list_of(two.clone())).is_none(),
             "{set}"
         );
         assert!(
@@ -1118,7 +1118,7 @@ fn the_elements_of_a_set_of_lists_are_refused_what_the_rule_names_and_nothing_el
         );
     }
     // No other method is refused by it.
-    assert!(forbids_argument("Expr.list.concat", "other", &numbers, &list_of(one)).is_none());
+    assert!(forbids_argument("Expr.list.concat", "other", &integers, &list_of(one)).is_none());
 }
 
 /// The supertype of `Binary`, `Categorical`, `Enum` or `Null` and another dtype in an unpivot's

@@ -144,9 +144,9 @@ export function methodFamilies(catalogue: Catalogue, view: OffersView): Prepared
 }
 
 /**
- * Returns whether the entry called `id` is a function the editor begins an expression with besides
- * a column and a literal, which have lists of their own: `when`, which begins a condition, and
- * every function the catalogue gives to begin an expression. The view keeps no list of which.
+ * Returns whether the entry called `id` is a root function of the editor, besides a column and a
+ * literal, which have lists of their own: `when`, the root of a condition, and every root function
+ * of the catalogue. The view keeps no list of which.
  */
 function isRootFunction(catalogue: Catalogue, id: string): boolean {
   if (id === COLUMN_ID || id === LITERAL_ID) return false;
@@ -155,7 +155,7 @@ function isRootFunction(catalogue: Catalogue, id: string): boolean {
 }
 
 /**
- * Returns the offers of the functions ordered for a list: `when` first, which begins most
+ * Returns the offers of the functions ordered for a list: `when` first, the root of most
  * expressions that are more than a value, then the others by the words the catalogue shows them by.
  */
 export function orderedRoots(offers: readonly PreparedOffer[]): PreparedOffer[] {
@@ -170,8 +170,8 @@ export function orderedRoots(offers: readonly PreparedOffer[]): PreparedOffer[] 
 }
 
 /**
- * Prepares the functions of `view` that the editor begins an expression with besides a column, an
- * input and a literal, which the engine allows or refuses at the position, each with the engine's
+ * Prepares the root functions of `view` besides a column, an input and a literal, which the engine
+ * allows or refuses at the position, each with the engine's
  * reason where it refuses, in the order `orderedRoots` gives.
  */
 export function rootOffers(catalogue: Catalogue, view: OffersView): PreparedOffer[] {
@@ -183,11 +183,10 @@ export function rootOffers(catalogue: Catalogue, view: OffersView): PreparedOffe
 }
 
 /**
- * Prepares the functions of `view` that the editor begins an expression with, which the engine
- * allows or refuses as the one that holds the expression so far as its first value, each with the
- * engine's reason where it refuses, in the order `orderedRoots` gives. A row says where an
- * expression may not end, as the rows of the list where an expression begins do: it is the function
- * alone that ends there, where no method follows it.
+ * Prepares the root functions of `view`, which the engine allows or refuses as the one that holds
+ * the expression so far as its first value, each with the engine's reason where it refuses, in the
+ * order `orderedRoots` gives. A row says where an expression may not end, as the rows of the list
+ * of root functions do: it is the function alone that ends there, where no method follows it.
  */
 export function wrapOffers(catalogue: Catalogue, view: WrapsView): PreparedOffer[] {
   return rootOffers(catalogue, {
@@ -208,7 +207,7 @@ export interface PreparedFit {
   readonly dtype: string | null;
   /** Why the candidate cannot be picked, or `null` when it can. */
   readonly reason: string | null;
-  /** Whether an expression may end at the candidate, where the candidate begins an expression. */
+  /** Whether an expression may end at the candidate, where the candidate is its root. */
   readonly ends: Ends | null;
 }
 
@@ -221,13 +220,13 @@ export function candidateKey(candidate: CandidateRequest): string {
  * Prepares what the engine said of `candidates`, in the order they were
  * asked, by the key of each. A candidate the tables cover no class of is not
  * refused: the engine says nothing of it, and the step it is in is judged when
- * it runs. `starts` says whether the candidates begin an expression, which is
- * when the verdict says whether the expression may end there.
+ * it runs. `asRoot` says whether each candidate is the root of an expression,
+ * which is when the verdict says whether the expression may end there.
  */
 export function prepareFits(
   candidates: readonly CandidateRequest[],
   view: FitsView,
-  starts: boolean,
+  asRoot: boolean,
 ): ReadonlyMap<string, PreparedFit> {
   const prepared = new Map<string, PreparedFit>();
   for (const [index, candidate] of candidates.entries()) {
@@ -241,7 +240,7 @@ export function prepareFits(
     prepared.set(candidateKey(candidate), {
       dtype: fit.dtype,
       reason: verdict.kind === 'refused' ? refusalWords(verdict.refusal) : null,
-      ends: starts && verdict.kind === 'allowed' ? endsOf(verdict.ending) : null,
+      ends: asRoot && verdict.kind === 'allowed' ? endsOf(verdict.ending) : null,
     });
   }
   return prepared;
@@ -257,7 +256,7 @@ export type PreparedReading =
       readonly dtype: string | null;
       /** Why it cannot be picked in the slot that was asked about, or `null` when it can. */
       readonly reason: string | null;
-      /** Whether an expression may end at it, where it begins an expression. */
+      /** Whether an expression may end at it, where it is the root of one. */
       readonly ends: Ends | null;
     }
   /** The input is not what it was typed into, for this reason. */
@@ -267,10 +266,10 @@ export type PreparedReading =
  * Prepares how the engine parsed typed input, in the order it offers the
  * readings. A reading the tables cover no class of is not refused: the engine
  * says nothing of it in the slot, and the step it is in is judged when it
- * runs. `starts` says whether the readings begin an expression, which is when
- * the verdict says whether the expression may end there.
+ * runs. `asRoot` says whether each reading is the root of an expression, which
+ * is when the verdict says whether the expression may end there.
  */
-export function prepareReadings(view: ReadingsView, starts: boolean): readonly PreparedReading[] {
+export function prepareReadings(view: ReadingsView, asRoot: boolean): readonly PreparedReading[] {
   return view.readings.map((reading): PreparedReading => {
     if (reading.kind === 'unread') return { kind: 'unread', reason: shortReason(reading.reason) };
     const verdict = reading.fit?.kind === 'judged' ? reading.fit.verdict : null;
@@ -279,7 +278,7 @@ export function prepareReadings(view: ReadingsView, starts: boolean): readonly P
       literal: reading.literal,
       dtype: reading.dtype,
       reason: verdict?.kind === 'refused' ? refusalWords(verdict.refusal) : null,
-      ends: starts && verdict?.kind === 'allowed' ? endsOf(verdict.ending) : null,
+      ends: asRoot && verdict?.kind === 'allowed' ? endsOf(verdict.ending) : null,
     };
   });
 }

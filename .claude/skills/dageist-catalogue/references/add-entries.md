@@ -9,12 +9,12 @@ tests of the engine. They check the entry against Polars: its dtypes, its
 parameters and defaults, its words and the facts that the walk reads.
 
 `allowed::tests::broadcast` checks each method that has an expression parameter.
-For each such parameter, the test gives Polars a receiver of one value and a
+For each such parameter, the test gives Polars a scalar receiver and a
 column for the operand. Then it holds the `broadcasts` of the catalogue to one
 fact: whether the result has many values.
 
-Polars does not meet a receiver of one value with each value of some parameters.
-A parameter that takes one value only is an example. Each of these parameters
+Polars does not broadcast a scalar receiver to the values of some parameters.
+A parameter that must be a scalar is an example. Each of these parameters
 must declare this with `not_broadcasting`. The test lists each parameter that it
 cannot measure, with the reason.
 
@@ -46,14 +46,14 @@ ranges and `repeat`. Name each such function in `Counting::of` too, as
 `Counting::TheArguments`. The walk asks `made_by` in
 `crates/dageist-editor/src/document/ranges.rs` how many values the function
 gives, and the refusal where no arguments can make it. Polars takes some
-expression parameters of such a function as one value. Each of these parameters
+expression parameters of such a function as a scalar. Each of these parameters
 declares this with `reading_a_scalar`, and the generator of the tables lists
 them in `SCALAR_ONLY`.
 
 For each method and function in `Counting::of`, except those of
 `Counting::TheArgument`, the generator writes `counted` in the dtype and option
 tables, whatever three rows give. It also measures the context of the call with
-the expression continued to one value. The fuzz target draws a method or
+the expression continued to a scalar. The fuzz target draws a method or
 function of `Counting::of` only when `DAGEIST_FUZZ_FOCUS` names it. Otherwise, a
 campaign that draws them finds counts that every control leaves open, as
 [How A Case Is Judged](../../dageist-fuzz/references/how-a-case-is-judged.md#what-a-campaign-draws)
@@ -99,7 +99,7 @@ given in place of another as a separate line. The campaign draws one of the two
 parameters.
 
 Some calls may give neither parameter. For example, `sample` may give neither
-`n` nor a `fraction`, and then its result is one value. Such a call marks the
+`n` nor a `fraction`, and then its result is a scalar. Such a call marks the
 parameter that it takes in place of the other with `given_in_place_of` alone.
 Both parameters of this pair are expressions. The generator gives that parameter
 no separate line. `axes::arguments` does not give the two together, and a named

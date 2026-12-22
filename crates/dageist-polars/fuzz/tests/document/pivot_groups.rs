@@ -1,18 +1,18 @@
-//! A pivot's aggregate that gives one value for each group and is then sorted, run on rows where
-//! a group holds several.
+//! A pivot's aggregate that gives one value per group and is then sorted, run on rows where a
+//! group holds several rows.
 //!
-//! Polars 2.1.0 evaluated `sort` of a value that is one for each group as it does the values of a
-//! group: it took the indices of the group's rows from the one value each group had, and a debug
-//! build stopped with a failed bounds check in `Column::take_slice_unchecked` where a release build
-//! took them unchecked. Polars 2.2.0 makes the sort of a single value of a group no change
-//! (pola-rs/polars#30327). These tests run the aggregates that tripped the check through
-//! `Document::run_on` and `Document::rows`, under `catch_unwind` so that a panic is a failure that
-//! says which, on a table whose groups hold two and four rows.
+//! Polars 2.1.0 evaluated `sort` of one value per group as it does the values of a group: it took
+//! the indices of the group's rows from that value, and a debug build stopped with a failed bounds
+//! check in `Column::take_slice_unchecked` where a release build took them unchecked. Polars 2.2.0
+//! makes the sort of one value per group no change (pola-rs/polars#30327). These tests run the
+//! aggregates that tripped the check through `Document::run_on` and `Document::rows`, under
+//! `catch_unwind` so that a panic is a failure that says which, on a table whose groups hold two
+//! and four rows.
 //!
 //! The expected cells are what Python Polars 2.2.0 gives for `LazyFrame.pivot` with the same
 //! aggregate, worked out by hand from the table: the groups of `k` are the rows `0, 1, 3, 4` and
 //! `2, 5`, which `h` splits into `x` for the first group and `y` for the second, so the other two
-//! cells hold no value.
+//! cells are null.
 
 use crate::support::{
     RequestContext, call, document, engine_context, expression_from, fixture_engine, native_rows,
@@ -36,7 +36,7 @@ enum Cell {
     Null,
 }
 
-/// The table: two groups of `k`, split by `h`, with a column for each dtype the aggregates meet.
+/// The table: two groups of `k`, split by `h`, with a column for each dtype the aggregates take.
 fn working(values: &str) -> DataFrame {
     let arrays = Series::new(
         "w".into(),
@@ -51,7 +51,7 @@ fn working(values: &str) -> DataFrame {
         .map(|pair| Series::new("".into(), pair)),
     )
     .cast(&DataType::Array(Box::new(DataType::Float64), 2))
-    .expect("arrays of two numbers");
+    .expect("arrays of two floats");
     let arrays = if values == "d" {
         arrays
             .cast(&DataType::Array(Box::new(DataType::Decimal(10, 2)), 2))
@@ -85,7 +85,7 @@ fn inputs() -> Inputs {
     inputs
 }
 
-/// The pivot of `values` whose aggregate begins with `element` and goes on with the methods
+/// The pivot of `values` whose aggregate has `element` as its root, followed by the methods
 /// `methods`.
 fn pivot(values: &str, methods: Vec<Value>, maintain_order: bool) -> String {
     document(vec![step(
@@ -121,7 +121,7 @@ fn cells_of(rows: &DataFrame) -> Vec<Vec<Cell>> {
                     AnyValue::Float64(float) => Cell::Float(float),
                     AnyValue::String(string) => Cell::String(string.to_owned()),
                     AnyValue::Null => Cell::Null,
-                    other => panic!("a cell of a kind no expectation names: {other:?}"),
+                    other => panic!("a cell of a dtype no expectation names: {other:?}"),
                 })
                 .collect()
         })
@@ -205,9 +205,9 @@ fn a_sum_of_the_group_sorted_in_a_pivot_gives_the_sum_of_each_group() {
 }
 
 #[test]
-fn every_aggregate_of_the_group_sorted_in_a_pivot_gives_one_value_for_each_group() {
-    // The numbers `n` of the group `x` are 1, 2, 4 and 5, those of `y` are 3 and 6, and a group
-    // that holds no row gives no value, or a count of 0.
+fn every_aggregate_of_the_group_sorted_in_a_pivot_gives_one_value_per_group() {
+    // The integers `n` of the group `x` are 1, 2, 4 and 5, those of `y` are 3 and 6, and a group
+    // that holds no row gives a null, or a count of 0.
     let aggregates = [
         ("Expr.first", Cell::Integer(1), Cell::Integer(3), Cell::Null),
         ("Expr.last", Cell::Integer(5), Cell::Integer(6), Cell::Null),

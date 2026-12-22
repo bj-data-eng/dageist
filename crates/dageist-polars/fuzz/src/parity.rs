@@ -355,7 +355,7 @@ fn of_run() -> Option<&'static Worker> {
                     .parse::<u64>()
                     .ok()
                     .filter(|every| *every > 0)
-                    .unwrap_or_else(|| panic!("{EVERY_VARIABLE} must be a number above zero"))
+                    .unwrap_or_else(|| panic!("{EVERY_VARIABLE} must be an integer >= 1"))
             });
             Some(Worker::start(executable, every))
         })
@@ -1006,7 +1006,7 @@ impl Worker {
             }
             (Err(RunError::SchemaResolution(expected)), Err(RunError::SchemaResolution(found))) => {
                 same(
-                    "the refusal of the plan",
+                    "the refusal at schema resolution",
                     &wire_value(&WireEngineError::from_model(&expected)),
                     &wire_value(&WireEngineError::from_model(&found)),
                 )?
@@ -1146,7 +1146,7 @@ fn compare_reports(expected: &Report, found: &Report, leniency: &mut Leniency) -
                 found.location(),
             )?;
             same(
-                "the links of an expression",
+                "the methods of an expression",
                 &expected.methods().len(),
                 &found.methods().len(),
             )?;

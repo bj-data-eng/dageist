@@ -16,9 +16,8 @@ use dageist_catalog::allowed::table;
 
 /// The call of a line of the dtype table made by hand, for the entries listed.
 ///
-/// `Err` is a call that cannot be made: Polars takes `shift`'s `n` and
-/// `fill_value` as a scalar, the number 1 of the argument's dtype, and
-/// refuses to cast a number to some dtypes.
+/// `Err` is a call that cannot be made: Polars takes `shift`'s `n` and `fill_value` as a scalar,
+/// the integer `1` cast to the argument's dtype, and refuses that cast for some dtypes.
 fn by_hand(
     entry: &str,
     parameter: Option<&str>,
@@ -78,7 +77,7 @@ fn a_sample_of_the_dtype_table_is_what_polars_does_when_the_call_is_made_by_hand
     let mut checked = 0;
     let mut gaps = 0;
     for line in committed.iter().step_by(23) {
-        // A function that begins an expression has no receiver, and no line is rebuilt for it.
+        // A root function has no receiver, and no line is rebuilt for it.
         let Some(receiver) = line.receiver else {
             continue;
         };

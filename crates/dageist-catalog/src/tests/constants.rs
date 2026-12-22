@@ -10,8 +10,8 @@ use crate::call::{Constant, constants};
 use crate::entry;
 use dageist_engine_contract::Rule;
 
-fn literal(number: i64, dtype: Option<Dtype>) -> Expression {
-    let mut given = vec![NamedArgument::new("value", Value::Integer(number))];
+fn literal(integer: i64, dtype: Option<Dtype>) -> Expression {
+    let mut given = vec![NamedArgument::new("value", Value::Integer(integer))];
     if let Some(dtype) = dtype {
         let dtype = DocumentDtype::new(dtype, TimeZonePolicy::Validate).expect("a dtype");
         given.push(NamedArgument::new("dtype", Value::Dtype(dtype)));
@@ -170,7 +170,7 @@ fn the_width_of_a_slice_of_an_array_is_what_polars_gave_for_arrays_of_three() {
     let by = |entry: &str, given: &[(&'static str, i64)]| {
         let given: Vec<_> = given
             .iter()
-            .map(|(name, number)| (*name, Constant::LiteralWithoutDtype(*number)))
+            .map(|(name, integer)| (*name, Constant::LiteralWithoutDtype(*integer)))
             .collect();
         width_of_an_array_slice(entry, &given, 3)
     };
@@ -241,18 +241,18 @@ fn an_array_sliced_as_an_array_is_given_constants_and_a_literal_index_is_within_
         ),
         None
     );
-    let index = |number| [("index", Constant::LiteralWithoutDtype(number))];
-    for (number, refused) in [(2, false), (3, true), (5, true), (-3, false), (-4, true)] {
+    let index = |integer| [("index", Constant::LiteralWithoutDtype(integer))];
+    for (integer, refused) in [(2, false), (3, true), (5, true), (-3, false), (-4, true)] {
         assert_eq!(
-            rule("Expr.arr.get", &index(number), &[], Some(3)),
+            rule("Expr.arr.get", &index(integer), &[], Some(3)),
             refused.then_some(Rule::ArrayPlaceIsInTheWidth),
-            "get({number})"
+            "get({integer})"
         );
         // Told to give a null out of bounds of the array, the index is the data's to refuse or not.
         assert_eq!(
             rule(
                 "Expr.arr.get",
-                &index(number),
+                &index(integer),
                 &[("null_on_oob", "true")],
                 Some(3)
             ),

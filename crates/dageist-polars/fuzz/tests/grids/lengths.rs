@@ -4,14 +4,14 @@
 //!
 //! The methods are `Expr.append`, which gives the values of its receiver followed by the values of
 //! another expression, `Expr.extend_constant`, which gives them followed by a value repeated a
-//! number of times, and `Expr.arg_true`, which gives the positions of the values that are true.
+//! number of times, and `Expr.arg_true`, which gives the indices of the values that are true.
 //! Each gives a column that is as long as the data it follows and what it adds, so that it stands
 //! beside the columns of a table only where Polars takes the length.
 //!
 //! Python parses each argument as an expression, and a string as a column, except the `value` of
 //! `extend_constant`, which it reads as a literal, a string among them. `append` takes `upcast`,
-//! which is true unless it is set: Polars then meets the dtypes of the two at their supertype, and
-//! refuses two that differ where it is false. `extend_constant` reads `value` as a scalar cast to
+//! which is true unless it is set: Polars then casts the two to their supertype, and refuses two
+//! dtypes that differ where it is false. `extend_constant` reads `value` as a scalar cast to
 //! the dtype of its receiver, as `fill_null` does, and `n` as a count: Polars reads the first value
 //! of the expression it is given and refuses it where it is no one value, negative or null.
 //! `arg_true` reads a column of Booleans, and gives indices as the dtype of an index, whose number
@@ -20,7 +20,7 @@
 //! What the grids cross:
 //!
 //! - the receiver: a column of every class and dtype of the world, lists, arrays and structs
-//!   included, and how it is given: the column, one value of it, its first row, which runs on a
+//!   included, and how it is given: the column, a scalar of it, its first row, which runs on a
 //!   table of no rows and has no null among its values, a literal of the class, and a null of its
 //!   dtype;
 //! - for `append`, the other expression: a column of every class beside every class, `upcast` set
@@ -31,8 +31,9 @@
 //! - for `extend_constant`, the value: a column of every class in every form, and the framework's
 //!   literals of every class, given each dtype or no explicit dtype; and the count: an integer
 //!   literal, a float, a string and a Boolean, a null, and a column of every class in every form;
-//! - the counts of what the methods are given: a column, one value, the first row, a call that
-//!   gives two values and one that gives one, a literal, a typed null and a numeric literal;
+//! - the counts of what the methods are given: a column, a scalar, the first row, a call that gives
+//!   two values and one that gives a scalar, a literal, a null with an explicit dtype and a numeric
+//!   literal;
 //! - the name each call gives, which is the receiver's, by a select that holds a column beside it;
 //! - every context: those of the tables, a window that does not join and one that does, and a
 //!   pivot's aggregate; and the two steps that take several items, `select` and `with_columns`,
@@ -405,10 +406,10 @@ fn forms() -> Choices<Form> {
         "form",
         [
             ("a column", Form::Column),
-            ("one value", Form::Scalar),
+            ("a scalar", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
-            ("a typed null", Form::NullWithDtype),
+            ("a null with an explicit dtype", Form::NullWithDtype),
         ],
     )
 }
@@ -529,8 +530,7 @@ fn units_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of two datetimes in a time zone each: Polars finds no dtype that two time zones have in
-/// common.
+/// The grid of two datetimes in a time zone each: Polars finds no supertype for two time zones.
 fn zones_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("lengths-zones")
@@ -674,7 +674,7 @@ fn values_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// Whether the number is a count that Polars is asked of: no more than the values of a column that
+/// Whether the literal is a count that Polars is asked of: no more than the values of a column that
 /// a grid builds.
 fn is_asked(written: &Written) -> bool {
     match written {
@@ -689,7 +689,7 @@ fn is_asked(written: &Written) -> bool {
 
 const NOT_ASKED: &str = "Polars builds a column of the count at once and refuses no size first, so a \
      count of more than 70,000 values asks it for memory, which the worker's settings bound and no \
-     grid asks: the count is judged from its number, and not asked";
+     grid asks: the count is judged from its value, and not asked";
 
 /// The count of `extend_constant`: an integer, a float, a string and a Boolean literal, a null
 /// given each dtype or no explicit dtype, and a column of every class in every form.
@@ -865,10 +865,10 @@ fn known() -> Vec<Known<Kind>> {
             .saying("is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("form", "a typed null"),
-                "Polars gives a typed null a Boolean, a string or the dtype of the expression \
-                 beside it without casting any value, where the tables measure the unsupported \
-                 cast of the non-null values of the dtype (#228)",
+                Pattern::new().is("form", "a null with an explicit dtype"),
+                "Polars gives a null with an explicit dtype a Boolean, a string or the dtype of \
+                 the expression beside it without casting any value, where the tables measure the \
+                 unsupported cast of the non-null values of the dtype (#228)",
             )
             .saying_one_of(&[
                 "casting from ",
@@ -877,10 +877,11 @@ fn known() -> Vec<Known<Kind>> {
             ]),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().contains_one_of("operand", ["a typed null", "null as "]),
-                "Polars gives a typed null a Boolean, a string or the dtype of the expression \
-                 beside it without casting any value, where the tables measure the unsupported \
-                 cast of the non-null values of the dtype (#228)",
+                Pattern::new()
+                    .contains_one_of("operand", ["a null with an explicit dtype", "null as "]),
+                "Polars gives a null with an explicit dtype a Boolean, a string or the dtype of \
+                 the expression beside it without casting any value, where the tables measure the \
+                 unsupported cast of the non-null values of the dtype (#228)",
             )
             .saying_one_of(&[
                 "casting from ",
@@ -890,7 +891,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("context", "pivot aggregate"),
-                "Polars lets an aggregate that gives a value for each row of its group stand in a \
+                "Polars lets an aggregate that gives one value per row of its group stand in a \
                  pivot where the walk refuses it: stricter by design",
             )
             .saying("rule pivot-aggregate-gives-one-value"),
@@ -906,7 +907,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::PolarsPanicked,
                 Pattern::new().contains_one_of("operand", [" as Date", " as Datetime("]),
                 "Polars panics where a date literal is out of the range of `Date`, or a datetime \
-                 at the edge of `Int64` is formatted, when it makes the value to meet what is \
+                 at the edge of `Int64` is formatted, when it combines the value with what is \
                  beside it (#292)",
             )
             .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
@@ -920,10 +921,11 @@ fn known() -> Vec<Known<Kind>> {
             .saying("is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().contains_one_of("value", ["a typed null", "null as "]),
-                "Polars gives a typed null a Boolean, a string or the dtype of the expression \
-                 beside it without casting any value, where the tables measure the unsupported \
-                 cast of the non-null values of the dtype (#228)",
+                Pattern::new()
+                    .contains_one_of("value", ["a null with an explicit dtype", "null as "]),
+                "Polars gives a null with an explicit dtype a Boolean, a string or the dtype of \
+                 the expression beside it without casting any value, where the tables measure the \
+                 unsupported cast of the non-null values of the dtype (#228)",
             )
             .saying_one_of(&[
                 "casting from ",
@@ -934,7 +936,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::PolarsPanicked,
                 Pattern::new().contains_one_of("value", [" as Date", " as Datetime("]),
                 "Polars panics where a date literal is out of the range of `Date`, or a datetime \
-                 at the edge of `Int64` is formatted, when it makes the value to meet what is \
+                 at the edge of `Int64` is formatted, when it combines the value with what is \
                  beside it (#292)",
             )
             .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
@@ -947,7 +949,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("the dtype of an argument of"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
-                Pattern::new().is("receiver", "an open number"),
+                Pattern::new().is("receiver", "a dynamic literal"),
                 "an integer literal without an explicit dtype is a receiver whose dtype the walk \
                  leaves not known beside another expression, where Polars infers it as `Int32` and \
                  settles the pair (#227)",
@@ -963,14 +965,14 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().contains_one_of("count", [" as String", "\"-0\" as none"]),
-                "Polars' streaming engine reads a string of a float, or of minus zero, as a count \
-                 where its in-memory engine refuses it as a string that is no integer count of \
-                 values; the walk follows the in-memory engine (#292)",
+                "Polars' streaming engine parses a string of a float, or of minus zero, into a \
+                 count where its in-memory engine refuses it as a string that is no integer count \
+                 of values; the walk follows the in-memory engine (#292)",
             )
             .saying("rule range-is-valid"),
             Known::new(
                 Kind::PolarsRefusesOnly,
-                Pattern::new().contains_one_of("count", [" one value"]),
+                Pattern::new().contains_one_of("count", [" a scalar"]),
                 "the count is the value of a column that the table of no rows has no row of, which \
                  is null, and Polars refuses a null count at execution: the data decide, which the \
                  walk does not read",
@@ -996,7 +998,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new()
                     .is("function", "Expr.arg_true")
-                    .one_of("form", ["a literal", "one value", "the first row"]),
+                    .one_of("form", ["a literal", "a scalar", "the first row"]),
                 "the indices of the true values of a scalar are one index or none, as the value \
                  decides, which the walk does not read: it takes the count as one the data decide, \
                  which is neither a scalar nor the table's rows, where Polars allows the value \
@@ -1008,7 +1010,7 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .is("function", "Expr.arg_true")
                     .is("context", "group_key")
-                    .one_of("form", ["a literal", "a typed null"]),
+                    .one_of("form", ["a literal", "a null with an explicit dtype"]),
                 "Polars' streaming engine panics when it builds the query plan of a grouping by \
                  the indices of the true values of a scalar, where its in-memory engine answers \
                  (#292)",

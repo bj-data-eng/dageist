@@ -12,18 +12,18 @@ use dageist_catalog::{Applies, Entry, Kind, Role};
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
 use dageist_engine_contract::{Call, DocumentDtype, Dtype, EngineError, Scalar, Value};
 
-/// Whether the literal is a string of a number given no dtype, which Polars reads as the number it
-/// is where a part of a `Datetime` is given one.
+/// Whether the literal is a numeric string without an explicit dtype, which Polars reads as the
+/// numeric value it holds where a part of a `Datetime` is given one.
 pub(super) fn is_a_numeric_string(call: &Call) -> bool {
     call.argument("dtype").is_none()
         && matches!(call.argument("value"), Some(Value::String(string))
             if string.trim().parse::<f64>().is_ok_and(f64::is_finite))
 }
 
-/// Whether the literal is a number given a dtype of numbers, as the step engine makes it: the value
-/// cast strictly to the dtype, so a float or a string of a number given a dtype of integers is
+/// Whether `call` is a cast literal of an integer or float dtype, as the step engine makes it: the
+/// value cast strictly to the dtype, so a float or a numeric string given an integer dtype is
 /// the integer it casts to, which Polars folds as it does a numeric literal.
-pub(super) fn is_a_number_of_a_dtype(
+pub(super) fn is_an_integer_or_float_cast_literal(
     call: &Call,
     questions: QuestionContext<'_>,
 ) -> Result<bool, EngineError> {
@@ -69,7 +69,7 @@ pub(super) fn cast_literal(
 }
 
 /// Whether the expression has a value that a part widened after `entry`: the method broadcast a
-/// receiver of one value to the many values a part gives, where the part is not broadcast so in a
+/// scalar receiver to the many values a part gives, where the part is not broadcast so in a
 /// window, or the value was widened before and is still many.
 pub(super) fn widens(
     entry: &Entry,
@@ -141,8 +141,8 @@ pub(super) fn literal_class(
         Some(Value::Boolean(Some(_))) => Some(Representative::Boolean),
         Some(Value::Boolean(None)) => Some(Representative::Null),
         // A numeric literal without an explicit dtype has the one Polars gives it by itself.
-        Some(Value::Integer(number)) => Literal::Integer(*number).class(questions)?,
-        Some(Value::Float(number)) => Literal::Float(*number).class(questions)?,
+        Some(Value::Integer(integer)) => Literal::Integer(*integer).class(questions)?,
+        Some(Value::Float(float)) => Literal::Float(*float).class(questions)?,
         _ => None,
     })
 }
@@ -153,7 +153,7 @@ pub(super) fn literal_without_dtype(call: &Call) -> Option<LiteralWithoutDtype> 
         return None;
     }
     match call.argument("value") {
-        Some(Value::Integer(number)) => Some(LiteralWithoutDtype::integer(*number)),
+        Some(Value::Integer(integer)) => Some(LiteralWithoutDtype::integer(*integer)),
         Some(Value::Float(_)) => Some(LiteralWithoutDtype::float()),
         _ => None,
     }
@@ -165,7 +165,7 @@ pub(super) fn literal_without_dtype(call: &Call) -> Option<LiteralWithoutDtype> 
 /// A call keeps the literal dynamic where the tables give back the dtype it follows: Polars keeps
 /// the dynamic literal through a call as it keeps its dtype, and a call that turns an integer into
 /// a float settles it, as one that turns it into a string does. An operand the
-/// number adapts to settles it where that is typed, and leaves it open where it is open too. The
+/// literal adapts to settles it where that is typed, and leaves it open where it is open too. The
 /// last value of a condition is open where every value of the condition is. A field read from a
 /// struct that holds a dynamic literal is dynamic, which the call's own words say where it stands
 /// in a key; what else follows such a struct, as the string it is encoded as does, is not.
@@ -202,13 +202,13 @@ pub(super) fn dynamic_after(
         .and_then(ResultDtype::class);
     // Where the walk cannot ask the call, because the dtype of what it follows or of what it gives
     // is not known, as it does not know that of a condition of dynamic literals or of a field read
-    // from a struct that holds one, what the tables say of the call for every number says
-    // whether it keeps the literal dynamic.
+    // from a struct that holds one, what the tables say of the call for every dtype that a numeric
+    // literal without an explicit dtype may fall back to says whether it keeps the literal dynamic.
     let keeps_the_dtype =
-        keeps_the_class(result, receiver) && gives_back_every_number(entry, questions)?;
+        keeps_the_class(result, receiver) && gives_back_every_fallback_dtype(entry, questions)?;
     // A logarithm gives a float for an integer, which settles it, and gives back the float a
-    // float literal is, which Polars keeps open, whatever its base is: the tables say it
-    // for every number, so they cannot say it for this one.
+    // float literal is, which Polars keeps dynamic, whatever its base is: the tables say it
+    // for every dtype that such a literal may fall back to, so they cannot say it for this one.
     let keeps_a_float_dynamic = matches!(entry.id().as_str(), "Expr.log" | "Expr.log10")
         && matches!(
             receiver,
@@ -225,13 +225,13 @@ pub(super) fn dynamic_after(
 pub(super) enum ForLookup {
     /// A typed value, or one that Polars settles: a set made of it is typed.
     Concrete,
-    /// A number that Polars keeps open, through the calls that keep it open and through a call that
+    /// A dynamic literal, through the calls that keep it open and through a call that
     /// finds the supertype of dynamic literals too, which [`dynamic_after`] does not follow, for
     /// it gives such a call no dtype. A cumulative sum settles it, for it is made on the dtype the
-    /// number falls back to, so that this is not [`dynamic_after`]'s answer; so does `fill_null`,
-    /// which gives the supertype of the number and what it fills with.
+    /// literal falls back to, so that this is not [`dynamic_after`]'s answer; so does `fill_null`,
+    /// which gives the supertype of the literal and what it fills with.
     Dynamic,
-    /// The values of such numbers gathered into a list, kept through the calls that give a list
+    /// The values of such literals gathered into a list, kept through the calls that give a list
     /// back: `is_in` looks a value up in it as a set of the dynamic dtype, which Polars cannot
     /// make.
     Gathered,
@@ -250,12 +250,12 @@ pub(super) fn keeps_the_class(
     }
 }
 
-/// Whether the tables say that `entry`, given no argument, gives back the dtype of each number a
-/// numeric literal without an explicit dtype may fall back to that it allows, and allows one: a
+/// Whether the tables say that `entry`, given no argument, gives back each numeric dtype that a
+/// numeric literal without an explicit dtype may fall back to and that it allows, and allows one: a
 /// call that does keeps the dynamic literal dynamic, as the absolute value and the largest do, and
 /// one that gives a float for an integer, or for any, as a square root and the mean do, settles it
 /// to the dtype it gives.
-fn gives_back_every_number(
+fn gives_back_every_fallback_dtype(
     entry: &'static Entry,
     questions: QuestionContext<'_>,
 ) -> Result<bool, EngineError> {

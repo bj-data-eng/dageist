@@ -108,8 +108,8 @@ describe('a wire that leaves close beside another box', () => {
   });
 });
 
-/** A repeatable stream of numbers from 0 to 1, so a failure can be run again. */
-function numbers(seed: number): () => number {
+/** A repeatable stream of floats from 0 to 1, so a failure can be run again. */
+function floats(seed: number): () => number {
   let state = seed;
   return () => {
     state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
@@ -119,7 +119,7 @@ function numbers(seed: number): () => number {
 
 describe('wires among boxes positioned at random', () => {
   it('never pass through a box, wherever the boxes stand', () => {
-    const next = numbers(7);
+    const next = floats(7);
     const between = (low: number, high: number): number => Math.round(low + next() * (high - low));
     const failures: string[] = [];
     for (let trial = 0; trial < 300; trial += 1) {

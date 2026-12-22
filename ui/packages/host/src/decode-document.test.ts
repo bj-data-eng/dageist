@@ -87,7 +87,7 @@ describe('the document the host holds for the document-timing node', () => {
     expect(argumentOf(join, 'left_on')).toEqual({ kind: 'list', items: [column('step_to')] });
   });
 
-  it('holds a numeric literal as the words the engine shows it as, and an expression as what it begins with and its methods', () => {
+  it('holds a numeric literal as the words the engine shows it as, and an expression as its root and its methods', () => {
     const shift = callOf(held, 'resolved_at');
     const named = argumentOf(shift, 'named_exprs');
     expect(named.kind).toBe('pairs');
@@ -110,7 +110,7 @@ describe('the document the host holds for the document-timing node', () => {
     });
   });
 
-  it('holds a condition as the call it begins with and the methods that finish it', () => {
+  it('holds a condition as its root call and the methods that finish it', () => {
     const named = argumentOf(callOf(held, 'sla_status'), 'named_exprs');
     const value = named.kind === 'pairs' ? named.pairs[0]?.value : undefined;
     expect(value?.kind === 'expression' && value.root).toMatchObject({

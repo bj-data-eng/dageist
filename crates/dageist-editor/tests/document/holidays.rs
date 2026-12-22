@@ -99,7 +99,7 @@ fn business_day_count(holidays: Value) -> Walk {
 }
 
 /// The walk of a numeric literal without an explicit dtype, as the receiver of `is_business_day`.
-fn is_business_day_of_a_number(holidays: Value) -> Walk {
+fn is_business_day_of_a_numeric_literal(holidays: Value) -> Walk {
     walked(expression_from(
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         vec![call(
@@ -155,7 +155,7 @@ fn holidays_that_are_not_a_list_of_dates_are_refused_by_their_rule_beside_any_re
             assert_eq!(refused_by(&walk).as_deref(), Some(RULE), "{call}: {what}");
         }
         assert_eq!(
-            refused_by(&is_business_day_of_a_number(holidays.clone())).as_deref(),
+            refused_by(&is_business_day_of_a_numeric_literal(holidays.clone())).as_deref(),
             Some(RULE),
             "a literal without an explicit dtype follows: {what}"
         );

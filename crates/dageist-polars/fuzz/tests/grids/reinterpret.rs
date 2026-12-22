@@ -8,16 +8,17 @@
 //! a `signed` written as `None` is not given. A call that gives one of them is asked of Polars,
 //! which resolves the step's schema: it accepts an integer, a float or a decimal and refuses every
 //! other dtype it follows; `signed=true` gives an unsigned integer as the signed one of its width
-//! and `signed=false` a signed one as the unsigned one, and each leaves every other number as it
-//! is; `dtype` takes the dtypes of the width of what it follows, and a decimal as `Int128` only. It
-//! keeps the count of values and stands wherever an elementwise call stands. A numeric literal
-//! without an explicit dtype is refused by the walk's rule `open-number-is-not-reinterpreted`,
-//! where Polars refuses it at schema resolution for a `dtype` and at execution for `signed`.
+//! and `signed=false` a signed one as the unsigned one, and each leaves every other numeric dtype
+//! as it is; `dtype` takes the dtypes of the width of what it follows, and a decimal as `Int128`
+//! only. It keeps the count of values and stands wherever an elementwise call stands. A numeric
+//! literal without an explicit dtype is refused by the walk's rule
+//! `open-number-is-not-reinterpreted`, where Polars refuses it at schema resolution for a `dtype`
+//! and at execution for `signed`.
 //!
 //! What the grids cross, each in its own grid:
 //!
-//! - the forms: every column of the world as what the call follows, in each form (the column, one
-//!   value of it, its first row and a literal of its class, where the editor writes one), with a
+//! - the forms: every column of the world as what the call follows, in each form (the column, a
+//!   scalar of it, its first row and a literal of its class, where the editor writes one), with a
 //!   call that gives neither, `signed` as true, as false and as `None`, each dtype a document
 //!   writes alone, with `signed` as `None` and with `signed` as true and as false;
 //! - the contexts: every context, those of the tables, a window that does not join and one that
@@ -58,7 +59,7 @@
 //!   no dtype word of one, so the call cannot be given it, and the decimals Polars refuses at
 //!   schema resolution are for the Python oracle and not this axis;
 //! - the time units and time zones of `Datetime` and `Duration` beyond those the tables measure:
-//!   each is refused alike, as no `Datetime` and no `Duration` is a number of a width;
+//!   each is refused alike, as neither `Datetime` nor `Duration` is a numeric dtype with a width;
 //! - `signed` as a value that is not a Boolean: a document holds a Boolean for a parameter that
 //!   takes one, and Python refuses any other with a `TypeError`;
 //! - `signed` written as `None`, alone and beside a dtype, in the contexts and over the literals:
@@ -142,7 +143,7 @@ impl Given {
     }
 }
 
-/// Whether a class is a number the call reads: an integer, a float or a decimal.
+/// Whether a class is a numeric one the call reads: an integer, a float or a decimal.
 fn is_numeric(class: Representative) -> bool {
     matches!(
         axes::dtype_group_of_class(class),
@@ -154,8 +155,8 @@ fn is_numeric(class: Representative) -> bool {
 /// lists a document writes and the tables have no class of.
 const MEASURED_LISTS: [&str; 3] = ["List(Int64)", "List(String)", "List(List(Int64))"];
 
-/// What a quick run keeps one dtype of: each number its own, each list the tables measure its own,
-/// and one of each other group of classes, a list of one by the group of its inner dtype.
+/// What a quick run keeps one dtype of: each numeric dtype its own, each list the tables measure
+/// its own, and one of each other group of classes, a list of one by the group of its inner dtype.
 fn dtype_group_of_target(label: &str) -> String {
     if MEASURED_LISTS.contains(&label) {
         return label.to_owned();
@@ -259,18 +260,18 @@ fn forms(name: &'static str) -> Choices<Given> {
     }
     axis.leave_out(
         "Datetime and Duration of the units and zones the tables do not measure",
-        "no Datetime and no Duration is a number of a width, so each time unit and time zone is \
-         refused alike as the dtype the call is given, and as the dtype it follows",
+        "neither Datetime nor Duration is a numeric dtype with a width, so each time unit and time \
+         zone is refused alike as the dtype the call is given, and as the dtype it follows",
     )
     .leave_out(
-        "signed as a value that is no flag",
+        "signed as a value that is not a Boolean",
         "a document holds a Boolean for a parameter that takes one, and Python refuses any other \
          with a TypeError before Polars is asked",
     )
     .one_of_each(
         Scale::of_run(),
-        "form of a call and dtype it is given: each number its own, each list the tables measure \
-         its own and one of each other dtype group",
+        "form of a call and dtype it is given: each numeric dtype its own, each list the tables \
+         measure its own and one of each other dtype group",
         |label, given| {
             let shape = format!("{:?} {}", given.signed, given.dtype.is_some());
             let target = label
@@ -448,13 +449,13 @@ const SELECT_ONLY_FORMS: &str = "every form of the call is crossed in a select o
      differently, except that Polars may not evaluate a call there";
 
 /// The columns that stand as what a call follows, as an axis named `receiver`, each in the forms of
-/// a column: a quick run keeps every column whose class is a number and one of each other group.
+/// a column: a quick run keeps every column whose class is numeric and one of each other group.
 fn receivers() -> Choices<(Column, Form)> {
     let mut axis = Choices::new("receiver");
     for (label, held) in World::get().columns("receiver").iter() {
         for (form_label, form) in [
             ("a column", Form::Column),
-            ("one value", Form::Scalar),
+            ("a scalar", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
         ] {
@@ -479,8 +480,8 @@ fn receivers() -> Choices<(Column, Form)> {
     }
     axis.one_of_each(
         Scale::of_run(),
-        "form of a column and kind of column: every column whose class is an integer, a float \
-         or a decimal, and one column of each other dtype group or dtype with no class",
+        "form and dtype of a column: every column whose class is an integer, a float or a decimal, \
+         and one column of each other dtype group or dtype with no class",
         |label, (held, form)| {
             if held.class.is_some_and(is_numeric) {
                 label.to_owned()
@@ -511,7 +512,7 @@ fn forms_grid() -> Verdicts<Outcome> {
 }
 
 /// The columns of the grid of the contexts: an integer, an unsigned one, a float of 64 and of 16
-/// bits and a decimal, each width and each group of number the call reads differently.
+/// bits and a decimal, each width and each numeric dtype group the call reads differently.
 const CONTEXT_RECEIVERS: [&str; 5] = ["Int64", "UInt64", "Float64", "Float16", "Decimal(10, 2)"];
 
 /// The receivers of the grid of the contexts, as an axis named `receiver`.
@@ -523,9 +524,10 @@ fn context_receivers() -> Choices<Column> {
         } else if held.class.is_some_and(is_numeric) {
             axis.leave_out(
                 label,
-                "the call reads a number by its width and its group, and the five columns crossed \
-                 hold each width of an integer and of a float that differs in context; the grid of \
-                 the forms crosses every number as a column, one value, a first row and a literal",
+                "the call reads a numeric dtype by its width and its dtype group, and the five \
+                 columns crossed hold each width of an integer and of a float that differs in \
+                 context; the grid of the forms crosses every numeric dtype as a column, a scalar, \
+                 a first row and a literal",
             )
         } else {
             axis.leave_out(
@@ -601,8 +603,8 @@ fn context_forms() -> Choices<Given> {
         )
 }
 
-/// The grid of every context, over the receivers `context_receivers` names, as a column and as one
-/// value of it, for `signed` and four dtypes, in each engine.
+/// The grid of every context, over the receivers `context_receivers` names, as a column and as a
+/// scalar of it, for `signed` and four dtypes, in each engine.
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("reinterpret-contexts")
@@ -618,7 +620,7 @@ fn contexts_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "form",
-                [("a column", Form::Column), ("one value", Form::Scalar)],
+                [("a column", Form::Column), ("a scalar", Form::Scalar)],
             )
             .leave_out(
                 "the first row and a literal",
@@ -639,10 +641,10 @@ fn contexts_grid() -> Verdicts<Outcome> {
 }
 
 /// The label of the choice of a `clip` given a lower bound with an explicit dtype.
-const CLIP_WITH_AN_EXPLICIT_BOUND: &str = "a clip given a typed lower bound";
+const CLIP_WITH_AN_EXPLICIT_BOUND: &str = "a clip given a lower bound with an explicit dtype";
 
 /// The label of the choice of a `pow` given an exponent with an explicit dtype.
-const POWER_WITH_AN_EXPLICIT_EXPONENT: &str = "a power given a typed exponent";
+const POWER_WITH_AN_EXPLICIT_EXPONENT: &str = "a power given an exponent with an explicit dtype";
 
 /// What stands between a numeric literal and the call.
 #[derive(Debug, Clone, Copy)]
@@ -761,23 +763,23 @@ fn betweens() -> Choices<Between> {
         ],
     )
     .leave_out(
-        "a field read from a struct that holds the number",
+        "a field read from a struct that holds the literal",
         "a field read from a struct that holds the literal is unresolved in Polars too and is no \
          call between the literal and the reinterpretation; no grid crosses it before \
          `reinterpret` (#459)",
     )
 }
 
-/// The numeric literals, as an axis named `number`: a quick run keeps one of each class Polars
+/// The numeric literals, as an axis named `literal`: a quick run keeps one of each class Polars
 /// falls back to where the literal has no explicit dtype.
 fn numeric_literals() -> Choices<Written> {
     literals::edge_integers()
         .and(literals::edge_floats())
-        .named("number")
+        .named("literal")
         .one_of_each(
             Scale::of_run(),
-            "class Polars falls back to for a number typed without a dtype: an integer that fits \
-             32 bits, one that does not and a number with a fraction",
+            "class Polars falls back to for a numeric literal without an explicit dtype: an \
+             integer that fits 32 bits, one that does not and a float",
             |_, written| literals::falls_back_to(written).map(Representative::name),
         )
 }
@@ -836,7 +838,10 @@ fn numeric_literals_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "dtype",
-                [("without a dtype", false), ("as its own dtype", true)],
+                [
+                    ("without an explicit dtype", false),
+                    ("as its own dtype", true),
+                ],
             ),
             |point, explicit| {
                 if let Some(Receiver::Literal(number, word)) = &mut point.receiver {
@@ -849,13 +854,11 @@ fn numeric_literals_grid() -> Verdicts<Outcome> {
         )
         .axis(betweens(), |point, between| {
             let Some(Receiver::Literal(number, _)) = &point.receiver else {
-                unreachable!("the axis of the numbers is applied before the axis of what follows");
+                unreachable!("the axis of the literals is applied before the axis of what follows");
             };
             let word = literals::falls_back_to(number)
                 .map(Representative::name)
-                .expect(
-                    "a number of the axis falls back to a class: it is whole or has a fraction",
-                );
+                .expect("a literal of the axis falls back to a class: it is an integer or a float");
             point.between = between.methods(word);
             point.keeps_no_dtype = between.keeps_no_dtype();
         })
@@ -924,13 +927,13 @@ fn calls_python_takes_but_signed_true(forms: &Choices<Given>) -> Vec<String> {
         .collect()
 }
 
-/// Why the walk does not tell what an option gives after one value where it gives another dtype.
-const AFTER_A_SCALAR: &str = "the option table was measured on a column, so after one value the \
+/// Why the walk does not tell what an option gives after a scalar where it gives another dtype.
+const AFTER_A_SCALAR: &str = "the option table was measured on a column, so after a scalar the \
      walk does not say what the call gives where an option makes it give another dtype than \
-     `signed=true` gives, which the dtype table was measured with, as `signed=false` of an \
-     integer and a `dtype` other than the one `signed=true` gives do; it reads the dtype as not \
-     known and so does not offer the call where the dtype of an argument, of what a window \
-     follows or of what ends the expression in its context is needed (#258)";
+     `signed=true` gives, which the dtype table was measured with, as `signed=false` of an integer \
+     and a `dtype` other than the one `signed=true` gives do; it reads the dtype as not known and \
+     so does not offer the call where the dtype of an argument, of what a window follows or of \
+     what ends the expression in its context is needed (#258)";
 
 /// What the walk and Polars say apart in the grid of the contexts.
 fn known_of_the_contexts() -> Vec<Known<Kind>> {
@@ -939,7 +942,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()
-                .is("form", "one value")
+                .is("form", "a scalar")
                 .one_of("call", calls_python_takes_but_signed_true(&context_forms())),
             AFTER_A_SCALAR,
         )
@@ -969,7 +972,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
                         "having > over.partition_by",
                     ],
                 )
-                .is("form", "one value")
+                .is("form", "a scalar")
                 .one_of("call", calls_python_refuses(&context_forms())),
             REFUSED_FIRST_FOR_ANOTHER_CAUSE,
         )
@@ -977,7 +980,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("context", "pivot aggregate"),
-            "Polars lets an aggregate that gives a value for each row of its group stand in a pivot \
+            "Polars lets an aggregate that gives one value per row of its group stand in a pivot \
              where the walk refuses it: stricter by design",
         )
         .saying("rule pivot-aggregate-gives-one-value"),
@@ -1022,7 +1025,7 @@ fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("context", ORDER_KEYS)
-                .is("dtype", "without a dtype")
+                .is("dtype", "without an explicit dtype")
                 .one_of("call", ["signed=true", "signed=false"]),
             "a key that is a scalar, as a literal is, is taken whole by Polars as the key of a \
              sort and as the key that orders a window, and is not evaluated, so that `signed` of a \
@@ -1048,7 +1051,7 @@ fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()
-                .is("dtype", "without a dtype")
+                .is("dtype", "without an explicit dtype")
                 .is("between", "a fill with a numeric literal"),
             "a literal without an explicit dtype that is filled with another literal is the \
              supertype of the two, which Polars gives a dtype and the walk leaves not known, as it \
@@ -1058,7 +1061,7 @@ fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()
-                .is("dtype", "without a dtype")
+                .is("dtype", "without an explicit dtype")
                 .is("between", "a sum with a numeric literal")
                 .one_of("context", ORDER_KEYS),
             "a literal without an explicit dtype that is added to another literal is the supertype \
@@ -1072,16 +1075,16 @@ fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("dtype", "as its own dtype")
                 .is("between", "a cast to Int64")
-                .one_of("number", literals_of_a_float()),
+                .one_of("literal", literals_of_a_float()),
             "the walk does not say what a literal gives after a cast to a dtype other than its \
-             own, as the tables take a literal as a column of its dtype and not as the one value \
-             it is (#258)",
+             own, as the tables take a literal as a column of its dtype and not as the scalar it \
+             is (#258)",
         )
         .saying("the dtype of the expression before `Expr.reinterpret` is not known"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .is("dtype", "without a dtype")
+                .is("dtype", "without an explicit dtype")
                 .one_of("between", betweens_with_an_explicit_operand()),
             "Polars leaves the dtype of a literal without an explicit dtype unresolved through a \
              `clip` given a bound with an explicit dtype and through a `pow` given an exponent of \
@@ -1094,7 +1097,7 @@ fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .is("context", "having > over.order_by")
-                .is("dtype", "without a dtype")
+                .is("dtype", "without an explicit dtype")
                 .one_of("between", betweens_with_an_explicit_operand()),
             "Polars refuses a window in the predicate of a group whatever literal orders it, as \
              the values of the group are a list it cannot cast to a Boolean, and the walk refuses \

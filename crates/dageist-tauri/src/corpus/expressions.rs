@@ -1,5 +1,5 @@
 //! The documents of expressions: each entry that stands in an expression, in each context and
-//! after each kind of value it stands after, and each way an expression begins.
+//! after each kind of value it stands after, and each root of an expression.
 
 use dageist_editor::document::{checked_expression, column_root};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -11,7 +11,9 @@ use dageist_editor::document::Document;
 use dageist_engine_contract::{Expression, Location, Root, Segment, Value};
 
 use super::Case;
-use super::documents::{Beginning, call, column, filled, host_in, root_of, with_method, with_root};
+use super::documents::{
+    CorpusRoot, call, column, filled, host_in, root_of, with_method, with_root,
+};
 use super::grid::{Cell, Grid};
 use super::parameters::{given_parameters, with_all_parameters};
 use super::reach::{Route, reach};
@@ -108,18 +110,22 @@ fn context_words(context: Context) -> String {
     context.name()
 }
 
-/// The document where the function `id` begins the expression in the `context`th context.
+/// The document where the function `id` is the root of the expression in the `context`th context.
 fn function_root_case(planner: &Planner<'_>, id: &'static str, context: usize) -> Case {
     let found = planner.grid.contexts[context];
     let hosted = host_in(found, Representative::Int64);
-    let document = with_root(&hosted.document, &hosted.at, &Beginning::Function(id));
+    let document = with_root(&hosted.document, &hosted.at, &CorpusRoot::Function(id));
     Case {
-        name: format!("{id} begins an expression in {}", context_words(found)),
+        name: format!(
+            "{id} is the root of an expression in {}",
+            context_words(found)
+        ),
         document: filled(&document),
     }
 }
 
-/// The first context in which the engine allows the entry numbered `entry` to begin an expression.
+/// The first context in which the engine allows the entry numbered `entry` as the root of an
+/// expression.
 fn first_root_context(grid: &Grid, entry: usize) -> Option<usize> {
     let root = grid.after_at(After::Root);
     (0..grid.contexts.len())
@@ -133,8 +139,8 @@ const INSERTION_POINTS_TRIED: usize = 8;
 /// How many methods an expression of the corpus has at most besides the one it is made for.
 const MOST_METHODS: usize = 7;
 
-/// What an expression of methods was made of: its context, the class of the column it begins
-/// from, and each method with what it follows.
+/// What an expression of methods was made of: its context, the class of its root column, and each
+/// method with what it follows.
 struct Made {
     context: usize,
     root: Representative,
@@ -257,7 +263,7 @@ fn made_document(planner: &Planner<'_>, made: &Made) -> (Document, Location) {
 
 /// The documents of every entry that stands in an expression: each method after each shape of
 /// value that the engine allows it after and an expression can be brought to, in expressions that
-/// hold as many methods as they can; each function where it begins an expression.
+/// hold as many methods as they can; each function as the root of an expression.
 pub(super) fn entry_cases(
     planner: &mut Planner<'_>,
     only: Option<&str>,
@@ -446,7 +452,7 @@ fn allowed_methods(document: &Document, made: &Made) -> Vec<bool> {
         .collect()
 }
 
-/// The documents of the ways an expression begins besides a function: a column, a connected value
+/// The documents of the roots of an expression besides a function: a column, a connected value
 /// or list, an integer, float, string or Boolean literal, and an expression still to be picked;
 /// each alone, and with a method after it where the engine allows one.
 pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
@@ -535,7 +541,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         let alone = hosted
             .document
             .set_root(&hosted.at, root)
-            .unwrap_or_else(|error| panic!("{name} does not begin the expression: {error}"));
+            .unwrap_or_else(|error| panic!("{name} is not the root of the expression: {error}"));
         cases.push(Case {
             name: format!("{name} alone"),
             document: filled(&alone),
@@ -557,13 +563,13 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     }
     // An expression still to be picked: the step is incomplete, and no method follows.
     cases.push(Case {
-        name: "no root picked to begin the expression".to_owned(),
+        name: "no root picked for the expression".to_owned(),
         document: hosted.document.clone(),
     });
     cases
 }
 
-/// The first call `polars.lit` of an expression, holding the literal `value`.
+/// The root `polars.lit` of an expression, holding the literal `value`.
 fn literal_root(value: Value) -> Root {
     Root::Call(call("polars.lit", vec![("value", value)]))
 }
@@ -662,7 +668,7 @@ fn first_method(grid: &Grid, context: Context, after: After) -> Option<&'static 
         .map(|(_, entry)| entry.id().as_str())
 }
 
-/// One document for each context: the expression begins there and has no method, so that every
+/// One document for each context: an expression there with a root and no method, so that every
 /// position that holds an expression, and every way inside one, has a document of its own.
 pub(super) fn context_cases(planner: &Planner<'_>) -> Vec<Case> {
     planner
@@ -674,7 +680,7 @@ pub(super) fn context_cases(planner: &Planner<'_>) -> Vec<Case> {
             let root = root_of(context.outer(), Representative::Int64);
             let document = with_root(&hosted.document, &hosted.at, &root);
             Case {
-                name: format!("an expression begins in {}", context.name()),
+                name: format!("a root alone in {}", context.name()),
                 document: filled(&document),
             }
         })
@@ -754,7 +760,7 @@ pub(super) fn context_method_cases(planner: &mut Planner<'_>) -> Vec<Case> {
 }
 
 /// The documents that give an entry the parameters no expression has given it: the method after a
-/// value it is allowed after, or the function that begins an expression, with every parameter the
+/// value it is allowed after, or the root function of an expression, with every parameter the
 /// engine offers.
 pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage) -> Vec<Case> {
     let mut cases = Vec::new();
@@ -825,7 +831,7 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
                         };
                         let hosted = host_in(planner.grid.contexts[context], Representative::Int64);
                         let document =
-                            with_root(&hosted.document, &hosted.at, &Beginning::Function(id));
+                            with_root(&hosted.document, &hosted.at, &CorpusRoot::Function(id));
                         let call = hosted.at.then(Segment::Root);
                         let outer = planner.grid.contexts[context].outer();
                         let document = with_all_parameters(&filled(&document), &call, outer);

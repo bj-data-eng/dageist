@@ -213,7 +213,7 @@ fn log10_is_the_logarithm_to_the_base_ten() {
 }
 
 /// `x * log(y, base)`, which is 0 where `x` is 0: 2 times the logarithm of 8 to the base 2 is
-/// 2 * 3 and 3 times the logarithm of 4 is 3 * 2, and to the base of no number it is the natural
+/// 2 * 3 and 3 times the logarithm of 4 is 3 * 2, and without a base it is the natural
 /// logarithm, which is 2.0794415416798357 for 8 and 1.3862943611198906 for 4.
 #[test]
 fn x_log_y_is_x_times_the_logarithm_of_y_to_the_base_it_is_given() {

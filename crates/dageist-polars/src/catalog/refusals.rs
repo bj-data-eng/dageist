@@ -37,9 +37,9 @@ const MARKER: &str = "str.zfill width";
 /// A [`BuildError::OverLimit`] that names `length`, for a width given as a literal that Polars
 /// cannot write.
 pub(super) fn zfill_width(length: Expr) -> Result<Expr, BuildError> {
-    if let Some(number) = integer_literal(&length) {
+    if let Some(integer) = integer_literal(&length) {
         // A negative width is Polars' to refuse.
-        if let Ok(width) = u64::try_from(number) {
+        if let Ok(width) = u64::try_from(integer) {
             Limit::ZfillCharacters
                 .within(width)
                 .map_err(|exceeded| BuildError::OverLimit {
@@ -141,9 +141,9 @@ fn writes_a_size_past(expression: &Expr, most: f64) -> bool {
         ) => false,
         Expr::Literal(value) => match value.to_any_value() {
             Some(AnyValue::Null) => false,
-            Some(number) => number
+            Some(value) => value
                 .extract::<f64>()
-                .is_none_or(|number| !number.is_finite() || number > most),
+                .is_none_or(|value| !value.is_finite() || value > most),
             None => true,
         },
         _ => true,
@@ -251,16 +251,16 @@ fn widest_of(column: &Column) -> Option<u64> {
 }
 
 /// The key of a group by that counts its groups that Polars' streaming engine panics on the query
-/// plan of the groups for, or `None` where it does not: the first key that is not one value where
-/// no key reads the input, which is Polars' own analysis of the keys.
+/// plan of the groups for, or `None` where it does not: the first key that is not a scalar where no
+/// key reads the input, which is Polars' own analysis of the keys.
 ///
 /// Polars plans the groups by sizing them from a column of the table, and where every key is
 /// independent of the input and every aggregate reads none either, as the count of the groups does,
-/// the projection has pruned the table to no column and the query plan panics. A key that is one
-/// value, as a literal or the sum of values is, is planned apart, and so is any key that depends on
-/// the input. Whether a key is one value is what its expression says of its height against
+/// the projection has pruned the table to no column and the query plan panics. A key that is a
+/// scalar, as a literal or the sum of values is, is planned apart, and so is any key that depends
+/// on the input. Whether a key is a scalar is what its expression says of its height against
 /// `schema`, the table the step reads: `Expr::meta().is_scalar`. Where Polars cannot say it of a
-/// key, the key is not one value, so that the group by is refused and Polars is not asked.
+/// key, the key is not a scalar, so that the group by is refused and Polars is not asked.
 pub(crate) fn key_that_panics_a_count_of_groups(keys: &[Expr], schema: &Schema) -> Option<usize> {
     if keys.is_empty() || !keys.iter().all(is_input_independent) {
         return None;
@@ -318,12 +318,12 @@ fn holds_a_window(expression: &Expr) -> bool {
         .any(|part| matches!(part, Expr::Over { .. }))
 }
 
-/// Whether a window in `key` gives one value of what is not one value: its function is one value,
-/// as the sum, the first or the maximum of values is, of values that make more than one, as a range
-/// does. Polars gives the window of such a key the value once and memory that was never written for
-/// the rest of the rows. The window of a literal, and of what is made of it value by value, is
-/// sized by its own height and written whole, and so is a window that explodes the groups it
-/// aggregates, which gives each key the value of its group once.
+/// Whether a window in `key` aggregates what is not a scalar: its function gives a scalar, as the
+/// sum, the first or the maximum of values does, from values that are not a scalar, as those of a
+/// range are. Polars gives the window of such a key the scalar once and memory that was never
+/// written for the rest of the rows. The window of a literal, and of what is made of it value by
+/// value, is sized by its own height and written whole, and so is a window that explodes the groups
+/// it aggregates, which gives each key the value of its group once.
 fn aggregates_a_non_scalar(key: &Expr, schema: &Schema) -> bool {
     key.into_iter().any(|part| {
         matches!(part, Expr::Over { function, mapping, .. }
@@ -345,18 +345,18 @@ pub(crate) enum WindowIn {
 }
 
 /// The window of a group by that Polars' streaming engine plans without a column of the table, or
-/// `None` where it plans one: where no key, condition or aggregate reads a column, one key is not
-/// one value, and a key holds a window that gives one value of values that are not one value, or a
-/// condition or an aggregate holds a window.
+/// `None` where it plans one: where no key, condition or aggregate reads a column, one key is not a
+/// scalar, and a key holds a window that aggregates what is not a scalar, or a condition or an
+/// aggregate holds a window.
 ///
 /// The engine has pruned the table to no column, so the rows of a window are sized from no column:
 /// a window in an aggregate or a condition reads out of bounds where the keys make more groups than
 /// the table has rows, and ends the process, and a key that is such a window is given the value of
 /// the window once and memory that was never written for the rest. A window that reads a column, a
-/// column read by any other key, aggregate or condition, or keys that are all one value, which make
+/// column read by any other key, aggregate or condition, or keys that are all scalars, which make
 /// one group, give the query plan a table to size the rows from. The rows the table has are not
 /// known where the group by is built, so the group by is refused whatever they are. Where Polars
-/// cannot say that a key is one value, it is not.
+/// cannot say that a key is a scalar, it is not.
 pub(crate) fn window_resolved_without_a_column(
     keys: &[Expr],
     conditions: &[Expr],
@@ -380,26 +380,26 @@ pub(crate) fn window_resolved_without_a_column(
         .or_else(|| first(aggregates).map(WindowIn::Aggregate))
 }
 
-/// Whether `key` is one value to Polars against the table `schema`, which it may fail to say of an
-/// expression it cannot resolve: that is not one value.
+/// Whether `key` is a scalar to Polars against the table `schema`, which it may fail to say of an
+/// expression it cannot resolve: that is not a scalar.
 fn is_scalar(key: &Expr, schema: &Schema) -> bool {
     key.clone().meta().is_scalar(Some(schema)).unwrap_or(false)
 }
 
-/// The number a literal is, where the expression is one integer literal.
+/// The integer of a literal, where the expression is one integer literal.
 fn integer_literal(expression: &Expr) -> Option<i128> {
     let Expr::Literal(value) = expression else {
         return None;
     };
     match value.to_any_value()? {
-        AnyValue::Int8(number) => Some(i128::from(number)),
-        AnyValue::Int16(number) => Some(i128::from(number)),
-        AnyValue::Int32(number) => Some(i128::from(number)),
-        AnyValue::Int64(number) => Some(i128::from(number)),
-        AnyValue::UInt8(number) => Some(i128::from(number)),
-        AnyValue::UInt16(number) => Some(i128::from(number)),
-        AnyValue::UInt32(number) => Some(i128::from(number)),
-        AnyValue::UInt64(number) => Some(i128::from(number)),
+        AnyValue::Int8(integer) => Some(i128::from(integer)),
+        AnyValue::Int16(integer) => Some(i128::from(integer)),
+        AnyValue::Int32(integer) => Some(i128::from(integer)),
+        AnyValue::Int64(integer) => Some(i128::from(integer)),
+        AnyValue::UInt8(integer) => Some(i128::from(integer)),
+        AnyValue::UInt16(integer) => Some(i128::from(integer)),
+        AnyValue::UInt32(integer) => Some(i128::from(integer)),
+        AnyValue::UInt64(integer) => Some(i128::from(integer)),
         _ => None,
     }
 }
@@ -687,7 +687,7 @@ mod tests {
             (vec!["the head of a literal over a literal"], false),
             (vec!["a literal joined over a literal"], false),
             // Polars cannot say of a struct it unnests how many values it holds without the table
-            // the struct is made against, which is not one value.
+            // the struct is made against, so such a key is not a scalar.
             (vec!["the value counts of a literal unnested"], true),
             (vec!["the value counts of a range unnested"], true),
             // A key that reads a column, or the rows, is planned from the input.
@@ -831,8 +831,8 @@ mod tests {
             DataType::Duration(TimeUnit::Microseconds),
         ];
         for dtype in dtypes {
-            for number in [3_i64, 0] {
-                let series = Series::new("literal".into(), [number])
+            for integer in [3_i64, 0] {
+                let series = Series::new("literal".into(), [integer])
                     .strict_cast(&dtype)
                     .expect("an integer of the dtype");
                 let scalar = Scalar::new(
@@ -840,8 +840,8 @@ mod tests {
                     series.get(0).expect("a value").into_static(),
                 );
                 let size = Expr::Literal(LiteralValue::Scalar(scalar));
-                assert!(!held(Some(size.clone()), None), "n {number} as {dtype}");
-                assert!(!held(None, Some(size)), "fraction {number} as {dtype}");
+                assert!(!held(Some(size.clone()), None), "n {integer} as {dtype}");
+                assert!(!held(None, Some(size)), "fraction {integer} as {dtype}");
             }
             // The guard reads an `n` of 16 and a `fraction` of 3 at the most.
             let series = Series::new("literal".into(), [16_i64])

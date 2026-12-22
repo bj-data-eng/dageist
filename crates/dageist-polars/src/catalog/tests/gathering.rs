@@ -101,7 +101,7 @@ fn integer_arrays(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
     integer_lists(&run(lists))
 }
 
-/// `pl.len()` is the four rows of the table as one value of the index dtype, `UInt32`.
+/// `pl.len()` is the four rows of the table as a scalar of the index dtype, `UInt32`.
 #[test]
 fn len_is_the_row_count_as_a_scalar_of_the_index_dtype() {
     let none = Arguments::new();
@@ -191,12 +191,12 @@ fn format_fills_each_placeholder_with_its_expression_and_a_null_makes_a_null() {
 /// An integer is written as its digits, as Python's `['[1]', None, '[3]', '[4]']`; a doubled
 /// brace is one brace of the string and takes no expression.
 #[test]
-fn format_writes_numbers_as_digits_and_a_doubled_brace_as_one() {
-    let number = Arguments::new()
+fn format_writes_integers_as_digits_and_a_doubled_brace_as_one() {
+    let integers = Arguments::new()
         .with("f_string", string("[{}]"))
         .with("args", many(vec![expression_arg(col("a"))]));
     assert_eq!(
-        strings(&number),
+        strings(&integers),
         [
             Some("[1]".to_owned()),
             None,

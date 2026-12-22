@@ -320,7 +320,7 @@ fn the_kinds_of_input_and_origin_are_those_the_sample_node_reports() {
 }
 
 #[test]
-fn every_first_call_is_a_column_an_input_a_literal_a_function_or_a_hole() {
+fn every_root_is_a_column_an_input_a_literal_a_function_or_a_hole() {
     let held = census();
     let kinds: BTreeSet<&str> = held["roots"]
         .as_array()
@@ -339,8 +339,8 @@ fn every_first_call_is_a_column_an_input_a_literal_a_function_or_a_hole() {
             "literal",
         ])
     );
-    // The functions are the entries of the catalogue that begin an expression, `when` among them,
-    // and not `col` and `lit`, which the census holds as `column` and `literal`.
+    // The functions are the root functions of the catalogue, `when` among them, apart from `col`
+    // and `lit`. The census holds those two as `column` and `literal`.
     let catalogue = committed("catalogue.json");
     let known: BTreeSet<&str> = catalogue["entries"]
         .as_array()
@@ -361,7 +361,7 @@ fn every_first_call_is_a_column_an_input_a_literal_a_function_or_a_hole() {
         assert!(known.contains(entry), "{entry}");
         assert!(!["polars.col", "polars.lit"].contains(entry));
     }
-    // Every entry the catalogue gives to functions begins an expression, except the two drawn as
+    // Every entry the catalogue gives to functions is a root function, except the two drawn as
     // words.
     let catalogued: BTreeSet<&str> = catalogue["entries"]
         .as_array()
@@ -375,7 +375,7 @@ fn every_first_call_is_a_column_an_input_a_literal_a_function_or_a_hole() {
 }
 
 #[test]
-fn a_literal_is_a_number_string_boolean_or_list_and_the_host_parses_each_of_them() {
+fn a_literal_is_numeric_a_string_a_boolean_or_a_list_and_the_host_parses_each_of_them() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let values = literal_values(questions);
@@ -557,8 +557,8 @@ fn every_reading_the_host_wrote_of_an_entered_string_is_among_the_census_reading
     // class.
     assert!(pairs.contains(&("string".to_owned(), "Date".to_owned())));
     assert!(pairs.contains(&("string".to_owned(), "none".to_owned())));
-    // A reading that fails to parse is listed with no literal, for each slot that can refuse a
-    // string.
+    // A reading that fails to parse is listed with no literal, for each literal target that can
+    // refuse a string.
     assert!(readings.iter().any(|reading| reading["literal"].is_null()));
 }
 
@@ -706,9 +706,9 @@ fn every_resolution_default_and_answer_the_host_reported_is_in_the_census() {
 #[test]
 fn the_words_written_by_hand_are_those_the_host_wrote_in_its_snapshots() {
     // `kind_word`, `value_type_word`, `shape_word`, `held_literal_word`, `literal_word`,
-    // `before_word` and `slot_json` are exhaustive matches that write a word; the snapshots of
-    // the catalogue, the readings of typed strings and the reports hold the words the host
-    // serializes.
+    // `before_word` and `target_json` are exhaustive matches that write a word. The snapshots of
+    // the catalogue, of the readings of typed strings and of the reports hold the words that the
+    // host serializes.
     let held = census();
     let catalogue = committed("catalogue.json");
     let mut kinds = BTreeSet::new();
@@ -748,7 +748,7 @@ fn the_words_written_by_hand_are_those_the_host_wrote_in_its_snapshots() {
     );
     assert!(types.is_subset(&listed(&held, "valueTypes")), "{types:?}");
     assert_eq!(listed(&held, "parameterShapes").len(), 3);
-    // The words of a literal and a slot are those of the readings the host wrote.
+    // Each kind of literal in the readings that the host wrote is one the census lists as readable.
     let literals: BTreeSet<String> = [
         "literal-integer.json",
         "literal-expression.json",

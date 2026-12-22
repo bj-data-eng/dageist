@@ -159,7 +159,7 @@ fn what_follows_a_datetime_is_what_polars_allows_of_it_with_the_reason_for_the_r
             "{id}: {verdict}"
         );
     }
-    // A first call is refused after a value by the shape of an expression, and steps are not
+    // A root function is refused after a value by the shape of an expression, and steps are not
     // offered.
     assert_eq!(
         offered(&answer, "polars.col")["verdict"]["refusal"]["source"],
@@ -359,7 +359,7 @@ fn a_method_that_is_added_starts_with_a_slot_for_each_parameter_it_must_be_given
 }
 
 #[test]
-fn what_may_begin_an_expression_depends_on_its_context() {
+fn the_roots_that_an_expression_may_have_depend_on_its_context() {
     let at = |outer_name: &str| {
         invoke(
             "offers_at",
@@ -376,8 +376,8 @@ fn what_may_begin_an_expression_depends_on_its_context() {
         offered(&select, "polars.element")["verdict"]["refusal"]["source"],
         json!({ "by": "rule", "rule": "element-only-in-pivot-aggregate" })
     );
-    // A function that makes a `Date`, a `Datetime`, a `Duration`, a range or a repeat begins an
-    // expression beside them.
+    // A function that makes a `Date`, a `Datetime`, a `Duration`, a range or a repeat is also a
+    // root function here.
     assert_eq!(
         allowed(&select),
         [
@@ -475,7 +475,7 @@ fn what_may_begin_an_expression_depends_on_its_context() {
         offered(&pivot, "polars.col")["verdict"]["refusal"]["source"],
         json!({ "by": "polars", "stage": "schemaResolution" })
     );
-    // A pivot's aggregate gives one value for each group, which a rule says of what a condition
+    // A pivot's aggregate gives one value per group, which a rule says of what a condition
     // gives there: it may stand, and may not end.
     assert_eq!(
         offered(&pivot, "polars.when")["verdict"]["ending"]["refusal"]["source"],
@@ -594,7 +594,7 @@ fn judged(answer: &Value) -> Vec<(String, String, String)> {
 }
 
 #[test]
-fn a_column_and_an_input_begin_a_predicate_by_their_dtype() {
+fn a_column_and_an_input_are_the_root_of_a_predicate_by_their_dtype() {
     let answer = invoke(
         "candidate_fits",
         json!({
@@ -626,7 +626,7 @@ fn a_column_and_an_input_begin_a_predicate_by_their_dtype() {
         answer["fits"][1]["verdict"]["ending"]["refusal"]["source"],
         json!({ "by": "rule", "rule": "filter-predicate-is-boolean" })
     );
-    // A connected value gives one value, a list a count of values of its own.
+    // A connected value is a scalar, and a list is a count of values of its own.
     assert_eq!(answer["fits"][2]["verdict"]["resultLength"], "scalar");
     assert_eq!(answer["fits"][3]["verdict"]["resultLength"], "counted");
 }
@@ -764,7 +764,7 @@ fn reading_kinds(answer: &Value) -> Vec<&str> {
 }
 
 #[test]
-fn an_entered_number_parses_as_a_number_and_as_a_string_with_the_dtypes_polars_gives() {
+fn an_entered_numeric_string_parses_as_a_numeric_literal_and_as_a_string_with_polars_dtypes() {
     let read = |entered: &str| {
         invoke(
             "read_literal",
@@ -798,7 +798,7 @@ fn an_entered_number_parses_as_a_number_and_as_a_string_with_the_dtypes_polars_g
 }
 
 #[test]
-fn an_entered_number_is_shown_as_python_writes_it() {
+fn an_entered_numeric_string_is_shown_as_python_writes_it() {
     let shown = |target: Value, entered: &str| {
         let answer = invoke(
             "read_literal",
@@ -811,7 +811,7 @@ fn an_entered_number_is_shown_as_python_writes_it() {
             .to_owned()
     };
     let expression = || json!({ "kind": "expression" });
-    // Python's `repr` of the number: a whole float keeps its fraction, and an exponent is
+    // Python's `repr` of the numeric literal: a whole float keeps its fraction, and an exponent is
     // written, with a sign and two digits at least, only below 1e-4 and from 1e16 on.
     for (entered, words) in [
         ("1.0", "1.0"),
@@ -867,15 +867,15 @@ fn an_entered_string_is_judged_by_what_the_method_takes_where_a_slot_is_given() 
         }),
     )
     .expect("readings");
-    // `offset_by` takes a duration string: the number is refused by Polars at execution, and the
+    // `offset_by` takes a duration string: Polars refuses the numeric literal at execution, and the
     // string is allowed.
     assert_eq!(reading_kinds(&answer), ["read", "read"]);
-    let number = &answer["readings"][0]["fit"];
-    assert_eq!(number["kind"], "judged");
-    assert_eq!(number["dtype"], "Float64");
-    assert_eq!(number["verdict"]["kind"], "refused");
+    let numeric_fit = &answer["readings"][0]["fit"];
+    assert_eq!(numeric_fit["kind"], "judged");
+    assert_eq!(numeric_fit["dtype"], "Float64");
+    assert_eq!(numeric_fit["verdict"]["kind"], "refused");
     assert_eq!(
-        number["verdict"]["refusal"]["source"],
+        numeric_fit["verdict"]["refusal"]["source"],
         json!({ "by": "polars", "stage": "execution" })
     );
     let string_fit = &answer["readings"][1]["fit"];
@@ -1205,7 +1205,7 @@ fn contexts() -> Vec<(Context, Vec<ContextPositionRequest>)> {
 }
 
 /// What an expression may have where a call would follow it, of every kind:
-/// no value yet, a value of each class of dtype and each shape, and a condition at
+/// no value yet, a value of each class of dtype and each result length, and a condition at
 /// each state it comes to.
 fn afters() -> Vec<After> {
     let mut afters = vec![After::Root];
@@ -1302,7 +1302,8 @@ fn the_grid_holds_a_cell_for_every_context_and_value_and_a_bit_for_every_entry_t
     let contexts = grid["contexts"].as_array().expect("contexts").len();
     let afters = grid["afters"].as_array().expect("afters").len();
     // Nine positions of a step, each alone and with each of four positions inside an expression;
-    // no value yet, sixty-seven classes of dtypes in three shapes, and four states of a condition.
+    // no value yet, sixty-seven classes of dtypes in three result lengths, and four condition
+    // states.
     assert_eq!((contexts, afters), (45, 206));
     let rows = grid["allowed"].as_array().expect("rows");
     assert_eq!(rows.len(), contexts);
@@ -1310,8 +1311,8 @@ fn the_grid_holds_a_cell_for_every_context_and_value_and_a_bit_for_every_entry_t
         rows.iter()
             .all(|row| row.as_array().expect("a row").len() == afters)
     );
-    // A select's first call is `col`, `lit` and `when`, and the functions that make a `Datetime` or
-    // meet expressions, and nothing else.
+    // A select's root is `col`, `lit`, `when` or a function that makes a `Datetime` or combines
+    // expressions, and nothing else.
     let entries = grid["entries"].as_array().expect("entries");
     let at = |id: &str| {
         entries
@@ -1617,7 +1618,8 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            // The numbers and the strings the editor's starting steps hold, typed as a literal is.
+            // The numeric and string literals of the editor's starting steps, typed as a literal
+            // is.
             "literal-sample-values.json",
             json_of(
                 &[

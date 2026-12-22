@@ -141,7 +141,7 @@ mod tests {
     }
 
     #[test]
-    fn a_port_that_is_not_a_number_in_range_is_refused_with_the_argument_given() {
+    fn a_port_that_is_not_a_port_number_is_refused_with_the_argument_given() {
         for port in ["http", "65536", "-1", "", "8 080"] {
             assert_eq!(
                 parse(arguments(&["bridge", "--port", port])),

@@ -154,7 +154,7 @@ fn a_fill_takes_a_value_or_a_strategy_as_python_does_and_a_limit_only_for_forwar
 }
 
 #[test]
-fn a_limit_python_cannot_take_as_an_unsigned_32_bit_number_is_out_of_range() {
+fn a_limit_python_cannot_take_as_an_unsigned_32_bit_integer_is_out_of_range() {
     for id in ["Expr.forward_fill", "Expr.backward_fill", "Expr.fill_null"] {
         for limit in [-1, 4_294_967_296] {
             let mut given = Arguments::new().with("limit", integer_literal(limit));
@@ -203,7 +203,7 @@ fn drop_nulls_leaves_the_values_that_are_not_null_and_so_fewer_rows() {
 }
 
 #[test]
-fn the_tests_of_a_number_tell_nan_and_infinity_from_the_rest() {
+fn the_tests_of_a_float_tell_nan_and_infinity_from_the_rest() {
     let frame = df!(
         "x" => [Some(1.0_f64), Some(f64::NAN), Some(f64::INFINITY), Some(f64::NEG_INFINITY), None]
     )
@@ -259,7 +259,7 @@ fn the_nulls_of_a_column_are_counted_and_a_column_without_nulls_counts_zero() {
         test_of(&without, "Expr.has_nulls", &no_arguments()),
         [Some(false)]
     );
-    // The count is an index-sized number, and `has_nulls` gives one value that is a Boolean.
+    // The count is an index-sized integer, and `has_nulls` is a Boolean scalar.
     let counted = method("Expr.null_count", col("i"), &no_arguments()).unwrap();
     assert_eq!(dtype_of(&counted), DataType::UInt32);
     let held = method("Expr.has_nulls", col("i"), &no_arguments()).unwrap();
@@ -271,7 +271,7 @@ fn integers_u32(frame: &DataFrame) -> Vec<u32> {
         .column("out")
         .expect("a column")
         .u32()
-        .expect("unsigned numbers")
+        .expect("unsigned integers")
         .iter()
         .map(|value| value.expect("a count"))
         .collect()
@@ -298,7 +298,7 @@ fn the_sides_of_an_interval_that_are_closed_are_the_ones_that_hold_their_bound()
 }
 
 #[test]
-fn two_numbers_are_close_within_the_tolerances_and_nan_is_equal_to_itself_only_when_asked() {
+fn two_floats_are_close_within_the_tolerances_and_nan_is_equal_to_itself_only_when_asked() {
     // Polars' documentation: 1.5 and 1.55 are close within 0.1, 2.0 and 2.2 are not.
     let frame = df!(
         "x" => [1.5_f64, 2.0, 2.5],

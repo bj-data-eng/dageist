@@ -46,7 +46,8 @@ fn walk_of(function: &str, arguments: Value) -> Walk {
         .expect("the fixture supplies schema and questions")
 }
 
-/// The select item the function begins, which the walk reports after the arguments it holds.
+/// The select item whose root is the function. The walk reports the item after the arguments it
+/// holds.
 fn selected(walk: &Walk) -> &WalkedExpression {
     walk.expressions()
         .iter()
@@ -74,7 +75,7 @@ fn select_after(dtype: Representative, result_length: ResultLength) -> Option<In
 
 #[test]
 fn what_a_function_is_given_as_a_string_is_refused_where_and_at_the_stage_polars_refuses_it() {
-    // `duration` takes numbers: Polars refuses the string at schema resolution.
+    // `duration` takes numeric values: Polars refuses the string at schema resolution.
     let walk = walk_of("polars.duration", json!({ "days": column_argument("b") }));
     let refusal = walk.refusal().expect("a string is no number of days");
     assert_eq!(
@@ -89,9 +90,9 @@ fn what_a_function_is_given_as_a_string_is_refused_where_and_at_the_stage_polars
         "{}",
         refusal.refusal().reason()
     );
-    let number = walk_of("polars.duration", json!({ "days": column_argument("a") }));
-    assert_eq!(number.refusal(), None);
-    assert_eq!(selected(&number).ending(), Some(&Ending::Allowed));
+    let of_integers = walk_of("polars.duration", json!({ "days": column_argument("a") }));
+    assert_eq!(of_integers.refusal(), None);
+    assert_eq!(selected(&of_integers).ending(), Some(&Ending::Allowed));
     // `from_epoch` of a string multiplies it for seconds, which Polars refuses when it works out
     // the schema, and casts it to a date for days, which it refuses only at execution.
     for (unit, stage) in [
@@ -241,7 +242,7 @@ fn join_keys_walk(left: Vec<Value>, right: Vec<Value>) -> Walk {
 
 #[test]
 fn a_key_of_a_function_given_an_aggregate_alone_is_elementwise_and_beside_a_column_is_not() {
-    // Polars joins on a `Duration` of a sum: the sum is one value and no column is beside it.
+    // Polars joins on a `Duration` of a sum: the sum is a scalar and no column is beside it.
     let alone = join_walk(made_by(
         "polars.duration",
         json!({ "days": col_then("a", vec![call("Expr.sum", json!({}))]) }),
@@ -295,8 +296,8 @@ fn a_datetime_and_a_duration_are_named_as_their_first_part_for_the_keys_of_a_joi
         refusal.refusal().source(),
         RefusalSource::Rule(Rule::JoinKeyNamesAreNotRepeated)
     );
-    // A `Duration` is named by its weeks, which are the number 0 and so `literal` where none
-    // are given, whatever else is.
+    // A `Duration` is named by its weeks, which are the numeric literal 0 and so `literal` where
+    // none are given, whatever else is.
     let length = || made_by("polars.duration", json!({ "days": column_argument("rk") }));
     let walk = join_keys_walk(
         vec![column_argument("a"), column_argument("a")],
@@ -473,8 +474,9 @@ fn a_folded_duration_is_no_part_of_a_join_key_either() {
 
 #[test]
 fn a_duration_of_a_null_is_named_by_its_first_part_as_polars_does_not_fold_it() {
-    // A null is no number to make a literal of, so the call stays a call and is named by its first
-    // part, which is `literal` where the weeks are not given: two such keys repeat the name.
+    // A null is no numeric value to make a literal of, so the call stays a call and is named by its
+    // first part, which is `literal` where the weeks are not given: two such keys repeat the
+    // name.
     let length = || {
         made_by(
             "polars.duration",

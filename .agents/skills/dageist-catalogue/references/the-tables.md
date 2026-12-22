@@ -12,7 +12,7 @@ tables lives. Each fact has one owner. Read the fact there.
 
 | File | One line for |
 | --- | --- |
-| [counts.txt](../../../../api/catalogue/counts.txt) | An expression that ends in a context, by its result length: one value, as many values as the rows, or a counted number of values. [counts-of-values.md](counts-of-values.md) tells the rest. |
+| [counts.txt](../../../../api/catalogue/counts.txt) | An expression that ends in a context, by its result length: a scalar, one value per row, or a counted number of values. [counts-of-values.md](counts-of-values.md) tells the rest. |
 | [dtypes.txt](../../../../api/catalogue/dtypes.txt) | A method on a receiver of each class, and each expression parameter of it with an argument of each class. |
 | [contexts.txt](../../../../api/catalogue/contexts.txt) | An entry in a context. Each entry has two lines: one where the expression continues from the entry, and one where it ends there. |
 | [options.txt](../../../../api/catalogue/options.txt) | An entry with each pair of its options: the Booleans, the words of a choice and the dtype that a call gives. |

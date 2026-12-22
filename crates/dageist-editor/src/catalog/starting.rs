@@ -27,7 +27,7 @@ pub enum Setting {
     Word(String),
     /// An expression that reads the column of this name.
     Column(String),
-    /// An expression that begins with `polars.element` and calls the one method
+    /// An expression whose root is `polars.element`, with one call of the method
     /// of this name, as the catalogue names it without its owner.
     Element(&'static str),
     /// A comparison of a column with something else, which `entry` names as the

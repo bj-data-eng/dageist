@@ -287,10 +287,10 @@ fn padding_adds_the_character_given_up_to_the_length_and_never_cuts() {
 
 #[test]
 fn zeros_are_added_after_a_sign_to_the_length() {
-    let numbers = df!("t" => [Some("-1"), Some("123"), Some("999999"), None]).unwrap();
+    let digits = df!("t" => [Some("-1"), Some("123"), Some("999999"), None]).unwrap();
     assert_eq!(
         strings(
-            &numbers,
+            &digits,
             "Expr.str.zfill",
             &given("length", integer_expression(4))
         ),
@@ -485,10 +485,10 @@ fn a_split_by_a_pattern_that_is_not_one_is_refused_when_strict_and_gives_null_wh
 #[test]
 fn a_join_gives_one_string_and_skips_nulls_unless_it_is_asked_to_keep_them() {
     // The values are one integer and a null and another, joined by a dash.
-    let numbers = df!("t" => [Some(1_i64), None, Some(3)]).unwrap();
+    let integers = df!("t" => [Some(1_i64), None, Some(3)]).unwrap();
     let joined = |arguments: &Arguments| -> Vec<Option<String>> {
         let expr = method("Expr.str.join", col("t"), arguments).expect("the method builds");
-        run(numbers.clone().lazy().select([expr.alias("out")]))
+        run(integers.clone().lazy().select([expr.alias("out")]))
             .column("out")
             .expect("a column")
             .str()
@@ -506,7 +506,7 @@ fn a_join_gives_one_string_and_skips_nulls_unless_it_is_asked_to_keep_them() {
         joined(&given("ignore_nulls", boolean(false))),
         some(&[None])
     );
-    // One value, whatever the rows, and a string, whatever it joins.
+    // A scalar, whatever the rows, and a string, whatever it joins.
     let one = method("Expr.str.join", col("i"), &no_arguments()).unwrap();
     assert_eq!(dtype_of(&one), DataType::String);
 }
@@ -518,8 +518,8 @@ fn a_str_method_refuses_integers() {
         "Expr.str.len_chars",
         "Expr.str.reverse",
     ] {
-        let on_numbers = method(id, col("i"), &no_arguments()).expect("the method builds");
-        let frame = super::build::sample().select([on_numbers.alias("out")]);
+        let on_integers = method(id, col("i"), &no_arguments()).expect("the method builds");
+        let frame = super::build::sample().select([on_integers.alias("out")]);
         assert!(frame.clone().collect().is_err(), "{id} refuses integers");
     }
 }

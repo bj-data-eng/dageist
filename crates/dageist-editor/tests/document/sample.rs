@@ -1,5 +1,5 @@
 //! `Expr.sample` and `Expr.list.sample`: the rule that refuses a call that gives both `n` and a
-//! `fraction`, the one value `Expr.sample` reads its count as, the count it gives and the seed. The
+//! `fraction`, the scalar `Expr.sample` reads its count as, the count it gives and the seed. The
 //! walk says each before and without asking Polars of the rows. The grids of the adapter's harness
 //! hold all of them to Polars; these are the walk's own answers to the document, each refused by
 //! exactly one named rule.
@@ -49,16 +49,16 @@ fn column(name: &str) -> Value {
     call("polars.col", json!({ "name": { "columns": [name] } }))
 }
 
-fn number(value: Value) -> Value {
+fn literal(value: Value) -> Value {
     expression_from(call("polars.lit", json!({ "value": value })), Vec::new())
 }
 
-fn integer_literal(number_given: i64) -> Value {
-    number(json!({ "integer": number_given }))
+fn integer_literal(value: i64) -> Value {
+    literal(json!({ "integer": value }))
 }
 
-fn share(number_given: f64) -> Value {
-    number(json!({ "float": number_given }))
+fn share(value: f64) -> Value {
+    literal(json!({ "float": value }))
 }
 
 /// The expression `receiver.entry(arguments)`.
@@ -109,7 +109,7 @@ fn a_call_given_both_n_and_a_fraction_is_refused_at_the_fraction_in_pythons_word
 #[test]
 fn a_null_literal_is_given_and_a_call_given_one_of_the_two_or_neither_is_not_refused_by_the_rule() {
     for (entry, receiver) in ENTRIES {
-        let null_with_dtype = number(json!({ "boolean": null }));
+        let null_with_dtype = literal(json!({ "boolean": null }));
         let walk = walked(vec![sampled(
             receiver,
             entry,
@@ -167,12 +167,12 @@ fn a_sample_reads_its_count_as_a_scalar_and_the_sample_of_a_list_may_be_given_a_
         the_rule_of(&as_a_column).map(|(rule, _)| rule).as_deref(),
         Some("parameter-takes-one-value")
     );
-    let one_value = walked(vec![sampled(
+    let scalar = walked(vec![sampled(
         "n",
         "Expr.sample",
         json!({ "n": expression_from(column("n"), vec![call("Expr.first", json!({}))]) }),
     )]);
-    assert_eq!(the_rule_of(&one_value), None);
+    assert_eq!(the_rule_of(&scalar), None);
     let each = walked(vec![sampled(
         "l",
         "Expr.list.sample",
@@ -192,8 +192,8 @@ fn the_count_of_a_sample_intersects_the_count_of_a_slice_and_of_another_sample_w
             .as_deref(),
         Some("values-meet-in-count")
     );
-    // The count is exact: a sample of one value of the first value of a column is one value, which
-    // meets the column beside it.
+    // The count is exact: a sample of one value of the first value of a column is a scalar, which
+    // broadcasts with the column beside it.
     let of_the_first = |count: i64| {
         expression_from(
             column("n"),
@@ -229,7 +229,7 @@ fn the_count_of_a_sample_intersects_the_count_of_a_slice_and_of_another_sample_w
 #[test]
 fn a_count_given_an_integer_dtype_is_read_and_one_given_another_dtype_is_not() {
     // `lit(2, Boolean)` is `true`, which Polars reads as a count of 1: the walk does not say it
-    // is 2, so it meets a sample of one value and a sample of three alike.
+    // is 2, so it is taken beside a sample of one value and a sample of three alike.
     let literal_with_dtype = |dtype: &str| {
         expression_from(
             call(
@@ -261,7 +261,7 @@ fn a_count_given_an_integer_dtype_is_read_and_one_given_another_dtype_is_not() {
             "Float64 beside {beside}"
         );
     }
-    // A dtype of integers keeps the number: 2 of `Int8` is a count of 2.
+    // A dtype of integers keeps the numeric value: 2 of `Int8` is a count of 2.
     assert_eq!(
         pair(
             sample(literal_with_dtype("Int8")),
@@ -408,17 +408,17 @@ fn a_window_key_that_is_a_scalar_or_in_a_join_is_refused_before_the_call_that_gi
     let head = || vec![call("Expr.head", json!({ "n": integer_literal(1) }))];
     let parameter = |name: &str| Segment::Parameter(name.to_owned());
     for (entry, receiver) in ENTRIES {
-        // In what `group_by` evaluates, the key of a window that is one value is refused for what
+        // In what `group_by` evaluates, the key of a window that is a scalar is refused for what
         // it follows, before the walk reaches the call, and a key that is a column is not:
         // the call is refused for giving both. The refusal of the key stands at the call
-        // that makes it one value, which the sample follows, and says Polars' words for a
+        // that makes it a scalar, which the sample follows, and says Polars' words for a
         // key that is not elementwise; the refusal for giving both stands at the `fraction`
         // of the sample.
         for location in [
             "aggregate > over.partition_by",
             "having > over.partition_by",
         ] {
-            for (form, methods) in [("one value", first()), ("the first row", head())] {
+            for (form, methods) in [("a scalar", first()), ("the first row", head())] {
                 let refused = refusal_of_a_window_key(location, entry, receiver, methods);
                 assert_eq!(
                     refused.source,
@@ -458,13 +458,13 @@ fn a_window_key_that_is_a_scalar_or_in_a_join_is_refused_before_the_call_that_gi
                 refused.path
             );
         }
-        // In the key of a join, the key of a window is refused whatever it follows, at the first
-        // call of the key, with Polars' words for a join key that is not elementwise.
+        // In the key of a join, the key of a window is refused whatever it follows, at the root of
+        // the key, with Polars' words for a join key that is not elementwise.
         for location in ["join_left > over.partition_by", "join_left > over.order_by"] {
             let argument = location.trim_start_matches("join_left > over.");
             for (form, methods) in [
                 ("a column", Vec::new()),
-                ("one value", first()),
+                ("a scalar", first()),
                 ("the first row", head()),
             ] {
                 let refused = refusal_of_a_window_key(location, entry, receiver, methods);

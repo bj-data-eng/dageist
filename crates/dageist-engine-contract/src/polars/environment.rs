@@ -137,7 +137,7 @@ fn amount_changes(
     }
 }
 
-/// `percent` percent as the fraction Polars reads: the shortest decimal that is the same number,
+/// `percent` percent as the fraction Polars reads: the shortest decimal that is the same float,
 /// so 75 is `0.75`, 5 is `0.05` and 100 is `1`.
 fn share_of(percent: u8) -> String {
     (f64::from(percent) / 100.0).to_string()
@@ -269,7 +269,7 @@ mod tests {
             assert_eq!(share_of(percent), written);
         }
         for percent in 1..=100_u8 {
-            let read: f64 = share_of(percent).parse().expect("a number Polars reads");
+            let read: f64 = share_of(percent).parse().expect("a float Polars reads");
             assert!(
                 (read - f64::from(percent) / 100.0).abs() < 1e-12,
                 "{percent} percent read as {read}"

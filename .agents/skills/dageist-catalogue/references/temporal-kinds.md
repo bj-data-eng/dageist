@@ -52,9 +52,9 @@ Polars takes the words. Polars refuses at execution a local time that its word r
 ### Two Time Zones In One Operation
 
 Polars finds no supertype of a `Datetime` in one zone and a `Datetime` in another. The rule
-`moments-share-a-zone` refuses an operand that is in another zone than the value it meets. The
+`moments-share-a-zone` refuses an operand that is in another zone than the other value. The
 tables measured `UTC` and no zone, so they cannot say this. The walk follows the zone of a
-`Datetime` along its expression and compares the zones where two values meet.
+`Datetime` along its expression and compares the zones where one call combines two values.
 
 - The doc comment of `Rule::MomentsShareAZone` in
   [refusal.rs](../../../../crates/dageist-engine-contract/src/refusal.rs) lists the operations.
@@ -97,7 +97,7 @@ Python builds the call.
 - The tables hold these functions with no receiver.
 - `made_dtype` in [time.rs](../../../../crates/dageist-editor/src/document/walk/time.rs) gives the
   dtype from the time unit and the time zone of the call.
-- A call gives one value where each argument is one value. It gives a value for each row where
+- A call gives a scalar where each argument is a scalar. It gives a value for each row where
   one argument is not. The test
   `what_a_function_gives_is_a_scalar_of_a_scalar_parts_and_a_value_for_each_row_of_a_column` in
   [temporals_walked.rs](../../../../crates/dageist-editor/tests/document/temporals_walked.rs) holds

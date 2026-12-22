@@ -144,7 +144,7 @@ fn a_struct_of(fields: &[(&str, Dtype)]) -> Fields {
 }
 
 #[test]
-fn a_field_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may_not() {
+fn a_boolean_field_may_end_a_filters_predicate_and_a_numeric_field_may_not() {
     // The tables measured a read of a numeric field, which a predicate refuses; what is read is the
     // field.
     let fields = a_struct_of(&[("s", Dtype::Boolean), ("n", Dtype::Int64)]);
@@ -170,10 +170,10 @@ fn a_field_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may_not(
         matches!(allowed(&boolean).can_end(), Ending::Allowed),
         "{boolean:?}"
     );
-    let number = read("n");
+    let integer = read("n");
     assert!(
-        matches!(allowed(&number).can_end(), Ending::Refused(_)),
-        "{number:?}"
+        matches!(allowed(&integer).can_end(), Ending::Refused(_)),
+        "{integer:?}"
     );
 }
 
@@ -285,12 +285,12 @@ fn arithmetic_on_a_struct_is_refused_where_the_context_refuses_every_method() {
             },
         )
     };
-    let number = offer(
+    let on_an_integer = offer(
         entry("Expr.add"),
         &after(Representative::Int64),
         &Chosen::default(),
     );
-    assert!(number.refusal().is_some(), "{number:?}");
+    assert!(on_an_integer.refusal().is_some(), "{on_an_integer:?}");
     let on_a_struct = offer(
         entry("Expr.add"),
         &after(Representative::Struct),

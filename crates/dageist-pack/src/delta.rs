@@ -1,6 +1,6 @@
 //! Git's delta format: how a target is made from a base.
 //!
-//! A delta starts with the base's length and the target's, each as a little-endian number of
+//! A delta starts with the base's length and the target's, each as a little-endian integer of
 //! seven bits a byte, the eighth bit saying another byte follows. Then come instructions, each
 //! starting with one byte:
 //!

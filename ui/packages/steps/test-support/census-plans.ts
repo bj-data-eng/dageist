@@ -74,7 +74,7 @@ class Findings {
   }
 }
 
-/** The kind each kind of literal makes an expression begin with, by the words of the census. */
+/** The kind of root each kind of literal makes, by the words of the census. */
 const LITERAL_ROOTS: Readonly<Record<string, string>> = {
   integer: 'literalInteger',
   float: 'literalFloat',
@@ -84,7 +84,7 @@ const LITERAL_ROOTS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Whether the grid test runs an expression that begins with the kind `kind`, and with the entry
+ * Whether the grid test runs an expression with a root of the kind `kind`, and with the entry
  * `entry` where it is a function.
  */
 function runsRoot(kind: string, entry: string | null = null): boolean {
@@ -192,7 +192,7 @@ function targetKind(target: LiteralTargetKind): ParameterKindView {
 }
 
 /**
- * Holds the kinds an expression begins with, and the literals, against those the grid test runs.
+ * Holds the kinds of root, and the literals, against those the grid test runs.
  */
 function planRoots(census: Census, found: Findings): void {
   for (const root of census.roots) {
@@ -254,7 +254,7 @@ function heldArgument(literal: string): ArgumentView | null {
 
 /**
  * Holds the numeric, string and Boolean literals a document holds, and the parsings of typed input,
- * against the kinds an expression begins with and the controls.
+ * against the kinds of root and the controls.
  */
 function planLiterals(census: Census, found: Findings): void {
   for (const value of census.literalValues) {
@@ -284,7 +284,7 @@ function planLiterals(census: Census, found: Findings): void {
     if (kind === undefined) {
       found.lacks(`${words}: no root`);
     } else if (reading.target.kind === 'expression' && reading.dtype !== null) {
-      // A string typed where an expression begins is a first call, which leads to the dtype the
+      // A string typed at the root of an expression is a root call, which leads to the dtype the
       // host gave it.
       const { dtype } = reading;
       const root = ROOTS.find((candidate) => candidate.kind === kind);
@@ -402,7 +402,7 @@ function causeOf(cause: string, refusal: unknown, reason: string): unknown {
   }
 }
 
-/** The location of a step the census builds, at what an expression begins with. */
+/** The location of a step the census builds, at the root of an expression. */
 function locationOf(index: number, id: string): unknown {
   return { stepIndex: index, stepId: id, path: [{ kind: 'root' }] };
 }
@@ -790,8 +790,8 @@ function withParameter(field: string, value: unknown): unknown {
 }
 
 /**
- * What the editor shows as the dtype after what the expression at `key` in the only step of `run`
- * begins with, or `null`.
+ * What the editor shows as the dtype after the root of the expression at `key` in the only step of
+ * `run`, or `null`.
  */
 export type DtypeShown = (run: RunView, key: string) => string | null;
 

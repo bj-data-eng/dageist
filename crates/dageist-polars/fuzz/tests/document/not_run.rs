@@ -185,9 +185,9 @@ fn a_date_as_the_predicate_of_a_sort_key() -> Value {
     step("s", "LazyFrame.sort", json!({ "by": many(vec![key]) }))
 }
 
-/// The sort key `when(f.last() < a.first()).then(f.sum())`, with `a` of dates: a boolean is
-/// compared with a date, which the tables record Polars refusing, and Polars drops a sort key of
-/// one value without evaluating it.
+/// The sort key `when(f.last() < a.first()).then(f.sum())`, with `a` of dates: a Boolean is
+/// compared with a date, which the tables record Polars refusing, and Polars drops a scalar sort
+/// key without evaluating it.
 fn a_boolean_compared_with_a_date_in_a_sort_key() -> Value {
     let predicate = col_then(
         "f",
@@ -230,7 +230,10 @@ fn a_step_refused_by_a_rule_that_polars_resolves_is_refused_and_not_collected() 
             SortMultipleOptions::default(),
         )
         .collect_schema();
-    assert!(asked.is_ok(), "Polars plans the step: {asked:?}");
+    assert!(
+        asked.is_ok(),
+        "Polars resolves the schema of the step: {asked:?}"
+    );
     let walked =
         assert_refused_and_not_collected(a_date_as_the_predicate_of_a_sort_key(), &working);
     assert!(
@@ -253,7 +256,10 @@ fn a_step_the_tables_record_polars_refusing_that_polars_resolves_is_refused_and_
             SortMultipleOptions::default(),
         )
         .collect_schema();
-    assert!(asked.is_ok(), "Polars plans the step: {asked:?}");
+    assert!(
+        asked.is_ok(),
+        "Polars resolves the schema of the step: {asked:?}"
+    );
     let walked =
         assert_refused_and_not_collected(a_boolean_compared_with_a_date_in_a_sort_key(), &working);
     assert!(

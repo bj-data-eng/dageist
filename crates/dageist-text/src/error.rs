@@ -136,15 +136,16 @@ impl fmt::Display for Problem {
                  dict for a double-starred one",
             ),
             Self::StringForAnExpression => formatter.write_str(
-                "text where an expression goes is a column in some Polars methods and a literal \
-                 in others; write `pl.col(...)` or `pl.lit(...)`",
+                "a string in place of an expression is a column in some Polars methods and a \
+                 literal in others. Write `pl.col(...)` or `pl.lit(...)`",
             ),
             Self::NoneForAnExpression => formatter.write_str(
                 "`None` where an expression goes is the argument left out in some Polars methods; \
                  leave it out, or write `pl.lit(None)`",
             ),
             Self::MethodOfALiteral => formatter.write_str(
-                "a literal has no methods here; start the expression from `pl.lit(...)`",
+                "a literal has no methods here; write `pl.lit(...)` as the root of the \
+                 expression",
             ),
             Self::IntegerOutOfRange(written) => {
                 write!(formatter, "{written} is beyond what an `Int64` holds")

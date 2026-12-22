@@ -1,8 +1,8 @@
 /**
  * @file Test support: the grid test's statement of which words of the editor stand at a position
  * and which group of a list each entry is picked from. It is built from what the components call,
- * the groups a word lists, how an entry's parameters are set, the functions an expression begins
- * with and the parameters a step's head draws, but the components do not call it: they compose
+ * the groups a word lists, how an entry's parameters are set, the root functions and the
+ * parameters a step's head draws, but the components do not call it: they compose
  * their words by their structure, and this says what that structure puts at each position. It is
  * not part of the package's front door.
  */
@@ -92,9 +92,9 @@ function nestedIsDrawn(catalogue: Catalogue, nested: string): boolean {
 }
 
 /**
- * Returns whether an argument holds the innermost position of `context`, which is where an
- * expression begins there: the position of an entry's parameter that is drawn beside the method's
- * name, or the step's first parameter, as `settingOf` says.
+ * Returns whether an argument holds the innermost position of `context`, which is where the root
+ * of an expression stands there: the position of an entry's parameter that is drawn beside the
+ * method's name, or the step's first parameter, as `settingOf` says.
  */
 function argumentHolds(catalogue: Catalogue, context: ContextView): boolean {
   const innermost: ContextPositionView =
@@ -119,8 +119,8 @@ const REMEMBERED = new WeakMap<Catalogue, Map<string, readonly ListedWord[]>>();
 
 /**
  * Returns the words of the editor that stand at a position of `context` and `kind` and list what
- * the engine allows there. Where an expression begins, a value slot stands wherever a step's head
- * or an option draws a parameter that holds one there, the word an expression begins with stands
+ * the engine allows there. At the root of an expression, a value slot stands wherever a step's head
+ * or an option draws a parameter that holds one there, the root word of an expression stands
  * with it, and the argument of a method stands where the position that holds the expression is
  * held by an argument of some entry, as the catalogue's parameter settings say.
  * After a value, a list adds a method after it and the name of a method that stands there swaps it.
@@ -190,8 +190,7 @@ export function routeOf(entry: EntryView): Route {
   // A column is one `columns` picks and a literal one `values` does.
   if (entry.id === COLUMN_ID) return { route: 'group', group: 'columns' };
   if (entry.id === LITERAL_ID) return { route: 'group', group: 'values' };
-  // Every other function begins an expression from the list of functions, and `when` is one of
-  // them.
+  // Every other function becomes a root from the list of functions, and `when` is one of them.
   if (entry.applies === 'function' || entry.id === conditionId('when')) {
     return { route: 'group', group: 'functions' };
   }
@@ -207,7 +206,7 @@ export function routeOf(entry: EntryView): Route {
 /**
  * Returns whether a person can pick or make `entry` at `insertionPoint`: a word stands there whose list
  * holds the group the entry is picked from, or, for a method made with a function, the function can
- * be picked where an expression begins in the same context and the position is inside a condition.
+ * be picked at a root in the same context and the position is inside a condition.
  */
 export function canPick(
   catalogue: Catalogue,
@@ -237,7 +236,7 @@ export function canPick(
 
 /**
  * Returns what can be done to the part a value slot draws for `drawing`: a value drawn as an
- * expression is drawn by the expression, whose part is the word it begins with, and one drawn as
+ * expression is drawn by the expression, whose part is its root word, and one drawn as
  * one word by the slot, whose part is a word, which a method can follow where it is a connected
  * input or a literal.
  */

@@ -59,8 +59,8 @@ fn dt_date_is_offered_after_a_datetime_and_refused_after_a_string_with_polars_re
     let offered = verdict("Expr.dt.date", &select_after(Representative::Datetime), &[]);
     assert_eq!(result_of(&offered).as_deref(), Some("Date"), "{offered:?}");
     let refused = verdict("Expr.dt.date", &select_after(Representative::String), &[]);
-    let refusal = refused.refusal().expect("refused after text");
-    // The schema resolves and the rows refuse it: only running it shows the mistake.
+    let refusal = refused.refusal().expect("refused after a string");
+    // The schema resolves and only execution refuses it.
     assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Execution));
     assert!(
         refusal.reason().contains("Datetime or Date"),
@@ -246,7 +246,7 @@ fn a_repeated_pair_of_key_names_is_refused_by_a_rule_only_in_a_joins_own_keys() 
 }
 
 #[test]
-fn a_key_with_a_single_value_beside_a_column_is_refused_by_a_rule_only_in_a_joins_own_keys() {
+fn a_key_with_a_scalar_beside_a_column_is_refused_by_a_rule_only_in_a_joins_own_keys() {
     for context in [
         Context::step(Outer::JoinLeft),
         Context::step(Outer::JoinRight),
@@ -258,7 +258,7 @@ fn a_key_with_a_single_value_beside_a_column_is_refused_by_a_rule_only_in_a_join
             "{context}"
         );
     }
-    // Polars accepts a window whose key holds a single value beside a column,
+    // Polars accepts a window whose key holds a scalar beside a column,
     // in every position that holds a window, and a sort key.
     for context in [
         Context::inside(Outer::Select, Nested::PartitionBy),
@@ -303,7 +303,7 @@ fn a_key_with_a_single_value_beside_a_column_is_refused_by_a_rule_only_in_a_join
 }
 
 #[test]
-fn a_pivot_aggregate_must_give_one_value_although_polars_lets_it_give_more() {
+fn a_pivot_aggregate_must_be_a_scalar_although_polars_accepts_more_values() {
     let pivot = |shape| {
         InsertionPoint::new(
             Context::step(Outer::PivotAggregate),
@@ -313,7 +313,7 @@ fn a_pivot_aggregate_must_give_one_value_although_polars_lets_it_give_more() {
             },
         )
     };
-    // A sum is a scalar for a group, a running sum is a value for each row of it.
+    // A sum is a scalar for a group, a running sum gives one value per row of it.
     let sum = verdict("Expr.sum", &pivot(ResultLength::FrameLength), &[]);
     let sum = sum.allowance().expect("a sum is offered");
     assert_eq!(sum.result_length(), ResultLength::Scalar);
@@ -331,7 +331,7 @@ fn a_pivot_aggregate_must_give_one_value_although_polars_lets_it_give_more() {
         refusal.source(),
         RefusalSource::Rule(Rule::PivotAggregateGivesOneValue)
     );
-    // An expression that has given one value keeps giving one.
+    // An expression that is a scalar stays one.
     let one = verdict("Expr.cum_sum", &pivot(ResultLength::Scalar), &[]);
     assert!(one.allowance().expect("offered").can_end().is_allowed());
 
@@ -399,7 +399,7 @@ fn element_is_in_a_pivot_aggregate_and_nowhere_else() {
 /// the call decides.
 
 #[test]
-fn a_window_that_joins_after_one_value_is_not_known_to_give_a_list() {
+fn a_window_that_joins_after_a_scalar_is_not_known_to_give_a_list() {
     // The option table was measured on a column. After an aggregate, a window
     // that joins gives the value again, and Polars says so.
     let insertion_point = InsertionPoint::new(
@@ -767,7 +767,7 @@ fn dt_date_after_a_datetime_may_be_in_the_middle_of_a_filter_predicate() {
 
 #[test]
 fn cum_sum_after_an_integer_may_be_in_the_middle_of_a_filter_predicate() {
-    // Polars, by hand: a running sum compared with a number filters.
+    // Polars, by hand: a running sum compared with an integer filters.
     assert!(matches!(
         filtered(Representative::Int64, col("a").cum_sum(false).gt(2)),
         Seen::Ran(_)
@@ -781,7 +781,7 @@ fn cum_sum_after_an_integer_may_be_in_the_middle_of_a_filter_predicate() {
 
 #[test]
 fn sum_after_an_integer_may_be_in_the_middle_of_a_filter_predicate() {
-    // Polars, by hand: a total compared with a number filters.
+    // Polars, by hand: a total compared with an integer filters.
     assert!(matches!(
         filtered(Representative::Int64, col("a").sum().gt(2)),
         Seen::Ran(_)
@@ -795,7 +795,7 @@ fn sum_after_an_integer_may_be_in_the_middle_of_a_filter_predicate() {
 
 #[test]
 fn len_after_an_integer_may_be_in_the_middle_of_a_filter_predicate() {
-    // Polars, by hand: a count compared with a number filters.
+    // Polars, by hand: a count compared with an integer filters.
     assert!(matches!(
         filtered(Representative::Int64, col("a").len().gt(0)),
         Seen::Ran(_)

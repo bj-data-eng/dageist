@@ -18,8 +18,8 @@ pub enum Literal {
     String(String),
     /// A Boolean, `True` or `False`.
     Boolean(bool),
-    /// A list of numbers, strings and Booleans, one deep: no item of it is a list. The dtype of the
-    /// list is the one Python gives its items, which [`class`](Self::class) works out.
+    /// A list of integers, floats, strings and Booleans, one deep: no item of it is a list. The
+    /// dtype of the list is the one Python gives its items, which [`class`](Self::class) works out.
     List(Vec<Literal>),
 }
 

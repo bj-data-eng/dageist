@@ -8,12 +8,12 @@
 //!
 //! What the grids cross:
 //!
-//! - every method on a column of every class, with the strings that read the name of the column
-//!   (none, the prefix of it, a string it does not hold), on three tables (three rows with a null
-//!   among them, zero rows, every column all null), in the in-memory and the streaming engine,
+//! - every method on a column of every class, with the strings that read the name of the column (an
+//!   empty string, the prefix of it, a string it does not hold), on three tables (three rows with a
+//!   null among them, zero rows, every column all null), in the in-memory and the streaming engine,
 //!   holding the names and the dtype in full that the walk gives to what Polars resolves;
 //! - every method with every string, on a column of integers and on a struct, which holds the
-//!   strings that meet the characters of a name, a regular expression and a replacement, with the
+//!   strings that test the characters of a name, a regular expression and a replacement, with the
 //!   Boolean parameter `literal` unset, true and false;
 //! - `replace` with patterns that match no character, the name, a part of it, every character, a
 //!   group and a pattern Polars cannot parse, and values that name a group, a number of one, a
@@ -83,7 +83,7 @@ use serde_json::{Value, json};
 
 use super::rolling::{NO_CLASS, known_unbuildable};
 
-/// A string a call is given, as it stands to the name of the column it meets.
+/// A string a call is given, as it stands to the name of the column the call follows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum StringArgument {
     Empty,
@@ -128,7 +128,7 @@ impl StringArgument {
 
     const fn label(self) -> &'static str {
         match self {
-            Self::Empty => "no text",
+            Self::Empty => "an empty string",
             Self::StartOfName => "the start of the name",
             Self::EndOfName => "the end of the name",
             Self::WholeName => "the whole name",
@@ -431,7 +431,7 @@ enum Receiver {
     ColumnFilteredByConstraint,
     /// `m + column`: the left side is read first.
     ColumnAddedToAnother,
-    /// `1 + column`: a number on the left reads no column.
+    /// `1 + column`: a literal on the left reads no column.
     ColumnAddedToALiteral,
     /// `coalesce(m, column)` with its arguments written the other way round.
     CoalesceOutOfOrder,
@@ -586,15 +586,15 @@ impl Receiver {
         ),
         ("a condition on a constraint", Self::ConstraintOnly),
         (
-            "a condition on a flag and a constraint",
+            "a condition on a Boolean and a constraint",
             Self::PredicateAndConstraint,
         ),
         (
-            "a number filtered by a constraint",
+            "an integer literal filtered by a constraint",
             Self::LiteralFilteredByConstraint,
         ),
         (
-            "a number filtered by a flag and a constraint",
+            "an integer literal filtered by a Boolean and a constraint",
             Self::LiteralFilteredByPredicateAndConstraint,
         ),
         (
@@ -602,7 +602,10 @@ impl Receiver {
             Self::ColumnFilteredByConstraint,
         ),
         ("a column added to the column", Self::ColumnAddedToAnother),
-        ("a number added to the column", Self::ColumnAddedToALiteral),
+        (
+            "an integer literal added to the column",
+            Self::ColumnAddedToALiteral,
+        ),
         ("a coalesce written out of order", Self::CoalesceOutOfOrder),
         ("a maximum of two columns", Self::MaxOfTwo),
         ("a duration written out of order", Self::DurationOutOfOrder),
@@ -643,10 +646,16 @@ impl Receiver {
             Self::Nested(Nest::ConcatArr),
         ),
         ("a struct of two names", Self::Nested(Nest::Struct)),
-        ("a number added to two names", Self::Nested(Nest::Add)),
+        (
+            "an integer literal added to two names",
+            Self::Nested(Nest::Add),
+        ),
         ("an angle of two names", Self::Nested(Nest::Arctan2)),
         ("a correlation of two names", Self::Nested(Nest::Corr)),
-        ("a text formatted of two names", Self::Nested(Nest::Format)),
+        (
+            "a string formatted of two names",
+            Self::Nested(Nest::Format),
+        ),
     ];
 
     /// The base expression and the methods that follow it.
@@ -841,10 +850,10 @@ impl Receiver {
 }
 
 impl Nest {
-    /// The column read beside the column of the cell in the one `col`, which a dtype of its own
+    /// The column read beside the column of the cell in the one `col`, which has a dtype of its own
     /// that the call accepts beside the first: an integer for the numeric calls, a Boolean for
-    /// `all` and `any`, and a string for the two calls that write one, where the pair of a number
-    /// and a string is the case they are held for.
+    /// `all` and `any`, and a string for the two calls that write one, where the pair of a numeric
+    /// value and a string is the case they are held for.
     const fn partner(self) -> &'static str {
         match self {
             Self::AllHorizontal | Self::AnyHorizontal => "f",
@@ -1291,12 +1300,13 @@ fn a_list_concatenation_of_several_columns_is_named_as_polars_names_it() {
 /// concatenation. No list or array of the world is left out: a cell compares the names of the
 /// columns, which do not depend on the inner dtype, and the walk gives the concatenation of several
 /// columns no dtype. Polars 2.2.0 resolves the receiver, argument and condition shapes for every
-/// one of them. It refuses the literal shape, `lit(1).implode().list.concat(col(a, b))` with the
-/// literal an `Int64`, wherever it finds no supertype of the literal's dtype and what the columns
-/// hold, which is so of every array and of no list of the world. It refuses `prefix_fields` and
-/// `suffix_fields` in every shape, as a concatenation gives no struct. A cell Polars refuses is
-/// "the walk cannot tell, Polars refuses" and compares no name. A column that is neither a list nor
-/// an array has no list for the call to concatenate.
+/// one of them. It refuses the literal shape, `lit(1).implode().list.concat(col(a, b))`, where it
+/// finds no supertype for the literal's `Int64` and the columns. It takes the inner dtype of a list
+/// column and the whole dtype of an array column. So it refuses every array of the world and no
+/// list of the world. It refuses `prefix_fields` and `suffix_fields` in every shape, as a
+/// concatenation gives no struct. A cell Polars refuses is "the walk cannot tell, Polars refuses"
+/// and compares no name. A column that is neither a list nor an array has no list for the call to
+/// concatenate.
 fn list_classes() -> Choices<Column> {
     World::get()
         .columns_of_run("column")
@@ -1406,14 +1416,14 @@ fn followers() -> Choices<Vec<Naming>> {
     Choices::of("then", axis)
 }
 
-/// The calls that go on from a name's, which meet the value the expression gives.
+/// The calls that go on from a name's, which read the value the expression gives.
 fn goes_on() -> Choices<Vec<Value>> {
     Choices::of(
         "after",
         [
             ("nothing", Vec::new()),
             (
-                "a cast to text",
+                "a cast to String",
                 vec![call("Expr.cast", json!({ "dtype": { "dtype": "String" } }))],
             ),
             ("is_null", vec![call("Expr.is_null", json!({}))]),
@@ -1610,8 +1620,8 @@ fn field_verdicts() -> Verdicts<Outcome> {
         .judge(judged_struct)
 }
 
-/// Judges a cell whose expression begins with the struct column `s`: the unnest the base expression
-/// stands for is left out, and a `name` method follows the column.
+/// Judges a cell whose expression has the struct column `s` as its root: the unnest the base
+/// expression stands for is left out, and a `name` method follows the column.
 fn judged_struct(point: &Point) -> Judged<Outcome> {
     let mut point = point.clone();
     point.receiver = None;
@@ -1943,7 +1953,7 @@ fn join_key_verdicts() -> Verdicts<Outcome> {
             .leave_out(
                 "every other class",
                 "a key is a name and calls that no class changes; the classes a join can pair and \
-                 whose refusals differ are a number, a string and a struct, and the grids of the \
+                 whose refusals differ are numeric, string and struct, and the grids of the \
                  join keys hold the rest",
             ),
             |point, held| {
@@ -1997,7 +2007,7 @@ fn join_pair_verdicts() -> Verdicts<Outcome> {
                 [
                     ("name.keep", vec![Method::Name(Naming::Keep)]),
                     (
-                        "name.prefix of no text",
+                        "name.prefix of an empty string",
                         vec![Method::Name(Naming::Prefix(StringArgument::Empty))],
                     ),
                 ],
@@ -2131,7 +2141,7 @@ fn known_several_columns() -> Vec<Known<Kind>> {
                     "a list joined of two names",
                     "a struct of two names",
                     "a sum across two names",
-                    "a text formatted of two names",
+                    "a string formatted of two names",
                     "a string joined of two names",
                     "an angle of two names",
                     "a minimum across two names",
@@ -2142,7 +2152,7 @@ fn known_several_columns() -> Vec<Known<Kind>> {
                     "running sums across two names",
                     "an array joined of two names",
                     "a correlation of two names",
-                    "a number added to two names",
+                    "an integer literal added to two names",
                 ],
             ),
             "a call given the several columns of one `col` as an input has no dtype for that input \
@@ -2185,8 +2195,8 @@ fn known_receivers_without_a_dtype() -> Vec<Known<Kind>> {
             Pattern::new().one_of(
                 "receiver",
                 [
-                    "a number filtered by a constraint",
-                    "a number filtered by a flag and a constraint",
+                    "an integer literal filtered by a constraint",
+                    "an integer literal filtered by a Boolean and a constraint",
                     "the column filtered by a constraint",
                 ],
             ),

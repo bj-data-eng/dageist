@@ -9,7 +9,7 @@
 //! # The rule
 //!
 //! A sample with replacement draws at most `g` times the values of what it is called on: `n` values
-//! for each column, group, window or list it samples and none from an empty one, or `fraction`
+//! for each column, group, window or sub-list it samples and none from an empty one, or `fraction`
 //! times its length. So the values the samples of a document draw are at most the product of their
 //! `g` times the values they are called on, whatever else the document does: another step, and
 //! lists or rows the document makes itself, do not change it. (A count that another call reads from
@@ -33,27 +33,27 @@
 //!
 //! 1. `polars.lit` with a `value` and at most a `dtype` and no method after it, where the `value`
 //!    is an integer, a float, a Boolean or null and the `dtype` is absent or an integer, float,
-//!    Boolean, `Date`, `Time`, `Datetime` or `Duration` dtype. The size is the number itself where
+//!    Boolean, `Date`, `Time`, `Datetime` or `Duration` dtype. The size is the `value` itself where
 //!    its absolute value is at most [`doc::MOST_GROWTH_OF_SAMPLES`] (a Boolean and a null count as
-//!    1); a larger number, a number that is not finite and any other dtype (`String`, `Null`, a
+//!    1). A larger value, a value that is not finite and any other dtype (`String`, `Null`, a
 //!    `List`) are unread. No cast is read, because a cast can change a unit: `lit(1000)` cast to
 //!    `Datetime("ms")` and then to `Datetime("ns")` is read by Polars as 1,000,000,000. Nor is a
-//!    string, whatever it holds, or arithmetic or an aggregation. A strict cast of a finite number
+//!    string, whatever it holds, or arithmetic or an aggregation. A strict cast of a finite value
 //!    past what a float dtype holds gives an infinity (`-1e300` as `Float32` is minus infinity),
-//!    which is one more reason a number past 16 is unread; the check of the builders holds it.
+//!    which is one more reason a value past 16 is unread; the check of the builders holds it.
 //! 2. In a document of exactly one step, `polars.len()` with no method after it, read as the most
-//!    the tables, the connected lists and the lists and arrays of their columns hold, and
+//!    the tables, the connected lists and the sub-lists and sub-arrays of their columns hold, and
 //!    `polars.col` of exactly one name that is neither `*` nor a regular expression, alone or
 //!    followed by exactly one of `Expr.first`, `Expr.last`, `Expr.min` and `Expr.max`, read as the
-//!    largest number any column of the tables and lists holds (an infinity included, which holds
-//!    the document). In a document of several steps a size that is not a literal is unread, because
-//!    a step before it can make any column and any length.
+//!    largest numeric value any column of the tables and lists holds (an infinity included, which
+//!    holds the document). In a document of several steps a size that is not a literal is unread,
+//!    because a step before it can make any column and any length.
 //!
-//! The text is read as one JSON value, indented or not, and only where it is not one value, line by
-//! line (a string of several JSON values, one to a line); a string that parses whole holds every
-//! fragment a line of it would. Where a line cannot be read, the text is held back if it contains
+//! The string is read as one JSON value, indented or not, and only where it is not one value, line
+//! by line (a string of several JSON values, one to a line); a string that parses whole holds every
+//! fragment a line of it would. Where a line cannot be read, the string is held back if it contains
 //! `sample` or a backslash followed by `u`, since the document reader decodes `\u` escapes and
-//! takes deeper nesting than `serde_json` does, so the text may name a sample in a way the guard
+//! takes deeper nesting than `serde_json` does, so the string may name a sample in a way the guard
 //! cannot see: the guard fails closed. A case that is held back is no cell to run, and `Case` makes
 //! it unbuildable.
 
@@ -91,8 +91,8 @@ fn may_name_a_sample(text: &str) -> bool {
     text.contains("sample") || text.contains("\\u")
 }
 
-/// The fragments of JSON that `text` holds: the whole of it as a scalar, or, where it is not one
-/// value, each of its lines that is not blank and can be read. Whether a line could not be read is
+/// The fragments of JSON that `text` holds: the whole of it as one JSON value, or, where it is not
+/// one, each of its lines that is not blank and can be read. Whether a line could not be read is
 /// the second of the pair.
 fn fragments(text: &str) -> (Vec<Value>, bool) {
     if let Ok(whole) = serde_json::from_str::<Value>(text) {
@@ -151,7 +151,7 @@ fn is_one_step(text: &str) -> bool {
 }
 
 /// What the tables a case runs on say of a size: the most elements one holds and its largest
-/// number.
+/// numeric value.
 struct Sizes {
     elements: usize,
     largest: f64,
@@ -175,9 +175,9 @@ impl Sizes {
         sizes
     }
 
-    /// Adds `series`: its length, and its numbers, those of a list, an array or a struct by their
-    /// elements and fields. A column that does not cast to a float is not counted: Polars refuses
-    /// it as a size before it draws.
+    /// Adds `series`: its length, and its numeric values, those of a `List`, `Array` or `Struct`
+    /// column by their elements and fields. A column that does not cast to a float is not counted:
+    /// Polars refuses it as a size before it draws.
     fn add(&mut self, series: &Series) {
         self.elements = self.elements.max(series.len());
         match series.dtype() {
@@ -273,7 +273,7 @@ fn reads_one_column(arguments: &Value) -> bool {
         })
 }
 
-/// The size of a `polars.lit` given `arguments`: its number where that is at most
+/// The size of a `polars.lit` given `arguments`: its numeric value where that is at most
 /// [`MOST_GROWTH_OF_SAMPLES`] in absolute value, and `None` otherwise.
 fn literal_size(arguments: &Value) -> Option<f64> {
     let map = arguments.as_object()?;
@@ -571,7 +571,7 @@ mod tests {
     }
 
     #[test]
-    fn a_string_a_dtype_that_is_no_number_and_a_number_a_dtype_changes_are_unread() {
+    fn a_string_a_dtype_the_guard_does_not_read_and_a_value_a_dtype_changes_are_unread() {
         for entry in SAMPLES {
             let held = |n: Value| asked_with_replacement(entry, json!({ "n": n }));
             for string in ["3", "abc", " 1", "NaN", "1e300", ""] {
@@ -581,11 +581,11 @@ mod tests {
             for dtype in ["String", "Null", "List(Int64)"] {
                 assert!(held(literal(three.clone(), dtype)), "{entry} {dtype}");
             }
-            // A finite number past what `Float32` holds is an infinity once it is cast.
+            // A finite value past what `Float32` holds is an infinity once it is cast.
             assert!(held(literal(doc::float(-1e300), "Float32")), "{entry}");
             assert!(held(literal(doc::integer(i64::MIN), "Float16")), "{entry}");
-            // The arguments of a literal that are no value and dtype, and a value that is no
-            // number.
+            // The arguments of a literal that are no value and dtype, and a value that is not
+            // numeric.
             for arguments in [
                 json!({ "value": doc::string("3") }),
                 json!({ "value": {"integer": 3}, "allow_object": doc::boolean(true) }),
@@ -599,7 +599,7 @@ mod tests {
     }
 
     #[test]
-    fn a_number_of_a_dtype_the_guard_reads_is_the_number_it_writes() {
+    fn an_integer_literal_of_a_dtype_the_guard_reads_is_the_value_it_writes() {
         for entry in SAMPLES {
             let held = |n: Value| asked_with_replacement(entry, json!({ "n": n }));
             for dtype in [
@@ -797,7 +797,7 @@ mod tests {
     }
 
     #[test]
-    fn a_size_that_reads_a_column_is_the_largest_number_the_tables_hold() {
+    fn a_size_that_reads_a_column_is_the_largest_numeric_value_the_tables_hold() {
         let big = df!("a" => [1_i64, 2, 3], "b" => [1_i64, 3, 3_000_000_000]).expect("a table");
         let size = |n: Value, table: &DataFrame| {
             held(
@@ -810,7 +810,7 @@ mod tests {
         let first = doc::then(column("b"), [end("Expr.first")]);
         assert!(!size(first.clone(), &three()));
         assert!(size(first, &big));
-        // The largest number of any column of the tables counts, whichever column is read.
+        // The largest numeric value of any column of the tables counts, whichever column is read.
         assert!(size(column("a"), &big));
         let long = DataFrame::new(17, vec![Series::new("a".into(), vec![1_i64; 17]).into()])
             .expect("a table");
@@ -858,20 +858,20 @@ mod tests {
     fn indented(n: i64) -> String {
         let text = sampled("Expr.sample", replacing(json!({ "n": integer_literal(n) })));
         let parsed: Value = serde_json::from_str(&text).expect("JSON");
-        serde_json::to_string_pretty(&parsed).expect("text")
+        serde_json::to_string_pretty(&parsed).expect("a string")
     }
 
     #[test]
     fn an_indented_document_is_read_whole_and_held_by_the_size_of_its_sample() {
-        // A string of several lines that parses as a scalar holds what a compact one does: the
-        // size decides, and not that the lines do not parse alone.
+        // A string of several lines that parses as one JSON value holds what a compact one does:
+        // the size decides, and not that the lines do not parse alone.
         assert!(indented(17).lines().count() > 10);
         assert!(held(&indented(17), &three()));
         assert!(!held(&indented(2), &three()));
         // The same document is one step, so a column is read in it.
         let text = sampled("Expr.sample", replacing(json!({ "n": column("a") })));
         let parsed: Value = serde_json::from_str(&text).expect("JSON");
-        let indented = serde_json::to_string_pretty(&parsed).expect("text");
+        let indented = serde_json::to_string_pretty(&parsed).expect("a string");
         let big = df!("a" => [1_i64, 3_000_000_000]).expect("a table");
         assert!(held(&indented, &big));
         assert!(!held(&indented, &three()));
@@ -879,7 +879,7 @@ mod tests {
 
     #[test]
     fn an_entry_written_with_an_escape_is_parsed_as_the_sample_it_names() {
-        // `\u0061` is an `a`: the text parses, and the entry is `Expr.sample`.
+        // `\u0061` is an `a`: the string parses, and the entry is `Expr.sample`.
         let escaped = |n: i64| {
             sampled("Expr.sample", replacing(json!({ "n": integer_literal(n) })))
                 .replace("Expr.sample", "Expr.s\\u0061mple")
@@ -890,7 +890,7 @@ mod tests {
         let pretty = |n: i64| {
             let parsed: Value = serde_json::from_str(&escaped(n)).expect("JSON");
             serde_json::to_string_pretty(&parsed)
-                .expect("text")
+                .expect("a string")
                 .replace("Expr.sample", "Expr.s\\u0061mple")
         };
         assert!(held(&pretty(17), &three()));
@@ -898,8 +898,8 @@ mod tests {
     }
 
     #[test]
-    fn an_indented_text_that_does_not_parse_and_names_a_sample_is_held() {
-        // A trailing comma, which the guard cannot read: the text is held whatever it asks.
+    fn an_indented_string_that_does_not_parse_and_names_a_sample_is_held() {
+        // A trailing comma, which the guard cannot read: the string is held whatever it asks.
         let broken = |n: i64| indented(n).replacen("\n  ]", ",\n  ]", 1);
         let text = broken(2);
         assert!(serde_json::from_str::<Value>(&text).is_err());
@@ -914,7 +914,7 @@ mod tests {
     }
 
     #[test]
-    fn a_text_that_cannot_be_read_and_names_a_sample_is_held() {
+    fn a_string_that_cannot_be_read_and_names_a_sample_is_held() {
         assert!(past_what_is_asked("Expr.sample {", &[&three()], &[]));
         assert!(past_what_is_asked(
             "{\"steps\": [] \nnot json Expr.list.sample",
@@ -933,7 +933,7 @@ mod tests {
     }
 
     #[test]
-    fn a_text_of_several_json_values_is_read_by_its_lines() {
+    fn a_string_of_several_json_values_is_read_by_its_lines() {
         // Two valid JSON lines are no one value, so the guard reads each: the second is a one-step
         // document with a sample with replacement, which the size decides.
         let lines = |n: i64| {
@@ -994,7 +994,7 @@ mod tests {
     }
 
     #[test]
-    fn a_number_in_a_connected_table_is_read_for_a_size_that_reads_a_column() {
+    fn a_numeric_value_in_a_connected_table_is_read_for_a_size_that_reads_a_column() {
         let big = df!("k" => [1_i64, 3_000_000_000]).expect("a table");
         let small = df!("k" => [1_i64, 3]).expect("a table");
         for entry in SAMPLES {
@@ -1048,7 +1048,7 @@ mod tests {
     }
 
     #[test]
-    fn a_number_in_a_list_an_array_or_a_struct_column_is_read_for_a_size_that_reads_a_column() {
+    fn a_numeric_value_in_a_list_array_or_struct_column_is_read_for_a_size_that_reads_a_column() {
         use polars::prelude::{IntoSeries, PlSmallStr};
         let inner = || Series::new(PlSmallStr::EMPTY, vec![1_i64, 3_000_000_000]);
         let list = Series::new("k".into(), vec![inner()]);

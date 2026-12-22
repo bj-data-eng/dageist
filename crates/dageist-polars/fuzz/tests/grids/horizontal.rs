@@ -20,7 +20,7 @@
 //!
 //! - no expression, for the functions that Python lets be written so;
 //! - one expression: a column of every class and dtype of the world, lists, arrays and structs
-//!   included, and how it is given: the column, one value of it, its first row, which runs on a
+//!   included, and how it is given: the column, a scalar of it, its first row, which runs on a
 //!   table of no rows and has no null among its values, a literal of the class, and a null of its
 //!   dtype;
 //! - two expressions: every class beside every class, each a column, and the second of each form: a
@@ -29,9 +29,9 @@
 //!   dtype, beside a first expression of a few classes in every form;
 //! - two expressions of every time unit, every time zone and every precision a datetime, a duration
 //!   and a decimal have, each beside each: the dtype a call gives is held to Polars in full there;
-//! - three expressions, and a call of more, each a column of a class of each kind, and a call of
-//!   more whose datetimes, durations and decimals are of different time units, time zones and
-//!   precisions;
+//! - three expressions, and a call of more, each a column of a class of one of several dtypes, and
+//!   a call of more whose datetimes, durations and decimals are of different time units, time zones
+//!   and precisions;
 //! - the Boolean parameter `ignore_nulls` of `sum_horizontal`, `mean_horizontal` and `concat_str`
 //!   set each way, beside every class, and the separator of `concat_str`, a string at each of the
 //!   edges of the framework's strings;
@@ -58,10 +58,10 @@
 //!   expressions are crossed in a select only, and with the receivers that the rule of each reads:
 //!   a context does not read an argument differently, and the grid of every context crosses each
 //!   function with its base arguments;
-//! - three expressions are crossed with a class of each kind, and a call of more with the classes
-//!   that decide what the functions give of integers, floats, strings and datetimes: the grid of
-//!   the pairs crosses every column of the world beside every column in a full run, and one column
-//!   of each dtype group beside one of each in a quick run.
+//! - three expressions are crossed with a class of each of several dtypes, and a call of more with
+//!   the classes that decide what the functions give of integers, floats, strings and datetimes:
+//!   the grid of the pairs crosses every column of the world beside every column in a full run, and
+//!   one column of each dtype group beside one of each in a quick run.
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
@@ -394,10 +394,10 @@ fn own_receivers() -> Choices<Column> {
     )
 }
 
-/// The classes three expressions and more are crossed with, one of each kind: the sums, the least
-/// and the greatest of an integer, a float, a string, a Boolean, a date, a datetime and a duration,
-/// the supertype of what Polars cannot find one for, a null, a decimal, a list, an array and a
-/// struct.
+/// The classes three expressions and more are crossed with, one of each of several dtypes: the
+/// sums, the least and the greatest of an integer, a float, a string, a Boolean, a date, a datetime
+/// and a duration, the supertype of what Polars cannot find one for, a null, a decimal, a list and
+/// a struct.
 const OF_EACH_DTYPE: [&str; 12] = [
     "Int8",
     "UInt64",
@@ -418,7 +418,7 @@ fn of_each_dtype(name: &'static str) -> Choices<Column> {
     World::get().classes(name).keep_unless(|label, _| {
         (!OF_EACH_DTYPE.contains(&label)).then(|| {
             format!(
-                "three expressions are crossed with a class of each kind: \
+                "three expressions are crossed with a class of each of several dtypes: \
                  {THE_PAIRS_CROSS_EVERY_COLUMN}"
             )
         })
@@ -706,7 +706,7 @@ fn units_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of three expressions, each a column of a class of each kind.
+/// The grid of three expressions, each a column of a class of one of several dtypes.
 fn threes_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("horizontal-threes")
@@ -738,8 +738,8 @@ fn many_expressions() -> Choices<Vec<&'static str>> {
         for (label, classes) in [
             ("integers", vec!["Int64"]),
             ("integers and floats", vec!["Int64", "Float64"]),
-            ("integers and text", vec!["Int64", "String"]),
-            ("flags", vec!["Boolean"]),
+            ("integers and strings", vec!["Int64", "String"]),
+            ("Booleans", vec!["Boolean"]),
             ("datetimes", vec!["Datetime(us)"]),
             (
                 "datetimes of every unit",
@@ -754,7 +754,7 @@ fn many_expressions() -> Choices<Vec<&'static str>> {
                 ],
             ),
             (
-                "lengths of time of every unit",
+                "durations of every unit",
                 vec!["Duration(ms)", "Duration(us)", "Duration(ns)"],
             ),
             (
@@ -932,27 +932,27 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().starts("third", ""),
-                "Polars meets three expressions or more by the supertype of one after another, to \
-                 which it casts each, which the pairs of the tables do not say, so the walk gives no \
-                 dtype of a call of three or more expressions of more than one class and leaves it \
-                 to Polars (#384)",
+                "Polars takes the supertype of three expressions or more one after another and \
+                 casts each to it, which the pairs of the tables do not say, so the walk gives no \
+                 dtype of a call of three or more expressions of more than one class and leaves \
+                 it to Polars (#384)",
             )
             .saying("the supertype of three or more expressions of different dtypes is not known"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().starts("expressions", ""),
-                "Polars meets three expressions or more by the supertype of one after another, to \
-                 which it casts each, which the pairs of the tables do not say, so the walk gives no \
-                 dtype of a call of three or more expressions of more than one class and leaves it \
-                 to Polars (#384)",
+                "Polars takes the supertype of three expressions or more one after another and \
+                 casts each to it, which the pairs of the tables do not say, so the walk gives no \
+                 dtype of a call of three or more expressions of more than one class and leaves \
+                 it to Polars (#384)",
             )
             .saying("the supertype of three or more expressions of different dtypes is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("form", "a typed null"),
-                "Polars gives a typed null a Boolean, a string or the dtype of the expression \
-                 beside it without casting any value, where the tables measure the unsupported \
-                 cast of the non-null values of the dtype (#228)",
+                Pattern::new().is("form", "a null with an explicit dtype"),
+                "Polars gives a null with an explicit dtype a Boolean, a string or the dtype of \
+                 the expression beside it without casting any value, where the tables measure the \
+                 unsupported cast of the non-null values of the dtype (#228)",
             )
             .saying_one_of(&[
                 "casting from ",
@@ -961,10 +961,11 @@ fn known() -> Vec<Known<Kind>> {
             ]),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().contains_one_of("operand", ["a typed null", "null as "]),
-                "Polars gives a typed null a Boolean, a string or the dtype of the expression \
-                 beside it without casting any value, where the tables measure the unsupported \
-                 cast of the non-null values of the dtype (#228)",
+                Pattern::new()
+                    .contains_one_of("operand", ["a null with an explicit dtype", "null as "]),
+                "Polars gives a null with an explicit dtype a Boolean, a string or the dtype of \
+                 the expression beside it without casting any value, where the tables measure the \
+                 unsupported cast of the non-null values of the dtype (#228)",
             )
             .saying_one_of(&[
                 "casting from ",
@@ -985,7 +986,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("context", "pivot aggregate"),
-                "Polars lets an aggregate that gives a value for each row of its group stand in a \
+                "Polars lets an aggregate that gives one value per row of its group stand in a \
                  pivot where the walk refuses it: stricter by design",
             )
             .saying("rule pivot-aggregate-gives-one-value"),
@@ -993,8 +994,8 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::PolarsPanicked,
                 Pattern::new().contains_one_of("operand", [" as Date", " as Datetime("]),
                 "Polars panics where a date literal is out of the range of `Date`, or a datetime \
-                 at the edge of `Int64` is formatted, when it makes the value to meet what is \
-                 beside it (#292)",
+                 at the edge of `Int64` is formatted, when it builds the value as an \
+                 operand (#292)",
             )
             .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
             Known::new(
@@ -1011,8 +1012,8 @@ fn known() -> Vec<Known<Kind>> {
                 ),
                 "a struct that is null is cast to the string that is beside it, which Polars does \
                  for a null and refuses for a struct that holds a value: the tables measured a \
-                 column of structs that do, and the one value or the first row of it, which Polars \
-                 reads as the one value it is, holds no value on the table of no rows (#258)",
+                 column of structs that do, and the first value or the first row of it, which \
+                 Polars takes as a scalar, holds no value on the table of no rows (#258)",
             )
             .saying("conversion from `struct"),
             Known::new(
@@ -1020,18 +1021,18 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new().one_of("function", ["polars.sum_horizontal"]),
                 "Polars fills the nulls of what it sums only where the values hold one, and \
                  refuses that for a list, an array or a struct (\"fill null strategy not yet \
-                 supported\"): the tables measured a column that holds nulls, and the one value or \
-                 the first row of it holds no null where the table has a row, which Polars sums as \
-                 it is (#258)",
+                 supported\"): the tables measured a column that holds nulls, and the first value \
+                 or the first row of it holds no null where the table has a row, which Polars \
+                 sums as it is (#258)",
             )
             .saying("fill null strategy not yet supported"),
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new().one_of("function", ["polars.sum_horizontal"]),
                 "Polars fills the nulls of what it sums where the values hold one, and refuses \
-                 that for a list, an array or a struct: the one value or the first row of a column \
-                 is a null on the table of no rows, which the tables, measured on a column of rows \
-                 with values and nulls both, do not cover (#258)",
+                 that for a list, an array or a struct: the first value or the first row of a \
+                 column is a null on the table of no rows, which the tables, measured on a column \
+                 of rows with values and nulls both, do not cover (#258)",
             )
             .saying("fill null strategy not yet supported"),
             Known::new(
@@ -1059,9 +1060,10 @@ fn known() -> Vec<Known<Kind>> {
                     .one_of("function", ["polars.all_horizontal", "polars.any_horizontal"])
                     .one_of("context", ["filter", "filter > condition.predicate"]),
                 "Polars reads the dtype of the predicate of a filter before it casts the \
-                 expressions of the call to a Boolean, so it refuses the call of numbers there and \
-                 takes it where another call stands over it, a disagreement of its own that the \
-                 walk does not copy: the call casts them wherever it stands (a Polars bug candidate, #292)",
+                 expressions of the call to a Boolean, so it refuses the call of numeric \
+                 expressions there and takes it where another call stands over it, a disagreement \
+                 of its own that the walk does not copy: the call casts them in every context \
+                 (a Polars bug candidate, #292)",
             )
             .saying_one_of(&[
                 "filter predicate must be of type",

@@ -357,8 +357,8 @@ fn a_sliced_list_literal_is_no_list_literal_whose_length_is_read() {
 }
 
 #[test]
-fn a_list_literal_of_numbers_is_refused_for_that_and_not_for_its_length() {
-    let numbers = expression_from(
+fn a_list_literal_of_integers_is_refused_for_that_and_not_for_its_length() {
+    let integers = expression_from(
         call(
             "polars.lit",
             json!({ "value": { "list": [{ "integer": 1 }, { "integer": 2 }, { "integer": 3 }] } }),
@@ -366,7 +366,7 @@ fn a_list_literal_of_numbers_is_refused_for_that_and_not_for_its_length() {
         vec![],
     );
     assert_ne!(
-        refused_by(replacing(numbers, words(&["1", "2"]))).as_deref(),
+        refused_by(replacing(integers, words(&["1", "2"]))).as_deref(),
         Some("replacement-list-meets-the-patterns")
     );
 }

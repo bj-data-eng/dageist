@@ -1,4 +1,4 @@
-//! What the walk knows of a list literal: `polars.lit` of a list is one value of the dtype of a
+//! What the walk knows of a list literal: `polars.lit` of a list is a scalar of the dtype of a
 //! list, which Python types by its elements or takes as the dtype given, and the walk refuses by a
 //! rule what Python refuses whatever the values are. The grid of the adapter's harness holds the
 //! rules to Polars; these are the walk's own answers to the document.

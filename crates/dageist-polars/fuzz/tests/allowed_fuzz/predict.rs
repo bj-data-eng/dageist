@@ -61,7 +61,7 @@ pub enum Verdict {
     Undetermined(String),
 }
 
-/// What the tables say an expression has after its first call and after each method.
+/// What the tables say an expression has after its root and after each method.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Traced {
     pub location: Location,
@@ -75,7 +75,7 @@ pub struct Prediction {
     pub expressions: Vec<Traced>,
 }
 
-/// What the walk found the expression to have after its first call and each method: what the next
+/// What the walk found the expression to have after its root and each method: what the next
 /// call follows, which is not what a call offered without an argument's dtype says it gives.
 fn traced(case: &Case, expression: &WalkedExpression) -> Traced {
     let (root, methods) = ask_polars::claimed_classes(&case.document.steps()[0], expression);
