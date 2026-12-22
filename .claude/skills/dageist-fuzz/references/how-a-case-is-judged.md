@@ -119,7 +119,7 @@ and the engine control come last. A case that no step settles is the finding
 `rule-refuses-what-polars-allows-<rule>`.
 
 The engine control applies to the rule `replacement-values-match-in-number`. The
-streaming engine runs a default of many values beside a scalar with the one value.
+streaming engine runs a default of many values beside a scalar and gives a scalar.
 The in-memory engine refuses it for lengths. The target asks the in-memory engine
 and counts such a case as stricter than Polars' streaming engine.
 
@@ -212,12 +212,12 @@ The focus must name a step that groups for a campaign to draw it. Grids and limi
 hold that step. A campaign draws the methods that give a count when the focus names
 them, because the controls leave counts of these kinds open:
 
-- A count that is the rows or one value whatever the rows are, as the indices that
+- A count that is the rows or a scalar whatever the rows are, as the indices that
   sort a column are. The limit `a-count-no-rows-change` holds it.
 - Counts in more than one location of one expression or condition. The limit
   `several-counts-in-one-item` holds them.
 - A count in the aggregate of a pivot, where the groups hold one or two values.
-- A count that meets a subexpression that Polars folds to a null.
+- A count beside a subexpression that Polars folds to a null.
 - A count that is a value that Polars broadcasts, as the predicate of a condition
   is, beside the values of a count.
 - A range that Polars refuses by the values its bounds hold at execution, or when

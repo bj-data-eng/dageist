@@ -274,17 +274,17 @@ in Polars by hand. Then decide which kind it is:
   it in that file. Add tests with the new probe. The tests show that if Polars
   allows the probe, refuses it for another reason, or refuses it at another
   call, the probe settles nothing. Further tests show that a refusal that a
-  control meets too does not settle a mismatch.
+  control gets too does not settle a mismatch.
 
   Polars skips a part for a cause, and evaluates it where that cause is absent.
   `allowed_fuzz/masks.rs` holds each cause as a pair of cases that differ in the
   cause alone. These pairs make sure that the target settles a part only where
   the cause is present.
-- **A count that is the rows or one value by chance**: the tables refuse a
+- **A count that is the rows or a scalar by chance**: the tables refuse a
   count of values that the data or the arguments decide. The refusal comes from
   the rules `values-meet-in-count` and `window-input-is-not-counted`, or from
   `it cannot end here` for a count. Polars allows the step, because the count is
-  the table's rows or one value. `head(10)` of three rows is an example, and so
+  the table's rows or a scalar. `head(10)` of three rows is an example, and so
   is `mode` of a column with one most common value.
 
   The target settles such a case by itself. The module doc comment of
@@ -294,7 +294,7 @@ in Polars by hand. Then decide which kind it is:
   An item with counts at more than one location has no control that changes one
   count alone. The limit `several-counts-in-one-item` excuses such a case where
   Polars refuses it for lengths once the counts differ. The probe above asks
-  about a sort key of one value that Polars drops, where Polars refuses the part
+  about a scalar sort key that Polars drops, where Polars refuses the part
   alone for lengths. For a dropped part whose count is by chance, the target asks
   about the part apart from the case.
 
@@ -305,7 +305,7 @@ in Polars by hand. Then decide which kind it is:
   A count can stay the rows with any rows, as the most common values of the
   indices that sort a column do. Such a count is not a case of this kind. The
   limit `a-count-no-rows-change` excuses it, because the sample's rows, the
-  controls above and every other input keep it at the rows or one value. If this
+  controls above and every other input keep it at the rows or a scalar. If this
   limit does not excuse such a case, report it, because the walk could know it.
 - **A named rule that is stricter by design**: a rule in `STRICTER_BY_DESIGN`
   of `allowed_fuzz/target.rs` refuses what Polars allows.

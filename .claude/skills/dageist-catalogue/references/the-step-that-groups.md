@@ -39,8 +39,8 @@ stands as Polars evaluates it in a group by, not as it does in a select.
 - Any other expression, such as `col("a") + 1`, gives the values of the group, as a `List` for
   each group. The report of the step gives this dtype, and the hint of `agg` in
   [en.toml](../../../../crates/dageist-editor/src/catalog/en.toml) says so.
-- The walk follows the same result lengths as it does in a select: one value, or as many values
-  as the rows. The lines of the tables for the contexts `aggregate` and `having` say what Polars
+- The walk follows the same result lengths as it does in a select: a scalar, or one value
+  per row. The lines of the tables for the contexts `aggregate` and `having` say what Polars
   accepts there.
 - Polars resolves the report of an expression in these contexts in a group by of the step's own
   keys. The report therefore says what the group gives for every call.

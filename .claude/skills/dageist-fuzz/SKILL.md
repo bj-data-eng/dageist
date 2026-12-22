@@ -36,7 +36,7 @@ The references of this skill hold the procedures and the commands:
   `List` or `Array` receiver the literals of the class of its inner dtype
   (`literals::one_of(inner.class())`).
 - Cross every form of a parameter that holds an expression. Three forms come
-  from a column: the column, one value of it and its first row. The other three
+  from a column: the column, a scalar of it and its first row. The other three
   are a literal, a null with an explicit dtype and a literal without an
   explicit dtype. If a null row or a table with no rows changes what Polars
   says, cross the first row.
@@ -107,7 +107,7 @@ The references of this skill hold the procedures and the commands:
 ## Hold Dtypes
 
 - Compare each dtype that the walk gives with what Polars plans in grid cells.
-  Compare each dtype that a later call meets in the same way. For this
+  Compare each dtype that a later call receives in the same way. For this
   comparison, use `Question::with_dtypes` or a grid of the calls that follow
   the entry. Value tests do not replace this comparison. If Polars resolves
   the schema and then refuses or panics at execution, compare the dtypes too

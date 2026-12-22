@@ -148,8 +148,8 @@ Polars reads the share of `quantile` once for each column it computes a quantile
 hold integers, floats, decimals and temporal dtypes. Polars refuses a share that is neither an
 integer nor a float, or that is the rows of a column, with the words of `Expr.quantile`. Where every
 column of the table is `Boolean`, `String`, `Null` or nested, Polars skips the share and allows any
-value of it. The walk asks for one value of the share, as it does for a parameter that takes one
-value. Polars refuses a share outside 0 to 1, and the walk leaves that check to Polars.
+value of it. The walk asks for a scalar share, as it does for a parameter that must be a
+scalar. Polars refuses a share outside 0 to 1, and the walk leaves that check to Polars.
 
 ### Unpivot
 

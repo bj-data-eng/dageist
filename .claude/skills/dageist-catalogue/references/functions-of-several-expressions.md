@@ -12,7 +12,7 @@ variant of `Rule` in
 
 `polars.lit` takes a list literal, as Python's `pl.lit([1, 2, 3])` does. The parameter `value` has
 the value type `any-or-list`. A document holds the list as the list of its arguments, and the text
-form writes it as the list that Python takes. The list is one value of the dtype `List(T)`, whatever
+form writes it as the list that Python takes. The list is a scalar of the dtype `List(T)`, whatever
 it holds. Python types it as the constructor of a series does, and the engine holds that to the
 released Python, element by element.
 
@@ -42,8 +42,8 @@ The engine also refuses a float, or a mix of strings and numeric values, given t
 document offers no `Array` dtype for a list literal. The grid leaves `Array` out of its axis and
 says so.
 
-- `is_in` takes a list literal as `other`. The list is one value that each row meets, as a list
-  that was imploded is. A plain collection, as in `is_in([1, 2])`, is the form that Polars
+- `is_in` takes a list literal as `other`. The list is a scalar that Polars broadcasts to
+  each row, as an imploded list is. A plain collection, as in `is_in([1, 2])`, is the form that Polars
   deprecates. The catalogue [omits](omitted-forms.md) it.
 - A method can read values in a parameter. Examples are the quantiles of `approx_quantile`, the
   values that `replace` replaces and the values that `replace_strict` gives. Polars takes a list
@@ -94,7 +94,7 @@ function to Polars.
 
 - `all_horizontal` and `any_horizontal` give a `Boolean`.
 - `min_horizontal`, `max_horizontal`, `sum_horizontal` and `mean_horizontal` give the numeric values
-  or the `Datetime` values that they meet.
+  or the `Datetime` values that they receive.
 - `coalesce` gives the first value that is not null.
 - `concat_str` gives a `String`.
 - `cum_sum_horizontal` gives the running sum along each row, as a `Struct`.
@@ -108,7 +108,7 @@ starred parameter.
 ### The pair decides the dtype
 
 What the expressions give together differs from what each gives alone. The tables therefore hold a
-function that meets its expressions as a pair. They hold a line for each dtype of the first
+function that combines its expressions as a pair. They hold a line for each dtype of the first
 expression with none beside it. They also hold a line for each dtype of the first beside each dtype
 of the second. The first is the receiver, and the second is the argument of the parameter that
 holds the others.
@@ -128,7 +128,7 @@ a fold of the supertype of two expressions at a time.
   numeric literal without an explicit dtype is another case. `kept_dynamic` in
   [`expressions.rs`](../../../../crates/dageist-editor/src/document/walk/expressions.rs) holds it.
 - `Datetime` values in two time zones have no supertype. `moments-share-a-zone` refuses them for the
-  functions that meet their expressions in a supertype.
+  functions that cast their expressions to a supertype.
   [temporal-kinds.md](temporal-kinds.md#two-time-zones-in-one-operation) tells which they are.
   `concat_str` casts `Datetime` values to `String` in any time zones. `all_horizontal` and
   `any_horizontal` cast them to `Boolean`.
@@ -179,7 +179,7 @@ a point from its `y` and its `x`. The grids of
 each function both ways.
 
 - `values-meet-in-count` holds that the two expressions are as many as one another, or that one of
-  them is one value.
+  them is a scalar.
 - `moments-share-a-zone` refuses `Datetime` values of two time zones for `rolling_corr` and
   `rolling_cov`, as it does for the supertype functions above.
 - The walk names each value as the first expression is. That is `a`, or `y` for the angle, whatever
@@ -192,14 +192,14 @@ each function both ways.
 
 `Expr.append`, `Expr.extend_constant` and `Expr.arg_true` give a column of another length than the
 column that they follow. `append` gives the values and then the values of another expression.
-`extend_constant` gives the values and then one value that it repeats. `arg_true` gives the indices
+`extend_constant` gives the values and then a scalar that it repeats. `arg_true` gives the indices
 of the true values.
 
-Each gives a count that the data decide. A context that takes one value, or the rows, refuses that
-count. The grids of
+Each gives a count that the data decide. A context that takes a scalar, or one value per
+row, refuses that count. The grids of
 [`lengths.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) hold them.
 
-- `append` meets the dtypes of its two expressions in their supertype. If `upcast` is false, it
+- `append` casts its two expressions to their supertype. If `upcast` is false, it
   joins two columns of one dtype. `append-without-upcast-meets-one-dtype` refuses a class, a unit,
   a width, a precision and a numeric literal without an explicit dtype that differ.
   `moments-share-a-zone` refuses two time zones before that rule is asked.
@@ -221,7 +221,7 @@ grids of
 - `polars.len` is the number of rows of the table that the step reads. It is one `UInt32`, named
   `len`, whatever the table.
 - `concat_list` and `concat_arr` gather the values of each row into a list or into an array. A list
-  has the supertype of the values, as `coalesce` meets them. An array is as wide as all of them
+  has the supertype of the values, as in `coalesce`. An array is as wide as all of them
   together: an array adds its width and any other value adds one.
   [`gathered.rs`](../../../../crates/dageist-editor/src/document/walk/gathered.rs) holds the dtype
   of the result at every depth of the lists and the arrays. Both functions take a first expression
@@ -230,7 +230,7 @@ grids of
   Examples are an integer beside a float, one time unit beside another and one precision beside
   another. The time unit counts inside the arrays and the lists that it gathers, which the classes
   of the tables do not tell apart.
-- `concat_list` meets two time units in the coarser one, at any depth. A `Date` beside a naive
+- `concat_list` casts two time units to the coarser one, at any depth. A `Date` beside a naive
   `Datetime` gets the time unit of that `Datetime`.
 - `polars.format` writes a string from a template. `format-places-are-the-arguments` holds the
   template, and `format_refusal` in
