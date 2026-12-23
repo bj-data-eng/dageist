@@ -5,14 +5,16 @@
 //! the engine-fuzz grids hold the same calls to Polars cell by cell.
 
 use crate::support::{
-    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
-    integer_literal, many, schema, step,
+    FixtureEngine, RequestContext, call, col_then, column_argument, document, engine_context,
+    expression_from, integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Count, Representative, ResultLength};
 use dageist_editor::allowed::{After, Ending};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
+use dageist_engine_contract::polars::LiteralError;
 use dageist_engine_contract::{
-    Dtype, Field, Inputs, RefusalSource, Schema, Segment, TimeUnit, TimeZonePolicy,
+    DocumentDtype, Dtype, Field, Inputs, LiteralValue, RefusalSource, Scalar, ScalarValue, Schema,
+    Segment, TimeUnit, TimeZonePolicy,
 };
 use serde_json::{Value, json};
 
@@ -479,6 +481,183 @@ fn a_value_of_literals_is_not_looked_up_in_a_list_of_literals_without_a_dtype() 
         looked_up_in(vec![literal(1), column_argument("a")]).refusal(),
         None
     );
+}
+
+/// The walk of a select of `receiver` repeated by `by` and then by `after`.
+fn repeated(receiver: &str, by: Value, after: Vec<Value>) -> Walk {
+    let mut methods = vec![call("Expr.repeat_by", json!({ "by": by }))];
+    methods.extend(after);
+    select_of(vec![col_then(receiver, methods)])
+}
+
+fn literal(value: Value, dtype: Option<&str>) -> Value {
+    let mut arguments = json!({ "value": value });
+    if let Some(word) = dtype {
+        arguments["dtype"] = json!({ "dtype": word });
+    }
+    expression_from(call("polars.lit", arguments), vec![])
+}
+
+/// The dtype of what the last call of the first item gives.
+fn last_dtype(walk: &Walk) -> Option<Dtype> {
+    item(walk, 0)
+        .calls()
+        .last()?
+        .verdict()?
+        .allowance()?
+        .result()?
+        .dtype()
+        .cloned()
+}
+
+#[test]
+fn repeat_by_gives_a_list_of_the_dtype_it_follows_with_every_part_of_it() {
+    // Python Polars 2.2.0: `pl.col("t_ms").repeat_by(2)` is `List(Datetime("ms"))`,
+    // `pl.col("l_ms").repeat_by("a")` `List(List(Datetime("ms")))` and `pl.col("s").repeat_by(2)`
+    // `List(Struct)` with the fields of `s`.
+    let listed = |element: Dtype| Some(Dtype::List(Box::new(element)));
+    let two = literal(json!({ "integer": 2 }), None);
+    let milliseconds = repeated("t_ms", two.clone(), vec![]);
+    assert_eq!(milliseconds.refusal(), None);
+    assert_eq!(
+        last_dtype(&milliseconds),
+        listed(datetime(TimeUnit::Milliseconds))
+    );
+    let lists = repeated("l_ms", column_argument("a"), vec![]);
+    assert_eq!(
+        last_dtype(&lists),
+        listed(Dtype::List(Box::new(datetime(TimeUnit::Milliseconds))))
+    );
+    let structs = repeated("s", two.clone(), vec![]);
+    assert_eq!(
+        last_dtype(&structs),
+        listed(source().get("s").expect("the struct").clone())
+    );
+    // A method that follows the values of the column, then repeats them, keeps their time unit.
+    let first = select_of(vec![col_then(
+        "t_ms",
+        vec![
+            call("Expr.first", json!({})),
+            call("Expr.repeat_by", json!({ "by": two })),
+        ],
+    )]);
+    assert_eq!(last_dtype(&first), listed(datetime(TimeUnit::Milliseconds)));
+    // A scalar repeated by a column is a list for each row, whose dtype stays the one it follows.
+    let many = select_of(vec![col_then(
+        "l_date",
+        vec![
+            call("Expr.first", json!({})),
+            call("Expr.repeat_by", json!({ "by": column_argument("a") })),
+        ],
+    )]);
+    assert_eq!(
+        last_dtype(&many),
+        listed(Dtype::List(Box::new(Dtype::Date)))
+    );
+}
+
+#[test]
+fn a_literal_without_a_dtype_stays_dynamic_in_the_list_repeat_by_gives() {
+    // Python Polars 2.2.0: `pl.lit(100).repeat_by("a").list.first() + pl.col("i8")` is `Int8`, so
+    // the walk does not tell what a method after the list gives.
+    let walk = select_of(vec![expression_from(
+        call("polars.lit", json!({ "value": { "integer": 100 } })),
+        vec![
+            call("Expr.repeat_by", json!({ "by": column_argument("a") })),
+            call("Expr.list.first", json!({})),
+        ],
+    )]);
+    assert_eq!(walk.refusal(), None);
+    assert!(walk.not_known().is_some());
+}
+
+/// What the engine says of an integer literal as a `Time`, an `Int8` or an `Int64`, and of a null
+/// as an `Int64`.
+fn cast_count(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, LiteralError> {
+    let held = match (value, dtype.as_dtype()) {
+        (LiteralValue::Null, Dtype::Int64) => ScalarValue::Null,
+        (LiteralValue::Integer(integer), Dtype::Int8 | Dtype::Int64) => {
+            ScalarValue::Integer(i128::from(*integer))
+        }
+        (LiteralValue::Integer(integer), Dtype::Time) => ScalarValue::Time(*integer),
+        other => panic!("unexpected cast literal: {other:?}"),
+    };
+    Ok(Scalar::new(dtype.as_dtype().clone(), held).expect("a checked value"))
+}
+
+/// The walk of a select of `a` repeated by `by`, where the engine casts literals as
+/// [`cast_count`] says.
+fn repeated_by_a_cast(by: Value) -> Walk {
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    let engine = FixtureEngine::with_cast_literal(cast_count);
+    let context = engine.context(&request);
+    Document::read(
+        &document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![col_then(
+                "a",
+                vec![call("Expr.repeat_by", json!({ "by": by }))],
+            )]) }),
+        )]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document")
+    .steps()[0]
+        .walk(
+            0,
+            &source(),
+            &Inputs::new().facts(context.engine, context.request),
+            context.questions(),
+        )
+        .expect("a walk")
+}
+
+#[test]
+fn a_count_of_repeats_that_no_u32_holds_is_refused_whatever_the_rows() {
+    // Python Polars 2.2.0 casts the counts of `repeat_by` strictly to a `UInt32`, on an empty
+    // table too, so a literal that does not cast is refused; a null gives a null list, and a float
+    // is truncated toward zero.
+    for by in [
+        literal(json!({ "integer": -1 }), None),
+        literal(json!({ "float": -1.0 }), None),
+        literal(json!({ "string": "1.5" }), None),
+        literal(json!({ "integer": -1 }), Some("Int8")),
+        literal(json!({ "integer": 5_000_000_000_i64 }), Some("Time")),
+        literal(json!({ "integer": 4_294_967_296_i64 }), Some("Int64")),
+    ] {
+        let walk = repeated_by_a_cast(by.clone());
+        assert_eq!(refused_by(&walk), Some("range-is-valid"), "{by}");
+    }
+    for by in [
+        literal(json!({ "integer": 0 }), None),
+        literal(json!({ "float": -0.5 }), None),
+        literal(json!({ "boolean": true }), None),
+        literal(json!({ "boolean": null }), Some("Int64")),
+        literal(json!({ "integer": 2 }), Some("Time")),
+        literal(json!({ "integer": 4_294_967_295_i64 }), Some("Int64")),
+    ] {
+        let walk = repeated_by_a_cast(by.clone());
+        assert_eq!(walk.refusal(), None, "{by}");
+    }
+}
+
+#[test]
+fn a_value_of_literals_is_not_looked_up_in_a_list_repeat_by_makes_of_one() {
+    // Python Polars 2.2.0 panics where `pl.lit(1).is_in(pl.lit(1).repeat_by(2))` resolves its
+    // schema, which `lookup-list-is-typed` refuses.
+    let repeated_literal = expression_from(
+        call("polars.lit", json!({ "value": { "integer": 1 } })),
+        vec![call(
+            "Expr.repeat_by",
+            json!({ "by": literal(json!({ "integer": 2 }), None) }),
+        )],
+    );
+    let walk = select_of(vec![expression_from(
+        call("polars.lit", json!({ "value": { "integer": 1 } })),
+        vec![call("Expr.is_in", json!({ "other": repeated_literal }))],
+    )]);
+    assert_eq!(refused_by(&walk), Some("lookup-list-is-typed"));
 }
 
 #[test]

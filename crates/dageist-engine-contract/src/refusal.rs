@@ -329,8 +329,8 @@ pub enum Rule {
     PatternIsValid,
     /// A range or a repeat given as literals is one Polars can build and slice: a non-zero step, an
     /// interval of the time unit its bounds are in, bounds the dtype holds, a count `n >= 0` and,
-    /// of it, no negative length to slice any value by; and the `n` of `extend_constant`, an
-    /// integer `n >= 0`.
+    /// of it, no negative length to slice any value by; the `n` of `extend_constant`, an
+    /// integer `n >= 0`; and the `by` of `repeat_by`, a value that a `UInt32` holds or a null.
     RangeIsValid,
     /// A replacement is given as many new values as old ones, or one, and a strict one a
     /// default of as many values as what it follows, or one. Polars refuses `new` of many values

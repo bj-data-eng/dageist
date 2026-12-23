@@ -34,6 +34,25 @@ it lowercase, and `range_interval` in
 the range question and the walk. The engine refuses an interval whose
 amounts add up to more than an `i64` of nanoseconds before Polars is asked, in every build.
 
+## `repeat_by`
+
+`Expr.repeat_by` gives each row a list of its value, as long as the count that `by` holds for the
+row. Polars casts `by` strictly to a `UInt32`, which truncates a float toward zero, and refuses a
+value that does not cast. A null count gives a null list. The value and `by` broadcast to one
+length, so the walk counts the call as it counts an operation of two values, and `repeat_by` has no
+`Counting` entry. Polars refuses no size before it makes the lists.
+
+- `range-is-valid` refuses a literal `by` that no `UInt32` holds, whatever the rows, on a table with
+  no rows too. `repeat_count_unreadable` in
+  [`counts.rs`](../../../../crates/dageist-editor/src/document/walk/counts.rs) reads it.
+- The walk gives a `List` of the dtype of the value, with every part that the walk knows of it,
+  which [`gathered.rs`](../../../../crates/dageist-editor/src/document/walk/gathered.rs) holds. A
+  numeric literal without an explicit dtype stays dynamic in the list, so the walk gives the list
+  no class there.
+- The harness holds back a case whose lists can hold more than 1,000,000 values, characters or
+  fields, as [`repeat_size.rs`](../../../../crates/dageist-polars/fuzz/src/repeat_size.rs) counts
+  them.
+
 ## A scalar for each argument
 
 Polars reads each bound, the number of samples, the value and the number of times as a scalar. It
@@ -178,6 +197,7 @@ forms are these. The statement of the rule in `rules.rs` holds a shorter list.
 - a local time that does not exist or is ambiguous in its time zone,
 - a negative number of samples or times,
 - a number of values that `extend_constant` adds that Polars cannot cast to a `UInt64`,
+- a literal `by` of `repeat_by` that Polars cannot cast to a `UInt32`,
 - bounds of a linear space whose dtypes have no supertype.
 
 The rule `moments-share-a-zone` refuses two `Datetime` values in different time zones.

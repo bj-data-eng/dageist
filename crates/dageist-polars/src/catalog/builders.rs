@@ -594,6 +594,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.radians", Build::Expression(unary::radians)),
     ("Expr.rank", Build::Expression(ordering::rank)),
     ("Expr.reinterpret", Build::Expression(values::reinterpret)),
+    ("Expr.repeat_by", Build::Expression(values::repeat_by)),
     ("Expr.replace", Build::Expression(values::replace)),
     (
         "Expr.replace_strict",

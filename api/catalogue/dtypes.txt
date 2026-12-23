@@ -35,7 +35,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 262587 combinations: 56232 allowed; 136738 refused when Polars resolved the schema, 69617 when it ran the rows, 0 when it ran the empty table.
+# 263263 combinations: 56778 allowed; 136738 refused when Polars resolved the schema, 69747 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.abs | - | Array(Int64, 2) | - | refused rows: `abs` operation not supported for dtype `array[i64, 2]`
 Expr.abs | - | Boolean | - | refused rows: `abs` operation not supported for dtype `bool`
@@ -195398,6 +195398,682 @@ Expr.reinterpret | - | UInt16 | - | allowed Int16 many
 Expr.reinterpret | - | UInt32 | - | allowed Int32 many
 Expr.reinterpret | - | UInt64 | - | allowed Int64 many
 Expr.reinterpret | - | UInt8 | - | allowed Int8 many
+Expr.repeat_by | by | Array(Int64, 2) | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Array(Int64, 2) | Boolean | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | Date | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | Datetime(us) | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | Datetime(us, UTC) | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | Decimal(10, 2) | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | Duration(us) | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | Float16 | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | Float32 | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | Float64 | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | Int128 | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | Int16 | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | Int32 | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | Int64 | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | Int8 | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Array(Int64, 2) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Array(Int64, 2) | Null | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Array(Int64, 2) | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Array(Int64, 2) | Time | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | UInt128 | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | UInt16 | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | UInt32 | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | UInt64 | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Array(Int64, 2) | UInt8 | allowed List(Array(Int64, 2)) many
+Expr.repeat_by | by | Boolean | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Boolean | Boolean | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | Date | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | Datetime(us) | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | Datetime(us, UTC) | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | Decimal(10, 2) | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | Duration(us) | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | Float16 | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | Float32 | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | Float64 | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | Int128 | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | Int16 | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | Int32 | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | Int64 | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | Int8 | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Boolean | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Boolean | Null | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Boolean | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Boolean | Time | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | UInt128 | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | UInt16 | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | UInt32 | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | UInt64 | allowed List(Boolean) many
+Expr.repeat_by | by | Boolean | UInt8 | allowed List(Boolean) many
+Expr.repeat_by | by | Date | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Date | Boolean | allowed List(Date) many
+Expr.repeat_by | by | Date | Date | allowed List(Date) many
+Expr.repeat_by | by | Date | Datetime(us) | allowed List(Date) many
+Expr.repeat_by | by | Date | Datetime(us, UTC) | allowed List(Date) many
+Expr.repeat_by | by | Date | Decimal(10, 2) | allowed List(Date) many
+Expr.repeat_by | by | Date | Duration(us) | allowed List(Date) many
+Expr.repeat_by | by | Date | Float16 | allowed List(Date) many
+Expr.repeat_by | by | Date | Float32 | allowed List(Date) many
+Expr.repeat_by | by | Date | Float64 | allowed List(Date) many
+Expr.repeat_by | by | Date | Int128 | allowed List(Date) many
+Expr.repeat_by | by | Date | Int16 | allowed List(Date) many
+Expr.repeat_by | by | Date | Int32 | allowed List(Date) many
+Expr.repeat_by | by | Date | Int64 | allowed List(Date) many
+Expr.repeat_by | by | Date | Int8 | allowed List(Date) many
+Expr.repeat_by | by | Date | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Date | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Date | Null | allowed List(Date) many
+Expr.repeat_by | by | Date | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Date | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Date | Time | allowed List(Date) many
+Expr.repeat_by | by | Date | UInt128 | allowed List(Date) many
+Expr.repeat_by | by | Date | UInt16 | allowed List(Date) many
+Expr.repeat_by | by | Date | UInt32 | allowed List(Date) many
+Expr.repeat_by | by | Date | UInt64 | allowed List(Date) many
+Expr.repeat_by | by | Date | UInt8 | allowed List(Date) many
+Expr.repeat_by | by | Datetime(us) | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Datetime(us) | Boolean | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | Date | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | Datetime(us) | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | Datetime(us, UTC) | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | Decimal(10, 2) | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | Duration(us) | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | Float16 | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | Float32 | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | Float64 | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | Int128 | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | Int16 | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | Int32 | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | Int64 | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | Int8 | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Datetime(us) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Datetime(us) | Null | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Datetime(us) | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Datetime(us) | Time | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | UInt128 | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | UInt16 | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | UInt32 | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | UInt64 | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us) | UInt8 | allowed List(Datetime(us)) many
+Expr.repeat_by | by | Datetime(us, UTC) | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Datetime(us, UTC) | Boolean | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | Date | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | Datetime(us) | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | Datetime(us, UTC) | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | Decimal(10, 2) | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | Duration(us) | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | Float16 | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | Float32 | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | Float64 | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | Int128 | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | Int16 | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | Int32 | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | Int64 | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | Int8 | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Datetime(us, UTC) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Datetime(us, UTC) | Null | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Datetime(us, UTC) | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Datetime(us, UTC) | Time | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | UInt128 | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | UInt16 | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | UInt32 | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | UInt64 | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Datetime(us, UTC) | UInt8 | allowed List(Datetime(us, UTC)) many
+Expr.repeat_by | by | Decimal(10, 2) | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Decimal(10, 2) | Boolean | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | Date | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | Datetime(us) | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | Datetime(us, UTC) | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | Decimal(10, 2) | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | Duration(us) | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | Float16 | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | Float32 | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | Float64 | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | Int128 | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | Int16 | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | Int32 | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | Int64 | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | Int8 | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Decimal(10, 2) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Decimal(10, 2) | Null | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Decimal(10, 2) | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Decimal(10, 2) | Time | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | UInt128 | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | UInt16 | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | UInt32 | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | UInt64 | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Decimal(10, 2) | UInt8 | allowed List(Decimal(10, 2)) many
+Expr.repeat_by | by | Duration(us) | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Duration(us) | Boolean | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | Date | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | Datetime(us) | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | Datetime(us, UTC) | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | Decimal(10, 2) | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | Duration(us) | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | Float16 | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | Float32 | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | Float64 | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | Int128 | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | Int16 | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | Int32 | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | Int64 | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | Int8 | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Duration(us) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Duration(us) | Null | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Duration(us) | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Duration(us) | Time | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | UInt128 | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | UInt16 | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | UInt32 | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | UInt64 | allowed List(Duration(us)) many
+Expr.repeat_by | by | Duration(us) | UInt8 | allowed List(Duration(us)) many
+Expr.repeat_by | by | Float16 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Float16 | Boolean | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | Date | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | Datetime(us) | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | Datetime(us, UTC) | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | Decimal(10, 2) | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | Duration(us) | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | Float16 | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | Float32 | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | Float64 | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | Int128 | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | Int16 | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | Int32 | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | Int64 | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | Int8 | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Float16 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Float16 | Null | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Float16 | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Float16 | Time | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | UInt128 | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | UInt16 | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | UInt32 | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | UInt64 | allowed List(Float16) many
+Expr.repeat_by | by | Float16 | UInt8 | allowed List(Float16) many
+Expr.repeat_by | by | Float32 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Float32 | Boolean | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | Date | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | Datetime(us) | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | Datetime(us, UTC) | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | Decimal(10, 2) | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | Duration(us) | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | Float16 | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | Float32 | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | Float64 | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | Int128 | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | Int16 | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | Int32 | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | Int64 | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | Int8 | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Float32 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Float32 | Null | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Float32 | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Float32 | Time | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | UInt128 | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | UInt16 | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | UInt32 | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | UInt64 | allowed List(Float32) many
+Expr.repeat_by | by | Float32 | UInt8 | allowed List(Float32) many
+Expr.repeat_by | by | Float64 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Float64 | Boolean | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | Date | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | Datetime(us) | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | Datetime(us, UTC) | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | Decimal(10, 2) | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | Duration(us) | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | Float16 | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | Float32 | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | Float64 | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | Int128 | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | Int16 | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | Int32 | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | Int64 | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | Int8 | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Float64 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Float64 | Null | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Float64 | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Float64 | Time | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | UInt128 | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | UInt16 | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | UInt32 | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | UInt64 | allowed List(Float64) many
+Expr.repeat_by | by | Float64 | UInt8 | allowed List(Float64) many
+Expr.repeat_by | by | Int128 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Int128 | Boolean | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | Date | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | Datetime(us) | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | Datetime(us, UTC) | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | Decimal(10, 2) | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | Duration(us) | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | Float16 | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | Float32 | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | Float64 | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | Int128 | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | Int16 | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | Int32 | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | Int64 | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | Int8 | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Int128 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Int128 | Null | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Int128 | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Int128 | Time | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | UInt128 | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | UInt16 | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | UInt32 | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | UInt64 | allowed List(Int128) many
+Expr.repeat_by | by | Int128 | UInt8 | allowed List(Int128) many
+Expr.repeat_by | by | Int16 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Int16 | Boolean | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | Date | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | Datetime(us) | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | Datetime(us, UTC) | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | Decimal(10, 2) | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | Duration(us) | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | Float16 | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | Float32 | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | Float64 | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | Int128 | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | Int16 | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | Int32 | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | Int64 | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | Int8 | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Int16 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Int16 | Null | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Int16 | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Int16 | Time | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | UInt128 | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | UInt16 | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | UInt32 | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | UInt64 | allowed List(Int16) many
+Expr.repeat_by | by | Int16 | UInt8 | allowed List(Int16) many
+Expr.repeat_by | by | Int32 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Int32 | Boolean | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | Date | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | Datetime(us) | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | Datetime(us, UTC) | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | Decimal(10, 2) | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | Duration(us) | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | Float16 | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | Float32 | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | Float64 | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | Int128 | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | Int16 | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | Int32 | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | Int64 | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | Int8 | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Int32 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Int32 | Null | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Int32 | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Int32 | Time | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | UInt128 | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | UInt16 | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | UInt32 | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | UInt64 | allowed List(Int32) many
+Expr.repeat_by | by | Int32 | UInt8 | allowed List(Int32) many
+Expr.repeat_by | by | Int64 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Int64 | Boolean | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | Date | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | Datetime(us) | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | Datetime(us, UTC) | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | Decimal(10, 2) | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | Duration(us) | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | Float16 | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | Float32 | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | Float64 | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | Int128 | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | Int16 | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | Int32 | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | Int64 | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | Int8 | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Int64 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Int64 | Null | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Int64 | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Int64 | Time | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | UInt128 | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | UInt16 | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | UInt32 | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | UInt64 | allowed List(Int64) many
+Expr.repeat_by | by | Int64 | UInt8 | allowed List(Int64) many
+Expr.repeat_by | by | Int8 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Int8 | Boolean | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | Date | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | Datetime(us) | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | Datetime(us, UTC) | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | Decimal(10, 2) | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | Duration(us) | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | Float16 | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | Float32 | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | Float64 | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | Int128 | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | Int16 | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | Int32 | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | Int64 | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | Int8 | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Int8 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Int8 | Null | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Int8 | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Int8 | Time | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | UInt128 | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | UInt16 | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | UInt32 | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | UInt64 | allowed List(Int8) many
+Expr.repeat_by | by | Int8 | UInt8 | allowed List(Int8) many
+Expr.repeat_by | by | List(Int64) | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | List(Int64) | Boolean | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | Date | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | Datetime(us) | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | Datetime(us, UTC) | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | Decimal(10, 2) | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | Duration(us) | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | Float16 | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | Float32 | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | Float64 | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | Int128 | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | Int16 | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | Int32 | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | Int64 | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | Int8 | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | List(Int64) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | List(Int64) | Null | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | List(Int64) | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | List(Int64) | Time | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | UInt128 | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | UInt16 | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | UInt32 | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | UInt64 | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(Int64) | UInt8 | allowed List(List(Int64)) many
+Expr.repeat_by | by | List(String) | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | List(String) | Boolean | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | Date | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | Datetime(us) | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | Datetime(us, UTC) | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | Decimal(10, 2) | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | Duration(us) | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | Float16 | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | Float32 | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | Float64 | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | Int128 | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | Int16 | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | Int32 | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | Int64 | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | Int8 | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | List(String) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | List(String) | Null | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | List(String) | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | List(String) | Time | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | UInt128 | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | UInt16 | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | UInt32 | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | UInt64 | allowed List(List(String)) many
+Expr.repeat_by | by | List(String) | UInt8 | allowed List(List(String)) many
+Expr.repeat_by | by | Null | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Null | Boolean | allowed List(Null) many
+Expr.repeat_by | by | Null | Date | allowed List(Null) many
+Expr.repeat_by | by | Null | Datetime(us) | allowed List(Null) many
+Expr.repeat_by | by | Null | Datetime(us, UTC) | allowed List(Null) many
+Expr.repeat_by | by | Null | Decimal(10, 2) | allowed List(Null) many
+Expr.repeat_by | by | Null | Duration(us) | allowed List(Null) many
+Expr.repeat_by | by | Null | Float16 | allowed List(Null) many
+Expr.repeat_by | by | Null | Float32 | allowed List(Null) many
+Expr.repeat_by | by | Null | Float64 | allowed List(Null) many
+Expr.repeat_by | by | Null | Int128 | allowed List(Null) many
+Expr.repeat_by | by | Null | Int16 | allowed List(Null) many
+Expr.repeat_by | by | Null | Int32 | allowed List(Null) many
+Expr.repeat_by | by | Null | Int64 | allowed List(Null) many
+Expr.repeat_by | by | Null | Int8 | allowed List(Null) many
+Expr.repeat_by | by | Null | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Null | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Null | Null | allowed List(Null) many
+Expr.repeat_by | by | Null | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Null | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Null | Time | allowed List(Null) many
+Expr.repeat_by | by | Null | UInt128 | allowed List(Null) many
+Expr.repeat_by | by | Null | UInt16 | allowed List(Null) many
+Expr.repeat_by | by | Null | UInt32 | allowed List(Null) many
+Expr.repeat_by | by | Null | UInt64 | allowed List(Null) many
+Expr.repeat_by | by | Null | UInt8 | allowed List(Null) many
+Expr.repeat_by | by | String | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | String | Boolean | allowed List(String) many
+Expr.repeat_by | by | String | Date | allowed List(String) many
+Expr.repeat_by | by | String | Datetime(us) | allowed List(String) many
+Expr.repeat_by | by | String | Datetime(us, UTC) | allowed List(String) many
+Expr.repeat_by | by | String | Decimal(10, 2) | allowed List(String) many
+Expr.repeat_by | by | String | Duration(us) | allowed List(String) many
+Expr.repeat_by | by | String | Float16 | allowed List(String) many
+Expr.repeat_by | by | String | Float32 | allowed List(String) many
+Expr.repeat_by | by | String | Float64 | allowed List(String) many
+Expr.repeat_by | by | String | Int128 | allowed List(String) many
+Expr.repeat_by | by | String | Int16 | allowed List(String) many
+Expr.repeat_by | by | String | Int32 | allowed List(String) many
+Expr.repeat_by | by | String | Int64 | allowed List(String) many
+Expr.repeat_by | by | String | Int8 | allowed List(String) many
+Expr.repeat_by | by | String | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | String | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | String | Null | allowed List(String) many
+Expr.repeat_by | by | String | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | String | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | String | Time | allowed List(String) many
+Expr.repeat_by | by | String | UInt128 | allowed List(String) many
+Expr.repeat_by | by | String | UInt16 | allowed List(String) many
+Expr.repeat_by | by | String | UInt32 | allowed List(String) many
+Expr.repeat_by | by | String | UInt64 | allowed List(String) many
+Expr.repeat_by | by | String | UInt8 | allowed List(String) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Boolean | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Date | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Datetime(us) | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Datetime(us, UTC) | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Decimal(10, 2) | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Duration(us) | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Float16 | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Float32 | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Float64 | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Int128 | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Int16 | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Int32 | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Int64 | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Int8 | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Struct(x: Int64, y: String) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Null | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Struct(x: Int64, y: String) | Time | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | UInt128 | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | UInt16 | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | UInt32 | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | UInt64 | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Struct(x: Int64, y: String) | UInt8 | allowed List(Struct(x: Int64, y: String)) many
+Expr.repeat_by | by | Time | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Time | Boolean | allowed List(Time) many
+Expr.repeat_by | by | Time | Date | allowed List(Time) many
+Expr.repeat_by | by | Time | Datetime(us) | allowed List(Time) many
+Expr.repeat_by | by | Time | Datetime(us, UTC) | allowed List(Time) many
+Expr.repeat_by | by | Time | Decimal(10, 2) | allowed List(Time) many
+Expr.repeat_by | by | Time | Duration(us) | allowed List(Time) many
+Expr.repeat_by | by | Time | Float16 | allowed List(Time) many
+Expr.repeat_by | by | Time | Float32 | allowed List(Time) many
+Expr.repeat_by | by | Time | Float64 | allowed List(Time) many
+Expr.repeat_by | by | Time | Int128 | allowed List(Time) many
+Expr.repeat_by | by | Time | Int16 | allowed List(Time) many
+Expr.repeat_by | by | Time | Int32 | allowed List(Time) many
+Expr.repeat_by | by | Time | Int64 | allowed List(Time) many
+Expr.repeat_by | by | Time | Int8 | allowed List(Time) many
+Expr.repeat_by | by | Time | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | Time | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | Time | Null | allowed List(Time) many
+Expr.repeat_by | by | Time | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | Time | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | Time | Time | allowed List(Time) many
+Expr.repeat_by | by | Time | UInt128 | allowed List(Time) many
+Expr.repeat_by | by | Time | UInt16 | allowed List(Time) many
+Expr.repeat_by | by | Time | UInt32 | allowed List(Time) many
+Expr.repeat_by | by | Time | UInt64 | allowed List(Time) many
+Expr.repeat_by | by | Time | UInt8 | allowed List(Time) many
+Expr.repeat_by | by | UInt128 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | UInt128 | Boolean | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | Date | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | Datetime(us) | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | Datetime(us, UTC) | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | Decimal(10, 2) | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | Duration(us) | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | Float16 | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | Float32 | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | Float64 | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | Int128 | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | Int16 | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | Int32 | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | Int64 | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | Int8 | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | UInt128 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | UInt128 | Null | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | UInt128 | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | UInt128 | Time | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | UInt128 | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | UInt16 | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | UInt32 | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | UInt64 | allowed List(UInt128) many
+Expr.repeat_by | by | UInt128 | UInt8 | allowed List(UInt128) many
+Expr.repeat_by | by | UInt16 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | UInt16 | Boolean | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | Date | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | Datetime(us) | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | Datetime(us, UTC) | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | Decimal(10, 2) | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | Duration(us) | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | Float16 | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | Float32 | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | Float64 | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | Int128 | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | Int16 | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | Int32 | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | Int64 | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | Int8 | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | UInt16 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | UInt16 | Null | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | UInt16 | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | UInt16 | Time | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | UInt128 | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | UInt16 | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | UInt32 | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | UInt64 | allowed List(UInt16) many
+Expr.repeat_by | by | UInt16 | UInt8 | allowed List(UInt16) many
+Expr.repeat_by | by | UInt32 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | UInt32 | Boolean | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | Date | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | Datetime(us) | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | Datetime(us, UTC) | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | Decimal(10, 2) | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | Duration(us) | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | Float16 | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | Float32 | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | Float64 | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | Int128 | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | Int16 | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | Int32 | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | Int64 | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | Int8 | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | UInt32 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | UInt32 | Null | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | UInt32 | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | UInt32 | Time | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | UInt128 | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | UInt16 | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | UInt32 | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | UInt64 | allowed List(UInt32) many
+Expr.repeat_by | by | UInt32 | UInt8 | allowed List(UInt32) many
+Expr.repeat_by | by | UInt64 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | UInt64 | Boolean | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | Date | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | Datetime(us) | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | Datetime(us, UTC) | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | Decimal(10, 2) | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | Duration(us) | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | Float16 | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | Float32 | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | Float64 | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | Int128 | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | Int16 | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | Int32 | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | Int64 | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | Int8 | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | UInt64 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | UInt64 | Null | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | UInt64 | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | UInt64 | Time | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | UInt128 | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | UInt16 | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | UInt32 | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | UInt64 | allowed List(UInt64) many
+Expr.repeat_by | by | UInt64 | UInt8 | allowed List(UInt64) many
+Expr.repeat_by | by | UInt8 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | UInt8 | Boolean | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | Date | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | Datetime(us) | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | Datetime(us, UTC) | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | Decimal(10, 2) | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | Duration(us) | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | Float16 | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | Float32 | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | Float64 | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | Int128 | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | Int16 | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | Int32 | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | Int64 | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | Int8 | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+Expr.repeat_by | by | UInt8 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+Expr.repeat_by | by | UInt8 | Null | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | String | refused rows: conversion from `str` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Expr.repeat_by | by | UInt8 | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Expr.repeat_by | by | UInt8 | Time | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | UInt128 | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | UInt16 | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | UInt32 | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | UInt64 | allowed List(UInt8) many
+Expr.repeat_by | by | UInt8 | UInt8 | allowed List(UInt8) many
 Expr.replace | new | Array(Boolean, 2) | Array(Boolean, 2) | allowed Array(Boolean, 2) many
 Expr.replace | new | Array(Boolean, 2) | Array(Date, 2) | refused rows: casting from Date to Boolean not supported
 Expr.replace | new | Array(Boolean, 2) | Array(Datetime(us), 2) | refused rows: casting from Datetime('μs') to Boolean not supported

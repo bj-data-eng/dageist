@@ -8,7 +8,7 @@ use super::counts::{
     gives_other_numbers_of_values, is_an_aggregation, is_made_of_literals,
     replaces_by_another_count, taken_after, takes_expressions, wholly_scalar,
 };
-use super::gathered::has_a_part;
+use super::gathered::{Parts, has_a_part};
 use super::integers::{Fold, fold_of_a_missing_comparison};
 use super::literals::{
     ForLookup, dynamic_after, is_an_operand_of_the_receiver, keeps_the_class, list_literal_of,
@@ -977,6 +977,14 @@ impl Walker<'_> {
                 || (method.entry_id() == "Expr.diff"
                     && receiver_result_length == Some(ResultLength::Scalar));
             null_so_far = null_kept;
+            // The dtype of the column or the typed literal at the root, which the method that
+            // follows it directly follows as it is.
+            let received = match expression.root() {
+                Root::Call(root) if at == 0 && literal_without_dtype(root).is_none() => {
+                    self.root_dtype(root).map(Cow::into_owned)
+                }
+                _ => None,
+            };
             let (next, walked_call) = self.method(
                 method,
                 &arguments,
@@ -1003,6 +1011,7 @@ impl Walker<'_> {
                         _ => None,
                     },
                     from_a_list,
+                    received: received.as_ref(),
                     output_name: name_before.as_deref(),
                     null_kept,
                     literal: is_made_of_literals(expression, at),
@@ -1054,7 +1063,11 @@ impl Walker<'_> {
             // gives is typed. A list keeps what it gathers through the calls that give
             // a list back.
             for_lookup = match followed_for_lookup {
-                ForLookup::Dynamic if method.entry_id() == "Expr.implode" => ForLookup::Gathered,
+                ForLookup::Dynamic
+                    if matches!(method.entry_id(), "Expr.implode" | "Expr.repeat_by") =>
+                {
+                    ForLookup::Gathered
+                }
                 ForLookup::Dynamic
                     if (dynamic || coerces_dynamic_literals)
                         && !matches!(method.entry_id(), "Expr.cum_sum" | "Expr.fill_null") =>
@@ -1525,6 +1538,7 @@ impl Walker<'_> {
             from_a_list,
             output_name,
             null_kept,
+            received,
             ..
         } = around;
         // What the call says of a struct: the fields it follows, the names and integers it is
@@ -2148,6 +2162,41 @@ impl Walker<'_> {
             }
             other => other,
         };
+        // `repeat_by` gives a list of the value it follows, whatever `by` is, with every part of
+        // its dtype, which the tables, measured on one dtype of a class, do not say. A literal
+        // without an explicit dtype stays dynamic in the list, so that the walk gives it no class.
+        let repeated = match &cur {
+            Cur::Value {
+                dtype: Some(class), ..
+            } if entry.id().as_str() == "Expr.repeat_by" => {
+                let received = received.cloned().or_else(|| {
+                    self.dtype_of_parts(
+                        *class,
+                        Parts {
+                            unit,
+                            zone,
+                            decimal,
+                            width,
+                            fields,
+                        },
+                    )
+                });
+                let result = Self::repeated_result(*class, received);
+                Some(if follows_dynamic {
+                    result.without_class()
+                } else {
+                    result
+                })
+            }
+            _ => None,
+        };
+        let with_the_list = |verdict: Verdict| match (verdict, &repeated) {
+            (Verdict::Allowed(allowance), Some(list)) => {
+                Verdict::Allowed(allowance.with_result_dtype(list.clone()))
+            }
+            (other, _) => other,
+        };
+        let verdict = with_the_list(verdict);
         if matches!(
             &verdict,
             Verdict::Allowed(found) if matches!(found.can_end(), Ending::NotKnown(Unknown::AnUnnestAsAKey))
@@ -2402,7 +2451,7 @@ impl Walker<'_> {
                     if let Verdict::Allowed(refreshed) = &again {
                         *last_end = Some(refreshed.can_end().clone());
                     }
-                    walked_call.verdict = Some(again);
+                    walked_call.verdict = Some(with_the_list(again));
                 }
                 Cur::Value {
                     dtype: allowance.result().and_then(ResultDtype::class),

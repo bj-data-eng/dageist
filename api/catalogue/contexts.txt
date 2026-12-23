@@ -128,7 +128,7 @@
 #   pivot-aggregate-gives-one-value: A `pivot` aggregate must be one value per group. Use an aggregation such as `sum` or `first`.
 #   pivot-aggregate-reads-no-column: A `pivot` aggregate reads its values with `pl.element()`, `first()` or `nth(0)` only. Replace the column with `pl.element()`.
 #   place-is-not-a-struct: `list.get` and `arr.get` do not take a `Struct` as `index`. Give a field as `index`, as `struct.field("i")` does, or an integer column.
-#   range-is-valid: Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`. Correct the argument.
+#   range-is-valid: Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`. Correct the argument.
 #   reinterpret-takes-signed-or-a-dtype: `reinterpret` takes exactly one of `signed` and `dtype`. Set one and remove the other.
 #   replacement-list-meets-the-patterns: Where `patterns` and `replace_with` of `str.replace_many` are list literals, `replace_with` must be one string or as long as `patterns`. Give one replacement, or one per pattern.
 #   replacement-lists-hold-no-null: Where `patterns` and `replace_with` of `str.replace_many` are list literals, they must hold no null. Remove the null, or replace it with a string.
@@ -176,7 +176,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 38790 combinations: 26810 allowed; 5150 refused when Polars resolved the schema, 6830 when it ran the rows, 0 when it ran the empty table.
+# 38880 combinations: 26874 allowed; 5160 refused when Polars resolved the schema, 6846 when it ran the rows, 0 when it ran the empty table.
 #
 ChainedThen.otherwise | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed -
 ChainedThen.otherwise | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
@@ -24298,6 +24298,96 @@ Expr.reinterpret | sort > over.partition_by | continues | Int64 | - | - | allowe
 Expr.reinterpret | sort > over.partition_by | ends | Int64 | - | - | allowed Int64 many
 Expr.reinterpret | sort | continues | Int64 | - | - | allowed Int64 many
 Expr.reinterpret | sort | ends | Int64 | - | - | allowed Int64 many
+Expr.repeat_by | aggregate > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.repeat_by | aggregate > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.repeat_by | aggregate > condition.value | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | aggregate > condition.value | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | aggregate > over.order_by | continues | Int64 | Int64 | key-is-elementwise | allowed List(Int64) many
+Expr.repeat_by | aggregate > over.order_by | ends | Int64 | Int64 | key-is-elementwise | allowed List(Int64) many
+Expr.repeat_by | aggregate > over.partition_by | continues | Int64 | Int64 | key-is-elementwise | allowed List(Int64) many
+Expr.repeat_by | aggregate > over.partition_by | ends | Int64 | Int64 | key-is-elementwise | allowed List(Int64) many
+Expr.repeat_by | aggregate | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | aggregate | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | filter > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.repeat_by | filter > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.repeat_by | filter > condition.value | continues | Int64 | Int64 | filter-predicate-is-boolean | allowed List(Int64) many
+Expr.repeat_by | filter > condition.value | ends | Int64 | Int64 | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+Expr.repeat_by | filter > over.order_by | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | filter > over.order_by | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | filter > over.partition_by | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | filter > over.partition_by | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | filter | continues | Int64 | Int64 | filter-predicate-is-boolean | allowed List(Int64) many
+Expr.repeat_by | filter | ends | Int64 | Int64 | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+Expr.repeat_by | group_key > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.repeat_by | group_key > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.repeat_by | group_key > condition.value | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | group_key > condition.value | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | group_key > over.order_by | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | group_key > over.order_by | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | group_key > over.partition_by | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | group_key > over.partition_by | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | group_key | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | group_key | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | having > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.repeat_by | having > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.repeat_by | having > condition.value | continues | Int64 | Int64 | having-casts-to-boolean | allowed List(Int64) many
+Expr.repeat_by | having > condition.value | ends | Int64 | Int64 | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+Expr.repeat_by | having > over.order_by | continues | Int64 | Int64 | key-is-elementwise | allowed List(Int64) many
+Expr.repeat_by | having > over.order_by | ends | Int64 | Int64 | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.repeat_by | having > over.partition_by | continues | Int64 | Int64 | key-is-elementwise | allowed List(Int64) many
+Expr.repeat_by | having > over.partition_by | ends | Int64 | Int64 | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.repeat_by | having | continues | Int64 | Int64 | having-casts-to-boolean,having-gives-one-value | allowed List(Int64) many
+Expr.repeat_by | having | ends | Int64 | Int64 | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+Expr.repeat_by | join_left > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.repeat_by | join_left > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.repeat_by | join_left > condition.value | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | join_left > condition.value | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | join_left > over.order_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.repeat_by | join_left > over.order_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.repeat_by | join_left > over.partition_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.repeat_by | join_left > over.partition_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.repeat_by | join_left | continues | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.repeat_by | join_left | ends | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.repeat_by | join_right > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.repeat_by | join_right > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `ra`
+Expr.repeat_by | join_right > condition.value | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | join_right > condition.value | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | join_right > over.order_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.repeat_by | join_right > over.order_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.repeat_by | join_right > over.partition_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.repeat_by | join_right > over.partition_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.repeat_by | join_right | continues | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.repeat_by | join_right | ends | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.repeat_by | pivot_aggregate > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.repeat_by | pivot_aggregate > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.repeat_by | pivot_aggregate > condition.value | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | pivot_aggregate > condition.value | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | pivot_aggregate > over.order_by | continues | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.repeat_by | pivot_aggregate > over.order_by | ends | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.repeat_by | pivot_aggregate > over.partition_by | continues | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.repeat_by | pivot_aggregate > over.partition_by | ends | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.repeat_by | pivot_aggregate | continues | Int64 | Int64 | pivot-aggregate-gives-one-value | allowed List(Int64) many
+Expr.repeat_by | pivot_aggregate | ends | Int64 | Int64 | pivot-aggregate-gives-one-value | allowed List(Int64) many
+Expr.repeat_by | select > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.repeat_by | select > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.repeat_by | select > condition.value | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | select > condition.value | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | select > over.order_by | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | select > over.order_by | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | select > over.partition_by | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | select > over.partition_by | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | select | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | select | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | sort > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.repeat_by | sort > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.repeat_by | sort > condition.value | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | sort > condition.value | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | sort > over.order_by | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | sort > over.order_by | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | sort > over.partition_by | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | sort > over.partition_by | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | sort | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.repeat_by | sort | ends | Int64 | Int64 | - | allowed List(Int64) many
 Expr.replace | aggregate > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Int64 many
 Expr.replace | aggregate > condition.predicate | ends | Boolean | Boolean | condition-predicate-is-boolean | allowed Boolean many
 Expr.replace | aggregate > condition.value | continues | Int64 | Int64 | - | allowed Int64 many

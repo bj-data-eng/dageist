@@ -11,6 +11,7 @@ use dageist_engine_contract::{Call, EngineError, Refusal, Rule, Value};
 
 use super::counts::{
     extension_count_unreadable, given_values_beside_a_literal, negative_or_float_slice_length,
+    repeat_count_unreadable,
 };
 use super::integers::reads_another_integer;
 use super::{Around, Cur, Operand, Taken, Walker};
@@ -74,6 +75,13 @@ impl Walker<'_> {
         // Polars cannot extract the length that slices a value from a negative numeric literal,
         // whatever the value and its dtype are, so it is said first.
         if let Some(said) = negative_or_float_slice_length(method, self.questions)?
+            && let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(&said)
+        {
+            return Ok(Some(refusal));
+        }
+        // The counts of `repeat_by` are cast to a `UInt32`, which Polars refuses a literal that
+        // does not cast for, whatever the rows.
+        if let Some(said) = repeat_count_unreadable(method, self.questions)?
             && let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(&said)
         {
             return Ok(Some(refusal));

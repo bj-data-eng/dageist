@@ -2807,6 +2807,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.repeat_by"),
+        family: Family::Rows,
+        accepts: ANY,
+        parameters: &[required("by", Kind::Expression(NUMERIC), Shape::One).with_role(Role::Count)],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.replace"),
         family: Family::Conversion,
         accepts: REPLACEABLE,

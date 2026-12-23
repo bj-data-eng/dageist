@@ -3350,6 +3350,14 @@ hint = "reinterpret as a signed integer, otherwise as an unsigned integer"
 name = "dtype"
 hint = "dtype to reinterpret the bits as"
 
+[entries."Expr.repeat_by"]
+name = "repeat_by"
+hint = "each value repeated in a List as many times as by says for its row"
+
+[entries."Expr.repeat_by".parameters.by]
+name = "by"
+hint = "count of repeats for each row, cast to UInt32"
+
 [entries."Expr.replace"]
 name = "replace"
 hint = "values replaced by others of the same dtype"

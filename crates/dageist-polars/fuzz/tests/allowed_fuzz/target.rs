@@ -1437,6 +1437,53 @@ mod tests {
         let _ = observe_checked(&case);
     }
 
+    /// The text of a case of `a` as an `Int64`, which selects `a` repeated by `by`.
+    fn repeat_case(by: &str) -> &'static str {
+        let text = format!(
+            r#"{{"a":"Int64","b":"Int8","revision":5}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"list":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"Expr.repeat_by","arguments":{{"by":{by}}}}}]}}}}]}}}}}}}}]}}"#
+        );
+        Box::leak(text.into_boxed_str())
+    }
+
+    #[test]
+    fn a_repeat_by_past_what_is_asked_is_no_case_the_campaign_evaluates() {
+        for by in PAST_REPEATS {
+            let (outcome, tally) = evaluated_and_tallied(repeat_case(by));
+            assert_eq!(
+                outcome.kind(),
+                dageist_fuzz::OutcomeKind::Unsupported,
+                "{by}"
+            );
+            assert_eq!(
+                counted(&tally, "a repeat_by that is no cell to run"),
+                Some(1),
+                "{by}: {tally:?}"
+            );
+            assert_eq!(
+                outcome.detail(),
+                Some(dageist_polars_fuzz::doc::REPEAT_NOT_ASKED),
+                "{by}"
+            );
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "a document whose calls of `repeat_by` can make more")]
+    fn a_repeat_by_past_what_is_asked_is_never_observed() {
+        // As for a range: what `evaluate` accepts is all that is observed.
+        let case = Case::decode(repeat_case(PAST_REPEATS[1]).as_bytes()).expect("a case");
+        let _ = observe_checked(&case);
+    }
+
+    /// `a` times 1, which the guard cannot read, and 400,000 values a row, just past what it
+    /// holds on the three rows of the campaign's tables: were the guard not wired, Polars would
+    /// make no more than 1,200,000 values of the second and a few of the first.
+    const PAST_REPEATS: [&str; 2] = [
+        r#"{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.mul","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}}}]}}"#,
+        r#"{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":400000}}},"methods":[]}}"#,
+    ];
+
     /// The target of the descriptor, admitting cases of up to `bytes` bytes.
     fn target_admitting(bytes: u64) -> AllowedTarget {
         AllowedTarget::described_by(

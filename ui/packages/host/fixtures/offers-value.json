@@ -4393,6 +4393,20 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.repeat_by",
+      "verdict": {
+        "kind": "allowed",
+        "result": "List(Datetime(us))",
+        "resultLength": "frameLength",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.replace",
       "verdict": {
         "kind": "allowed",

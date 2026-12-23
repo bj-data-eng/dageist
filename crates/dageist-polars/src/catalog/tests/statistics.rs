@@ -1,6 +1,7 @@
-//! The functions that read two expressions together, `append`, `extend_constant` and `arg_true`,
-//! built through the catalogue and run on a table of six rows. The expected values are what Python
-//! Polars 2.2.0 gives of the same table, recorded here by hand: each test says which call.
+//! The functions that read two expressions together, `append`, `extend_constant`, `arg_true` and
+//! `repeat_by`, built through the catalogue and run on a table of six rows. The expected values are
+//! what Python Polars 2.2.0 gives of the same table, recorded here by hand: each test says which
+//! call.
 
 use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, col, df, lit};
 
@@ -522,5 +523,52 @@ fn extend_constant_reads_the_first_value_of_a_count_of_a_column_as_polars_does()
     assert_eq!(
         selected(table(), extended(negative_float_first)).height(),
         6
+    );
+}
+
+/// `pl.col("i").repeat_by("b")` gives each integer as many times as its count, which Polars
+/// casts to a `UInt32`: a float is truncated, and a null count gives a null list.
+/// `pl.col("a").repeat_by(2)` gives a null value twice.
+#[test]
+fn repeat_by_gives_each_value_as_many_times_as_the_count_of_its_row() {
+    let repeated = |receiver: &str, by: Expr| {
+        let arguments = Arguments::new().with("by", expression_arg(by));
+        method("Expr.repeat_by", col(receiver), &arguments).unwrap()
+    };
+    let rows = |built: Expr| -> Vec<Option<Vec<Option<i64>>>> {
+        selected(table(), built)
+            .column("out")
+            .unwrap()
+            .as_materialized_series()
+            .list()
+            .unwrap()
+            .amortized_iter()
+            .map(|row| row.map(|row| row.as_ref().i64().unwrap().iter().collect()))
+            .collect()
+    };
+    let sixes = vec![Some(6); 9];
+    assert_eq!(
+        rows(repeated("i", col("b"))),
+        [
+            Some(vec![Some(1), Some(1)]),
+            Some(vec![Some(2)]),
+            Some(vec![Some(3); 5]),
+            Some(vec![Some(4); 3]),
+            None,
+            Some(sixes),
+        ]
+    );
+    let twice: Vec<Option<Vec<Option<f64>>>> = selected(table(), repeated("a", lit(2)))
+        .column("out")
+        .unwrap()
+        .as_materialized_series()
+        .list()
+        .unwrap()
+        .amortized_iter()
+        .map(|row| row.map(|row| row.as_ref().f64().unwrap().iter().collect()))
+        .collect();
+    assert_eq!(
+        twice[1..3],
+        [Some(vec![Some(2.0), Some(2.0)]), Some(vec![None, None])]
     );
 }

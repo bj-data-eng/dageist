@@ -3,9 +3,19 @@
 //! dtype does not say.
 
 use super::time::Supertype;
-use super::{FullAt, Operand, Walker, Zone};
-use dageist_catalog::allowed::{Representative, ResultDtype, unknown_dtype};
+use super::{FieldsAt, FullAt, Operand, Walker, Zone};
+use dageist_catalog::allowed::{Inner, Representative, ResultDtype, unknown_dtype};
 use dageist_engine_contract::{Dtype, TimeUnit};
+
+/// The parts of a dtype that the walk follows beside its class.
+#[derive(Clone, Copy)]
+pub(super) struct Parts {
+    pub(super) unit: Option<TimeUnit>,
+    pub(super) zone: Option<Zone>,
+    pub(super) decimal: Option<(usize, usize)>,
+    pub(super) width: Option<usize>,
+    pub(super) fields: Option<FieldsAt>,
+}
 
 /// How coarse a unit is: the coarser a unit, the fewer of its ticks make a second.
 const fn coarseness(unit: TimeUnit) -> u8 {
@@ -136,28 +146,46 @@ impl Walker<'_> {
         if let Some(at) = operand.full {
             return Some(self.fulls[at.0].clone());
         }
-        let class = operand.dtype?;
+        self.dtype_of_parts(
+            operand.dtype?,
+            Parts {
+                unit: operand.unit,
+                zone: operand.zone,
+                decimal: operand.decimal,
+                width: operand.width,
+                fields: operand.fields,
+            },
+        )
+    }
+
+    /// The dtype of the class `class` in full, with the parts the walk follows of it, where it
+    /// follows every one.
+    pub(super) fn dtype_of_parts(&self, class: Representative, parts: Parts) -> Option<Dtype> {
         match class {
-            Representative::Datetime => Some(Dtype::Datetime(operand.unit?, None)),
-            Representative::DatetimeZoned => match operand.zone {
+            Representative::Datetime => Some(Dtype::Datetime(parts.unit?, None)),
+            Representative::DatetimeZoned => match parts.zone {
                 Some(Zone::Named(at)) => {
-                    Some(Dtype::Datetime(operand.unit?, Some(self.zones[at].clone())))
+                    Some(Dtype::Datetime(parts.unit?, Some(self.zones[at].clone())))
                 }
                 _ => None,
             },
-            Representative::Duration => Some(Dtype::Duration(operand.unit?)),
-            Representative::Decimal => operand
+            Representative::Duration => Some(Dtype::Duration(parts.unit?)),
+            Representative::Decimal => parts
                 .decimal
                 .map(|(precision, scale)| Dtype::Decimal(precision, scale)),
             Representative::Struct => {
                 // A struct whose fields the walk reads as none may be one whose fields Polars reads
                 // from the rows, as `list.to_struct` without names makes.
-                let fields = self.fields_of(Some(operand))?;
-                (!fields.is_empty() && fields.into_iter().all(|field| field.dtype().is_some()))
-                    .then(|| fields.dtype())
+                let fields = &self.fieldsets[parts.fields?.0];
+                (!fields.is_empty()
+                    && fields
+                        .clone()
+                        .into_iter()
+                        .all(|field| field.dtype().is_some()))
+                .then(|| fields.dtype())
             }
             Representative::Array(inner) if !class.holds_a_part_the_class_does_not_say() => Some(
-                Dtype::Array(Box::new(inner.class().example_dtype()), operand.width?),
+                Dtype::Array(Box::new(inner.class().example_dtype()), parts.width?),
             ),
             Representative::Array(_) => None,
             class if class.holds_a_part_the_class_does_not_say() => None,
@@ -199,6 +227,20 @@ impl Walker<'_> {
         let first = given.next()??;
         let element = given.try_fold(first, |held, next| collected_supertype(&held, &next?))?;
         Some(Dtype::List(Box::new(element)))
+    }
+
+    /// What `repeat_by` gives after a value of the class `class`, whose dtype in full is
+    /// `received` where the walk knows every part of it: a list of it. Where the walk does not,
+    /// the class alone says the list of a scalar, and a list of a dtype the walk does not know is
+    /// a list of a list, an array or a struct.
+    pub(super) fn repeated_result(class: Representative, received: Option<Dtype>) -> ResultDtype {
+        match received {
+            Some(received) => ResultDtype::of_dtype(Dtype::List(Box::new(received))),
+            None => match Inner::of_class(class) {
+                Some(inner) => ResultDtype::of_class_alone(Representative::List(inner)),
+                None => ResultDtype::of_dtype(Dtype::List(Box::new(unknown_dtype()))),
+            },
+        }
     }
 
     /// The dtype in full of what `list` gives of `arguments`, where the tables say `result`: the

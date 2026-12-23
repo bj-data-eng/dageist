@@ -2887,6 +2887,7 @@ fn known_extension_not_asked() -> Known<Kind> {
 fn known_literal_grid() -> Vec<Known<Kind>> {
     let mut known = known_casts();
     known.push(known_extension_not_asked());
+    known.extend(super::lists_of_values::known_counts_of_repeat_by());
     // The counts are read at execution, which this grid asks only where the walk refuses.
     known.extend(known_counts().into_iter().map(Known::shared));
     known.push(known_zfill_width_built());
@@ -2931,6 +2932,7 @@ fn the_walk_takes_a_literal_count_or_length_as_polars_does_at_execution() {
     known.push(super::samples::known_a_sample_the_rows_decide(
         Pattern::new().one_of("parameter", ["Expr.sample(n)", "Expr.sample(fraction)"]),
     ));
+    known.extend(super::lists_of_values::known_counts_of_repeat_by());
     count_grid().assert_agree(&known, 1_000);
 }
 
@@ -2945,6 +2947,7 @@ fn a_numeric_literal_without_a_dtype_beside_a_datetime_is_taken_as_polars_takes_
     known.push(super::samples::known_a_sample_the_rows_decide(
         Pattern::new().one_of("parameter", ["Expr.sample(n)", "Expr.sample(fraction)"]),
     ));
+    known.extend(super::lists_of_values::known_counts_of_repeat_by());
     temporal_grid().assert_agree(&known, 1_000);
 }
 
