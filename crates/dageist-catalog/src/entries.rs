@@ -4134,7 +4134,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             optional("on", EXPRESSION, Shape::Many, "None"),
             optional("how", Kind::Choice(HOW), Shape::One, "'inner'"),
             optional("left_on", EXPRESSION, Shape::Many, "None").keyword_only(),
-            optional("right_on", EXPRESSION, Shape::Many, "None").keyword_only(),
+            optional("right_on", EXPRESSION, Shape::Many, "None")
+                .reading_columns_of("other")
+                .keyword_only(),
             optional(
                 "suffix",
                 Kind::Value(ValueType::String),

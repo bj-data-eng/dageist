@@ -176,6 +176,7 @@
             "kind": "nested",
             "name": "condition.value"
           },
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -208,6 +209,7 @@
             "kind": "nested",
             "name": "condition.predicate"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -232,6 +234,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -264,6 +267,7 @@
             "kind": "nested",
             "name": "condition.value"
           },
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -304,6 +308,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -334,6 +339,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -367,6 +373,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -396,6 +403,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -429,6 +437,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -458,6 +467,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -479,6 +489,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -519,6 +530,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -562,6 +574,7 @@
             "value": "auto"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -585,6 +598,7 @@
             "shown": "0.001"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -616,6 +630,7 @@
             "value": "empirical"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -737,6 +752,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -758,6 +774,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -813,6 +830,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -846,6 +864,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -897,6 +916,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -918,6 +938,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -947,6 +968,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -976,6 +998,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -1009,6 +1032,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -1030,6 +1054,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -1070,6 +1095,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -1091,6 +1117,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -1125,6 +1152,7 @@
             "shown": "5"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -1146,6 +1174,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -1175,6 +1204,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -1196,6 +1226,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -1318,6 +1349,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -1347,6 +1379,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -1364,6 +1397,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -1385,6 +1419,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -1418,6 +1453,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -1439,6 +1475,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -1474,6 +1511,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -1519,6 +1557,7 @@
             "shown": "5"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -1540,6 +1579,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -1581,6 +1621,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -1614,6 +1655,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -1649,6 +1691,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -1679,6 +1722,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -1812,6 +1856,7 @@
             "shown": "5"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -1841,6 +1886,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -1863,6 +1909,7 @@
             "shown": "5"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -1885,6 +1932,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -1914,6 +1962,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -1935,6 +1984,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -1956,6 +2006,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -2007,6 +2058,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -2024,6 +2076,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -2101,6 +2154,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -2134,6 +2188,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -2167,6 +2222,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -2200,6 +2256,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -2233,6 +2290,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -2278,6 +2336,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -2309,6 +2368,7 @@
             "value": "ignore"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -2338,6 +2398,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -2389,6 +2450,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -2406,6 +2468,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -2423,6 +2486,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -2458,6 +2522,7 @@
             "value": "raise"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -2512,6 +2577,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -2552,6 +2618,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -2587,6 +2654,7 @@
             "value": "us"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -2617,6 +2685,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -2716,6 +2785,7 @@
             "value": "us"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -2756,6 +2826,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -2773,6 +2844,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -2912,6 +2984,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -2963,6 +3036,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -2980,6 +3054,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -2997,6 +3072,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -3014,6 +3090,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -3031,6 +3108,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -3048,6 +3126,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -3065,6 +3144,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -3104,6 +3184,7 @@
             "value": "raise"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3137,6 +3218,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -3176,6 +3258,7 @@
             "value": "raise"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -3207,6 +3290,7 @@
             "value": "raise"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3236,6 +3320,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3269,6 +3354,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3299,6 +3385,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3357,6 +3444,7 @@
             "value": "us"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3387,6 +3475,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3420,6 +3509,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3453,6 +3543,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3486,6 +3577,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3519,6 +3611,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3552,6 +3645,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3585,6 +3679,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3618,6 +3713,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3647,6 +3743,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3715,6 +3812,7 @@
             "shown": "2.718281828459045"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -3736,6 +3834,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3765,6 +3864,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3794,6 +3894,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3846,6 +3947,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -3864,6 +3966,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -3882,6 +3985,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -3900,6 +4004,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -3921,6 +4026,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -3944,6 +4050,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -3965,6 +4072,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -3994,6 +4102,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4011,6 +4120,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -4041,6 +4151,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4059,6 +4170,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4077,6 +4189,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4095,6 +4208,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4116,6 +4230,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4137,6 +4252,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4160,6 +4276,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4181,6 +4298,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -4211,6 +4329,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4229,6 +4348,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4247,6 +4367,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4265,6 +4386,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4288,6 +4410,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4309,6 +4432,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -4338,6 +4462,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4355,6 +4480,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -4385,6 +4511,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4403,6 +4530,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4421,6 +4549,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4439,6 +4568,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4460,6 +4590,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4481,6 +4612,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4504,6 +4636,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4525,6 +4658,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -4569,6 +4703,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4590,6 +4725,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -4619,6 +4755,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4636,6 +4773,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -4665,6 +4803,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -4694,6 +4833,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4741,6 +4881,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4759,6 +4900,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -4788,6 +4930,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4812,6 +4955,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -4845,6 +4989,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -4885,6 +5030,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -4915,6 +5061,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -4944,6 +5091,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -4965,6 +5113,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -4995,6 +5144,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -5018,6 +5168,7 @@
             "shown": "0"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5047,6 +5198,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5076,6 +5228,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -5097,6 +5250,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5126,6 +5280,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5172,6 +5327,7 @@
             "shown": "0"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5206,6 +5362,7 @@
             "shown": "10"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5239,6 +5396,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5268,6 +5426,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5297,6 +5456,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -5314,6 +5474,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -5353,6 +5514,7 @@
             "value": "both"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5382,6 +5544,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -5405,6 +5568,7 @@
             "shown": "0.0"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -5428,6 +5592,7 @@
             "shown": "1e-09"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -5449,6 +5614,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5493,6 +5659,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5544,6 +5711,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -5565,6 +5733,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5664,6 +5833,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -5685,6 +5855,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5729,6 +5900,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -5750,6 +5922,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5783,6 +5956,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5812,6 +5986,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5857,6 +6032,7 @@
             "shown": "10"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5890,6 +6066,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5923,6 +6100,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -5974,6 +6152,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6003,6 +6182,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -6024,6 +6204,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6053,6 +6234,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6088,6 +6270,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -6119,6 +6302,7 @@
             "value": "ignore"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6163,6 +6347,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -6184,6 +6369,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6224,6 +6410,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -6245,6 +6432,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6274,6 +6462,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -6296,6 +6485,7 @@
             "shown": "0"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6325,6 +6515,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -6346,6 +6537,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6380,6 +6572,7 @@
             "shown": "5"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6409,6 +6602,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -6430,6 +6624,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6547,6 +6742,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -6564,6 +6760,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -6585,6 +6782,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -6602,6 +6800,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -6620,6 +6819,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6649,6 +6849,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6678,6 +6879,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6707,6 +6909,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6736,6 +6939,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6770,6 +6974,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6799,6 +7004,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -6816,6 +7022,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6849,6 +7056,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -6870,6 +7078,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6905,6 +7114,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6950,6 +7160,7 @@
             "shown": "5"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -6980,6 +7191,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7010,6 +7222,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7043,6 +7256,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7078,6 +7292,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7112,6 +7327,7 @@
             "shown": "2.718281828459045"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7174,6 +7390,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7214,6 +7431,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7276,6 +7494,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7305,6 +7524,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7338,6 +7558,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7367,6 +7588,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7419,6 +7641,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7449,6 +7672,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7479,6 +7703,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -7497,6 +7722,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -7518,6 +7744,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7548,6 +7775,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7578,6 +7806,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7608,6 +7837,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7638,6 +7868,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7711,6 +7942,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7740,6 +7972,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7802,6 +8035,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7834,6 +8068,7 @@
             "kind": "nested",
             "name": "over.partition_by"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -7854,6 +8089,7 @@
             "kind": "nested",
             "name": "over.partition_by"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -7874,6 +8110,7 @@
             "kind": "nested",
             "name": "over.order_by"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -7895,6 +8132,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -7916,6 +8154,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -7951,6 +8190,7 @@
             "value": "group_to_rows"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -7985,6 +8225,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -8036,6 +8277,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -8076,6 +8318,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8123,6 +8366,7 @@
             "value": "nearest"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -8193,6 +8437,7 @@
             "value": "average"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8214,6 +8459,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8232,6 +8478,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -8261,6 +8508,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8278,6 +8526,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -8307,6 +8556,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8324,6 +8574,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -8353,6 +8604,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8370,6 +8622,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8387,6 +8640,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8404,6 +8658,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -8467,6 +8722,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8488,6 +8744,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8509,6 +8766,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8527,6 +8785,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8548,6 +8807,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -8578,6 +8838,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8596,6 +8857,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         },
         {
@@ -8614,6 +8876,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8635,6 +8898,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -8664,6 +8928,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8681,6 +8946,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8704,6 +8970,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8743,6 +9010,7 @@
             "value": "right"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -8773,6 +9041,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8791,6 +9060,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         },
         {
@@ -8809,6 +9079,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8830,6 +9101,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -8859,6 +9131,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8876,6 +9149,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8899,6 +9173,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8938,6 +9213,7 @@
             "value": "right"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -8968,6 +9244,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -8986,6 +9263,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         },
         {
@@ -9004,6 +9282,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9025,6 +9304,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -9054,6 +9334,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9071,6 +9352,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9094,6 +9376,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9133,6 +9416,7 @@
             "value": "right"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -9163,6 +9447,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9181,6 +9466,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         },
         {
@@ -9199,6 +9485,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9220,6 +9507,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -9249,6 +9537,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9266,6 +9555,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9289,6 +9579,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9328,6 +9619,7 @@
             "value": "right"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -9358,6 +9650,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9405,6 +9698,7 @@
             "value": "nearest"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9428,6 +9722,7 @@
             "shown": "2"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9446,6 +9741,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         },
         {
@@ -9464,6 +9760,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9485,6 +9782,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -9514,6 +9812,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9531,6 +9830,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9549,6 +9849,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9596,6 +9897,7 @@
             "value": "nearest"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9619,6 +9921,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9658,6 +9961,7 @@
             "value": "right"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -9688,6 +9992,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9731,6 +10036,7 @@
             "value": "average"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9749,6 +10055,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9767,6 +10074,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9788,6 +10096,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -9817,6 +10126,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9834,6 +10144,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9877,6 +10188,7 @@
             "value": "average"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9895,6 +10207,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9918,6 +10231,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -9957,6 +10271,7 @@
             "value": "right"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -9987,6 +10302,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10008,6 +10324,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10026,6 +10343,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10047,6 +10365,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -10077,6 +10396,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10095,6 +10415,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         },
         {
@@ -10113,6 +10434,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10134,6 +10456,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10157,6 +10480,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -10186,6 +10510,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10203,6 +10528,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10226,6 +10552,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10265,6 +10592,7 @@
             "value": "right"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10288,6 +10616,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -10318,6 +10647,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10336,6 +10666,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         },
         {
@@ -10354,6 +10685,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10375,6 +10707,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -10404,6 +10737,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10421,6 +10755,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10444,6 +10779,7 @@
             "shown": "0"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10483,6 +10819,7 @@
             "value": "right"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -10513,6 +10850,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10531,6 +10869,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         },
         {
@@ -10549,6 +10888,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10570,6 +10910,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10593,6 +10934,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -10622,6 +10964,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10639,6 +10982,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10662,6 +11006,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10701,6 +11046,7 @@
             "value": "right"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10724,6 +11070,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -10759,6 +11106,7 @@
             "shown": "0"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10790,6 +11138,7 @@
             "value": "half_to_even"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -10820,6 +11169,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -10849,6 +11199,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10866,6 +11217,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10887,6 +11239,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10904,6 +11257,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10922,6 +11276,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -10951,6 +11306,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -10986,6 +11342,7 @@
             "value": "any"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11007,6 +11364,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -11040,6 +11398,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11061,6 +11420,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -11095,6 +11455,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11112,6 +11473,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -11142,6 +11504,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -11208,6 +11571,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -11237,6 +11601,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11254,6 +11619,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -11287,6 +11653,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11308,6 +11675,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -11337,6 +11705,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11354,6 +11723,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11376,6 +11746,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11398,6 +11769,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11419,6 +11791,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11440,6 +11813,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -11486,6 +11860,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -11516,6 +11891,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11537,6 +11913,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11558,6 +11935,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         }
       ]
@@ -11587,6 +11965,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11608,6 +11987,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -11638,6 +12018,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11659,6 +12040,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -11698,6 +12080,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -11727,6 +12110,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -11768,6 +12152,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11791,6 +12176,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -11821,6 +12207,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -11851,6 +12238,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -11880,6 +12268,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11901,6 +12290,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11922,6 +12312,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11943,6 +12334,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -11973,6 +12365,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -11994,6 +12387,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12015,6 +12409,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         }
       ]
@@ -12044,6 +12439,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12065,6 +12461,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12086,6 +12483,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12107,6 +12505,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -12147,6 +12546,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -12182,6 +12582,7 @@
             "shown": ""
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12203,6 +12604,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -12233,6 +12635,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -12306,6 +12709,7 @@
             "value": "NFC"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -12335,6 +12739,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12358,6 +12763,7 @@
             "shown": " "
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -12387,6 +12793,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12410,6 +12817,7 @@
             "shown": " "
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -12440,6 +12848,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12457,6 +12866,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12478,6 +12888,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12501,6 +12912,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -12531,6 +12943,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12548,6 +12961,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12569,6 +12983,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -12598,6 +13013,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12615,6 +13031,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12636,6 +13053,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12657,6 +13075,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -12697,6 +13116,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12714,6 +13134,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -12743,6 +13164,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12764,6 +13186,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12785,6 +13208,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12806,6 +13230,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -12835,6 +13260,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12853,6 +13279,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12874,6 +13301,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -12903,6 +13331,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -12921,6 +13350,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -12950,6 +13380,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -12979,6 +13410,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -13008,6 +13440,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -13037,6 +13470,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -13066,6 +13500,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -13095,6 +13530,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -13124,6 +13560,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13142,6 +13579,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13163,6 +13601,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13184,6 +13623,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13205,6 +13645,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13244,6 +13685,7 @@
             "value": "raise"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -13273,6 +13715,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -13303,6 +13746,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13324,6 +13768,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13345,6 +13790,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13366,6 +13812,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -13396,6 +13843,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13427,6 +13875,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13448,6 +13897,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13469,6 +13919,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13490,6 +13941,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13511,6 +13963,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13550,6 +14003,7 @@
             "value": "raise"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -13580,6 +14034,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -13614,6 +14069,7 @@
             "shown": "10"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13631,6 +14087,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13652,6 +14109,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -13693,6 +14151,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13714,6 +14173,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13735,6 +14195,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -13786,6 +14247,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -13815,6 +14277,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13836,6 +14299,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -13865,6 +14329,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -13882,6 +14347,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         }
       ]
@@ -13923,6 +14389,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -13963,6 +14430,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14008,6 +14476,7 @@
             "shown": "10"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14075,6 +14544,7 @@
             "shown": "5"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14104,6 +14574,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -14126,6 +14597,7 @@
             "shown": "5"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -14148,6 +14620,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14177,6 +14650,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14212,6 +14686,7 @@
             "shown": "0"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14241,6 +14716,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14274,6 +14750,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14329,6 +14806,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -14350,6 +14828,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         },
         {
@@ -14368,6 +14847,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -14389,6 +14869,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14424,6 +14905,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14453,6 +14935,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -14476,6 +14959,7 @@
             "shown": "2.718281828459045"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14505,6 +14989,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14535,6 +15020,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -14555,6 +15041,7 @@
             "kind": "outer",
             "name": "sort"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -14577,6 +15064,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14615,6 +15103,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -14636,6 +15125,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14671,6 +15161,7 @@
             "shown": "0"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14711,6 +15202,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -14732,6 +15224,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14761,6 +15254,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14790,6 +15284,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14819,6 +15314,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -14836,6 +15332,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -14857,6 +15354,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -14878,6 +15376,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14908,6 +15407,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -14940,6 +15440,7 @@
             "kind": "outer",
             "name": "select"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -14987,6 +15488,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15005,6 +15507,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15026,6 +15529,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -15058,6 +15562,7 @@
             "kind": "outer",
             "name": "filter"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15082,6 +15587,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -15125,6 +15631,7 @@
             "kind": "outer",
             "name": "select"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15146,6 +15653,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -15176,6 +15684,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15199,6 +15708,7 @@
             "shown": "0"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -15231,6 +15741,7 @@
             "kind": "outer",
             "name": "group_key"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15252,6 +15763,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15279,6 +15791,7 @@
             "kind": "outer",
             "name": "group_key"
           },
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -15314,6 +15827,7 @@
             "shown": "5"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -15343,6 +15857,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15363,6 +15878,7 @@
             "kind": "outer",
             "name": "join_left"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15414,6 +15930,7 @@
             "value": "inner"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15434,6 +15951,7 @@
             "kind": "outer",
             "name": "join_left"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15454,6 +15972,7 @@
             "kind": "outer",
             "name": "join_right"
           },
+          "columnsOf": "other",
           "offered": true
         },
         {
@@ -15477,6 +15996,7 @@
             "shown": "_right"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15516,6 +16036,7 @@
             "value": "m:m"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15537,6 +16058,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15554,6 +16076,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15593,6 +16116,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15636,6 +16160,7 @@
             "value": "auto"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15657,6 +16182,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15678,6 +16204,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -15724,6 +16251,7 @@
             "shown": "5"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -15808,6 +16336,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15825,6 +16354,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15842,6 +16372,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15859,6 +16390,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15879,6 +16411,7 @@
             "kind": "outer",
             "name": "pivot_aggregate"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15900,6 +16433,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15923,6 +16457,7 @@
             "shown": "_"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -15954,6 +16489,7 @@
             "value": "auto"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -15986,6 +16522,7 @@
             "kind": "outer",
             "name": "select"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16033,6 +16570,7 @@
             "value": "nearest"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -16065,6 +16603,7 @@
             "kind": "outer",
             "name": "filter"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16089,6 +16628,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -16126,6 +16666,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16147,6 +16688,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -16190,6 +16732,7 @@
             "kind": "outer",
             "name": "select"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16217,6 +16760,7 @@
             "kind": "outer",
             "name": "select"
           },
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -16249,6 +16793,7 @@
             "kind": "outer",
             "name": "select"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16276,6 +16821,7 @@
             "kind": "outer",
             "name": "select"
           },
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -16305,6 +16851,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16322,6 +16869,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16344,6 +16892,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16366,6 +16915,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -16403,6 +16953,7 @@
             "kind": "outer",
             "name": "select"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16423,6 +16974,7 @@
             "kind": "outer",
             "name": "select"
           },
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -16453,6 +17005,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16471,6 +17024,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -16503,6 +17057,7 @@
             "kind": "outer",
             "name": "sort"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16523,6 +17078,7 @@
             "kind": "outer",
             "name": "sort"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16545,6 +17101,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16567,6 +17124,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16588,6 +17146,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16609,6 +17168,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -16644,6 +17204,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -16690,6 +17251,7 @@
             "shown": "5"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -16720,6 +17282,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16740,6 +17303,7 @@
             "kind": "outer",
             "name": "sort"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16762,6 +17326,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -16794,6 +17359,7 @@
             "kind": "outer",
             "name": "select"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16833,6 +17399,7 @@
             "value": "any"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16854,6 +17421,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -16883,6 +17451,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16900,6 +17469,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16918,6 +17488,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -16947,6 +17518,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16964,6 +17536,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -16982,6 +17555,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -17000,6 +17574,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17035,6 +17610,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17067,6 +17643,7 @@
             "kind": "outer",
             "name": "select"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -17094,6 +17671,7 @@
             "kind": "outer",
             "name": "select"
           },
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17126,6 +17704,7 @@
             "kind": "outer",
             "name": "select"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -17153,6 +17732,7 @@
             "kind": "outer",
             "name": "select"
           },
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17188,6 +17768,7 @@
             "shown": "index"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -17211,6 +17792,7 @@
             "shown": "0"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17243,6 +17825,7 @@
             "kind": "outer",
             "name": "aggregate"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -17270,6 +17853,7 @@
             "kind": "outer",
             "name": "aggregate"
           },
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17314,6 +17898,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17346,6 +17931,7 @@
             "kind": "outer",
             "name": "having"
           },
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17381,6 +17967,7 @@
             "shown": "5"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17414,6 +18001,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17444,6 +18032,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17529,6 +18118,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -17576,6 +18166,7 @@
             "value": "nearest"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17622,6 +18213,7 @@
             "shown": "5"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17654,6 +18246,7 @@
             "kind": "nested",
             "name": "condition.value"
           },
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17686,6 +18279,7 @@
             "kind": "nested",
             "name": "condition.predicate"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -17710,6 +18304,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17742,6 +18337,7 @@
             "kind": "nested",
             "name": "condition.value"
           },
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17771,6 +18367,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17800,6 +18397,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17829,6 +18427,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -17846,6 +18445,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -17875,6 +18475,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -17892,6 +18493,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -17914,6 +18516,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -17936,6 +18539,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -17957,6 +18561,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         },
         {
@@ -17978,6 +18583,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -18007,6 +18613,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18028,6 +18635,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         }
       ]
@@ -18057,6 +18665,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18074,6 +18683,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18091,6 +18701,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18108,6 +18719,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -18137,6 +18749,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18154,6 +18767,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18175,6 +18789,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         }
       ]
@@ -18204,6 +18819,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18221,6 +18837,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -18250,6 +18867,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18267,6 +18885,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -18296,6 +18915,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18313,6 +18933,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -18342,6 +18963,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18359,6 +18981,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18382,6 +19005,7 @@
             "shown": ""
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18403,6 +19027,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -18432,6 +19057,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18449,6 +19075,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18480,6 +19107,7 @@
             "value": "pearson"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18501,6 +19129,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18522,6 +19151,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         }
       ]
@@ -18551,6 +19181,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18568,6 +19199,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18591,6 +19223,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18612,6 +19245,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         }
       ]
@@ -18641,6 +19275,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -18670,6 +19305,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18687,6 +19323,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18704,6 +19341,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -18733,6 +19371,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18750,6 +19389,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18772,6 +19412,7 @@
             "shown": "1d"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18811,6 +19452,7 @@
             "value": "both"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18832,6 +19474,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         }
       ]
@@ -18861,6 +19504,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18878,6 +19522,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18895,6 +19540,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18912,6 +19558,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18929,6 +19576,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18946,6 +19594,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18963,6 +19612,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -18998,6 +19648,7 @@
             "value": "us"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19019,6 +19670,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19058,6 +19710,7 @@
             "value": "raise"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -19087,6 +19740,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19104,6 +19758,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19126,6 +19781,7 @@
             "shown": "1d"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19165,6 +19821,7 @@
             "value": "both"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19196,6 +19853,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19217,6 +19875,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19238,6 +19897,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         }
       ]
@@ -19267,6 +19927,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19284,6 +19945,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19301,6 +19963,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19318,6 +19981,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19335,6 +19999,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19352,6 +20017,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19369,6 +20035,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19386,6 +20053,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19417,6 +20085,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -19457,6 +20126,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         }
       ]
@@ -19487,6 +20157,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19504,6 +20175,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -19533,6 +20205,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19576,6 +20249,7 @@
             "value": "s"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -19610,6 +20284,7 @@
             "shown": "0"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19627,6 +20302,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19650,6 +20326,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19667,6 +20344,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19688,6 +20366,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         }
       ]
@@ -19717,6 +20396,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         }
       ]
@@ -19757,6 +20437,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19774,6 +20455,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19791,6 +20473,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19830,6 +20513,7 @@
             "value": "both"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19851,6 +20535,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         }
       ]
@@ -19881,6 +20566,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19898,6 +20584,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19919,6 +20606,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -19948,6 +20636,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -19977,6 +20666,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -19998,6 +20688,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -20027,6 +20718,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -20057,6 +20749,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20078,6 +20771,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -20107,6 +20801,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20124,6 +20819,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20145,6 +20841,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         }
       ]
@@ -20174,6 +20871,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20191,6 +20889,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20208,6 +20907,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20229,6 +20929,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         }
       ]
@@ -20258,6 +20959,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20275,6 +20977,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20293,6 +20996,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20311,6 +21015,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -20340,6 +21045,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20357,6 +21063,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20375,6 +21082,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20393,6 +21101,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20416,6 +21125,7 @@
             "shown": "1"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -20451,6 +21161,7 @@
             "shown": "index"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -20480,6 +21191,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20504,6 +21216,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         },
         {
@@ -20525,6 +21238,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         },
         {
@@ -20549,6 +21263,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -20578,6 +21293,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20599,6 +21315,7 @@
             "value": true
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -20628,6 +21345,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20645,6 +21363,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20662,6 +21381,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20679,6 +21399,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -20708,6 +21429,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20725,6 +21447,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20747,6 +21470,7 @@
             "shown": "1h"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20786,6 +21510,7 @@
             "value": "both"
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20807,6 +21532,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         }
       ]
@@ -20839,6 +21565,7 @@
             "kind": "nested",
             "name": "condition.predicate"
           },
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20863,6 +21590,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         }
       ]
@@ -20892,6 +21620,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20909,6 +21638,7 @@
           },
           "defaultSetting": null,
           "contextPosition": null,
+          "columnsOf": null,
           "offered": true
         },
         {
@@ -20930,6 +21660,7 @@
             "value": false
           },
           "contextPosition": null,
+          "columnsOf": null,
           "offered": false
         }
       ]

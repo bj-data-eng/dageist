@@ -576,6 +576,7 @@ pub struct Parameter {
     adapts_to_numeric_only: bool,
     broadcasts: bool,
     literal_parameter: Option<&'static str>,
+    columns_of: Option<&'static str>,
     names_the_fields_of_the_result: bool,
     offered: bool,
     duration_string: Option<DurationUse>,
@@ -607,6 +608,7 @@ impl Parameter {
             adapts_to_numeric_only: false,
             broadcasts: true,
             literal_parameter: None,
+            columns_of: None,
             names_the_fields_of_the_result: false,
             offered: true,
             duration_string: None,
@@ -720,6 +722,18 @@ impl Parameter {
             "only a pattern, or an expression that may hold one, is a literal string by a Boolean"
         );
         self.literal_parameter = Some(literal_parameter);
+        self
+    }
+
+    /// The same parameter, whose columns are those of the table given for the parameter `table` of
+    /// the same entry, and not those of the table the step begins with, as `right_on` names
+    /// columns of `other`.
+    const fn reading_columns_of(mut self, table: &'static str) -> Self {
+        assert!(
+            matches!(self.kind, Kind::Expression(_) | Kind::Column),
+            "only an expression or a column reads the columns of a table"
+        );
+        self.columns_of = Some(table);
         self
     }
 
@@ -957,6 +971,14 @@ impl Parameter {
     #[must_use]
     pub const fn literal_parameter(&self) -> Option<&'static str> {
         self.literal_parameter
+    }
+
+    /// The table parameter of the same entry whose columns the parameter reads, as
+    /// `join`'s `right_on` reads those of `other`; `None` where it reads the columns of the table
+    /// the step begins with, or of both tables, as `join`'s `on` does.
+    #[must_use]
+    pub const fn columns_of(&self) -> Option<&'static str> {
+        self.columns_of
     }
 
     /// Whether the groups of the pattern name the fields of the struct the method gives, as

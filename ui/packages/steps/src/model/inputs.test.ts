@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
 import { decodeNode } from '@dageist/host';
+import type { CallView } from '@dageist/host';
 
 import nodeFixture from '../../../host/fixtures/node-inputs.json';
-import { findInput, inputDetail, inputLines, originWords, sourceLines } from './inputs';
+import {
+  columnHint,
+  columnsReadBy,
+  findInput,
+  inputDetail,
+  inputLines,
+  originWords,
+  tableReadBy,
+  sourceLines,
+} from './inputs';
 
 // What the host writes of the document-timing node.
 const node = decodeNode(nodeFixture);
@@ -14,6 +24,62 @@ function inputNamed(name: string): NonNullable<ReturnType<typeof findInput>> {
   if (found === null) throw new Error(`no input ${name}`);
   return found;
 }
+
+/** A `join` whose `other` is the table `table`. */
+function joining(table: string): CallView {
+  return {
+    entry: 'LazyFrame.join',
+    arguments: [{ parameter: 'other', value: { kind: 'table', name: table } }],
+  };
+}
+
+describe('the columns a parameter is picked from', () => {
+  const given = [{ name: 'order_id', dtype: 'Int64' }];
+  const names = (columnsOf: string | null, table: string) =>
+    columnsReadBy({ columnsOf }, joining(table), node, given).map((column) => column.name);
+
+  it('are those of the step for a parameter that reads no other table', () => {
+    expect(names(null, 'step_sla')).toEqual(['order_id']);
+  });
+
+  it('are those of the table the call names in the parameter that `columnsOf` says', () => {
+    expect(names('other', 'step_sla')).toEqual(['step', 'sla_days']);
+  });
+
+  it('are none where the table named there is not connected, or no table is named', () => {
+    expect(names('other', 'absent')).toEqual([]);
+    expect(names('on_columns', 'step_sla')).toEqual([]);
+  });
+});
+
+describe('the table a parameter reads other than the step’s', () => {
+  it('is the one the call names in the parameter that `columnsOf` says', () => {
+    expect(tableReadBy({ columnsOf: 'other' }, joining('step_sla'), null)).toBe('step_sla');
+  });
+
+  it('is that of what it stands in for a parameter that reads no other table', () => {
+    expect(tableReadBy({ columnsOf: null }, joining('step_sla'), 'products')).toBe('products');
+    expect(tableReadBy({ columnsOf: null }, joining('step_sla'), null)).toBeNull();
+  });
+
+  it('is none where no table is named in the parameter that `columnsOf` says', () => {
+    expect(tableReadBy({ columnsOf: 'on_columns' }, joining('step_sla'), 'products')).toBeNull();
+  });
+});
+
+describe('the hint of a column', () => {
+  const column = { name: 'order_id', dtype: 'Int64' };
+  const made = new Map([['order_id', 2]]);
+
+  it('says the other table it is picked from, whatever step made a column of its name', () => {
+    expect(columnHint(column, 'products', made, 'orders')).toBe('order_id · Int64 · from products');
+  });
+
+  it('says the step that last made a column of the step’s table, or else its source', () => {
+    expect(columnHint(column, null, made, 'orders')).toBe('order_id · Int64 · from step 2');
+    expect(columnHint(column, null, new Map(), 'orders')).toBe('order_id · Int64 · from orders');
+  });
+});
 
 describe('what supplies an input', () => {
   it('is said as the node, as a column of a node, or as parameters', () => {

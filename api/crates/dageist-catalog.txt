@@ -858,6 +858,7 @@ pub const fn dageist_catalog::Parameter::as_many_as(&self) -> core::option::Opti
 pub const fn dageist_catalog::Parameter::broadcasts(&self) -> bool
 pub const fn dageist_catalog::Parameter::broadcasts_in_a_window(&self) -> bool
 pub const fn dageist_catalog::Parameter::casts(&self) -> &'static [&'static str]
+pub const fn dageist_catalog::Parameter::columns_of(&self) -> core::option::Option<&'static str>
 pub const fn dageist_catalog::Parameter::decay(&self) -> core::option::Option<dageist_catalog::Decay>
 pub const fn dageist_catalog::Parameter::default(&self) -> dageist_catalog::ParameterDefault
 pub const fn dageist_catalog::Parameter::duration_string(&self) -> core::option::Option<dageist_engine_contract::polars::duration::DurationUse>
