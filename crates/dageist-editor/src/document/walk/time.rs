@@ -434,7 +434,8 @@ pub(super) fn is_folded_into_a_literal(
 
 /// Why the two bounds of a linear space are of dtypes that have none in common, where both are
 /// known: two integer or float bounds make floats, and a `Datetime`, a `Time` or a `Duration` has a
-/// supertype only with its own dtype. Each bound is named as the dtype `given` of it,
+/// supertype only with its own dtype, its time unit and time zone included. Each bound is named as
+/// the dtype `given` of it,
 /// where the walk holds it, and as its class where it does not; a literal without an explicit dtype
 /// is named so, which is no dtype.
 pub(super) fn incompatible_bounds(
@@ -481,12 +482,21 @@ pub(super) fn incompatible_bounds(
                 | R::Float64
         )
     };
+    // Two `Datetime` values of one class may be of two time units, and two `Duration` values too.
+    let of_one_dtype = || match (
+        operand("start").and_then(|held| given(held)),
+        operand("end").and_then(|held| given(held)),
+    ) {
+        (Some(first), Some(last)) => first == last,
+        _ => true,
+    };
     let compatible = (integer_or_float(first) && integer_or_float(last))
         || (first == last
             && matches!(
                 first,
                 R::Date | R::Datetime | R::DatetimeZoned | R::Time | R::Duration
-            ));
+            )
+            && of_one_dtype());
     let named = |name: &str, class: R| match operand(name) {
         Some(operand) if operand.literal_without_dtype.is_some() => {
             "a literal without an explicit dtype".to_owned()
