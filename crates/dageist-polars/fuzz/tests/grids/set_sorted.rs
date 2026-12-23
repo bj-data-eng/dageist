@@ -814,8 +814,7 @@ fn each_step_after_a_claim_of_a_column_the_table_lacks_is_what_polars_says() {
 }
 
 /// What the steps after a claim say of the step itself, whatever the claim, and what a claim that
-/// is false of the rows breaks in a debug build of Polars. Each line is held by both grids of the
-/// steps.
+/// is false of the rows breaks in Polars. Each line is held by both grids of the steps.
 fn known_of_the_steps() -> Vec<Known<Kind>> {
     let lists = || Pattern::new().contains_one_of("column", ["List(", "Array("]);
     let fills = ["fill_null forward", "fill_null backward", "fill_null max"];
@@ -890,18 +889,20 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
          where it has three or four, so that a run names these cells or none by the threads Polars \
          has: a Polars bug candidate (#292)",
     ));
+    // The columns that hold one value in each row, of the dtypes whose greatest value Polars reads
+    // from the mark of an order.
+    let unordered: Vec<String> = World::get()
+        .columns("column")
+        .labels()
+        .filter(|label| {
+            !["List(", "Array(", "Struct("]
+                .iter()
+                .any(|nested| label.starts_with(nested))
+                && !["Boolean", "Null", "Categorical", "empty lists"].contains(label)
+        })
+        .map(str::to_owned)
+        .collect();
     if cfg!(debug_assertions) {
-        let unordered: Vec<String> = World::get()
-            .columns("column")
-            .labels()
-            .filter(|label| {
-                !["List(", "Array(", "Struct("]
-                    .iter()
-                    .any(|nested| label.starts_with(nested))
-                    && !["Boolean", "Null", "Categorical", "empty lists"].contains(label)
-            })
-            .map(str::to_owned)
-            .collect();
         known.extend(by_in_memory_engine(
             move || {
                 Pattern::new()
@@ -926,8 +927,51 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
              threads Polars has; a release build does not check it, so that a claim that is false \
              of the rows is the data's",
         ));
+    } else {
+        known.extend(fills_that_find_no_value(unordered));
     }
     known.into_iter().map(Known::shared).collect()
+}
+
+/// What a release build of Polars refuses where a debug build asserts: a fill by the greatest value
+/// of rows that a claim of an ascending order is false of. `unordered` are the columns a debug
+/// build asserts it of.
+fn fills_that_find_no_value(unordered: Vec<String>) -> [Known<Kind>; 2] {
+    let columns: Vec<String> = unordered
+        .into_iter()
+        .filter(|label| !["String", "Binary", "Enum"].contains(&label.as_str()))
+        .collect();
+    let fills = move || {
+        Pattern::new()
+            .one_of("column", columns.clone())
+            .is("data", "a null between two values")
+            .one_of("claim", ["ascending, nulls first", "ascending, nulls last"])
+            .is("step", "fill_null max")
+    };
+    let words = "could not determine the fill value";
+    [
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            fills().is("engine", "in memory"),
+            "a release build of Polars finds no greatest value to fill with in a column marked as \
+             sorted in ascending order whose rows hold a null between two values, which the claim \
+             is false of, where it fills them without the mark, in the in-memory engine; a debug \
+             build asserts instead: the rows decide it, and a claim that is false of them is the \
+             data's",
+        )
+        .saying(words),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            fills().one_of("engine", ["streaming", "the one Polars picks"]),
+            "a release build of Polars finds no greatest value to fill with in a column marked as \
+             sorted in ascending order whose rows hold a null between two values, in the streaming \
+             engine, which the one Polars picks may be, where Polars has one thread and not where \
+             it has two, three or four, so that a run names these cells or none by the threads \
+             Polars has; a debug build asserts instead: the rows decide it, and a claim that is \
+             false of them is the data's",
+        )
+        .saying(words),
+    ]
 }
 
 /// What the walk refuses of a claim whose first column the table lacks and Polars accepts after a
