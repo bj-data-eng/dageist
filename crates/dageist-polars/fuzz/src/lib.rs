@@ -24,6 +24,7 @@
 //!   contract pins, its misspellings, and the fixed offsets by the rule that writes one.
 //! - [`axes`] are what the catalogue and the tables give a grid to cross: methods, parameters by
 //!   their role, calls by what they do, the orders of two operands.
+//! - [`two_tables`] are the axes of a step on two tables: the dtypes of a column of each.
 //!
 //! The grids are in `tests/grids/`, and the campaign target in `tests/allowed_fuzz/`. No
 //! production crate depends on this package.
@@ -50,6 +51,7 @@ pub mod panics;
 pub mod parity;
 pub mod sample;
 pub mod timezones;
+pub mod two_tables;
 pub mod world;
 
 /// Supplies the production editor's in-process questions for one fuzz operation.
