@@ -24,6 +24,8 @@
 //!   that holds one, which makes every list it is told to.
 //! - [`sample`] reads the size of a sample with replacement before Polars is asked of a case that
 //!   holds one, which draws all its values at once.
+//! - [`shape_size`] reads the size of the rows that `reshape` and `hist` make before Polars is
+//!   asked of a case that holds one.
 //! - [`timezones`] are the strings a time zone is written as: every name of the zone database the
 //!   contract pins, its misspellings, and the fixed offsets by the rule that writes one.
 //! - [`axes`] are what the catalogue and the tables give a grid to cross: methods, parameters by
@@ -56,6 +58,7 @@ pub mod parity;
 pub mod range_size;
 pub mod repeat_size;
 pub mod sample;
+pub mod shape_size;
 pub mod timezones;
 pub mod two_tables;
 pub mod world;

@@ -746,6 +746,13 @@ pub(super) fn repeat_is_past_what_is_asked(case: &Case) -> bool {
     past_on_every_table(case, dageist_polars_fuzz::repeat_size::past_what_is_asked)
 }
 
+/// Whether a `reshape` or a `hist` in the case can make more values than the grids and the
+/// campaigns ask of Polars, on the rows of any of the tables the case is run on. Polars makes them
+/// before it refuses anything.
+pub(super) fn shape_is_past_what_is_asked(case: &Case) -> bool {
+    past_on_every_table(case, dageist_polars_fuzz::shape_size::past_what_is_asked)
+}
+
 /// Whether `past` says so of the case on any of the tables it is run on: the sample, its rows
 /// again, with a null in each and tied.
 fn past_on_every_table(case: &Case, past: fn(&str, &[&DataFrame], &[&Series]) -> bool) -> bool {
@@ -834,6 +841,13 @@ impl CaseTarget for AllowedTarget {
                 dageist_polars_fuzz::doc::REPEAT_NOT_ASKED,
             )?));
         }
+        // And a `reshape` or a `hist` makes its values before Polars refuses anything.
+        if shape_is_past_what_is_asked(&case) {
+            tally("drawn again: a reshape or a hist that is no cell to run");
+            return Ok(Generation::Rejected(GenerationRejection::new(
+                dageist_polars_fuzz::doc::SHAPE_NOT_ASKED,
+            )?));
+        }
         // The engine ends the whole run for an input over the ceiling the descriptor declares,
         // so a case that long is drawn again, as one that holds no method in focus is.
         if case.encode().len() as u64 > self.descriptor.limits().bytes() {
@@ -859,6 +873,10 @@ impl CaseTarget for AllowedTarget {
         if repeat_is_past_what_is_asked(case) {
             tally("a repeat_by that is no cell to run");
             return CaseOutcome::unsupported(dageist_polars_fuzz::doc::REPEAT_NOT_ASKED);
+        }
+        if shape_is_past_what_is_asked(case) {
+            tally("a reshape or a hist that is no cell to run");
+            return CaseOutcome::unsupported(dageist_polars_fuzz::doc::SHAPE_NOT_ASKED);
         }
         let prediction = predict(case);
         let observed = observe_checked(case);

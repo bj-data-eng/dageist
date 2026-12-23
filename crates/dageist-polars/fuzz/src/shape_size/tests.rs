@@ -1,0 +1,284 @@
+//! What the guard holds and what it lets through. No test here asks Polars of a `reshape` or a
+//! `hist`.
+
+use polars::prelude::{DataFrame, df};
+use serde_json::{Value, json};
+
+use super::*;
+use crate::doc::{
+    call, column, column_call, document, expression_from, integer_literal, many, step,
+};
+use crate::{range_size, repeat_size};
+
+/// Three rows: `a` of the integers 1, 2 and 3, and `n` of the edges 0, 2 and 4.
+fn three() -> DataFrame {
+    df!("a" => [1_i64, 2, 3], "n" => [0_i64, 2, 4]).expect("a table")
+}
+
+/// The document of a `select` of `items`.
+fn selecting(items: Vec<Value>) -> String {
+    document(vec![step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(items) }),
+    )])
+}
+
+/// The column `a` followed by the method `entry` with `arguments`.
+fn method_of_a(entry: &str, arguments: Value) -> Value {
+    expression_from(column_call("a"), vec![call(entry, arguments)])
+}
+
+/// `a.reshape(dimensions)`.
+fn reshaping(dimensions: &[i64]) -> Value {
+    method_of_a(
+        "Expr.reshape",
+        json!({ "dimensions": { "list": dimensions.iter().map(|d| json!({ "integer": d })).collect::<Vec<_>>() } }),
+    )
+}
+
+/// `a.hist(bin_count=count)`.
+fn counting(count: i64) -> Value {
+    method_of_a("Expr.hist", json!({ "bin_count": { "integer": count } }))
+}
+
+fn held(item: Value) -> bool {
+    past_what_is_asked(&selecting(vec![item]), &[&three()], &[])
+}
+
+#[test]
+fn the_rows_of_a_zero_dimension_are_counted_at_each_depth_of_three_rows() {
+    // Three rows evaluate the call, so 3,333 rows are 9,999 values and 3,334 are 10,002.
+    assert!(!held(reshaping(&[3_333, 0])));
+    assert!(held(reshaping(&[3_334, 0])));
+    // 100 rows and 100 * 32 sub-arrays are 3,300 values, 100 * 33 are 3,400.
+    assert!(!held(reshaping(&[100, 32, 0])));
+    assert!(held(reshaping(&[100, 33, 0])));
+    // The dimensions after the zero make nothing, however large they are.
+    assert!(!held(reshaping(&[100, 0, i64::MAX])));
+    assert!(!held(reshaping(&[0, i64::MAX])));
+    assert!(held(reshaping(&[1_000_000, 1_000_000, 0])));
+    assert!(held(reshaping(&[1 << 32, 1 << 32, 0])));
+    assert!(held(reshaping(&[1, 1_000_000, 0])));
+}
+
+#[test]
+fn a_reshape_that_makes_no_values_of_its_own_is_asked() {
+    // With no zero, Polars gives the values it is given, or refuses or panics before it makes an
+    // array; one dimension makes no array; and a negative first one is inferred.
+    for dimensions in [
+        &[1 << 40][..],
+        &[1 << 40, 1 << 40],
+        &[6_148_914_691_236_517_206, 3],
+        &[-1, 1 << 40, 0],
+        &[-2, 0],
+        &[0],
+        &[],
+    ] {
+        assert!(!held(reshaping(dimensions)), "{dimensions:?}");
+    }
+    // A dimension that is no integer literal cannot be read.
+    assert!(held(method_of_a(
+        "Expr.reshape",
+        json!({ "dimensions": { "list": [{ "float": 2.0 }] } })
+    )));
+    // A call with no dimensions is refused where it is built.
+    assert!(!held(method_of_a("Expr.reshape", json!({}))));
+}
+
+#[test]
+fn the_bins_of_a_histogram_are_counted_on_each_row() {
+    assert!(!held(counting(3_333)));
+    assert!(held(counting(3_334)));
+    assert!(held(counting(i64::MAX)));
+    assert!(!held(counting(0)));
+    // A negative count is refused where the call is built.
+    assert!(!held(counting(-1)));
+    assert!(!held(method_of_a("Expr.hist", json!({}))));
+    // A list of edges makes one bin fewer than it has items.
+    let edges = |count: i64| {
+        method_of_a(
+            "Expr.hist",
+            json!({ "bins": { "list": (0..count).map(|at| json!({ "integer": at })).collect::<Vec<_>>() } }),
+        )
+    };
+    assert!(!held(edges(3_334)));
+    assert!(held(edges(3_335)));
+    // Edges that are a column or an aggregate give no more bins than the tables hold values.
+    let of = |bins: Value| method_of_a("Expr.hist", json!({ "bins": bins }));
+    assert!(!held(of(column("n"))));
+    assert!(!held(of(integer_literal(1))));
+    // Edges of an expression that can make a value longer cannot be bounded.
+    let ranged = expression_from(
+        call(
+            "polars.int_range",
+            json!({ "start": integer_literal(1_000_000_000) }),
+        ),
+        Vec::new(),
+    );
+    assert!(held(of(ranged)));
+    // Both given: Polars refuses the call before it makes a bin, and the larger count is taken.
+    assert!(held(method_of_a(
+        "Expr.hist",
+        json!({ "bins": column("n"), "bin_count": { "integer": 5_000 } })
+    )));
+    // A count that is no integer cannot be read.
+    assert!(held(method_of_a(
+        "Expr.hist",
+        json!({ "bin_count": { "string": "1" } })
+    )));
+}
+
+#[test]
+fn several_calls_a_window_a_join_and_several_columns_count_more() {
+    // Two histograms make the bins of both.
+    let two = |count: i64| {
+        past_what_is_asked(
+            &selecting(vec![counting(count), counting(count)]),
+            &[&three()],
+            &[],
+        )
+    };
+    assert!(!two(1_666));
+    assert!(two(1_667));
+    // Under a window each of the three rows can be evaluated once for each of them.
+    let over = |count: i64| {
+        held(expression_from(
+            column_call("a"),
+            vec![
+                call("Expr.hist", json!({ "bin_count": { "integer": count } })),
+                call(
+                    "Expr.over",
+                    json!({ "partition_by": many(vec![column("n")]) }),
+                ),
+            ],
+        ))
+    };
+    assert!(!over(1_111));
+    assert!(over(1_112));
+    // The expression of a key is evaluated on both tables of a join.
+    let joining = |count: i64| {
+        let text = document(vec![step(
+            "s",
+            "LazyFrame.join",
+            json!({ "other": { "table": "other" }, "on": { "list": [counting(count)] } }),
+        )]);
+        past_what_is_asked(&text, &[&three(), &three()], &[])
+    };
+    assert!(!joining(1_666));
+    assert!(joining(1_667));
+    // A column that names several columns is expanded over them.
+    let every = |count: i64| {
+        let items = vec![expression_from(
+            call("polars.col", json!({ "name": { "columns": ["a", "n"] } })),
+            vec![call(
+                "Expr.hist",
+                json!({ "bin_count": { "integer": count } }),
+            )],
+        )];
+        past_what_is_asked(&selecting(items), &[&three()], &[])
+    };
+    assert!(!every(1_666));
+    assert!(every(1_667));
+}
+
+#[test]
+fn a_document_of_several_steps_and_one_that_cannot_be_read_are_held() {
+    let selected =
+        |id: &str, item: Value| step(id, "LazyFrame.select", json!({ "exprs": many(vec![item]) }));
+    let two = |item: Value| document(vec![selected("s", item.clone()), selected("t", item)]);
+    assert!(past_what_is_asked(&two(counting(1)), &[&three()], &[]));
+    assert!(past_what_is_asked(
+        &two(reshaping(&[1, 0])),
+        &[&three()],
+        &[]
+    ));
+    // A `reshape` with no zero makes no value of its own, however many steps there are.
+    assert!(!past_what_is_asked(
+        &two(reshaping(&[-1])),
+        &[&three()],
+        &[]
+    ));
+    assert!(past_what_is_asked(
+        "{\"steps\": [ reshape",
+        &[&three()],
+        &[]
+    ));
+    assert!(!past_what_is_asked("{\"steps\": [ head", &[&three()], &[]));
+    // A document with neither call is asked, whatever its size.
+    assert!(!held(column("a")));
+}
+
+#[test]
+fn the_guards_of_the_ranges_and_of_repeat_count_the_rows_that_are_made() {
+    let repeating = |count: i64, by: i64| {
+        selecting(vec![
+            counting(count),
+            method_of_a("Expr.repeat_by", json!({ "by": integer_literal(by) })),
+        ])
+    };
+    // Beside 1,000 bins the column is read as 1,000 rows, so 1,000 copies of each are 1,000,000
+    // values and 1,001 are more, where three rows would be 3,003.
+    assert!(!repeat_size::past_what_is_asked(
+        &repeating(1_000, 1_000),
+        &[&three()],
+        &[]
+    ));
+    assert!(repeat_size::past_what_is_asked(
+        &repeating(1_000, 1_001),
+        &[&three()],
+        &[]
+    ));
+    let ranging = |rows: i64| {
+        selecting(vec![
+            reshaping(&[rows, 0]),
+            expression_from(
+                call(
+                    "polars.int_ranges",
+                    json!({ "start": integer_literal(0), "end": integer_literal(100) }),
+                ),
+                Vec::new(),
+            ),
+        ])
+    };
+    // 1,000 rows of 100 values are the most that the ranges are asked to make.
+    assert!(!range_size::past_what_is_asked(
+        &ranging(1_000),
+        &[&three()],
+        &[]
+    ));
+    assert!(range_size::past_what_is_asked(
+        &ranging(1_001),
+        &[&three()],
+        &[]
+    ));
+}
+
+#[test]
+fn a_root_of_every_column_and_an_exclusion_count_the_columns_too() {
+    // Polars expands the calls over each column that such a root gives, of which the table of
+    // three rows has two: 1,666 bins are 9,996 values and 1,667 are 10,002.
+    let roots = |count: i64| {
+        let bins = || call("Expr.hist", json!({ "bin_count": { "integer": count } }));
+        [
+            expression_from(call("polars.all", json!({})), vec![bins()]),
+            expression_from(
+                call("polars.exclude", json!({ "columns": { "columns": ["n"] } })),
+                vec![bins()],
+            ),
+            expression_from(
+                column_call("a"),
+                vec![
+                    call("Expr.exclude", json!({ "columns": { "columns": ["n"] } })),
+                    bins(),
+                ],
+            ),
+        ]
+    };
+    for item in roots(1_666) {
+        assert!(!held(item.clone()), "{item}");
+    }
+    for item in roots(1_667) {
+        assert!(held(item.clone()), "{item}");
+    }
+}
