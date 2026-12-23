@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 66 grid files with 422 grids. The engine worker judges the cells of 392 of them.
+The folder has 67 grid files with 441 grids. The engine worker judges the cells of 411 of them.
 
 ## Grid files
 
@@ -26,7 +26,7 @@ The folder has 66 grid files with 422 grids. The engine worker judges the cells 
 | [`frame_fills.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) | 11 | Yes | The grids of this file hold the frame steps `LazyFrame.shift`, `fill_null`, `clear` and `unique` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | 27 | Yes | The grids of this file hold the frame steps `LazyFrame.cast`, `explode`, `unnest` and `unpivot` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | 11 | Yes | The grids of this file hold the frame steps `LazyFrame.remove`, `gather`, `select_seq` and `with_columns_seq` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
-| [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | 21 | Yes | The grids of this file hold six functions to Polars. Some of these functions count the rows, gather expressions or write a string from them. Others give the indices where a condition holds, or the order of the rows. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | 30 | Yes | The grids of this file hold seven functions to Polars. Some of these functions count the rows, gather expressions or write a string from them. Others give the indices where a condition holds, or the order of the rows. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`group.rs`](../../crates/dageist-polars/fuzz/tests/grids/group.rs) | 8 | Yes | The grids of this file hold a group by of a table, and the aggregation of each group, to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`group_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/group_keys.rs) | 1 | Yes | The grid of this file asks about the keys of a group by. Each key stands with every finish that reads a column, a literal or no column. The table has zero rows or three rows. |
 | [`group_window.rs`](../../crates/dageist-polars/fuzz/tests/grids/group_window.rs) | 2 | No | The grids of this file ask about a window in the aggregates of a group by, or in the condition of its `having`. The keys make as many groups as the table has rows, or fewer, or more. |
@@ -40,6 +40,7 @@ The folder has 66 grid files with 422 grids. The engine worker judges the cells 
 | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | 13 | Yes | The grids of this file hold to Polars the methods of the `list` namespace that take another list. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`list_set_nulls.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_set_nulls.rs) | 1 | Yes | The grid of this file holds the set operations of two lists, beside a null, to Polars. It checks that the walk and Polars both allow or both refuse the step of each cell. |
 | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | 15 | Yes | The grids of this file hold the `list` and `arr` namespaces, and `Array` columns of mixed widths, to Polars through step documents. |
+| [`lists_of_values.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists_of_values.rs) | 10 | Yes | The grids of this file hold `Expr.repeat_by` to Polars, and what `polars.list` and `Expr.repeat_by` make of a numeric literal without an explicit dtype. They check that the walk and Polars both allow or both refuse the step of each cell, and that the walk gives the dtype that Polars gives. |
 | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | 18 | Yes | The grids of this file ask about each rule that reads the value or the dtype of a literal. They cross each rule with every literal that a document can write. They also cross it with every class of column as the other operand. Polars is the judge. |
 | [`literal_dtype_claims.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal_dtype_claims.rs) | 3 | Yes | The grids of this file check each concrete dtype that the walk claims for a numeric literal without an explicit dtype. The literal stands beside each representative class. |
 | [`literals_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/literals_without_dtype.rs) | 4 | Yes | The grids of this file ask about a numeric literal without an explicit dtype, whose dtype Polars keeps dynamic as `dyn int` or `dyn float`. The literal goes through every method that keeps that dtype, in every context where it can stand. Polars is the judge. |
@@ -203,6 +204,15 @@ The folder has 66 grid files with 422 grids. The engine worker judges the cells 
 | `gathering-forms` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
 | `gathering-len` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
 | `gathering-len-contexts` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-list-engines-contexts` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-list-engines-counts` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-list-engines-forms` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-list-engines-nested` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-list-engines-pairs` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-list-engines-stored` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-list-engines-units` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-list-engines-widths` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-list-engines-zones` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
 | `gathering-many` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
 | `gathering-names` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
 | `gathering-nested` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
@@ -317,6 +327,7 @@ The folder has 66 grid files with 422 grids. The engine worker judges the cells 
 | `list-set-struct-receivers` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
 | `list-set-structs` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
 | `list-units` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
+| `lists-of-a-literal-without-a-dtype` | [`lists_of_values.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists_of_values.rs) | Yes |
 | `literal` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
 | `literal-at-the-rows` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
 | `literal-clip-one-bound` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
@@ -406,6 +417,15 @@ The folder has 66 grid files with 422 grids. The engine worker judges the cells 
 | `reinterpret-contexts` | [`reinterpret.rs`](../../crates/dageist-polars/fuzz/tests/grids/reinterpret.rs) | Yes |
 | `reinterpret-forms` | [`reinterpret.rs`](../../crates/dageist-polars/fuzz/tests/grids/reinterpret.rs) | Yes |
 | `reinterpret-literals-without-dtype` | [`reinterpret.rs`](../../crates/dageist-polars/fuzz/tests/grids/reinterpret.rs) | Yes |
+| `repeat-by-contexts` | [`lists_of_values.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists_of_values.rs) | Yes |
+| `repeat-by-count-edges` | [`lists_of_values.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists_of_values.rs) | Yes |
+| `repeat-by-counts` | [`lists_of_values.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists_of_values.rs) | Yes |
+| `repeat-by-followed` | [`lists_of_values.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists_of_values.rs) | Yes |
+| `repeat-by-forms` | [`lists_of_values.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists_of_values.rs) | Yes |
+| `repeat-by-nested` | [`lists_of_values.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists_of_values.rs) | Yes |
+| `repeat-by-pairs` | [`lists_of_values.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists_of_values.rs) | Yes |
+| `repeat-by-receiver-forms` | [`lists_of_values.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists_of_values.rs) | Yes |
+| `repeat-by-units` | [`lists_of_values.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists_of_values.rs) | Yes |
 | `repeat-count` | [`repeat_count.rs`](../../crates/dageist-polars/fuzz/tests/grids/repeat_count.rs) | Yes |
 | `replace-chained` | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | Yes |
 | `replace-columns` | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | Yes |

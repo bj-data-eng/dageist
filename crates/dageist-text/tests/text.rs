@@ -1347,3 +1347,25 @@ fn join_asof_is_written_and_read_back_as_the_call_python_makes() {
         assert_eq!(write(&document).expect("written"), text, "{text}");
     }
 }
+
+#[test]
+fn a_list_of_the_values_of_a_row_is_written_as_python_calls_it_and_read_back() {
+    for text in [
+        "lf.with_columns(pl.list(pl.col(\"a\")))\n",
+        "lf.with_columns(pl.list(pl.col(\"a\"), pl.col(\"b\"), pl.col(\"c\")))\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate).expect("read");
+        assert_eq!(write(&document).expect("written"), text);
+    }
+}
+
+#[test]
+fn repeat_by_is_written_as_python_calls_it_and_read_back() {
+    for text in [
+        "lf.with_columns(pl.col(\"a\").repeat_by(pl.col(\"n\")))\n",
+        "lf.with_columns(pl.col(\"a\").repeat_by(2))\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate).expect("read");
+        assert_eq!(write(&document).expect("written"), text);
+    }
+}

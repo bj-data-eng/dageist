@@ -242,6 +242,23 @@ fn gathered(expression: Value) -> Value {
     then(expression, [call("Expr.implode", json!({}))])
 }
 
+/// `value` repeated by `by`, which gives a list for each row.
+fn repeated_by(value: Value, by: Value) -> Value {
+    then(value, [call("Expr.repeat_by", json!({ "by": by }))])
+}
+
+/// `polars.list` of `expressions`, which collects a value of each into a list.
+fn listed(expressions: Vec<Value>) -> Value {
+    let mut expressions = expressions.into_iter();
+    let first = expressions.next().expect("a first expression");
+    let more: Vec<Value> = expressions.collect();
+    let mut arguments = json!({ "exprs": first });
+    if !more.is_empty() {
+        arguments["more_exprs"] = many(more);
+    }
+    expression_from(call("polars.list", arguments), vec![])
+}
+
 fn lists() -> Choices<Value> {
     let add = |other: Value| call("Expr.add", json!({ "other": other }));
     let mut axis = Choices::of(
@@ -290,6 +307,30 @@ fn lists() -> Choices<Value> {
                     column_then("n", vec![call("Expr.first", json!({}))]),
                     None,
                 )),
+            ),
+            (
+                "a list of two integer literals",
+                listed(vec![integer_literal(1), integer_literal(2)]),
+            ),
+            (
+                "a list of an integer literal and a column",
+                listed(vec![integer_literal(1), column("n")]),
+            ),
+            (
+                "a list of a list of two integer literals",
+                listed(vec![listed(vec![integer_literal(1), integer_literal(2)])]),
+            ),
+            (
+                "an integer literal repeated by a count",
+                repeated_by(integer_literal(1), integer_literal(3)),
+            ),
+            (
+                "an integer literal repeated by a count for each row",
+                repeated_by(integer_literal(1), column("n")),
+            ),
+            (
+                "a column of integers repeated by a count",
+                repeated_by(column("n"), integer_literal(3)),
             ),
             ("an integer literal, gathered", gathered(integer_literal(1))),
             (
@@ -489,6 +530,26 @@ fn lists_after(calls: &[&str], only_without_dtype: bool) -> Vec<String> {
         .collect()
 }
 
+/// The line for a value given `Int32` beside a list `repeat_by` gives each row, which Polars takes
+/// where a group by evaluates it.
+fn repeated_for_each_row_known() -> Known<Kind> {
+    Known::new(
+        Kind::Stricter,
+        Pattern::new()
+            .is("value", "an integer literal, cast to Int32")
+            .is(
+                "list",
+                "an integer literal repeated by a count for each row",
+            )
+            .one_of("context", of_groups()),
+        "in the aggregation of a group by and in a `having`, Polars looks a value of `Int32` up in \
+         the list that `repeat_by` gives each row, which it evaluates as a list of `Int32`, where \
+         the walk refuses every value made of literals alone beside a list of such a literal: \
+         stricter by design",
+    )
+    .saying("lookup-list-is-typed")
+}
+
 /// The line for the rule that holds the lookup: the values of the axis that Polars does not always
 /// fold into a literal, which it takes where it does not, beside a list gathered from integer
 /// literals without an explicit dtype.
@@ -551,6 +612,15 @@ fn of_groups_and_windows() -> Vec<String> {
         .filter(|label| {
             label.starts_with("aggregate") || label.starts_with("having") || label.contains("over.")
         })
+        .collect()
+}
+
+/// The aggregation of a group by and its `having`, with what stands within them.
+fn of_groups() -> Vec<String> {
+    contexts("context")
+        .iter()
+        .map(|(label, _)| label.to_owned())
+        .filter(|label| label.starts_with("aggregate") || label.starts_with("having"))
         .collect()
 }
 
@@ -675,6 +745,7 @@ fn column_known() -> Vec<Known<Kind>> {
 fn known() -> Vec<Known<Kind>> {
     let mut lines = known_elsewhere();
     lines.push(lookup_known());
+    lines.push(repeated_for_each_row_known());
     lines.extend(column_known());
     lines.push(known_two_gathers_fail());
     lines

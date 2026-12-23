@@ -43,6 +43,7 @@ mod list_literals;
 mod list_pairs;
 mod list_set_nulls;
 mod lists;
+mod lists_of_values;
 mod literal;
 mod literal_dtype_claims;
 mod literals_without_dtype;

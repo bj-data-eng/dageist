@@ -4709,6 +4709,24 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.repeat_by",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.repeat_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.replace",
       "verdict": {
         "kind": "refused",
@@ -7301,6 +7319,24 @@
             "by": "structure"
           },
           "reason": "`polars.linear_spaces` can only be the root of an expression and cannot follow one",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "polars.list",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`polars.list` can only be the root of an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null

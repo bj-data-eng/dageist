@@ -1057,6 +1057,12 @@ fn left_out_of_the_keys(id: &str) -> String {
              reads no flag of its keys, so that what is said of the key of `top_k_by` stands for \
              it, and the grid of the explodes beside crosses the key of `top_k_by`"
             .to_owned(),
+        "Expr.repeat_by" => {
+            "its `by` is the count of times each value is repeated, which it casts \
+             to `UInt32` and reads row by row, so that it reads no sorted flag and a claim changes \
+             nothing it gives"
+                .to_owned()
+        }
         "Expr.dt.offset_by" => {
             "it reads no sorted flag of its `by`, which gives the amounts; it gives the sorted \
              flag of what it follows to its result where `by` is a scalar that is a constant \

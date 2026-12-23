@@ -4708,6 +4708,24 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.repeat_by",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.repeat_by` is a method: write an expression before it",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.replace",
       "verdict": {
         "kind": "refused",
@@ -7196,6 +7214,20 @@
     },
     {
       "entry": "polars.linear_spaces",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "resultLength": "frameLength",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "polars.list",
       "verdict": {
         "kind": "allowed",
         "result": null,

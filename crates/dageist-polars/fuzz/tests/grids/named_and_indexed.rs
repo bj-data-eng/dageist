@@ -1849,7 +1849,7 @@ impl Holder {
 
 /// The entries of the catalogue that flatten their inputs, which the catalogue does not say: the
 /// list of the grids of `output_names.rs` and `horizontal.rs`, each looked up in the catalogue.
-const FLATTENING: [&str; 12] = [
+const FLATTENING: [&str; 13] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
     "polars.min_horizontal",
@@ -1860,6 +1860,7 @@ const FLATTENING: [&str; 12] = [
     "polars.concat_str",
     "polars.concat_list",
     "polars.concat_arr",
+    "polars.list",
     "polars.struct",
     "polars.cum_sum_horizontal",
 ];
@@ -3295,10 +3296,10 @@ const NO_DTYPE_OR_NAME: [&str; 4] = [
     "whether the expression may end in its context is not known",
 ];
 
-/// The holders Polars takes the columns of all the inputs of, as the inputs of one call: the twelve
-/// functions that flatten their inputs, the conditions and the filters that combine their
+/// The holders Polars takes the columns of all the inputs of, as the inputs of one call: the
+/// thirteen functions that flatten their inputs, the conditions and the filters that combine their
 /// predicates, and `list.concat` as the receiver and as the argument.
-const TAKES_ALL_COLUMNS: [&str; 18] = [
+const TAKES_ALL_COLUMNS: [&str; 19] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
     "polars.min_horizontal",
@@ -3309,6 +3310,7 @@ const TAKES_ALL_COLUMNS: [&str; 18] = [
     "polars.concat_str",
     "polars.concat_list",
     "polars.concat_arr",
+    "polars.list",
     "polars.struct",
     "polars.cum_sum_horizontal",
     "polars.when",

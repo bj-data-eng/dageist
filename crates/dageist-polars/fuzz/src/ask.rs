@@ -320,12 +320,15 @@ pub fn claimed_classes(
 }
 
 /// Why Polars is not asked of `step` on `source`, where it is not: it holds a sample with
-/// replacement, or a range for each row, of more than the grids and the campaigns count.
+/// replacement, a range for each row or a `repeat_by` of more than the grids and the campaigns
+/// count.
 fn not_asked(step: &Step, source: &DataFrame, tables: Tables) -> Option<&'static str> {
     if crate::sample::past_what_is_asked_of_step(step, source, tables) {
         Some(crate::doc::SAMPLE_NOT_ASKED)
     } else if crate::range_size::past_what_is_asked_of_step(step, source, tables) {
         Some(crate::doc::RANGE_NOT_ASKED)
+    } else if crate::repeat_size::past_what_is_asked_of_step(step, source, tables) {
+        Some(crate::doc::REPEAT_NOT_ASKED)
     } else {
         None
     }
@@ -461,6 +464,10 @@ pub fn plan_of(steps: &[Step], source: LazyFrame, tables: Tables) -> Result<Lazy
         // each row can be worked out in a plan of several steps.
         if crate::range_size::names_a_range(step) {
             return Err(crate::doc::RANGE_NOT_ASKED.to_owned());
+        }
+        // Nor is any size of the lists of `repeat_by`.
+        if crate::repeat_size::names_a_repeat(step) {
+            return Err(crate::doc::REPEAT_NOT_ASKED.to_owned());
         }
         let mut asking = Asking::new(step, index, &source, tables, true);
         frame = match asking.step(step, frame) {

@@ -1,0 +1,2 @@
+{"a":"Date","b":"Date","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.var","arguments":{}},{"entry":"Expr.str.json_path_match","arguments":{"json_path":{"string":"a"}}}]}}]}}}}]}

@@ -5,7 +5,9 @@
 use super::super::{Arguments, BuildError, backend_error};
 use super::functions::lazily;
 use super::reading::per_item_booleans;
-use polars::lazy::dsl::{arg_sort_by, arg_where, concat_arr, concat_list, format_str, len};
+use polars::lazy::dsl::{
+    arg_sort_by, arg_where, as_list, concat_arr, concat_list, format_str, len,
+};
 use polars::prelude::{Expr, SortMultipleOptions};
 
 /// The expressions of a call that takes a first one and more, as Python's `exprs` and
@@ -24,6 +26,12 @@ pub(super) fn polars_len(_arguments: &Arguments) -> Result<Expr, BuildError> {
 /// The values of each row, gathered into a list.
 pub(super) fn polars_concat_list(arguments: &Arguments) -> Result<Expr, BuildError> {
     concat_list(first_and_more(arguments)?).map_err(backend_error)
+}
+
+/// The values of each row, collected into a list, each value one element: a list is not extended
+/// with the values of another, as `concat_list` extends it.
+pub(super) fn polars_list(arguments: &Arguments) -> Result<Expr, BuildError> {
+    as_list(first_and_more(arguments)?).map_err(backend_error)
 }
 
 /// The values of each row, gathered into an array as wide as all of them together.

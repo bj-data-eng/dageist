@@ -633,6 +633,46 @@ pub(super) fn counts(name: &'static str) -> Choices<(Operand, Vec<Value>)> {
         )
 }
 
+/// The operands of [`counts`] that are one value for the whole table and have a dtype.
+pub(super) const ONE_VALUE: [&str; 4] = [
+    "a scalar",
+    "a sum",
+    "a literal",
+    "a null with an explicit dtype",
+];
+
+/// The engines of Polars that run a step as the streaming engine does.
+pub(super) const STREAMING: [&str; 2] = ["streaming", "the one Polars picks"];
+
+/// The line of the first row on the axis `row` beside one of `others` on the axis `beside`, in the
+/// steps where Polars' engines part on them: a step that stands beside a column of the table or
+/// adds to it. What the call gives of the two is one row that is no scalar, which the in-memory
+/// engine refuses where the table has more rows, and the streaming engine broadcasts.
+pub(super) fn first_row_in_a_step_of_the_table(
+    kind: Kind,
+    (row, beside): (&'static str, &'static str),
+    others: &[&'static str],
+    engines: &[&'static str],
+    reason: &'static str,
+) -> Known<Kind> {
+    Known::new(
+        kind,
+        Pattern::new()
+            .is(row, "the first row")
+            .one_of(beside, others)
+            .one_of("engine", engines)
+            .one_of(
+                "step",
+                [
+                    "select beside a column",
+                    "with_columns alone",
+                    "with_columns beside a column",
+                ],
+            ),
+        reason,
+    )
+}
+
 /// The grid of the counts: each of the two expressions is as many values as the rows, a scalar, or
 /// two values, beside the other.
 fn counts_grid() -> Verdicts<Outcome> {

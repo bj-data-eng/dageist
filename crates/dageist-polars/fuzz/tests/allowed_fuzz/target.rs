@@ -11,7 +11,7 @@ use dageist_fuzz::{
     GenerationRejection, PropertyId, Result, TargetDescriptor,
 };
 use dageist_polars_fuzz::ask::Connected;
-use polars::prelude::DataType;
+use polars::prelude::{DataFrame, DataType, Series};
 
 use super::case::Case;
 use super::counts;
@@ -736,6 +736,19 @@ pub(super) fn sample_is_past_what_is_asked(case: &Case) -> bool {
 /// ask of Polars, on the rows of any of the tables the case is run on: the sample, its rows again,
 /// with a null in each and tied. Polars makes every list it is told to and refuses no size first.
 pub(super) fn range_is_past_what_is_asked(case: &Case) -> bool {
+    past_on_every_table(case, dageist_polars_fuzz::range_size::past_what_is_asked)
+}
+
+/// Whether a `repeat_by` in the case can make more values than the grids and the campaigns ask of
+/// Polars, on the rows of any of the tables the case is run on. Polars makes every list it is told
+/// to and refuses no size first.
+pub(super) fn repeat_is_past_what_is_asked(case: &Case) -> bool {
+    past_on_every_table(case, dageist_polars_fuzz::repeat_size::past_what_is_asked)
+}
+
+/// Whether `past` says so of the case on any of the tables it is run on: the sample, its rows
+/// again, with a null in each and tied.
+fn past_on_every_table(case: &Case, past: fn(&str, &[&DataFrame], &[&Series]) -> bool) -> bool {
     let text = case.document.write();
     [Rows::Sample, Rows::Repeated, Rows::Nulled, Rows::Tied]
         .into_iter()
@@ -745,7 +758,7 @@ pub(super) fn range_is_past_what_is_asked(case: &Case) -> bool {
                 ..Tables::default()
             }
             .of(case, &[DataType::Int64]);
-            dageist_polars_fuzz::range_size::past_what_is_asked(&text, &frames.held(), &[])
+            past(&text, &frames.held(), &[])
         })
 }
 
@@ -814,6 +827,13 @@ impl CaseTarget for AllowedTarget {
                 dageist_polars_fuzz::doc::RANGE_NOT_ASKED,
             )?));
         }
+        // Nor does `repeat_by`.
+        if repeat_is_past_what_is_asked(&case) {
+            tally("drawn again: a repeat_by that is no cell to run");
+            return Ok(Generation::Rejected(GenerationRejection::new(
+                dageist_polars_fuzz::doc::REPEAT_NOT_ASKED,
+            )?));
+        }
         // The engine ends the whole run for an input over the ceiling the descriptor declares,
         // so a case that long is drawn again, as one that holds no method in focus is.
         if case.encode().len() as u64 > self.descriptor.limits().bytes() {
@@ -835,6 +855,10 @@ impl CaseTarget for AllowedTarget {
         if range_is_past_what_is_asked(case) {
             tally("a range for each row that is no cell to run");
             return CaseOutcome::unsupported(dageist_polars_fuzz::doc::RANGE_NOT_ASKED);
+        }
+        if repeat_is_past_what_is_asked(case) {
+            tally("a repeat_by that is no cell to run");
+            return CaseOutcome::unsupported(dageist_polars_fuzz::doc::REPEAT_NOT_ASKED);
         }
         let prediction = predict(case);
         let observed = observe_checked(case);
@@ -1412,6 +1436,53 @@ mod tests {
         let case = Case::decode(range_case(PAST[1]).as_bytes()).expect("a case");
         let _ = observe_checked(&case);
     }
+
+    /// The text of a case of `a` as an `Int64`, which selects `a` repeated by `by`.
+    fn repeat_case(by: &str) -> &'static str {
+        let text = format!(
+            r#"{{"a":"Int64","b":"Int8","revision":5}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"list":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"Expr.repeat_by","arguments":{{"by":{by}}}}}]}}}}]}}}}}}}}]}}"#
+        );
+        Box::leak(text.into_boxed_str())
+    }
+
+    #[test]
+    fn a_repeat_by_past_what_is_asked_is_no_case_the_campaign_evaluates() {
+        for by in PAST_REPEATS {
+            let (outcome, tally) = evaluated_and_tallied(repeat_case(by));
+            assert_eq!(
+                outcome.kind(),
+                dageist_fuzz::OutcomeKind::Unsupported,
+                "{by}"
+            );
+            assert_eq!(
+                counted(&tally, "a repeat_by that is no cell to run"),
+                Some(1),
+                "{by}: {tally:?}"
+            );
+            assert_eq!(
+                outcome.detail(),
+                Some(dageist_polars_fuzz::doc::REPEAT_NOT_ASKED),
+                "{by}"
+            );
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "a document whose calls of `repeat_by` can make more")]
+    fn a_repeat_by_past_what_is_asked_is_never_observed() {
+        // As for a range: what `evaluate` accepts is all that is observed.
+        let case = Case::decode(repeat_case(PAST_REPEATS[1]).as_bytes()).expect("a case");
+        let _ = observe_checked(&case);
+    }
+
+    /// `a` times 1, which the guard cannot read, and 400,000 values a row, just past what it
+    /// holds on the three rows of the campaign's tables: were the guard not wired, Polars would
+    /// make no more than 1,200,000 values of the second and a few of the first.
+    const PAST_REPEATS: [&str; 2] = [
+        r#"{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.mul","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}}}]}}"#,
+        r#"{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":400000}}},"methods":[]}}"#,
+    ];
 
     /// The target of the descriptor, admitting cases of up to `bytes` bytes.
     fn target_admitting(bytes: u64) -> AllowedTarget {

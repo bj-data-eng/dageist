@@ -91,6 +91,11 @@ pub(super) fn cast(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError
     Ok(expr.cast_with_options(dtype, options))
 }
 
+/// Each value in a list as many times as `by` says for its row.
+pub(super) fn repeat_by(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.repeat_by(arguments.required_expression("by")?))
+}
+
 /// As the binding does, from the expressions the step gives: Python's mapping and its sequences
 /// are sugar for two expressions, which the catalogue holds as they are.
 pub(super) fn replace(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {

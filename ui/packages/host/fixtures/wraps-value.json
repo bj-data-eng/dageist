@@ -419,6 +419,17 @@
       }
     },
     {
+      "entry": "polars.list",
+      "verdict": {
+        "kind": "allowed",
+        "result": "List(Int64)",
+        "resultLength": "frameLength",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
       "entry": "polars.lit",
       "verdict": {
         "kind": "refused",

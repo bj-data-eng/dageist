@@ -8532,6 +8532,36 @@
       ]
     },
     {
+      "id": "Expr.repeat_by",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "repeat_by",
+      "hint": "each value repeated in a List as many times as by says for its row",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "by",
+          "shown": "by",
+          "hint": "count of repeats for each row, cast to UInt32",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.replace",
       "applies": "expression",
       "grouped": null,
@@ -21827,6 +21857,54 @@
           "contextPosition": null,
           "columnsOf": null,
           "offered": false
+        }
+      ]
+    },
+    {
+      "id": "polars.list",
+      "applies": "function",
+      "grouped": null,
+      "family": "functions",
+      "name": "list",
+      "hint": "each value of several columns as one element of a List column, a sub-list included",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "exprs",
+          "shown": "exprs",
+          "hint": "columns to collect into a List column",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "more_exprs",
+          "shown": "more_exprs",
+          "hint": "more columns to collect",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
         }
       ]
     },

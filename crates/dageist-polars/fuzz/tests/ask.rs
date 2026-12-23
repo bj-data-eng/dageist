@@ -224,3 +224,88 @@ fn a_plan_of_several_steps_holds_every_range_for_each_row() {
     let rows = ask::collect(&given, 0, &table, connected, 10).expect("rows");
     assert_eq!(rows.height(), 1);
 }
+
+/// The step that selects `a` repeated by `by`.
+fn repeating_step(by: Value) -> dageist_editor::document::Step {
+    let text = document(vec![step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![expression_from(
+            column_call("a"),
+            vec![call("Expr.repeat_by", json!({ "by": by }))],
+        )]) }),
+    )]);
+    Document::read(&text, TimeZonePolicy::Validate)
+        .expect("a document")
+        .steps()[0]
+        .clone()
+}
+
+/// Counts that the guard holds on a table of three rows: one it cannot read, `a` times 1, and
+/// 400,000, just past the 1,000,000 values of a case. Were the guard not wired, Polars would make
+/// 18 values or 1,200,000.
+fn repeats_past_what_is_asked() -> [Value; 2] {
+    let product = doc::then(
+        doc::column("a"),
+        [call("Expr.mul", json!({ "other": integer_literal(1) }))],
+    );
+    [product, integer_literal(400_000)]
+}
+
+#[test]
+fn a_repeat_by_past_what_is_asked_is_no_plan_no_schema_and_no_rows() {
+    for by in repeats_past_what_is_asked() {
+        let given = repeating_step(by.clone());
+        let table = table_for("Expr.repeat_by");
+        let connected = Connected::tables(&|_| None);
+        let resolved =
+            ask::resolve_schema(&given, 0, &table, connected).expect("a schema resolution");
+        let refused = resolved.schema.expect_err("a refusal");
+        assert_eq!(refused.reason, doc::REPEAT_NOT_ASKED, "{by}");
+        assert!(refused.at_build, "{by}");
+        assert!(resolved.traces.is_empty(), "{by}");
+        let schema = ask::schema_of(&given, 0, &table, connected).expect("a schema");
+        assert_eq!(
+            schema.expect_err("a refusal").reason,
+            doc::REPEAT_NOT_ASKED,
+            "{by}"
+        );
+        for engine in [Engine::Auto, Engine::InMemory, Engine::Streaming] {
+            assert_eq!(
+                ask::collect_on(engine, &given, 0, &table, connected, 10)
+                    .err()
+                    .as_deref(),
+                Some(doc::REPEAT_NOT_ASKED),
+                "{by}"
+            );
+        }
+        assert_eq!(
+            ask::refusal_of(&given, 0, &table, connected).as_deref(),
+            Some(doc::REPEAT_NOT_ASKED),
+            "{by}"
+        );
+    }
+}
+
+#[test]
+fn a_plan_of_several_steps_holds_every_repeat_by() {
+    // The rows that a step leaves are not known to the guard, so even a small count is held.
+    let given = repeating_step(integer_literal(2));
+    let table = table_for("Expr.repeat_by");
+    let connected = Connected::tables(&|_| None);
+    assert_eq!(
+        ask::collect_plan_on(
+            Engine::Auto,
+            std::slice::from_ref(&given),
+            &table,
+            connected,
+            10
+        )
+        .err()
+        .as_deref(),
+        Some(doc::REPEAT_NOT_ASKED)
+    );
+    // Alone it is asked.
+    let rows = ask::collect(&given, 0, &table, connected, 10).expect("rows");
+    assert_eq!(rows.height(), 3);
+}

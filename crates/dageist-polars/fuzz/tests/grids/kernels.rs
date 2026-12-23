@@ -1002,6 +1002,28 @@ fn given_known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Unbuildable,
             Pattern::new()
+                .is("method", "Expr.repeat_by(by)")
+                .is("argument", "string times string"),
+            "the count `repeat_by` is given is the product of two columns, whose size the guard of \
+             the harness cannot read, so that no cell asks Polars of it, which makes every list \
+             and refuses no size first",
+        )
+        .saying("refuses no size first"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.repeat_by(by)")
+                .is("receiver", "null")
+                .is("stands", "as an operand"),
+            "the walk gives the list `repeat_by` makes of a null without an explicit dtype the \
+             dtype `List(Null)`, whose inner dtype the tables do not measure, so that a comparison \
+             beside it is refused by element-dtype-is-measured, in a select as well: stricter by \
+             design",
+        )
+        .saying("element-dtype-is-measured"),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new()
                 .is("method", "Expr.is_in(other)")
                 .is("receiver", "null")
                 .is("argument", "literal"),

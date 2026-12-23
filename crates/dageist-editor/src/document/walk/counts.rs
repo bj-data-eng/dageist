@@ -615,6 +615,75 @@ pub(super) fn extension_count_unreadable(
     })
 }
 
+/// Why `repeat_by` may not be told to repeat as `by` says, where `by` is a literal that no `UInt32`
+/// holds. Polars casts `by` strictly to a `UInt32` and refuses the call whatever the rows: a
+/// negative integer, a float of -1 or less, of 2^32 or more, or a NaN, and a string that is no
+/// such integer. A float above -1 is truncated toward zero, and a null gives a null list.
+pub(super) fn repeat_count_unreadable(
+    method: &Call,
+    questions: QuestionContext<'_>,
+) -> Result<Option<String>, EngineError> {
+    if method.entry_id() != "Expr.repeat_by" {
+        return Ok(None);
+    }
+    let literal = match method.argument("by") {
+        Some(Value::Expression(expression)) if expression.methods().is_empty() => {
+            match expression.root() {
+                Root::Call(root) if root.entry_id() == "polars.lit" => root,
+                _ => return Ok(None),
+            }
+        }
+        _ => return Ok(None),
+    };
+    let Some(value) = literal.argument("value") else {
+        return Ok(None);
+    };
+    Ok(match (literal.argument("dtype"), value) {
+        (None, Value::Integer(integer)) => repeats_unreadable(i128::from(*integer)),
+        (None, Value::Float(float)) => repeats_of_a_float(*float),
+        (None, Value::String(string)) => repeats_of_a_string(string),
+        (Some(Value::Dtype(dtype)), value) => match cast_literal(value, dtype, questions)? {
+            Some(scalar) => match scalar.value() {
+                ScalarValue::Integer(value) => repeats_unreadable(*value),
+                ScalarValue::Unsigned(value) => {
+                    (*value > u128::from(u32::MAX)).then(|| no_repeats(value))
+                }
+                ScalarValue::Float32(bits) => repeats_of_a_float(f64::from(f32::from_bits(*bits))),
+                ScalarValue::Float64(bits) => repeats_of_a_float(f64::from_bits(*bits)),
+                ScalarValue::Float16(bits) => repeats_of_a_float(half_value(*bits)),
+                ScalarValue::String(string) => repeats_of_a_string(string),
+                ScalarValue::Date(value) => repeats_unreadable(i128::from(*value)),
+                ScalarValue::Datetime(value)
+                | ScalarValue::Duration(value)
+                | ScalarValue::Time(value) => repeats_unreadable(i128::from(*value)),
+                ScalarValue::Null | ScalarValue::Boolean(_) | ScalarValue::List(_) => None,
+            },
+            None => None,
+        },
+        _ => None,
+    })
+}
+
+fn no_repeats(value: impl std::fmt::Display) -> String {
+    format!("`by` {value} is no `UInt32`: Polars casts the counts of `repeat_by` to a `UInt32`")
+}
+
+fn repeats_unreadable(value: i128) -> Option<String> {
+    u32::try_from(value).is_err().then(|| no_repeats(value))
+}
+
+fn repeats_of_a_float(float: f64) -> Option<String> {
+    // The cast truncates toward zero, so that the floats above -1 and below 2^32 are counts.
+    (!(float > -1.0 && float < 4_294_967_296.0)).then(|| no_repeats(float))
+}
+
+fn repeats_of_a_string(string: &str) -> Option<String> {
+    string
+        .parse::<u32>()
+        .err()
+        .map(|_| no_repeats(format_args!("\"{string}\"")))
+}
+
 const NULL_COUNT: &str =
     "n can not be None for extend_constant: Polars reads it as the number of values to add";
 

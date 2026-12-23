@@ -242,7 +242,7 @@ fn run_child_as(directory: &Path, settings: &[(&str, String)], nocapture: bool) 
 }
 
 fn fresh(name: &str) -> PathBuf {
-    let directory = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let directory = crate::folder_of_this_build(name);
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).expect("a directory");
     directory

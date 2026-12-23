@@ -83,6 +83,16 @@ fn keep_directory() -> PathBuf {
     )
 }
 
+/// The folder `name` that a test of this binary works in. The build profiles share the target's
+/// temporary folder, so each build of the binary has a folder of its own there, and the runs of
+/// two profiles can go at the same time.
+fn folder_of_this_build(name: &str) -> PathBuf {
+    let binary = std::env::current_exe().expect("this binary");
+    PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(binary.file_name().expect("the name of this binary"))
+        .join(name)
+}
+
 fn regressions() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/allowed_fuzz/regressions")
 }

@@ -534,6 +534,9 @@ struct Around<'a> {
     /// The dtype of no class of the tables that the method follows, where it is a column read as
     /// it is: a binary, a categorical or an enum.
     opaque: Option<Opaque>,
+    /// The dtype in full of the value the method follows, where it is the root of the expression
+    /// and its arguments decide it: a column or a typed literal.
+    received: Option<&'a Dtype>,
     /// Whether the root of the expression the method is part of is a connected list.
     from_a_list: bool,
     /// The name the value the method follows is written under, where the expression knows it.

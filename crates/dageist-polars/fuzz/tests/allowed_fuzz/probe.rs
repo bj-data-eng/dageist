@@ -526,6 +526,7 @@ pub fn same_reason(source: &Source, tables: &str, probe: &str) -> bool {
             probe.contains("boolean") && (probe.contains("expected") || probe.contains("must be"))
         }
         Source::Rule(rule) if *rule == COUNT_RULE => probe.contains("must have the same length as"),
+        Source::Rule(rule) if *rule == JSON_PATH_RULE => probe.contains("compiling JSON path"),
         // A name that is no field is one Polars did not find, and a field named twice or names of
         // another number are refused in its own words.
         Source::Rule(rule) if *rule == FIELD_RULE => probe.contains(NOT_FOUND),
@@ -816,6 +817,7 @@ fn probe_of_the_subexpression(found: &Found, source: &Source) -> Option<Probe> {
         Source::Rule(rule) if PREDICATE_RULES.contains(rule) => {
             predicate_probe(found, rule, found_predicate(found)?)
         }
+        Source::Rule(rule) if *rule == JSON_PATH_RULE => json_path_probe(found),
         _ => None,
     }
 }
@@ -870,6 +872,32 @@ const TO_STRUCT_NAMES_RULE: &str = "to-struct-names-are-distinct";
 /// The rule that arithmetic with a struct needs its fields to be numeric, whose refusal Polars
 /// shows by the operation it does not do on a struct or by the field that is not numeric.
 const STRUCT_ARITHMETIC_RULE: &str = "struct-arithmetic-needs-numbers";
+
+/// The rule that a JSON path be one Polars compiles, whose refusal Polars shows by the error of
+/// compiling the path.
+const JSON_PATH_RULE: &str = "json-path-is-valid";
+
+/// The probe of a JSON path that the tables refuse: the refused call after a string literal, so
+/// that no receiver of another dtype, which Polars refuses first, hides what Polars says of the
+/// path.
+fn json_path_probe(found: &Found) -> Option<Probe> {
+    let [Segment::Method(method)] = found.rest else {
+        return None;
+    };
+    let refused = found.expression.methods().get(*method)?.clone();
+    let string = call(
+        "polars.lit",
+        vec![("value", Value::String("{}".to_owned()))],
+    )?;
+    let subexpression = checked_expression(Root::Call(string), vec![refused]).ok()?;
+    let at = location_of_the_subexpression(found, false).then(Segment::Method(0));
+    Some(Probe {
+        subexpression,
+        filter: false,
+        before: None,
+        at: vec![at],
+    })
+}
 
 /// The rule that a replacement take as many values as it is given the number of, whose refusal
 /// Polars shows by the lengths it refuses the call for.

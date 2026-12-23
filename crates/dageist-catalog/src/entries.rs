@@ -2807,6 +2807,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.repeat_by"),
+        family: Family::Rows,
+        accepts: ANY,
+        parameters: &[required("by", Kind::Expression(NUMERIC), Shape::One).with_role(Role::Count)],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.replace"),
         family: Family::Conversion,
         accepts: REPLACEABLE,
@@ -5200,6 +5208,17 @@ pub(super) const ENTRIES: &[Entry] = &[
             optional("closed", Kind::Choice(CLOSED), Shape::One, "'both'").keyword_only(),
             boolean("as_array", "False").keyword_only(),
             boolean("eager", "False").keyword_only().not_offered(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
+        id: EntryId("polars.list"),
+        family: Family::Functions,
+        accepts: &[],
+        parameters: &[
+            required("exprs", EXPRESSION, Shape::One),
+            starred("more_exprs", EXPRESSION),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,

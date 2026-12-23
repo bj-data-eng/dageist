@@ -1,0 +1,282 @@
+//! What the guard holds and what it lets through. No test here asks Polars for a list of
+//! `repeat_by`.
+
+use polars::prelude::{DataFrame, DataType, NamedFrom, Series, df};
+use serde_json::{Value, json};
+
+use super::*;
+use crate::doc::{
+    call, column, column_call, document, expression_from, integer_literal, many, step,
+    string_literal,
+};
+
+/// Three rows: `a` of the integers 1, 2 and 3, `n` of the counts 1, 0 and 2, and `s` of strings of
+/// 1, 2 and 10 characters.
+fn three() -> DataFrame {
+    df!(
+        "a" => [1_i64, 2, 3],
+        "n" => [1_i64, 0, 2],
+        "s" => ["x", "yy", "zzzzzzzzzz"]
+    )
+    .expect("a table")
+}
+
+/// The expression `root` followed by `repeat_by` of `by` and then by `after`.
+fn repeated(root: Value, by: Value, after: Vec<Value>) -> Value {
+    let mut methods = vec![call("Expr.repeat_by", json!({ "by": by }))];
+    methods.extend(after);
+    expression_from(root, methods)
+}
+
+/// The document of a `select` of `items`.
+fn selecting(items: Vec<Value>) -> String {
+    document(vec![step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(items) }),
+    )])
+}
+
+fn held_on(table: &DataFrame, root: Value, by: Value) -> bool {
+    past_what_is_asked(
+        &selecting(vec![repeated(root, by, Vec::new())]),
+        &[table],
+        &[],
+    )
+}
+
+/// Whether the guard holds `root.repeat_by(by)` on the table of three rows.
+fn held(root: Value, by: Value) -> bool {
+    held_on(&three(), root, by)
+}
+
+fn literal_of(value: Value, dtype: &str) -> Value {
+    expression_from(
+        call(
+            "polars.lit",
+            json!({ "value": value, "dtype": crate::doc::dtype(dtype) }),
+        ),
+        Vec::new(),
+    )
+}
+
+#[test]
+fn a_count_is_held_from_just_past_a_million_values_of_three_rows() {
+    // Three rows of one value each: 333,333 a row makes 999,999 values, and one more a row makes
+    // 1,000,002.
+    assert!(!held(column_call("a"), integer_literal(333_333)));
+    assert!(held(column_call("a"), integer_literal(333_334)));
+    // A count that is no expression is one the guard cannot read.
+    assert!(held(column_call("a"), json!({ "integer": 1 })));
+    // The last count that a `UInt32` holds makes billions, which Polars would ask for.
+    assert!(held(column_call("a"), integer_literal(i64::from(u32::MAX))));
+    assert!(held(
+        column_call("a"),
+        literal_of(json!({ "integer": 400_000 }), "Int64")
+    ));
+}
+
+#[test]
+fn a_count_that_polars_refuses_or_reads_as_none_makes_no_value() {
+    for by in [
+        integer_literal(-1),
+        integer_literal(i64::from(u32::MAX) + 1),
+        integer_literal(i64::MAX),
+        literal_of(json!({ "boolean": null }), "Int64"),
+        literal_of(json!({ "integer": 5_000_000 }), "Time"),
+    ] {
+        // A `Time` of 5,000,000 nanoseconds is a count of as many, which is held, not refused.
+        let time = by.to_string().contains("Time");
+        assert_eq!(held(column_call("a"), by.clone()), time, "{by}");
+    }
+    // A float, a string and a Boolean are read as Polars casts them.
+    assert!(!held(
+        column_call("a"),
+        literal_of(json!({ "float": 2.5 }), "Float64")
+    ));
+    assert!(held(
+        column_call("a"),
+        literal_of(json!({ "float": 4.0e5 }), "Float64")
+    ));
+    assert!(held(column_call("a"), string_literal("400000")));
+    assert!(!held(column_call("a"), string_literal("2")));
+    assert!(!held(
+        column_call("a"),
+        literal_of(json!({ "boolean": true }), "Boolean")
+    ));
+}
+
+#[test]
+fn a_column_of_counts_is_read_from_every_table() {
+    let by = column("n");
+    assert!(!held(column_call("a"), by.clone()));
+    let large = df!("a" => [1_i64, 2, 3], "n" => [1_i64, 0, 400_000]).expect("a table");
+    assert!(held_on(&large, column_call("a"), by.clone()));
+    // A column whose every value a `UInt32` holds not is refused by Polars whatever the rows.
+    let past = df!("a" => [1_i64, 2, 3], "n" => [1_i64 << 40, 1 << 41, 1 << 42]).expect("a table");
+    assert!(!held_on(&past, column_call("a"), by.clone()));
+    // One value among them that it holds is read as the most it holds.
+    let mixed = df!("a" => [1_i64, 2, 3], "n" => [1_i64, 1 << 40, 2]).expect("a table");
+    assert!(held_on(&mixed, column_call("a"), by.clone()));
+    // A date is its days: 19,000 on three rows is 57,000 values, 400,000 days is more.
+    let days = |day: i32| {
+        DataFrame::new(
+            1,
+            vec![
+                Series::new("a".into(), [1_i64]).into(),
+                Series::new("n".into(), [day])
+                    .cast(&DataType::Date)
+                    .expect("a date")
+                    .into(),
+            ],
+        )
+        .expect("a table")
+    };
+    assert!(!held_on(&days(19_000), column_call("a"), by.clone()));
+    assert!(held_on(&days(1_000_001), column_call("a"), by.clone()));
+    // A column that no table holds, a calculation and a condition are counts the guard cannot
+    // read.
+    assert!(held(column_call("a"), column("missing")));
+    let product = expression_from(
+        column_call("n"),
+        vec![call("Expr.mul", json!({ "other": integer_literal(2) }))],
+    );
+    assert!(held(column_call("a"), product));
+    // A sum is read as the greatest value once for each row: 2 three times here, and 400,000
+    // three times there.
+    let sum = expression_from(column_call("n"), vec![call("Expr.sum", json!({}))]);
+    assert!(!held(column_call("a"), sum.clone()));
+    assert!(held_on(&large, column_call("a"), sum));
+    // A subset of a column is read as the column.
+    let head = expression_from(column_call("n"), vec![call("Expr.head", json!({}))]);
+    assert!(!held(column_call("a"), head));
+}
+
+#[test]
+fn the_key_of_a_join_is_counted_on_both_tables() {
+    // A join evaluates its key on each of its two tables of three rows: 166,666 a row makes
+    // 999,996 values on the two, and one more a row makes 1,000,002.
+    for entry in ["LazyFrame.join", "LazyFrame.join_asof"] {
+        let joining = |count: i64| {
+            let key = repeated(column_call("a"), integer_literal(count), Vec::new());
+            document(vec![step(
+                "s",
+                entry,
+                json!({ "other": { "table": "other" }, "on": { "list": [key] } }),
+            )])
+        };
+        let tables = [&three(), &three()];
+        assert!(
+            !past_what_is_asked(&joining(166_666), &tables, &[]),
+            "{entry}"
+        );
+        assert!(
+            past_what_is_asked(&joining(166_667), &tables, &[]),
+            "{entry}"
+        );
+    }
+}
+
+#[test]
+fn the_size_of_a_value_multiplies_the_count() {
+    // 40,000 copies of a string of 10 characters on three rows are 1,200,000 characters.
+    assert!(held(column_call("s"), integer_literal(40_000)));
+    assert!(!held(column_call("a"), integer_literal(40_000)));
+    // A list of 5 elements is 5 values.
+    let list = DataFrame::new(
+        1,
+        vec![Series::new("l".into(), [Series::new("".into(), [1_i64, 2, 3, 4, 5])]).into()],
+    )
+    .expect("a table");
+    // The five elements can each evaluate the call, so 40,000 copies are 1,000,000 values.
+    assert!(!held_on(&list, column_call("l"), integer_literal(40_000)));
+    assert!(held_on(&list, column_call("l"), integer_literal(40_001)));
+    // A string literal is its characters.
+    let written = expression_from(
+        call("polars.lit", json!({ "value": { "string": "abcde" } })),
+        Vec::new(),
+    );
+    let root = written["expression"]["root"].clone();
+    assert!(!held(root.clone(), integer_literal(66_666)));
+    assert!(held(root, integer_literal(66_667)));
+}
+
+#[test]
+fn a_value_that_is_no_column_and_no_literal_is_bounded_by_the_document_or_not_at_all() {
+    // The sum of a column is no larger than every value of the tables and the document together.
+    let sum = expression_from(column_call("a"), vec![call("Expr.sum", json!({}))]);
+    let after = |first: &str| {
+        expression_from(
+            column_call("a"),
+            vec![
+                call(first, json!({})),
+                call("Expr.repeat_by", json!({ "by": integer_literal(3) })),
+            ],
+        )
+    };
+    let text = selecting(vec![after("Expr.sum")]);
+    assert!(!past_what_is_asked(&text, &[&three()], &[]));
+    // One whose document makes a value longer has no bound.
+    let padded = selecting(vec![after("Expr.str.pad_start")]);
+    assert!(past_what_is_asked(&padded, &[&three()], &[]));
+    assert!(!past_what_is_asked(
+        &selecting(vec![repeated(
+            sum["expression"]["root"].clone(),
+            integer_literal(3),
+            Vec::new()
+        )]),
+        &[&three()],
+        &[]
+    ));
+}
+
+#[test]
+fn the_counts_of_several_calls_multiply_and_a_window_counts_more_evaluations() {
+    // 100 times 100 copies on three rows are 30,000 values, 1,000 times 1,000 are 3,000,000.
+    let twice = |count: i64| {
+        selecting(vec![repeated(
+            column_call("a"),
+            integer_literal(count),
+            vec![call(
+                "Expr.repeat_by",
+                json!({ "by": integer_literal(count) }),
+            )],
+        )])
+    };
+    assert!(!past_what_is_asked(&twice(100), &[&three()], &[]));
+    assert!(past_what_is_asked(&twice(1_000), &[&three()], &[]));
+    // Under a window each of the three rows can be evaluated once for each of them.
+    let over = selecting(vec![repeated(
+        column_call("a"),
+        integer_literal(120_000),
+        vec![call(
+            "Expr.over",
+            json!({ "partition_by": many(vec![column("n")]) }),
+        )],
+    )]);
+    assert!(past_what_is_asked(&over, &[&three()], &[]));
+    assert!(!held(column_call("a"), integer_literal(120_000)));
+}
+
+#[test]
+fn a_document_of_several_steps_and_one_that_cannot_be_read_are_held() {
+    let one = repeated(column_call("a"), integer_literal(1), Vec::new());
+    let selected = |id: &str| {
+        step(
+            id,
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![one.clone()]) }),
+        )
+    };
+    let two = document(vec![selected("s"), selected("t")]);
+    assert!(past_what_is_asked(&two, &[&three()], &[]));
+    assert!(past_what_is_asked(
+        "{\"steps\": [ repeat_by",
+        &[&three()],
+        &[]
+    ));
+    assert!(!past_what_is_asked("{\"steps\": [ head", &[&three()], &[]));
+    // A document with no call of it is asked, whatever its size.
+    let other = selecting(vec![column("a")]);
+    assert!(!past_what_is_asked(&other, &[&three()], &[]));
+}

@@ -534,7 +534,7 @@ mod tests {
     }
 
     fn settings(name: &str) -> Settings {
-        let keep = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+        let keep = crate::folder_of_this_build(name);
         let _ = std::fs::remove_dir_all(&keep);
         let mut settings = Settings::new(
             2_900_101,

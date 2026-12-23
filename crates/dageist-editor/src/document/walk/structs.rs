@@ -172,6 +172,9 @@ impl Walker<'_> {
         // arrays of any widths are gathered into one as wide as all of them: the class that
         // decides their supertype is the element's.
         let gathering = function == "polars.concat_arr";
+        // What `list` collects is a list of the supertype, which for arrays of two widths is a list
+        // of lists, whatever the widths are.
+        let collecting = function == "polars.list";
         let classes: Vec<Representative> = arguments
             .iter()
             .filter_map(|(_, operand)| operand.dtype)
@@ -192,6 +195,7 @@ impl Walker<'_> {
             .collect();
         if widths.len() > 1
             && !gathering
+            && !collecting
             && !widths
                 .iter()
                 .all(|width| width.is_some() && *width == widths[0])

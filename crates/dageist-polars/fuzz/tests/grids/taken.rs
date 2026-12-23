@@ -859,6 +859,10 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
                 "the call produces a struct, and the walk refuses the control at the struct fill",
             ),
             (
+                "Expr.repeat_by(by)",
+                "the call produces a list, and the control of filling a list with that list is refused by the walk",
+            ),
+            (
                 "polars.struct(exprs)",
                 "the call produces a struct, and the walk refuses the control at the struct fill",
             ),
@@ -915,6 +919,8 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
                     "polars.coalesce(more_exprs)",
                     "polars.concat_list(exprs)",
                     "polars.concat_list(more_exprs)",
+                    "polars.list(exprs)",
+                    "polars.list(more_exprs)",
                     "polars.concat_str(exprs)",
                     "polars.concat_str(more_exprs)",
                     "polars.max_horizontal(exprs)",

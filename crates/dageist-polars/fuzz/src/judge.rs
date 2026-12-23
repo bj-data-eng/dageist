@@ -172,6 +172,10 @@ impl Case {
         if crate::range_size::of_connections(text, &working, &connections) {
             return Err(crate::doc::RANGE_NOT_ASKED.to_owned());
         }
+        // And a case of a `repeat_by` that can make more values than they ask for.
+        if crate::repeat_size::of_connections(text, &working, &connections) {
+            return Err(crate::doc::REPEAT_NOT_ASKED.to_owned());
+        }
         let document = Document::read(text, crate::asked_policy())
             .map_err(|error| format!("not a document: {error}"))?;
         // A count of `extend_constant` that Polars reads, written or calculated, as more than the

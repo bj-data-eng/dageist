@@ -683,9 +683,11 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // exceeds 2^63 - 1, the last row index it counts. It casts the n of extend_constant to
         // UInt64: an integer 0 <= n <= 2^64 - 1, a float -1 < n < 2^64, which it truncates, or a
         // string of such an integer, and no null; it refuses another in the in-memory engine and
-        // panics on it in the streaming engine, whatever the values.
+        // panics on it in the streaming engine, whatever the values. It casts the by of repeat_by
+        // strictly to UInt32 and refuses a value that does not cast, whatever the rows; a null
+        // gives a null list.
         Rule::RangeIsValid => {
-            "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`. Correct the argument."
+            "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`. Correct the argument."
         }
         // Polars refuses the rows of a replacement given another length at execution.
         Rule::ReplacementValuesMatchInNumber => {

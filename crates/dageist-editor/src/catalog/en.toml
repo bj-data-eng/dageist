@@ -3350,6 +3350,14 @@ hint = "reinterpret as a signed integer, otherwise as an unsigned integer"
 name = "dtype"
 hint = "dtype to reinterpret the bits as"
 
+[entries."Expr.repeat_by"]
+name = "repeat_by"
+hint = "each value repeated in a List as many times as by says for its row"
+
+[entries."Expr.repeat_by".parameters.by]
+name = "by"
+hint = "count of repeats for each row, cast to UInt32"
+
 [entries."Expr.replace"]
 name = "replace"
 hint = "values replaced by others of the same dtype"
@@ -5611,6 +5619,18 @@ hint = "columns to concatenate into one List column"
 [entries."polars.concat_list".parameters.more_exprs]
 name = "more_exprs"
 hint = "more columns to concatenate"
+
+[entries."polars.list"]
+name = "list"
+hint = "each value of several columns as one element of a List column, a sub-list included"
+
+[entries."polars.list".parameters.exprs]
+name = "exprs"
+hint = "columns to collect into a List column"
+
+[entries."polars.list".parameters.more_exprs]
+name = "more_exprs"
+hint = "more columns to collect"
 
 [entries."polars.concat_arr"]
 name = "concat_arr"

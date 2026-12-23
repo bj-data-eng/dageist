@@ -86,6 +86,7 @@ fn only_the_operands_the_fill_the_row_count_the_power_the_divisors_and_the_share
             ("Expr.pct_change", "n", Role::Count),
             ("Expr.pow", "exponent", Role::Exponent),
             ("Expr.quantile", "quantile", Role::Share),
+            ("Expr.repeat_by", "by", Role::Count),
             ("Expr.replace", "new", Role::Bound),
             ("Expr.replace", "old", Role::Bound),
             ("Expr.replace_strict", "old", Role::Bound),

@@ -149,6 +149,10 @@
     },
     {
       "kind": "function",
+      "entry": "polars.list"
+    },
+    {
+      "kind": "function",
       "entry": "polars.max_horizontal"
     },
     {
@@ -1041,7 +1045,7 @@
     },
     {
       "name": "range-is-valid",
-      "statement": "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`. Correct the argument."
+      "statement": "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`. Correct the argument."
     },
     {
       "name": "reinterpret-takes-signed-or-a-dtype",

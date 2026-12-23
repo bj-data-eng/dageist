@@ -68,7 +68,7 @@ describe('the methods the engine offers after a timestamp', () => {
     // `structs` seven, `maths`, `search`, `nulls` and `names` nine, `logic` ten, `order`,
     // `arithmetic` and `checks` twelve, `substrings` thirteen, `trigonometry` fifteen, `strings`
     // seventeen, `conversion` eighteen, `compare` twenty-three, `rolling` twenty-six, `temporal`
-    // forty-five, `rows` fifty-one, and `aggregate` sixty.
+    // forty-five, `rows` fifty-two, and `aggregate` sixty.
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
       ['window', 1],
       ['cumulative', 5],
@@ -89,7 +89,7 @@ describe('the methods the engine offers after a timestamp', () => {
       ['compare', 23],
       ['rolling', 26],
       ['temporal', 45],
-      ['rows', 51],
+      ['rows', 52],
       ['aggregate', 60],
     ]);
     expect(families[0]?.title).toBe('Window');
@@ -139,6 +139,7 @@ describe('the methods the engine offers after a timestamp', () => {
       'list.unique',
       'mode',
       'pct_change',
+      'repeat_by',
       'rle',
       'rle_id',
       'sample',
@@ -236,7 +237,7 @@ describe('the calls the engine offers at the root of an expression', () => {
     const families = prepareOffers(catalogue, atRoot, ['function', 'condition']);
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
       ['condition', 7],
-      ['functions', 48],
+      ['functions', 49],
     ]);
     const root = families.find((family) => family.key === 'functions')?.offers ?? [];
     // `element` is allowed only in a `pivot` aggregate, by a rule the engine holds.
@@ -258,8 +259,8 @@ describe('the calls the engine offers at the root of an expression', () => {
     const ordered = others.slice();
     ordered.sort();
     expect(others).toEqual(ordered);
-    // The 46 root functions besides a column and a literal, and `when`.
-    expect(rows).toHaveLength(47);
+    // The 47 root functions besides a column and a literal, and `when`.
+    expect(rows).toHaveLength(48);
     for (const name of [
       'all_horizontal',
       'coalesce',
