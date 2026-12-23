@@ -81,7 +81,7 @@
 #   fill-null-limit-needs-a-direction: `limit` of `fill_null` requires `strategy` `forward` or `backward`. Set `strategy` to one of them, or remove `limit`.
 #   fill-null-takes-a-value-or-a-strategy: `fill_null` takes exactly one of `value` and `strategy`. Set one and remove the other.
 #   filter-predicate-is-boolean: A `filter` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value.
-#   first-sorted-column-is-in-the-table: `set_sorted` marks the first column it names as sorted, so the table must have that column. Name a column of the table first, or remove the step.
+#   first-sorted-column-is-in-the-table: `set_sorted` marks the first column it names as sorted, so the table must have that column. Give a column of the table as the first name, or remove the step.
 #   flat-number-is-no-list: `indices` of `list.gather`, `other` of `arr.dot` and `list.concat` beside an `Array` take no integer or float literal without an explicit dtype, nor an expression of such literals. Give a list literal or a column.
 #   folded-function-is-no-join-key: A join key must not hold `pl.datetime` or `pl.duration` of literals only. Read a column in one of its arguments, or add the column with `with_columns` in a step before the join.
 #   format-places-are-the-arguments: `f_string` of `pl.format` must hold only `{}` placeholders, one per expression in `args`, and write a literal brace as `{{` or `}}`. Correct the placeholders, or add or remove an expression.

@@ -248,13 +248,13 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::UniqueKeyIsNotABareValue => {
             "An integer, float or Boolean literal given as a key in `subset` of `unique` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column."
         }
-        // Python refuses both, and neither, before Polars is asked, in the expression method and
-        // the frame method alike; a `limit` alone is neither.
         // Polars refuses a name that the table lacks at execution, in the in-memory and the
         // streaming engine, whether the table has rows or not.
         Rule::FirstSortedColumnIsInTheTable => {
-            "`set_sorted` marks the first column it names as sorted, so the table must have that column. Name a column of the table first, or remove the step."
+            "`set_sorted` marks the first column it names as sorted, so the table must have that column. Give a column of the table as the first name, or remove the step."
         }
+        // Python refuses both, and neither, before Polars is asked, in the expression method and
+        // the frame method alike; a `limit` alone is neither.
         Rule::FillNullTakesAValueOrAStrategy => {
             "`fill_null` takes exactly one of `value` and `strategy`. Set one and remove the other."
         }

@@ -397,11 +397,15 @@ pub enum Rule {
     /// an expression and in the step alike. A `limit` given alone is neither, and is said so.
     FillNullTakesAValueOrAStrategy,
     /// The first column that `set_sorted` names is a column of the table: Polars marks that column
-    /// alone as sorted where it executes the step, and refuses a name that the table lacks,
-    /// `"zz" not found`, in the in-memory and the streaming engine, whether the table has rows or
-    /// not. Schema resolution accepts the name, and Polars drops the claim where a later step does
-    /// not read the column, so that it then accepts the query; the walk refuses the step there too.
-    /// A later column that the table lacks is accepted.
+    /// alone as sorted where it executes the step, and refuses the step alone where the table lacks
+    /// the name, `"zz" not found`, in the in-memory and the streaming engine, whether the table has
+    /// rows or not. Schema resolution accepts the name. Polars accepts the query where a later step
+    /// leaves a column unread (for example a `select`, `drop`, `group_by`, `unpivot`, `pivot` or
+    /// aggregate that does so), or takes no row (for example `clear`, `head(0)` or a slice of
+    /// length 0), and the walk refuses the step there too. The streaming engine also accepts it
+    /// where no row reaches the claim: on a table with no rows before a `top_k`, a `bottom_k`, a
+    /// `sort` with a limit of rows or a filter, and on rows that a filter keeps none of. A later
+    /// column that the table lacks is accepted.
     FirstSortedColumnIsInTheTable,
     /// A `limit` of `fill_null` is given beside the strategy `forward` or `backward`, which are the
     /// strategies it bounds: Python refuses it beside any other strategy, and beside a value,
