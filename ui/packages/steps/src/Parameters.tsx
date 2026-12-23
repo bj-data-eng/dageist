@@ -1341,8 +1341,9 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
   };
   const entries: Entry[] = items.map((item, index) => {
     const word = shownWord(valueFor(index));
+    // A column can be named twice, so the index is part of the id.
     return {
-      id: item,
+      id: `${String(index)}:${item}`,
       wrong: false,
       blocks: [
         { label: item, tone: 'column', look: 'plain' },
@@ -1412,7 +1413,7 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
                   }
                 },
                 {
-                  id: `each:${item}`,
+                  id: `each:${String(index)}:${item}`,
                   act: true,
                   extra: (
                     <EachControl
