@@ -13,8 +13,8 @@
 //!   unit;
 //! - every column of the world as `start` and as `end`, beside a `Date`, a `Time`, a `Datetime` and
 //!   a null, in the units `day` and `hour`;
-//! - the forms of each value: a column, a scalar of it, its first row, a literal, a null with an
-//!   explicit dtype and a literal without one;
+//! - the forms of each value: a column, a scalar of it, its first row, its first two rows, a
+//!   literal, a null with an explicit dtype and a literal without one;
 //! - every context.
 //!
 //! Each cell asks Polars on a table with rows and on a table with none, in each of its engines.
@@ -257,6 +257,13 @@ fn forms(name: &'static str) -> Choices<Value> {
             .with(format!("{label} a column"), held)
             .with(format!("{label} a scalar"), first)
             .with(format!("{label} the first row"), row)
+            .with(
+                format!("{label} two values"),
+                then(
+                    column_of(class),
+                    [call("Expr.head", json!({ "n": doc::integer_literal(2) }))],
+                ),
+            )
             .with(format!("{label} a literal"), literal.expression())
             .with(format!("{label} a null with its dtype"), null.expression());
     }

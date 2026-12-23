@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 65 grid files with 412 grids. The engine worker judges the cells of 382 of them.
+The folder has 65 grid files with 413 grids. The engine worker judges the cells of 383 of them.
 
 ## Grid files
 
@@ -53,7 +53,7 @@ The folder has 65 grid files with 412 grids. The engine worker judges the cells 
 | [`range_counts.rs`](../../crates/dageist-polars/fuzz/tests/grids/range_counts.rs) | 1 | No | The grid of this file asks about a range of `Date`, `Datetime` or `Time` values between literal bounds. The engine counts the range, and Polars makes it. |
 | [`range_intervals.rs`](../../crates/dageist-polars/fuzz/tests/grids/range_intervals.rs) | 1 | No | The grid of this file holds the `interval` of a temporal range to Python: a `date_range`, a `datetime_range`, a `time_range` and their forms for each row take each spelling of an interval as Python does, which makes it lowercase and removes its spaces before it asks Polars. |
 | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | 9 | No | This file holds standalone grids of the range functions and of `repeat`. |
-| [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | 10 | Yes | The grids of this file hold to Polars the five functions that give a range for each row: `polars.date_ranges`, `datetime_ranges`, `time_ranges`, `int_ranges` and `linear_spaces`. They check that the walk and Polars both allow or both refuse the step of each cell, and that the walk gives the dtype that Polars gives. |
+| [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | 11 | Yes | The grids of this file hold to Polars the five functions that give a range for each row: `polars.date_ranges`, `datetime_ranges`, `time_ranges`, `int_ranges` and `linear_spaces`. They check that the walk and Polars both allow or both refuse the step of each cell, and that the walk gives the dtype that Polars gives. |
 | [`reinterpret.rs`](../../crates/dageist-polars/fuzz/tests/grids/reinterpret.rs) | 3 | Yes | The three grids of this file hold `Expr.reinterpret` to Python and Polars. The method reads the bits of a numeric value as a value of another numeric dtype with the same width. The grids check that the walk and Polars, asked through its Python API, both allow or both refuse the step of each cell. |
 | [`repeat_count.rs`](../../crates/dageist-polars/fuzz/tests/grids/repeat_count.rs) | 1 | Yes | The grid of this file asks about the count of `repeat`, and of the other entries that the catalogue counts in the same way. The count is a literal, or read from the rows in every dtype that they hold it in. The grid asks in every context, on tables of zero and of three rows. |
 | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | 11 | Yes | The grids of this file hold `replace` and `replace_strict` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
@@ -425,6 +425,7 @@ The folder has 65 grid files with 412 grids. The engine worker judges the cells 
 | `row-ranges-pairs` | [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | Yes |
 | `row-ranges-sample-columns` | [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | Yes |
 | `row-ranges-samples` | [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | Yes |
+| `row-ranges-ticks` | [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | Yes |
 | `row-ranges-time-forms` | [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | Yes |
 | `samples-boolean-parameters` | [`samples.rs`](../../crates/dageist-polars/fuzz/tests/grids/samples.rs) | Yes |
 | `samples-contexts` | [`samples.rs`](../../crates/dageist-polars/fuzz/tests/grids/samples.rs) | Yes |

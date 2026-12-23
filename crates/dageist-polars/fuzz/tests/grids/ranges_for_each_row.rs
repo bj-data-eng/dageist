@@ -17,8 +17,8 @@
 //! - `datetime_ranges` over those pairs with each `time_unit`, a `time_zone` and intervals of whole
 //!   days, one that says `ns`;
 //! - each form of each bound beside each form of the other: a column, a scalar of it, its first
-//!   row, a literal, a null with an explicit dtype, a null without one and an integer literal
-//!   without a dtype, and for `time_ranges` a literal outside one day and no bound;
+//!   row, its first two rows, a literal, a null with an explicit dtype, a null without one and an
+//!   integer literal without a dtype, and for `time_ranges` a literal outside one day and no bound;
 //! - the intervals that Polars refuses and takes, also beside a null bound, and `closed`;
 //! - the `step` and the `dtype` of `int_ranges`;
 //! - the `num_samples` of `linear_spaces`, a column of every class and dtype among them, `closed`
@@ -32,11 +32,13 @@
 //! physical value. The guard's own tests hold those sizes.
 
 use dageist_catalog::allowed::{Context, Representative};
-use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
-use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
+use dageist_polars_fuzz::judge::{
+    Case, Connections, Depth, Kind, Outcome, Question, exact_root_dtype_difference,
+};
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{DataFrame, Engine};
@@ -126,6 +128,17 @@ fn question(engine: Engine) -> Question {
         .on(engine)
 }
 
+/// Judges the case as `question` says, and holds a dtype that the walk claims in full, with its
+/// time unit, time zone and width, to the dtype that Polars gives.
+fn judged(question: Question, case: Result<Case, String>) -> Judged<Outcome> {
+    let difference = case.as_ref().ok().and_then(exact_root_dtype_difference);
+    let judged = question.judge(case);
+    match (judged.outcome(), difference) {
+        (Outcome::BothAllow, Some(difference)) => Judged::new(Outcome::DtypeDiffers(difference)),
+        _ => judged,
+    }
+}
+
 /// The case of a `select` of `expression` run on `table`.
 fn selected(expression: Value, table: DataFrame) -> Result<Case, String> {
     Case::of_step(
@@ -200,7 +213,10 @@ fn a_range_for_each_row_takes_the_dtypes_of_its_bounds_as_polars_does() {
             point.engine = Some(*engine)
         })
         .judge(|point| {
-            question(point.engine()).judge(selected(point.call(), World::get().frame().clone()))
+            judged(
+                question(point.engine()),
+                selected(point.call(), World::get().frame().clone()),
+            )
         })
         .assert_agree(&known(), 4_000);
 }
@@ -233,7 +249,12 @@ fn a_range_for_each_row_takes_the_temporal_bounds_of_two_dtypes_as_polars_does()
         .axis(axes::engines(), |point, engine| {
             point.engine = Some(*engine)
         })
-        .judge(|point| question(point.engine()).judge(selected(point.call(), pair_table())))
+        .judge(|point| {
+            judged(
+                question(point.engine()),
+                selected(point.call(), pair_table()),
+            )
+        })
         .assert_agree(&known(), 2_000);
 }
 
@@ -295,7 +316,12 @@ fn datetime_ranges_gives_the_time_unit_and_the_time_zone_that_polars_gives() {
         .axis(axes::engines(), |point, engine| {
             point.engine = Some(*engine)
         })
-        .judge(|point| question(point.engine()).judge(selected(point.call(), pair_table())))
+        .judge(|point| {
+            judged(
+                question(point.engine()),
+                selected(point.call(), pair_table()),
+            )
+        })
         .assert_agree(&known(), 4_000);
 }
 
@@ -325,6 +351,10 @@ fn forms(point: &Point, form: Form) -> Option<Value> {
             call("polars.lit", json!({ "value": { "boolean": null } })),
             Vec::new(),
         )),
+        Form::TwoValues => Some(then(
+            column_of(class),
+            [call("Expr.head", json!({ "n": doc::integer_literal(2) }))],
+        )),
         Form::Integer => Some(doc::integer_literal(1)),
         Form::OutsideOneDay => Some(doc::integer_literal(-1)),
         Form::None => None,
@@ -336,6 +366,7 @@ enum Form {
     Column,
     Scalar,
     FirstRow,
+    TwoValues,
     Literal,
     NullWithDtype,
     Null,
@@ -350,6 +381,7 @@ fn common_forms() -> Vec<(&'static str, Form)> {
         ("a column", Form::Column),
         ("a scalar", Form::Scalar),
         ("the first row", Form::FirstRow),
+        ("two values", Form::TwoValues),
         ("a literal", Form::Literal),
         ("a null with an explicit dtype", Form::NullWithDtype),
         ("a null without a dtype", Form::Null),
@@ -383,10 +415,13 @@ fn forms_grid(
         .judge(|(point, start, end)| {
             let start = forms(point, start.expect("a form"));
             let end = forms(point, end.expect("a form"));
-            question(point.engine()).with_names().judge(selected(
-                point.range().call(start, end, &[]),
-                World::get().frame().clone(),
-            ))
+            judged(
+                question(point.engine()).with_names(),
+                selected(
+                    point.range().call(start, end, &[]),
+                    World::get().frame().clone(),
+                ),
+            )
         })
         .assert_agree(&known(), least);
 }
@@ -526,19 +561,76 @@ fn a_temporal_range_for_each_row_takes_the_intervals_polars_takes() {
     .judge(|(range, bounds, interval, closed, engine)| {
         let range = range.expect("a range");
         let (start, end) = interval_bounds(range, *bounds);
-        question(engine.expect("an engine")).judge(selected(
-            range.call(
-                Some(start),
-                Some(end),
-                &[
-                    ("interval", json!({ "duration": interval })),
-                    ("closed", doc::choice(closed)),
-                ],
+        judged(
+            question(engine.expect("an engine")),
+            selected(
+                range.call(
+                    Some(start),
+                    Some(end),
+                    &[
+                        ("interval", json!({ "duration": interval })),
+                        ("closed", doc::choice(closed)),
+                    ],
+                ),
+                World::get().frame().clone(),
             ),
-            World::get().frame().clone(),
-        ))
+        )
     })
     .assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn a_datetime_range_takes_an_interval_finer_than_a_column_s_time_unit_as_polars_does() {
+    Grid::<(
+        Option<Ranges>,
+        &'static str,
+        &'static str,
+        &'static str,
+        Option<Engine>,
+    )>::new("row-ranges-ticks")
+    .axis(ranges("range", &[Ranges::Datetime]), |point, range| {
+        point.0 = Some(*range)
+    })
+    .axis(
+        Choices::of(
+            "bounds",
+            ["ms", "us", "ns", "a null start", "a null end"].map(|bounds| (bounds, bounds)),
+        ),
+        |point, bounds| point.1 = bounds,
+    )
+    .axis(
+        Choices::of("time_unit", [("no time unit", ""), ("ms", "ms")]),
+        |point, unit| point.2 = unit,
+    )
+    .axis(
+        Choices::of(
+            "interval",
+            ["1ms", "1us"].map(|interval| (interval, interval)),
+        ),
+        |point, interval| point.3 = interval,
+    )
+    .axis(axes::engines(), |point, engine| point.4 = Some(*engine))
+    .judge(|(range, bounds, unit, interval, engine)| {
+        let range = range.expect("a range");
+        let null = lit(
+            json!({ "boolean": null }),
+            Some(bound_dtype(Ranges::Datetime)),
+        );
+        let (first, last) = match *bounds {
+            "a null start" => (null, column("us")),
+            "a null end" => (column("us"), null),
+            name => (column(name), column(name)),
+        };
+        let mut given = vec![("interval", json!({ "duration": interval }))];
+        if !unit.is_empty() {
+            given.push(("time_unit", doc::choice(unit)));
+        }
+        judged(
+            question(engine.expect("an engine")),
+            selected(range.call(Some(first), Some(last), &given), pair_table()),
+        )
+    })
+    .assert_agree(&known(), 50);
 }
 
 /// The literal `polars.lit` of `value`, with `dtype` where it has one.
@@ -631,9 +723,10 @@ fn int_ranges_takes_each_step_and_dtype_as_polars_does() {
             point.engine = Some(*engine)
         })
         .judge(|point| {
-            question(point.engine())
-                .with_names()
-                .judge(selected(point.call(), World::get().frame().clone()))
+            judged(
+                question(point.engine()).with_names(),
+                selected(point.call(), World::get().frame().clone()),
+            )
         })
         .assert_agree(&known(), 1_000);
 }
@@ -742,9 +835,10 @@ fn linear_spaces_takes_each_number_of_samples_as_polars_does() {
             point.engine = Some(*engine)
         })
         .judge(|point| {
-            question(point.engine())
-                .with_names()
-                .judge(selected(point.call(), World::get().frame().clone()))
+            judged(
+                question(point.engine()).with_names(),
+                selected(point.call(), World::get().frame().clone()),
+            )
         })
         .assert_agree(&known(), 1_000);
 }
@@ -766,7 +860,10 @@ fn linear_spaces_takes_the_number_of_samples_of_each_dtype_as_polars_does() {
             point.engine = Some(*engine)
         })
         .judge(|point| {
-            question(point.engine()).judge(selected(point.call(), World::get().frame().clone()))
+            judged(
+                question(point.engine()),
+                selected(point.call(), World::get().frame().clone()),
+            )
         })
         .assert_agree(&known(), 100);
 }
@@ -813,11 +910,14 @@ fn a_range_for_each_row_stands_in_each_context_as_polars_takes_it() {
             if *length {
                 expression = then(expression, [call("Expr.list.len", json!({}))]);
             }
-            question(point.engine()).with_names().judge(contexts::at(
-                point.context.expect("a context"),
-                expression,
-                World::get().frame().clone(),
-            ))
+            judged(
+                question(point.engine()).with_names(),
+                contexts::at(
+                    point.context.expect("a context"),
+                    expression,
+                    World::get().frame().clone(),
+                ),
+            )
         })
         .assert_agree(&known(), 1_000);
 }
@@ -881,20 +981,48 @@ fn known() -> Vec<Known<Kind>> {
         .saying("rule array-width-is-a-literal")
         .shared(),
     ]);
-    known.extend([Known::new(
-        Kind::WalkRefusesOnly,
-        Pattern::new()
-            .one_of("bounds", ["a null start", "a null end"])
-            .one_of(
-                "interval",
-                [r#""""#, r#""0d""#, r#""-1d""#, r#""0ns""#, r#""-1h""#],
-            ),
-        "Polars gives a null row where a bound is null, whatever a zero or negative interval; \
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("bounds", "ms")
+                .is("time_unit", "no time unit")
+                .is("interval", "1us"),
+            "an interval finer than the time unit of column bounds rounds down to zero, which \
+             Polars refuses at execution; the walk refuses it only where `time_unit` is given, as \
+             it does for `datetime_range` (#129)",
+        )
+        .saying("is too small for time unit")
+        .shared(),
+    );
+    known.extend([
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("bounds", ["a null start", "a null end"])
+                .one_of(
+                    "interval",
+                    [r#""""#, r#""0d""#, r#""-1d""#, r#""0ns""#, r#""-1h""#],
+                ),
+            "Polars gives a null row where a bound is null, whatever a zero or negative interval; \
              the walk refuses such an interval whatever the bounds, as it does for a single range: \
              stricter by design",
-    )
-    .saying("`interval` must be positive")
-    .shared()]);
+        )
+        .saying("`interval` must be positive")
+        .shared(),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("bounds", ["a null start", "a null end"])
+                .is("time_unit", "ms")
+                .is("interval", "1us"),
+            "Polars gives a null row where a bound is null, whatever the interval; the walk \
+             refuses an interval finer than the `time_unit` given whatever the bounds: stricter by \
+             design",
+        )
+        .saying("is too small for time unit")
+        .shared(),
+    ]);
     known.extend(["a string of 2", "String"].into_iter().map(|samples| {
         Known::new(
             Kind::WalkRefusesOnly,

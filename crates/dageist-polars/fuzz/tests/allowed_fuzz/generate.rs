@@ -4341,6 +4341,25 @@ mod tests {
     }
 
     #[test]
+    fn a_range_for_each_row_is_drawn_only_where_a_focus_names_it() {
+        let ranges = [
+            "date_ranges",
+            "datetime_ranges",
+            "int_ranges",
+            "linear_spaces",
+            "time_ranges",
+        ];
+        for name in ranges {
+            assert!(
+                is_held_back(entry(&format!("polars.{name}"))),
+                "{name} is not held back"
+            );
+        }
+        // `date_diff` gives one value for each row and is drawn without a focus.
+        assert!(!is_held_back(entry("polars.date_diff")));
+    }
+
+    #[test]
     fn a_function_that_gives_a_count_the_arguments_decide_is_drawn_only_where_a_focus_names_it() {
         let ranges = [
             "int_range",
