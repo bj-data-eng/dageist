@@ -185,6 +185,13 @@ pub const MOST_RANGE_VALUES: u128 = 100_000;
 /// [`MOST_RANGE_VALUES`] values, or one whose size the guard cannot read.
 pub const RANGE_NOT_ASKED: &str = "Polars makes the list of each row of a range for each row and refuses no size first, so a document whose ranges for each row can make more than 100,000 values, or have a size the guard cannot read, is no cell to run";
 
+/// The most values, characters or fields that the calls of `repeat_by` of one case may make, as
+/// [`repeat_size`](crate::repeat_size) counts them.
+pub const MOST_REPEATED_VALUES: u128 = 1_000_000;
+/// Why a case that holds a `repeat_by` of more than [`MOST_REPEATED_VALUES`], or that the guard
+/// cannot bound, is not asked of Polars.
+pub const REPEAT_NOT_ASKED: &str = "Polars makes the list that `repeat_by` gives each row and refuses no size first, so a document whose calls of `repeat_by` can make more than 1,000,000 values, characters or fields, or have a size the guard cannot read, is no cell to run";
+
 /// The first integer that no count of `extend_constant` reads: 2^64, which is cast to null.
 pub const PAST_COUNTS: f64 = 18_446_744_073_709_551_616.0;
 

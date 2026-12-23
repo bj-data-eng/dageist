@@ -20,6 +20,8 @@
 //!   there.
 //! - [`range_size`] reads the size of a range for each row before Polars is asked of a case that
 //!   holds one, which makes every list it is told to.
+//! - [`repeat_size`] reads the size of the lists of `repeat_by` before Polars is asked of a case
+//!   that holds one, which makes every list it is told to.
 //! - [`sample`] reads the size of a sample with replacement before Polars is asked of a case that
 //!   holds one, which draws all its values at once.
 //! - [`timezones`] are the strings a time zone is written as: every name of the zone database the
@@ -52,6 +54,7 @@ pub mod literals;
 pub mod panics;
 pub mod parity;
 pub mod range_size;
+pub mod repeat_size;
 pub mod sample;
 pub mod timezones;
 pub mod two_tables;

@@ -57,7 +57,7 @@ use crate::judge::{Case, Connections};
 use crate::sample::{connected_names, fragments, is_one_step, reads_one_column};
 
 /// The entries that give a range for each row.
-const RANGES: [&str; 5] = [
+pub(crate) const RANGES: [&str; 5] = [
     "polars.date_ranges",
     "polars.datetime_ranges",
     "polars.int_ranges",
@@ -66,7 +66,7 @@ const RANGES: [&str; 5] = [
 ];
 
 /// The calls after a column that keep a subset of its values.
-const SUBSETS: [&str; 8] = [
+pub(crate) const SUBSETS: [&str; 8] = [
     "Expr.first",
     "Expr.head",
     "Expr.last",
@@ -78,7 +78,7 @@ const SUBSETS: [&str; 8] = [
 ];
 
 /// The calls under which an expression is evaluated more than once for an element of its table.
-const MANY_EVALUATIONS: [&str; 4] = [
+pub(crate) const MANY_EVALUATIONS: [&str; 4] = [
     "Expr.over",
     "Expr.rolling",
     "LazyFrame.pivot",
@@ -90,7 +90,7 @@ const HOUR: i128 = 3_600 * SECOND;
 const DAY: i128 = 24 * HOUR;
 
 /// The least and the greatest value of what an operand holds, in one of the ways it is read.
-type Span = Option<(i128, i128)>;
+pub(crate) type Span = Option<(i128, i128)>;
 
 fn widen(span: &mut Span, value: i128) {
     *span = Some(span.map_or((value, value), |(low, high)| {
@@ -110,15 +110,16 @@ fn joined(first: Span, second: Span) -> Span {
 /// What an operand holds, in each way an entry reads it. A way with no span is one in which Polars
 /// makes no value of the operand: it is null, or Polars refuses it first.
 #[derive(Debug, Default, Clone, Copy)]
-struct Operand {
+pub(crate) struct Operand {
     /// The values of a numeric operand, as `int_ranges` reads them.
     numbers: Span,
     /// The nanoseconds since the Unix epoch of a `Date` or a `Datetime`.
     datetimes: Span,
     /// The nanoseconds since midnight, as `time_ranges` reads the operand.
     of_day: Span,
-    /// The physical values, as `linear_spaces` reads a `num_samples`.
-    physical: Span,
+    /// The physical values, as `linear_spaces` reads a `num_samples`, and as `repeat_by` reads a
+    /// count.
+    pub(crate) physical: Span,
     /// Whether a value is made by a constructor, whose time zone is applied when it runs.
     made: bool,
     /// Whether a value has a time zone.
@@ -428,12 +429,12 @@ fn read_made(entry: &str, arguments: &Value) -> Option<Operand> {
 }
 
 /// What the tables and lists a case runs on say of a size.
-struct Tables<'a> {
-    frames: &'a [&'a DataFrame],
+pub(crate) struct Tables<'a> {
+    pub(crate) frames: &'a [&'a DataFrame],
     /// The most elements a table, a list or a sub-list of a column holds, and at least 1.
-    elements: u128,
+    pub(crate) elements: u128,
     /// The most columns a table holds, and at least 1.
-    columns: u128,
+    pub(crate) columns: u128,
 }
 
 fn elements_of(series: &Series) -> usize {
@@ -451,7 +452,7 @@ fn elements_of(series: &Series) -> usize {
 }
 
 impl<'a> Tables<'a> {
-    fn of(frames: &'a [&'a DataFrame], lists: &[&Series]) -> Self {
+    pub(crate) fn of(frames: &'a [&'a DataFrame], lists: &[&Series]) -> Self {
         let mut elements = 1;
         let mut columns = 1;
         for table in frames {
@@ -486,7 +487,7 @@ impl<'a> Tables<'a> {
     }
 
     /// What the argument `argument` is, or `None` where it is none of the forms the guard reads.
-    fn read(&self, argument: &Value) -> Option<Operand> {
+    pub(crate) fn read(&self, argument: &Value) -> Option<Operand> {
         let expression = argument.get("expression")?;
         let root = expression.get("root")?;
         let methods = expression.get("methods")?.as_array()?;
@@ -739,7 +740,7 @@ fn samples(arguments: &Value, tables: &Tables<'_>) -> Option<u128> {
 }
 
 /// Every call of the document that `value` holds, as its entry and its arguments.
-fn calls<'a>(value: &'a Value, found: &mut Vec<(&'a str, &'a Value)>) {
+pub(crate) fn calls<'a>(value: &'a Value, found: &mut Vec<(&'a str, &'a Value)>) {
     match value {
         Value::Object(map) => {
             map.values().for_each(|item| calls(item, found));
@@ -812,11 +813,22 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
 /// one, and the lists those connected.
 #[must_use]
 pub fn of_connections(text: &str, working: &DataFrame, connections: &Connections) -> bool {
+    on_connections(text, working, connections, past_what_is_asked)
+}
+
+/// What `past` says of the document `text` of a case, on the working table and each connected one,
+/// with the lists that are connected.
+pub(crate) fn on_connections(
+    text: &str,
+    working: &DataFrame,
+    connections: &Connections,
+    past: fn(&str, &[&DataFrame], &[&Series]) -> bool,
+) -> bool {
     let tables: Vec<&DataFrame> = std::iter::once(working)
         .chain(connections.tables().map(|(_, table)| table))
         .collect();
     let lists: Vec<&Series> = connections.lists().map(|(_, list)| list).collect();
-    past_what_is_asked(text, &tables, &lists)
+    past(text, &tables, &lists)
 }
 
 /// The same for the document of `case`.
@@ -829,14 +841,20 @@ pub fn of_case(case: &Case) -> bool {
 /// back, because a step before it can make any number of rows.
 #[must_use]
 pub fn names_a_range(step: &Step) -> bool {
+    names(step, &RANGES, may_name_a_range)
+}
+
+/// Whether `step` names one of `entries`, where its document can be written and read, and whether
+/// `may_name` says that it may, where not.
+pub(crate) fn names(step: &Step, entries: &[&str], may_name: fn(&str) -> bool) -> bool {
     match Document::new(vec![step.clone()]) {
         Ok(document) => {
             let (read, unread) = fragments(&document.write());
             let mut found = Vec::new();
             read.iter().for_each(|parsed| calls(parsed, &mut found));
-            unread || found.iter().any(|(entry, _)| RANGES.contains(entry))
+            unread || found.iter().any(|(entry, _)| entries.contains(entry))
         }
-        Err(_) => may_name_a_range(&format!("{step:?}")),
+        Err(_) => may_name(&format!("{step:?}")),
     }
 }
 
@@ -848,9 +866,17 @@ pub fn past_what_is_asked_of_step(
     working: &DataFrame,
     connected: Connected<'_>,
 ) -> bool {
-    if !names_a_range(step) {
-        return false;
-    }
+    names_a_range(step) && on_step(step, working, connected, past_what_is_asked)
+}
+
+/// What `past` says of the one step `step`, run on `working` with `connected` as what it names.
+/// What the step names that `connected` cannot give, or that cannot be read, holds it.
+pub(crate) fn on_step(
+    step: &Step,
+    working: &DataFrame,
+    connected: Connected<'_>,
+    past: fn(&str, &[&DataFrame], &[&Series]) -> bool,
+) -> bool {
     let Ok(document) = Document::new(vec![step.clone()]) else {
         return true;
     };
@@ -867,7 +893,7 @@ pub fn past_what_is_asked_of_step(
     }
     let tables: Vec<&DataFrame> = tables.iter().collect();
     let lists: Vec<&Series> = lists.iter().collect();
-    past_what_is_asked(&text, &tables, &lists)
+    past(&text, &tables, &lists)
 }
 
 #[cfg(test)]

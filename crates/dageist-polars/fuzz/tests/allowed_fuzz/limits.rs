@@ -5483,7 +5483,8 @@ fn case_with_samples_that_replace(case: &Case) -> Option<Case> {
         checked_call(entry_of(call), given).ok()
     })?;
     (!super::target::sample_is_past_what_is_asked(&control)
-        && !super::target::range_is_past_what_is_asked(&control))
+        && !super::target::range_is_past_what_is_asked(&control)
+        && !super::target::repeat_is_past_what_is_asked(&control))
     .then_some(control)
 }
 

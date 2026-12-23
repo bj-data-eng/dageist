@@ -305,6 +305,10 @@ pub fn second_judge(case: &Case, depth: Depth, crashed: bool) -> Second {
     if crate::range_size::of_case(case) {
         return Second::without(crate::doc::RANGE_NOT_ASKED);
     }
+    // And the guard of `repeat_by`.
+    if crate::repeat_size::of_case(case) {
+        return Second::without(crate::doc::REPEAT_NOT_ASKED);
+    }
     let Some(worker) = of_run() else {
         return Second::without(NOT_ASKED);
     };
