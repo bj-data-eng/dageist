@@ -72,6 +72,7 @@
 //! - what each axis that chooses its own classes leaves out, which it names itself.
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
+use dageist_polars_fuzz::axes::{BooleansPerKey, booleans_per_key, engines};
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
@@ -180,64 +181,6 @@ fn methods(which: &[Which]) -> Choices<Which> {
     axis
 }
 
-/// What a cell gives one Boolean parameter: no value, one Boolean, or a list of Booleans with their
-/// own length, which may hold an unset one.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-enum Setting {
-    #[default]
-    Omitted,
-    One(bool),
-    Listed(Vec<Option<bool>>),
-}
-
-impl Setting {
-    fn json(&self) -> Option<Value> {
-        match self {
-            Self::Omitted => None,
-            Self::One(set) => Some(doc::boolean(*set)),
-            Self::Listed(items) => Some(many(
-                items
-                    .iter()
-                    .map(|item| item.map_or_else(|| json!({ "boolean": null }), doc::boolean))
-                    .collect(),
-            )),
-        }
-    }
-}
-
-/// The settings a parameter of Booleans is crossed with, beside `keys` keys: omitted, one Boolean
-/// each way, and a list of each length from zero to one more than the keys, of Booleans that
-/// alternate from true and from false, with the list of the right length once more with its first
-/// Boolean unset and once with its last.
-fn settings(name: &'static str, keys: usize) -> Choices<Setting> {
-    let mut axis = Choices::new(name)
-        .with("omitted", Setting::Omitted)
-        .with("one Boolean, true", Setting::One(true))
-        .with("one Boolean, false", Setting::One(false));
-    for length in 0..=keys + 1 {
-        for root in [true, false] {
-            let items: Vec<Option<bool>> =
-                (0..length).map(|at| Some((at % 2 == 0) == root)).collect();
-            axis = axis.with(
-                format!("a list of {length} from {root}"),
-                Setting::Listed(items),
-            );
-        }
-    }
-    let mut first_unset: Vec<Option<bool>> = vec![Some(true); keys];
-    first_unset[0] = None;
-    let mut last_unset: Vec<Option<bool>> = vec![Some(false); keys];
-    last_unset[keys - 1] = None;
-    axis.with(
-        format!("a list of {keys} with the first unset"),
-        Setting::Listed(first_unset),
-    )
-    .with(
-        format!("a list of {keys} with the last unset"),
-        Setting::Listed(last_unset),
-    )
-}
-
 /// How the count `k` is given.
 #[derive(Debug, Clone)]
 enum Count {
@@ -303,7 +246,7 @@ struct Spec {
     receiver: Option<Receiver>,
     keys: Vec<Operand>,
     count: Count,
-    boolean_parameters: [Setting; 2],
+    boolean_parameters: [BooleansPerKey; 2],
     /// What follows the call, where the cell asks of the table it gives or of the value it gives.
     after: Vec<Value>,
     table: Table,
@@ -503,7 +446,7 @@ struct Point {
     /// positions and the base key the rest.
     count: Option<usize>,
     k: Option<Count>,
-    boolean_parameters: [Setting; 2],
+    boolean_parameters: [BooleansPerKey; 2],
     after: Vec<Value>,
     table: Option<Table>,
     expression_context: Option<ExpressionContext>,
@@ -961,13 +904,19 @@ fn boolean_parameters_verdicts(keys: usize, two_parameters: bool) -> Verdicts<Ou
         .axis(key_classes("first key"), |point, key| {
             point.give(0, key.clone());
         })
-        .axis(settings("first Booleans", keys), |point, setting| {
-            point.boolean_parameters[0] = setting.clone();
-        });
+        .axis(
+            booleans_per_key("first Booleans", keys),
+            |point, setting| {
+                point.boolean_parameters[0] = setting.clone();
+            },
+        );
     let grid = if two_parameters {
-        grid.axis(settings("second Booleans", keys), |point, setting| {
-            point.boolean_parameters[1] = setting.clone();
-        })
+        grid.axis(
+            booleans_per_key("second Booleans", keys),
+            |point, setting| {
+                point.boolean_parameters[1] = setting.clone();
+            },
+        )
     } else {
         grid
     };
@@ -1376,19 +1325,6 @@ fn tables_of_no_key() -> Choices<Table> {
     tables().with("no rows", Table::NoRows)
 }
 
-/// The engines a call of no key is run by: the one Polars picks for the plan, which is the one that
-/// streams where the plan holds a ranking of a column, and each of the two.
-fn engines() -> Choices<Engine> {
-    Choices::of(
-        "engine",
-        [
-            ("the one Polars picks", Engine::Auto),
-            ("in memory", Engine::InMemory),
-            ("streaming", Engine::Streaming),
-        ],
-    )
-}
-
 /// The entries that take their keys as one list, given no key: Python takes the list as it is, and
 /// Polars takes the steps in each engine, and the ranking methods of a column in memory on a table
 /// of no rows, and panics on them elsewhere.
@@ -1412,7 +1348,7 @@ fn no_keys_verdicts() -> Verdicts<Outcome> {
         .axis(own_receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
-        .axis(settings("Booleans", 1), |point, setting| {
+        .axis(booleans_per_key("Booleans", 1), |point, setting| {
             point.boolean_parameters[0] = setting.clone();
         })
         .axis(tables_of_no_key(), |point, table| {
