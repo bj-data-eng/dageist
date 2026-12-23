@@ -46,6 +46,7 @@ mod literal_dtype_claims;
 mod literals_without_dtype;
 mod lookup_without_dtype;
 mod membership;
+mod merge_sorted;
 mod named_and_indexed;
 mod null_legacy;
 mod nulls;

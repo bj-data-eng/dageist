@@ -134,6 +134,8 @@ pub enum SummaryWord {
     GroupedBy,
     /// A join: the table, and the columns that are matched.
     JoinedOn,
+    /// A merge of sorted tables: the table, and the key.
+    MergedBy,
     /// A pivot: the column whose values become columns.
     PivotedOn,
     /// One rename: the name it was and the name it becomes.
@@ -172,12 +174,13 @@ pub enum SummaryWord {
 
 impl SummaryWord {
     /// Every word, in the order a language file lists them.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::NoColumns,
         Self::Columns,
         Self::SortedBy,
         Self::GroupedBy,
         Self::JoinedOn,
+        Self::MergedBy,
         Self::PivotedOn,
         Self::Renamed,
         Self::EveryColumn,
@@ -206,6 +209,7 @@ impl SummaryWord {
             Self::SortedBy => "sorted_by",
             Self::GroupedBy => "grouped_by",
             Self::JoinedOn => "joined_on",
+            Self::MergedBy => "merged_by",
             Self::PivotedOn => "pivoted_on",
             Self::Renamed => "renamed",
             Self::EveryColumn => "every_column",
@@ -232,7 +236,7 @@ impl SummaryWord {
         match self {
             Self::Columns | Self::AllOf => &["count"],
             Self::SortedBy | Self::GroupedBy => &["columns"],
-            Self::JoinedOn => &["table", "columns"],
+            Self::JoinedOn | Self::MergedBy => &["table", "columns"],
             Self::PivotedOn => &["column"],
             Self::Renamed => &["from", "to"],
             Self::EveryColumn => &["dtype"],
@@ -281,6 +285,13 @@ pub enum SummaryPhrase<'a> {
         /// The table that is joined.
         table: &'a str,
         /// The columns that are matched, already listed.
+        columns: &'a str,
+    },
+    /// See [`SummaryWord::MergedBy`].
+    MergedBy {
+        /// The table that is merged.
+        table: &'a str,
+        /// The key columns, already listed.
         columns: &'a str,
     },
     /// See [`SummaryWord::PivotedOn`].
@@ -350,6 +361,7 @@ impl SummaryPhrase<'_> {
             Self::SortedBy { .. } => SummaryWord::SortedBy,
             Self::GroupedBy { .. } => SummaryWord::GroupedBy,
             Self::JoinedOn { .. } => SummaryWord::JoinedOn,
+            Self::MergedBy { .. } => SummaryWord::MergedBy,
             Self::PivotedOn { .. } => SummaryWord::PivotedOn,
             Self::Renamed { .. } => SummaryWord::Renamed,
             Self::EveryColumn { .. } => SummaryWord::EveryColumn,
@@ -379,7 +391,7 @@ impl SummaryPhrase<'_> {
             Self::SortedBy { columns } | Self::GroupedBy { columns } => {
                 vec![("columns", columns.to_owned())]
             }
-            Self::JoinedOn { table, columns } => {
+            Self::JoinedOn { table, columns } | Self::MergedBy { table, columns } => {
                 vec![("table", table.to_owned()), ("columns", columns.to_owned())]
             }
             Self::PivotedOn { column } => vec![("column", column.to_owned())],

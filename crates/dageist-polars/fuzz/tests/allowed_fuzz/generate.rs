@@ -32,7 +32,7 @@ use dageist_polars_fuzz::entry_of;
 use dageist_polars_fuzz::with_questions;
 
 use super::case::{Case, STEP};
-use super::frames::{ON_COLUMNS, OTHER, key_column};
+use super::frames::{ON_COLUMNS, OTHER, SAME, key_column};
 use super::structs::{Field, FieldDtype, Fieldset, Structs};
 
 /// Fewest bytes of entropy a case is made from. A shorter input is discarded,
@@ -170,10 +170,11 @@ enum Plain {
     Unpivot,
     Gather,
     SetSorted,
+    MergeSorted,
 }
 
 impl Plain {
-    const ALL: [Self; 33] = [
+    const ALL: [Self; 34] = [
         Self::Reverse,
         Self::Head,
         Self::Limit,
@@ -207,6 +208,7 @@ impl Plain {
         Self::Unpivot,
         Self::Gather,
         Self::SetSorted,
+        Self::MergeSorted,
     ];
 
     const fn id(self) -> &'static str {
@@ -244,6 +246,7 @@ impl Plain {
             Self::Unpivot => "LazyFrame.unpivot",
             Self::Gather => "LazyFrame.gather",
             Self::SetSorted => "LazyFrame.set_sorted",
+            Self::MergeSorted => "LazyFrame.merge_sorted",
         }
     }
 }
@@ -258,7 +261,7 @@ impl DrawnContext {
     /// focus finds disagreements that the grids and the limits of the grouping do not settle. The
     /// step `set_sorted` is drawn only where a focus names it, as `Expr.set_sorted` is: a
     /// campaign's random rows make its claim false.
-    const ALL: [(usize, Self); 43] = [
+    const ALL: [(usize, Self); 44] = [
         (22, Self::Select),
         (8, Self::WithColumns),
         (16, Self::Filter),
@@ -299,6 +302,7 @@ impl DrawnContext {
         (PLAIN_WEIGHT, Self::Plain(Plain::Unnest)),
         (PLAIN_WEIGHT, Self::Plain(Plain::Unpivot)),
         (PLAIN_WEIGHT, Self::Plain(Plain::Gather)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::MergeSorted)),
         (PLAIN_WEIGHT, Self::Remove),
         (PLAIN_WEIGHT, Self::SelectSeq),
         (PLAIN_WEIGHT, Self::WithColumnsSeq),
@@ -1326,6 +1330,18 @@ impl Gen<'_> {
                 ));
             }
             Plain::Explode => given.push(("columns", Value::Columns(vec!["a".to_owned()]))),
+            Plain::MergeSorted => {
+                // A table of the same schema, and a key of the columns every case holds: the
+                // columns of the case can be of the dtype Null, which alone as the key Polars
+                // panics on, which the grids of `merge_sorted` hold.
+                given.push(("other", Value::Table(SAME.to_owned())));
+                let name = self.draw.pick(&["k", "g", "u", "f"]);
+                let mut key = vec![Value::Columns(vec![name.to_owned()])];
+                if self.draw.chance(30) {
+                    key.push(Value::Columns(vec!["h".to_owned()]));
+                }
+                given.push(("key", Value::List(key)));
+            }
             Plain::SetSorted => {
                 given.push(("column", Value::Columns(self.names(false))));
                 let more: Vec<Value> = self
@@ -4486,7 +4502,7 @@ mod tests {
     }
 
     /// The identifiers of the steps drawn for themselves, as the generator knows them.
-    const ALL_STEPS: [&str; 33] = [
+    const ALL_STEPS: [&str; 34] = [
         "LazyFrame.reverse",
         "LazyFrame.head",
         "LazyFrame.limit",
@@ -4520,6 +4536,7 @@ mod tests {
         "LazyFrame.unpivot",
         "LazyFrame.gather",
         "LazyFrame.set_sorted",
+        "LazyFrame.merge_sorted",
     ];
 
     /// The steps of [`ALL_STEPS`] that the catalogue holds, which the generator draws.

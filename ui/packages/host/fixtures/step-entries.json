@@ -67,6 +67,9 @@
       "entry": "LazyFrame.median"
     },
     {
+      "entry": "LazyFrame.merge_sorted"
+    },
+    {
       "entry": "LazyFrame.min"
     },
     {

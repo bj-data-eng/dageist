@@ -268,6 +268,7 @@ pub fn step_entry(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepEntry> {
             setting_of("right_on")?,
             ("how", Setting::Word(JOIN_HOW.to_owned())),
         ],
+        "LazyFrame.merge_sorted" => vec![("other", first_table()), setting_of("key")?],
         "LazyFrame.pivot" => vec![
             ("on", Setting::ToGive),
             ("on_columns", first_table()),

@@ -323,6 +323,10 @@ fn one_phrase_of_each() -> Vec<SummaryPhrase<'static>> {
             table: "t",
             columns: "a",
         },
+        SummaryPhrase::MergedBy {
+            table: "t",
+            columns: "a",
+        },
         SummaryPhrase::PivotedOn { column: "a" },
         SummaryPhrase::Renamed { from: "a", to: "b" },
         SummaryPhrase::EveryColumn { dtype: "Int64" },

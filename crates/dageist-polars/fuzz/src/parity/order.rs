@@ -62,6 +62,11 @@ const UNORDERED_ROWS: [(&str, Asks); 2] = [
 /// the order they had.
 const UNSTABLE_SORT: [(&str, Asks); 1] = [("LazyFrame.sort", Asks::Boolean("maintain_order"))];
 
+/// The merge of two sorted tables, whose rows that are equal on `key` come from either table first
+/// unless `maintain_order` asks for those of the first table.
+const UNSTABLE_MERGE: [(&str, Asks); 1] =
+    [("LazyFrame.merge_sorted", Asks::Boolean("maintain_order"))];
+
 /// The steps whose expressions each name a column of the output, so that a call in one of them
 /// feeds the column the expression names.
 const NAMING_STEPS: [&str; 3] = [
@@ -174,7 +179,24 @@ fn rows_of(call: &Value) -> Rows {
             None => Rows::Unread,
         };
     }
+    if is_free(call, &UNSTABLE_MERGE) {
+        return match merge_keys(&call["arguments"]["key"]) {
+            Some(keys) => Rows::Tied(keys),
+            None => Rows::Unread,
+        };
+    }
     Rows::Kept
+}
+
+/// The names of the columns in the list that `key` of a merge is.
+fn merge_keys(key: &Value) -> Option<Vec<String>> {
+    let mut keys = Vec::new();
+    for item in key["list"].as_array()? {
+        for name in item["columns"].as_array()? {
+            keys.push(name.as_str()?.to_owned());
+        }
+    }
+    (!keys.is_empty()).then_some(keys)
 }
 
 /// The names of the columns a sort's keys are, where every key is a column and no more, which is

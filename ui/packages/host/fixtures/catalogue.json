@@ -16290,6 +16290,76 @@
       "parameters": []
     },
     {
+      "id": "LazyFrame.merge_sorted",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "merge_sorted",
+      "hint": "two tables sorted by key, merged by key; Polars marks the result as sorted without a check, so unsorted rows, nulls last or NaN in a float key can give rows out of order",
+      "head": "Merge sorted table",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "other",
+          "shown": "other",
+          "hint": "LazyFrame to merge with, of the same column names, order and dtypes",
+          "kind": {
+            "kind": "table"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "key",
+          "shown": "key",
+          "hint": "columns that both frames are sorted by, in ascending order",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "maintain_order",
+          "shown": "maintain_order",
+          "hint": "where keys are equal, the rows of this frame come before those of other",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "LazyFrame.min",
       "applies": "frame",
       "grouped": null,

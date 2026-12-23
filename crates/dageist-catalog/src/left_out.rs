@@ -132,6 +132,9 @@ pub fn left_out() -> &'static [LeftOut] {
 // - `polars.arange` is Python's `int_range` under another name: it takes the same `start`, `end`,
 //   `step`, `dtype` and `eager` with the same defaults and returns `int_range` of them, so offering
 //   both would show one operation twice.
+// - `polars.merge_sorted` takes the tables as a list and merges them two at a time by
+//   `LazyFrame.merge_sorted`, which is the step: a step is a method of the table before it, and
+//   each further table is merged by a further step.
 //
 // Items marked `NotYetCatalogued` that wait for something, and what:
 //
@@ -333,7 +336,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.lazy", Reason::NeverOffered),
     LeftOut::new("LazyFrame.map_batches", Reason::TakesPythonFunction),
     LeftOut::new("LazyFrame.match_to_schema", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.merge_sorted", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.pipe", Reason::TakesPythonFunction),
     LeftOut::new("LazyFrame.pipe_with_schema", Reason::TakesPythonFunction),
     LeftOut::new("LazyFrame.remote", Reason::NeverOffered),
@@ -385,7 +387,7 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.max", Reason::NeverOffered),
     LeftOut::new("polars.mean", Reason::NeverOffered),
     LeftOut::new("polars.median", Reason::NeverOffered),
-    LeftOut::new("polars.merge_sorted", Reason::NotYetCatalogued),
+    LeftOut::new("polars.merge_sorted", Reason::NeverOffered),
     LeftOut::new("polars.min", Reason::NeverOffered),
     LeftOut::new("polars.n_unique", Reason::NeverOffered),
     LeftOut::new("polars.pipe_with_dtype", Reason::TakesPythonFunction),

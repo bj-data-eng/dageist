@@ -1124,6 +1124,7 @@ fn every_step_of_the_list_that_can_be_added_is_named() {
         "max",
         "mean",
         "median",
+        "merge_sorted",
         "min",
         "null_count",
         "pivot",

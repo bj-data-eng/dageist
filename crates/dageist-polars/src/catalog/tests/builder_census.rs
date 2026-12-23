@@ -262,6 +262,10 @@ fn baseline(entry: &Entry, frames: &Frames) -> Given {
     match entry.id().as_str() {
         "LazyFrame.group_by" => given.push(("by", key("k"))),
         "LazyFrame.join" => given.push(("on", key("u"))),
+        // A merge takes a table of the schema it starts from.
+        "LazyFrame.merge_sorted" => {
+            set(&mut given, "other", Argument::Table(frames.left.clone()));
+        }
         "LazyFrame.pivot" => given.push(("index", Argument::Columns(vec!["k".to_owned()]))),
         "Expr.over" => given.push(("partition_by", key("k"))),
         // The one placeholder of the template is written of one expression.

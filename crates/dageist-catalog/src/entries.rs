@@ -4207,6 +4207,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Frame,
     },
     Entry {
+        id: EntryId("LazyFrame.merge_sorted"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            required("other", Kind::Table, Shape::One),
+            required("key", Kind::Column, Shape::Many),
+            boolean("maintain_order", "False").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
         id: EntryId("LazyFrame.min"),
         family: Family::Steps,
         accepts: &[],

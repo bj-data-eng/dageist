@@ -477,6 +477,7 @@ describe('which steps can be added', () => {
       'LazyFrame.max',
       'LazyFrame.mean',
       'LazyFrame.median',
+      'LazyFrame.merge_sorted',
       'LazyFrame.min',
       'LazyFrame.null_count',
       'LazyFrame.pivot',

@@ -18,7 +18,7 @@ This table lists the families in the order that the step editor offers them. A s
 
 | Family | Title in the step editor | Entries |
 | --- | --- | --- |
-| [`Steps`](#steps) | Steps · select, filter, with_columns, join | 46 |
+| [`Steps`](#steps) | Steps · select, filter, with_columns, join | 47 |
 | [`Rows`](#rows) | Rows · filter, gather, slice, shift, diff | 51 |
 | [`Order`](#order) | Order · sort, reverse, rank | 12 |
 | [`Cumulative`](#cumulative) | Cumulative | 5 |
@@ -76,6 +76,7 @@ The step editor shows this family as "Steps · select, filter, with_columns, joi
 | [`LazyFrame.max`](../../crates/dageist-catalog/src/entries.rs) | Max of each column | `max()` | maximum value of each column |
 | [`LazyFrame.mean`](../../crates/dageist-catalog/src/entries.rs) | Mean of each column | `mean()` | mean value of each column |
 | [`LazyFrame.median`](../../crates/dageist-catalog/src/entries.rs) | Median of each column | `median()` | median value of each column |
+| [`LazyFrame.merge_sorted`](../../crates/dageist-catalog/src/entries.rs) | Merge sorted table | `merge_sorted(other: table, key: list[column], *, maintain_order: bool = False)` | two tables sorted by key, merged by key; Polars marks the result as sorted without a check, so unsorted rows, nulls last or NaN in a float key can give rows out of order |
 | [`LazyFrame.min`](../../crates/dageist-catalog/src/entries.rs) | Min of each column | `min()` | minimum value of each column |
 | [`LazyFrame.null_count`](../../crates/dageist-catalog/src/entries.rs) | Count nulls | `null_count()` | number of null values in each column |
 | [`LazyFrame.pivot`](../../crates/dageist-catalog/src/entries.rs) | Pivot table | `pivot(on: column, on_columns: table, *, index: column = None, values: column = None, aggregate_function: expr = None, maintain_order: bool = False, separator: str = '_', column_naming: Literal['auto', 'combine'] = 'auto')` | spreadsheet-style pivot table, with the values of on as new columns |
@@ -757,7 +758,7 @@ What an entry is applied to.
 | --- | --- | --- |
 | [`Condition`](../../crates/dageist-catalog/src/lib.rs) | 7 | A call of a `when-then-otherwise` expression: `when`, `then` or `otherwise`. The call begins, continues or ends the condition. Of these calls, `otherwise` alone gives an expression. |
 | [`Expression`](../../crates/dageist-catalog/src/lib.rs) | 368 | A method of an expression, such as `shift`. The methods of the namespaces of an expression are included, such as `dt.offset_by`. |
-| [`Frame`](../../crates/dageist-catalog/src/lib.rs) | 46 | A method of a `LazyFrame`, which begins a step. It gives a `LazyFrame`, or a `LazyGroupBy` as `group_by` does. A `Grouped` call finishes the `LazyGroupBy`. |
+| [`Frame`](../../crates/dageist-catalog/src/lib.rs) | 47 | A method of a `LazyFrame`, which begins a step. It gives a `LazyFrame`, or a `LazyGroupBy` as `group_by` does. A `Grouped` call finishes the `LazyGroupBy`. |
 | [`Function`](../../crates/dageist-catalog/src/lib.rs) | 42 | A function that makes an expression from its arguments, such as `col`. |
 | [`Grouped`](../../crates/dageist-catalog/src/lib.rs) | 15 | A method of the `LazyGroupBy` that `group_by` gives. `having` filters the groups. `agg`, its shortcuts, `head` and `tail` finish the `LazyGroupBy`. The call comes after the `group_by` that begins its step. |
 
@@ -822,8 +823,8 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | Reason | Items | Description |
 | --- | --- | --- |
 | [`Deprecated`](../../crates/dageist-catalog/src/left_out.rs) | 2 | Polars marks the item deprecated. |
-| [`NeverOffered`](../../crates/dageist-catalog/src/left_out.rs) | 100 | The item is not an operation that a step can use. It always raises an error, is Python's syntax for an operation with its own entry, returns its input, or runs, reads or shows a query or an expression. The host runs, reads and shows queries and expressions itself. The comment before `LEFT_OUT` gives the reason for each item. |
-| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 94 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
+| [`NeverOffered`](../../crates/dageist-catalog/src/left_out.rs) | 101 | The item is not an operation that a step can use. It always raises an error, is Python's syntax for an operation with its own entry, returns its input, or runs, reads or shows a query or an expression. The host runs, reads and shows queries and expressions itself. The comment before `LEFT_OUT` gives the reason for each item. |
+| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 92 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
 | [`PythonObject`](../../crates/dageist-catalog/src/left_out.rs) | 10 | The item needs an object that exists in Python alone, such as a pyarrow dataset or a Delta table. |
 | [`TakesPythonFunction`](../../crates/dageist-catalog/src/left_out.rs) | 20 | A parameter takes a Python function. The item belongs to the custom expression language, and not to an entry. |
 
@@ -974,7 +975,6 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`LazyFrame.lazy`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`LazyFrame.map_batches`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
 | [`LazyFrame.match_to_schema`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`LazyFrame.merge_sorted`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`LazyFrame.pipe`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
 | [`LazyFrame.pipe_with_schema`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
 | [`LazyFrame.remote`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
@@ -1026,7 +1026,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`polars.max`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.mean`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.median`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
-| [`polars.merge_sorted`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
+| [`polars.merge_sorted`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.min`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.n_unique`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.pipe_with_dtype`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |

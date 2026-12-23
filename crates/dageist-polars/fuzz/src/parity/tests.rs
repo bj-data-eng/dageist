@@ -13,7 +13,10 @@ use super::{
     Compared, Difference, Failure, LIMIT, Leniency, compare_first_values, compare_previews, order,
     second_judge, settle, settle_crashed,
 };
-use crate::doc::{boolean, call, column, column_then, integer, integer_literal, many, named, then};
+use crate::doc::{
+    boolean, call, column, column_then, columns as columns_named, integer, integer_literal, many,
+    named, then,
+};
 use crate::judge::{Case, Connections, Depth};
 
 fn case_of(entry: &str, arguments: Value) -> Case {
@@ -432,6 +435,34 @@ fn the_rows_of_a_join_are_free_unless_a_choice_keeps_an_order() {
             freedom_of(&join_on_k(Some(choice))).rows,
             Rows::Kept,
             "{choice}"
+        );
+    }
+}
+
+fn merge_by(key: &[&str], maintain_order: Option<bool>) -> Case {
+    let key = many(key.iter().map(|name| columns_named(&[name])).collect());
+    let mut arguments = json!({ "other": { "table": "other" }, "key": key });
+    if let Some(keep) = maintain_order {
+        arguments["maintain_order"] = boolean(keep);
+    }
+    case_of("LazyFrame.merge_sorted", arguments)
+}
+
+#[test]
+fn the_rows_of_a_merge_that_tie_on_its_keys_come_in_another_order_unless_the_order_is_kept() {
+    for keys in [&["k"][..], &["k", "g"]] {
+        let tied = Rows::Tied(keys.iter().map(|key| (*key).to_owned()).collect());
+        for maintain_order in [None, Some(false)] {
+            assert_eq!(
+                freedom_of(&merge_by(keys, maintain_order)).rows,
+                tied,
+                "{keys:?} {maintain_order:?}"
+            );
+        }
+        assert_eq!(
+            freedom_of(&merge_by(keys, Some(true))).rows,
+            Rows::Kept,
+            "{keys:?}"
         );
     }
 }

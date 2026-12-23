@@ -251,6 +251,9 @@ pub dageist_editor::catalog::SummaryPhrase::JoinedOn
 pub dageist_editor::catalog::SummaryPhrase::JoinedOn::columns: &'a str
 pub dageist_editor::catalog::SummaryPhrase::JoinedOn::table: &'a str
 pub dageist_editor::catalog::SummaryPhrase::Less
+pub dageist_editor::catalog::SummaryPhrase::MergedBy
+pub dageist_editor::catalog::SummaryPhrase::MergedBy::columns: &'a str
+pub dageist_editor::catalog::SummaryPhrase::MergedBy::table: &'a str
 pub dageist_editor::catalog::SummaryPhrase::Name
 pub dageist_editor::catalog::SummaryPhrase::NoColumns
 pub dageist_editor::catalog::SummaryPhrase::NotEqual
@@ -280,6 +283,7 @@ pub dageist_editor::catalog::SummaryWord::Greater
 pub dageist_editor::catalog::SummaryWord::GroupedBy
 pub dageist_editor::catalog::SummaryWord::JoinedOn
 pub dageist_editor::catalog::SummaryWord::Less
+pub dageist_editor::catalog::SummaryWord::MergedBy
 pub dageist_editor::catalog::SummaryWord::Name
 pub dageist_editor::catalog::SummaryWord::NoColumns
 pub dageist_editor::catalog::SummaryWord::NotEqual
@@ -290,7 +294,7 @@ pub dageist_editor::catalog::SummaryWord::SortedBy
 pub dageist_editor::catalog::SummaryWord::Value
 pub dageist_editor::catalog::SummaryWord::Worked
 impl dageist_editor::catalog::SummaryWord
-pub const dageist_editor::catalog::SummaryWord::ALL: [Self; 22]
+pub const dageist_editor::catalog::SummaryWord::ALL: [Self; 23]
 pub const fn dageist_editor::catalog::SummaryWord::key(self) -> &'static str
 pub const fn dageist_editor::catalog::SummaryWord::placeholders(self) -> &'static [&'static str]
 pub enum dageist_editor::catalog::WordsError
