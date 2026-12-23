@@ -11,6 +11,7 @@ use polars::prelude::{
 use crate::catalog::{self, Argument, Build, time_literal};
 use crate::polars_types::try_to_polars_dtype;
 use dageist_catalog::datetime::{Part as DatetimePart, Parts as DatetimeParts, nanosecond_refusal};
+use dageist_catalog::interval::range_interval;
 use dageist_engine_contract::{Dtype, LiteralValue, TimeUnit};
 
 use super::literal::literal_argument;
@@ -280,7 +281,8 @@ fn temporal_range_count(
     } else {
         "1d"
     };
-    let interval_string = request.interval.as_deref().unwrap_or(default);
+    let normalized = request.interval.as_deref().map(range_interval);
+    let interval_string = normalized.as_deref().unwrap_or(default);
     // Polars adds the amounts of an interval up unchecked, which a build with overflow checks
     // panics on and one without wraps around, so that a length it cannot hold is not asked of it.
     if !catalog::fits_polars(interval_string) {

@@ -8,6 +8,7 @@ use crate::polars_types::python_dtype_name;
 use dageist_catalog::KindName;
 use dageist_catalog::choices::{AMBIGUOUS, CLOSED, EPOCH_UNIT, TIME_UNIT};
 use dageist_catalog::datetime::{Part as DatetimePart, Parts as DatetimeParts, nanosecond_refusal};
+use dageist_catalog::interval::range_interval;
 use polars::chunked_array::temporal::string::StringMethods;
 use polars::lazy::dsl::{date_range, time_range};
 use polars::prelude::{
@@ -381,15 +382,15 @@ fn closed_window(arguments: &Arguments) -> Result<ClosedWindow, BuildError> {
     })
 }
 
-/// The interval a range steps by, which Polars parses from the string and refuses where it is not a
-/// duration string.
+/// The interval a range steps by, as Python passes it on, which Polars parses from the string and
+/// refuses where it is not a duration string.
 fn interval(
     arguments: &Arguments,
     default: &'static str,
 ) -> Result<(String, Duration), BuildError> {
     let duration = match arguments.get("interval") {
         None => default.to_owned(),
-        Some(_) => arguments.duration("interval")?,
+        Some(_) => range_interval(&arguments.duration("interval")?),
     };
     let parsed = Duration::try_parse(&duration).map_err(backend_error)?;
     Ok((duration, parsed))

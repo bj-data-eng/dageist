@@ -4,6 +4,7 @@
 use super::literals::{is_a_numeric_string, is_an_integer_or_float_cast_literal};
 use super::{Cur, Operand, WalkedCall, Walker, Zone};
 use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
+use dageist_catalog::interval::range_interval;
 use dageist_catalog::{Entry, Kind, Role, parses_strings_to_temporal};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
@@ -333,8 +334,8 @@ pub(super) fn made_dtype(root: &Call, policy: TimeZonePolicy) -> Option<Dtype> {
         // otherwise.
         "polars.datetime_range" => {
             let interval = match root.argument("interval") {
-                Some(Value::Duration(duration)) => duration.as_str(),
-                _ => "1d",
+                Some(Value::Duration(duration)) => range_interval(duration),
+                _ => "1d".to_owned(),
             };
             let unit = match time_unit_word(root, "time_unit") {
                 Some(word) => unit(&word),

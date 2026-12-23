@@ -26,6 +26,7 @@ mod maths;
 mod names;
 mod nulls;
 mod parsing;
+mod ranges;
 mod refusal_words;
 mod registry;
 mod reinterpret;

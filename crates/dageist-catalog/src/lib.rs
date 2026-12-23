@@ -42,6 +42,7 @@ mod engine_compatibility;
 mod entries;
 pub mod fill;
 mod group_values;
+pub mod interval;
 mod kind_name;
 mod left_out;
 mod omitted;
