@@ -1,10 +1,11 @@
 //! The grid of this file holds the `interval` of a temporal range to Python: a `date_range`, a
-//! `datetime_range` and a `time_range` take each spelling of an interval as Python does, which
-//! makes it lowercase and removes its spaces before it asks Polars.
+//! `datetime_range`, a `time_range` and their forms for each row take each spelling of an interval
+//! as Python does, which makes it lowercase and removes its spaces before it asks Polars.
 //!
-//! Each cell asks three things of one spelling: whether the walk refuses the step, the table the
-//! step gives, and the table that Polars gives of the spelling as Python would pass it on. The walk
-//! and dageist's builder must refuse what Python's Polars refuses, and give what it gives.
+//! Each cell asks four things of one spelling: whether the walk refuses the step, the table the
+//! step gives, the table that Polars gives of the spelling as Python would pass it on, and, where
+//! the walk claims the dtype in full, whether that is the dtype of the table. The walk and
+//! dageist's builder must refuse what Python's Polars refuses, and give what it gives.
 //!
 //! What the grid crosses: every temporal range, every spelling of the axis and each of Polars'
 //! engines. The bounds are literals that are so near one another that no spelling asks for more
@@ -19,6 +20,7 @@ use dageist_fuzz::grid::{Choices, Grid, Judged, Kind as GridKind, Outcome as Gri
 use dageist_polars::polars_types::from_polars_schema;
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::doc::{call, document, expression_from, integer_literal, many, step};
+use dageist_polars_fuzz::judge::{Case, Connections, exact_root_dtype_difference};
 use dageist_polars_fuzz::{axes, parity, with_engine};
 use polars::prelude::{DataFrame, Engine, df};
 use serde_json::{Map, Value, json};
@@ -43,6 +45,9 @@ enum Ranged {
     Date,
     Datetime,
     Time,
+    Dates,
+    Datetimes,
+    Times,
 }
 
 impl Ranged {
@@ -51,6 +56,9 @@ impl Ranged {
             Self::Date => "polars.date_range",
             Self::Datetime => "polars.datetime_range",
             Self::Time => "polars.time_range",
+            Self::Dates => "polars.date_ranges",
+            Self::Datetimes => "polars.datetime_ranges",
+            Self::Times => "polars.time_ranges",
         }
     }
 
@@ -69,9 +77,9 @@ impl Ranged {
         };
         let time = |microsecond| made("polars.time", &[("microsecond", microsecond)]);
         match self {
-            Self::Date => (date(1), date(3)),
-            Self::Datetime => (datetime(0), datetime(1)),
-            Self::Time => (time(0), time(1)),
+            Self::Date | Self::Dates => (date(1), date(3)),
+            Self::Datetime | Self::Datetimes => (datetime(0), datetime(1)),
+            Self::Time | Self::Times => (time(0), time(1)),
         }
     }
 }
@@ -81,20 +89,24 @@ fn as_python(interval: &str) -> String {
     interval.replace(' ', "").to_lowercase()
 }
 
-/// The document of a `select` of the range with `interval` as written.
-fn selecting(ranged: Ranged, interval: &str) -> Document {
+/// The range of `ranged` with `interval` as written.
+fn range_of(ranged: Ranged, interval: &str) -> Value {
     let (start, end) = ranged.bounds();
-    let range = expression_from(
+    expression_from(
         call(
             ranged.id(),
             json!({ "start": start, "end": end, "interval": { "duration": interval } }),
         ),
         Vec::new(),
-    );
+    )
+}
+
+/// The document of a `select` of the range with `interval` as written.
+fn selecting(ranged: Ranged, interval: &str) -> Document {
     let text = document(vec![step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![range]) }),
+        json!({ "exprs": many(vec![range_of(ranged, interval)]) }),
     )]);
     Document::read(&text, dageist_polars_fuzz::asked_policy()).expect("a document")
 }
@@ -186,11 +198,21 @@ fn judge(point: &Point) -> Judged<Verdict> {
         (Err(_), Err(_)) => true,
         _ => false,
     };
-    let verdict = if walked.refusal().is_some() == python.is_err() && same {
+    // The dtype that the walk claims in full, with its time unit, held to the one Polars plans.
+    let selected = json!({ "exprs": many(vec![range_of(ranged, point.interval)]) });
+    let held = Case::of_step(
+        "LazyFrame.select",
+        selected,
+        table.clone(),
+        Connections::new(),
+    )
+    .ok()
+    .and_then(|case| exact_root_dtype_difference(&case));
+    let verdict = if walked.refusal().is_some() == python.is_err() && same && held.is_none() {
         Verdict::Agreed
     } else {
         Verdict::Differs(format!(
-            "the walk refuses: {:?}; dageist: {}; Python: {}",
+            "{held:?}; the walk refuses: {:?}; dageist: {}; Python: {}",
             walked.refusal().map(|refused| refused.refusal().reason()),
             said(&ours),
             said(&python),
@@ -212,7 +234,15 @@ fn a_temporal_range_takes_each_spelling_of_an_interval_as_python_does() {
         .axis(
             Choices::of(
                 "range",
-                [Ranged::Date, Ranged::Datetime, Ranged::Time].map(|ranged| (ranged.id(), ranged)),
+                [
+                    Ranged::Date,
+                    Ranged::Datetime,
+                    Ranged::Time,
+                    Ranged::Dates,
+                    Ranged::Datetimes,
+                    Ranged::Times,
+                ]
+                .map(|ranged| (ranged.id(), ranged)),
             ),
             |point, ranged| point.ranged = Some(*ranged),
         )
@@ -227,5 +257,5 @@ fn a_temporal_range_takes_each_spelling_of_an_interval_as_python_does() {
             point.engine = Some(*engine)
         })
         .judge(|point| judge(point).second_judge(parity::unwired()))
-        .assert_agree(&[], 150);
+        .assert_agree(&[], 400);
 }

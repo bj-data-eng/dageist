@@ -338,12 +338,17 @@ fn check(
         let receiver_dtype = receiver
             .and_then(|name| frame.schema().get(name).cloned())
             .unwrap_or(DataType::Int64);
-        // The business-day calls take a date and a list of dates, which no other column of the
-        // sample is: the fillers of the other calls stay as they were.
+        // The business-day calls take a date and a list of dates, and the calls that count or
+        // make a range between two dates take a date, which no other column of the sample that a
+        // filler tries is: the fillers of the other calls stay as they were.
         let takes_dates = entry
             .parameters()
             .iter()
-            .any(|parameter| parameter.name() == "holidays");
+            .any(|parameter| parameter.name() == "holidays")
+            || matches!(
+                entry.id().as_str(),
+                "polars.date_diff" | "polars.date_ranges" | "polars.datetime_ranges"
+            );
         let dates: &[Option<&str>] = if takes_dates {
             &[Some("d"), Some("dl")]
         } else {
@@ -870,6 +875,31 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
             )
             .saying("the walk refuses the call of a scalar as a fill")
         }),
+    );
+    known.push(
+        Known::new(
+            VerdictKind::Unavailable,
+            Pattern::new().one_of(
+                "parameter",
+                [
+                    "polars.date_ranges(end)",
+                    "polars.date_ranges(start)",
+                    "polars.datetime_ranges(end)",
+                    "polars.datetime_ranges(start)",
+                    "polars.int_ranges(end)",
+                    "polars.int_ranges(start)",
+                    "polars.int_ranges(step)",
+                    "polars.linear_spaces(end)",
+                    "polars.linear_spaces(num_samples)",
+                    "polars.linear_spaces(start)",
+                    "polars.time_ranges(end)",
+                    "polars.time_ranges(start)",
+                ],
+            ),
+            "the call produces a list, and the control of filling a list with that list is \
+             refused by the walk",
+        )
+        .saying("the walk refuses the call of a scalar as a fill"),
     );
     known.push(
         Known::new(

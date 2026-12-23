@@ -29,13 +29,15 @@
 //!   values that the tables hold in the column;
 //! - `polars.len()`, read as the elements of the tables;
 //! - `polars.date`, `polars.datetime` and `polars.time` whose parts are numeric literals without an
-//!   explicit dtype.
+//!   explicit dtype;
+//! - as a `num_samples` alone, an integer literal without a dtype cast to integer dtypes.
 //!
-//! An operand that Polars refuses before it makes a value, such as a `String` bound or an interval
-//! that is no duration, makes no value. The `interval` is read as Python normalizes it: lowercase,
-//! with no spaces. A document of more than one step that names such a call is held back, because a
-//! step before it can make any number of rows. A string that cannot be read and may name such a
-//! call is held back. A case that is held back is no cell to run, and `Case` makes it unbuildable.
+//! An operand that Polars refuses before it makes a value, such as a `String` bound, an interval
+//! that is no duration or one of `date_ranges` that is not of whole days, makes no value. The
+//! `interval` is read as Python normalizes it: lowercase, with no spaces. A document of more than
+//! one step that names such a call is held back, because a step before it can make any number of
+//! rows. A string that cannot be read and may name such a call is held back. A case that is held
+//! back is no cell to run, and `Case` makes it unbuildable.
 //!
 //! The guard asks Polars only to read the connected tables of a step.
 
@@ -272,8 +274,8 @@ fn read_series(series: &Series) -> Operand {
     read
 }
 
-/// The greatest number that a cast of `text` to a number can give: the number it is, and otherwise
-/// one of as many digits as it has characters.
+/// The greatest value that a cast of `text` to a numeric dtype can give: the value it parses as,
+/// and otherwise one of as many digits as it has characters.
 fn number_in(text: &str) -> i128 {
     let trimmed = text.trim();
     if trimmed.is_empty() {
@@ -567,8 +569,8 @@ fn integers(arguments: &Value, tables: &Tables<'_>) -> Option<u128> {
 
 /// The shortest step of an interval.
 enum Interval {
-    /// The fewest nanoseconds one step is.
-    Step(i128),
+    /// The fewest nanoseconds one step is, and whether it is of whole days.
+    Step { length: i128, full_days: bool },
     /// Polars refuses it before it makes a value.
     Refused,
     /// It is past what the guard adds up.
@@ -584,6 +586,7 @@ fn interval_of(text: &str) -> Interval {
     }
     let mut rest = normalized.strip_prefix('+').unwrap_or(&normalized);
     let mut total = 0_i128;
+    let mut full_days = true;
     while !rest.is_empty() {
         let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
         if digits == 0 {
@@ -615,6 +618,7 @@ fn interval_of(text: &str) -> Interval {
             "y" => 12 * 27 * DAY,
             _ => return Interval::Refused,
         };
+        full_days &= amount == 0 || matches!(unit, "d" | "w" | "mo" | "q" | "y");
         total = total.saturating_add(i128::from(amount).saturating_mul(length));
         if total > i128::from(i64::MAX) {
             return Interval::Unread;
@@ -623,7 +627,10 @@ fn interval_of(text: &str) -> Interval {
     if total == 0 {
         Interval::Refused
     } else {
-        Interval::Step(total)
+        Interval::Step {
+            length: total,
+            full_days,
+        }
     }
 }
 
@@ -636,7 +643,12 @@ fn temporal(entry: &str, arguments: &Value, tables: &Tables<'_>) -> Option<u128>
         Some(interval) => interval.get("duration").and_then(Value::as_str),
     };
     let step = match interval_of(text?) {
-        Interval::Step(step) => step,
+        // Polars refuses an interval of `date_ranges` that is not of whole days where the call is
+        // built.
+        Interval::Step {
+            full_days: false, ..
+        } if entry == "polars.date_ranges" => return Some(0),
+        Interval::Step { length, .. } => length,
         Interval::Refused => return Some(0),
         Interval::Unread => return None,
     };
@@ -672,6 +684,32 @@ fn temporal(entry: &str, arguments: &Value, tables: &Tables<'_>) -> Option<u128>
     Some(steps(span, step))
 }
 
+/// What an integer literal without a dtype cast to integer dtypes is, as `num_samples`: a
+/// cast to an integer dtype keeps the value or refuses it, and changes no unit.
+fn cast_literal(argument: &Value) -> Option<Operand> {
+    let expression = argument.get("expression")?;
+    let root = expression.get("root")?;
+    let arguments = root.get("arguments")?;
+    if root.get("entry")?.as_str()? != "polars.lit" || arguments.get("dtype").is_some() {
+        return None;
+    }
+    let to_an_integer = |method: &Value| {
+        method.get("entry").and_then(Value::as_str) == Some("Expr.cast")
+            && method
+                .get("arguments")
+                .and_then(|given| given.get("dtype"))
+                .and_then(|dtype| dtype.get("dtype"))
+                .and_then(Value::as_str)
+                .is_some_and(|word| word.starts_with("Int") || word.starts_with("UInt"))
+    };
+    let methods = expression.get("methods")?.as_array()?;
+    if !methods.iter().all(to_an_integer) {
+        return None;
+    }
+    let number = arguments.get("value")?.get("integer")?.as_i64()?;
+    Some(Operand::number(i128::from(number)))
+}
+
 /// The most values one row of `linear_spaces` given `arguments` makes, or `None` where it cannot
 /// be read.
 fn samples(arguments: &Value, tables: &Tables<'_>) -> Option<u128> {
@@ -680,7 +718,7 @@ fn samples(arguments: &Value, tables: &Tables<'_>) -> Option<u128> {
     // column or of the length before it makes a value.
     let as_array = arguments
         .get("as_array")
-        .and_then(|flag| flag.get("boolean"))
+        .and_then(|given| given.get("boolean"))
         == Some(&Value::Bool(true));
     let root = argument
         .get("expression")
@@ -690,7 +728,10 @@ fn samples(arguments: &Value, tables: &Tables<'_>) -> Option<u128> {
     if as_array && matches!(root, Some("polars.col" | "polars.len")) {
         return Some(0);
     }
-    let held = tables.read(argument)?;
+    let held = match tables.read(argument) {
+        Some(held) => held,
+        None => cast_literal(argument)?,
+    };
     Some(
         held.physical
             .map_or(0, |(_, high)| u128::try_from(high).unwrap_or(0)),

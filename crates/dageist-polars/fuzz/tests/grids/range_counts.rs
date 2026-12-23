@@ -559,6 +559,7 @@ fn request(
         interval: Some(interval.to_owned()),
         closed,
         eager: false,
+        for_each_row: false,
     };
     match shape.of {
         Of::Date => RangeRequest::Date(range),

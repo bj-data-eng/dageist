@@ -150,11 +150,15 @@ fn specimen(entry: &Entry, name: &str, kind: Kind, frames: &Frames) -> Argument 
             (_, "year") => integer(2024),
             (_, "month" | "day") => integer(1),
             ("LazyFrame.pivot", "aggregate_function") => function_of("polars.element", []).sum(),
-            ("polars.date_range", "start" | "end") => integer(1).cast(DataType::Date),
-            ("polars.datetime_range", "start" | "end") => {
+            ("polars.date_range" | "polars.date_ranges", "start" | "end") => {
+                integer(1).cast(DataType::Date)
+            }
+            ("polars.datetime_range" | "polars.datetime_ranges", "start" | "end") => {
                 integer(1).cast(DataType::Datetime(TimeUnit::Microseconds, None))
             }
-            ("polars.time_range", "start" | "end") => integer(1).cast(DataType::Time),
+            ("polars.time_range" | "polars.time_ranges", "start" | "end") => {
+                integer(1).cast(DataType::Time)
+            }
             ("Expr.dt.combine", "time") => integer(1).cast(DataType::Time),
             ("Expr.dt.offset_by" | "Expr.dt.round" | "Expr.dt.truncate", "by" | "every") => {
                 lit("1d")
@@ -196,7 +200,7 @@ fn specimen(entry: &Entry, name: &str, kind: Kind, frames: &Frames) -> Argument 
         Kind::Duration => Argument::Duration(
             match id {
                 "polars.datetime_range" => "1ns",
-                "polars.time_range" => "1h",
+                "polars.time_range" | "polars.time_ranges" => "1h",
                 _ => "1d",
             }
             .to_owned(),

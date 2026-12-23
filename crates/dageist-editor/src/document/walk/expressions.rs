@@ -24,8 +24,8 @@ use super::output_names::{
 };
 use super::structs::{StructInput, width_after};
 use super::time::{
-    Supertype, date_diff_refused, incompatible_bounds, is_folded_into_a_literal, range_class,
-    unit_after,
+    Supertype, array_width_refused, date_diff_refused, incompatible_bounds,
+    is_folded_into_a_literal, range_class, unit_after,
 };
 use super::{
     Around, Cur, FieldsAt, NameAt, Operand, Taken, Valued, WalkedCall, WalkedExpression, Walker,
@@ -36,7 +36,7 @@ use crate::allowed::{
     After, Chosen, ConditionState, Ending, Fields, InsertionPoint, StructArgument, Unknown, Verdict,
 };
 use crate::document::model::admitted_entry;
-use crate::document::ranges::{Made, made_by};
+use crate::document::ranges::{Made, made_by, refused_for_each_row};
 use dageist_catalog::allowed::table::{coerces, coerces_to_supertype};
 use dageist_catalog::allowed::{
     Context, Count, Inner, LiteralWithoutDtype, Nested, Outer, Receiver, Representative,
@@ -202,7 +202,11 @@ impl Walker<'_> {
                 // zones have in common.
                 let clash = if matches!(
                     root.entry_id(),
-                    "polars.date_diff" | "polars.datetime_range" | "polars.linear_space"
+                    "polars.date_diff"
+                        | "polars.datetime_range"
+                        | "polars.datetime_ranges"
+                        | "polars.linear_space"
+                        | "polars.linear_spaces"
                 ) {
                     self.bounds_clash(&root_arguments)
                 } else if coerces_to_supertype(root.entry_id()) {
@@ -381,6 +385,14 @@ impl Walker<'_> {
                 {
                     verdict = Verdict::Refused(rule_refusal(Rule::ConcatArrMeetsOneDtype));
                 }
+                // Polars takes the width of the `Array` of `linear_spaces` of a constant integer
+                // alone.
+                if verdict.is_allowed()
+                    && let Some(said) = array_width_refused(root)
+                {
+                    verdict =
+                        Verdict::Refused(rule_refusal_because(Rule::ArrayWidthIsALiteral, &said));
+                }
                 // Polars finds what `date_diff` cannot count between only at execution, which the
                 // tables judge one value at a time.
                 if verdict.is_allowed()
@@ -471,18 +483,31 @@ impl Walker<'_> {
                         }),
                     _ => None,
                 };
+                // The values of a range of `Datetime` values and the lists of a range for each row
+                // are of the dtype, the time unit, the zone and the width that its arguments
+                // decide, which the tables measured at one of each.
+                let exact = exact.or_else(|| match &verdict {
+                    Verdict::Allowed(_) => self.dtype_of_range(root, &root_arguments, class),
+                    _ => None,
+                });
                 if let (Verdict::Allowed(allowance), Some(exact)) = (&verdict, exact) {
                     verdict = Verdict::Allowed(allowance.clone().with_result_dtype(exact));
                 }
                 // A range or a repeat reads each argument it takes as a scalar, and refuses what
-                // no literal arguments make a range of.
+                // no literal arguments make a range of, as a range for each row does, whose
+                // arguments need be no scalar.
+                let for_each_row = gives_a_range_for_each_row(root.entry_id());
                 let made = if counted_by_arguments {
                     made_by(root, entry, self.questions)?
+                } else if for_each_row {
+                    refused_for_each_row(root, self.questions)?
                 } else {
                     None
                 };
-                if verdict.is_allowed() && counted_by_arguments {
-                    let refusal = given_other_than_a_scalar(entry, &root_arguments)
+                if verdict.is_allowed() && (counted_by_arguments || for_each_row) {
+                    let refusal = counted_by_arguments
+                        .then(|| given_other_than_a_scalar(entry, &root_arguments))
+                        .flatten()
                         .and_then(|(parameter, given)| {
                             rule_forbids_a_parameter_given_more_than_one_value(parameter, given)
                                 .err()
@@ -1259,16 +1284,17 @@ impl Walker<'_> {
         // the expression is no more than it.
         let full_dtype = match expression.root() {
             Root::Call(root) if expression.methods().is_empty() => match root.entry_id() {
-                "polars.concat_list" | "polars.concat_arr" => {
-                    calls.first().and_then(|walked_call| {
-                        walked_call
-                            .verdict()?
-                            .allowance()?
-                            .result()?
-                            .dtype()
-                            .cloned()
-                    })
-                }
+                "polars.concat_list"
+                | "polars.concat_arr"
+                | "polars.datetime_ranges"
+                | "polars.linear_spaces" => calls.first().and_then(|walked_call| {
+                    walked_call
+                        .verdict()?
+                        .allowance()?
+                        .result()?
+                        .dtype()
+                        .cloned()
+                }),
                 _ => self.root_dtype(root).map(Cow::into_owned),
             },
             _ => None,
@@ -2612,6 +2638,19 @@ fn broadcasts_its_inputs(function: &str) -> bool {
             | "polars.format"
             | "polars.rolling_corr"
             | "polars.rolling_cov"
+    ) || gives_a_range_for_each_row(function)
+}
+
+/// Whether a function gives a range for each row, a list of the values from the row's `start` to
+/// its `end`, which broadcasts its arguments as `concat_list` does.
+fn gives_a_range_for_each_row(function: &str) -> bool {
+    matches!(
+        function,
+        "polars.date_ranges"
+            | "polars.datetime_ranges"
+            | "polars.int_ranges"
+            | "polars.linear_spaces"
+            | "polars.time_ranges"
     )
 }
 

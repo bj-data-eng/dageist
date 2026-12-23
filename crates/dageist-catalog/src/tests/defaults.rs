@@ -142,8 +142,8 @@ fn every_default_the_catalogue_writes_is_parsed_as_the_value_its_argument_kind_h
             let context = format!("{} {}", entry.id().as_str(), parameter.name());
             let value = parameter.default().value();
             match (parameter.kind(), &value) {
-                // The dtype that `int_range`, `to_integer`, `ones` and `zeros` give is the name
-                // Python writes, `Int64` or `Float64`, which is no value the engine
+                // The dtype that `int_range`, `int_ranges`, `to_integer`, `ones` and `zeros` give
+                // is the name Python writes, `Int64` or `Float64`, which is no value the engine
                 // reads: the build gives it where the parameter is not.
                 (Kind::Dtype, DefaultValue::Other) => {
                     assert!(
@@ -151,6 +151,7 @@ fn every_default_the_catalogue_writes_is_parsed_as_the_value_its_argument_kind_h
                             (entry.id().as_str(), parameter.name()),
                             (
                                 "polars.int_range"
+                                    | "polars.int_ranges"
                                     | "Expr.str.to_integer"
                                     | "polars.ones"
                                     | "polars.zeros",
@@ -390,6 +391,18 @@ fn only_the_rows_a_method_counts_and_the_bases_of_log_and_to_integer_are_express
                 "start",
                 Role::Plain,
                 DefaultValue::Integer(0)
+            ),
+            (
+                "polars.int_ranges",
+                "start",
+                Role::Plain,
+                DefaultValue::Integer(0)
+            ),
+            (
+                "polars.int_ranges",
+                "step",
+                Role::Plain,
+                DefaultValue::Integer(1)
             )
         ]
     );

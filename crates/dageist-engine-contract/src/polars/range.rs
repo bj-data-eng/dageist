@@ -112,6 +112,10 @@ pub struct TemporalRange {
     pub closed: Option<RangeClosed>,
     /// Whether the call asks to run eagerly.
     pub eager: bool,
+    /// Whether the range is made for each row, as `date_ranges`, `datetime_ranges` and
+    /// `time_ranges` make it: a null bound, or a `Time` outside one day, then gives a null row,
+    /// which the function of one range refuses.
+    pub for_each_row: bool,
 }
 
 /// The authored information needed to count a range or a repeat.
@@ -253,10 +257,8 @@ impl fmt::Display for RangeError {
             Self::NegativeRepeats(count) => {
                 write!(formatter, "n must not be negative, got {count}")
             }
-            Self::NonPositiveInterval => formatter.write_str(
-                "`interval` must be positive: Polars refuses a zero or negative interval, \
-                 unless the end is before the start, where it gives no value",
-            ),
+            Self::NonPositiveInterval => formatter
+                .write_str("`interval` must be positive: write a duration longer than zero"),
             Self::DateInterval(string) => write!(
                 formatter,
                 "`interval` input for `date_range` must consist of full days, got: {string}"

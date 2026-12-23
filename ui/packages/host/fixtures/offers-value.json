@@ -6679,6 +6679,24 @@
       "unsetParameters": []
     },
     {
+      "entry": "polars.date_ranges",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`polars.date_ranges` can only be the root of an expression and cannot follow one",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "polars.datetime",
       "verdict": {
         "kind": "refused",
@@ -6705,6 +6723,24 @@
             "by": "structure"
           },
           "reason": "`polars.datetime_range` can only be the root of an expression and cannot follow one",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "polars.datetime_ranges",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`polars.datetime_ranges` can only be the root of an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6823,6 +6859,24 @@
       "unsetParameters": []
     },
     {
+      "entry": "polars.int_ranges",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`polars.int_ranges` can only be the root of an expression and cannot follow one",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "polars.last",
       "verdict": {
         "kind": "refused",
@@ -6867,6 +6921,24 @@
             "by": "structure"
           },
           "reason": "`polars.linear_space` can only be the root of an expression and cannot follow one",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "polars.linear_spaces",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`polars.linear_spaces` can only be the root of an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7119,6 +7191,24 @@
             "by": "structure"
           },
           "reason": "`polars.time_range` can only be the root of an expression and cannot follow one",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "polars.time_ranges",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`polars.time_ranges` can only be the root of an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null

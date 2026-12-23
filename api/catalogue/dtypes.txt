@@ -35,7 +35,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 261013 combinations: 55510 allowed; 135967 refused when Polars resolved the schema, 69536 when it ran the rows, 0 when it ran the empty table.
+# 261327 combinations: 55660 allowed; 136108 refused when Polars resolved the schema, 69559 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.abs | - | Array(Int64, 2) | - | refused rows: `abs` operation not supported for dtype `array[i64, 2]`
 Expr.abs | - | Boolean | - | refused rows: `abs` operation not supported for dtype `bool`
@@ -252575,6 +252575,58 @@ polars.date_range | start | - | UInt16 | refused schema: 'start' must be Date or
 polars.date_range | start | - | UInt32 | refused schema: 'start' must be Date or Datetime, got UInt32
 polars.date_range | start | - | UInt64 | refused schema: 'start' must be Date or Datetime, got UInt64
 polars.date_range | start | - | UInt8 | refused schema: 'start' must be Date or Datetime, got UInt8
+polars.date_ranges | end | - | Array(Int64, 2) | refused schema: 'start' must be Date or Datetime, got Array(Int64, 2)
+polars.date_ranges | end | - | Boolean | refused schema: 'start' must be Date or Datetime, got Boolean
+polars.date_ranges | end | - | Date | allowed List(Date) many
+polars.date_ranges | end | - | Datetime(us) | allowed List(Date) many
+polars.date_ranges | end | - | Datetime(us, UTC) | allowed List(Date) many
+polars.date_ranges | end | - | Decimal(10, 2) | refused schema: 'start' must be Date or Datetime, got Decimal(10, 2)
+polars.date_ranges | end | - | Duration(us) | refused schema: 'start' must be Date or Datetime, got Duration('μs')
+polars.date_ranges | end | - | Float16 | refused schema: 'start' must be Date or Datetime, got Float16
+polars.date_ranges | end | - | Float32 | refused schema: 'start' must be Date or Datetime, got Float32
+polars.date_ranges | end | - | Float64 | refused schema: 'start' must be Date or Datetime, got Float64
+polars.date_ranges | end | - | Int128 | refused schema: 'start' must be Date or Datetime, got Int128
+polars.date_ranges | end | - | Int16 | refused schema: 'start' must be Date or Datetime, got Int16
+polars.date_ranges | end | - | Int32 | refused schema: 'start' must be Date or Datetime, got Int32
+polars.date_ranges | end | - | Int64 | refused schema: 'start' must be Date or Datetime, got Int64
+polars.date_ranges | end | - | Int8 | refused schema: 'start' must be Date or Datetime, got Int8
+polars.date_ranges | end | - | List(Int64) | refused schema: 'start' must be Date or Datetime, got List(Int64)
+polars.date_ranges | end | - | List(String) | refused schema: 'start' must be Date or Datetime, got List(String)
+polars.date_ranges | end | - | Null | refused schema: 'start' must be Date or Datetime, got Null
+polars.date_ranges | end | - | String | refused schema: 'start' must be Date or Datetime, got String
+polars.date_ranges | end | - | Struct(x: Int64, y: String) | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})
+polars.date_ranges | end | - | Time | refused schema: 'start' must be Date or Datetime, got Time
+polars.date_ranges | end | - | UInt128 | refused schema: 'start' must be Date or Datetime, got UInt128
+polars.date_ranges | end | - | UInt16 | refused schema: 'start' must be Date or Datetime, got UInt16
+polars.date_ranges | end | - | UInt32 | refused schema: 'start' must be Date or Datetime, got UInt32
+polars.date_ranges | end | - | UInt64 | refused schema: 'start' must be Date or Datetime, got UInt64
+polars.date_ranges | end | - | UInt8 | refused schema: 'start' must be Date or Datetime, got UInt8
+polars.date_ranges | start | - | Array(Int64, 2) | refused schema: 'start' must be Date or Datetime, got Array(Int64, 2)
+polars.date_ranges | start | - | Boolean | refused schema: 'start' must be Date or Datetime, got Boolean
+polars.date_ranges | start | - | Date | allowed List(Date) many
+polars.date_ranges | start | - | Datetime(us) | allowed List(Date) many
+polars.date_ranges | start | - | Datetime(us, UTC) | allowed List(Date) many
+polars.date_ranges | start | - | Decimal(10, 2) | refused schema: 'start' must be Date or Datetime, got Decimal(10, 2)
+polars.date_ranges | start | - | Duration(us) | refused schema: 'start' must be Date or Datetime, got Duration('μs')
+polars.date_ranges | start | - | Float16 | refused schema: 'start' must be Date or Datetime, got Float16
+polars.date_ranges | start | - | Float32 | refused schema: 'start' must be Date or Datetime, got Float32
+polars.date_ranges | start | - | Float64 | refused schema: 'start' must be Date or Datetime, got Float64
+polars.date_ranges | start | - | Int128 | refused schema: 'start' must be Date or Datetime, got Int128
+polars.date_ranges | start | - | Int16 | refused schema: 'start' must be Date or Datetime, got Int16
+polars.date_ranges | start | - | Int32 | refused schema: 'start' must be Date or Datetime, got Int32
+polars.date_ranges | start | - | Int64 | refused schema: 'start' must be Date or Datetime, got Int64
+polars.date_ranges | start | - | Int8 | refused schema: 'start' must be Date or Datetime, got Int8
+polars.date_ranges | start | - | List(Int64) | refused schema: 'start' must be Date or Datetime, got List(Int64)
+polars.date_ranges | start | - | List(String) | refused schema: 'start' must be Date or Datetime, got List(String)
+polars.date_ranges | start | - | Null | refused schema: 'start' must be Date or Datetime, got Null
+polars.date_ranges | start | - | String | refused schema: 'start' must be Date or Datetime, got String
+polars.date_ranges | start | - | Struct(x: Int64, y: String) | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})
+polars.date_ranges | start | - | Time | refused schema: 'start' must be Date or Datetime, got Time
+polars.date_ranges | start | - | UInt128 | refused schema: 'start' must be Date or Datetime, got UInt128
+polars.date_ranges | start | - | UInt16 | refused schema: 'start' must be Date or Datetime, got UInt16
+polars.date_ranges | start | - | UInt32 | refused schema: 'start' must be Date or Datetime, got UInt32
+polars.date_ranges | start | - | UInt64 | refused schema: 'start' must be Date or Datetime, got UInt64
+polars.date_ranges | start | - | UInt8 | refused schema: 'start' must be Date or Datetime, got UInt8
 polars.datetime | day | - | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int8')
 polars.datetime | day | - | Boolean | allowed Datetime(us) many
 polars.datetime | day | - | Date | allowed Datetime(us) many
@@ -252809,6 +252861,58 @@ polars.datetime_range | start | - | UInt16 | refused schema: 'start' must be Dat
 polars.datetime_range | start | - | UInt32 | refused schema: 'start' must be Date or Datetime, got UInt32
 polars.datetime_range | start | - | UInt64 | refused schema: 'start' must be Date or Datetime, got UInt64
 polars.datetime_range | start | - | UInt8 | refused schema: 'start' must be Date or Datetime, got UInt8
+polars.datetime_ranges | end | - | Array(Int64, 2) | refused schema: 'start' must be Date or Datetime, got Array(Int64, 2)
+polars.datetime_ranges | end | - | Boolean | refused schema: 'start' must be Date or Datetime, got Boolean
+polars.datetime_ranges | end | - | Date | allowed List(Datetime(us)) many
+polars.datetime_ranges | end | - | Datetime(us) | allowed List(Datetime(us)) many
+polars.datetime_ranges | end | - | Datetime(us, UTC) | allowed List(Datetime(us, UTC)) many
+polars.datetime_ranges | end | - | Decimal(10, 2) | refused schema: 'start' must be Date or Datetime, got Decimal(10, 2)
+polars.datetime_ranges | end | - | Duration(us) | refused schema: 'start' must be Date or Datetime, got Duration('μs')
+polars.datetime_ranges | end | - | Float16 | refused schema: 'start' must be Date or Datetime, got Float16
+polars.datetime_ranges | end | - | Float32 | refused schema: 'start' must be Date or Datetime, got Float32
+polars.datetime_ranges | end | - | Float64 | refused schema: 'start' must be Date or Datetime, got Float64
+polars.datetime_ranges | end | - | Int128 | refused schema: 'start' must be Date or Datetime, got Int128
+polars.datetime_ranges | end | - | Int16 | refused schema: 'start' must be Date or Datetime, got Int16
+polars.datetime_ranges | end | - | Int32 | refused schema: 'start' must be Date or Datetime, got Int32
+polars.datetime_ranges | end | - | Int64 | refused schema: 'start' must be Date or Datetime, got Int64
+polars.datetime_ranges | end | - | Int8 | refused schema: 'start' must be Date or Datetime, got Int8
+polars.datetime_ranges | end | - | List(Int64) | refused schema: 'start' must be Date or Datetime, got List(Int64)
+polars.datetime_ranges | end | - | List(String) | refused schema: 'start' must be Date or Datetime, got List(String)
+polars.datetime_ranges | end | - | Null | refused schema: 'start' must be Date or Datetime, got Null
+polars.datetime_ranges | end | - | String | refused schema: 'start' must be Date or Datetime, got String
+polars.datetime_ranges | end | - | Struct(x: Int64, y: String) | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})
+polars.datetime_ranges | end | - | Time | refused schema: 'start' must be Date or Datetime, got Time
+polars.datetime_ranges | end | - | UInt128 | refused schema: 'start' must be Date or Datetime, got UInt128
+polars.datetime_ranges | end | - | UInt16 | refused schema: 'start' must be Date or Datetime, got UInt16
+polars.datetime_ranges | end | - | UInt32 | refused schema: 'start' must be Date or Datetime, got UInt32
+polars.datetime_ranges | end | - | UInt64 | refused schema: 'start' must be Date or Datetime, got UInt64
+polars.datetime_ranges | end | - | UInt8 | refused schema: 'start' must be Date or Datetime, got UInt8
+polars.datetime_ranges | start | - | Array(Int64, 2) | refused schema: 'start' must be Date or Datetime, got Array(Int64, 2)
+polars.datetime_ranges | start | - | Boolean | refused schema: 'start' must be Date or Datetime, got Boolean
+polars.datetime_ranges | start | - | Date | allowed List(Datetime(us)) many
+polars.datetime_ranges | start | - | Datetime(us) | allowed List(Datetime(us)) many
+polars.datetime_ranges | start | - | Datetime(us, UTC) | allowed List(Datetime(us, UTC)) many
+polars.datetime_ranges | start | - | Decimal(10, 2) | refused schema: 'start' must be Date or Datetime, got Decimal(10, 2)
+polars.datetime_ranges | start | - | Duration(us) | refused schema: 'start' must be Date or Datetime, got Duration('μs')
+polars.datetime_ranges | start | - | Float16 | refused schema: 'start' must be Date or Datetime, got Float16
+polars.datetime_ranges | start | - | Float32 | refused schema: 'start' must be Date or Datetime, got Float32
+polars.datetime_ranges | start | - | Float64 | refused schema: 'start' must be Date or Datetime, got Float64
+polars.datetime_ranges | start | - | Int128 | refused schema: 'start' must be Date or Datetime, got Int128
+polars.datetime_ranges | start | - | Int16 | refused schema: 'start' must be Date or Datetime, got Int16
+polars.datetime_ranges | start | - | Int32 | refused schema: 'start' must be Date or Datetime, got Int32
+polars.datetime_ranges | start | - | Int64 | refused schema: 'start' must be Date or Datetime, got Int64
+polars.datetime_ranges | start | - | Int8 | refused schema: 'start' must be Date or Datetime, got Int8
+polars.datetime_ranges | start | - | List(Int64) | refused schema: 'start' must be Date or Datetime, got List(Int64)
+polars.datetime_ranges | start | - | List(String) | refused schema: 'start' must be Date or Datetime, got List(String)
+polars.datetime_ranges | start | - | Null | refused schema: 'start' must be Date or Datetime, got Null
+polars.datetime_ranges | start | - | String | refused schema: 'start' must be Date or Datetime, got String
+polars.datetime_ranges | start | - | Struct(x: Int64, y: String) | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})
+polars.datetime_ranges | start | - | Time | refused schema: 'start' must be Date or Datetime, got Time
+polars.datetime_ranges | start | - | UInt128 | refused schema: 'start' must be Date or Datetime, got UInt128
+polars.datetime_ranges | start | - | UInt16 | refused schema: 'start' must be Date or Datetime, got UInt16
+polars.datetime_ranges | start | - | UInt32 | refused schema: 'start' must be Date or Datetime, got UInt32
+polars.datetime_ranges | start | - | UInt64 | refused schema: 'start' must be Date or Datetime, got UInt64
+polars.datetime_ranges | start | - | UInt8 | refused schema: 'start' must be Date or Datetime, got UInt8
 polars.duration | - | - | - | allowed Duration(us) one
 polars.duration | days | - | Array(Int64, 2) | refused schema: expected integer or float dtype, (got array[i64, 2]) in input 1 of duration
 polars.duration | days | - | Boolean | refused schema: expected integer or float dtype, (got bool) in input 1 of duration
@@ -253124,6 +253228,85 @@ polars.int_range | start | - | UInt16 | allowed Int64 counted
 polars.int_range | start | - | UInt32 | allowed Int64 counted
 polars.int_range | start | - | UInt64 | allowed Int64 counted
 polars.int_range | start | - | UInt8 | allowed Int64 counted
+polars.int_ranges | - | - | - | allowed List(Int64) one
+polars.int_ranges | end | - | Array(Int64, 2) | refused schema: `start` must be numeric for `int_ranges`, got array[i64, 2]
+polars.int_ranges | end | - | Boolean | refused schema: `start` must be numeric for `int_ranges`, got bool
+polars.int_ranges | end | - | Date | refused schema: `start` must be numeric for `int_ranges`, got date
+polars.int_ranges | end | - | Datetime(us) | refused schema: `start` must be numeric for `int_ranges`, got datetime[μs]
+polars.int_ranges | end | - | Datetime(us, UTC) | refused schema: `start` must be numeric for `int_ranges`, got datetime[μs, UTC]
+polars.int_ranges | end | - | Decimal(10, 2) | allowed List(Int64) many
+polars.int_ranges | end | - | Duration(us) | refused schema: `start` must be numeric for `int_ranges`, got duration[μs]
+polars.int_ranges | end | - | Float16 | allowed List(Int64) many
+polars.int_ranges | end | - | Float32 | allowed List(Int64) many
+polars.int_ranges | end | - | Float64 | allowed List(Int64) many
+polars.int_ranges | end | - | Int128 | allowed List(Int64) many
+polars.int_ranges | end | - | Int16 | allowed List(Int64) many
+polars.int_ranges | end | - | Int32 | allowed List(Int64) many
+polars.int_ranges | end | - | Int64 | allowed List(Int64) many
+polars.int_ranges | end | - | Int8 | allowed List(Int64) many
+polars.int_ranges | end | - | List(Int64) | refused schema: `start` must be numeric for `int_ranges`, got list[i64]
+polars.int_ranges | end | - | List(String) | refused schema: `start` must be numeric for `int_ranges`, got list[str]
+polars.int_ranges | end | - | Null | allowed List(Int64) many
+polars.int_ranges | end | - | String | refused schema: `start` must be numeric for `int_ranges`, got str
+polars.int_ranges | end | - | Struct(x: Int64, y: String) | refused schema: `start` must be numeric for `int_ranges`, got struct[2]
+polars.int_ranges | end | - | Time | refused schema: `start` must be numeric for `int_ranges`, got time
+polars.int_ranges | end | - | UInt128 | allowed List(Int64) many
+polars.int_ranges | end | - | UInt16 | allowed List(Int64) many
+polars.int_ranges | end | - | UInt32 | allowed List(Int64) many
+polars.int_ranges | end | - | UInt64 | allowed List(Int64) many
+polars.int_ranges | end | - | UInt8 | allowed List(Int64) many
+polars.int_ranges | start | - | Array(Int64, 2) | refused schema: `start` must be numeric for `int_ranges`, got array[i64, 2]
+polars.int_ranges | start | - | Boolean | refused schema: `start` must be numeric for `int_ranges`, got bool
+polars.int_ranges | start | - | Date | refused schema: `start` must be numeric for `int_ranges`, got date
+polars.int_ranges | start | - | Datetime(us) | refused schema: `start` must be numeric for `int_ranges`, got datetime[μs]
+polars.int_ranges | start | - | Datetime(us, UTC) | refused schema: `start` must be numeric for `int_ranges`, got datetime[μs, UTC]
+polars.int_ranges | start | - | Decimal(10, 2) | allowed List(Int64) many
+polars.int_ranges | start | - | Duration(us) | refused schema: `start` must be numeric for `int_ranges`, got duration[μs]
+polars.int_ranges | start | - | Float16 | allowed List(Int64) many
+polars.int_ranges | start | - | Float32 | allowed List(Int64) many
+polars.int_ranges | start | - | Float64 | allowed List(Int64) many
+polars.int_ranges | start | - | Int128 | allowed List(Int64) many
+polars.int_ranges | start | - | Int16 | allowed List(Int64) many
+polars.int_ranges | start | - | Int32 | allowed List(Int64) many
+polars.int_ranges | start | - | Int64 | allowed List(Int64) many
+polars.int_ranges | start | - | Int8 | allowed List(Int64) many
+polars.int_ranges | start | - | List(Int64) | refused schema: `start` must be numeric for `int_ranges`, got list[i64]
+polars.int_ranges | start | - | List(String) | refused schema: `start` must be numeric for `int_ranges`, got list[str]
+polars.int_ranges | start | - | Null | allowed List(Int64) many
+polars.int_ranges | start | - | String | refused schema: `start` must be numeric for `int_ranges`, got str
+polars.int_ranges | start | - | Struct(x: Int64, y: String) | refused schema: `start` must be numeric for `int_ranges`, got struct[2]
+polars.int_ranges | start | - | Time | refused schema: `start` must be numeric for `int_ranges`, got time
+polars.int_ranges | start | - | UInt128 | allowed List(Int64) many
+polars.int_ranges | start | - | UInt16 | allowed List(Int64) many
+polars.int_ranges | start | - | UInt32 | allowed List(Int64) many
+polars.int_ranges | start | - | UInt64 | allowed List(Int64) many
+polars.int_ranges | start | - | UInt8 | allowed List(Int64) many
+polars.int_ranges | step | - | Array(Int64, 2) | refused schema: `step` must be numeric for `int_ranges`, got array[i64, 2]
+polars.int_ranges | step | - | Boolean | refused schema: `step` must be numeric for `int_ranges`, got bool
+polars.int_ranges | step | - | Date | refused schema: `step` must be numeric for `int_ranges`, got date
+polars.int_ranges | step | - | Datetime(us) | refused schema: `step` must be numeric for `int_ranges`, got datetime[μs]
+polars.int_ranges | step | - | Datetime(us, UTC) | refused schema: `step` must be numeric for `int_ranges`, got datetime[μs, UTC]
+polars.int_ranges | step | - | Decimal(10, 2) | allowed List(Int64) many
+polars.int_ranges | step | - | Duration(us) | refused schema: `step` must be numeric for `int_ranges`, got duration[μs]
+polars.int_ranges | step | - | Float16 | allowed List(Int64) many
+polars.int_ranges | step | - | Float32 | allowed List(Int64) many
+polars.int_ranges | step | - | Float64 | allowed List(Int64) many
+polars.int_ranges | step | - | Int128 | allowed List(Int64) many
+polars.int_ranges | step | - | Int16 | allowed List(Int64) many
+polars.int_ranges | step | - | Int32 | allowed List(Int64) many
+polars.int_ranges | step | - | Int64 | allowed List(Int64) many
+polars.int_ranges | step | - | Int8 | allowed List(Int64) many
+polars.int_ranges | step | - | List(Int64) | refused schema: `step` must be numeric for `int_ranges`, got list[i64]
+polars.int_ranges | step | - | List(String) | refused schema: `step` must be numeric for `int_ranges`, got list[str]
+polars.int_ranges | step | - | Null | allowed List(Int64) many
+polars.int_ranges | step | - | String | refused schema: `step` must be numeric for `int_ranges`, got str
+polars.int_ranges | step | - | Struct(x: Int64, y: String) | refused schema: `step` must be numeric for `int_ranges`, got struct[2]
+polars.int_ranges | step | - | Time | refused schema: `step` must be numeric for `int_ranges`, got time
+polars.int_ranges | step | - | UInt128 | allowed List(Int64) many
+polars.int_ranges | step | - | UInt16 | allowed List(Int64) many
+polars.int_ranges | step | - | UInt32 | allowed List(Int64) many
+polars.int_ranges | step | - | UInt64 | allowed List(Int64) many
+polars.int_ranges | step | - | UInt8 | allowed List(Int64) many
 polars.linear_space | end | - | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 polars.linear_space | end | - | Boolean | refused schema: 'start' and 'end' have incompatible dtypes, got Boolean and Boolean
 polars.linear_space | end | - | Date | allowed Datetime(us) counted
@@ -253202,6 +253385,84 @@ polars.linear_space | start | - | UInt16 | allowed Float64 counted
 polars.linear_space | start | - | UInt32 | allowed Float64 counted
 polars.linear_space | start | - | UInt64 | allowed Float64 counted
 polars.linear_space | start | - | UInt8 | allowed Float64 counted
+polars.linear_spaces | end | - | Array(Int64, 2) | refused schema: 'start' and 'end' have incompatible dtypes, got Array(Int64, 2) and Array(Int64, 2)
+polars.linear_spaces | end | - | Boolean | refused schema: 'start' and 'end' have incompatible dtypes, got Boolean and Boolean
+polars.linear_spaces | end | - | Date | allowed List(Datetime(us)) many
+polars.linear_spaces | end | - | Datetime(us) | allowed List(Datetime(us)) many
+polars.linear_spaces | end | - | Datetime(us, UTC) | allowed List(Datetime(us, UTC)) many
+polars.linear_spaces | end | - | Decimal(10, 2) | refused schema: 'start' and 'end' have incompatible dtypes, got Decimal(10, 2) and Decimal(10, 2)
+polars.linear_spaces | end | - | Duration(us) | allowed List(Duration(us)) many
+polars.linear_spaces | end | - | Float16 | refused rows: the schema says List(Float16) and the rows give List(Float64)
+polars.linear_spaces | end | - | Float32 | allowed List(Float32) many
+polars.linear_spaces | end | - | Float64 | allowed List(Float64) many
+polars.linear_spaces | end | - | Int128 | allowed List(Float64) many
+polars.linear_spaces | end | - | Int16 | allowed List(Float64) many
+polars.linear_spaces | end | - | Int32 | allowed List(Float64) many
+polars.linear_spaces | end | - | Int64 | allowed List(Float64) many
+polars.linear_spaces | end | - | Int8 | allowed List(Float64) many
+polars.linear_spaces | end | - | List(Int64) | refused schema: 'start' and 'end' have incompatible dtypes, got List(Int64) and List(Int64)
+polars.linear_spaces | end | - | List(String) | refused schema: 'start' and 'end' have incompatible dtypes, got List(String) and List(String)
+polars.linear_spaces | end | - | Null | refused schema: 'start' and 'end' have incompatible dtypes, got Null and Null
+polars.linear_spaces | end | - | String | refused schema: 'start' and 'end' have incompatible dtypes, got String and String
+polars.linear_spaces | end | - | Struct(x: Int64, y: String) | refused schema: 'start' and 'end' have incompatible dtypes, got Struct({'x': Int64, 'y': String}) and Struct({'x': Int64, 'y': String})
+polars.linear_spaces | end | - | Time | allowed List(Time) many
+polars.linear_spaces | end | - | UInt128 | allowed List(Float64) many
+polars.linear_spaces | end | - | UInt16 | allowed List(Float64) many
+polars.linear_spaces | end | - | UInt32 | allowed List(Float64) many
+polars.linear_spaces | end | - | UInt64 | allowed List(Float64) many
+polars.linear_spaces | end | - | UInt8 | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt64')
+polars.linear_spaces | num_samples | - | Boolean | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | Date | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | Datetime(us) | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | Datetime(us, UTC) | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | Decimal(10, 2) | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | Duration(us) | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | Float16 | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | Float32 | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | Float64 | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | Int128 | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | Int16 | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | Int32 | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | Int64 | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | Int8 | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt64')
+polars.linear_spaces | num_samples | - | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt64')
+polars.linear_spaces | num_samples | - | Null | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | String | refused rows: conversion from `str` to `u64` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+polars.linear_spaces | num_samples | - | Struct(x: Int64, y: String) | refused rows: conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+polars.linear_spaces | num_samples | - | Time | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | UInt128 | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | UInt16 | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | UInt32 | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | UInt64 | allowed List(Float64) many
+polars.linear_spaces | num_samples | - | UInt8 | allowed List(Float64) many
+polars.linear_spaces | start | - | Array(Int64, 2) | refused schema: 'start' and 'end' have incompatible dtypes, got Array(Int64, 2) and Array(Int64, 2)
+polars.linear_spaces | start | - | Boolean | refused schema: 'start' and 'end' have incompatible dtypes, got Boolean and Boolean
+polars.linear_spaces | start | - | Date | allowed List(Datetime(us)) many
+polars.linear_spaces | start | - | Datetime(us) | allowed List(Datetime(us)) many
+polars.linear_spaces | start | - | Datetime(us, UTC) | allowed List(Datetime(us, UTC)) many
+polars.linear_spaces | start | - | Decimal(10, 2) | refused schema: 'start' and 'end' have incompatible dtypes, got Decimal(10, 2) and Decimal(10, 2)
+polars.linear_spaces | start | - | Duration(us) | allowed List(Duration(us)) many
+polars.linear_spaces | start | - | Float16 | refused rows: the schema says List(Float16) and the rows give List(Float64)
+polars.linear_spaces | start | - | Float32 | allowed List(Float32) many
+polars.linear_spaces | start | - | Float64 | allowed List(Float64) many
+polars.linear_spaces | start | - | Int128 | allowed List(Float64) many
+polars.linear_spaces | start | - | Int16 | allowed List(Float64) many
+polars.linear_spaces | start | - | Int32 | allowed List(Float64) many
+polars.linear_spaces | start | - | Int64 | allowed List(Float64) many
+polars.linear_spaces | start | - | Int8 | allowed List(Float64) many
+polars.linear_spaces | start | - | List(Int64) | refused schema: 'start' and 'end' have incompatible dtypes, got List(Int64) and List(Int64)
+polars.linear_spaces | start | - | List(String) | refused schema: 'start' and 'end' have incompatible dtypes, got List(String) and List(String)
+polars.linear_spaces | start | - | Null | refused schema: 'start' and 'end' have incompatible dtypes, got Null and Null
+polars.linear_spaces | start | - | String | refused schema: 'start' and 'end' have incompatible dtypes, got String and String
+polars.linear_spaces | start | - | Struct(x: Int64, y: String) | refused schema: 'start' and 'end' have incompatible dtypes, got Struct({'x': Int64, 'y': String}) and Struct({'x': Int64, 'y': String})
+polars.linear_spaces | start | - | Time | allowed List(Time) many
+polars.linear_spaces | start | - | UInt128 | allowed List(Float64) many
+polars.linear_spaces | start | - | UInt16 | allowed List(Float64) many
+polars.linear_spaces | start | - | UInt32 | allowed List(Float64) many
+polars.linear_spaces | start | - | UInt64 | allowed List(Float64) many
+polars.linear_spaces | start | - | UInt8 | allowed List(Float64) many
 polars.max_horizontal | exprs | - | Array(Boolean, 2) | allowed Array(Boolean, 2) many
 polars.max_horizontal | exprs | - | Array(Date, 2) | allowed Array(Date, 2) many
 polars.max_horizontal | exprs | - | Array(Datetime(us), 2) | allowed Array(Datetime(us), 2) many
@@ -261024,6 +261285,59 @@ polars.time_range | start | - | UInt16 | allowed Time counted
 polars.time_range | start | - | UInt32 | allowed Time counted
 polars.time_range | start | - | UInt64 | allowed Time counted
 polars.time_range | start | - | UInt8 | allowed Time counted
+polars.time_ranges | - | - | - | allowed List(Time) one
+polars.time_ranges | end | - | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Time')
+polars.time_ranges | end | - | Boolean | allowed List(Time) many
+polars.time_ranges | end | - | Date | refused rows: casting from Date to Time not supported
+polars.time_ranges | end | - | Datetime(us) | allowed List(Time) many
+polars.time_ranges | end | - | Datetime(us, UTC) | allowed List(Time) many
+polars.time_ranges | end | - | Decimal(10, 2) | refused rows: casting from Decimal(10, 2) to Time not supported
+polars.time_ranges | end | - | Duration(us) | refused rows: casting from Duration('μs') to Time not supported
+polars.time_ranges | end | - | Float16 | allowed List(Time) many
+polars.time_ranges | end | - | Float32 | allowed List(Time) many
+polars.time_ranges | end | - | Float64 | allowed List(Time) many
+polars.time_ranges | end | - | Int128 | allowed List(Time) many
+polars.time_ranges | end | - | Int16 | allowed List(Time) many
+polars.time_ranges | end | - | Int32 | allowed List(Time) many
+polars.time_ranges | end | - | Int64 | allowed List(Time) many
+polars.time_ranges | end | - | Int8 | allowed List(Time) many
+polars.time_ranges | end | - | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Time')
+polars.time_ranges | end | - | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Time')
+polars.time_ranges | end | - | Null | allowed List(Time) many
+polars.time_ranges | end | - | String | refused rows: casting from string to time is not supported. It was removed in Polars 2.0. Use `str.to_time()` instead.
+polars.time_ranges | end | - | Struct(x: Int64, y: String) | refused rows: time-range-bound-is-no-struct: `end` `Struct`
+polars.time_ranges | end | - | Time | allowed List(Time) many
+polars.time_ranges | end | - | UInt128 | allowed List(Time) many
+polars.time_ranges | end | - | UInt16 | allowed List(Time) many
+polars.time_ranges | end | - | UInt32 | allowed List(Time) many
+polars.time_ranges | end | - | UInt64 | allowed List(Time) many
+polars.time_ranges | end | - | UInt8 | allowed List(Time) many
+polars.time_ranges | start | - | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Time')
+polars.time_ranges | start | - | Boolean | allowed List(Time) many
+polars.time_ranges | start | - | Date | refused rows: casting from Date to Time not supported
+polars.time_ranges | start | - | Datetime(us) | allowed List(Time) many
+polars.time_ranges | start | - | Datetime(us, UTC) | allowed List(Time) many
+polars.time_ranges | start | - | Decimal(10, 2) | refused rows: casting from Decimal(10, 2) to Time not supported
+polars.time_ranges | start | - | Duration(us) | refused rows: casting from Duration('μs') to Time not supported
+polars.time_ranges | start | - | Float16 | allowed List(Time) many
+polars.time_ranges | start | - | Float32 | allowed List(Time) many
+polars.time_ranges | start | - | Float64 | allowed List(Time) many
+polars.time_ranges | start | - | Int128 | allowed List(Time) many
+polars.time_ranges | start | - | Int16 | allowed List(Time) many
+polars.time_ranges | start | - | Int32 | allowed List(Time) many
+polars.time_ranges | start | - | Int64 | allowed List(Time) many
+polars.time_ranges | start | - | Int8 | allowed List(Time) many
+polars.time_ranges | start | - | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Time')
+polars.time_ranges | start | - | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Time')
+polars.time_ranges | start | - | Null | allowed List(Time) many
+polars.time_ranges | start | - | String | refused rows: casting from string to time is not supported. It was removed in Polars 2.0. Use `str.to_time()` instead.
+polars.time_ranges | start | - | Struct(x: Int64, y: String) | refused rows: time-range-bound-is-no-struct: `start` `Struct`
+polars.time_ranges | start | - | Time | allowed List(Time) many
+polars.time_ranges | start | - | UInt128 | allowed List(Time) many
+polars.time_ranges | start | - | UInt16 | allowed List(Time) many
+polars.time_ranges | start | - | UInt32 | allowed List(Time) many
+polars.time_ranges | start | - | UInt64 | allowed List(Time) many
+polars.time_ranges | start | - | UInt8 | allowed List(Time) many
 polars.zeros | n | - | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 polars.zeros | n | - | Boolean | refused rows: expected expression of dtype 'integer', got 'bool'
 polars.zeros | n | - | Date | refused rows: expected expression of dtype 'integer', got 'date'

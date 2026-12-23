@@ -223,6 +223,22 @@
       }
     },
     {
+      "entry": "polars.date_ranges",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schemaResolution"
+          },
+          "reason": "'start' must be Date or Datetime, got Int64",
+          "statement": null,
+          "detail": null,
+          "polars": "'start' must be Date or Datetime, got Int64"
+        }
+      }
+    },
+    {
       "entry": "polars.datetime",
       "verdict": {
         "kind": "allowed",
@@ -235,6 +251,22 @@
     },
     {
       "entry": "polars.datetime_range",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schemaResolution"
+          },
+          "reason": "'start' must be Date or Datetime, got Int64",
+          "statement": null,
+          "detail": null,
+          "polars": "'start' must be Date or Datetime, got Int64"
+        }
+      }
+    },
+    {
+      "entry": "polars.datetime_ranges",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -324,6 +356,17 @@
       }
     },
     {
+      "entry": "polars.int_ranges",
+      "verdict": {
+        "kind": "allowed",
+        "result": "List(Int64)",
+        "resultLength": "frameLength",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
       "entry": "polars.last",
       "verdict": {
         "kind": "refused",
@@ -359,6 +402,17 @@
         "kind": "allowed",
         "result": "Float64",
         "resultLength": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.linear_spaces",
+      "verdict": {
+        "kind": "allowed",
+        "result": "List(Float64)",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -525,6 +579,17 @@
         "kind": "allowed",
         "result": "Time",
         "resultLength": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.time_ranges",
+      "verdict": {
+        "kind": "allowed",
+        "result": "List(Time)",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }

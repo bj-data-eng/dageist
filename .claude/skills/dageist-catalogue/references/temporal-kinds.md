@@ -9,7 +9,7 @@ file that holds each fact. It also states the facts that sit between files.
 
 ## The Time Zone Kind
 
-`Kind::TimeZone` holds a time zone as a string literal. Five parameters have this kind. The test
+`Kind::TimeZone` holds a time zone as a string literal. Six parameters have this kind. The test
 `only_the_zone_of_a_call_that_localizes_converts_or_makes_a_datetime_is_a_time_zone` in
 [timezones.rs](../../../../crates/dageist-catalog/src/tests/timezones.rs) lists them. The mark
 `takes_no_time_zone` lets a parameter take `None`, and the call then gives a naive `Datetime`.

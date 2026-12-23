@@ -382,7 +382,12 @@ fn companions(
             | "polars.date_range"
             | "polars.datetime_range"
             | "polars.time_range"
-            | "polars.linear_space",
+            | "polars.linear_space"
+            | "polars.int_ranges"
+            | "polars.date_ranges"
+            | "polars.datetime_ranges"
+            | "polars.time_ranges"
+            | "polars.linear_spaces",
             Some(tested @ ("start" | "end")),
         ) => {
             let other = if tested == "start" { "end" } else { "start" };
@@ -390,7 +395,7 @@ fn companions(
                 .ok()
                 .map(|bound| vec![(other, expression(bound))])
                 .unwrap_or_default();
-            if entry == "polars.linear_space" {
+            if matches!(entry, "polars.linear_space" | "polars.linear_spaces") {
                 others.push(("num_samples", expression(integer(3))));
             }
             others
@@ -407,7 +412,12 @@ fn companions(
             others.push(("unit", Argument::Choice("hour".to_owned())));
             others
         }
-        ("polars.linear_space", Some("num_samples")) => vec![
+        ("polars.linear_space" | "polars.linear_spaces", Some("num_samples")) => vec![
+            ("start", expression(integer(0))),
+            ("end", expression(integer(10))),
+        ],
+        // The step of each row's range beside the bounds 0 and 10.
+        ("polars.int_ranges", Some("step")) => vec![
             ("start", expression(integer(0))),
             ("end", expression(integer(10))),
         ],
@@ -777,9 +787,9 @@ fn refused_by_a_rule(
     arguments: &[(&str, Representative)],
 ) -> Option<Outcome> {
     // The first expression of a function that coerces its expressions is judged beside one of its
-    // own dtype, as a pair.
+    // own dtype, as a pair, and each bound of `time_ranges` alone.
     let receiver = receiver.or_else(|| {
-        coerces(entry)
+        (coerces(entry) || entry == "polars.time_ranges")
             .then(|| arguments.first().map(|(_, argument)| *argument))
             .flatten()
     })?;
@@ -1867,6 +1877,44 @@ fn context_line(
                         ("n", expression(integer(3))),
                     ],
                 ),
+                // A range for each row is made of the values of the column, or of the values of a
+                // group, so that it gives a list for each row.
+                "polars.int_ranges" => function(
+                    id,
+                    vec![
+                        ("start", expression(integer(0))),
+                        ("end", expression(scope.root())),
+                    ],
+                ),
+                "polars.date_ranges" | "polars.datetime_ranges" | "polars.time_ranges" => {
+                    let dtype = match id {
+                        "polars.date_ranges" => DataType::Date,
+                        "polars.datetime_ranges" => polars_example_dtype(Representative::Datetime),
+                        _ => DataType::Time,
+                    };
+                    let bound = || {
+                        method(
+                            super::build::entry("Expr.cast"),
+                            scope.root(),
+                            vec![("dtype", Argument::Dtype(dtype.clone()))],
+                        )
+                    };
+                    function(
+                        id,
+                        vec![
+                            ("start", expression(bound()?)),
+                            ("end", expression(bound()?)),
+                        ],
+                    )
+                }
+                "polars.linear_spaces" => function(
+                    id,
+                    vec![
+                        ("start", expression(scope.root())),
+                        ("end", expression(scope.root())),
+                        ("num_samples", expression(integer(3))),
+                    ],
+                ),
                 "polars.ones" | "polars.zeros" => function(id, vec![("n", expression(integer(3)))]),
                 other => panic!("the generator does not know the function {other}"),
             }),
@@ -2338,10 +2386,16 @@ pub(super) fn option_line(
     // What the call is given where it stands: the candidate's arguments, or the receiver's own
     // dtype for each that must be given, which the option table measures a method on without a
     // candidate.
-    let given: Vec<(&str, Representative)> = match candidate {
+    let mut given: Vec<(&str, Representative)> = match candidate {
         Some(candidate) => candidate.arguments.clone(),
         None => Vec::new(),
     };
+    // A function is measured on each dtype of its subject, which is the value it is given.
+    if let (Some(subject), Some(receiver)) = (subject_of(entry), receiver)
+        && given.is_empty()
+    {
+        given.push((subject, receiver));
+    }
     if let Some(outcome) = refused_by_a_rule(id, receiver, &given) {
         return OptionLine {
             entry: id,

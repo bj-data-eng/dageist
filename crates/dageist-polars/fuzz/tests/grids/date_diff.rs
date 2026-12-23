@@ -186,7 +186,7 @@ fn column_of(class: Representative) -> Value {
     column(
         &World::get()
             .columns("class")
-            .get(&label)
+            .get(label)
             .unwrap_or_else(|| panic!("the world holds {label}"))
             .name,
     )

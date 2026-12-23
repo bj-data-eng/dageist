@@ -63,6 +63,7 @@
 #   array-place-is-in-the-width: `index` of `arr.get` must be within the width of the `Array`. Use an index within it, or set `null_on_oob=True`.
 #   array-cut-keeps-its-dtype: `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` do not take an `Array` of `Date`, `Datetime`, `Duration`, `Time` or `Decimal`. Set `as_array=False`, or cast the inner dtype.
 #   arrays-meet-at-one-width: The `Array` operands of a method that gives an `Array`, of `is_in`, `list.concat` and `arr.dot`, and the `Array` values of `then` and `otherwise` must have one known width; an `Array(Null)` given to `list.concat` may have any. Cast them to `List`, or slice them to one width with `arr.slice(..., as_array=True)`.
+#   array-width-is-a-literal: With `as_array=True`, `num_samples` of `linear_spaces` is the width of the `Array`: write an integer literal, or set `as_array` to `False`.
 #   bound-needs-a-dtype: An integer or float literal, or an expression of such literals, followed by `lower_bound` or `upper_bound` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column.
 #   column-place-is-in-the-table: `nth` takes indices `-n <= i < n` for a table of `n` columns, and `first` and `last` need a column. Use an index the table holds, or set `strict=False`.
 #   concat-arr-meets-one-dtype: The expressions of `concat_arr` must have one inner dtype, time unit and `Decimal` precision, and a literal without an explicit dtype stands only beside such literals, all integers or all floats. Cast them to one dtype.
@@ -134,6 +135,7 @@
 #   struct-is-no-bound-of-a-literal: `clip` of a literal does not take a `Struct` as `lower_bound` or `upper_bound`. Clip a field with `struct.field`, or clip a column.
 #   struct-key-is-not-filled-with-a-number: An integer or float literal without an explicit dtype, or an expression of such literals, given as `value` of `fill_null` on a `Struct` `group_by` key must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does.
 #   time-format-is-readable: A `format` for a `Date` or `Datetime` with `exact=True` must hold an hour and a minute directive together or neither, `%S` only with an hour, and `%I` or `%l` and `%p` or `%P` together or neither. Add what is missing.
+#   time-range-bound-is-no-struct: A bound of `time_ranges` must not be a `Struct`. Give a `Time`, or a field of the `Struct`, as `struct.field("a")` does.
 #   time-zone-is-valid: `time_zone` must be an IANA time zone such as `Europe/London` or a whole-hour offset such as `+01:00`; `*` in `str.to_datetime` needs an offset directive such as `%z` in `format`. Correct it, or add `%z`.
 #   to-struct-names-are-distinct: `fields` of `list.to_struct` and `arr.to_struct` must hold distinct names. Give each field a distinct name.
 #   typed-list-elements-fit-their-dtype: The elements of a list literal with a `List` dtype must fit its inner dtype, and for `Date`, `Datetime` or `Time` be all strings or hold no string. Correct the elements, or set another inner dtype.
@@ -164,7 +166,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 38250 combinations: 26426 allowed; 5090 refused when Polars resolved the schema, 6734 when it ran the rows, 0 when it ran the empty table.
+# 38700 combinations: 26746 allowed; 5140 refused when Polars resolved the schema, 6814 when it ran the rows, 0 when it ran the empty table.
 #
 ChainedThen.otherwise | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed -
 ChainedThen.otherwise | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
@@ -35986,6 +35988,96 @@ polars.date_range | sort > over.partition_by | continues | - | - | - | allowed D
 polars.date_range | sort > over.partition_by | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
 polars.date_range | sort | continues | - | - | - | allowed Date counted
 polars.date_range | sort | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+polars.date_ranges | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Date) many
+polars.date_ranges | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[date]` for series with name `a`
+polars.date_ranges | aggregate > condition.value | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | aggregate > condition.value | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | aggregate > over.order_by | continues | - | - | key-is-elementwise | allowed List(Date) many
+polars.date_ranges | aggregate > over.order_by | ends | - | - | key-is-elementwise | allowed List(Date) many
+polars.date_ranges | aggregate > over.partition_by | continues | - | - | key-is-elementwise | allowed List(Date) many
+polars.date_ranges | aggregate > over.partition_by | ends | - | - | key-is-elementwise | allowed List(Date) many
+polars.date_ranges | aggregate | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | aggregate | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | filter > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Date) many
+polars.date_ranges | filter > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[date]` for series with name `a`
+polars.date_ranges | filter > condition.value | continues | - | - | filter-predicate-is-boolean | allowed List(Date) many
+polars.date_ranges | filter > condition.value | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Date)`
+polars.date_ranges | filter > over.order_by | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | filter > over.order_by | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | filter > over.partition_by | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | filter > over.partition_by | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | filter | continues | - | - | filter-predicate-is-boolean | allowed List(Date) many
+polars.date_ranges | filter | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Date)`
+polars.date_ranges | group_key > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Date) many
+polars.date_ranges | group_key > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[date]` for series with name `a`
+polars.date_ranges | group_key > condition.value | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | group_key > condition.value | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | group_key > over.order_by | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | group_key > over.order_by | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | group_key > over.partition_by | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | group_key > over.partition_by | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | group_key | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | group_key | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | having > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Date) many
+polars.date_ranges | having > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[date]` for series with name `a`
+polars.date_ranges | having > condition.value | continues | - | - | having-casts-to-boolean | allowed List(Date) many
+polars.date_ranges | having > condition.value | ends | - | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'List(Date)', to: 'Boolean')
+polars.date_ranges | having > over.order_by | continues | - | - | key-is-elementwise | allowed List(Date) many
+polars.date_ranges | having > over.order_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.date_ranges | having > over.partition_by | continues | - | - | key-is-elementwise | allowed List(Date) many
+polars.date_ranges | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.date_ranges | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed List(Date) many
+polars.date_ranges | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'List(Date)', to: 'Boolean')
+polars.date_ranges | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Date) many
+polars.date_ranges | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed List(Date) many
+polars.date_ranges | join_left > condition.value | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | join_left > condition.value | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | join_left > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.date_ranges | join_left > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.date_ranges | join_left > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.date_ranges | join_left > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.date_ranges | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Date) many
+polars.date_ranges | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Date) many
+polars.date_ranges | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Date) many
+polars.date_ranges | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[date]` for series with name `ra`
+polars.date_ranges | join_right > condition.value | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | join_right > condition.value | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | join_right > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.date_ranges | join_right > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.date_ranges | join_right > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.date_ranges | join_right > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.date_ranges | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Date) many
+polars.date_ranges | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Date) many
+polars.date_ranges | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Date) many
+polars.date_ranges | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[date]` for series with name `a`
+polars.date_ranges | pivot_aggregate > condition.value | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | pivot_aggregate > condition.value | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | pivot_aggregate > over.order_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.date_ranges | pivot_aggregate > over.order_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.date_ranges | pivot_aggregate > over.partition_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.date_ranges | pivot_aggregate > over.partition_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.date_ranges | pivot_aggregate | continues | - | - | pivot-aggregate-gives-one-value | allowed List(Date) many
+polars.date_ranges | pivot_aggregate | ends | - | - | pivot-aggregate-gives-one-value | allowed List(Date) many
+polars.date_ranges | select > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Date) many
+polars.date_ranges | select > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[date]` for series with name `a`
+polars.date_ranges | select > condition.value | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | select > condition.value | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | select > over.order_by | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | select > over.order_by | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | select > over.partition_by | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | select > over.partition_by | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | select | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | select | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | sort > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Date) many
+polars.date_ranges | sort > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[date]` for series with name `a`
+polars.date_ranges | sort > condition.value | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | sort > condition.value | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | sort > over.order_by | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | sort > over.order_by | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | sort > over.partition_by | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | sort > over.partition_by | ends | - | - | - | allowed List(Date) many
+polars.date_ranges | sort | continues | - | - | - | allowed List(Date) many
+polars.date_ranges | sort | ends | - | - | - | allowed List(Date) many
 polars.datetime | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Datetime(us) many
 polars.datetime | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `datetime[μs]` for series with name `datetime`
 polars.datetime | aggregate > condition.value | continues | - | - | - | allowed Datetime(us) many
@@ -36166,6 +36258,96 @@ polars.datetime_range | sort > over.partition_by | continues | - | - | - | allow
 polars.datetime_range | sort > over.partition_by | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
 polars.datetime_range | sort | continues | - | - | - | allowed Datetime(us) counted
 polars.datetime_range | sort | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+polars.datetime_ranges | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Datetime(us)) many
+polars.datetime_ranges | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[datetime[μs]]` for series with name `a`
+polars.datetime_ranges | aggregate > condition.value | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | aggregate > condition.value | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | aggregate > over.order_by | continues | - | - | key-is-elementwise | allowed List(Datetime(us)) many
+polars.datetime_ranges | aggregate > over.order_by | ends | - | - | key-is-elementwise | allowed List(Datetime(us)) many
+polars.datetime_ranges | aggregate > over.partition_by | continues | - | - | key-is-elementwise | allowed List(Datetime(us)) many
+polars.datetime_ranges | aggregate > over.partition_by | ends | - | - | key-is-elementwise | allowed List(Datetime(us)) many
+polars.datetime_ranges | aggregate | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | aggregate | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | filter > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Datetime(us)) many
+polars.datetime_ranges | filter > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[datetime[μs]]` for series with name `a`
+polars.datetime_ranges | filter > condition.value | continues | - | - | filter-predicate-is-boolean | allowed List(Datetime(us)) many
+polars.datetime_ranges | filter > condition.value | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Datetime('μs'))`
+polars.datetime_ranges | filter > over.order_by | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | filter > over.order_by | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | filter > over.partition_by | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | filter > over.partition_by | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | filter | continues | - | - | filter-predicate-is-boolean | allowed List(Datetime(us)) many
+polars.datetime_ranges | filter | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Datetime('μs'))`
+polars.datetime_ranges | group_key > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Datetime(us)) many
+polars.datetime_ranges | group_key > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[datetime[μs]]` for series with name `a`
+polars.datetime_ranges | group_key > condition.value | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | group_key > condition.value | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | group_key > over.order_by | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | group_key > over.order_by | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | group_key > over.partition_by | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | group_key > over.partition_by | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | group_key | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | group_key | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | having > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Datetime(us)) many
+polars.datetime_ranges | having > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[datetime[μs]]` for series with name `a`
+polars.datetime_ranges | having > condition.value | continues | - | - | having-casts-to-boolean | allowed List(Datetime(us)) many
+polars.datetime_ranges | having > condition.value | ends | - | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'List(Datetime('μs'))', to: 'Boolean')
+polars.datetime_ranges | having > over.order_by | continues | - | - | key-is-elementwise | allowed List(Datetime(us)) many
+polars.datetime_ranges | having > over.order_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.datetime_ranges | having > over.partition_by | continues | - | - | key-is-elementwise | allowed List(Datetime(us)) many
+polars.datetime_ranges | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.datetime_ranges | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed List(Datetime(us)) many
+polars.datetime_ranges | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'List(Datetime('μs'))', to: 'Boolean')
+polars.datetime_ranges | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Datetime(us)) many
+polars.datetime_ranges | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed List(Datetime(us)) many
+polars.datetime_ranges | join_left > condition.value | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | join_left > condition.value | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | join_left > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.datetime_ranges | join_left > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.datetime_ranges | join_left > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.datetime_ranges | join_left > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.datetime_ranges | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Datetime(us)) many
+polars.datetime_ranges | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Datetime(us)) many
+polars.datetime_ranges | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Datetime(us)) many
+polars.datetime_ranges | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[datetime[μs]]` for series with name `ra`
+polars.datetime_ranges | join_right > condition.value | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | join_right > condition.value | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | join_right > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.datetime_ranges | join_right > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.datetime_ranges | join_right > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.datetime_ranges | join_right > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.datetime_ranges | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Datetime(us)) many
+polars.datetime_ranges | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Datetime(us)) many
+polars.datetime_ranges | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Datetime(us)) many
+polars.datetime_ranges | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[datetime[μs]]` for series with name `a`
+polars.datetime_ranges | pivot_aggregate > condition.value | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | pivot_aggregate > condition.value | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | pivot_aggregate > over.order_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.datetime_ranges | pivot_aggregate > over.order_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.datetime_ranges | pivot_aggregate > over.partition_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.datetime_ranges | pivot_aggregate > over.partition_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.datetime_ranges | pivot_aggregate | continues | - | - | pivot-aggregate-gives-one-value | allowed List(Datetime(us)) many
+polars.datetime_ranges | pivot_aggregate | ends | - | - | pivot-aggregate-gives-one-value | allowed List(Datetime(us)) many
+polars.datetime_ranges | select > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Datetime(us)) many
+polars.datetime_ranges | select > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[datetime[μs]]` for series with name `a`
+polars.datetime_ranges | select > condition.value | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | select > condition.value | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | select > over.order_by | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | select > over.order_by | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | select > over.partition_by | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | select > over.partition_by | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | select | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | select | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | sort > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Datetime(us)) many
+polars.datetime_ranges | sort > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[datetime[μs]]` for series with name `a`
+polars.datetime_ranges | sort > condition.value | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | sort > condition.value | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | sort > over.order_by | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | sort > over.order_by | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | sort > over.partition_by | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | sort > over.partition_by | ends | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | sort | continues | - | - | - | allowed List(Datetime(us)) many
+polars.datetime_ranges | sort | ends | - | - | - | allowed List(Datetime(us)) many
 polars.duration | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Duration(us) many
 polars.duration | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `duration[μs]` for series with name `literal`
 polars.duration | aggregate > condition.value | continues | - | - | - | allowed Duration(us) many
@@ -36706,6 +36888,96 @@ polars.int_range | sort > over.partition_by | continues | - | - | - | allowed In
 polars.int_range | sort > over.partition_by | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
 polars.int_range | sort | continues | - | - | - | allowed Int64 counted
 polars.int_range | sort | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+polars.int_ranges | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.int_ranges | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `literal`
+polars.int_ranges | aggregate > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | aggregate > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | aggregate > over.order_by | continues | - | - | key-is-elementwise | allowed List(Int64) many
+polars.int_ranges | aggregate > over.order_by | ends | - | - | key-is-elementwise | allowed List(Int64) many
+polars.int_ranges | aggregate > over.partition_by | continues | - | - | key-is-elementwise | allowed List(Int64) many
+polars.int_ranges | aggregate > over.partition_by | ends | - | - | key-is-elementwise | allowed List(Int64) many
+polars.int_ranges | aggregate | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | aggregate | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | filter > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.int_ranges | filter > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `literal`
+polars.int_ranges | filter > condition.value | continues | - | - | filter-predicate-is-boolean | allowed List(Int64) many
+polars.int_ranges | filter > condition.value | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+polars.int_ranges | filter > over.order_by | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | filter > over.order_by | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | filter > over.partition_by | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | filter > over.partition_by | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | filter | continues | - | - | filter-predicate-is-boolean | allowed List(Int64) many
+polars.int_ranges | filter | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+polars.int_ranges | group_key > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.int_ranges | group_key > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `literal`
+polars.int_ranges | group_key > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | group_key > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | group_key > over.order_by | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | group_key > over.order_by | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | group_key > over.partition_by | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | group_key > over.partition_by | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | group_key | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | group_key | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | having > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.int_ranges | having > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `literal`
+polars.int_ranges | having > condition.value | continues | - | - | having-casts-to-boolean | allowed List(Int64) many
+polars.int_ranges | having > condition.value | ends | - | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+polars.int_ranges | having > over.order_by | continues | - | - | key-is-elementwise | allowed List(Int64) many
+polars.int_ranges | having > over.order_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.int_ranges | having > over.partition_by | continues | - | - | key-is-elementwise | allowed List(Int64) many
+polars.int_ranges | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.int_ranges | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed List(Int64) many
+polars.int_ranges | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+polars.int_ranges | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.int_ranges | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.int_ranges | join_left > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | join_left > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | join_left > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.int_ranges | join_left > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.int_ranges | join_left > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.int_ranges | join_left > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.int_ranges | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+polars.int_ranges | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+polars.int_ranges | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.int_ranges | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `literal`
+polars.int_ranges | join_right > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | join_right > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | join_right > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.int_ranges | join_right > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.int_ranges | join_right > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.int_ranges | join_right > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.int_ranges | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+polars.int_ranges | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+polars.int_ranges | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.int_ranges | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `literal`
+polars.int_ranges | pivot_aggregate > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | pivot_aggregate > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | pivot_aggregate > over.order_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.int_ranges | pivot_aggregate > over.order_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.int_ranges | pivot_aggregate > over.partition_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.int_ranges | pivot_aggregate > over.partition_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.int_ranges | pivot_aggregate | continues | - | - | pivot-aggregate-gives-one-value | allowed List(Int64) many
+polars.int_ranges | pivot_aggregate | ends | - | - | pivot-aggregate-gives-one-value | allowed List(Int64) many
+polars.int_ranges | select > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.int_ranges | select > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `literal`
+polars.int_ranges | select > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | select > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | select > over.order_by | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | select > over.order_by | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | select > over.partition_by | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | select > over.partition_by | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | select | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | select | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | sort > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.int_ranges | sort > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `literal`
+polars.int_ranges | sort > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | sort > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | sort > over.order_by | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | sort > over.order_by | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | sort > over.partition_by | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | sort > over.partition_by | ends | - | - | - | allowed List(Int64) many
+polars.int_ranges | sort | continues | - | - | - | allowed List(Int64) many
+polars.int_ranges | sort | ends | - | - | - | allowed List(Int64) many
 polars.last | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int64 many
 polars.last | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `u`
 polars.last | aggregate > condition.value | continues | - | - | - | allowed Int64 many
@@ -36976,6 +37248,96 @@ polars.linear_space | sort > over.partition_by | continues | - | - | - | allowed
 polars.linear_space | sort > over.partition_by | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
 polars.linear_space | sort | continues | - | - | - | allowed Float64 counted
 polars.linear_space | sort | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+polars.linear_spaces | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Float64) many
+polars.linear_spaces | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[f64]` for series with name `a`
+polars.linear_spaces | aggregate > condition.value | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | aggregate > condition.value | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | aggregate > over.order_by | continues | - | - | key-is-elementwise | allowed List(Float64) many
+polars.linear_spaces | aggregate > over.order_by | ends | - | - | key-is-elementwise | allowed List(Float64) many
+polars.linear_spaces | aggregate > over.partition_by | continues | - | - | key-is-elementwise | allowed List(Float64) many
+polars.linear_spaces | aggregate > over.partition_by | ends | - | - | key-is-elementwise | allowed List(Float64) many
+polars.linear_spaces | aggregate | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | aggregate | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | filter > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Float64) many
+polars.linear_spaces | filter > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[f64]` for series with name `a`
+polars.linear_spaces | filter > condition.value | continues | - | - | filter-predicate-is-boolean | allowed List(Float64) many
+polars.linear_spaces | filter > condition.value | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Float64)`
+polars.linear_spaces | filter > over.order_by | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | filter > over.order_by | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | filter > over.partition_by | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | filter > over.partition_by | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | filter | continues | - | - | filter-predicate-is-boolean | allowed List(Float64) many
+polars.linear_spaces | filter | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Float64)`
+polars.linear_spaces | group_key > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Float64) many
+polars.linear_spaces | group_key > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[f64]` for series with name `a`
+polars.linear_spaces | group_key > condition.value | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | group_key > condition.value | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | group_key > over.order_by | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | group_key > over.order_by | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | group_key > over.partition_by | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | group_key > over.partition_by | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | group_key | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | group_key | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | having > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Float64) many
+polars.linear_spaces | having > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[f64]` for series with name `a`
+polars.linear_spaces | having > condition.value | continues | - | - | having-casts-to-boolean | allowed List(Float64) many
+polars.linear_spaces | having > condition.value | ends | - | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'List(Float64)', to: 'Boolean')
+polars.linear_spaces | having > over.order_by | continues | - | - | key-is-elementwise | allowed List(Float64) many
+polars.linear_spaces | having > over.order_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.linear_spaces | having > over.partition_by | continues | - | - | key-is-elementwise | allowed List(Float64) many
+polars.linear_spaces | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.linear_spaces | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed List(Float64) many
+polars.linear_spaces | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'List(Float64)', to: 'Boolean')
+polars.linear_spaces | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Float64) many
+polars.linear_spaces | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed List(Float64) many
+polars.linear_spaces | join_left > condition.value | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | join_left > condition.value | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | join_left > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.linear_spaces | join_left > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.linear_spaces | join_left > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.linear_spaces | join_left > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.linear_spaces | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Float64) many
+polars.linear_spaces | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Float64) many
+polars.linear_spaces | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Float64) many
+polars.linear_spaces | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[f64]` for series with name `ra`
+polars.linear_spaces | join_right > condition.value | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | join_right > condition.value | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | join_right > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.linear_spaces | join_right > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.linear_spaces | join_right > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.linear_spaces | join_right > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.linear_spaces | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Float64) many
+polars.linear_spaces | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Float64) many
+polars.linear_spaces | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Float64) many
+polars.linear_spaces | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[f64]` for series with name `a`
+polars.linear_spaces | pivot_aggregate > condition.value | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | pivot_aggregate > condition.value | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | pivot_aggregate > over.order_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.linear_spaces | pivot_aggregate > over.order_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.linear_spaces | pivot_aggregate > over.partition_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.linear_spaces | pivot_aggregate > over.partition_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.linear_spaces | pivot_aggregate | continues | - | - | pivot-aggregate-gives-one-value | allowed List(Float64) many
+polars.linear_spaces | pivot_aggregate | ends | - | - | pivot-aggregate-gives-one-value | allowed List(Float64) many
+polars.linear_spaces | select > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Float64) many
+polars.linear_spaces | select > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[f64]` for series with name `a`
+polars.linear_spaces | select > condition.value | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | select > condition.value | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | select > over.order_by | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | select > over.order_by | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | select > over.partition_by | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | select > over.partition_by | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | select | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | select | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | sort > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Float64) many
+polars.linear_spaces | sort > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[f64]` for series with name `a`
+polars.linear_spaces | sort > condition.value | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | sort > condition.value | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | sort > over.order_by | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | sort > over.order_by | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | sort > over.partition_by | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | sort > over.partition_by | ends | - | - | - | allowed List(Float64) many
+polars.linear_spaces | sort | continues | - | - | - | allowed List(Float64) many
+polars.linear_spaces | sort | ends | - | - | - | allowed List(Float64) many
 polars.lit | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int32 one
 polars.lit | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed Boolean one
 polars.lit | aggregate > condition.value | continues | - | - | - | allowed Int32 one
@@ -38236,6 +38598,96 @@ polars.time_range | sort > over.partition_by | continues | - | - | - | allowed T
 polars.time_range | sort > over.partition_by | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
 polars.time_range | sort | continues | - | - | - | allowed Time counted
 polars.time_range | sort | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+polars.time_ranges | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Time) many
+polars.time_ranges | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[time]` for series with name `a`
+polars.time_ranges | aggregate > condition.value | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | aggregate > condition.value | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | aggregate > over.order_by | continues | - | - | key-is-elementwise | allowed List(Time) many
+polars.time_ranges | aggregate > over.order_by | ends | - | - | key-is-elementwise | allowed List(Time) many
+polars.time_ranges | aggregate > over.partition_by | continues | - | - | key-is-elementwise | allowed List(Time) many
+polars.time_ranges | aggregate > over.partition_by | ends | - | - | key-is-elementwise | allowed List(Time) many
+polars.time_ranges | aggregate | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | aggregate | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | filter > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Time) many
+polars.time_ranges | filter > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[time]` for series with name `a`
+polars.time_ranges | filter > condition.value | continues | - | - | filter-predicate-is-boolean | allowed List(Time) many
+polars.time_ranges | filter > condition.value | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Time)`
+polars.time_ranges | filter > over.order_by | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | filter > over.order_by | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | filter > over.partition_by | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | filter > over.partition_by | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | filter | continues | - | - | filter-predicate-is-boolean | allowed List(Time) many
+polars.time_ranges | filter | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Time)`
+polars.time_ranges | group_key > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Time) many
+polars.time_ranges | group_key > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[time]` for series with name `a`
+polars.time_ranges | group_key > condition.value | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | group_key > condition.value | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | group_key > over.order_by | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | group_key > over.order_by | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | group_key > over.partition_by | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | group_key > over.partition_by | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | group_key | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | group_key | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | having > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Time) many
+polars.time_ranges | having > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[time]` for series with name `a`
+polars.time_ranges | having > condition.value | continues | - | - | having-casts-to-boolean | allowed List(Time) many
+polars.time_ranges | having > condition.value | ends | - | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'List(Time)', to: 'Boolean')
+polars.time_ranges | having > over.order_by | continues | - | - | key-is-elementwise | allowed List(Time) many
+polars.time_ranges | having > over.order_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.time_ranges | having > over.partition_by | continues | - | - | key-is-elementwise | allowed List(Time) many
+polars.time_ranges | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.time_ranges | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed List(Time) many
+polars.time_ranges | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'List(Time)', to: 'Boolean')
+polars.time_ranges | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Time) many
+polars.time_ranges | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed List(Time) many
+polars.time_ranges | join_left > condition.value | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | join_left > condition.value | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | join_left > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.time_ranges | join_left > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.time_ranges | join_left > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.time_ranges | join_left > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.time_ranges | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Time) many
+polars.time_ranges | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Time) many
+polars.time_ranges | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Time) many
+polars.time_ranges | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[time]` for series with name `ra`
+polars.time_ranges | join_right > condition.value | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | join_right > condition.value | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | join_right > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.time_ranges | join_right > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.time_ranges | join_right > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.time_ranges | join_right > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.time_ranges | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Time) many
+polars.time_ranges | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Time) many
+polars.time_ranges | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Time) many
+polars.time_ranges | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[time]` for series with name `a`
+polars.time_ranges | pivot_aggregate > condition.value | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | pivot_aggregate > condition.value | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | pivot_aggregate > over.order_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.time_ranges | pivot_aggregate > over.order_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.time_ranges | pivot_aggregate > over.partition_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.time_ranges | pivot_aggregate > over.partition_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.time_ranges | pivot_aggregate | continues | - | - | pivot-aggregate-gives-one-value | allowed List(Time) many
+polars.time_ranges | pivot_aggregate | ends | - | - | pivot-aggregate-gives-one-value | allowed List(Time) many
+polars.time_ranges | select > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Time) many
+polars.time_ranges | select > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[time]` for series with name `a`
+polars.time_ranges | select > condition.value | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | select > condition.value | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | select > over.order_by | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | select > over.order_by | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | select > over.partition_by | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | select > over.partition_by | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | select | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | select | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | sort > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Time) many
+polars.time_ranges | sort > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[time]` for series with name `a`
+polars.time_ranges | sort > condition.value | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | sort > condition.value | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | sort > over.order_by | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | sort > over.order_by | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | sort > over.partition_by | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | sort > over.partition_by | ends | - | - | - | allowed List(Time) many
+polars.time_ranges | sort | continues | - | - | - | allowed List(Time) many
+polars.time_ranges | sort | ends | - | - | - | allowed List(Time) many
 polars.when | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed -
 polars.when | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
 polars.when | aggregate > condition.value | continues | - | - | - | allowed -

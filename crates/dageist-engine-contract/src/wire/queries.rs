@@ -430,6 +430,7 @@ pub struct WireTemporalRange {
     #[serde(deserialize_with = "required_option")]
     closed: Option<Closed>,
     eager: bool,
+    for_each_row: bool,
 }
 
 impl WireTemporalRange {
@@ -444,6 +445,7 @@ impl WireTemporalRange {
             interval: range.interval.clone(),
             closed: range.closed.map(Closed::from),
             eager: range.eager,
+            for_each_row: range.for_each_row,
         })
     }
 
@@ -455,6 +457,7 @@ impl WireTemporalRange {
             interval: self.interval,
             closed: self.closed.map(RangeClosed::from),
             eager: self.eager,
+            for_each_row: self.for_each_row,
         })
     }
 }

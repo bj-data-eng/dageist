@@ -265,6 +265,21 @@
       }
     },
     {
+      "entry": "polars.date_ranges",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "no expression to pass to a function: write an expression first",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      }
+    },
+    {
       "entry": "polars.datetime",
       "verdict": {
         "kind": "refused",
@@ -281,6 +296,21 @@
     },
     {
       "entry": "polars.datetime_range",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "no expression to pass to a function: write an expression first",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      }
+    },
+    {
+      "entry": "polars.datetime_ranges",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -385,6 +415,21 @@
       }
     },
     {
+      "entry": "polars.int_ranges",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "no expression to pass to a function: write an expression first",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      }
+    },
+    {
       "entry": "polars.last",
       "verdict": {
         "kind": "refused",
@@ -416,6 +461,21 @@
     },
     {
       "entry": "polars.linear_space",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "no expression to pass to a function: write an expression first",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      }
+    },
+    {
+      "entry": "polars.linear_spaces",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -626,6 +686,21 @@
     },
     {
       "entry": "polars.time_range",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "no expression to pass to a function: write an expression first",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      }
+    },
+    {
+      "entry": "polars.time_ranges",
       "verdict": {
         "kind": "refused",
         "refusal": {

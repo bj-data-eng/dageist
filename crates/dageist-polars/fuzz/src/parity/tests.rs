@@ -1033,3 +1033,31 @@ fn the_worker_is_not_asked_of_a_sample_with_replacement_past_what_is_asked() {
         }
     }
 }
+
+#[test]
+fn the_worker_is_not_asked_of_a_range_past_what_is_asked() {
+    use dageist_editor::document::Document;
+    use polars::prelude::{NamedFrom, Series};
+
+    // As for a sample: the guard stands here as a net. 40,000 values a row on three rows are just
+    // past what the guard holds, and few enough to make if it were not wired.
+    let working =
+        DataFrame::new(3, vec![Series::new("a".into(), [1_i64, 2, 3]).into()]).expect("a table");
+    let arguments = json!({ "start": integer_literal(0), "end": integer_literal(40_000) });
+    let text = crate::doc::document(vec![crate::doc::step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![crate::doc::expression_from(
+            call("polars.int_ranges", arguments),
+            Vec::new(),
+        )]) }),
+    )]);
+    let case = Case {
+        document: Document::read(&text, crate::asked_policy()).expect("a document"),
+        working,
+        connections: Connections::new(),
+    };
+    let second = second_judge(&case, Depth::Execution, false);
+    assert_eq!(second.words, crate::doc::RANGE_NOT_ASKED);
+    assert!(second.differs.is_none());
+}

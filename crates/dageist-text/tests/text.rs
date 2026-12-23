@@ -1309,3 +1309,24 @@ fn a_count_of_unit_boundaries_is_written_as_python_calls_it_and_read_back() {
     let document = read(text, TimeZonePolicy::Validate).expect("read");
     assert_eq!(write(&document).expect("written"), text);
 }
+
+#[test]
+fn a_range_for_each_row_is_written_as_python_calls_it_and_read_back() {
+    for text in [
+        "lf.with_columns(pl.date_ranges(pl.col(\"a\"), pl.col(\"b\"), interval=\"1d\", closed=\"left\"))\n",
+        "lf.with_columns(\n    pl.datetime_ranges(pl.col(\"a\"), pl.col(\"b\"), interval=\"1h\", time_unit=\"ms\"),\n)\n",
+        "lf.with_columns(pl.time_ranges(end=pl.col(\"b\"), interval=\"30m\"))\n",
+        "lf.with_columns(\n    pl.int_ranges(pl.col(\"a\"), end=pl.col(\"b\"), step=pl.col(\"c\"), dtype=pl.Int8),\n)\n",
+        "lf.with_columns(pl.linear_spaces(pl.col(\"a\"), pl.col(\"b\"), 3, as_array=True))\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        let written = write(&document).expect("written");
+        assert_eq!(
+            read(&written, TimeZonePolicy::Validate).expect("read"),
+            document,
+            "{written}"
+        );
+        assert_eq!(written, text);
+    }
+}

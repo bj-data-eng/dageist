@@ -33,7 +33,11 @@ use super::reduce::candidates;
 
 /// The named rules that are stricter than Polars by design, each with why. A
 /// rule that refuses what Polars allows and is not here is a disagreement.
-const STRICTER_BY_DESIGN: [(&str, &str); 10] = [
+const STRICTER_BY_DESIGN: [(&str, &str); 11] = [
+    (
+        "array-width-is-a-literal",
+        "the width of an `Array` of `linear_spaces` is an integer literal, though Polars takes such a literal cast to an integer dtype, too",
+    ),
     (
         "pivot-aggregate-gives-one-value",
         "a pivot's aggregate gives one value per group, though Polars lets a running value stand",
@@ -1299,7 +1303,7 @@ mod tests {
     use dageist_catalog::allowed::Representative;
     use dageist_engine_contract::{Location, Segment};
 
-    use super::super::observe::SeenExpression;
+    use super::super::observe::{SeenExpression, observe_checked};
     use super::super::predict::Traced;
     use super::*;
 
@@ -1359,6 +1363,54 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The text of a case of `a` as an `Int64`, which selects `int_ranges` from 0 to `end`.
+    fn range_case(end: &str) -> &'static str {
+        let text = format!(
+            r#"{{"a":"Int64","b":"Int8","revision":5}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"list":[{{"expression":{{"root":{{"entry":"polars.int_ranges","arguments":{{"start":{{"expression":{{"root":{{"entry":"polars.lit","arguments":{{"value":{{"integer":0}}}}}},"methods":[]}}}},"end":{end}}}}},"methods":[]}}}}]}}}}}}}}]}}"#
+        );
+        Box::leak(text.into_boxed_str())
+    }
+
+    /// The sum of `a`, which the guard cannot read, and 40,000 values a row, just past what it
+    /// holds on the three rows of the campaign's tables: were the guard not wired, Polars would
+    /// make no more than 120,000 values of the second and a few of the first.
+    const PAST: [&str; 2] = [
+        r#"{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.sum","arguments":{}}]}}"#,
+        r#"{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":40000}}},"methods":[]}}"#,
+    ];
+
+    #[test]
+    fn a_range_past_what_is_asked_is_no_case_the_campaign_evaluates() {
+        for end in PAST {
+            let (outcome, tally) = evaluated_and_tallied(range_case(end));
+            assert_eq!(
+                outcome.kind(),
+                dageist_fuzz::OutcomeKind::Unsupported,
+                "{end}"
+            );
+            assert_eq!(
+                counted(&tally, "a range for each row that is no cell to run"),
+                Some(1),
+                "{end}: {tally:?}"
+            );
+            assert_eq!(
+                outcome.detail(),
+                Some(dageist_polars_fuzz::doc::RANGE_NOT_ASKED),
+                "{end}"
+            );
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "a document whose ranges for each row can make more")]
+    fn a_range_past_what_is_asked_is_never_observed() {
+        // What `evaluate` accepts is all that is observed: a case past the bound that reached the
+        // observation is a defect of the harness, and stops before Polars is asked.
+        let case = Case::decode(range_case(PAST[1]).as_bytes()).expect("a case");
+        let _ = observe_checked(&case);
     }
 
     /// The target of the descriptor, admitting cases of up to `bytes` bytes.

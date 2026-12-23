@@ -155,6 +155,16 @@ fn a_temporal_range_is_held_by_its_span_over_its_interval() {
     for refused in ["", "0ns", "-1ns", "1x", "ns", "1"] {
         assert!(!held(entry, datetime_bounds(refused)), "{refused}");
     }
+    // A `date_ranges` takes whole days alone, and Polars refuses another interval.
+    let dates_by = |text: &str| {
+        held(
+            "polars.date_ranges",
+            json!({ "start": date(1, 1, 1), "end": date(9999, 1, 1), "interval": interval(text) }),
+        )
+    };
+    assert!(!dates_by("1us"));
+    assert!(!dates_by("1d1h"));
+    assert!(dates_by("1d"));
     // An amount past what is added up cannot be read.
     assert!(held(entry, datetime_bounds("18446744073709551617ns")));
     // A time zone moves a local time by less than a day.
@@ -407,6 +417,32 @@ fn linear_spaces_are_held_by_their_number_of_samples() {
     assert!(!held(entry, samples(integer_literal(1_000))));
     assert!(!held(entry, samples(integer_literal(-1))));
     assert!(held(entry, samples(doc::float_literal(1e12))));
+    // A call that keeps a subset of a literal's values keeps the bound of the literal.
+    let head = |number: i64| {
+        then(
+            integer_literal(number),
+            [call("Expr.head", json!({ "n": integer_literal(1) }))],
+        )
+    };
+    assert!(!held(entry, samples(head(2))));
+    assert!(held(entry, samples(head(1_000_000_000))));
+    assert!(held(
+        entry,
+        samples(then(integer_literal(2), [call("Expr.exp", json!({}))]))
+    ));
+    // A cast of an integer literal to an integer dtype keeps its value.
+    let cast = |number: i64, dtype: &str| {
+        then(
+            integer_literal(number),
+            [call("Expr.cast", json!({ "dtype": doc::dtype(dtype) }))],
+        )
+    };
+    assert!(!held(entry, samples(cast(2, "Int32"))));
+    assert!(held(entry, samples(cast(1_000_000_000, "UInt64"))));
+    assert!(held(
+        entry,
+        samples(cast(1_000, "Datetime(time_unit='ns', time_zone=None)"))
+    ));
     assert!(held(entry, samples(string_literal("1000000000"))));
     // A temporal value is read by Polars as its physical value.
     let stamp = literal(

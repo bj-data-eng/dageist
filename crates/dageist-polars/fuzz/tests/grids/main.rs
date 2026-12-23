@@ -57,6 +57,7 @@ mod range_bounds;
 mod range_counts;
 mod range_intervals;
 mod ranges;
+mod ranges_for_each_row;
 mod reinterpret;
 mod repeat_count;
 mod replace;

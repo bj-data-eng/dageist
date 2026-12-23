@@ -785,6 +785,8 @@ export const RULE_NAMES = [
   'sample-takes-n-or-a-fraction',
   'first-sorted-column-is-in-the-table',
   'date-diff-takes-dates-or-times',
+  'array-width-is-a-literal',
+  'time-range-bound-is-no-struct',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */
