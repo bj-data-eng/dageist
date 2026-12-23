@@ -302,17 +302,29 @@ mod tests {
     fn only_a_canonical_absolute_path_to_a_regular_file_is_observed() {
         let folder = Folder::new();
         let source = folder.file("source.csv", "value\n1\n");
-        let glob = folder.file("source[1].csv", "value\n2\n");
-        let pattern = folder.path.join("*.csv");
         let missing = folder.path.join("missing.csv");
 
         assert!(SourceIdentity::observe(&source).is_some());
         assert!(SourceIdentity::observe(&folder.path).is_none());
-        assert!(SourceIdentity::observe(&glob).is_none());
-        assert!(SourceIdentity::observe(&pattern).is_none());
         assert!(SourceIdentity::observe(&missing).is_none());
         assert!(SourceIdentity::observe(Path::new("source.csv")).is_none());
         assert!(SourceIdentity::observe(Path::new("")).is_none());
+    }
+
+    #[test]
+    fn a_file_whose_path_holds_pattern_characters_is_observed() {
+        let folder = Folder::new();
+        let parent = folder.path.join("p [2024] {1}");
+        fs::create_dir(&parent).expect("a fixture folder");
+        for name in ["set[1].csv", "brace{1,2}.csv", "any*.csv", "one?.csv"] {
+            // Windows permits neither character in a file name.
+            if cfg!(windows) && name.contains(['*', '?']) {
+                continue;
+            }
+            let path = parent.join(name);
+            fs::write(&path, "value\n1\n").expect("a fixture file");
+            assert!(SourceIdentity::observe(&path).is_some(), "{name}");
+        }
     }
 
     #[cfg(unix)]
