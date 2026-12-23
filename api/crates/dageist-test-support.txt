@@ -42,6 +42,7 @@ pub fn dageist_test_support::engine::FixtureEngine::frame(&self, schema: dageist
 pub fn dageist_test_support::engine::FixtureEngine::range_requests(&self) -> alloc::vec::Vec<dageist_engine_contract::polars::range::RangeRequest>
 pub fn dageist_test_support::engine::FixtureEngine::with_cast_literal(reply: dageist_test_support::questions::CastLiteralReply) -> Self
 pub fn dageist_test_support::engine::FixtureEngine::with_duration(reply: dageist_test_support::questions::DurationReply) -> Self
+pub fn dageist_test_support::engine::FixtureEngine::with_failing_duration() -> Self
 pub fn dageist_test_support::engine::FixtureEngine::with_range(reply: dageist_test_support::questions::RangeReply) -> Self
 pub fn dageist_test_support::engine::FixtureEngine::with_time_zone_policy(policy: dageist_engine_contract::timezone::TimeZonePolicy) -> Self
 impl dageist_engine_contract::engine::FrameSchemas for dageist_test_support::engine::FixtureEngine
@@ -66,6 +67,7 @@ pub struct dageist_test_support::questions::FixtureQuestions
 pub dageist_test_support::questions::FixtureQuestions::basic_literals: bool
 pub dageist_test_support::questions::FixtureQuestions::cast_literal: core::option::Option<dageist_test_support::questions::CastLiteralReply>
 pub dageist_test_support::questions::FixtureQuestions::duration: core::option::Option<dageist_test_support::questions::DurationReply>
+pub dageist_test_support::questions::FixtureQuestions::duration_fails: bool
 pub dageist_test_support::questions::FixtureQuestions::pattern: core::option::Option<dageist_test_support::questions::PatternReply>
 pub dageist_test_support::questions::FixtureQuestions::range: core::option::Option<dageist_test_support::questions::RangeReply>
 pub dageist_test_support::questions::FixtureQuestions::ranges_asked: std::sync::poison::mutex::Mutex<alloc::vec::Vec<dageist_engine_contract::polars::range::RangeRequest>>

@@ -121,6 +121,11 @@ pub type dageist_catalog::allowed::table::ContextKey = (&'static str, alloc::vec
 pub type dageist_catalog::allowed::table::DtypeKey = (&'static str, core::option::Option<&'static str>, core::option::Option<dageist_catalog::allowed::Representative>, core::option::Option<dageist_catalog::allowed::Representative>)
 pub type dageist_catalog::allowed::table::OptionKey = (&'static str, core::option::Option<dageist_catalog::allowed::Representative>, alloc::vec::Vec<dageist_catalog::allowed::table::OptionValue>)
 pub type dageist_catalog::allowed::table::OptionValue = (&'static str, alloc::string::String)
+pub enum dageist_catalog::allowed::AsofTolerance<'text>
+pub dageist_catalog::allowed::AsofTolerance::Boolean
+pub dageist_catalog::allowed::AsofTolerance::Duration(&'text str)
+pub dageist_catalog::allowed::AsofTolerance::Float(f64)
+pub dageist_catalog::allowed::AsofTolerance::Integer(i64)
 pub enum dageist_catalog::allowed::ContextPosition
 pub dageist_catalog::allowed::ContextPosition::Nested(dageist_catalog::allowed::Nested)
 pub dageist_catalog::allowed::ContextPosition::Outer(dageist_catalog::allowed::Outer)
@@ -272,6 +277,20 @@ pub dageist_catalog::allowed::StringListLiteral::List
 pub dageist_catalog::allowed::StringListLiteral::List::len: usize
 pub dageist_catalog::allowed::StringListLiteral::List::null: bool
 pub dageist_catalog::allowed::StringListLiteral::NullList
+pub struct dageist_catalog::allowed::AsofKey
+pub dageist_catalog::allowed::AsofKey::class: core::option::Option<dageist_catalog::allowed::Representative>
+pub dageist_catalog::allowed::AsofKey::nested: bool
+pub dageist_catalog::allowed::AsofKey::opaque: core::option::Option<dageist_catalog::allowed::Opaque>
+pub dageist_catalog::allowed::AsofKey::scale: core::option::Option<usize>
+impl dageist_catalog::allowed::AsofKey
+pub const fn dageist_catalog::allowed::AsofKey::is_known(self) -> bool
+pub struct dageist_catalog::allowed::AsofNames<'names>
+pub dageist_catalog::allowed::AsofNames::by: core::option::Option<&'names [alloc::string::String]>
+pub dageist_catalog::allowed::AsofNames::by_left: core::option::Option<&'names [alloc::string::String]>
+pub dageist_catalog::allowed::AsofNames::by_right: core::option::Option<&'names [alloc::string::String]>
+pub dageist_catalog::allowed::AsofNames::left_on: bool
+pub dageist_catalog::allowed::AsofNames::on: bool
+pub dageist_catalog::allowed::AsofNames::right_on: bool
 pub struct dageist_catalog::allowed::Context
 impl dageist_catalog::allowed::Context
 pub fn dageist_catalog::allowed::Context::all() -> alloc::vec::Vec<Self>
@@ -352,6 +371,12 @@ pub fn dageist_catalog::allowed::forbids_a_folded_function_in_a_key(context: dag
 pub fn dageist_catalog::allowed::forbids_an_array_slice_of(entry: &str, options: &[(&str, &str)], receiver: &dageist_engine_contract::types::Dtype) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_argument(entry: &str, parameter: &str, receiver: &dageist_engine_contract::types::Dtype, argument: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_argument_of_classes(entry: &str, parameter: &str, receiver: dageist_catalog::allowed::Representative, argument: dageist_catalog::allowed::Representative) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_asof_by_dtypes(left: &dageist_engine_contract::types::Dtype, right: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_asof_by_names(left: &[alloc::string::String], right: &[alloc::string::String]) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_asof_key(key: dageist_catalog::allowed::AsofKey, tolerance: core::option::Option<dageist_catalog::allowed::AsofTolerance<'_>>, nearest: bool, by: bool) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_asof_keys(given: dageist_catalog::allowed::AsofNames<'_>) -> core::option::Option<(core::option::Option<&'static str>, dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_asof_nested_by(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_asof_tolerance(tolerance: dageist_catalog::allowed::AsofTolerance<'_>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_constants(entry: &str, constants: &[(&str, dageist_catalog::call::Constant)], options: &[(&str, &str)], width: core::option::Option<usize>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_conversion(entry: &str, names: &[(&str, &str)], numbers: &[(&str, i64)], constants: &[(&str, dageist_catalog::call::Constant)], options: &[(&str, &str)], time_zones: &[(&str, core::option::Option<&str>)], parsed_dtype: core::option::Option<&dageist_engine_contract::types::Dtype>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_decay(entry: &str, floats: core::option::Option<&[(&str, f64)]>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
@@ -500,6 +525,7 @@ pub fn dageist_catalog::call::zfill_too_wide(call: &dageist_engine_contract::cal
 pub mod dageist_catalog::choices
 pub const dageist_catalog::choices::AMBIGUOUS: &[&str]
 pub const dageist_catalog::choices::APPROX_QUANTILE_METHOD: &[&str]
+pub const dageist_catalog::choices::ASOF_STRATEGY: &[&str]
 pub const dageist_catalog::choices::BUILD_SIDE: &[&str]
 pub const dageist_catalog::choices::BUSINESS_ROLL: &[&str]
 pub const dageist_catalog::choices::CLOSED: &[&str]

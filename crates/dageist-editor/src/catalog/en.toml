@@ -1897,6 +1897,76 @@ hint = "allow both frames to be computed in parallel up to the join"
 name = "force_parallel"
 hint = "force both frames to be computed in parallel up to the join"
 
+[entries."LazyFrame.join_asof"]
+name = "join_asof"
+hint = "each row joined with the row of other whose sorted key is nearest, in the direction of strategy; keys that are not sorted can give wrong matches without an error"
+head = "Join asof table"
+
+[entries."LazyFrame.join_asof".parameters.other]
+name = "other"
+hint = "LazyFrame to take the matched rows from"
+
+[entries."LazyFrame.join_asof".parameters.left_on]
+name = "left_on"
+hint = "sorted key of this frame"
+
+[entries."LazyFrame.join_asof".parameters.right_on]
+name = "right_on"
+hint = "sorted key of other"
+
+[entries."LazyFrame.join_asof".parameters.on]
+name = "on"
+hint = "sorted key of both frames, instead of left_on and right_on"
+
+[entries."LazyFrame.join_asof".parameters.by_left]
+name = "by_left"
+hint = "columns of this frame whose values must be equal before the keys are compared"
+
+[entries."LazyFrame.join_asof".parameters.by_right]
+name = "by_right"
+hint = "columns of other paired in order with by_left, each of the same dtype"
+
+[entries."LazyFrame.join_asof".parameters.by]
+name = "by"
+hint = "columns of both frames whose values must be equal before the keys are compared, instead of by_left and by_right"
+
+[entries."LazyFrame.join_asof".parameters.strategy]
+name = "strategy"
+hint = "which key of other matches: the last one not above the key of this frame, the first one not below it, or the nearest"
+
+[entries."LazyFrame.join_asof".parameters.strategy.choices]
+backward = "backward"
+forward = "forward"
+nearest = "nearest"
+
+[entries."LazyFrame.join_asof".parameters.suffix]
+name = "suffix"
+hint = "suffix for columns with a duplicate name"
+
+[entries."LazyFrame.join_asof".parameters.tolerance]
+name = "tolerance"
+hint = "largest distance of two matched keys: a number counts units of the key, which are days for a Date, ticks of the time unit for a Datetime or a Duration and nanoseconds for a Time; a duration string such as 1d is read for those four dtypes, one finer than that unit counts as zero, and beside a time-zone-aware Datetime 1d counts 24 hours and 1w 168 hours, also across a DST transition"
+
+[entries."LazyFrame.join_asof".parameters.allow_parallel]
+name = "allow_parallel"
+hint = "allow both frames to be computed in parallel up to the join"
+
+[entries."LazyFrame.join_asof".parameters.force_parallel]
+name = "force_parallel"
+hint = "force both frames to be computed in parallel up to the join"
+
+[entries."LazyFrame.join_asof".parameters.coalesce]
+name = "coalesce"
+hint = "merge the key of other into the key of this frame, where both are columns of one name"
+
+[entries."LazyFrame.join_asof".parameters.allow_exact_matches]
+name = "allow_exact_matches"
+hint = "match equal keys, and not only a smaller or a greater one"
+
+[entries."LazyFrame.join_asof".parameters.check_sortedness]
+name = "check_sortedness"
+hint = "refuse keys that are not sorted; Polars does not always check them where by is given, and its streaming engine does not check every row"
+
 [entries."LazyFrame.merge_sorted"]
 name = "merge_sorted"
 hint = "two tables sorted by key, merged by key; Polars marks the result as sorted without a check, so unsorted rows, nulls last or NaN in a float key can give rows out of order"

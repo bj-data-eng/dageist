@@ -336,6 +336,51 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::UpdateColumnsShareADtype => {
             "A column that both tables of `update` hold needs a supertype of its two dtypes: `Binary`, `Categorical` and `Enum` have one only with `String`, `Null` and their own dtype, and two `Struct`s need the same field names. Cast one of the two columns in a step before."
         }
+        // Python ignores `left_on`, `right_on`, `by_left` and `by_right` beside `on` and `by`, and
+        // refuses a key given on one side only; Polars refuses `by` columns given on one side only
+        // and two lengths that differ at schema resolution.
+        Rule::AsofKeysArePaired => {
+            "`join_asof` takes its key in `on`, or in both `left_on` and `right_on`, and its `by` columns in `by`, or in both `by_left` and `by_right` with as many names in one as in the other, or none. Give one of the two forms, with both sides."
+        }
+        // Polars refuses it at execution, with rows and without.
+        Rule::AsofKeyIsOrdered => {
+            "The key of `join_asof` must be numeric, temporal, `Boolean`, `String`, `Binary`, `Categorical` or `Enum`, not `Null`, `List`, `Array` or `Struct`. Cast the key in a step before."
+        }
+        // Without `by` Polars refuses such a key at execution, and with `by` it panics on it.
+        Rule::AsofNearestNeedsADistance => {
+            "`strategy=\"nearest\"` of `join_asof` needs a numeric, temporal or `Enum` key, because a `Boolean`, `String`, `Binary` or `Categorical` key has no distance. Use `backward` or `forward`, or cast the key in a step before."
+        }
+        // Polars refuses a number beside any other key at execution, panics on a duration string
+        // beside a key that is not temporal, and the in-memory engine ignores a number beside a
+        // `Categorical` key.
+        Rule::AsofToleranceFitsTheKey => {
+            "A numeric `tolerance` needs a numeric, temporal or `Enum` key, and a duration string a `Date`, `Datetime`, `Duration` or `Time` key. Write a `tolerance` of the key's distance, or remove it."
+        }
+        // Polars takes the absolute value of a negative one and reads a Boolean as 1 or 0.
+        Rule::AsofToleranceIsADistance => {
+            "`tolerance` of `join_asof` must be an integer or a float that is not negative, below `2^128` beside a key that is no float, or a duration string. Write the largest distance of two matched keys as one of these."
+        }
+        // Polars compares the stored integers of the key, so a tolerance of 2 is 0.02 at scale 2.
+        Rule::AsofToleranceIsNotScaled => {
+            "Polars reads a numeric `tolerance` beside a `Decimal` key in units of the key's scale, so the key must have a scale of 0. Cast the key to a float or an integer in a step before, or remove `tolerance`."
+        }
+        // The in-memory engine refuses an empty list on a table with rows, the streaming engine
+        // ignores it.
+        Rule::AsofByIsNotEmpty => {
+            "`by`, `by_left` and `by_right` of `join_asof` must name at least one column. Name the columns, or remove the parameter."
+        }
+        // Polars has no grouping of one nested column.
+        Rule::AsofByColumnIsNotNestedAlone => {
+            "The single `by` column of `join_asof` must not be a `List`, an `Array` or a `Struct`. Name a column of another dtype, such as a field of the `Struct` after `unnest`."
+        }
+        // Polars selects the names of each side, and refuses one selected twice beside two names.
+        Rule::AsofByNamesArePairedOnce => {
+            "A name that `by_left` or `by_right` writes twice must be paired with the same name each time. Remove the name written twice."
+        }
+        // Polars compares the stored numbers, so that an `Int32` matches a `Date`.
+        Rule::AsofByColumnsShareADtype => {
+            "Each pair of `by` columns of `join_asof` must have one dtype. Cast one of the two columns in a step before."
+        }
         // Polars refuses a name that is a column, whether the step reads it in on or index or not,
         // at schema resolution, whether the table has rows or not, in the in-memory and the
         // streaming engine.
@@ -785,6 +830,16 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::UpdateColumnsShareADtype
         | Rule::UpdateKeysArePaired
         | Rule::UpdateKeyNamesAreNotRepeated
+        | Rule::AsofByColumnIsNotNestedAlone
+        | Rule::AsofByColumnsShareADtype
+        | Rule::AsofByIsNotEmpty
+        | Rule::AsofByNamesArePairedOnce
+        | Rule::AsofKeyIsOrdered
+        | Rule::AsofKeysArePaired
+        | Rule::AsofNearestNeedsADistance
+        | Rule::AsofToleranceFitsTheKey
+        | Rule::AsofToleranceIsADistance
+        | Rule::AsofToleranceIsNotScaled
         | Rule::UniqueKeyIsNotABareValue
         | Rule::FillNullTakesAValueOrAStrategy
         | Rule::FillNullLimitNeedsADirection
@@ -1149,6 +1204,280 @@ pub fn forbids_update_keys(
                 format!("`{parameter}` writes `{}` twice", twice.1),
             ))
         })
+}
+
+/// The names a `join_asof` gives for its keys and its `by` columns, by parameter: a key only
+/// by whether it is given.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AsofNames<'names> {
+    /// Whether `on` is given.
+    pub on: bool,
+    /// Whether `left_on` is given.
+    pub left_on: bool,
+    /// Whether `right_on` is given.
+    pub right_on: bool,
+    /// The names of `by`, where it is given.
+    pub by: Option<&'names [String]>,
+    /// The names of `by_left`, where it is given.
+    pub by_left: Option<&'names [String]>,
+    /// The names of `by_right`, where it is given.
+    pub by_right: Option<&'names [String]>,
+}
+
+/// The rule that forbids `join_asof` the keys and `by` columns it is given, if one does, with the
+/// parameter it is said at, or `None` where no parameter is given at all.
+#[must_use]
+pub fn forbids_asof_keys(given: AsofNames<'_>) -> Option<(Option<&'static str>, Rule, String)> {
+    let paired =
+        |parameter, said: &str| Some((parameter, Rule::AsofKeysArePaired, said.to_owned()));
+    if given.on {
+        if given.left_on {
+            return paired(Some("left_on"), "`left_on` is given beside `on`");
+        }
+        if given.right_on {
+            return paired(Some("right_on"), "`right_on` is given beside `on`");
+        }
+    } else {
+        match (given.left_on, given.right_on) {
+            (true, false) => {
+                return paired(Some("left_on"), "`left_on` is given without `right_on`");
+            }
+            (false, true) => {
+                return paired(Some("right_on"), "`right_on` is given without `left_on`");
+            }
+            (false, false) => {
+                return paired(None, "neither `on` nor `left_on` and `right_on` is given");
+            }
+            (true, true) => {}
+        }
+    }
+    if given.by.is_some() {
+        if given.by_left.is_some() {
+            return paired(Some("by_left"), "`by_left` is given beside `by`");
+        }
+        if given.by_right.is_some() {
+            return paired(Some("by_right"), "`by_right` is given beside `by`");
+        }
+    } else {
+        match (given.by_left, given.by_right) {
+            (Some(_), None) => {
+                return paired(Some("by_left"), "`by_left` is given without `by_right`");
+            }
+            (None, Some(_)) => {
+                return paired(Some("by_right"), "`by_right` is given without `by_left`");
+            }
+            (Some(left), Some(right)) if left.len() != right.len() => {
+                return paired(
+                    Some("by_right"),
+                    &format!(
+                        "`by_left` names {} and `by_right` {}",
+                        left.len(),
+                        right.len()
+                    ),
+                );
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The rule that forbids `by` columns of `join_asof` that are paired `left` with `right`, of one
+/// length, where a name written twice on one side is not paired with one name of the other.
+#[must_use]
+pub fn forbids_asof_by_names(left: &[String], right: &[String]) -> Option<(Rule, String)> {
+    let pairs: Vec<(&String, &String)> = left.iter().zip(right).collect();
+    pairs.iter().enumerate().find_map(|(at, (first, second))| {
+        pairs[..at].iter().find_map(|(held_first, held_second)| {
+            if (first == held_first) == (second == held_second) {
+                return None;
+            }
+            let twice = if first == held_first { first } else { second };
+            Some((
+                Rule::AsofByNamesArePairedOnce,
+                format!("`{twice}` is paired with two names"),
+            ))
+        })
+    })
+}
+
+/// What `join_asof` is given as `tolerance`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AsofTolerance<'text> {
+    /// An integer.
+    Integer(i64),
+    /// A float.
+    Float(f64),
+    /// A duration string.
+    Duration(&'text str),
+    /// `True` or `False`.
+    Boolean,
+}
+
+/// What `join_asof` reads of a key: its class, the dtype of no class it is, whether it is
+/// nested, and for a `Decimal` its scale. The class and the dtype of no class are `None` where the
+/// dtype is not known.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AsofKey {
+    /// The class of the key.
+    pub class: Option<Representative>,
+    /// The `Binary`, `Categorical` or `Enum` the key is.
+    pub opaque: Option<Opaque>,
+    /// Whether the key is a `List`, an `Array` or a `Struct`, which has no class where its
+    /// elements or fields are nested.
+    pub nested: bool,
+    /// The scale of the `Decimal` the key is.
+    pub scale: Option<usize>,
+}
+
+impl AsofKey {
+    /// Whether the dtype of the key is known.
+    #[must_use]
+    pub const fn is_known(self) -> bool {
+        self.class.is_some() || self.opaque.is_some() || self.nested
+    }
+
+    const fn is_nested_or_null(self) -> bool {
+        self.nested
+            || matches!(
+                self.class,
+                Some(
+                    Representative::Null
+                        | Representative::Struct
+                        | Representative::List(_)
+                        | Representative::Array(_)
+                )
+            )
+    }
+
+    const fn has_no_distance(self) -> bool {
+        matches!(
+            self.class,
+            Some(Representative::Boolean | Representative::String)
+        ) || matches!(self.opaque, Some(Opaque::Binary | Opaque::Categorical))
+    }
+
+    const fn is_temporal(self) -> bool {
+        matches!(
+            self.class,
+            Some(
+                Representative::Date
+                    | Representative::Time
+                    | Representative::Datetime
+                    | Representative::DatetimeZoned
+                    | Representative::Duration
+            )
+        )
+    }
+
+    const fn is_float(self) -> bool {
+        matches!(
+            self.class,
+            Some(Representative::Float16 | Representative::Float32 | Representative::Float64)
+        )
+    }
+}
+
+/// The rule that forbids `join_asof` the value of `tolerance`, whatever its keys are: a Boolean,
+/// and a negative integer or float.
+#[must_use]
+pub fn forbids_asof_tolerance(tolerance: AsofTolerance<'_>) -> Option<(Rule, String)> {
+    let negative = |said: String| Some((Rule::AsofToleranceIsADistance, said));
+    match tolerance {
+        AsofTolerance::Boolean => negative("`tolerance` is a `Boolean`".to_owned()),
+        AsofTolerance::Integer(amount) if amount < 0 => negative(format!("`{amount}` is negative")),
+        AsofTolerance::Float(amount) if amount < 0.0 => negative(format!("`{amount}` is negative")),
+        _ => None,
+    }
+}
+
+/// The rule that forbids `join_asof` the key `key` beside `tolerance` and `strategy="nearest"`, as
+/// `nearest` says, and `by` columns, as `by` says. A key whose dtype is not known is refused
+/// where the step is one that panics or gives wrong rows for some dtype.
+#[must_use]
+pub fn forbids_asof_key(
+    key: AsofKey,
+    tolerance: Option<AsofTolerance<'_>>,
+    nearest: bool,
+    by: bool,
+) -> Option<(Rule, String)> {
+    let unknown = "the dtype of the key is not known";
+    if key.is_nested_or_null() {
+        return Some((
+            Rule::AsofKeyIsOrdered,
+            "the key is `Null` or nested".to_owned(),
+        ));
+    }
+    if let Some(tolerance) = tolerance {
+        let duration = matches!(tolerance, AsofTolerance::Duration(_));
+        if !key.is_known() {
+            return Some((Rule::AsofToleranceFitsTheKey, unknown.to_owned()));
+        }
+        if key.has_no_distance() {
+            return Some((
+                Rule::AsofToleranceFitsTheKey,
+                "the key has no distance".to_owned(),
+            ));
+        }
+        if duration && !key.is_temporal() {
+            return Some((
+                Rule::AsofToleranceFitsTheKey,
+                "the key is not temporal".to_owned(),
+            ));
+        }
+        if !duration {
+            if key.class == Some(Representative::Decimal) && key.scale != Some(0) {
+                let said = match key.scale {
+                    Some(scale) => format!("the key is a `Decimal` of scale {scale}"),
+                    None => "the scale of the `Decimal` key is not known".to_owned(),
+                };
+                return Some((Rule::AsofToleranceIsNotScaled, said));
+            }
+            if let AsofTolerance::Float(amount) = tolerance
+                && !key.is_float()
+                && amount >= TWO_TO_THE_128
+            {
+                return Some((
+                    Rule::AsofToleranceIsADistance,
+                    format!("`{amount:e}` is `2^128` or more beside a key that is no float"),
+                ));
+            }
+        }
+    }
+    if nearest && (key.has_no_distance() || (by && !key.is_known())) {
+        let said = if key.is_known() {
+            "the key has no distance"
+        } else {
+            unknown
+        };
+        return Some((Rule::AsofNearestNeedsADistance, said.to_owned()));
+    }
+    None
+}
+
+/// The smallest float Polars cannot read as the distance of two integers, `2^128`.
+const TWO_TO_THE_128: f64 = 340_282_366_920_938_463_463_374_607_431_768_211_456.0;
+
+/// The rule that forbids `join_asof` the one `by` column of the dtype `dtype`, where it is nested.
+#[must_use]
+pub fn forbids_asof_nested_by(dtype: &Dtype) -> Option<(Rule, String)> {
+    matches!(dtype, Dtype::List(_) | Dtype::Array(..) | Dtype::Struct(_)).then(|| {
+        (
+            Rule::AsofByColumnIsNotNestedAlone,
+            format!("the `by` column is {dtype}"),
+        )
+    })
+}
+
+/// The rule that forbids `join_asof` a pair of `by` columns of the dtypes `left` and `right`.
+#[must_use]
+pub fn forbids_asof_by_dtypes(left: &Dtype, right: &Dtype) -> Option<(Rule, String)> {
+    (left != right).then(|| {
+        (
+            Rule::AsofByColumnsShareADtype,
+            format!("the two columns are {left} and {right}"),
+        )
+    })
 }
 
 /// The supertype of the dtype `held` of the columns an unpivot has turned into rows so far and the
@@ -2192,6 +2521,16 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::UpdateColumnsShareADtype
         | Rule::UpdateKeysArePaired
         | Rule::UpdateKeyNamesAreNotRepeated
+        | Rule::AsofByColumnIsNotNestedAlone
+        | Rule::AsofByColumnsShareADtype
+        | Rule::AsofByIsNotEmpty
+        | Rule::AsofByNamesArePairedOnce
+        | Rule::AsofKeyIsOrdered
+        | Rule::AsofKeysArePaired
+        | Rule::AsofNearestNeedsADistance
+        | Rule::AsofToleranceFitsTheKey
+        | Rule::AsofToleranceIsADistance
+        | Rule::AsofToleranceIsNotScaled
         | Rule::UniqueKeyIsNotABareValue
         | Rule::FillNullTakesAValueOrAStrategy
         | Rule::FillNullLimitNeedsADirection

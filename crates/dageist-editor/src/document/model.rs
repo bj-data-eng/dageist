@@ -143,6 +143,11 @@ fn hole_in_call(call: &Call, path: &mut Vec<Segment>) -> bool {
     false
 }
 
+/// Whether `value` holds a hole, a part still to be picked.
+pub(super) fn holds_a_hole(value: &Value) -> bool {
+    hole_in_value(value, &mut Vec::new())
+}
+
 fn hole_in_value(value: &Value, path: &mut Vec<Segment>) -> bool {
     match value {
         Value::Expression(expression) => hole_in_expression(expression, path),

@@ -268,6 +268,11 @@ pub fn step_entry(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepEntry> {
             setting_of("right_on")?,
             ("how", Setting::Word(JOIN_HOW.to_owned())),
         ],
+        "LazyFrame.join_asof" => vec![
+            ("other", first_table()),
+            setting_of("left_on")?,
+            setting_of("right_on")?,
+        ],
         "LazyFrame.merge_sorted" => vec![("other", first_table()), setting_of("key")?],
         // `update` with no key matches the rows by row index.
         "LazyFrame.update" => vec![("other", first_table())],

@@ -23,6 +23,7 @@
 //! connected input leaves what follows it unknown.
 
 mod arguments;
+mod asof;
 mod by_index;
 mod conditions;
 pub(super) mod counts;
@@ -302,6 +303,7 @@ impl Step {
             undecided_folds: 0,
             repeated_comparisons: 0,
             keyed_unnests: 0,
+            on_of_other: None,
             names: Vec::new(),
             fulls: Vec::new(),
             written: Vec::new(),
@@ -335,6 +337,7 @@ impl Step {
         walker.step_options(self.call());
         walker.nan_test_columns()?;
         walker.quantile_share(&given)?;
+        walker.asof_join(&given)?;
         walker.run_over_columns()?;
         walker.reshape_columns()?;
         walker.gather_indices();
@@ -634,6 +637,9 @@ struct Walker<'a> {
     /// How many unnests stood in a join's key, whose columns are written by how many keys the
     /// other table expands to.
     keyed_unnests: usize,
+    /// What the `on` of a join gives where it is walked against the other table, which the
+    /// arguments the step is given do not say.
+    on_of_other: Option<Operand>,
     /// The names the walk has met expressions written under, which a [`NameAt`] points into.
     names: Vec<String>,
     /// The dtypes in full the walk has met, which a [`FullAt`] points into.

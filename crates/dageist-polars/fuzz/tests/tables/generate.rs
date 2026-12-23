@@ -2275,6 +2275,11 @@ fn option_step(
             ("other", Argument::Table(frames.other(empty))),
             ("on", expressions(vec![column("u")])),
         ],
+        // An asof join matches by a key that is sorted in both tables, which `u` is.
+        "LazyFrame.join_asof" => vec![
+            ("other", Argument::Table(frames.other(empty))),
+            ("on", Argument::Expression(column("u"))),
+        ],
         // A merge takes a table of the same schema as the one it starts from, and a key that both
         // hold.
         "LazyFrame.merge_sorted" => vec![

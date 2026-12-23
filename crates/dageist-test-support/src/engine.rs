@@ -40,6 +40,14 @@ impl FixtureEngine {
         engine
     }
 
+    /// An engine that fails on every duration question, as one that is cancelled does.
+    #[must_use]
+    pub fn with_failing_duration() -> Self {
+        let mut engine = Self::new();
+        engine.questions.duration_fails = true;
+        engine
+    }
+
     pub fn with_cast_literal(reply: CastLiteralReply) -> Self {
         let mut engine = Self::new();
         engine.questions.cast_literal = Some(reply);

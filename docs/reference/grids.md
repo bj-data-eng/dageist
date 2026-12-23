@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 65 grid files with 413 grids. The engine worker judges the cells of 383 of them.
+The folder has 66 grid files with 422 grids. The engine worker judges the cells of 392 of them.
 
 ## Grid files
 
@@ -31,6 +31,7 @@ The folder has 65 grid files with 413 grids. The engine worker judges the cells 
 | [`group_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/group_keys.rs) | 1 | Yes | The grid of this file asks about the keys of a group by. Each key stands with every finish that reads a column, a literal or no column. The table has zero rows or three rows. |
 | [`group_window.rs`](../../crates/dageist-polars/fuzz/tests/grids/group_window.rs) | 2 | No | The grids of this file ask about a window in the aggregates of a group by, or in the condition of its `having`. The keys make as many groups as the table has rows, or fewer, or more. |
 | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | 12 | Yes | The grids of this file hold to Polars nine functions that combine several expressions. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`join_asof.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) | 9 | Yes | The grids of this file hold to Polars the step `LazyFrame.join_asof`. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`join_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_keys.rs) | 1 | No | The grid of this file asks Polars alone about each join-key case, at schema resolution. The engine tests of the same join keys check the walk's refusal paths, rules and contexts. |
 | [`kernels.rs`](../../crates/dageist-polars/fuzz/tests/grids/kernels.rs) | 3 | Yes | The grids of this file hold to Polars what a group by evaluates on the values of each group, in `agg` and in `having`. They check that the walk and Polars both allow or both refuse the step of each cell. Each case is also asked in a select. The select shows whether a refusal comes from the group. |
 | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | 19 | Yes | The grids of this file hold to Polars the lists of keys and of Booleans of five entries. They check that the walk and Polars both allow or both refuse the step of each cell. |
@@ -86,6 +87,15 @@ The folder has 65 grid files with 413 grids. The engine worker judges the cells 
 | --- | --- | --- |
 | `array-get-indices-in-the-width` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
 | `array-get-indices-of-every-integer` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
+| `asof-by` | [`join_asof.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) | Yes |
+| `asof-by-pairs` | [`join_asof.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) | Yes |
+| `asof-forms` | [`join_asof.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) | Yes |
+| `asof-key-pairs` | [`join_asof.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) | Yes |
+| `asof-keys` | [`join_asof.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) | Yes |
+| `asof-names` | [`join_asof.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) | Yes |
+| `asof-options` | [`join_asof.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) | Yes |
+| `asof-order` | [`join_asof.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) | Yes |
+| `asof-tolerance` | [`join_asof.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) | Yes |
 | `business-days-contexts` | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | Yes |
 | `business-days-count-counts` | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | Yes |
 | `business-days-count-operands` | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | Yes |

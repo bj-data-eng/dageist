@@ -39,9 +39,11 @@ pub use eligibility::{
 pub use list_literal::{ListElement, list_literal_dtype};
 pub use measuring_frame::without_the_measuring_frame;
 pub use rules::{
-    FillGiven, Opaque, ReinterpretGiven, SampleGiven, ShiftFill, Shifted, StringListLiteral,
-    boolean_needed, clause_quotes_polars, forbids, forbids_a_folded_function_in_a_key,
-    forbids_an_array_slice_of, forbids_argument, forbids_argument_of_classes, forbids_constants,
+    AsofKey, AsofNames, AsofTolerance, FillGiven, Opaque, ReinterpretGiven, SampleGiven, ShiftFill,
+    Shifted, StringListLiteral, boolean_needed, clause_quotes_polars, forbids,
+    forbids_a_folded_function_in_a_key, forbids_an_array_slice_of, forbids_argument,
+    forbids_argument_of_classes, forbids_asof_by_dtypes, forbids_asof_by_names, forbids_asof_key,
+    forbids_asof_keys, forbids_asof_nested_by, forbids_asof_tolerance, forbids_constants,
     forbids_conversion, forbids_decay, forbids_end, forbids_explode_of,
     forbids_explode_without_columns, forbids_fill_given, forbids_first_sorted_column,
     forbids_gather_indices_of, forbids_integers, forbids_non_elementwise_key,

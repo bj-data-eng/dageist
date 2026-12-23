@@ -52,6 +52,9 @@
       "entry": "LazyFrame.join"
     },
     {
+      "entry": "LazyFrame.join_asof"
+    },
+    {
       "entry": "LazyFrame.last"
     },
     {

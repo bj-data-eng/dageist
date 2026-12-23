@@ -86,7 +86,7 @@ impl Step {
                 Some(other) => say.given(other),
                 None => String::new(),
             },
-            "LazyFrame.join" => {
+            "LazyFrame.join" | "LazyFrame.join_asof" => {
                 let table = match call.argument("other") {
                     Some(Value::Table(name)) => name.clone(),
                     _ => String::new(),

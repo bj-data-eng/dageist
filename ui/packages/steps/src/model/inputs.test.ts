@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { decodeNode } from '@dageist/host';
+import { decodeCatalogue, decodeNode } from '@dageist/host';
 import type { CallView } from '@dageist/host';
 
+import catalogueFixture from '../../../host/fixtures/catalogue.json';
 import nodeFixture from '../../../host/fixtures/node-inputs.json';
 import {
   columnHint,
@@ -49,6 +50,29 @@ describe('the columns a parameter is picked from', () => {
   it('are none where the table named there is not connected, or no table is named', () => {
     expect(names('other', 'absent')).toEqual([]);
     expect(names('on_columns', 'step_sla')).toEqual([]);
+  });
+});
+
+describe('the parameters of `join_asof` that are picked from the second table', () => {
+  const entry = decodeCatalogue(catalogueFixture).entries.find(
+    (candidate) => candidate.id === 'LazyFrame.join_asof',
+  );
+  const given = [{ name: 'order_id', dtype: 'Int64' }];
+  const picked = (name: string) => {
+    const parameter = entry?.parameters.find((candidate) => candidate.name === name);
+    if (parameter === undefined) throw new Error(`no parameter ${name}`);
+    return columnsReadBy(parameter, joining('step_sla'), node, given).map((column) => column.name);
+  };
+
+  it('are `right_on` and `by_right`', () => {
+    expect(picked('right_on')).toEqual(['step', 'sla_days']);
+    expect(picked('by_right')).toEqual(['step', 'sla_days']);
+  });
+
+  it('are not the others, which are picked from the columns of the step', () => {
+    for (const name of ['left_on', 'on', 'by_left', 'by']) {
+      expect(picked(name)).toEqual(['order_id']);
+    }
   });
 });
 

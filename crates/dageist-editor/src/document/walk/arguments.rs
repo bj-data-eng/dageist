@@ -186,12 +186,9 @@ impl Walker<'_> {
                 self.context_positions.pop();
                 self.context_positions
                     .push(ContextPosition::Outer(Outer::JoinRight));
-                self.value(
-                    given.value(),
-                    given.parameter(),
-                    Some(false),
-                    &mut Vec::new(),
-                )?;
+                let mut of_other = Vec::new();
+                self.value(given.value(), given.parameter(), Some(false), &mut of_other)?;
+                self.on_of_other = of_other.pop().map(|(_, operand)| operand);
             }
             if context_position.is_some() {
                 self.context_positions.pop();
@@ -288,7 +285,10 @@ impl Walker<'_> {
         let in_on = matches!(
             self.path.first(),
             Some(Segment::Parameter(parameter)) if parameter == "on"
-        ) && self.step.entry_id() == "LazyFrame.join";
+        ) && matches!(
+            self.step.entry_id(),
+            "LazyFrame.join" | "LazyFrame.join_asof"
+        );
         if !in_on || call.entry_id() != "polars.col" || Self::names_several(call) {
             return;
         }

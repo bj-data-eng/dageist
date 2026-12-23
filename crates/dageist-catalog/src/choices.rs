@@ -5,6 +5,9 @@ pub const VALIDATE: &[&str] = &["m:m", "m:1", "1:m", "1:1"];
 pub const MAINTAIN_ORDER: &[&str] = &["none", "left", "right", "left_right", "right_left"];
 /// The words Python's `update` takes for `how`, the join strategy it matches the rows by.
 pub const UPDATE_HOW: &[&str] = &["left", "inner", "full"];
+/// The words Python's `join_asof` takes for `strategy`, which key of `other` it matches: the last
+/// that is not above the key of the table, the first that is not below it, or the nearest.
+pub const ASOF_STRATEGY: &[&str] = &["backward", "forward", "nearest"];
 pub const BUILD_SIDE: &[&str] = &[
     "auto",
     "prefer_left",

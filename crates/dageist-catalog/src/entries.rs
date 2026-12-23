@@ -5,11 +5,11 @@
 //! `()`. A double-starred parameter (`**named_exprs`) has kind pairs and default `{}`.
 
 use crate::choices::{
-    AMBIGUOUS, APPROX_QUANTILE_METHOD, BUILD_SIDE, BUSINESS_ROLL, CLOSED, COLUMN_NAMING,
-    CORRELATION_METHOD, DATE_DIFF_UNIT, EPOCH_UNIT, ERROR_TIGHTNESS, FILL_STRATEGY, HOW,
-    MAINTAIN_ORDER, MAPPING_STRATEGY, NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD,
-    ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, STRING_ENCODING, TIME_UNIT, UNICODE_FORM,
-    UNIQUE_KEEP, UPDATE_HOW, VALIDATE,
+    AMBIGUOUS, APPROX_QUANTILE_METHOD, ASOF_STRATEGY, BUILD_SIDE, BUSINESS_ROLL, CLOSED,
+    COLUMN_NAMING, CORRELATION_METHOD, DATE_DIFF_UNIT, EPOCH_UNIT, ERROR_TIGHTNESS, FILL_STRATEGY,
+    HOW, MAINTAIN_ORDER, MAPPING_STRATEGY, NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD,
+    RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, STRING_ENCODING, TIME_UNIT,
+    UNICODE_FORM, UNIQUE_KEEP, UPDATE_HOW, VALIDATE,
 };
 
 use super::{
@@ -247,7 +247,7 @@ const EWM_BIAS: Parameter = boolean("bias", "False").keyword_only();
 const EWM_IGNORE_NULLS: Parameter = boolean("ignore_nulls", "False").keyword_only();
 
 /// `half_life` of a time-based exponentially weighted method: the duration in which a weight falls
-/// to a half, a duration string that is no month, and for a key in a time zone no day or week,
+/// to a half, a duration string that is no month, and for a time-zone-aware key no day or week,
 /// which Polars takes as a constant duration.
 const EWM_HALF_LIFE: Parameter = required("half_life", Kind::Duration, Shape::One)
     .keyword_only()
@@ -4157,6 +4157,46 @@ pub(super) const ENTRIES: &[Entry] = &[
             optional("build_side", Kind::Choice(BUILD_SIDE), Shape::One, "'auto'").keyword_only(),
             boolean("allow_parallel", "True").keyword_only(),
             boolean("force_parallel", "False").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.join_asof"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            required("other", Kind::Table, Shape::One),
+            optional("left_on", EXPRESSION, Shape::One, "None").keyword_only(),
+            optional("right_on", EXPRESSION, Shape::One, "None")
+                .reading_columns_of("other")
+                .keyword_only(),
+            optional("on", EXPRESSION, Shape::One, "None").keyword_only(),
+            optional("by_left", Kind::Column, Shape::Many, "None").keyword_only(),
+            optional("by_right", Kind::Column, Shape::Many, "None")
+                .reading_columns_of("other")
+                .keyword_only(),
+            optional("by", Kind::Column, Shape::Many, "None").keyword_only(),
+            optional(
+                "strategy",
+                Kind::Choice(ASOF_STRATEGY),
+                Shape::One,
+                "'backward'",
+            )
+            .keyword_only(),
+            optional(
+                "suffix",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "'_right'",
+            )
+            .keyword_only(),
+            optional("tolerance", Kind::Value(ValueType::Any), Shape::One, "None").keyword_only(),
+            boolean("allow_parallel", "True").keyword_only(),
+            boolean("force_parallel", "False").keyword_only(),
+            boolean("coalesce", "True").keyword_only(),
+            boolean("allow_exact_matches", "True").keyword_only(),
+            boolean("check_sortedness", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
