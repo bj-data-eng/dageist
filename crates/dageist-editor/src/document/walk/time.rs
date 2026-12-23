@@ -742,6 +742,12 @@ impl Walker<'_> {
                     None => class.map(ResultDtype::of_class_alone),
                 };
             }
+            // The dtype of the integers is the one the call is given, whatever bounds it is given,
+            // and the tables measure it only beside a bound.
+            "polars.int_ranges" => {
+                return made_dtype(root, self.questions.time_zone_policy())
+                    .map(ResultDtype::of_dtype);
+            }
             "polars.datetime_ranges" => self.datetime_of_range(root, arguments),
             "polars.linear_spaces" => self.sample_of_each_row(arguments),
             _ => return None,
