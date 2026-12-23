@@ -3,7 +3,8 @@
 
 use super::literals::{is_a_numeric_string, is_an_integer_or_float_cast_literal};
 use super::{Cur, Operand, WalkedCall, Walker, Zone};
-use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
+use dageist_catalog::allowed::{Inner, Representative, ResultDtype, dtype_name};
+use dageist_catalog::interval::range_interval;
 use dageist_catalog::{Entry, Kind, Role, parses_strings_to_temporal};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
@@ -328,13 +329,19 @@ pub(super) fn made_dtype(root: &Call, policy: TimeZonePolicy) -> Option<Dtype> {
         }),
         "polars.date_range" => Some(Dtype::Date),
         "polars.time_range" => Some(Dtype::Time),
+        "polars.int_ranges" => Some(Dtype::List(Box::new(match root.argument("dtype") {
+            Some(Value::Dtype(dtype)) => dtype.as_dtype().clone(),
+            _ => Dtype::Int64,
+        }))),
+        "polars.date_ranges" => Some(Dtype::List(Box::new(Dtype::Date))),
+        "polars.time_ranges" => Some(Dtype::List(Box::new(Dtype::Time))),
         // The unit and the zone of `Datetime` values that a range makes are those of its bounds
         // unless it is told: they are known here where the call tells them, and by the bounds
         // otherwise.
         "polars.datetime_range" => {
             let interval = match root.argument("interval") {
-                Some(Value::Duration(duration)) => duration.as_str(),
-                _ => "1d",
+                Some(Value::Duration(duration)) => range_interval(duration),
+                _ => "1d".to_owned(),
             };
             let unit = match time_unit_word(root, "time_unit") {
                 Some(word) => unit(&word),
@@ -433,7 +440,8 @@ pub(super) fn is_folded_into_a_literal(
 
 /// Why the two bounds of a linear space are of dtypes that have none in common, where both are
 /// known: two integer or float bounds make floats, and a `Datetime`, a `Time` or a `Duration` has a
-/// supertype only with its own dtype. Each bound is named as the dtype `given` of it,
+/// supertype only with its own dtype, its time unit and time zone included. Each bound is named as
+/// the dtype `given` of it,
 /// where the walk holds it, and as its class where it does not; a literal without an explicit dtype
 /// is named so, which is no dtype.
 pub(super) fn incompatible_bounds(
@@ -442,7 +450,10 @@ pub(super) fn incompatible_bounds(
     given: &dyn Fn(&Operand) -> Option<Dtype>,
 ) -> Option<String> {
     use Representative as R;
-    if root.entry_id() != "polars.linear_space" {
+    if !matches!(
+        root.entry_id(),
+        "polars.linear_space" | "polars.linear_spaces"
+    ) {
         return None;
     }
     let operand = |name: &str| {
@@ -480,12 +491,21 @@ pub(super) fn incompatible_bounds(
                 | R::Float64
         )
     };
+    // Two `Datetime` values of one class may be of two time units, and two `Duration` values too.
+    let of_one_dtype = || match (
+        operand("start").and_then(given),
+        operand("end").and_then(given),
+    ) {
+        (Some(first), Some(last)) => first == last,
+        _ => true,
+    };
     let compatible = (integer_or_float(first) && integer_or_float(last))
         || (first == last
             && matches!(
                 first,
                 R::Date | R::Datetime | R::DatetimeZoned | R::Time | R::Duration
-            ));
+            )
+            && of_one_dtype());
     let named = |name: &str, class: R| match operand(name) {
         Some(operand) if operand.literal_without_dtype.is_some() => {
             "a literal without an explicit dtype".to_owned()
@@ -502,6 +522,45 @@ pub(super) fn incompatible_bounds(
             named("end", last)
         )
     })
+}
+
+/// Why `date_diff` is given values that it does not count between, where the walk knows them: a
+/// `Time` beside a `Date` or a `Datetime`, and a unit of a day or longer of `Time` values. A value
+/// of another dtype is refused by the tables.
+pub(super) fn date_diff_refused(root: &Call, arguments: &[(String, Operand)]) -> Option<String> {
+    use Representative as R;
+    if root.entry_id() != "polars.date_diff" {
+        return None;
+    }
+    let class_of = |name: &str| {
+        arguments
+            .iter()
+            .find(|(given, _)| given == name)
+            .and_then(|(_, operand)| operand.dtype)
+    };
+    let (start, end) = (class_of("start"), class_of("end"));
+    let is_date_or_datetime =
+        |class: Option<R>| matches!(class, Some(R::Date | R::Datetime | R::DatetimeZoned));
+    if (start == Some(R::Time) && is_date_or_datetime(end))
+        || (end == Some(R::Time) && is_date_or_datetime(start))
+    {
+        let named = |class: Option<R>| class.map_or_else(String::new, |class| class.class_name());
+        return Some(format!(
+            "`start` is {} and `end` is {}",
+            named(start),
+            named(end)
+        ));
+    }
+    let of_time = start == Some(R::Time) || end == Some(R::Time);
+    match root.argument("unit") {
+        Some(Value::Choice(unit))
+            if of_time
+                && matches!(unit.as_str(), "year" | "quarter" | "month" | "week" | "day") =>
+        {
+            Some(format!("`unit` is '{unit}', and the values are Time"))
+        }
+        _ => None,
+    }
 }
 
 /// The class of what a range or a repeat gives where it is the arguments that decide it: the dtype
@@ -545,15 +604,236 @@ pub(super) fn range_class(
                     }))
         })
     };
+    // The class of the values of a linear space.
+    let of_samples = || match (class_of("start"), class_of("end")) {
+        (Some(R::Float32), Some(R::Float32)) => Some(R::Float32),
+        (Some(R::Float16), Some(R::Float16)) => Some(R::Float16),
+        (Some(R::Date), Some(R::Date)) => Some(R::Datetime),
+        (Some(first), Some(last))
+            if first == last
+                && matches!(
+                    first,
+                    R::Datetime | R::DatetimeZoned | R::Time | R::Duration
+                ) =>
+        {
+            Some(first)
+        }
+        _ if is_integer_or_float_argument("start") && is_integer_or_float_argument("end") => {
+            Some(R::Float64)
+        }
+        _ => None,
+    };
+    // The class of the values of a range of `Datetime` values.
+    let of_datetimes = || {
+        let zone_given = matches!(
+            root.argument("time_zone"),
+            Some(Value::TimeZone(Some(text)))
+                if matches!(resolve_time_zone(text, policy), Ok(Some(_)))
+        );
+        match (class_of("start"), class_of("end")) {
+            _ if zone_given => Some(R::DatetimeZoned),
+            (Some(R::DatetimeZoned), _) | (_, Some(R::DatetimeZoned)) => Some(R::DatetimeZoned),
+            (Some(R::Date | R::Datetime), Some(R::Date | R::Datetime)) => Some(R::Datetime),
+            _ => None,
+        }
+    };
     match root.entry_id() {
         "polars.repeat" => match root.argument("dtype") {
             Some(Value::Dtype(dtype)) => Representative::of(dtype.as_dtype()),
             _ => class_of("value"),
         },
-        "polars.linear_space" => match (class_of("start"), class_of("end")) {
-            (Some(R::Float32), Some(R::Float32)) => Some(R::Float32),
-            (Some(R::Float16), Some(R::Float16)) => Some(R::Float16),
-            (Some(R::Date), Some(R::Date)) => Some(R::Datetime),
+        "polars.linear_space" => of_samples(),
+        "polars.linear_spaces" => {
+            let inner = Inner::of_class(of_samples()?)?;
+            Some(if is_given_as_an_array(root) {
+                R::Array(inner)
+            } else {
+                R::List(inner)
+            })
+        }
+        "polars.datetime_range" => of_datetimes(),
+        "polars.datetime_ranges" => Inner::of_class(of_datetimes()?).map(R::List),
+        _ => None,
+    }
+}
+
+/// Whether `linear_spaces` is told to give an array of each row's values.
+fn is_given_as_an_array(root: &Call) -> bool {
+    matches!(root.argument("as_array"), Some(Value::Boolean(Some(true))))
+}
+
+/// The integer that `num_samples` of `linear_spaces` writes where it is an integer literal, with an
+/// integer dtype or none, and no method after it, and the dtype it is written with.
+fn literal_samples(root: &Call) -> Option<(i64, Option<&Dtype>)> {
+    let Some(Value::Expression(expression)) = root.argument("num_samples") else {
+        return None;
+    };
+    let Root::Call(literal) = expression.root() else {
+        return None;
+    };
+    if !expression.methods().is_empty() || literal.entry_id() != "polars.lit" {
+        return None;
+    }
+    let dtype = match literal.argument("dtype") {
+        None => None,
+        Some(Value::Dtype(dtype)) => match dtype.as_dtype() {
+            dtype @ (Dtype::Int8
+            | Dtype::Int16
+            | Dtype::Int32
+            | Dtype::Int64
+            | Dtype::Int128
+            | Dtype::UInt8
+            | Dtype::UInt16
+            | Dtype::UInt32
+            | Dtype::UInt64
+            | Dtype::UInt128) => Some(dtype),
+            _ => return None,
+        },
+        Some(_) => return None,
+    };
+    match literal.argument("value") {
+        Some(Value::Integer(value)) => Some((*value, dtype)),
+        _ => None,
+    }
+}
+
+/// The width of the array that `linear_spaces` gives where `as_array` is set: the number that
+/// `num_samples` writes, where Polars reads it as a width, which it does of each integer dtype but
+/// `UInt128`.
+fn constant_samples(root: &Call) -> Option<usize> {
+    match literal_samples(root)? {
+        (_, Some(Dtype::UInt128)) => None,
+        (value, _) => usize::try_from(value).ok(),
+    }
+}
+
+/// Why the `num_samples` of `linear_spaces` with `as_array` is not the width of the array it gives,
+/// where that is so. A negative literal without a dtype is refused as a negative count instead.
+pub(super) fn array_width_refused(root: &Call) -> Option<&'static str> {
+    if root.entry_id() != "polars.linear_spaces"
+        || !is_given_as_an_array(root)
+        || constant_samples(root).is_some()
+    {
+        return None;
+    }
+    match literal_samples(root) {
+        Some((value, None)) if value < 0 => None,
+        Some((_, Some(Dtype::UInt128))) => {
+            Some("`num_samples` is a `UInt128` literal, which Polars does not read as the width")
+        }
+        _ => Some("`num_samples` is no integer literal"),
+    }
+}
+
+impl Walker<'_> {
+    /// The dtype of what a range whose class is `class` gives, where the walk follows it past the
+    /// tables: in full where it follows the time unit, the time zone and the width that its
+    /// arguments decide, and the class alone otherwise, since the tables measured one of each.
+    pub(super) fn dtype_of_range(
+        &self,
+        root: &Call,
+        arguments: &[(String, Operand)],
+        class: Option<Representative>,
+    ) -> Option<ResultDtype> {
+        let element = match root.entry_id() {
+            "polars.datetime_range" => {
+                return match self.datetime_of_range(root, arguments) {
+                    Some(full) => Some(ResultDtype::of_dtype(full)),
+                    None => class.map(ResultDtype::of_class_alone),
+                };
+            }
+            // The dtype of the integers is the one the call is given, whatever bounds it is given,
+            // and the tables measure it only beside a bound.
+            "polars.int_ranges" => {
+                return made_dtype(root, self.questions.time_zone_policy())
+                    .map(ResultDtype::of_dtype);
+            }
+            "polars.datetime_ranges" => self.datetime_of_range(root, arguments),
+            "polars.linear_spaces" => self.sample_of_each_row(arguments),
+            _ => return None,
+        };
+        let full = element.and_then(|element| match class? {
+            Representative::List(_) => Some(Dtype::List(Box::new(element))),
+            Representative::Array(_) => {
+                Some(Dtype::Array(Box::new(element), constant_samples(root)?))
+            }
+            _ => None,
+        });
+        match full {
+            Some(full) => Some(ResultDtype::of_dtype(full)),
+            None => class.map(ResultDtype::of_class_alone),
+        }
+    }
+
+    /// The dtype of the values of a range of `Datetime` values, as Polars finds it: the time unit
+    /// it is given, or `ns` where its interval says `ns`, or the coarsest of its `Datetime`
+    /// bounds', or `us` of two dates, and the time zone it is given, or that of a `Datetime`
+    /// bound.
+    fn datetime_of_range(&self, root: &Call, arguments: &[(String, Operand)]) -> Option<Dtype> {
+        use Representative as R;
+        let bounds: Vec<&Operand> = arguments
+            .iter()
+            .filter(|(name, _)| name == "start" || name == "end")
+            .map(|(_, operand)| operand)
+            .collect();
+        if bounds
+            .iter()
+            .any(|held| !matches!(held.dtype, Some(R::Date | R::Datetime | R::DatetimeZoned)))
+        {
+            return None;
+        }
+        let datetimes = || {
+            bounds
+                .iter()
+                .filter(|held| matches!(held.dtype, Some(R::Datetime | R::DatetimeZoned)))
+        };
+        let interval = match root.argument("interval") {
+            Some(Value::Duration(duration)) => range_interval(duration),
+            _ => "1d".to_owned(),
+        };
+        let unit = match time_unit_word(root, "time_unit") {
+            Some(word) => TimeUnit::from_ascii(&word)?,
+            None if interval.contains("ns") => TimeUnit::Nanoseconds,
+            None if datetimes().next().is_none() => TimeUnit::Microseconds,
+            None => coarsest(datetimes().map(|held| held.unit))?,
+        };
+        let given = match root.argument("time_zone") {
+            Some(Value::TimeZone(Some(text))) => {
+                resolve_time_zone(text, self.questions.time_zone_policy())
+                    .ok()?
+                    .map(|zone| zone.as_str().to_owned())
+            }
+            _ => None,
+        };
+        let zone = match given {
+            Some(zone) => Some(zone),
+            None => match datetimes().find(|held| held.dtype == Some(R::DatetimeZoned)) {
+                Some(held) => match held.zone {
+                    Some(Zone::Named(at)) => Some(self.zones[at].clone()),
+                    _ => return None,
+                },
+                None => None,
+            },
+        };
+        Some(Dtype::Datetime(unit, zone))
+    }
+
+    /// The inner dtype of `linear_spaces`: that of two bounds of one temporal dtype, a `Datetime`
+    /// of `us` of two dates, `Float32` or `Float16` of two bounds of it, and `Float64` of other
+    /// numeric bounds.
+    fn sample_of_each_row(&self, arguments: &[(String, Operand)]) -> Option<Dtype> {
+        use Representative as R;
+        let bound = |name: &str| {
+            arguments
+                .iter()
+                .find(|(given, _)| given == name)
+                .map(|(_, operand)| operand)
+        };
+        let (start, end) = (bound("start")?, bound("end")?);
+        match (start.dtype, end.dtype) {
+            (Some(R::Date), Some(R::Date)) => Some(Dtype::Datetime(TimeUnit::Microseconds, None)),
+            (Some(R::Float32), Some(R::Float32)) => Some(Dtype::Float32),
+            (Some(R::Float16), Some(R::Float16)) => Some(Dtype::Float16),
             (Some(first), Some(last))
                 if first == last
                     && matches!(
@@ -561,27 +841,10 @@ pub(super) fn range_class(
                         R::Datetime | R::DatetimeZoned | R::Time | R::Duration
                     ) =>
             {
-                Some(first)
+                self.dtype_given(start)
             }
-            _ if is_integer_or_float_argument("start") && is_integer_or_float_argument("end") => {
-                Some(R::Float64)
-            }
-            _ => None,
-        },
-        "polars.datetime_range" => {
-            let zone_given = matches!(
-                root.argument("time_zone"),
-                Some(Value::TimeZone(Some(text)))
-                    if matches!(resolve_time_zone(text, policy), Ok(Some(_)))
-            );
-            match (class_of("start"), class_of("end")) {
-                _ if zone_given => Some(R::DatetimeZoned),
-                (Some(R::DatetimeZoned), _) | (_, Some(R::DatetimeZoned)) => Some(R::DatetimeZoned),
-                (Some(R::Date | R::Datetime), Some(R::Date | R::Datetime)) => Some(R::Datetime),
-                _ => None,
-            }
+            _ => Some(Dtype::Float64),
         }
-        _ => None,
     }
 }
 

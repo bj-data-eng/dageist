@@ -551,12 +551,12 @@ fn methods() -> Vec<&'static Entry> {
         .collect()
 }
 
-/// Whether a method gives a count of values that the data or the arguments decide, which a
-/// campaign draws only where a focus names it. Such a result length is the first of several that
-/// the catalogue gains. The campaigns that check them are not a gate of the engine's tests until
-/// all of them exist. [`Counting`](dageist_catalog::Counting) says which methods, and
-/// `is_in`, whose count follows the dtype of the values it is given, is one too, and so is
-/// `implode`, which gives a list of the values that a campaign not focused on lists does not
+/// Whether a method gives a count of values that the data or the arguments decide, or a function a
+/// range for each row, which a campaign draws only where a focus names it. Such a result length is
+/// the first of several that the catalogue gains. The campaigns that check them are not a gate of
+/// the engine's tests until all of them exist. [`Counting`](dageist_catalog::Counting) says which
+/// methods, and `is_in`, whose count follows the dtype of the values it is given, is one too, and
+/// so is `implode`, which gives a list of the values that a campaign not focused on lists does not
 /// follow. `set_sorted` is one too: Polars checks no claim of an order, and what a call after it
 /// does of rows that the claim is false of is the data's, which a campaign's random rows make
 /// false, so that some calls panic where a build asserts the claim and a key of a rolling method
@@ -564,12 +564,26 @@ fn methods() -> Vec<&'static Entry> {
 /// of and false of.
 fn is_held_back(entry: &Entry) -> bool {
     dageist_catalog::Counting::of(entry, &[]).is_some()
+        || is_a_range_for_each_row(entry.id().as_str())
         || matches!(
             entry.id().as_str(),
             "Expr.is_in" | "Expr.implode" | "Expr.set_sorted"
         )
         || is_of_nested_dtypes(entry.id().as_str())
         || makes_or_reads_structs(entry)
+}
+
+/// Whether a function gives a range for each row, whose size the rows decide. A campaign draws it
+/// only where its focus names it, as it does the functions of one range.
+fn is_a_range_for_each_row(id: &str) -> bool {
+    matches!(
+        id,
+        "polars.date_ranges"
+            | "polars.datetime_ranges"
+            | "polars.int_ranges"
+            | "polars.linear_spaces"
+            | "polars.time_ranges"
+    )
 }
 
 /// Whether a call reads, names or makes a struct: the methods of the `struct` namespace, the calls
@@ -4324,6 +4338,25 @@ mod tests {
             5,
             "the roots of the cases are {drawn:?}, which is not every function"
         );
+    }
+
+    #[test]
+    fn a_range_for_each_row_is_drawn_only_where_a_focus_names_it() {
+        let ranges = [
+            "date_ranges",
+            "datetime_ranges",
+            "int_ranges",
+            "linear_spaces",
+            "time_ranges",
+        ];
+        for name in ranges {
+            assert!(
+                is_held_back(entry(&format!("polars.{name}"))),
+                "{name} is not held back"
+            );
+        }
+        // `date_diff` gives one value for each row and is drawn without a focus.
+        assert!(!is_held_back(entry("polars.date_diff")));
     }
 
     #[test]

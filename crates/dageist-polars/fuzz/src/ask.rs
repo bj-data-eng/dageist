@@ -319,12 +319,23 @@ pub fn claimed_classes(
     (root, methods)
 }
 
-/// The refusal of a step that holds a sample with replacement of more than the grids and the
-/// campaigns count, which Polars is not asked of.
-fn held_back_sample(step: &Step, index: usize) -> Refused {
+/// Why Polars is not asked of `step` on `source`, where it is not: it holds a sample with
+/// replacement, or a range for each row, of more than the grids and the campaigns count.
+fn not_asked(step: &Step, source: &DataFrame, tables: Tables) -> Option<&'static str> {
+    if crate::sample::past_what_is_asked_of_step(step, source, tables) {
+        Some(crate::doc::SAMPLE_NOT_ASKED)
+    } else if crate::range_size::past_what_is_asked_of_step(step, source, tables) {
+        Some(crate::doc::RANGE_NOT_ASKED)
+    } else {
+        None
+    }
+}
+
+/// The refusal of a step that Polars is not asked of, for `reason`.
+fn held_back(step: &Step, index: usize, reason: &str) -> Refused {
     Refused {
         location: Location::of_step(index, Some(step.id().clone())),
-        reason: crate::doc::SAMPLE_NOT_ASKED.to_owned(),
+        reason: reason.to_owned(),
         at_build: true,
     }
 }
@@ -337,9 +348,9 @@ pub fn resolve_schema(
     source: &DataFrame,
     tables: Tables,
 ) -> Option<Resolved> {
-    if crate::sample::past_what_is_asked_of_step(step, source, tables) {
+    if let Some(reason) = not_asked(step, source, tables) {
         return Some(Resolved {
-            schema: Err(held_back_sample(step, index)),
+            schema: Err(held_back(step, index, reason)),
             traces: Vec::new(),
         });
     }
@@ -373,8 +384,8 @@ pub fn schema_of(
     source: &DataFrame,
     tables: Tables,
 ) -> Option<Result<SchemaRef, Refused>> {
-    if crate::sample::past_what_is_asked_of_step(step, source, tables) {
-        return Some(Err(held_back_sample(step, index)));
+    if let Some(reason) = not_asked(step, source, tables) {
+        return Some(Err(held_back(step, index, reason)));
     }
     let mut asking = Asking::new(step, index, source, tables, false);
     let built = match asking.step(step, source.clone().lazy()) {
@@ -411,8 +422,8 @@ pub fn collect_on(
     tables: Tables,
     limit: usize,
 ) -> Result<DataFrame, String> {
-    if crate::sample::past_what_is_asked_of_step(step, working, tables) {
-        return Err(crate::doc::SAMPLE_NOT_ASKED.to_owned());
+    if let Some(reason) = not_asked(step, working, tables) {
+        return Err(reason.to_owned());
     }
     let mut asking = Asking::new(step, index, working, tables, true);
     let frame = match asking.step(step, working.clone().lazy()) {
@@ -445,6 +456,11 @@ pub fn plan_of(steps: &[Step], source: LazyFrame, tables: Tables) -> Result<Lazy
         let source = DataFrame::empty_with_schema(&schema);
         if crate::sample::past_what_is_asked_of_step(step, &source, tables) {
             return Err(crate::doc::SAMPLE_NOT_ASKED.to_owned());
+        }
+        // The rows that the steps before this one leave are not known, so no size of a range for
+        // each row can be worked out in a plan of several steps.
+        if crate::range_size::names_a_range(step) {
+            return Err(crate::doc::RANGE_NOT_ASKED.to_owned());
         }
         let mut asking = Asking::new(step, index, &source, tables, true);
         frame = match asking.step(step, frame) {

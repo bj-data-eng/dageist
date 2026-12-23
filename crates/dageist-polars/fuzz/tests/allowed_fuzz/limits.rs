@@ -1662,11 +1662,12 @@ fn gives_a_scalar_of_literals(expression: &Expression, upto: usize) -> bool {
 /// of the values are true. Some read two values together, as an angle, a correlation, a covariance
 /// or their rolling forms do. Some gather values into a list, an array or a string, or give the
 /// index that the one row of them takes. One counts the business days between two dates, which is a
-/// scalar where each date is. The last counts the rows, which is a scalar of any table. A function
-/// is no value of literals alone until it is named here; the catalogue's functions are checked
-/// against this list, so that a new one is decided when it is added and not excused for what it
-/// gives many values of.
-const FUNCTIONS_OF_LITERALS: [&str; 27] = [
+/// scalar where each date is, as the unit boundaries between two values are. The ranges for each
+/// row give one list of a row of literals. The last counts the rows, which is a scalar of any
+/// table. A function is no value of literals alone until it is named here; the catalogue's
+/// functions are checked against this list, so that a new one is decided when it is added and not
+/// excused for what it gives many values of.
+const FUNCTIONS_OF_LITERALS: [&str; 33] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
     "polars.arctan2",
@@ -1680,11 +1681,16 @@ const FUNCTIONS_OF_LITERALS: [&str; 27] = [
     "polars.cov",
     "polars.cum_sum_horizontal",
     "polars.date",
+    "polars.date_diff",
+    "polars.date_ranges",
     "polars.datetime",
+    "polars.datetime_ranges",
     "polars.duration",
     "polars.format",
     "polars.from_epoch",
+    "polars.int_ranges",
     "polars.len",
+    "polars.linear_spaces",
     "polars.lit",
     "polars.max_horizontal",
     "polars.mean_horizontal",
@@ -1694,6 +1700,7 @@ const FUNCTIONS_OF_LITERALS: [&str; 27] = [
     "polars.struct",
     "polars.sum_horizontal",
     "polars.time",
+    "polars.time_ranges",
 ];
 
 /// Whether `root` makes a scalar of literals alone: one of the
@@ -5475,7 +5482,9 @@ fn case_with_samples_that_replace(case: &Case) -> Option<Case> {
         given.push(("with_replacement", Value::Boolean(Some(true))));
         checked_call(entry_of(call), given).ok()
     })?;
-    (!super::target::sample_is_past_what_is_asked(&control)).then_some(control)
+    (!super::target::sample_is_past_what_is_asked(&control)
+        && !super::target::range_is_past_what_is_asked(&control))
+    .then_some(control)
 }
 
 /// Whether Polars refuses the case for a sample past what it follows still when each sample draws

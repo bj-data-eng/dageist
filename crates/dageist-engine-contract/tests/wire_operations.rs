@@ -302,6 +302,7 @@ fn every_range_request_round_trips_with_precise_bounds_and_temporal_parts() {
         interval: Some("2h".into()),
         closed: Some(RangeClosed::Right),
         eager: true,
+        for_each_row: true,
     };
     let cases = [
         RangeRequest::Integer {
@@ -365,7 +366,7 @@ fn a_range_rejects_a_noncanonical_integer_or_a_truncated_temporal_constant() {
     let malformed: WireRangeRequest = serde_json::from_value(json!({
         "date":{
             "start":{"constant":{"nodes":[{"date":{}}]}},
-            "end":"omitted","interval":null,"closed":null,"eager":false
+            "end":"omitted","interval":null,"closed":null,"eager":false,"for_each_row":false
         }
     }))
     .unwrap();
@@ -555,6 +556,7 @@ fn temporal_arguments_keep_the_model_depth_boundary_without_deep_json() {
             interval: None,
             closed: None,
             eager: false,
+            for_each_row: false,
         })
     };
     let supported = range(value);

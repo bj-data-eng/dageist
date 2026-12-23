@@ -81,7 +81,15 @@
     },
     {
       "kind": "function",
+      "entry": "polars.date_diff"
+    },
+    {
+      "kind": "function",
       "entry": "polars.date_range"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.date_ranges"
     },
     {
       "kind": "function",
@@ -90,6 +98,10 @@
     {
       "kind": "function",
       "entry": "polars.datetime_range"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.datetime_ranges"
     },
     {
       "kind": "function",
@@ -117,6 +129,10 @@
     },
     {
       "kind": "function",
+      "entry": "polars.int_ranges"
+    },
+    {
+      "kind": "function",
       "entry": "polars.last"
     },
     {
@@ -126,6 +142,10 @@
     {
       "kind": "function",
       "entry": "polars.linear_space"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.linear_spaces"
     },
     {
       "kind": "function",
@@ -178,6 +198,10 @@
     {
       "kind": "function",
       "entry": "polars.time_range"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.time_ranges"
     },
     {
       "kind": "function",
@@ -756,6 +780,10 @@
       "statement": "The `Array` operands of a method that gives an `Array`, of `is_in`, `list.concat` and `arr.dot`, and the `Array` values of `then` and `otherwise` must have one known width; an `Array(Null)` given to `list.concat` may have any. Cast them to `List`, or slice them to one width with `arr.slice(..., as_array=True)`."
     },
     {
+      "name": "array-width-is-a-literal",
+      "statement": "With `as_array=True`, `num_samples` of `linear_spaces` is the width of the `Array`: write an integer literal, or set `as_array` to `False`."
+    },
+    {
       "name": "bound-needs-a-dtype",
       "statement": "An integer or float literal, or an expression of such literals, followed by `lower_bound` or `upper_bound` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column."
     },
@@ -770,6 +798,10 @@
     {
       "name": "condition-predicate-is-boolean",
       "statement": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value."
+    },
+    {
+      "name": "date-diff-takes-dates-or-times",
+      "statement": "`date_diff` takes two `Time` values, or two values that are each a `Date` or a `Datetime`, and counts `Time` values only in units shorter than a day. Cast one value, or count in `hour` or a shorter unit."
     },
     {
       "name": "decimal-scale-is-in-range",
@@ -1034,6 +1066,10 @@
     {
       "name": "time-format-is-readable",
       "statement": "A `format` for a `Date` or `Datetime` with `exact=True` must hold an hour and a minute directive together or neither, `%S` only with an hour, and `%I` or `%l` and `%p` or `%P` together or neither. Add what is missing."
+    },
+    {
+      "name": "time-range-bound-is-no-struct",
+      "statement": "A bound of `time_ranges` must not be a `Struct`. Give a `Time`, or a field of the `Struct`, as `struct.field(\"a\")` does."
     },
     {
       "name": "time-zone-is-valid",

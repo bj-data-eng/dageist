@@ -441,6 +441,7 @@ fn nanosecond_range(parts: Parts) -> RangeRequest {
             interval: Some("1d".to_owned()),
             closed: None,
             eager: false,
+            for_each_row: false,
         },
         time_unit: Some(TimeUnit::Nanoseconds),
         time_zone: None,

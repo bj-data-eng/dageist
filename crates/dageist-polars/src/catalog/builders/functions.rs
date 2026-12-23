@@ -6,15 +6,20 @@ use super::datetimes::time_unit;
 use super::reading::{integer, optional_dtype, refused, required_columns};
 use crate::polars_types::python_dtype_name;
 use dageist_catalog::KindName;
-use dageist_catalog::choices::{AMBIGUOUS, CLOSED, EPOCH_UNIT, TIME_UNIT};
+use dageist_catalog::choices::{AMBIGUOUS, CLOSED, DATE_DIFF_UNIT, EPOCH_UNIT, TIME_UNIT};
 use dageist_catalog::datetime::{Part as DatetimePart, Parts as DatetimeParts, nanosecond_refusal};
+use dageist_catalog::interval::range_interval;
 use polars::chunked_array::temporal::string::StringMethods;
-use polars::lazy::dsl::{date_range, time_range};
+use polars::lazy::dsl::{
+    date_diff, date_range, date_ranges, datetime_ranges, int_ranges, linear_spaces, time_range,
+    time_ranges,
+};
+use polars::lazy::prelude::DateDiffUnit;
 use polars::prelude::{
     AnyValue, ClosedInterval, ClosedWindow, DataType, DatetimeArgs, Duration, DurationArgs, Expr,
     IntoSeries, NULL, NamedFrom, Operator, PlSmallStr, PolarsError, PolarsResult, Scalar, Series,
-    StringChunked, TimeUnit, binary_expr, col, cols, datetime, datetime_range, duration, element,
-    int_range, linear_space, lit, repeat,
+    StringChunked, TimeUnit, TimeZone, binary_expr, col, cols, datetime, datetime_range, duration,
+    element, int_range, linear_space, lit, repeat,
 };
 
 pub(super) fn polars_col(arguments: &Arguments) -> Result<Expr, BuildError> {
@@ -381,15 +386,15 @@ fn closed_window(arguments: &Arguments) -> Result<ClosedWindow, BuildError> {
     })
 }
 
-/// The interval a range steps by, which Polars parses from the string and refuses where it is not a
-/// duration string.
+/// The interval a range steps by, as Python passes it on, which Polars parses from the string and
+/// refuses where it is not a duration string.
 fn interval(
     arguments: &Arguments,
     default: &'static str,
 ) -> Result<(String, Duration), BuildError> {
     let duration = match arguments.get("interval") {
         None => default.to_owned(),
-        Some(_) => arguments.duration("interval")?,
+        Some(_) => range_interval(&arguments.duration("interval")?),
     };
     let parsed = Duration::try_parse(&duration).map_err(backend_error)?;
     Ok((duration, parsed))
@@ -408,6 +413,33 @@ pub(super) fn polars_int_range(arguments: &Arguments) -> Result<Expr, BuildError
     Ok(int_range(start, end, integer(arguments, "step", 1)?, dtype))
 }
 
+/// `polars.date_diff`: the `unit` boundaries crossed from `start` to `end`.
+pub(super) fn polars_date_diff(arguments: &Arguments) -> Result<Expr, BuildError> {
+    if arguments.get("unit").is_none() {
+        return Err(BuildError::Missing {
+            parameter: "unit".into(),
+        });
+    }
+    let unit = match arguments.choice("unit", DATE_DIFF_UNIT, "day")? {
+        "year" => DateDiffUnit::Year,
+        "quarter" => DateDiffUnit::Quarter,
+        "month" => DateDiffUnit::Month,
+        "week" => DateDiffUnit::Week,
+        "hour" => DateDiffUnit::Hour,
+        "minute" => DateDiffUnit::Minute,
+        "second" => DateDiffUnit::Second,
+        "millisecond" => DateDiffUnit::Millisecond,
+        "microsecond" => DateDiffUnit::Microsecond,
+        "nanosecond" => DateDiffUnit::Nanosecond,
+        _ => DateDiffUnit::Day,
+    };
+    Ok(date_diff(
+        arguments.required_expression("start")?,
+        arguments.required_expression("end")?,
+        unit,
+    ))
+}
+
 /// `polars.date_range`: the dates from `start` to `end`, an interval apart.
 pub(super) fn polars_date_range(arguments: &Arguments) -> Result<Expr, BuildError> {
     lazily(arguments)?;
@@ -422,11 +454,12 @@ pub(super) fn polars_date_range(arguments: &Arguments) -> Result<Expr, BuildErro
     .map_err(backend_error)
 }
 
-/// `polars.datetime_range`: the `Datetime` values from `start` to `end`, an interval apart, in the
-/// time unit and the time zone given. Python counts in nanoseconds where the interval says them
-/// and no time unit is given.
-pub(super) fn polars_datetime_range(arguments: &Arguments) -> Result<Expr, BuildError> {
-    lazily(arguments)?;
+/// What Python passes on of a range of `Datetime` values besides its bounds: the interval, the time
+/// unit and the time zone. Python counts in nanoseconds where the interval says them and no time
+/// unit is given.
+fn datetime_step(
+    arguments: &Arguments,
+) -> Result<(Duration, Option<TimeUnit>, Option<TimeZone>), BuildError> {
     let (duration, interval) = interval(arguments, "1d")?;
     let time_unit = match arguments.get("time_unit") {
         None if duration.contains("ns") => Some(TimeUnit::Nanoseconds),
@@ -437,6 +470,14 @@ pub(super) fn polars_datetime_range(arguments: &Arguments) -> Result<Expr, Build
         None => None,
         Some(_) => arguments.time_zone("time_zone", true)?,
     };
+    Ok((interval, time_unit, time_zone))
+}
+
+/// `polars.datetime_range`: the `Datetime` values from `start` to `end`, an interval apart, in the
+/// time unit and the time zone given.
+pub(super) fn polars_datetime_range(arguments: &Arguments) -> Result<Expr, BuildError> {
+    lazily(arguments)?;
+    let (interval, time_unit, time_zone) = datetime_step(arguments)?;
     datetime_range(
         Some(arguments.required_expression("start")?),
         Some(arguments.required_expression("end")?),
@@ -449,16 +490,47 @@ pub(super) fn polars_datetime_range(arguments: &Arguments) -> Result<Expr, Build
     .map_err(backend_error)
 }
 
+/// `polars.datetime_ranges`: the list of each row, of the `Datetime` values from its `start` to
+/// its `end`.
+pub(super) fn polars_datetime_ranges(arguments: &Arguments) -> Result<Expr, BuildError> {
+    lazily(arguments)?;
+    let (interval, time_unit, time_zone) = datetime_step(arguments)?;
+    datetime_ranges(
+        Some(arguments.required_expression("start")?),
+        Some(arguments.required_expression("end")?),
+        Some(interval),
+        None,
+        closed_window(arguments)?,
+        time_unit,
+        time_zone,
+    )
+    .map_err(backend_error)
+}
+
+/// `polars.date_ranges`: the list of each row, of the dates from its `start` to its `end`.
+pub(super) fn polars_date_ranges(arguments: &Arguments) -> Result<Expr, BuildError> {
+    lazily(arguments)?;
+    let (_, interval) = interval(arguments, "1d")?;
+    date_ranges(
+        Some(arguments.required_expression("start")?),
+        Some(arguments.required_expression("end")?),
+        Some(interval),
+        None,
+        closed_window(arguments)?,
+    )
+    .map_err(backend_error)
+}
+
 /// A `Time`, as the nanoseconds since midnight Python's `time` is.
 pub(crate) fn time_literal(hours: i64, minutes: i64, seconds: i64, microseconds: i64) -> Expr {
     let nanoseconds = (((hours * 60 + minutes) * 60 + seconds) * 1_000_000 + microseconds) * 1_000;
     lit(Scalar::new(DataType::Time, AnyValue::Time(nanoseconds)))
 }
 
-/// `polars.time_range`: the `Time` values from `start`, midnight, to `end`, the last microsecond
-/// of the day, an interval apart. Python refuses an interval of days, weeks, months and years.
-pub(super) fn polars_time_range(arguments: &Arguments) -> Result<Expr, BuildError> {
-    lazily(arguments)?;
+/// The bounds and the interval of a range of `Time` values: `start` midnight and `end` the last
+/// microsecond of the day where they are not given. Python refuses an interval of days, weeks,
+/// months and years.
+fn time_bounds(arguments: &Arguments) -> Result<(Expr, Expr, Duration), BuildError> {
     let (duration, interval) = interval(arguments, "1h")?;
     for unit in ["y", "mo", "w", "d"] {
         if duration.contains(unit) {
@@ -473,24 +545,71 @@ pub(super) fn polars_time_range(arguments: &Arguments) -> Result<Expr, BuildErro
     let end = arguments
         .expression("end")?
         .unwrap_or_else(|| time_literal(23, 59, 59, 999_999));
+    Ok((start, end, interval))
+}
+
+/// `polars.time_range`: the `Time` values from `start` to `end`, an interval apart.
+pub(super) fn polars_time_range(arguments: &Arguments) -> Result<Expr, BuildError> {
+    lazily(arguments)?;
+    let (start, end, interval) = time_bounds(arguments)?;
     Ok(time_range(start, end, interval, closed_window(arguments)?))
+}
+
+/// `polars.time_ranges`: the list of each row, of the `Time` values from its `start` to its `end`.
+pub(super) fn polars_time_ranges(arguments: &Arguments) -> Result<Expr, BuildError> {
+    lazily(arguments)?;
+    let (start, end, interval) = time_bounds(arguments)?;
+    Ok(time_ranges(start, end, interval, closed_window(arguments)?))
+}
+
+/// Which ends of a linear space are in, as the word of `closed` says.
+fn closed_interval(arguments: &Arguments) -> Result<ClosedInterval, BuildError> {
+    Ok(match arguments.choice("closed", CLOSED, "both")? {
+        "left" => ClosedInterval::Left,
+        "right" => ClosedInterval::Right,
+        "none" => ClosedInterval::None,
+        _ => ClosedInterval::Both,
+    })
 }
 
 /// `polars.linear_space`: `num_samples` numeric or temporal values evenly from `start` to `end`.
 pub(super) fn polars_linear_space(arguments: &Arguments) -> Result<Expr, BuildError> {
     lazily(arguments)?;
-    let closed = match arguments.choice("closed", CLOSED, "both")? {
-        "left" => ClosedInterval::Left,
-        "right" => ClosedInterval::Right,
-        "none" => ClosedInterval::None,
-        _ => ClosedInterval::Both,
-    };
     Ok(linear_space(
         arguments.required_expression("start")?,
         arguments.required_expression("end")?,
         arguments.required_expression("num_samples")?,
-        closed,
+        closed_interval(arguments)?,
     ))
+}
+
+/// `polars.linear_spaces`: the list of each row, of `num_samples` values evenly from its `start` to
+/// its `end`, or an array of that width where `as_array` is set, which Polars takes only of a
+/// constant `num_samples`.
+pub(super) fn polars_linear_spaces(arguments: &Arguments) -> Result<Expr, BuildError> {
+    lazily(arguments)?;
+    linear_spaces(
+        arguments.required_expression("start")?,
+        arguments.required_expression("end")?,
+        arguments.required_expression("num_samples")?,
+        closed_interval(arguments)?,
+        arguments.boolean("as_array", false)?,
+    )
+    .map_err(backend_error)
+}
+
+/// `polars.int_ranges`: the list of each row, of the integers from its `start` up to but not
+/// including its `end`, by its `step`. Python reads one bound as the end, from 0.
+pub(super) fn polars_int_ranges(arguments: &Arguments) -> Result<Expr, BuildError> {
+    lazily(arguments)?;
+    let start = arguments.expression("start")?.unwrap_or_else(|| lit(0));
+    let (start, end) = match arguments.expression("end")? {
+        Some(end) => (start, end),
+        None => (lit(0), start),
+    };
+    let step = arguments.expression("step")?.unwrap_or_else(|| lit(1));
+    let dtype = optional_dtype(arguments, "dtype")?.unwrap_or(DataType::Int64);
+    Ok(int_ranges(start, end, step, dtype))
 }
 
 /// `polars.repeat`: `n` copies of one value, as the dtype given where one is.

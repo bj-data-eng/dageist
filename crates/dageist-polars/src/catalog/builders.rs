@@ -1020,8 +1020,16 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ),
     ("polars.date", Build::Function(functions::polars_date)),
     (
+        "polars.date_diff",
+        Build::Function(functions::polars_date_diff),
+    ),
+    (
         "polars.date_range",
         Build::Function(functions::polars_date_range),
+    ),
+    (
+        "polars.date_ranges",
+        Build::Function(functions::polars_date_ranges),
     ),
     (
         "polars.datetime",
@@ -1030,6 +1038,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     (
         "polars.datetime_range",
         Build::Function(functions::polars_datetime_range),
+    ),
+    (
+        "polars.datetime_ranges",
+        Build::Function(functions::polars_datetime_ranges),
     ),
     (
         "polars.duration",
@@ -1050,6 +1062,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Function(functions::polars_int_range),
     ),
     (
+        "polars.int_ranges",
+        Build::Function(functions::polars_int_ranges),
+    ),
+    (
         "polars.last",
         Build::Function(column_functions::polars_last),
     ),
@@ -1057,6 +1073,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     (
         "polars.linear_space",
         Build::Function(functions::polars_linear_space),
+    ),
+    (
+        "polars.linear_spaces",
+        Build::Function(functions::polars_linear_spaces),
     ),
     ("polars.lit", Build::Function(functions::polars_lit)),
     (
@@ -1098,6 +1118,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     (
         "polars.time_range",
         Build::Function(functions::polars_time_range),
+    ),
+    (
+        "polars.time_ranges",
+        Build::Function(functions::polars_time_ranges),
     ),
     ("polars.when", Build::Condition(conditions::polars_when)),
     (

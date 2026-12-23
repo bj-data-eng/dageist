@@ -167,6 +167,11 @@ impl Case {
         if crate::sample::of_connections(text, &working, &connections) {
             return Err(crate::doc::SAMPLE_NOT_ASKED.to_owned());
         }
+        // So is a case of a range for each row that can make more values than the grids and the
+        // campaigns ask for: Polars makes every list it is told to, and refuses no size first.
+        if crate::range_size::of_connections(text, &working, &connections) {
+            return Err(crate::doc::RANGE_NOT_ASKED.to_owned());
+        }
         let document = Document::read(text, crate::asked_policy())
             .map_err(|error| format!("not a document: {error}"))?;
         // A count of `extend_constant` that Polars reads, written or calculated, as more than the

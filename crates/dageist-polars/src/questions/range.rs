@@ -5,18 +5,23 @@ use dageist_engine_contract::polars::{
     RangeEndpoint, RangeError, RangeRequest, TemporalConstant, TemporalRange, TimeParts,
 };
 use polars::prelude::{
-    AnyValue, DataFrame, Duration, Expr, IntoLazy, NamedFrom, Series, TimeUnit as NativeTimeUnit,
+    AnyValue, DataFrame, DataType, Duration, Expr, IntoLazy, NamedFrom, Series,
+    TimeUnit as NativeTimeUnit,
 };
 
 use crate::catalog::{self, Argument, Build, time_literal};
 use crate::polars_types::try_to_polars_dtype;
 use dageist_catalog::datetime::{Part as DatetimePart, Parts as DatetimeParts, nanosecond_refusal};
+use dageist_catalog::interval::range_interval;
 use dageist_engine_contract::{Dtype, LiteralValue, TimeUnit};
 
 use super::literal::literal_argument;
 
 /// The most temporal values the engine asks Polars to make to establish a count.
 const MOST_ASKED: u128 = 1_000_000;
+
+/// The nanoseconds in a day, which every `Time` is less than.
+const DAY: i128 = 86_400_000_000_000;
 
 /// Counts a range from authored constants and the range's defaults.
 ///
@@ -280,7 +285,8 @@ fn temporal_range_count(
     } else {
         "1d"
     };
-    let interval_string = request.interval.as_deref().unwrap_or(default);
+    let normalized = request.interval.as_deref().map(range_interval);
+    let interval_string = normalized.as_deref().unwrap_or(default);
     // Polars adds the amounts of an interval up unchecked, which a build with overflow checks
     // panics on and one without wraps around, so that a length it cannot hold is not asked of it.
     if !catalog::fits_polars(interval_string) {
@@ -371,7 +377,24 @@ fn temporal_range_count(
                     .map(|value| bound_of(&value))
             };
             match (read("start"), read("end")) {
-                (Some(Bound::At(first)), Some(Bound::At(last))) => (first, last, dtypes),
+                (Some(Bound::At(first)), Some(Bound::At(last))) => {
+                    // A range for each row reads an integer or a float outside one day as a null
+                    // `Time`.
+                    if request.for_each_row
+                        && dtype == TemporalRangeDtype::Time
+                        && dtypes.iter().zip([first, last]).any(|(held, bound)| {
+                            held.as_ref().is_some_and(|held| !held.is_temporal())
+                                && !(0..DAY).contains(&bound)
+                        })
+                    {
+                        return Ok(RangeCount::Unknown);
+                    }
+                    (first, last, dtypes)
+                }
+                // A range for each row gives a null row of a null bound.
+                (Some(Bound::Null), _) | (_, Some(Bound::Null)) if request.for_each_row => {
+                    return Ok(RangeCount::Unknown);
+                }
                 // A null is refused at once, by whichever bound holds it.
                 (Some(Bound::Null), _) | (_, Some(Bound::Null)) => {
                     return match asked(vec![range]) {
@@ -474,7 +497,7 @@ fn calendar_refusal(
     first: i128,
     last: i128,
 ) -> Option<String> {
-    use polars::prelude::{DataType, TimeZone};
+    use polars::prelude::TimeZone;
     // Bounds that are cast to a time zone other than UTC are read through chrono, whatever the
     // interval is, and Polars `expect`s each of them to be a datetime chrono represents.
     let (calendar_first, calendar_last) = dageist_catalog::datetime::calendar_bounds(1_000_000_000);
@@ -508,7 +531,6 @@ fn calendar_refusal(
     // range that starts after it ends has no value, and Polars makes none of it without a step, so
     // that no step is taken out of the calendar.
     if !plain_zone && first <= last {
-        const DAY: i128 = 86_400_000_000_000;
         const HOUR: i128 = 3_600_000_000_000;
         let longest = i128::from(interval.months()) * (31 * 24 + 1) * HOUR
             + i128::from(interval.weeks()) * (6 * DAY + 25 * HOUR + 1)
@@ -627,7 +649,6 @@ enum Bound {
 }
 
 fn bound_of(value: &AnyValue<'_>) -> Bound {
-    const DAY: i128 = 86_400_000_000_000;
     let integer = |count: i128| Bound::At(count);
     match value {
         AnyValue::Null => Bound::Null,
@@ -779,6 +800,7 @@ mod tests {
             interval: None,
             closed: Some(RangeClosed::Left),
             eager: false,
+            for_each_row: false,
         });
         assert_eq!(range_count(&range), Ok(RangeCount::Exact(2)));
     }
@@ -791,6 +813,7 @@ mod tests {
             interval: Some("6h".to_owned()),
             closed: Some(RangeClosed::Right),
             eager: false,
+            for_each_row: false,
         };
         assert_eq!(
             range_count(&RangeRequest::Time(range.clone())),
@@ -828,6 +851,7 @@ mod tests {
                 interval: Some("1ns".to_owned()),
                 closed: None,
                 eager: false,
+                for_each_row: false,
             },
             time_unit: Some(TimeUnit::Microseconds),
             time_zone: Some("Europe/London".to_owned()),
@@ -843,6 +867,41 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "interval 1ns is too small for time unit us and was rounded down to zero"
+        );
+    }
+
+    /// A range for each row gives a null row where a bound is null, or is no `Time` of one day,
+    /// which the function of one range refuses.
+    #[test]
+    fn a_null_bound_is_a_null_row_of_a_range_for_each_row() {
+        let literal = |value: LiteralValue| {
+            Box::new(TemporalConstant::Literal {
+                value,
+                dtype: None,
+                allow_object: false,
+            })
+        };
+        let times = |start: LiteralValue, for_each_row| {
+            range_count(&RangeRequest::Time(TemporalRange {
+                start: RangeBound::Constant(literal(start)),
+                end: RangeBound::Constant(literal(LiteralValue::Integer(3_600_000_000_000))),
+                interval: Some("1h".to_owned()),
+                closed: None,
+                eager: false,
+                for_each_row,
+            }))
+        };
+        for start in [LiteralValue::Null, LiteralValue::Integer(-1)] {
+            assert!(times(start.clone(), false).is_err(), "{start:?}");
+            assert_eq!(
+                times(start.clone(), true),
+                Ok(RangeCount::Unknown),
+                "{start:?}"
+            );
+        }
+        assert_eq!(
+            times(LiteralValue::Integer(0), true),
+            Ok(RangeCount::Exact(2))
         );
     }
 }

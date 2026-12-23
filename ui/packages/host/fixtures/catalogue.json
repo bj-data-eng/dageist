@@ -19603,6 +19603,118 @@
       ]
     },
     {
+      "id": "polars.date_diff",
+      "applies": "function",
+      "grouped": null,
+      "family": "functions",
+      "name": "date_diff",
+      "hint": "number of unit boundaries crossed from start to end",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "start",
+          "shown": "start",
+          "hint": "start Date, Datetime or Time values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "end",
+          "shown": "end",
+          "hint": "end values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "unit",
+          "shown": "unit",
+          "hint": "unit to count; Time values take units shorter than a day",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "year",
+                "shown": "year"
+              },
+              {
+                "word": "quarter",
+                "shown": "quarter"
+              },
+              {
+                "word": "month",
+                "shown": "month"
+              },
+              {
+                "word": "week",
+                "shown": "week"
+              },
+              {
+                "word": "day",
+                "shown": "day"
+              },
+              {
+                "word": "hour",
+                "shown": "hour"
+              },
+              {
+                "word": "minute",
+                "shown": "minute"
+              },
+              {
+                "word": "second",
+                "shown": "second"
+              },
+              {
+                "word": "millisecond",
+                "shown": "millisecond"
+              },
+              {
+                "word": "microsecond",
+                "shown": "microsecond"
+              },
+              {
+                "word": "nanosecond",
+                "shown": "nanosecond"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "polars.date_range",
       "applies": "function",
       "grouped": null,
@@ -19634,6 +19746,139 @@
           "name": "end",
           "shown": "end",
           "hint": "upper bound of the range",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "interval",
+          "shown": "interval",
+          "hint": "interval of the range periods in full days, such as 1d or 1mo",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "1d"
+          },
+          "defaultSetting": {
+            "kind": "string",
+            "value": "1d",
+            "shown": "1d"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "closed",
+          "shown": "closed",
+          "hint": "which sides of the range are closed (inclusive)",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "both",
+                "shown": "both"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "both"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "both"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "eager",
+          "shown": "eager",
+          "hint": "evaluate immediately and return a Series",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": false
+        }
+      ]
+    },
+    {
+      "id": "polars.date_ranges",
+      "applies": "function",
+      "grouped": null,
+      "family": "functions",
+      "name": "date_ranges",
+      "hint": "List per row of Date values from start to end in steps of interval",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "start",
+          "shown": "start",
+          "hint": "lower bound of each range",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "end",
+          "shown": "end",
+          "hint": "upper bound of each range",
           "kind": {
             "kind": "expression"
           },
@@ -20159,6 +20404,193 @@
       ]
     },
     {
+      "id": "polars.datetime_ranges",
+      "applies": "function",
+      "grouped": null,
+      "family": "functions",
+      "name": "datetime_ranges",
+      "hint": "List per row of Datetime values from start to end in steps of interval",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "start",
+          "shown": "start",
+          "hint": "lower bound of each range",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "end",
+          "shown": "end",
+          "hint": "upper bound of each range",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "interval",
+          "shown": "interval",
+          "hint": "interval of the range periods, such as 1h or 1d",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "1d"
+          },
+          "defaultSetting": {
+            "kind": "string",
+            "value": "1d",
+            "shown": "1d"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "closed",
+          "shown": "closed",
+          "hint": "which sides of the range are closed (inclusive)",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "both",
+                "shown": "both"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "both"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "both"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "time_unit",
+          "shown": "time_unit",
+          "hint": "time unit of the resulting Datetime values",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "ns",
+                "shown": "ns"
+              },
+              {
+                "word": "us",
+                "shown": "us"
+              },
+              {
+                "word": "ms",
+                "shown": "ms"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "time_zone",
+          "shown": "time_zone",
+          "hint": "time zone of the resulting Datetime values",
+          "kind": {
+            "kind": "timeZone",
+            "none": {
+              "shown": "None",
+              "hint": "Datetime in the time zone of start and end, naive where they are naive"
+            }
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "eager",
+          "shown": "eager",
+          "hint": "evaluate immediately and return a Series",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": false
+        }
+      ]
+    },
+    {
       "id": "polars.duration",
       "applies": "function",
       "grouped": null,
@@ -20628,6 +21060,122 @@
       ]
     },
     {
+      "id": "polars.int_ranges",
+      "applies": "function",
+      "grouped": null,
+      "family": "functions",
+      "name": "int_ranges",
+      "hint": "List per row of integers from start to end, end exclusive",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "start",
+          "shown": "start",
+          "hint": "start of each range, inclusive",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 0
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 0,
+            "shown": "0"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "end",
+          "shown": "end",
+          "hint": "end of each range, exclusive",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "step",
+          "shown": "step",
+          "hint": "step size of each range",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "dtype",
+          "shown": "dtype",
+          "hint": "inner dtype of the resulting column",
+          "kind": {
+            "kind": "dtype"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "other"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "eager",
+          "shown": "eager",
+          "hint": "evaluate immediately and return a Series",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": false
+        }
+      ]
+    },
+    {
       "id": "polars.last",
       "applies": "function",
       "grouped": null,
@@ -20767,6 +21315,156 @@
           "defaultSetting": {
             "kind": "word",
             "value": "both"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "eager",
+          "shown": "eager",
+          "hint": "evaluate immediately and return a Series",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": false
+        }
+      ]
+    },
+    {
+      "id": "polars.linear_spaces",
+      "applies": "function",
+      "grouped": null,
+      "family": "functions",
+      "name": "linear_spaces",
+      "hint": "List per row of num_samples evenly spaced points from start to end",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "start",
+          "shown": "start",
+          "hint": "lower bound of each range",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "end",
+          "shown": "end",
+          "hint": "upper bound of each range",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "num_samples",
+          "shown": "num_samples",
+          "hint": "number of samples in the List of each row",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "closed",
+          "shown": "closed",
+          "hint": "which sides of the interval are closed (inclusive)",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "both",
+                "shown": "both"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "both"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "both"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "as_array",
+          "shown": "as_array",
+          "hint": "return an Array of width num_samples, an integer literal",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
           },
           "contextPosition": null,
           "columnsOf": null,
@@ -21710,6 +22408,139 @@
           "name": "interval",
           "shown": "interval",
           "hint": "interval of the range periods, such as 1h or 1d",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "1h"
+          },
+          "defaultSetting": {
+            "kind": "string",
+            "value": "1h",
+            "shown": "1h"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "closed",
+          "shown": "closed",
+          "hint": "which sides of the range are closed (inclusive)",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "both",
+                "shown": "both"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "both"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "both"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "eager",
+          "shown": "eager",
+          "hint": "evaluate immediately and return a Series",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": false
+        }
+      ]
+    },
+    {
+      "id": "polars.time_ranges",
+      "applies": "function",
+      "grouped": null,
+      "family": "functions",
+      "name": "time_ranges",
+      "hint": "List per row of Time values from start to end in steps of interval",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "start",
+          "shown": "start",
+          "hint": "lower bound of each range",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "end",
+          "shown": "end",
+          "hint": "upper bound of each range",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "interval",
+          "shown": "interval",
+          "hint": "interval of the range periods, such as 1h or 30m",
           "kind": {
             "kind": "duration"
           },

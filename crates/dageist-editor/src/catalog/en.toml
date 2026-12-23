@@ -2642,6 +2642,59 @@ hint = "dtype of the resulting column"
 name = "eager"
 hint = "evaluate immediately and return a Series"
 
+[entries."polars.int_ranges"]
+name = "int_ranges"
+hint = "List per row of integers from start to end, end exclusive"
+
+[entries."polars.int_ranges".parameters.start]
+name = "start"
+hint = "start of each range, inclusive"
+
+[entries."polars.int_ranges".parameters.end]
+name = "end"
+hint = "end of each range, exclusive"
+
+[entries."polars.int_ranges".parameters.step]
+name = "step"
+hint = "step size of each range"
+
+[entries."polars.int_ranges".parameters.dtype]
+name = "dtype"
+hint = "inner dtype of the resulting column"
+
+[entries."polars.int_ranges".parameters.eager]
+name = "eager"
+hint = "evaluate immediately and return a Series"
+
+[entries."polars.date_diff"]
+name = "date_diff"
+hint = "number of unit boundaries crossed from start to end"
+
+[entries."polars.date_diff".parameters.start]
+name = "start"
+hint = "start Date, Datetime or Time values"
+
+[entries."polars.date_diff".parameters.end]
+name = "end"
+hint = "end values"
+
+[entries."polars.date_diff".parameters.unit]
+name = "unit"
+hint = "unit to count; Time values take units shorter than a day"
+
+[entries."polars.date_diff".parameters.unit.choices]
+year = "year"
+quarter = "quarter"
+month = "month"
+week = "week"
+day = "day"
+hour = "hour"
+minute = "minute"
+second = "second"
+millisecond = "millisecond"
+microsecond = "microsecond"
+nanosecond = "nanosecond"
+
 [entries."polars.date_range"]
 name = "date_range"
 hint = "range of Date values from start to end, in steps of interval"
@@ -2669,6 +2722,36 @@ right = "right"
 none = "none"
 
 [entries."polars.date_range".parameters.eager]
+name = "eager"
+hint = "evaluate immediately and return a Series"
+
+[entries."polars.date_ranges"]
+name = "date_ranges"
+hint = "List per row of Date values from start to end in steps of interval"
+
+[entries."polars.date_ranges".parameters.start]
+name = "start"
+hint = "lower bound of each range"
+
+[entries."polars.date_ranges".parameters.end]
+name = "end"
+hint = "upper bound of each range"
+
+[entries."polars.date_ranges".parameters.interval]
+name = "interval"
+hint = "interval of the range periods in full days, such as 1d or 1mo"
+
+[entries."polars.date_ranges".parameters.closed]
+name = "closed"
+hint = "which sides of the range are closed (inclusive)"
+
+[entries."polars.date_ranges".parameters.closed.choices]
+both = "both"
+left = "left"
+right = "right"
+none = "none"
+
+[entries."polars.date_ranges".parameters.eager]
 name = "eager"
 hint = "evaluate immediately and return a Series"
 
@@ -2717,6 +2800,51 @@ none_hint = "Datetime in the time zone of start and end, naive where they are na
 name = "eager"
 hint = "evaluate immediately and return a Series"
 
+[entries."polars.datetime_ranges"]
+name = "datetime_ranges"
+hint = "List per row of Datetime values from start to end in steps of interval"
+
+[entries."polars.datetime_ranges".parameters.start]
+name = "start"
+hint = "lower bound of each range"
+
+[entries."polars.datetime_ranges".parameters.end]
+name = "end"
+hint = "upper bound of each range"
+
+[entries."polars.datetime_ranges".parameters.interval]
+name = "interval"
+hint = "interval of the range periods, such as 1h or 1d"
+
+[entries."polars.datetime_ranges".parameters.closed]
+name = "closed"
+hint = "which sides of the range are closed (inclusive)"
+
+[entries."polars.datetime_ranges".parameters.closed.choices]
+both = "both"
+left = "left"
+right = "right"
+none = "none"
+
+[entries."polars.datetime_ranges".parameters.time_unit]
+name = "time_unit"
+hint = "time unit of the resulting Datetime values"
+
+[entries."polars.datetime_ranges".parameters.time_unit.choices]
+ns = "ns"
+us = "us"
+ms = "ms"
+
+[entries."polars.datetime_ranges".parameters.time_zone]
+name = "time_zone"
+hint = "time zone of the resulting Datetime values"
+none = "None"
+none_hint = "Datetime in the time zone of start and end, naive where they are naive"
+
+[entries."polars.datetime_ranges".parameters.eager]
+name = "eager"
+hint = "evaluate immediately and return a Series"
+
 [entries."polars.time_range"]
 name = "time_range"
 hint = "range of Time values from start to end, in steps of interval"
@@ -2747,6 +2875,36 @@ none = "none"
 name = "eager"
 hint = "evaluate immediately and return a Series"
 
+[entries."polars.time_ranges"]
+name = "time_ranges"
+hint = "List per row of Time values from start to end in steps of interval"
+
+[entries."polars.time_ranges".parameters.start]
+name = "start"
+hint = "lower bound of each range"
+
+[entries."polars.time_ranges".parameters.end]
+name = "end"
+hint = "upper bound of each range"
+
+[entries."polars.time_ranges".parameters.interval]
+name = "interval"
+hint = "interval of the range periods, such as 1h or 30m"
+
+[entries."polars.time_ranges".parameters.closed]
+name = "closed"
+hint = "which sides of the range are closed (inclusive)"
+
+[entries."polars.time_ranges".parameters.closed.choices]
+both = "both"
+left = "left"
+right = "right"
+none = "none"
+
+[entries."polars.time_ranges".parameters.eager]
+name = "eager"
+hint = "evaluate immediately and return a Series"
+
 [entries."polars.linear_space"]
 name = "linear_space"
 hint = "num_samples evenly spaced points from start to end"
@@ -2774,6 +2932,40 @@ right = "right"
 none = "none"
 
 [entries."polars.linear_space".parameters.eager]
+name = "eager"
+hint = "evaluate immediately and return a Series"
+
+[entries."polars.linear_spaces"]
+name = "linear_spaces"
+hint = "List per row of num_samples evenly spaced points from start to end"
+
+[entries."polars.linear_spaces".parameters.start]
+name = "start"
+hint = "lower bound of each range"
+
+[entries."polars.linear_spaces".parameters.end]
+name = "end"
+hint = "upper bound of each range"
+
+[entries."polars.linear_spaces".parameters.num_samples]
+name = "num_samples"
+hint = "number of samples in the List of each row"
+
+[entries."polars.linear_spaces".parameters.closed]
+name = "closed"
+hint = "which sides of the interval are closed (inclusive)"
+
+[entries."polars.linear_spaces".parameters.closed.choices]
+both = "both"
+left = "left"
+right = "right"
+none = "none"
+
+[entries."polars.linear_spaces".parameters.as_array]
+name = "as_array"
+hint = "return an Array of width num_samples, an integer literal"
+
+[entries."polars.linear_spaces".parameters.eager]
 name = "eager"
 hint = "evaluate immediately and return a Series"
 

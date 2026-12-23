@@ -644,12 +644,19 @@ pub(super) fn root_output_name(
         // A range is named as the first of the expressions it is given, which Python makes of
         // 0 where `int_range` is given one bound and where a bound is left to its default:
         // `literal`.
-        "polars.int_range" if root.argument("end").is_none() => Some("literal".to_owned()),
+        "polars.int_range" | "polars.int_ranges" if root.argument("end").is_none() => {
+            Some("literal".to_owned())
+        }
         "polars.int_range"
         | "polars.date_range"
         | "polars.datetime_range"
         | "polars.time_range"
-        | "polars.linear_space" => match root.argument("start") {
+        | "polars.linear_space"
+        | "polars.int_ranges"
+        | "polars.date_ranges"
+        | "polars.datetime_ranges"
+        | "polars.time_ranges"
+        | "polars.linear_spaces" => match root.argument("start") {
             Some(Value::Expression(first)) => key_name(first, reading)?,
             _ => Some("literal".to_owned()),
         },
@@ -716,8 +723,8 @@ pub(super) fn root_output_name(
             Some(Value::Expression(first)) => key_name(first, reading)?,
             _ => None,
         },
-        // The days between two dates are named as the `start` argument is.
-        "polars.business_day_count" => match root.argument("start") {
+        // What is counted between two values is named as the `start` argument is.
+        "polars.business_day_count" | "polars.date_diff" => match root.argument("start") {
             Some(Value::Expression(first)) => key_name(first, reading)?,
             _ => None,
         },

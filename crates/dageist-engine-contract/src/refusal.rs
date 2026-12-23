@@ -664,11 +664,25 @@ pub enum Rule {
     /// for it at schema resolution and a `signed` at execution. Give the literal a dtype, as
     /// `pl.lit(1, dtype=pl.Int64)` does, cast it, or reinterpret a column or an aggregation.
     OpenNumberIsNotReinterpreted,
+    /// `date_diff` counts between two `Time` values, or between two values that are each a `Date`
+    /// or a `Datetime`, a `Null` beside each, and between `Time` values only in a unit shorter than
+    /// a day. Polars refuses another pair, and a longer unit of `Time` values, at execution. Cast
+    /// one value to the dtype of the other, or count in `hour` or a shorter unit.
+    DateDiffTakesDatesOrTimes,
+    /// With `as_array=True`, the `num_samples` of `linear_spaces` is the width of the `Array`,
+    /// which Polars reads where the call is built of an integer literal, also cast to an integer
+    /// dtype, but not of a `UInt128`. dageist takes the literal alone, without a cast: write an
+    /// integer literal, or leave `as_array` as `False`.
+    ArrayWidthIsALiteral,
+    /// A bound of `time_ranges` is no `Struct`, which Polars panics on at execution in place of the
+    /// error it gives of another dtype that is no `Time`. Give a field of the `Struct`, or a
+    /// `Time`.
+    TimeRangeBoundIsNoStruct,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 98] = [
+    pub const ALL: [Self; 101] = [
         Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
@@ -676,10 +690,12 @@ impl Rule {
         Self::ArrayPlaceIsInTheWidth,
         Self::ArrayCutKeepsItsDtype,
         Self::ArraysMeetAtOneWidth,
+        Self::ArrayWidthIsALiteral,
         Self::BoundNeedsADtype,
         Self::ColumnPlaceIsInTheTable,
         Self::ConcatArrMeetsOneDtype,
         Self::ConditionPredicateIsBoolean,
+        Self::DateDiffTakesDatesOrTimes,
         Self::DecimalScaleIsInRange,
         Self::DurationIsValid,
         Self::ElementDtypeIsImplemented,
@@ -746,6 +762,7 @@ impl Rule {
         Self::StructIsNoBoundOfALiteral,
         Self::StructKeyIsNotFilledWithANumber,
         Self::TimeFormatIsReadable,
+        Self::TimeRangeBoundIsNoStruct,
         Self::TimeZoneIsValid,
         Self::ToStructNamesAreDistinct,
         Self::TypedListElementsFitTheirDtype,
@@ -778,6 +795,9 @@ impl Rule {
             Self::PivotAggregateReadsNoColumn => "pivot-aggregate-reads-no-column",
             Self::PivotAggregateGivesOneValue => "pivot-aggregate-gives-one-value",
             Self::ConditionPredicateIsBoolean => "condition-predicate-is-boolean",
+            Self::DateDiffTakesDatesOrTimes => "date-diff-takes-dates-or-times",
+            Self::ArrayWidthIsALiteral => "array-width-is-a-literal",
+            Self::TimeRangeBoundIsNoStruct => "time-range-bound-is-no-struct",
             Self::DecimalScaleIsInRange => "decimal-scale-is-in-range",
             Self::DurationIsValid => "duration-is-valid",
             Self::ElementDtypeIsImplemented => "element-dtype-is-implemented",

@@ -125,3 +125,102 @@ fn a_sample_within_what_is_asked_is_asked_of_polars() {
         assert_eq!(rows.height(), expected, "{entry}");
     }
 }
+
+/// The step that selects the range for each row `entry` given `arguments`.
+fn range_step(entry: &str, arguments: Value) -> dageist_editor::document::Step {
+    let text = document(vec![step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![expression_from(call(entry, arguments), Vec::new())]) }),
+    )]);
+    Document::read(&text, TimeZonePolicy::Validate)
+        .expect("a document")
+        .steps()[0]
+        .clone()
+}
+
+/// Ranges for each row that the guard holds on a table of three rows: a bound that it cannot read,
+/// the sum of `a`, which is 6, and 40,000 values a row, which is just past the 100,000 values of a
+/// case. Were the guard not wired, Polars would make 18 values or 120,000.
+fn ranges_past_what_is_asked() -> [(&'static str, Value); 3] {
+    let sum = doc::then(doc::column("a"), [call("Expr.sum", json!({}))]);
+    [
+        (
+            "polars.int_ranges",
+            json!({ "start": integer_literal(0), "end": sum }),
+        ),
+        (
+            "polars.int_ranges",
+            json!({ "start": integer_literal(0), "end": integer_literal(40_000) }),
+        ),
+        (
+            "polars.linear_spaces",
+            json!({
+                "start": integer_literal(0),
+                "end": integer_literal(1),
+                "num_samples": integer_literal(40_000),
+            }),
+        ),
+    ]
+}
+
+#[test]
+fn a_range_past_what_is_asked_is_no_plan_no_schema_and_no_rows() {
+    for (entry, arguments) in ranges_past_what_is_asked() {
+        let given = range_step(entry, arguments);
+        let table = table_for(entry);
+        let connected = Connected::tables(&|_| None);
+        let resolved =
+            ask::resolve_schema(&given, 0, &table, connected).expect("a schema resolution");
+        let refused = resolved.schema.expect_err("a refusal");
+        assert_eq!(refused.reason, doc::RANGE_NOT_ASKED, "{entry}");
+        assert!(refused.at_build, "{entry}");
+        assert!(resolved.traces.is_empty(), "{entry}");
+        let schema = ask::schema_of(&given, 0, &table, connected).expect("a schema");
+        assert_eq!(
+            schema.expect_err("a refusal").reason,
+            doc::RANGE_NOT_ASKED,
+            "{entry}"
+        );
+        for engine in [Engine::Auto, Engine::InMemory, Engine::Streaming] {
+            assert_eq!(
+                ask::collect_on(engine, &given, 0, &table, connected, 10)
+                    .err()
+                    .as_deref(),
+                Some(doc::RANGE_NOT_ASKED),
+                "{entry}"
+            );
+        }
+        assert_eq!(
+            ask::refusal_of(&given, 0, &table, connected).as_deref(),
+            Some(doc::RANGE_NOT_ASKED),
+            "{entry}"
+        );
+    }
+}
+
+#[test]
+fn a_plan_of_several_steps_holds_every_range_for_each_row() {
+    // The rows that a step leaves are not known to the guard, so even a small range is held.
+    let given = range_step(
+        "polars.int_ranges",
+        json!({ "start": integer_literal(0), "end": integer_literal(3) }),
+    );
+    let table = table_for("polars.int_ranges");
+    let connected = Connected::tables(&|_| None);
+    assert_eq!(
+        ask::collect_plan_on(
+            Engine::Auto,
+            std::slice::from_ref(&given),
+            &table,
+            connected,
+            10
+        )
+        .err()
+        .as_deref(),
+        Some(doc::RANGE_NOT_ASKED)
+    );
+    // Alone it is asked.
+    let rows = ask::collect(&given, 0, &table, connected, 10).expect("rows");
+    assert_eq!(rows.height(), 1);
+}

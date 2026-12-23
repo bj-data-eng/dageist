@@ -478,6 +478,18 @@ fn the_corpus_holds_each_outcome_of_a_step_each_state_of_its_rows_and_each_cause
 /// editing one that is allowed. These are the rest.
 const NOT_HELD: &[(&str, &str)] = &[
     (
+        "array-width-is-a-literal",
+        "no document the corpus plans gives `linear_spaces` with `as_array` a `num_samples` that is no integer literal; the grid of the numbers of samples of `linear_spaces` holds each cell of it to Polars",
+    ),
+    (
+        "date-diff-takes-dates-or-times",
+        "no document the corpus plans gives `date_diff` a `Time` beside a `Date` or a `Datetime`, or counts `Time` values in a unit of a day or more; the grids of `date_diff` hold each cell of it to Polars",
+    ),
+    (
+        "time-range-bound-is-no-struct",
+        "no document the corpus plans gives `time_ranges` a `Struct` as a bound; the grid of the dtypes of the bounds of the ranges for each row holds each cell of it to Polars",
+    ),
+    (
         "column-place-is-in-the-table",
         "no document the corpus plans reads an index that the table it runs on lacks. Whether one is possible is untested. The grid of the indices of `nth` holds each such cell to Polars",
     ),

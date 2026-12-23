@@ -63,7 +63,7 @@ describe('the context positions the engine was asked about', () => {
   });
 
   it('hold every entry that stands in an expression, and no step', () => {
-    expect(grid.entries).toHaveLength(417);
+    expect(grid.entries).toHaveLength(423);
     expect(grid.entries.filter((id) => id.startsWith('LazyFrame.'))).toEqual([]);
     for (const id of grid.entries) {
       expect(catalogue.entries.has(id), id).toBe(true);
@@ -121,7 +121,7 @@ describe('the roots of the expressions that are run', () => {
     ]);
     // The root functions besides `col` and `lit`, which are the column and the literal; `when`
     // leads into a condition. A root function added to the catalogue changes this number.
-    expect(FUNCTIONS).toHaveLength(40);
+    expect(FUNCTIONS).toHaveLength(46);
   });
 
   it('are read from the node the host reports, where there is one to read', () => {

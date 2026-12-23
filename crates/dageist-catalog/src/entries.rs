@@ -6,8 +6,8 @@
 
 use crate::choices::{
     AMBIGUOUS, APPROX_QUANTILE_METHOD, BUILD_SIDE, BUSINESS_ROLL, CLOSED, COLUMN_NAMING,
-    CORRELATION_METHOD, EPOCH_UNIT, ERROR_TIGHTNESS, FILL_STRATEGY, HOW, MAINTAIN_ORDER,
-    MAPPING_STRATEGY, NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD,
+    CORRELATION_METHOD, DATE_DIFF_UNIT, EPOCH_UNIT, ERROR_TIGHTNESS, FILL_STRATEGY, HOW,
+    MAINTAIN_ORDER, MAPPING_STRATEGY, NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD,
     ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, STRING_ENCODING, TIME_UNIT, UNICODE_FORM,
     UNIQUE_KEEP, UPDATE_HOW, VALIDATE,
 };
@@ -4931,12 +4931,38 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Function,
     },
     Entry {
+        id: EntryId("polars.date_diff"),
+        family: Family::Functions,
+        accepts: &[],
+        parameters: &[
+            required("start", EXPRESSION, Shape::One),
+            required("end", EXPRESSION, Shape::One),
+            required("unit", Kind::Choice(DATE_DIFF_UNIT), Shape::One),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
         id: EntryId("polars.date_range"),
         family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("start", EXPRESSION, Shape::One).reading_a_scalar(ScalarForm::Scalar),
             required("end", EXPRESSION, Shape::One).reading_a_scalar(ScalarForm::Scalar),
+            optional("interval", Kind::Duration, Shape::One, "'1d'"),
+            optional("closed", Kind::Choice(CLOSED), Shape::One, "'both'").keyword_only(),
+            boolean("eager", "False").keyword_only().not_offered(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
+        id: EntryId("polars.date_ranges"),
+        family: Family::Functions,
+        accepts: &[],
+        parameters: &[
+            required("start", EXPRESSION, Shape::One),
+            required("end", EXPRESSION, Shape::One),
             optional("interval", Kind::Duration, Shape::One, "'1d'"),
             optional("closed", Kind::Choice(CLOSED), Shape::One, "'both'").keyword_only(),
             boolean("eager", "False").keyword_only().not_offered(),
@@ -4972,6 +4998,24 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             required("start", EXPRESSION, Shape::One).reading_a_scalar(ScalarForm::Scalar),
             required("end", EXPRESSION, Shape::One).reading_a_scalar(ScalarForm::Scalar),
+            optional("interval", Kind::Duration, Shape::One, "'1d'"),
+            optional("closed", Kind::Choice(CLOSED), Shape::One, "'both'").keyword_only(),
+            optional("time_unit", Kind::Choice(TIME_UNIT), Shape::One, "None").keyword_only(),
+            optional("time_zone", Kind::TimeZone, Shape::One, "None")
+                .keyword_only()
+                .or_no_time_zone(),
+            boolean("eager", "False").keyword_only().not_offered(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
+        id: EntryId("polars.datetime_ranges"),
+        family: Family::Functions,
+        accepts: &[],
+        parameters: &[
+            required("start", EXPRESSION, Shape::One),
+            required("end", EXPRESSION, Shape::One),
             optional("interval", Kind::Duration, Shape::One, "'1d'"),
             optional("closed", Kind::Choice(CLOSED), Shape::One, "'both'").keyword_only(),
             optional("time_unit", Kind::Choice(TIME_UNIT), Shape::One, "None").keyword_only(),
@@ -5059,6 +5103,20 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Function,
     },
     Entry {
+        id: EntryId("polars.int_ranges"),
+        family: Family::Functions,
+        accepts: &[],
+        parameters: &[
+            optional("start", EXPRESSION, Shape::One, "0"),
+            optional("end", EXPRESSION, Shape::One, "None"),
+            optional("step", EXPRESSION, Shape::One, "1"),
+            optional("dtype", Kind::Dtype, Shape::One, "Int64").keyword_only(),
+            boolean("eager", "False").keyword_only().not_offered(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
         id: EntryId("polars.last"),
         family: Family::Functions,
         accepts: &[],
@@ -5086,6 +5144,21 @@ pub(super) const ENTRIES: &[Entry] = &[
             required("end", EXPRESSION, Shape::One).reading_a_scalar(ScalarForm::Scalar),
             required("num_samples", EXPRESSION, Shape::One).reading_a_scalar(ScalarForm::Scalar),
             optional("closed", Kind::Choice(CLOSED), Shape::One, "'both'").keyword_only(),
+            boolean("eager", "False").keyword_only().not_offered(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
+        id: EntryId("polars.linear_spaces"),
+        family: Family::Functions,
+        accepts: &[],
+        parameters: &[
+            required("start", EXPRESSION, Shape::One),
+            required("end", EXPRESSION, Shape::One),
+            required("num_samples", EXPRESSION, Shape::One),
+            optional("closed", Kind::Choice(CLOSED), Shape::One, "'both'").keyword_only(),
+            boolean("as_array", "False").keyword_only(),
             boolean("eager", "False").keyword_only().not_offered(),
         ],
         laziness: Laziness::Lazy,
@@ -5257,6 +5330,20 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             optional("start", EXPRESSION, Shape::One, "None").reading_a_scalar(ScalarForm::Scalar),
             optional("end", EXPRESSION, Shape::One, "None").reading_a_scalar(ScalarForm::Scalar),
+            optional("interval", Kind::Duration, Shape::One, "'1h'"),
+            optional("closed", Kind::Choice(CLOSED), Shape::One, "'both'").keyword_only(),
+            boolean("eager", "False").keyword_only().not_offered(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
+        id: EntryId("polars.time_ranges"),
+        family: Family::Functions,
+        accepts: &[],
+        parameters: &[
+            optional("start", EXPRESSION, Shape::One, "None"),
+            optional("end", EXPRESSION, Shape::One, "None"),
             optional("interval", Kind::Duration, Shape::One, "'1h'"),
             optional("closed", Kind::Choice(CLOSED), Shape::One, "'both'").keyword_only(),
             boolean("eager", "False").keyword_only().not_offered(),

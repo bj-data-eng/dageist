@@ -177,6 +177,14 @@ pub const MOST_GROWTH_OF_SAMPLES: f64 = 16.0;
 /// [`MOST_SAMPLES_WITH_REPLACEMENT`] of them.
 pub const SAMPLE_NOT_ASKED: &str = "Polars draws a sample with replacement of as many values as it is told at once and refuses no size first, so a document whose samples with replacement can draw more than 16 times the values they follow, a fraction above 3, a size the guard cannot read or a third such sample is no cell to run";
 
+/// The most values the ranges for each row of one document may make together, on every row,
+/// group or window that evaluates them.
+pub const MOST_RANGE_VALUES: u128 = 100_000;
+
+/// The words of why a case is not asked: it holds a range for each row that can make more than
+/// [`MOST_RANGE_VALUES`] values, or one whose size the guard cannot read.
+pub const RANGE_NOT_ASKED: &str = "Polars makes the list of each row of a range for each row and refuses no size first, so a document whose ranges for each row can make more than 100,000 values, or have a size the guard cannot read, is no cell to run";
+
 /// The first integer that no count of `extend_constant` reads: 2^64, which is cast to null.
 pub const PAST_COUNTS: f64 = 18_446_744_073_709_551_616.0;
 

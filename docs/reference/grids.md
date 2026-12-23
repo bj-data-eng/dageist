@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 61 grid files with 395 grids. The engine worker judges the cells of 366 of them.
+The folder has 65 grid files with 413 grids. The engine worker judges the cells of 383 of them.
 
 ## Grid files
 
@@ -16,6 +16,7 @@ The folder has 61 grid files with 395 grids. The engine worker judges the cells 
 | --- | --- | --- | --- |
 | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | 10 | Yes | The grids of this file hold `Expr.dt.add_business_days`, `Expr.dt.is_business_day` and `polars.business_day_count` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | 11 | Yes | The grids of this file hold nine methods to Polars. Each of the methods follows another column, looks for a value or asks what a dtype holds. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`date_diff.rs`](../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) | 4 | Yes | The grids of this file hold `polars.date_diff` to Polars: they check that the walk and Polars both allow or both refuse the step of each cell, and that the walk gives the dtype that Polars gives. |
 | [`datetime_constants.rs`](../../crates/dageist-polars/fuzz/tests/grids/datetime_constants.rs) | 2 | Partly | The grids of this file ask about a `Datetime` literal that `polars.datetime` makes, in every time unit. The literal stands alone and as the bounds of a range. |
 | [`durations.rs`](../../crates/dageist-polars/fuzz/tests/grids/durations.rs) | 1 | No | The grid of this file asks the engine and Polars about a duration string. It asks this on each `Date` and `Datetime` receiver of a method that reads the string. |
 | [`ewm.rs`](../../crates/dageist-polars/fuzz/tests/grids/ewm.rs) | 6 | Yes | The grids of this file hold the exponentially weighted methods of `Expr` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
@@ -48,8 +49,11 @@ The folder has 61 grid files with 395 grids. The engine worker judges the cells 
 | [`null_legacy.rs`](../../crates/dageist-polars/fuzz/tests/grids/null_legacy.rs) | 8 | Yes | The grids of this file ask about nulls, comparisons and expression shapes. Each case is a step document that runs on rows. |
 | [`nulls.rs`](../../crates/dageist-polars/fuzz/tests/grids/nulls.rs) | 2 | Yes | The grids of this file ask about a comparison of a column of integers with a literal, as the key of a join. The comparisons include the forms that also compare nulls. The walk refuses a key that is not elementwise, where Polars refuses it. |
 | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | 11 | Yes | The grids of this file hold `Expr.alias` and the methods of `Expr.name` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. They also compare the name and the dtype that each method resolves to. |
+| [`range_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/range_bounds.rs) | 2 | Yes | The grids of this file hold to Polars the two bounds of a range whose dtypes decide what it gives: each temporal dtype of every time unit, naive, in `UTC` and in zones other than `UTC`, beside each other, and a null, a `Duration`, an integer and a string. |
 | [`range_counts.rs`](../../crates/dageist-polars/fuzz/tests/grids/range_counts.rs) | 1 | No | The grid of this file asks about a range of `Date`, `Datetime` or `Time` values between literal bounds. The engine counts the range, and Polars makes it. |
+| [`range_intervals.rs`](../../crates/dageist-polars/fuzz/tests/grids/range_intervals.rs) | 1 | No | The grid of this file holds the `interval` of a temporal range to Python: a `date_range`, a `datetime_range`, a `time_range` and their forms for each row take each spelling of an interval as Python does, which makes it lowercase and removes its spaces before it asks Polars. |
 | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | 9 | No | This file holds standalone grids of the range functions and of `repeat`. |
+| [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | 11 | Yes | The grids of this file hold to Polars the five functions that give a range for each row: `polars.date_ranges`, `datetime_ranges`, `time_ranges`, `int_ranges` and `linear_spaces`. They check that the walk and Polars both allow or both refuse the step of each cell, and that the walk gives the dtype that Polars gives. |
 | [`reinterpret.rs`](../../crates/dageist-polars/fuzz/tests/grids/reinterpret.rs) | 3 | Yes | The three grids of this file hold `Expr.reinterpret` to Python and Polars. The method reads the bits of a numeric value as a value of another numeric dtype with the same width. The grids check that the walk and Polars, asked through its Python API, both allow or both refuse the step of each cell. |
 | [`repeat_count.rs`](../../crates/dageist-polars/fuzz/tests/grids/repeat_count.rs) | 1 | Yes | The grid of this file asks about the count of `repeat`, and of the other entries that the catalogue counts in the same way. The count is a literal, or read from the rows in every dtype that they hold it in. The grid asks in every context, on tables of zero and of three rows. |
 | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | 11 | Yes | The grids of this file hold `replace` and `replace_strict` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
@@ -104,6 +108,10 @@ The folder has 61 grid files with 395 grids. The engine worker judges the cells 
 | `by-and-bounds-pairs` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
 | `by-and-bounds-receivers` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
 | `column-direct-cuts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
+| `date-diff-columns` | [`date_diff.rs`](../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) | Yes |
+| `date-diff-contexts` | [`date_diff.rs`](../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) | Yes |
+| `date-diff-forms` | [`date_diff.rs`](../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) | Yes |
+| `date-diff-pairs` | [`date_diff.rs`](../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) | Yes |
 | `datetime-constants` | [`datetime_constants.rs`](../../crates/dageist-polars/fuzz/tests/grids/datetime_constants.rs) | Yes |
 | `datetime-edges` | [`datetime_constants.rs`](../../crates/dageist-polars/fuzz/tests/grids/datetime_constants.rs) | No |
 | `durations-strings` | [`durations.rs`](../../crates/dageist-polars/fuzz/tests/grids/durations.rs) | No |
@@ -373,10 +381,13 @@ The folder has 61 grid files with 395 grids. The engine worker judges the cells 
 | `output-names-receivers` | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | Yes |
 | `output-names-replace` | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | Yes |
 | `output-names-strings` | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | Yes |
+| `range-bounds-datetime-range` | [`range_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/range_bounds.rs) | Yes |
+| `range-bounds-linear-space` | [`range_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/range_bounds.rs) | Yes |
 | `range-column-expression-cuts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
 | `range-counts-literals` | [`range_counts.rs`](../../crates/dageist-polars/fuzz/tests/grids/range_counts.rs) | No |
 | `range-direct-cuts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
 | `range-foldable-chain-cuts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
+| `range-intervals` | [`range_intervals.rs`](../../crates/dageist-polars/fuzz/tests/grids/range_intervals.rs) | No |
 | `range-intrinsic-refusals` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
 | `range-literal-counts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
 | `range-literal-expression-cuts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
@@ -405,6 +416,17 @@ The folder has 61 grid files with 395 grids. The engine worker judges the cells 
 | `rolling-windows` | [`rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/rolling.rs) | Yes |
 | `round-every` | [`round_every.rs`](../../crates/dageist-polars/fuzz/tests/grids/round_every.rs) | Yes |
 | `round-in-a-pivot-aggregate` | [`round_receivers.rs`](../../crates/dageist-polars/fuzz/tests/grids/round_receivers.rs) | Yes |
+| `row-ranges-columns` | [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | Yes |
+| `row-ranges-contexts` | [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | Yes |
+| `row-ranges-datetime-options` | [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | Yes |
+| `row-ranges-forms` | [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | Yes |
+| `row-ranges-int` | [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | Yes |
+| `row-ranges-intervals` | [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | Yes |
+| `row-ranges-pairs` | [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | Yes |
+| `row-ranges-sample-columns` | [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | Yes |
+| `row-ranges-samples` | [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | Yes |
+| `row-ranges-ticks` | [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | Yes |
+| `row-ranges-time-forms` | [`ranges_for_each_row.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | Yes |
 | `samples-boolean-parameters` | [`samples.rs`](../../crates/dageist-polars/fuzz/tests/grids/samples.rs) | Yes |
 | `samples-contexts` | [`samples.rs`](../../crates/dageist-polars/fuzz/tests/grids/samples.rs) | Yes |
 | `samples-counts` | [`samples.rs`](../../crates/dageist-polars/fuzz/tests/grids/samples.rs) | Yes |

@@ -200,6 +200,7 @@ pub struct dageist_engine_contract::polars::TemporalRange
 pub dageist_engine_contract::polars::TemporalRange::closed: core::option::Option<dageist_engine_contract::polars::RangeClosed>
 pub dageist_engine_contract::polars::TemporalRange::eager: bool
 pub dageist_engine_contract::polars::TemporalRange::end: dageist_engine_contract::polars::RangeBound<alloc::boxed::Box<dageist_engine_contract::polars::TemporalConstant>>
+pub dageist_engine_contract::polars::TemporalRange::for_each_row: bool
 pub dageist_engine_contract::polars::TemporalRange::interval: core::option::Option<alloc::string::String>
 pub dageist_engine_contract::polars::TemporalRange::start: dageist_engine_contract::polars::RangeBound<alloc::boxed::Box<dageist_engine_contract::polars::TemporalConstant>>
 pub struct dageist_engine_contract::polars::TimeParts
@@ -1363,11 +1364,13 @@ pub dageist_engine_contract::Rule::AppendWithoutUpcastMeetsOneDtype
 pub dageist_engine_contract::Rule::ArrayCutIsOfAConstant
 pub dageist_engine_contract::Rule::ArrayCutKeepsItsDtype
 pub dageist_engine_contract::Rule::ArrayPlaceIsInTheWidth
+pub dageist_engine_contract::Rule::ArrayWidthIsALiteral
 pub dageist_engine_contract::Rule::ArraysMeetAtOneWidth
 pub dageist_engine_contract::Rule::BoundNeedsADtype
 pub dageist_engine_contract::Rule::ColumnPlaceIsInTheTable
 pub dageist_engine_contract::Rule::ConcatArrMeetsOneDtype
 pub dageist_engine_contract::Rule::ConditionPredicateIsBoolean
+pub dageist_engine_contract::Rule::DateDiffTakesDatesOrTimes
 pub dageist_engine_contract::Rule::DecimalScaleIsInRange
 pub dageist_engine_contract::Rule::DurationIsValid
 pub dageist_engine_contract::Rule::ElementDtypeIsImplemented
@@ -1434,6 +1437,7 @@ pub dageist_engine_contract::Rule::StructIsFilledForwardOrBackward
 pub dageist_engine_contract::Rule::StructIsNoBoundOfALiteral
 pub dageist_engine_contract::Rule::StructKeyIsNotFilledWithANumber
 pub dageist_engine_contract::Rule::TimeFormatIsReadable
+pub dageist_engine_contract::Rule::TimeRangeBoundIsNoStruct
 pub dageist_engine_contract::Rule::TimeZoneIsValid
 pub dageist_engine_contract::Rule::ToStructNamesAreDistinct
 pub dageist_engine_contract::Rule::TypedListElementsFitTheirDtype
@@ -1456,7 +1460,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 98]
+pub const dageist_engine_contract::Rule::ALL: [Self; 101]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

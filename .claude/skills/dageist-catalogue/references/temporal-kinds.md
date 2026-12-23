@@ -9,7 +9,7 @@ file that holds each fact. It also states the facts that sit between files.
 
 ## The Time Zone Kind
 
-`Kind::TimeZone` holds a time zone as a string literal. Five parameters have this kind. The test
+`Kind::TimeZone` holds a time zone as a string literal. Six parameters have this kind. The test
 `only_the_zone_of_a_call_that_localizes_converts_or_makes_a_datetime_is_a_time_zone` in
 [timezones.rs](../../../../crates/dageist-catalog/src/tests/timezones.rs) lists them. The mark
 `takes_no_time_zone` lets a parameter take `None`, and the call then gives a naive `Datetime`.
@@ -114,6 +114,15 @@ Python builds the call.
   alias. The rule `folded-function-is-no-join-key` refuses such a call as a join key.
   [output_names.rs](../../../../crates/dageist-editor/src/document/walk/output_names.rs) says how
   the walk names these calls.
+
+## Counting Between Two Temporal Values
+
+`polars.date_diff` counts the boundaries of a unit from `start` to `end`. Polars gives `Int64` at
+schema resolution for each pair of dtypes, and it refuses a pair at execution. The rule
+`date-diff-takes-dates-or-times` holds the pairs and the units. `moments-share-a-zone` refuses two
+`Datetime` values of two time zones, or a naive value beside a time-zone-aware one. Polars reads a
+`Date` beside a time-zone-aware `Datetime` as midnight UTC. The grids
+[date_diff.rs](../../../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) hold the function.
 
 ## The Duration String
 

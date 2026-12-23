@@ -138,10 +138,6 @@ pub fn left_out() -> &'static [LeftOut] {
 //
 // Items marked `NotYetCatalogued` that wait for something, and what:
 //
-// - The `*_ranges` functions, `polars.date_ranges`, `datetime_ranges`, `time_ranges`, `int_ranges`
-//   and `linear_spaces`, give a list of values for each row, which waits for a way to hold one: a
-//   step has no way yet to hold or draw a list that is made of its rows. The functions that give
-//   one range, with a count of values their arguments decide, are catalogued.
 // - `Expr.interpolate` gives as many values as it follows, but whether Polars takes a column
 //   depends on its rows: it interpolates a column of `Boolean` that holds no null to a `Float64`
 //   and panics on one that holds a null, and the method `nearest` does the same for strings and
@@ -367,9 +363,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.cum_fold", Reason::TakesPythonFunction),
     LeftOut::new("polars.cum_reduce", Reason::TakesPythonFunction),
     LeftOut::new("polars.cum_sum", Reason::NeverOffered),
-    LeftOut::new("polars.date_diff", Reason::NotYetCatalogued),
-    LeftOut::new("polars.date_ranges", Reason::NotYetCatalogued),
-    LeftOut::new("polars.datetime_ranges", Reason::NotYetCatalogued),
     LeftOut::new("polars.dtype_of", Reason::NotYetCatalogued),
     LeftOut::new("polars.escape_regex", Reason::NeverOffered),
     LeftOut::new("polars.exclude", Reason::NotYetCatalogued),
@@ -378,8 +371,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.fold", Reason::TakesPythonFunction),
     LeftOut::new("polars.head", Reason::NeverOffered),
     LeftOut::new("polars.implode", Reason::NeverOffered),
-    LeftOut::new("polars.int_ranges", Reason::NotYetCatalogued),
-    LeftOut::new("polars.linear_spaces", Reason::NotYetCatalogued),
     LeftOut::new("polars.list", Reason::NotYetCatalogued),
     LeftOut::new("polars.map_batches", Reason::TakesPythonFunction),
     LeftOut::new("polars.map_groups", Reason::TakesPythonFunction),
@@ -412,7 +403,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.struct_with_fields", Reason::NotYetCatalogued),
     LeftOut::new("polars.sum", Reason::NeverOffered),
     LeftOut::new("polars.tail", Reason::NeverOffered),
-    LeftOut::new("polars.time_ranges", Reason::NotYetCatalogued),
     LeftOut::new("polars.union", Reason::NotYetCatalogued),
     LeftOut::new("polars.var", Reason::NeverOffered),
 ];

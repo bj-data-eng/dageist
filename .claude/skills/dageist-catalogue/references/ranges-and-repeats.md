@@ -2,8 +2,9 @@
 
 `polars.int_range`, `date_range`, `datetime_range`, `time_range`, `linear_space` and `repeat` are
 top-level functions. Each gives a count of values that its arguments decide, under Polars' own
-name. This page tells how the engine counts them, what it refuses before Polars is asked and where
-it is stricter than Polars. A rule statement is in
+name. `polars.int_ranges`, `date_ranges`, `datetime_ranges`, `time_ranges` and `linear_spaces` give
+[a range for each row](#a-range-for-each-row). This page tells how the engine counts the functions
+of one range, what it refuses before Polars is asked and where it is stricter than Polars. A rule statement is in
 [`rules.rs`](../../../../crates/dageist-catalog/src/allowed/rules.rs). The name of a rule is a
 variant of `Rule` in [`refusal.rs`](../../../../crates/dageist-engine-contract/src/refusal.rs).
 
@@ -27,7 +28,10 @@ follows the wrapper of the pinned Python Polars release, as the section
   that sets `eager`.
 
 An interval is a string literal that Polars parses as a
-[duration string](temporal-kinds.md#the-duration-string). The engine refuses an interval whose
+[duration string](temporal-kinds.md#the-duration-string). Python first removes its spaces and makes
+it lowercase, and `range_interval` in
+[interval.rs](../../../../crates/dageist-catalog/src/interval.rs) does the same for the builders,
+the range question and the walk. The engine refuses an interval whose
 amounts add up to more than an `i64` of nanoseconds before Polars is asked, in every build.
 
 ## A scalar for each argument
@@ -183,6 +187,10 @@ The rule `moments-share-a-zone` refuses two `Datetime` values in different time 
 - An interval of zero or a negative interval is refused whatever the bounds are. Where the end is
   before the start, Polars gives no values. Where the end is after the start, Polars refuses the
   interval. The editor is strict where the data decide.
+- A range for each row whose bound is null gives a null row in Polars, also where its interval is
+  zero, negative or finer than the `time_unit` given, and the editor refuses such an interval there
+  too. An interval that the function does not take, such as `1h` in `date_ranges` or `1d` in
+  `time_ranges`, Polars refuses whatever the bounds.
 - A count of exactly one beside the rows is refused. The same is true of a count of one beside an
   operand, a fill, an exponent or a share. The rules `values-meet-in-count` and
   `parameter-takes-one-value` say this of every count. Polars' streaming engine, which a step runs
@@ -198,8 +206,40 @@ null. A string can be given as the number of samples. A `Time` can be made of a 
 
 A range is a count and not a scalar. The rule `window-input-is-not-counted` refuses it in a
 window. [The table of counts](counts-of-values.md) says where a join key or a sort key accepts it.
-The `*_ranges` functions give a list for each row, and `Expr.item` has no entry.
-[`left_out.rs`](../../../../crates/dageist-catalog/src/left_out.rs) gives the reasons.
+`Expr.item` has no entry, and
+[`left_out.rs`](../../../../crates/dageist-catalog/src/left_out.rs) gives the reason.
+
+## A range for each row
+
+A function that gives a range for each row is elementwise. It gives one `List` for each row, or one
+`Array` for `linear_spaces` with `as_array`, and it broadcasts its arguments as `concat_list` does.
+It is not a function of `Counting::TheArguments`, and the walk asks for no count.
+
+- The walk refuses the literal arguments that the function of one range refuses whatever the rows:
+  a step of zero, a dtype that is no integer, a negative `num_samples`, an interval and a calendar
+  that Polars refuses or panics on. `refused_for_each_row` in
+  [ranges.rs](../../../../crates/dageist-editor/src/document/ranges.rs) asks the range question with
+  `for_each_row`, so that no count is asked of a null bound or of a `Time` outside one day, which
+  give a null row. An interval that the walk refuses is refused beside a null bound too.
+- The walk refuses a `Struct` given to `time_ranges` by `time-range-bound-is-no-struct`, because
+  Polars panics on it.
+- With `as_array`, `num_samples` is an integer literal (`array-width-is-a-literal`) of any integer
+  dtype but `UInt128`, which is the width of the `Array`.
+- A negative `num_samples` literal without a dtype is refused as a negative count. The walk reads no
+  value of one with a dtype ([#129](https://github.com/bj-data-eng/dageist/issues/129)): with
+  `as_array` it refuses it by `array-width-is-a-literal`, and without `as_array` it allows it.
+- `int_ranges` gives a null for a value that its `dtype` does not hold, and the walk allows it.
+- The walk gives the dtype of the lists in full where it follows the time unit, the time zone and
+  the width, and the class alone otherwise.
+
+Polars makes every list it is told to and refuses no size first. The harness works out the size of
+each case before it asks Polars, and holds a case that it cannot bound:
+[range_size.rs](../../../../crates/dageist-polars/fuzz/src/range_size.rs) holds the rule. A campaign
+draws these functions only where its focus names them. The product adds no limit of its own.
+
+A `num_samples` that is a temporal value is read by Polars as its physical value, so a `Datetime`
+asks for about as many samples as the time units since 1970. The walk allows it, as it does for
+`linear_space`.
 
 ## The grids
 
@@ -213,3 +253,6 @@ ranges and repeats:
 | [`datetime_constants.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/datetime_constants.rs) | A `Datetime` that `polars.datetime` makes, alone and as a bound |
 | [`repeat_count.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/repeat_count.rs) | The count of `repeat`, from a literal and from the rows |
 | [`lengths.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) | The count of `extend_constant` and two other methods |
+| [`ranges_for_each_row.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/ranges_for_each_row.rs) | The ranges for each row, over the dtypes and forms of their arguments, their options and every context |
+| [`range_intervals.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/range_intervals.rs) | The spellings of an interval that Python takes |
+| [`range_bounds.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/range_bounds.rs) | The bounds of a linear space in every time unit and time zone |

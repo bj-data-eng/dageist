@@ -505,6 +505,7 @@ pub const dageist_catalog::choices::BUSINESS_ROLL: &[&str]
 pub const dageist_catalog::choices::CLOSED: &[&str]
 pub const dageist_catalog::choices::COLUMN_NAMING: &[&str]
 pub const dageist_catalog::choices::CORRELATION_METHOD: &[&str]
+pub const dageist_catalog::choices::DATE_DIFF_UNIT: &[&str]
 pub const dageist_catalog::choices::EPOCH_UNIT: &[&str]
 pub const dageist_catalog::choices::ERROR_TIGHTNESS: &[&str]
 pub const dageist_catalog::choices::FILL_STRATEGY: &[&str]
@@ -550,6 +551,8 @@ pub fn dageist_catalog::fill::filled_classes(scalar: dageist_catalog::fill::Scal
 pub const fn dageist_catalog::fill::fills(class: dageist_catalog::allowed::Representative, scalar: core::option::Option<dageist_catalog::fill::Scalar>, supertype: bool) -> bool
 pub fn dageist_catalog::fill::scalar_of(call: &dageist_engine_contract::call::Call) -> core::option::Option<dageist_catalog::fill::Scalar>
 pub fn dageist_catalog::fill::scalar_without_dtype(expression: &dageist_engine_contract::call::Expression) -> core::option::Option<dageist_catalog::fill::Scalar>
+pub mod dageist_catalog::interval
+pub fn dageist_catalog::interval::range_interval(interval: &str) -> alloc::string::String
 pub enum dageist_catalog::Applies
 pub dageist_catalog::Applies::Condition
 pub dageist_catalog::Applies::Expression

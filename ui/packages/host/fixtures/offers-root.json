@@ -6952,11 +6952,39 @@
       "unsetParameters": []
     },
     {
+      "entry": "polars.date_diff",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Int64",
+        "resultLength": "frameLength",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "polars.date_range",
       "verdict": {
         "kind": "allowed",
         "result": "Date",
         "resultLength": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "polars.date_ranges",
+      "verdict": {
+        "kind": "allowed",
+        "result": "List(Date)",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -6985,6 +7013,20 @@
         "kind": "allowed",
         "result": null,
         "resultLength": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "polars.datetime_ranges",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -7090,6 +7132,27 @@
       "unsetParameters": []
     },
     {
+      "entry": "polars.int_ranges",
+      "verdict": {
+        "kind": "allowed",
+        "result": "List(Int64)",
+        "resultLength": "frameLength",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": {
+        "parameter": "start",
+        "literal": {
+          "kind": "integer",
+          "value": 0,
+          "shown": "0"
+        }
+      },
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "polars.last",
       "verdict": {
         "kind": "allowed",
@@ -7123,6 +7186,20 @@
         "kind": "allowed",
         "result": null,
         "resultLength": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "polars.linear_spaces",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -7319,6 +7396,20 @@
         "kind": "allowed",
         "result": "Time",
         "resultLength": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": "start",
+      "unsetParameters": []
+    },
+    {
+      "entry": "polars.time_ranges",
+      "verdict": {
+        "kind": "allowed",
+        "result": "List(Time)",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }

@@ -201,6 +201,8 @@ the fuzz skill. The module doc of each guard of the harness holds its bounds:
 
 - [`sample.rs`](../../../../crates/dageist-polars/fuzz/src/sample.rs) bounds a sample with
   replacement, which draws all its values at once.
+- [`range_size.rs`](../../../../crates/dageist-polars/fuzz/src/range_size.rs) bounds the ranges for
+  each row, which make every list they are told to.
 - [`extension.rs`](../../../../crates/dageist-polars/fuzz/src/extension.rs) bounds the count of
   `extend_constant`, which builds its column at once.
 - [`zfill_width.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/zfill_width.rs) bounds the

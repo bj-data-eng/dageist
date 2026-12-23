@@ -804,7 +804,91 @@ fn known_function_parameters() -> Vec<Known<Kind>> {
     known.extend(known_datetime_function_parameters());
     known.extend(known_supertype_function_parameters());
     known.extend(known_pair_function_parameters());
+    known.extend(known_range_for_each_row_parameters());
     known
+}
+
+/// The cells of a range for each row given a numeric literal, as a join's key, where the walk and
+/// Polars part, and the cells that are not asked.
+fn known_range_for_each_row_parameters() -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().one_of(
+                "part",
+                [
+                    "polars.date_ranges(end)",
+                    "polars.date_ranges(start)",
+                    "polars.datetime_ranges(end)",
+                    "polars.datetime_ranges(start)",
+                    "polars.int_ranges(end)",
+                    "polars.int_ranges(start)",
+                    "polars.linear_spaces(num_samples)",
+                ],
+            ),
+            "Polars makes the list of each row of a range for each row and refuses no size first, \
+             so a cell whose lists can hold more values than the guard of the harness lets it ask, \
+             or whose size the guard cannot read, is not asked",
+        )
+        .saying(dageist_polars_fuzz::doc::RANGE_NOT_ASKED),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "part",
+                    ["polars.time_ranges(end)", "polars.time_ranges(start)"],
+                )
+                .one_of("dtype", ["Date", "Duration(us)", "String"])
+                .is("value", "null"),
+            "Polars takes a null literal with an explicit `Date`, `Duration` or `String` dtype as \
+             a bound of `time_ranges`, whose row is then null; the table measured columns of those \
+             dtypes, which fail the cast to `Time` at execution (#228)",
+        )
+        .saying_one_of(&["to Time not supported", "casting from string to time"]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("part", "polars.linear_spaces(num_samples)")
+                .is("dtype", "String"),
+            "Polars parses the digits of a `String` literal as the number of samples and takes a \
+             null one; the tables measured `num_samples` with strings that are no numbers, so the \
+             walk refuses every `String` (#129)",
+        )
+        .saying("conversion from `str` to `u64` failed"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "part",
+                    ["polars.linear_spaces(end)", "polars.linear_spaces(start)"],
+                )
+                .is("dtype", "Float16"),
+            "the tables measure each bound beside one of its own dtype, where the schema of two \
+             `Float16` bounds says `Float16` and the rows give `Float64` (a Polars bug candidate, \
+             #292), so the walk refuses a `Float16` literal beside the other bound of the call",
+        )
+        .saying("the schema says"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "part",
+                    [
+                        "polars.int_ranges(end)",
+                        "polars.int_ranges(start)",
+                        "polars.int_ranges(step)",
+                    ],
+                )
+                .one_of("dtype", ["Float16", "none"]),
+            "Polars casts a float bound or step of `int_ranges` to `Int64` and refuses one that \
+             is infinite, `NaN` or out of its range; the walk reads no value of such a literal \
+             (#225)",
+        )
+        .saying_one_of(&[
+            "conversion from `f16` to `i64` failed",
+            "conversion from `f64` to `i64` failed",
+        ]),
+    ]
 }
 
 /// The methods that give a column of another length, `append` and `extend_constant`, each parameter
