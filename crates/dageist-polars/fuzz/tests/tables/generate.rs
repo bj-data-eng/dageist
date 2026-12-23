@@ -1737,7 +1737,7 @@ fn context_line(
                     function(id, vec![("exprs", expressions(vec![scope.root()]))])
                 }
                 // A function that takes a first expression of its own, of the column.
-                "polars.coalesce" | "polars.concat_str" | "polars.concat_list"
+                "polars.coalesce" | "polars.concat_str" | "polars.concat_list" | "polars.list"
                 | "polars.concat_arr" | "polars.arg_sort_by" => {
                     function(id, vec![("exprs", expression(scope.root()))])
                 }

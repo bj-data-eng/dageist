@@ -1667,7 +1667,7 @@ fn gives_a_scalar_of_literals(expression: &Expression, upto: usize) -> bool {
 /// table. A function is no value of literals alone until it is named here; the catalogue's
 /// functions are checked against this list, so that a new one is decided when it is added and not
 /// excused for what it gives many values of.
-const FUNCTIONS_OF_LITERALS: [&str; 33] = [
+const FUNCTIONS_OF_LITERALS: [&str; 34] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
     "polars.arctan2",
@@ -1691,6 +1691,7 @@ const FUNCTIONS_OF_LITERALS: [&str; 33] = [
     "polars.int_ranges",
     "polars.len",
     "polars.linear_spaces",
+    "polars.list",
     "polars.lit",
     "polars.max_horizontal",
     "polars.mean_horizontal",

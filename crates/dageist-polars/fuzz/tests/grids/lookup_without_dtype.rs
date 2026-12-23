@@ -242,6 +242,18 @@ fn gathered(expression: Value) -> Value {
     then(expression, [call("Expr.implode", json!({}))])
 }
 
+/// `polars.list` of `expressions`, which collects a value of each into a list.
+fn listed(expressions: Vec<Value>) -> Value {
+    let mut expressions = expressions.into_iter();
+    let first = expressions.next().expect("a first expression");
+    let more: Vec<Value> = expressions.collect();
+    let mut arguments = json!({ "exprs": first });
+    if !more.is_empty() {
+        arguments["more_exprs"] = many(more);
+    }
+    expression_from(call("polars.list", arguments), vec![])
+}
+
 fn lists() -> Choices<Value> {
     let add = |other: Value| call("Expr.add", json!({ "other": other }));
     let mut axis = Choices::of(
@@ -290,6 +302,18 @@ fn lists() -> Choices<Value> {
                     column_then("n", vec![call("Expr.first", json!({}))]),
                     None,
                 )),
+            ),
+            (
+                "a list of two integer literals",
+                listed(vec![integer_literal(1), integer_literal(2)]),
+            ),
+            (
+                "a list of an integer literal and a column",
+                listed(vec![integer_literal(1), column("n")]),
+            ),
+            (
+                "a list of a list of two integer literals",
+                listed(vec![listed(vec![integer_literal(1), integer_literal(2)])]),
             ),
             ("an integer literal, gathered", gathered(integer_literal(1))),
             (

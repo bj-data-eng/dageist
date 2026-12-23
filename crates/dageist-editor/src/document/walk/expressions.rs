@@ -456,6 +456,11 @@ impl Walker<'_> {
                 // gives on one dtype of a class, and the unit, the zone and the precision of what
                 // it is given decide it in full.
                 let exact = match &verdict {
+                    Verdict::Allowed(allowance)
+                        if root.entry_id() == "polars.list" && unclassed.is_empty() =>
+                    {
+                        self.collected_list(&root_arguments, allowance.result())
+                    }
                     Verdict::Allowed(allowance) if coerces(root.entry_id()) => self
                         .gathered_dtype(root.entry_id(), &root_arguments)
                         .or_else(|| {
@@ -867,6 +872,8 @@ impl Walker<'_> {
         // gathers such literals.
         let mut for_lookup = if dynamic {
             ForLookup::Dynamic
+        } else if lists_dynamic_literals(expression.root(), &root_arguments) {
+            ForLookup::Gathered
         } else {
             ForLookup::Concrete
         };
@@ -1287,14 +1294,19 @@ impl Walker<'_> {
                 "polars.concat_list"
                 | "polars.concat_arr"
                 | "polars.datetime_ranges"
-                | "polars.linear_spaces" => calls.first().and_then(|walked_call| {
-                    walked_call
-                        .verdict()?
-                        .allowance()?
-                        .result()?
-                        .dtype()
-                        .cloned()
-                }),
+                | "polars.linear_spaces"
+                | "polars.list" => calls
+                    .first()
+                    .and_then(|walked_call| {
+                        walked_call
+                            .verdict()?
+                            .allowance()?
+                            .result()?
+                            .dtype()
+                            .cloned()
+                    })
+                    // A dtype with a part the walk does not know is not one it holds in full.
+                    .filter(|dtype| !dtype_name(dtype).contains('?')),
                 _ => self.root_dtype(root).map(Cow::into_owned),
             },
             _ => None,
@@ -2636,6 +2648,7 @@ fn broadcasts_its_inputs(function: &str) -> bool {
             | "polars.cov"
             | "polars.date_diff"
             | "polars.format"
+            | "polars.list"
             | "polars.rolling_corr"
             | "polars.rolling_cov"
     ) || gives_a_range_for_each_row(function)
@@ -2672,6 +2685,17 @@ fn gives_one_dtype(function: &str) -> bool {
             | "polars.date_diff"
             | "polars.format"
     )
+}
+
+/// Whether `root` is `polars.list` of numeric literals without an explicit dtype alone, which
+/// Polars collects into a list of the dynamic dtype: the list of a set that `is_in` cannot make of
+/// a value of literals.
+fn lists_dynamic_literals(root: &Root, arguments: &[(String, Operand)]) -> bool {
+    matches!(root, Root::Call(call) if call.entry_id() == "polars.list")
+        && !arguments.is_empty()
+        && arguments
+            .iter()
+            .all(|(_, operand)| operand.dynamic || operand.literal_without_dtype.is_some())
 }
 
 /// Whether two of the values a call gathers are known to be of other dtypes than one another, by

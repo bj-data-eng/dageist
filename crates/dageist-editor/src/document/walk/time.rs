@@ -116,7 +116,7 @@ impl Supertype {
     /// itself otherwise.
     fn wrapping(function: &str, class: Representative) -> (Wrapped, Representative) {
         match (function, class) {
-            ("polars.concat_list", Representative::List(inner)) => {
+            ("polars.concat_list" | "polars.list", Representative::List(inner)) => {
                 (Wrapped::InAList, inner.class())
             }
             ("polars.concat_arr", Representative::Array(inner)) => {
@@ -244,7 +244,7 @@ impl Supertype {
     /// The decimal of the inner dtype of a list or an array of decimals, which Polars gathers of
     /// the decimal they all are, or, of a list, finds as it finds the supertype of decimals.
     fn decimal_of_a_list(function: &str, arguments: &[(String, Operand)]) -> Option<Dtype> {
-        if function == "polars.concat_list" {
+        if matches!(function, "polars.concat_list" | "polars.list") {
             return Self::decimal("polars.coalesce", arguments);
         }
         let mut held = arguments.iter().map(|(_, operand)| operand.decimal);

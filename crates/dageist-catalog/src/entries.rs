@@ -5205,6 +5205,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Function,
     },
     Entry {
+        id: EntryId("polars.list"),
+        family: Family::Functions,
+        accepts: &[],
+        parameters: &[
+            required("exprs", EXPRESSION, Shape::One),
+            starred("more_exprs", EXPRESSION),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
         id: EntryId("polars.lit"),
         family: Family::Functions,
         accepts: &[],

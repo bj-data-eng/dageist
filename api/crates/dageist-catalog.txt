@@ -95,14 +95,14 @@ pub fn dageist_catalog::allowed::table::Tables::committed() -> &'static Self
 pub fn dageist_catalog::allowed::table::Tables::read(dtypes: &'static str, contexts: &'static str, options: &'static str, counts: &'static str) -> core::result::Result<Self, (&'static str, dageist_catalog::allowed::table::TableError)>
 impl dageist_catalog::allowed::table::Tables
 pub fn dageist_catalog::allowed::table::Tables::dtype(&self, entry: &'static str, parameter: core::option::Option<&'static str>, receiver: core::option::Option<dageist_catalog::allowed::Representative>, argument: core::option::Option<dageist_catalog::allowed::Representative>) -> dageist_catalog::allowed::table::Looked
-pub const dageist_catalog::allowed::table::COERCING: [&str; 16]
+pub const dageist_catalog::allowed::table::COERCING: [&str; 17]
 pub const dageist_catalog::allowed::table::CONTEXTS: &str
 pub const dageist_catalog::allowed::table::CORE_NESTED: [dageist_catalog::allowed::Representative; 9]
 pub const dageist_catalog::allowed::table::COUNTS: &str
 pub const dageist_catalog::allowed::table::DTYPES: &str
 pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 21]
 pub const dageist_catalog::allowed::table::OPTIONS: &str
-pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 48]
+pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 49]
 pub const dageist_catalog::allowed::table::TABLE_NAME_BEFORE_CLAUSE: &str
 pub fn dageist_catalog::allowed::table::coerces(entry: &str) -> bool
 pub fn dageist_catalog::allowed::table::coerces_to_supertype(entry: &str) -> bool

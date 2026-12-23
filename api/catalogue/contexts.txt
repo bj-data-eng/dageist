@@ -176,7 +176,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 38700 combinations: 26746 allowed; 5140 refused when Polars resolved the schema, 6814 when it ran the rows, 0 when it ran the empty table.
+# 38790 combinations: 26810 allowed; 5150 refused when Polars resolved the schema, 6830 when it ran the rows, 0 when it ran the empty table.
 #
 ChainedThen.otherwise | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed -
 ChainedThen.otherwise | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
@@ -37348,6 +37348,96 @@ polars.linear_spaces | sort > over.partition_by | continues | - | - | - | allowe
 polars.linear_spaces | sort > over.partition_by | ends | - | - | - | allowed List(Float64) many
 polars.linear_spaces | sort | continues | - | - | - | allowed List(Float64) many
 polars.linear_spaces | sort | ends | - | - | - | allowed List(Float64) many
+polars.list | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.list | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+polars.list | aggregate > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.list | aggregate > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.list | aggregate > over.order_by | continues | - | - | key-is-elementwise | allowed List(Int64) many
+polars.list | aggregate > over.order_by | ends | - | - | key-is-elementwise | allowed List(Int64) many
+polars.list | aggregate > over.partition_by | continues | - | - | key-is-elementwise | allowed List(Int64) many
+polars.list | aggregate > over.partition_by | ends | - | - | key-is-elementwise | allowed List(Int64) many
+polars.list | aggregate | continues | - | - | - | allowed List(Int64) many
+polars.list | aggregate | ends | - | - | - | allowed List(Int64) many
+polars.list | filter > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.list | filter > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+polars.list | filter > condition.value | continues | - | - | filter-predicate-is-boolean | allowed List(Int64) many
+polars.list | filter > condition.value | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+polars.list | filter > over.order_by | continues | - | - | - | allowed List(Int64) many
+polars.list | filter > over.order_by | ends | - | - | - | allowed List(Int64) many
+polars.list | filter > over.partition_by | continues | - | - | - | allowed List(Int64) many
+polars.list | filter > over.partition_by | ends | - | - | - | allowed List(Int64) many
+polars.list | filter | continues | - | - | filter-predicate-is-boolean | allowed List(Int64) many
+polars.list | filter | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+polars.list | group_key > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.list | group_key > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+polars.list | group_key > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.list | group_key > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.list | group_key > over.order_by | continues | - | - | - | allowed List(Int64) many
+polars.list | group_key > over.order_by | ends | - | - | - | allowed List(Int64) many
+polars.list | group_key > over.partition_by | continues | - | - | - | allowed List(Int64) many
+polars.list | group_key > over.partition_by | ends | - | - | - | allowed List(Int64) many
+polars.list | group_key | continues | - | - | - | allowed List(Int64) many
+polars.list | group_key | ends | - | - | - | allowed List(Int64) many
+polars.list | having > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.list | having > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+polars.list | having > condition.value | continues | - | - | having-casts-to-boolean | allowed List(Int64) many
+polars.list | having > condition.value | ends | - | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+polars.list | having > over.order_by | continues | - | - | key-is-elementwise | allowed List(Int64) many
+polars.list | having > over.order_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.list | having > over.partition_by | continues | - | - | key-is-elementwise | allowed List(Int64) many
+polars.list | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.list | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed List(Int64) many
+polars.list | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+polars.list | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.list | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.list | join_left > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.list | join_left > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.list | join_left > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.list | join_left > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.list | join_left > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.list | join_left > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.list | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+polars.list | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+polars.list | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.list | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `ra`
+polars.list | join_right > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.list | join_right > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.list | join_right > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.list | join_right > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.list | join_right > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.list | join_right > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.list | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+polars.list | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+polars.list | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.list | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+polars.list | pivot_aggregate > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.list | pivot_aggregate > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.list | pivot_aggregate > over.order_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.list | pivot_aggregate > over.order_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.list | pivot_aggregate > over.partition_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.list | pivot_aggregate > over.partition_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.list | pivot_aggregate | continues | - | - | pivot-aggregate-gives-one-value | allowed List(Int64) many
+polars.list | pivot_aggregate | ends | - | - | pivot-aggregate-gives-one-value | allowed List(Int64) many
+polars.list | select > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.list | select > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+polars.list | select > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.list | select > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.list | select > over.order_by | continues | - | - | - | allowed List(Int64) many
+polars.list | select > over.order_by | ends | - | - | - | allowed List(Int64) many
+polars.list | select > over.partition_by | continues | - | - | - | allowed List(Int64) many
+polars.list | select > over.partition_by | ends | - | - | - | allowed List(Int64) many
+polars.list | select | continues | - | - | - | allowed List(Int64) many
+polars.list | select | ends | - | - | - | allowed List(Int64) many
+polars.list | sort > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.list | sort > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+polars.list | sort > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.list | sort > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.list | sort > over.order_by | continues | - | - | - | allowed List(Int64) many
+polars.list | sort > over.order_by | ends | - | - | - | allowed List(Int64) many
+polars.list | sort > over.partition_by | continues | - | - | - | allowed List(Int64) many
+polars.list | sort > over.partition_by | ends | - | - | - | allowed List(Int64) many
+polars.list | sort | continues | - | - | - | allowed List(Int64) many
+polars.list | sort | ends | - | - | - | allowed List(Int64) many
 polars.lit | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int32 one
 polars.lit | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed Boolean one
 polars.lit | aggregate > condition.value | continues | - | - | - | allowed Int32 one

@@ -214,7 +214,7 @@ row, refuses that count. The grids of
 
 ## Counting, gathering, writing and indices
 
-Six functions count the rows of a table, gather expressions, write a string or give indices. The
+Seven functions count the rows of a table, gather expressions, write a string or give indices. The
 grids of
 [`gathering.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) hold them.
 
@@ -232,6 +232,11 @@ grids of
   of the tables do not tell apart.
 - `concat_list` casts two time units to the coarser one, at any depth. A `Date` beside a naive
   `Datetime` gets the time unit of that `Datetime`.
+- `list` collects each value into a list as one element, a list or an array included: a `List` or an
+  `Array` is not extended. Its dtype is a `List` of the supertype of the values, so lists and arrays
+  of two widths give a list of lists. The walk works that dtype out from the dtypes of the values,
+  and leaves a part it does not know open. A numeric literal without an explicit dtype is not told,
+  as in `concat_list`.
 - `polars.format` writes a string from a template. `format-places-are-the-arguments` holds the
   template, and `format_refusal` in
   [`rules.rs`](../../../../crates/dageist-catalog/src/allowed/rules.rs) works out the refusal.

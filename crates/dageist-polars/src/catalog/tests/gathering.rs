@@ -1,4 +1,4 @@
-//! The six functions that count the rows, gather expressions into a list or an array, write a
+//! The seven functions that count the rows, gather expressions into a list or an array, write a
 //! string from them, and give the indices where a condition holds or the order the rows would
 //! take, built through the catalogue and executed on a table of four rows. The expected values are
 //! written here by hand: each is what Python Polars 2.2.0 gives of the same table.
@@ -141,6 +141,64 @@ fn concat_list_coerces_to_the_supertype_of_its_elements() {
     assert_eq!(
         resolved_dtype("polars.concat_list", &first_and_more(&["a", "b"])),
         DataType::List(Box::new(DataType::Int64))
+    );
+}
+
+/// Python gives `[[1, 10, 1], [None, 20, None], [3, None, 3], [4, 40, 4]]` for
+/// `pl.list("a", "b", "a")`, each value one element in the order of the expressions.
+#[test]
+fn list_collects_each_value_of_a_row_as_one_element() {
+    let three = selected("polars.list", &first_and_more(&["a", "b", "a"]));
+    assert_eq!(
+        integer_lists(&three),
+        [
+            vec![Some(1), Some(10), Some(1)],
+            vec![None, Some(20), None],
+            vec![Some(3), None, Some(3)],
+            vec![Some(4), Some(40), Some(4)],
+        ]
+    );
+}
+
+/// Python gives `[[[1, 10], [1]], [[None, 20], [None]], [[3, None], [3]], [[4, 40], [4]]]`, of
+/// `List(List(Int64))`, for `pl.list(pl.concat_list("a", "b"), pl.concat_list("a"))`: a list is one
+/// element and is not extended, where `concat_list` extends it.
+#[test]
+fn list_keeps_each_list_as_one_element() {
+    let pair = function("polars.concat_list", &first_and_more(&["a", "b"])).unwrap();
+    let one = function("polars.concat_list", &first_and_more(&["a"])).unwrap();
+    let both = Arguments::new()
+        .with("exprs", expression_arg(pair))
+        .with("more_exprs", many(vec![expression_arg(one)]));
+    assert_eq!(
+        resolved_dtype("polars.list", &both),
+        DataType::List(Box::new(DataType::List(Box::new(DataType::Int64))))
+    );
+    let rows: Vec<Vec<Vec<Option<i64>>>> = selected("polars.list", &both)
+        .column("out")
+        .unwrap()
+        .as_materialized_series()
+        .list()
+        .unwrap()
+        .amortized_iter()
+        .map(|row| {
+            row.unwrap()
+                .as_ref()
+                .list()
+                .unwrap()
+                .amortized_iter()
+                .map(|inner| inner.unwrap().as_ref().i64().unwrap().iter().collect())
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            vec![vec![Some(1), Some(10)], vec![Some(1)]],
+            vec![vec![None, Some(20)], vec![None]],
+            vec![vec![Some(3), None], vec![Some(3)]],
+            vec![vec![Some(4), Some(40)], vec![Some(4)]],
+        ]
     );
 }
 

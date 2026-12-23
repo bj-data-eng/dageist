@@ -7209,6 +7209,20 @@
       "unsetParameters": []
     },
     {
+      "entry": "polars.list",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "resultLength": "frameLength",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "polars.lit",
       "verdict": {
         "kind": "allowed",

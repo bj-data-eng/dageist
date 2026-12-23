@@ -776,7 +776,7 @@ pub fn has_a_subject(entry: &catalog::Entry) -> bool {
 /// of any other inner dtype. A test that runs Polars on every class holds this list to the methods
 /// that need it: a method that is not here judges a list or an array as the class that stands for
 /// it does, and one that is here is measured on [`CORE_NESTED`] as well.
-pub const SENSITIVE: [&str; 48] = [
+pub const SENSITIVE: [&str; 49] = [
     "Expr.add",
     "Expr.and_",
     "Expr.append",
@@ -819,6 +819,7 @@ pub const SENSITIVE: [&str; 48] = [
     "polars.concat_list",
     "polars.corr",
     "polars.cov",
+    "polars.list",
     "polars.max_horizontal",
     "polars.mean_horizontal",
     "polars.min_horizontal",
@@ -836,7 +837,7 @@ pub const SENSITIVE: [&str; 48] = [
 /// receiver and that of the second as the argument. A call of more than two is judged only of
 /// expressions of one class, as a pair of it: Polars coerces three or more by the supertype of one
 /// after another, to which it casts each, which the pairs do not say.
-pub const COERCING: [&str; 16] = [
+pub const COERCING: [&str; 17] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
     "polars.arctan2",
@@ -847,6 +848,7 @@ pub const COERCING: [&str; 16] = [
     "polars.corr",
     "polars.cov",
     "polars.cum_sum_horizontal",
+    "polars.list",
     "polars.max_horizontal",
     "polars.mean_horizontal",
     "polars.min_horizontal",
@@ -864,9 +866,9 @@ pub fn coerces(entry: &str) -> bool {
 
 /// Whether the function `entry` that [coerces](COERCING) its expressions finds no supertype of
 /// `Datetime`s in two time zones: `min_horizontal`, `max_horizontal`, `sum_horizontal`,
-/// `mean_horizontal`, `coalesce` and `concat_list`, which Polars casts to the supertype of their
-/// dtypes, `rolling_corr` and `rolling_cov`, which it casts to a supertype before it slides the
-/// window, and `concat_arr`, which it takes of one dtype alone. `all_horizontal` and
+/// `mean_horizontal`, `coalesce`, `concat_list` and `list`, which Polars casts to the supertype of
+/// their dtypes, `rolling_corr` and `rolling_cov`, which it casts to a supertype before it slides
+/// the window, and `concat_arr`, which it takes of one dtype alone. `all_horizontal` and
 /// `any_horizontal` cast to `Boolean` and `concat_str` to `String`, and `Datetime`s of any time
 /// zones are cast to either as they are.
 #[must_use]
@@ -876,6 +878,7 @@ pub fn coerces_to_supertype(entry: &str) -> bool {
         "polars.coalesce"
             | "polars.concat_arr"
             | "polars.concat_list"
+            | "polars.list"
             | "polars.max_horizontal"
             | "polars.mean_horizontal"
             | "polars.min_horizontal"

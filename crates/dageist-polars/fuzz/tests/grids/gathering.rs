@@ -1,4 +1,4 @@
-//! The grids of this file hold six functions to Polars. Some of these functions count the rows,
+//! The grids of this file hold seven functions to Polars. Some of these functions count the rows,
 //! gather expressions or write a string from them. Others give the indices where a condition holds,
 //! or the order of the rows. The grids check that the walk and Polars both allow or both refuse the
 //! step of each cell.
@@ -6,6 +6,8 @@
 //! The functions are `polars.len`, which gives the number of rows of its context as a scalar;
 //! `polars.concat_list` and `polars.concat_arr`, which gather the values of each row of several
 //! expressions into a list or into an array whose width is the sum of the widths of its arguments;
+//! `polars.list`, which collects the values of each row into a list, each value one element, a
+//! list included;
 //! `polars.format`, which writes a string from a template and the values of its expressions;
 //! `polars.arg_where`, which gives the indices where a condition is true, and `polars.arg_sort_by`,
 //! which gives, for each position in the order the rows would take if they were sorted by several
@@ -34,8 +36,9 @@
 //! - two expressions of every time unit, every time zone and every precision a datetime, a duration
 //!   and a decimal have, each beside each: the dtype a call gives is held to Polars in full there;
 //! - arrays and lists of datetimes, durations and decimals, of time zones and of precisions that
-//!   differ, and of those that nest one in another, gathered by `concat_list` and `concat_arr`
-//!   beside one another: the time unit, the time zone and the precision are read at every depth;
+//!   differ, and of those that nest one in another, gathered by `concat_list`, `concat_arr` and
+//!   `list` beside one another: the time unit, the time zone and the precision are read at every
+//!   depth;
 //! - arrays of widths that differ, one to five, beside arrays of other inner dtypes, a list and a
 //!   null: `concat_arr` gives an array as wide as all of them together;
 //! - three expressions, and a call of more, each a column of one of the classes that are listed
@@ -51,7 +54,10 @@
 //!   rows, in a select and in `with_columns`, alone and beside a column of the table;
 //! - the name each call gives, by a select that holds a column beside it;
 //! - every context: those of the tables, a window that does not join and one that does, and a
-//!   pivot's aggregate.
+//!   pivot's aggregate;
+//! - each of Polars' engines, for `list`: every class beside every class, every form of a second
+//!   expression, every count, time zone, unit and precision, the lists and arrays of them, made of
+//!   a column and stored, the arrays of widths that differ and every context.
 //!
 //! Polars is asked as a step, on a table of three rows and on an empty table, as the tables count a
 //! combination. A cell is agreed on where the walk and Polars both allow it with the dtype Polars
@@ -60,8 +66,8 @@
 //!
 //! What the axes leave out, and why:
 //!
-//! - `concat_list`, `concat_arr` and `arg_sort_by` take their first expression as `exprs`, which
-//!   Python requires, so no call of no expression is written of them;
+//! - `concat_list`, `concat_arr`, `list` and `arg_sort_by` take their first expression as `exprs`,
+//!   which Python requires, so no call of no expression is written of them;
 //! - `eager` of `arg_where` is in Python's signature and is not offered: it takes a Series, which a
 //!   step does not hold, and `multithreaded` of `arg_sort_by` changes no result, so it is kept for
 //!   Python's signature and not offered;
@@ -79,24 +85,26 @@
 //!   `List(Int64)`: the grid of the pairs crosses every column of the world beside every column in
 //!   a full run, and one column of each dtype group beside one of each in a quick run;
 //! - the widths are crossed with integers, floats, strings and Booleans, a list and a null, which
-//!   decide the supertype of `concat_arr` and `concat_list`: the grid of the pairs crosses every
-//!   column of the world beside every column in a full run, and one column of each dtype group
-//!   beside one of each in a quick run, at the one width the world's arrays have;
+//!   decide the supertype of `concat_arr`, `concat_list` and `list`: the grid of the pairs crosses
+//!   every column of the world beside every column in a full run, and one column of each dtype
+//!   group beside one of each in a quick run, at the one width the world's arrays have;
 //! - no step makes an empty array, so no width of 0 is written.
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
+use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::world::{Column, World};
-use polars::prelude::df;
+use polars::prelude::{Engine, df};
 use serde_json::{Map, Value, json};
 
 use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
 use super::two_expressions::{
-    SELECT_ONLY_ARGUMENTS, THE_PAIRS_CROSS_EVERY_COLUMN, counts, of_every_unit, own_receivers,
-    question as asked, second_of_every_unit,
+    ONE_VALUE, SELECT_ONLY_ARGUMENTS, STREAMING, THE_PAIRS_CROSS_EVERY_COLUMN, counts,
+    first_row_in_a_step_of_the_table, of_every_unit, own_receivers, question as asked,
+    second_of_every_unit,
 };
 use super::value_methods::{Operand, operand_forms, operands};
 
@@ -106,16 +114,18 @@ enum Which {
     Len,
     ConcatList,
     ConcatArr,
+    List,
     Format,
     ArgWhere,
     ArgSortBy,
 }
 
 impl Which {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
         Self::Len,
         Self::ConcatList,
         Self::ConcatArr,
+        Self::List,
         Self::Format,
         Self::ArgWhere,
         Self::ArgSortBy,
@@ -126,6 +136,7 @@ impl Which {
             Self::Len => "polars.len",
             Self::ConcatList => "polars.concat_list",
             Self::ConcatArr => "polars.concat_arr",
+            Self::List => "polars.list",
             Self::Format => "polars.format",
             Self::ArgWhere => "polars.arg_where",
             Self::ArgSortBy => "polars.arg_sort_by",
@@ -141,14 +152,17 @@ impl Which {
     const fn takes_several(self) -> bool {
         matches!(
             self,
-            Self::ConcatList | Self::ConcatArr | Self::Format | Self::ArgSortBy
+            Self::ConcatList | Self::ConcatArr | Self::List | Self::Format | Self::ArgSortBy
         )
     }
 
     /// Whether Python takes the first expression as a parameter of its own, `exprs`, and the rest
     /// as `*more_exprs`, so that a call of no expression cannot be written.
     const fn first_is_required(self) -> bool {
-        matches!(self, Self::ConcatList | Self::ConcatArr | Self::ArgSortBy)
+        matches!(
+            self,
+            Self::ConcatList | Self::ConcatArr | Self::List | Self::ArgSortBy
+        )
     }
 
     /// Whether the function is told how to order, by Booleans.
@@ -361,7 +375,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     }
     let mut arguments = match spec.which {
         Which::Len => Value::Object(Map::new()),
-        Which::ConcatList | Which::ConcatArr | Which::ArgSortBy => gathered(held),
+        Which::ConcatList | Which::ConcatArr | Which::List | Which::ArgSortBy => gathered(held),
         Which::ArgWhere => {
             let mut arguments = Map::new();
             if let Some(condition) = held.into_iter().next() {
@@ -486,6 +500,8 @@ struct Point {
     expression_context: Option<ExpressionContext>,
     first_zone: Option<&'static str>,
     second_zone: Option<&'static str>,
+    /// The engine of Polars that executes the step, where a grid crosses the engines.
+    engine: Option<Engine>,
 }
 
 impl Default for Point {
@@ -502,6 +518,7 @@ impl Default for Point {
             expression_context: None,
             first_zone: None,
             second_zone: None,
+            engine: None,
         }
     }
 }
@@ -569,11 +586,25 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
         .ok()
         .filter(|_| held)
         .map(dageist_polars_fuzz::judge::exact_root_dtype_difference);
+    let question = point.engine.map_or(*question, |engine| question.on(engine));
     let judged = question.judge(case);
     match (judged.outcome(), held_to_polars.flatten()) {
         (Outcome::BothAllow, Some(difference)) => Judged::new(Outcome::DtypeDiffers(difference)),
         _ => judged,
     }
+}
+
+/// The verdicts of `grid`, each cell asked of the engine Polars picks.
+fn judged_as_picked(grid: Grid<Point>) -> Verdicts<Outcome> {
+    let question = question();
+    grid.judge(|point| judged(point, &question))
+}
+
+/// The verdicts of `grid` in each engine of Polars.
+fn judged_in_each_engine(grid: Grid<Point>) -> Verdicts<Outcome> {
+    judged_as_picked(grid.axis(axes::engines(), |point, engine| {
+        point.engine = Some(*engine);
+    }))
 }
 
 fn receivers() -> Choices<Column> {
@@ -689,17 +720,16 @@ fn forms_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of two datetimes in a time zone each: Polars finds no supertype of two time zones.
-fn zones_grid() -> Verdicts<Outcome> {
-    let question = question();
-    Grid::<Point>::new("gathering-zones")
+/// The axes of the grid `gathering-zones`, of the functions of `functions`.
+fn zones_axes(name: &'static str, functions: Choices<Which>) -> Grid<Point> {
+    Grid::<Point>::new(name)
         .axis(
             ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
         )
-        .axis(several("function"), |point, which| point.call(*which))
+        .axis(functions, |point, which| point.call(*which))
         .axis(
             Choices::new("zones")
                 .with("one zone", (None, None))
@@ -720,28 +750,35 @@ fn zones_grid() -> Verdicts<Outcome> {
                 point.second_zone = *second;
             },
         )
-        .judge(|point| judged(point, &question))
 }
 
-/// The grid of two expressions of every time unit, time zone and precision, the second also a
-/// literal.
-fn units_grid() -> Verdicts<Outcome> {
-    let question = question();
-    Grid::<Point>::new("gathering-units")
+/// The grid of two datetimes in a time zone each: Polars finds no supertype of two time zones.
+fn zones_grid() -> Verdicts<Outcome> {
+    judged_as_picked(zones_axes("gathering-zones", several("function")))
+}
+
+/// The axes of the grid `gathering-units`, of the functions of `functions`.
+fn units_axes(name: &'static str, functions: Choices<Which>) -> Grid<Point> {
+    Grid::<Point>::new(name)
         .axis(
             ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
         )
-        .axis(several("function"), |point, which| point.call(*which))
+        .axis(functions, |point, which| point.call(*which))
         .axis(of_every_unit("receiver"), |point, first| {
             point.receive(first);
         })
         .axis(second_of_every_unit(), |point, second| {
             point.give(1, Argument::Of(second.clone(), Vec::new()));
         })
-        .judge(|point| judged(point, &question))
+}
+
+/// The grid of two expressions of every time unit, time zone and precision, the second also a
+/// literal.
+fn units_grid() -> Verdicts<Outcome> {
+    judged_as_picked(units_axes("gathering-units", several("function")))
 }
 
 /// The shapes the element of a list or an array is wrapped in: no shape, an array of two, a list, a
@@ -825,33 +862,36 @@ fn nested_known() -> Vec<Known<Kind>> {
     known
 }
 
-/// The grid of two expressions that hold a unit, a zone or a precision at some depth of a list or
-/// an array, each beside each: the supertype that `concat_list` and `concat_arr` take is held to
-/// Polars in full.
-fn nested_grid() -> Verdicts<Outcome> {
-    let question = question();
-    Grid::<Point>::new("gathering-nested")
+/// The axes of the grid `gathering-nested`, of the functions of `functions`.
+fn nested_axes(name: &'static str, functions: Choices<Which>) -> Grid<Point> {
+    Grid::<Point>::new(name)
         .axis(
             ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
         )
-        .axis(
-            functions(
-                "function",
-                |which| matches!(which, Which::ConcatList | Which::ConcatArr),
-                "its result is no list or array that its expressions' elements decide",
-            ),
-            |point, which| point.call(*which),
-        )
+        .axis(functions, |point, which| point.call(*which))
         .axis(nested("first"), |point, argument| {
             point.give(0, argument.clone())
         })
         .axis(nested("second"), |point, argument| {
             point.give(1, argument.clone())
         })
-        .judge(|point| judged(point, &question))
+}
+
+/// The grid of two expressions that hold a unit, a zone or a precision at some depth of a list or
+/// an array, each beside each: the supertype that `concat_list` and `concat_arr` take is held to
+/// Polars in full.
+fn nested_grid() -> Verdicts<Outcome> {
+    judged_as_picked(nested_axes(
+        "gathering-nested",
+        functions(
+            "function",
+            |which| matches!(which, Which::ConcatList | Which::ConcatArr | Which::List),
+            "its result is no list or array that its expressions' elements decide",
+        ),
+    ))
 }
 
 /// An expression for the grid of the widths: a column, an array of the world, an array of a width
@@ -908,33 +948,36 @@ fn widths(name: &'static str) -> Choices<Argument> {
         )
 }
 
-/// The grid of arrays of widths that differ, beside integers, arrays of other inner dtypes, a list
-/// and a null.
-fn widths_grid() -> Verdicts<Outcome> {
-    let question = question();
-    Grid::<Point>::new("gathering-widths")
+/// The axes of the grid `gathering-widths`, of the functions of `functions`.
+fn widths_axes(name: &'static str, functions: Choices<Which>) -> Grid<Point> {
+    Grid::<Point>::new(name)
         .axis(
             ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
         )
-        .axis(
-            functions(
-                "function",
-                |which| matches!(which, Which::ConcatList | Which::ConcatArr),
-                "its result is no array or list whose width or elements the widths of its \
-                 expressions decide",
-            ),
-            |point, which| point.call(*which),
-        )
+        .axis(functions, |point, which| point.call(*which))
         .axis(widths("first"), |point, argument| {
             point.give(0, argument.clone())
         })
         .axis(widths("second"), |point, argument| {
             point.give(1, argument.clone())
         })
-        .judge(|point| judged(point, &question))
+}
+
+/// The grid of arrays of widths that differ, beside integers, arrays of other inner dtypes, a list
+/// and a null.
+fn widths_grid() -> Verdicts<Outcome> {
+    judged_as_picked(widths_axes(
+        "gathering-widths",
+        functions(
+            "function",
+            |which| matches!(which, Which::ConcatList | Which::ConcatArr | Which::List),
+            "its result is no array or list whose width or elements the widths of its \
+                 expressions decide",
+        ),
+    ))
 }
 
 /// The grid of three expressions, each a column of a class of [`OF_EACH_DTYPE`].
@@ -1316,18 +1359,16 @@ fn steps() -> Choices<(Beside, bool)> {
     )
 }
 
-/// The grid of the counts of the two expressions, each beside the other, in a select and in
-/// `with_columns`, alone and beside a column of the table.
-fn counts_grid() -> Verdicts<Outcome> {
-    let question = question();
-    Grid::<Point>::new("gathering-counts")
+/// The axes of the grid `gathering-counts`, of the functions of `functions`.
+fn counts_axes(name: &'static str, functions: Choices<Which>) -> Grid<Point> {
+    Grid::<Point>::new(name)
         .axis(
             ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
         )
-        .axis(several("function"), |point, which| point.call(*which))
+        .axis(functions, |point, which| point.call(*which))
         .axis(counted("first"), |point, argument| {
             point.give(0, argument.clone())
         })
@@ -1338,7 +1379,12 @@ fn counts_grid() -> Verdicts<Outcome> {
             point.beside = *beside;
             point.with_columns = *with_columns;
         })
-        .judge(|point| judged(point, &question))
+}
+
+/// The grid of the counts of the two expressions, each beside the other, in a select and in
+/// `with_columns`, alone and beside a column of the table.
+fn counts_grid() -> Verdicts<Outcome> {
+    judged_as_picked(counts_axes("gathering-counts", several("function")))
 }
 
 /// How many values a condition is: one Boolean per row, a scalar, its first row, two values, a
@@ -1593,6 +1639,209 @@ fn contexts_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
+/// The grid of `list` in each engine of Polars: every class beside every class, each a column.
+fn list_engine_pairs_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-list-engines-pairs")
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
+        .axis(listing(), |point, which| point.call(*which))
+        .axis(receivers(), |point, first| point.receive(first))
+        .axis(World::get().columns_of_run("operand"), |point, second| {
+            point.give(1, Argument::column(second));
+        })
+        .axis(axes::engines(), |point, engine| {
+            point.engine = Some(*engine)
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of the forms of the second expression of `list`, beside a first of a few classes in
+/// every form, in each engine of Polars.
+fn list_engine_forms_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-list-engines-forms")
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
+        .axis(listing(), |point, which| point.call(*which))
+        .axis(own_receivers(), |point, first| point.receive(first))
+        .axis(operand_forms(), |point, form| point.form(*form))
+        .axis(operands("operand"), |point, second| {
+            point.give(1, Argument::Of(second.clone(), Vec::new()));
+        })
+        .axis(axes::engines(), |point, engine| {
+            point.engine = Some(*engine)
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of every context of `list` in each engine of Polars.
+fn list_engine_contexts_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-list-engines-contexts")
+        .axis(
+            ExpressionContext::axis("context"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
+        .axis(listing(), |point, which| {
+            point.call(*which);
+            point.give(1, base_argument());
+        })
+        .axis(own_receivers(), |point, first| point.receive(first))
+        .axis(operand_forms(), |point, form| point.form(*form))
+        .axis(axes::engines(), |point, engine| {
+            point.engine = Some(*engine)
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of the counts of the two expressions of `list` in each engine of Polars.
+fn list_engine_counts_grid() -> Verdicts<Outcome> {
+    judged_in_each_engine(counts_axes("gathering-list-engines-counts", listing()))
+}
+
+/// The grid of the time zones of the two expressions of `list` in each engine of Polars.
+fn list_engine_zones_grid() -> Verdicts<Outcome> {
+    judged_in_each_engine(zones_axes("gathering-list-engines-zones", listing()))
+}
+
+/// The grid of the units, zones and precisions of the two expressions of `list` in each engine of
+/// Polars.
+fn list_engine_units_grid() -> Verdicts<Outcome> {
+    judged_in_each_engine(units_axes("gathering-list-engines-units", listing()))
+}
+
+/// The grid of the lists and arrays that `list` collects, made of a column, in each engine of
+/// Polars.
+fn list_engine_nested_grid() -> Verdicts<Outcome> {
+    judged_in_each_engine(nested_axes("gathering-list-engines-nested", listing()))
+}
+
+/// The grid of the lists and arrays that `list` collects, stored as columns, in each engine of
+/// Polars.
+fn list_engine_stored_grid() -> Verdicts<Outcome> {
+    judged_in_each_engine(stored_axes("gathering-list-engines-stored", listing()))
+}
+
+/// The grid of arrays of widths that differ, collected by `list`, in each engine of Polars.
+fn list_engine_widths_grid() -> Verdicts<Outcome> {
+    judged_in_each_engine(widths_axes("gathering-list-engines-widths", listing()))
+}
+
+/// The lines of a grid of `list` in each engine, which the grid of the same name without the
+/// engines holds too.
+fn of_each_engine(known: Vec<Known<Kind>>) -> Vec<Known<Kind>> {
+    known.into_iter().map(Known::shared).collect()
+}
+
+/// The lines of the first row beside a value that is one for the whole table, in the steps where
+/// Polars' engines part on the two.
+fn first_rows_where_the_engines_part() -> Vec<Known<Kind>> {
+    let mut one_value = ONE_VALUE.to_vec();
+    one_value.push("the count of the rows");
+    let refused = "in a step that stands beside a column of the table or adds to it, what `list` \
+                   gives of the first row and a value that is one for the whole table is one row \
+                   that is no scalar, which Polars' in-memory engine refuses where the table has \
+                   three rows and the streaming engine broadcasts: the walk reads the first row as \
+                   a count the data decide and refuses the call, as the in-memory engine does \
+                   (#430)";
+    let not_known = "the walk leaves the dtype of what `list` gives of the first row and a numeric \
+                     literal without an explicit dtype not known (#227) and says nothing of its \
+                     count, where in a step that stands beside a column of the table or adds to it \
+                     what Polars gives of the two is one row that is no scalar, which its \
+                     in-memory engine refuses and its streaming engine broadcasts (#430)";
+    [("first", "second"), ("second", "first")]
+        .into_iter()
+        .flat_map(|axes| {
+            [
+                first_row_in_a_step_of_the_table(
+                    Kind::WalkRefusesOnly,
+                    axes,
+                    &one_value,
+                    &STREAMING,
+                    refused,
+                )
+                .saying("rule values-meet-in-count"),
+                first_row_in_a_step_of_the_table(
+                    Kind::CannotTellPolarsAllows,
+                    axes,
+                    &["a dynamic literal"],
+                    &STREAMING,
+                    not_known,
+                )
+                .saying("is not known"),
+            ]
+        })
+        .collect()
+}
+
+#[test]
+fn every_count_of_what_list_is_given_is_what_each_engine_of_polars_says() {
+    let mut known = of_each_engine(known());
+    known.extend(first_rows_where_the_engines_part());
+    list_engine_counts_grid().assert_agree(&known, 500);
+}
+
+#[test]
+fn two_time_zones_given_to_list_are_what_each_engine_of_polars_says() {
+    list_engine_zones_grid().assert_agree(&of_each_engine(known()), 10);
+}
+
+#[test]
+fn every_unit_zone_and_precision_given_to_list_is_what_each_engine_of_polars_says() {
+    list_engine_units_grid().assert_agree(&of_each_engine(known()), 500);
+}
+
+#[test]
+fn lists_and_arrays_given_to_list_are_what_each_engine_of_polars_says() {
+    list_engine_nested_grid().assert_agree(&of_each_engine(nested_known()), 1_000);
+}
+
+#[test]
+fn stored_lists_and_arrays_given_to_list_are_what_each_engine_of_polars_says() {
+    list_engine_stored_grid().assert_agree(&of_each_engine(stored_known()), 400);
+}
+
+#[test]
+fn arrays_of_widths_that_differ_given_to_list_are_what_each_engine_of_polars_says() {
+    list_engine_widths_grid().assert_agree(&of_each_engine(known()), 100);
+}
+
+/// `list` alone, which the grids of the engines cross.
+fn listing() -> Choices<Which> {
+    functions(
+        "function",
+        |which| which == Which::List,
+        "the grids of each engine are of `list` alone: the others are asked of the engine Polars \
+         picks, in the grids of this file",
+    )
+}
+
+#[test]
+fn every_pair_given_to_list_is_what_each_engine_of_polars_says() {
+    list_engine_pairs_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn every_form_given_to_list_is_what_each_engine_of_polars_says() {
+    list_engine_forms_grid().assert_agree(&known(), 500);
+}
+
+#[test]
+fn list_is_what_each_engine_of_polars_says_in_every_context() {
+    list_engine_contexts_grid().assert_agree(&known(), 100);
+}
+
 /// The grid of every context, for the count of the rows.
 fn len_contexts_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -1648,11 +1897,12 @@ fn known() -> Vec<Known<Kind>> {
 
 /// The functions that share one reason for the first row: those of the grid other than the ranking
 /// and the count of the rows.
-const COUNTED_AS_SCALAR: [&str; 4] = [
+const COUNTED_AS_SCALAR: [&str; 5] = [
     "polars.arg_where",
     "polars.concat_arr",
     "polars.concat_list",
     "polars.format",
+    "polars.list",
 ];
 
 /// The four contexts of the first row, for the functions given, each excused for `reason`: the
@@ -1795,7 +2045,10 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()
-                .one_of("function", ["polars.concat_arr", "polars.concat_list"])
+                .one_of(
+                    "function",
+                    ["polars.concat_arr", "polars.concat_list", "polars.list"],
+                )
                 .is("first", "a dynamic literal"),
             without_dtype,
         )
@@ -1803,7 +2056,10 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()
-                .one_of("function", ["polars.concat_arr", "polars.concat_list"])
+                .one_of(
+                    "function",
+                    ["polars.concat_arr", "polars.concat_list", "polars.list"],
+                )
                 .is("second", "a dynamic literal"),
             without_dtype,
         )
@@ -1845,7 +2101,10 @@ fn casts_and_panics() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .one_of("function", ["polars.concat_list", "polars.format"])
+                .one_of(
+                    "function",
+                    ["polars.concat_list", "polars.format", "polars.list"],
+                )
                 .is("form", "a null with an explicit dtype"),
             null_with_dtype,
         )
@@ -1853,7 +2112,10 @@ fn casts_and_panics() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .one_of("function", ["polars.concat_list", "polars.format"])
+                .one_of(
+                    "function",
+                    ["polars.concat_list", "polars.format", "polars.list"],
+                )
                 .contains_one_of("operand", ["a null with an explicit dtype", "null as "]),
             null_with_dtype,
         )
@@ -1910,7 +2172,10 @@ fn casts_and_panics() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new()
-                .one_of("function", ["polars.concat_list", "polars.format"])
+                .one_of(
+                    "function",
+                    ["polars.concat_list", "polars.format", "polars.list"],
+                )
                 .contains_one_of("operand", [" as Date", " as Datetime("]),
             "Polars panics where a date literal is out of the range of `Date`, or a datetime at \
              the edge of `Int64` is formatted, when it makes the value that it broadcasts to what \
@@ -1974,35 +2239,38 @@ fn stored(name: &'static str) -> Choices<Argument> {
     )
 }
 
-/// The grid of the lists and the arrays that the world stores as columns, each beside each.
-fn stored_grid() -> Verdicts<Outcome> {
-    let question = question();
-    Grid::<Point>::new("gathering-stored")
+/// The axes of the grid `gathering-stored`, of the functions of `functions`.
+fn stored_axes(name: &'static str, functions: Choices<Which>) -> Grid<Point> {
+    Grid::<Point>::new(name)
         .axis(
             ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
         )
-        .axis(
-            functions(
-                "function",
-                |which| matches!(which, Which::ConcatList | Which::ConcatArr),
-                "its result is no list or array that its expressions' elements decide",
-            ),
-            |point, which| point.call(*which),
-        )
+        .axis(functions, |point, which| point.call(*which))
         .axis(stored("first"), |point, argument| {
             point.give(0, argument.clone())
         })
         .axis(stored("second"), |point, argument| {
             point.give(1, argument.clone())
         })
-        .judge(|point| judged(point, &question))
 }
 
-#[test]
-fn stored_lists_and_arrays_of_every_unit_zone_and_precision_are_what_polars_says() {
+/// The grid of the lists and the arrays that the world stores as columns, each beside each.
+fn stored_grid() -> Verdicts<Outcome> {
+    judged_as_picked(stored_axes(
+        "gathering-stored",
+        functions(
+            "function",
+            |which| matches!(which, Which::ConcatList | Which::ConcatArr | Which::List),
+            "its result is no list or array that its expressions' elements decide",
+        ),
+    ))
+}
+
+/// The lines of the grid of the stored lists and arrays.
+fn stored_known() -> Vec<Known<Kind>> {
     let measured = "the tables do not measure the method on a list or an array of that inner \
                     dtype, which Polars may panic on, so the rule element-dtype-is-measured leaves \
                     it out: stricter by design";
@@ -2017,7 +2285,12 @@ fn stored_lists_and_arrays_of_every_unit_zone_and_precision_are_what_polars_says
             .saying("rule element-dtype-is-measured"),
         ));
     }
-    stored_grid().assert_agree(&known, 400);
+    known
+}
+
+#[test]
+fn stored_lists_and_arrays_of_every_unit_zone_and_precision_are_what_polars_says() {
+    stored_grid().assert_agree(&stored_known(), 400);
 }
 
 #[test]

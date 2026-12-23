@@ -1,4 +1,4 @@
-//! What the walk says of the six functions that count the rows, gather expressions into a list or
+//! What the walk says of the seven functions that count the rows, gather expressions into a list or
 //! an array, write a string from them, and give the indices where a condition holds or the order
 //! the rows would take: the dtype and the number of values each gives, the refusals that are its
 //! own, and the name it gives its column. The expected values are what Python Polars 2.2.0 gives;
@@ -407,6 +407,78 @@ fn a_list_of_arrays_of_two_widths_is_one_the_walk_cannot_tell() {
     let walk = gathering("polars.concat_list", &["r3", "r4"]);
     assert_eq!(walk.refusal(), None);
     assert!(walk.not_known().is_some());
+}
+
+#[test]
+fn a_list_collects_each_value_as_one_element_in_the_supertype_of_them() {
+    // Python Polars 2.2.0: `pl.list("l_ms", "l_us")` is `List(List(Datetime("ms")))`,
+    // `pl.list("t_ms", "t_us")` `List(Datetime("ms"))`, `pl.list("r3", "r4")`, arrays of two
+    // widths, is `List(List(Int64))`, and `pl.list("s", "s")` `List(Struct)` with the fields of
+    // `s`. A list is one element.
+    let listed = |element: Dtype| Some(Dtype::List(Box::new(element)));
+    let list_of = |element: Dtype| Dtype::List(Box::new(element));
+    let lists = gathering("polars.list", &["l_ms", "l_us"]);
+    assert_eq!(lists.refusal(), None);
+    assert_eq!(
+        dtype_given(&lists),
+        listed(list_of(datetime(TimeUnit::Milliseconds)))
+    );
+    assert_eq!(
+        dtype_given(&gathering("polars.list", &["t_ms", "t_us"])),
+        listed(datetime(TimeUnit::Milliseconds))
+    );
+    let widths = gathering("polars.list", &["r3", "r4"]);
+    assert_eq!(widths.refusal(), None);
+    assert_eq!(widths.not_known(), None);
+    assert_eq!(dtype_given(&widths), listed(list_of(Dtype::Int64)));
+    let structs = gathering("polars.list", &["s", "s"]);
+    assert_eq!(structs.refusal(), None);
+    assert_eq!(
+        dtype_given(&structs),
+        listed(source().get("s").expect("the struct").clone())
+    );
+}
+
+#[test]
+fn a_list_of_a_literal_without_a_dtype_is_one_the_walk_cannot_tell() {
+    // Python Polars 2.2.0: `pl.list("i8", pl.lit(1))` resolves as `List(Int8)` and gives
+    // `List(Int32)` in its rows (#227).
+    let literal = expression_from(
+        call("polars.lit", json!({ "value": { "integer": 100 } })),
+        vec![],
+    );
+    let walk = selecting("polars.list", first_and_more(vec![literal]));
+    assert_eq!(walk.refusal(), None);
+    assert!(walk.not_known().is_some());
+}
+
+#[test]
+fn a_value_of_literals_is_not_looked_up_in_a_list_of_literals_without_a_dtype() {
+    // Python Polars 2.2.0 panics where `pl.lit(1).is_in(pl.list(pl.lit(1), pl.lit(2)))` resolves
+    // its schema, which `lookup-list-is-typed` refuses; a list of a column is looked up in.
+    let literal = |value: i64| {
+        expression_from(
+            call("polars.lit", json!({ "value": { "integer": value } })),
+            vec![],
+        )
+    };
+    let looked_up_in = |listed: Vec<Value>| {
+        select_of(vec![expression_from(
+            call("polars.lit", json!({ "value": { "integer": 1 } })),
+            vec![call(
+                "Expr.is_in",
+                json!({ "other": expression_from(call("polars.list", first_and_more(listed)), vec![]) }),
+            )],
+        )])
+    };
+    assert_eq!(
+        refused_by(&looked_up_in(vec![literal(1), literal(2)])),
+        Some("lookup-list-is-typed")
+    );
+    assert_eq!(
+        looked_up_in(vec![literal(1), column_argument("a")]).refusal(),
+        None
+    );
 }
 
 #[test]

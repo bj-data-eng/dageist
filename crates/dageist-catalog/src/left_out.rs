@@ -370,7 +370,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.fold", Reason::TakesPythonFunction),
     LeftOut::new("polars.head", Reason::NeverOffered),
     LeftOut::new("polars.implode", Reason::NeverOffered),
-    LeftOut::new("polars.list", Reason::NotYetCatalogued),
     LeftOut::new("polars.map_batches", Reason::TakesPythonFunction),
     LeftOut::new("polars.map_groups", Reason::TakesPythonFunction),
     LeftOut::new("polars.max", Reason::NeverOffered),

@@ -2,8 +2,9 @@
 //! precision of the elements of the lists and the arrays that are gathered, which the class of a
 //! dtype does not say.
 
+use super::time::Supertype;
 use super::{FullAt, Operand, Walker, Zone};
-use dageist_catalog::allowed::{Representative, ResultDtype};
+use dageist_catalog::allowed::{Representative, ResultDtype, unknown_dtype};
 use dageist_engine_contract::{Dtype, TimeUnit};
 
 /// How coarse a unit is: the coarser a unit, the fewer of its ticks make a second.
@@ -70,6 +71,27 @@ fn supertype(first: &Dtype, second: &Dtype) -> Option<Dtype> {
             Some(Dtype::Array(Box::new(supertype(one, other)?), *width))
         }
         _ => None,
+    }
+}
+
+/// The supertype Polars finds for two values that `list` collects, each as one element of a list:
+/// one dtype is itself, a null takes the dtype of the other, two lists give a list of the supertype
+/// of their elements, and so do a list and an array and two arrays of two widths, and two arrays of
+/// one width give an array of that width.
+fn collected_supertype(first: &Dtype, second: &Dtype) -> Option<Dtype> {
+    let list = |one: &Dtype, other: &Dtype| {
+        collected_supertype(one, other).map(|element| Dtype::List(Box::new(element)))
+    };
+    match (first, second) {
+        (one, other) if one == other => Some(one.clone()),
+        (Dtype::Null, other) | (other, Dtype::Null) => Some(other.clone()),
+        (Dtype::Array(one, width), Dtype::Array(other, another)) if width == another => Some(
+            Dtype::Array(Box::new(collected_supertype(one, other)?), *width),
+        ),
+        (Dtype::List(one) | Dtype::Array(one, _), Dtype::List(other) | Dtype::Array(other, _)) => {
+            list(one, other)
+        }
+        _ => supertype(first, second),
     }
 }
 
@@ -165,6 +187,43 @@ impl Walker<'_> {
                 .iter()
                 .any(|second| differ_in_a_unit(first, second))
         })
+    }
+
+    /// The list `list` collects the values of `arguments` into, where the dtype of every one is
+    /// known and the walk finds their supertype: a list of it, which no list among them is
+    /// extended into.
+    pub(super) fn listed_dtype(&self, arguments: &[(String, Operand)]) -> Option<Dtype> {
+        let mut given = arguments
+            .iter()
+            .map(|(_, operand)| self.dtype_given(operand));
+        let first = given.next()??;
+        let element = given.try_fold(first, |held, next| collected_supertype(&held, &next?))?;
+        Some(Dtype::List(Box::new(element)))
+    }
+
+    /// The dtype in full of what `list` gives of `arguments`, where the tables say `result`: the
+    /// list it collects them into where the walk finds their supertype; otherwise what the unit,
+    /// the zone and the precision of the values make of a list of scalars, and a list of a dtype
+    /// the walk does not know where the tables say a list of lists, arrays or structs, of which
+    /// they measured one. `None` where the tables' dtype stands.
+    pub(super) fn collected_list(
+        &self,
+        arguments: &[(String, Operand)],
+        result: Option<&ResultDtype>,
+    ) -> Option<ResultDtype> {
+        if let Some(dtype) = self.listed_dtype(arguments) {
+            return Some(ResultDtype::of_dtype(dtype));
+        }
+        match result?.class() {
+            Some(_) => Supertype::of("polars.list", result, arguments)?.dtype(
+                "polars.list",
+                arguments,
+                &self.zones,
+            ),
+            None => Some(ResultDtype::of_dtype(Dtype::List(
+                Box::new(unknown_dtype()),
+            ))),
+        }
     }
 
     /// What a call that gathers the values of `arguments` into a list or an array gives, where the

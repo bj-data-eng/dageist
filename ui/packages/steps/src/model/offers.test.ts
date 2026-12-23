@@ -236,7 +236,7 @@ describe('the calls the engine offers at the root of an expression', () => {
     const families = prepareOffers(catalogue, atRoot, ['function', 'condition']);
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
       ['condition', 7],
-      ['functions', 48],
+      ['functions', 49],
     ]);
     const root = families.find((family) => family.key === 'functions')?.offers ?? [];
     // `element` is allowed only in a `pivot` aggregate, by a rule the engine holds.
@@ -258,8 +258,8 @@ describe('the calls the engine offers at the root of an expression', () => {
     const ordered = others.slice();
     ordered.sort();
     expect(others).toEqual(ordered);
-    // The 46 root functions besides a column and a literal, and `when`.
-    expect(rows).toHaveLength(47);
+    // The 47 root functions besides a column and a literal, and `when`.
+    expect(rows).toHaveLength(48);
     for (const name of [
       'all_horizontal',
       'coalesce',

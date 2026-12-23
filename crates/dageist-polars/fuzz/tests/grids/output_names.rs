@@ -545,6 +545,7 @@ enum Nest {
     ConcatStr,
     ConcatList,
     ConcatArr,
+    List,
     Struct,
     Add,
     Arctan2,
@@ -553,7 +554,7 @@ enum Nest {
 }
 
 impl Receiver {
-    const ALL: [(&'static str, Self); 48] = [
+    const ALL: [(&'static str, Self); 49] = [
         ("a column", Self::Column),
         ("two names", Self::TwoNames),
         ("a name and more names", Self::MoreNames),
@@ -645,6 +646,7 @@ impl Receiver {
             "an array joined of two names",
             Self::Nested(Nest::ConcatArr),
         ),
+        ("a list collected of two names", Self::Nested(Nest::List)),
         ("a struct of two names", Self::Nested(Nest::Struct)),
         (
             "an integer literal added to two names",
@@ -893,6 +895,7 @@ impl Nest {
             Self::ConcatStr => first("polars.concat_str"),
             Self::ConcatList => first("polars.concat_list"),
             Self::ConcatArr => first("polars.concat_arr"),
+            Self::List => first("polars.list"),
             Self::Add => (
                 int64_literal_call(1),
                 vec![call("Expr.add", json!({ "other": two() }))],
@@ -2139,6 +2142,7 @@ fn known_several_columns() -> Vec<Known<Kind>> {
                 [
                     "a coalesce of two names",
                     "a list joined of two names",
+                    "a list collected of two names",
                     "a struct of two names",
                     "a sum across two names",
                     "a string formatted of two names",

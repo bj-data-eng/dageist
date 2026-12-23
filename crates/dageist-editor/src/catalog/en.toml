@@ -5612,6 +5612,18 @@ hint = "columns to concatenate into one List column"
 name = "more_exprs"
 hint = "more columns to concatenate"
 
+[entries."polars.list"]
+name = "list"
+hint = "each value of several columns as one element of a List column, a sub-list included"
+
+[entries."polars.list".parameters.exprs]
+name = "exprs"
+hint = "columns to collect into a List column"
+
+[entries."polars.list".parameters.more_exprs]
+name = "more_exprs"
+hint = "more columns to collect"
+
 [entries."polars.concat_arr"]
 name = "concat_arr"
 hint = "columns concatenated horizontally into one Array column"

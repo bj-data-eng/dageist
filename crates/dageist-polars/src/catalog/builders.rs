@@ -1082,6 +1082,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "polars.linear_spaces",
         Build::Function(functions::polars_linear_spaces),
     ),
+    ("polars.list", Build::Function(gathering::polars_list)),
     ("polars.lit", Build::Function(functions::polars_lit)),
     (
         "polars.max_horizontal",

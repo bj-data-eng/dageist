@@ -915,6 +915,8 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
                     "polars.coalesce(more_exprs)",
                     "polars.concat_list(exprs)",
                     "polars.concat_list(more_exprs)",
+                    "polars.list(exprs)",
+                    "polars.list(more_exprs)",
                     "polars.concat_str(exprs)",
                     "polars.concat_str(more_exprs)",
                     "polars.max_horizontal(exprs)",

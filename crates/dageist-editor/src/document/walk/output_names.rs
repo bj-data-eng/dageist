@@ -175,17 +175,16 @@ impl RootName {
 /// that is not one is made of each of them, as many outputs as there are columns. Polars decides it
 /// where it expands an expression, in `function_input_wildcard_expansion` of
 /// `polars-plan/src/plans/conversion/dsl_to_ir/expr_expansion.rs`: the horizontal functions,
-/// `coalesce`, `concat_str`, `concat_list`, `concat_arr`, `struct`, the running sums across columns
-/// and the concatenation of lists take the columns of all their inputs as their inputs, one output
-/// named for the first of them. Every other call, `fill_null`, an operator, `sort_by`, `over`,
-/// `corr`, `format` and `datetime` among them, is made again for each column an input expands into.
+/// `coalesce`, `concat_str`, `concat_list`, `list`, `concat_arr`, `struct`, the running sums across
+/// columns and the concatenation of lists take the columns of all their inputs as their inputs, one
+/// output named for the first of them. Every other call, `fill_null`, an operator, `sort_by`,
+/// `over`, `corr`, `format` and `datetime` among them, is made again for each column an input
+/// expands into.
 ///
-/// The list holds the calls the catalogue has. Polars' function also flattens `AsList`
-/// (`polars.list`, which is not `concat_list`: `as_list` in
-/// `polars-plan/src/dsl/functions/concat.rs` makes it), `ConcatExpr` (`concat` of expressions),
-/// `RowEncode`, `fold`, `reduce` and their cumulative forms, which the catalogue leaves out; a
-/// batch that catalogues one adds it here, with a root in the grid of the names that holds
-/// it.
+/// The list holds the calls the catalogue has. Polars' function also flattens `ConcatExpr`
+/// (`concat` of expressions), `RowEncode`, `fold`, `reduce` and their cumulative forms, which the
+/// catalogue leaves out; a batch that catalogues one adds it here, with a root in the grid of the
+/// names that holds it.
 pub(super) fn flattens_its_inputs(entry: &str) -> bool {
     matches!(
         entry,
@@ -198,6 +197,7 @@ pub(super) fn flattens_its_inputs(entry: &str) -> bool {
             | "polars.coalesce"
             | "polars.concat_str"
             | "polars.concat_list"
+            | "polars.list"
             | "polars.concat_arr"
             | "polars.struct"
             | "polars.cum_sum_horizontal"
@@ -686,6 +686,7 @@ pub(super) fn root_output_name(
         | "polars.coalesce"
         | "polars.concat_str"
         | "polars.concat_list"
+        | "polars.list"
         | "polars.concat_arr"
         | "polars.arg_sort_by" => match first_expression(root, reading) {
             Some(first) => key_name(first, reading)?,

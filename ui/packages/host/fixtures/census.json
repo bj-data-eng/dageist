@@ -149,6 +149,10 @@
     },
     {
       "kind": "function",
+      "entry": "polars.list"
+    },
+    {
+      "kind": "function",
       "entry": "polars.max_horizontal"
     },
     {
