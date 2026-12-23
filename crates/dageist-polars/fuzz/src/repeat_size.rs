@@ -56,7 +56,7 @@ use serde_json::Value;
 use crate::ask::Connected;
 use crate::doc::MOST_REPEATED_VALUES;
 use crate::judge::{Case, Connections};
-use crate::range_size::{self, MANY_EVALUATIONS, RANGES, SUBSETS, Tables};
+use crate::range_size::{self, JOINS, MANY_EVALUATIONS, RANGES, SUBSETS, Tables};
 use crate::sample::{fragments, is_one_step, reads_one_column};
 
 /// The entry that repeats a value by a count.
@@ -81,9 +81,6 @@ const EVALUATES_ELEMENTS: [&str; 6] = [
     "Expr.list.filter",
     "LazyFrame.group_by_dynamic",
 ];
-
-/// The steps that evaluate the expression of a key on each of two tables.
-const JOINS: [&str; 2] = ["LazyFrame.join", "LazyFrame.join_asof"];
 
 /// The calls that can make a value longer than what they are given, besides the ranges for each
 /// row and `repeat_by` itself, whose counts are multiplied.

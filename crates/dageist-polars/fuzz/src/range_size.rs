@@ -15,8 +15,10 @@
 //! one day, so a range of `Time` values is bounded by the day whatever its bounds are. The call
 //! evaluates at most once for each element of the tables and connected lists, once for each pair of
 //! them where the document holds a window or a pivot, and once more for each column where the
-//! document holds a root that reads several columns, which Polars expands the call over. The sum of
-//! these products over the calls of the document is held to [`doc::MOST_RANGE_VALUES`].
+//! document holds a root that reads several columns, which Polars expands the call over. A join
+//! evaluates the expression of a key on both its tables, so that a document that holds one counts
+//! twice as many. The sum of these products over the calls of the document is held to
+//! [`doc::MOST_RANGE_VALUES`].
 //!
 //! An operand is read only as one of these forms, and every other expression is one the guard
 //! cannot read, as is a column that no table holds and a value of a dtype that the guard does not
@@ -64,6 +66,9 @@ pub(crate) const RANGES: [&str; 5] = [
     "polars.linear_spaces",
     "polars.time_ranges",
 ];
+
+/// The steps that evaluate the expression of a key on each of two tables.
+pub(crate) const JOINS: [&str; 2] = ["LazyFrame.join", "LazyFrame.join_asof"];
 
 /// The calls after a column that keep a subset of its values.
 pub(crate) const SUBSETS: [&str; 8] = [
@@ -790,6 +795,9 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
             || (*entry == "polars.col" && !reads_one_column(arguments))
     }) {
         evaluations = evaluations.saturating_mul(tables.columns);
+    }
+    if found.iter().any(|(entry, _)| JOINS.contains(entry)) {
+        evaluations = evaluations.saturating_mul(2);
     }
     let mut total = 0_u128;
     for (entry, arguments) in found {

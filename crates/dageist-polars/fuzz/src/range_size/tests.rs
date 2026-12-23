@@ -122,6 +122,31 @@ fn int_ranges_are_held_by_the_distance_over_the_step() {
 }
 
 #[test]
+fn the_key_of_a_join_is_counted_on_both_tables() {
+    // A join evaluates its key on each of its two tables of three rows: 16,666 values a row make
+    // 99,996 on the two, and one more a row makes 100,002.
+    for entry in ["LazyFrame.join", "LazyFrame.join_asof"] {
+        let joining = |end: i64| {
+            let key = range("polars.int_ranges", ints(0, end));
+            document(vec![step(
+                "s",
+                entry,
+                json!({ "other": { "table": "other" }, "on": { "list": [key] } }),
+            )])
+        };
+        let tables = [&three(), &three()];
+        assert!(
+            !past_what_is_asked(&joining(16_666), &tables, &[]),
+            "{entry}"
+        );
+        assert!(
+            past_what_is_asked(&joining(16_667), &tables, &[]),
+            "{entry}"
+        );
+    }
+}
+
+#[test]
 fn a_temporal_range_is_held_by_its_span_over_its_interval() {
     let dates = |first: Value, last: Value| json!({ "start": first, "end": last });
     assert!(held(
