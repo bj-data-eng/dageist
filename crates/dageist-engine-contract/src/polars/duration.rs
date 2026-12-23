@@ -81,9 +81,13 @@ pub enum DurationUse {
     Window,
     /// An exponentially weighted method by a key (`ewm_mean_by`): the `half_life`, in which a
     /// weight falls to a half, which follows a key as a window's length does. It is a constant
-    /// duration, as Polars reads it: no month, quarter or year, and for a key in a time zone no
+    /// duration, as Polars reads it: no month, quarter or year, and for a time-zone-aware key no
     /// week and no day either, and it is not negative.
     HalfLife,
+    /// `join_asof`: the `tolerance`, the largest distance of two matched keys of a `Date`,
+    /// `Datetime`, `Duration` or `Time`. Polars reads it without a month, quarter or year and
+    /// takes the absolute value of a negative one, which the engine refuses.
+    Tolerance,
 }
 
 impl DurationUse {

@@ -1,8 +1,9 @@
 //! Whether a string is a duration string, which Polars says.
 //!
 //! A duration string is integer amounts of units one after another, such as `1mo` or `2d12h`, which
-//! the methods that offset, truncate and round a `Datetime` parse. The catalogue does not parse one
-//! itself: it asks Polars, by executing the method the duration is given to on one `Datetime`,
+//! the methods that offset, truncate and round a `Datetime` parse, and which `join_asof` takes as
+//! its `tolerance`. The catalogue does not parse one itself: it asks Polars, by executing the
+//! method the duration is given to on one `Datetime`,
 //! which refuses a string that is not a duration string, one it parses and the method cannot use,
 //! as a negative one to truncate by, and says why. A string whose amounts cannot be held is refused
 //! before Polars is asked, for Polars adds them up unchecked and a build with overflow checks
@@ -11,11 +12,15 @@
 //! decides and not the expression: the worker answers a panic of Polars as the failure "Polars
 //! panicked" and is replaced, with every handle it held gone stale, and the refusal is kept so that
 //! it names the duration and no worker is replaced for it.
+//!
+//! A `tolerance` is asked by resolving the schema of an asof join on a `Datetime` key, where Polars
+//! parses it and refuses a month, a quarter and a year. It takes the absolute value of a negative
+//! one, without an error, so that the engine refuses it after Polars has parsed it.
 
 use dageist_engine_contract::polars::{DurationError, DurationUse};
 use polars::prelude::{
-    ClosedWindow, DataType, Duration, IntoLazy, RollingOptionsDynamicWindow, TimeUnit, TimeZone,
-    col, df, lit,
+    AsOfOptions, AsofStrategy, ClosedWindow, DataType, Duration, IntoLazy, JoinType,
+    RollingOptionsDynamicWindow, TimeUnit, TimeZone, col, df, lit,
 };
 
 /// The dtype of a key that a window counts rows of, which Polars parses a window written in `i`
@@ -64,7 +69,63 @@ pub fn check_duration(
             "interval {duration} is too small for time unit {unit} and was rounded down to zero"
         )));
     }
+    if using == DurationUse::Tolerance {
+        return check_tolerance(duration);
+    }
     ask_polars(duration, using, on).map_err(DurationError::new)
+}
+
+/// The words the engine refuses a negative `tolerance` with.
+const NEGATIVE_TOLERANCE: &str =
+    "a `tolerance` is not negative, and Polars takes the absolute value of it";
+
+/// What Polars says of `duration` as the `tolerance` of an asof join, and whether it is negative.
+/// Polars reads a `tolerance` the same for every temporal key, at schema resolution, so it is asked
+/// with a key of the finest time unit.
+fn check_tolerance(duration: &str) -> Result<(), DurationError> {
+    resolve_asof_join(duration).map_err(DurationError::new)?;
+    let length =
+        Duration::try_parse(duration).map_err(|error| DurationError::new(error.to_string()))?;
+    let is_zero = length.months() == 0
+        && length.weeks() == 0
+        && length.days() == 0
+        && length.nanoseconds() == 0;
+    if length.negative() && !is_zero {
+        return Err(DurationError::new(NEGATIVE_TOLERANCE.to_owned()));
+    }
+    Ok(())
+}
+
+/// Resolves the schema of an asof join of two `Datetime` keys with `tolerance` as the duration
+/// string, and gives Polars' words where it refuses.
+fn resolve_asof_join(tolerance: &str) -> Result<(), String> {
+    crate::startup::ensure();
+    let keys = || {
+        df!("t" => [0_i64])
+            .map_err(|error| error.to_string())
+            .map(|frame| frame.lazy().select([col("t").cast(any_datetime())]))
+    };
+    let options = AsOfOptions {
+        strategy: AsofStrategy::Backward,
+        tolerance_str: Some(tolerance.into()),
+        ..AsOfOptions::default()
+    };
+    keys()?
+        .join_builder()
+        .with(keys()?)
+        .left_on([col("t")])
+        .right_on([col("t")])
+        .how(JoinType::AsOf(Box::new(options)))
+        .finish()
+        .and_then(|mut joined| joined.collect_schema())
+        .map(drop)
+        .map_err(|error| first_paragraph(&error.to_string()).to_owned())
+}
+
+/// What Polars said, up to its first blank line, which is where it starts to say which expression
+/// it was.
+fn first_paragraph(said: &str) -> &str {
+    said.split("\n\n").next().unwrap_or(said)
 }
 
 /// The words the engine refuses a duration that Polars cannot hold with.
@@ -97,6 +158,7 @@ fn rounding_by_zero(duration: &str, using: DurationUse, on: &DataType) -> Option
 
 /// What Polars says when `using` is executed on one value of the dtype `on` with the duration
 /// `duration`, up to its first blank line, which is where it starts to say which expression it was.
+/// The `tolerance` of an asof join is no method of an expression: [`check_tolerance`] asks it.
 fn ask_polars(duration: &str, using: DurationUse, on: &DataType) -> Result<(), String> {
     crate::startup::ensure();
     let temporal = col("t");
@@ -119,6 +181,7 @@ fn ask_polars(duration: &str, using: DurationUse, on: &DataType) -> Result<(), S
             temporal,
             Duration::try_parse(duration).map_err(|error| error.to_string())?,
         ),
+        DurationUse::Tolerance => return resolve_asof_join(duration),
     };
     df!("v" => [1_i64], "t" => [0_i64])
         .map_err(|error| error.to_string())?
@@ -127,10 +190,7 @@ fn ask_polars(duration: &str, using: DurationUse, on: &DataType) -> Result<(), S
         .select([asked.alias("asked")])
         .collect()
         .map(drop)
-        .map_err(|error| {
-            let said = error.to_string();
-            said.split("\n\n").next().unwrap_or(&said).to_owned()
-        })
+        .map_err(|error| first_paragraph(&error.to_string()).to_owned())
 }
 
 /// The durations Polars converts the components of a duration with, in nanoseconds.

@@ -50,6 +50,7 @@ pub enum dageist_engine_contract::polars::DurationUse
 pub dageist_engine_contract::polars::DurationUse::HalfLife
 pub dageist_engine_contract::polars::DurationUse::Offset
 pub dageist_engine_contract::polars::DurationUse::Round
+pub dageist_engine_contract::polars::DurationUse::Tolerance
 pub dageist_engine_contract::polars::DurationUse::Truncate
 pub dageist_engine_contract::polars::DurationUse::Window
 impl dageist_engine_contract::polars::DurationUse
@@ -521,6 +522,7 @@ pub enum dageist_engine_contract::wire::WireDurationUse
 pub dageist_engine_contract::wire::WireDurationUse::HalfLife
 pub dageist_engine_contract::wire::WireDurationUse::Offset
 pub dageist_engine_contract::wire::WireDurationUse::Round
+pub dageist_engine_contract::wire::WireDurationUse::Tolerance
 pub dageist_engine_contract::wire::WireDurationUse::Truncate
 pub dageist_engine_contract::wire::WireDurationUse::Window
 impl core::convert::From<dageist_engine_contract::polars::DurationUse> for dageist_engine_contract::wire::WireDurationUse

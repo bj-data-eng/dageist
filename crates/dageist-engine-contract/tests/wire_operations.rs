@@ -275,6 +275,23 @@ fn a_question_accepts_only_an_answer_of_its_own_type() {
     }
 }
 
+#[test]
+fn a_tolerance_question_names_its_use_and_round_trips() {
+    let question = WireQuery::CheckDuration {
+        duration: "-1d".into(),
+        using: DurationUse::Tolerance.into(),
+        on: WireTemporalDtype::from(&TemporalDtype::Unknown),
+    };
+    let encoded = serde_json::to_value(&question).unwrap();
+    assert_eq!(encoded["check_duration"]["using"], json!("tolerance"));
+    let decoded: WireQuery = serde_json::from_value(encoded.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&decoded).unwrap(), encoded);
+    let WireQuery::CheckDuration { using, .. } = decoded else {
+        panic!("a duration question");
+    };
+    assert_eq!(DurationUse::from(using), DurationUse::Tolerance);
+}
+
 fn constant(integer: i64) -> Box<TemporalConstant> {
     Box::new(TemporalConstant::Literal {
         value: LiteralValue::Integer(integer),

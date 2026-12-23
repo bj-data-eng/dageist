@@ -208,6 +208,27 @@ fn native_worker_refuses_a_duration_polars_panics_on_and_keeps_answering() {
         assert_eq!(again.epoch, ready.epoch, "{probe}: the worker was replaced");
     }
 
+    // A `tolerance` of an asof join answers the same in the worker: Polars' words for a month,
+    // and dageist's for a negative amount, of which Polars takes the absolute value.
+    for (duration, reason) in [
+        (
+            "1mo",
+            "cannot use month offset in timedelta of an asof join; consider using 4 weeks",
+        ),
+        (
+            "-1d",
+            "a `tolerance` is not negative, and Polars takes the absolute value of it",
+        ),
+    ] {
+        let unknown = TemporalDtype::Unknown;
+        let error = agrees_on_refusal(
+            duration,
+            in_process.check_duration(&request, duration, DurationUse::Tolerance, &unknown),
+            worker.check_duration(&request, duration, DurationUse::Tolerance, &unknown),
+        );
+        assert_eq!(error.reason(), reason, "{duration}");
+    }
+
     // What Polars executes is still executed: a truncation by a nanosecond leaves a `Datetime` as
     // it is, and a round by a duration the time unit holds works.
     let microseconds = datetime(TimeUnit::Microseconds, None);
