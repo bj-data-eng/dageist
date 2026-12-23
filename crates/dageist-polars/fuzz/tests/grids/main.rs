@@ -53,6 +53,7 @@ mod null_legacy;
 mod nulls;
 mod output_names;
 mod panic_support;
+mod range_bounds;
 mod range_counts;
 mod range_intervals;
 mod ranges;

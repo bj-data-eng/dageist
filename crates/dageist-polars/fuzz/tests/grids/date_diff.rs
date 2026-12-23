@@ -42,7 +42,7 @@ use dageist_polars_fuzz::axes;
 
 /// The columns of the grid of pairs: each temporal dtype of every time unit, naive, in `UTC` and
 /// in zones other than `UTC`, and a null, a `Duration`, an integer and a string.
-fn pair_columns() -> Vec<(&'static str, DataType)> {
+pub(super) fn pair_columns() -> Vec<(&'static str, DataType)> {
     let zone = |name: &str| {
         Some(
             TimeZone::opt_try_new(Some(name))
@@ -84,7 +84,7 @@ fn pair_columns() -> Vec<(&'static str, DataType)> {
 }
 
 /// A table of each column of [`pair_columns`]: 1, a null and 3 of its dtype.
-fn pair_table() -> DataFrame {
+pub(super) fn pair_table() -> DataFrame {
     let columns: Vec<Column> = pair_columns()
         .into_iter()
         .map(|(name, dtype)| {
