@@ -892,6 +892,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("LazyFrame.group_by", Build::Grouping(groups::group_by)),
     ("LazyFrame.head", Build::Frame(frames::frame_head)),
     ("LazyFrame.join", Build::Frame(frames::join)),
+    (
+        "LazyFrame.join_asof",
+        Build::Frame(two_tables::frame_join_asof),
+    ),
     ("LazyFrame.last", Build::Frame(frames::frame_last)),
     ("LazyFrame.limit", Build::Frame(frames::frame_head)),
     ("LazyFrame.max", Build::Frame(frames::frame_max)),

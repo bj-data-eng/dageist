@@ -1,6 +1,7 @@
 //! The step document through its public interface: reading and writing it,
 //! and running it on a small documents table.
 
+mod asof;
 mod business_day_count;
 mod clauses;
 mod counted;

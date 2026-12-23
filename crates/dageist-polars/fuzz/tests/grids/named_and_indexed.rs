@@ -518,6 +518,12 @@ fn case(point: &Point) -> Result<Case, String> {
                 working.clone(),
                 connections.table("other", working),
             ),
+            ("LazyFrame.join_asof", "on") => Case::of_step(
+                "LazyFrame.join_asof",
+                json!({ "other": { "table": "other" }, "on": expression }),
+                working.clone(),
+                connections.table("other", working),
+            ),
             ("LazyFrame.sort", "more_by") => Case::of_step(
                 "LazyFrame.sort",
                 json!({ "by": many(vec![column("k")]), "more_by": many(vec![expression]) }),
@@ -1629,14 +1635,17 @@ fn every_function_in_a_pivots_aggregate_is_what_polars_says() {
 
 /// The parameters of the steps that the grids of the contexts, of the items beside one another and
 /// of a pivot's aggregate build themselves: the context of a select, `with_columns`, a filter, a
-/// sort, a join's two keys, a group's key and a pivot's aggregate.
-const BUILT_ELSEWHERE: [(&str, &str); 8] = [
+/// sort, a join's two keys, a group's key and a pivot's aggregate. The two keys of `join_asof`
+/// that `on` stands for are built as its `on` is.
+const BUILT_ELSEWHERE: [(&str, &str); 10] = [
     ("LazyFrame.select", "exprs"),
     ("LazyFrame.with_columns", "exprs"),
     ("LazyFrame.filter", "predicates"),
     ("LazyFrame.sort", "by"),
     ("LazyFrame.join", "left_on"),
     ("LazyFrame.join", "right_on"),
+    ("LazyFrame.join_asof", "left_on"),
+    ("LazyFrame.join_asof", "right_on"),
     ("LazyFrame.group_by", "by"),
     ("LazyFrame.pivot", "aggregate_function"),
 ];
@@ -1669,18 +1678,21 @@ fn step_parameters() -> Choices<Param> {
             }
             let param = Param { entry, parameter };
             if BUILT_ELSEWHERE.contains(&(entry.id().as_str(), parameter.name())) {
-                axis = axis.leave_out(
-                    param.label(),
-                    "the grids of the contexts, of the items beside one another or of a pivot's aggregate build this parameter",
-                );
+                let built = if entry.id().as_str() == "LazyFrame.join_asof" {
+                    "`on`, which this grid builds, gives the same key of both tables"
+                } else {
+                    "the grids of the contexts, of the items beside one another or of a pivot's aggregate build this parameter"
+                };
+                axis = axis.leave_out(param.label(), built);
                 continue;
             }
-            // These are built by hand: a join's `on` keys both tables, which hold the same columns,
-            // and `more_by` stands beside the `by` of a sort.
+            // These are built by hand: the `on` of a join and of `join_asof` keys both tables,
+            // which hold the same columns, and `more_by` stands beside the `by` of a sort.
             if pairs
                 || matches!(
                     (entry.id().as_str(), parameter.name()),
-                    ("LazyFrame.join", "on") | ("LazyFrame.sort", "more_by")
+                    ("LazyFrame.join" | "LazyFrame.join_asof", "on")
+                        | ("LazyFrame.sort", "more_by")
                 )
             {
                 axis = axis.with(param.label(), param);
@@ -3168,6 +3180,18 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
     known.push(a_count_that_is_the_rows(
         Pattern::new().is("root", "ones(len())"),
     ));
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("parameter", "LazyFrame.join_asof(on)")
+                .is("table", "three rows, a null among them"),
+            "the column a function picks as the key holds a null between its values, which \
+             `join_asof` does not take as sorted in ascending order with its nulls first: the data \
+             decide it, so the walk allows the step",
+        )
+        .saying("is not sorted"),
+    );
     known.push(
         Known::new(
             Kind::WalkRefusesOnly,

@@ -35,6 +35,8 @@ except the cells that a `Known` line names.
 
 | Rule | The form that it refuses | Grid |
 | --- | --- | --- |
+| `asof-nearest-needs-a-distance` | `strategy="nearest"` of `join_asof` beside a `Boolean`, `String`, `Binary` or `Categorical` key. Polars panics where `by` is given. | [`join_asof.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) |
+| `asof-tolerance-fits-the-key` | A duration string as `tolerance` of `join_asof` beside a key that is not temporal, among other keys that do not fit. Polars panics at schema resolution. | [`join_asof.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) |
 | `is-in-takes-a-list` | `is_in` of a collection nested as deeply as the value it follows. Polars deprecates this form. | [`membership.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/membership.rs) |
 | `lookup-list-is-typed` | `is_in` of a value made of literals alone, or of an integer other than `Int32`, in a list of numeric literals without an explicit dtype. | [`lookup_without_dtype.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/lookup_without_dtype.rs) |
 | `open-number-is-not-floor-divided-by-a-null` | `floordiv` or `truncdiv` of a numeric literal without an explicit dtype by a null without a numeric dtype. | [`floor_division.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/floor_division.rs) |
@@ -69,6 +71,12 @@ cells names the outcome in a `Known` line.
   The grid in
   [`literals_without_dtype.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/literals_without_dtype.rs)
   holds the mismatch of the two dtypes in a `Known` line.
+- `join_asof` by two or more `by` columns, one of them a `List`, an `Array` or a `Struct`, where
+  Polars knows both tables as sorted by the `by` columns, as after `sort` or `set_sorted`. The
+  streaming engine panics (`ordering for ... dtype is not supported`) where it compares two values
+  of the nested column, which takes values in both tables, also where the other `by` column holds
+  nulls alone in both. The in-memory engine answers. The `Known` line is in
+  [`join_asof.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs).
 - A `Date` or a `Datetime` out of range as an operand of `concat_list` or
   `format`. The `Known` lines are in
   [`gathering.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/gathering.rs),

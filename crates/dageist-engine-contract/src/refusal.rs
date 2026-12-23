@@ -678,11 +678,68 @@ pub enum Rule {
     /// error it gives of another dtype that is no `Time`. Give a field of the `Struct`, or a
     /// `Time`.
     TimeRangeBoundIsNoStruct,
+    /// `join_asof` takes its key in `on`, or in `left_on` and `right_on`, and its `by` columns in
+    /// `by`, or in `by_left` and `by_right` with as many names in one as in the other, or in none:
+    /// Python takes `on` and `by` and ignores `left_on`, `right_on`, `by_left` and `by_right`
+    /// beside them, without a message. It refuses a key given on one side only before it asks
+    /// Polars, `you should pass the column to join on as an argument`, and Polars refuses `by`
+    /// columns given on one side only and two lengths that differ at schema resolution.
+    AsofKeysArePaired,
+    /// The key of `join_asof` is numeric, temporal, `Boolean`, `String`, `Binary`, `Categorical`
+    /// or `Enum`: Polars refuses a key of the dtype `Null`, a `List`, an `Array` or a `Struct` at
+    /// execution, `asof join is only supported on primitive key types`, whether the table has rows
+    /// or not, in the in-memory and the streaming engine.
+    AsofKeyIsOrdered,
+    /// `strategy="nearest"` takes the distance of two keys, which a `Boolean`, a `String`, a
+    /// `Binary` and a `Categorical` have none of. Polars refuses such a key at execution, `AsOf
+    /// strategy "nearest" is not supported`, and where `by` is given panics on it, whether the
+    /// table has rows or not, in the in-memory and the streaming engine. A key whose dtype is not
+    /// known is refused where `by` is given.
+    AsofNearestNeedsADistance,
+    /// `tolerance` is the largest distance of two matched keys: an integer or a float that is not
+    /// negative, or a duration string. Polars takes the absolute value of a negative one and reads
+    /// `True` as `1` and `False` as `0`, without an error. It refuses a float of `2^128` or more
+    /// beside a key that is no float at execution, `could not extract number from any-value`.
+    AsofToleranceIsADistance,
+    /// A `tolerance` needs a key whose distance it bounds: a numeric one, a temporal one or an
+    /// `Enum`, and a duration string a `Date`, a `Datetime`, a `Duration` or a `Time`. Polars
+    /// refuses a number beside any other key at execution, panics at schema resolution where a
+    /// duration string is given beside a key that is not temporal, and ignores a number beside a
+    /// `Categorical` key in the in-memory engine where `by` is not given, without an error, where
+    /// the streaming engine refuses it. A key whose dtype is not known is refused.
+    AsofToleranceFitsTheKey,
+    /// A numeric `tolerance` beside a `Decimal` key is read in units of the key's scale, so that
+    /// `2` is `0.02` beside a key of the scale `2`: Polars takes it and matches other rows than
+    /// the tolerance says. A `Decimal` of a scale above 0, or one whose scale is not known, takes
+    /// no numeric `tolerance`.
+    AsofToleranceIsNotScaled,
+    /// `by` of `join_asof` names at least one column: the in-memory engine refuses an empty list
+    /// on a table with rows, `height of column ... does not match`, and the streaming engine
+    /// ignores it.
+    AsofByIsNotEmpty,
+    /// Where `join_asof` is given one `by` column, it is no `List`, `Array` or `Struct`: Polars
+    /// refuses it at execution, `not yet implemented`, whether the table has rows or not, in the
+    /// in-memory engine, and in the streaming engine where it does not know both tables as sorted
+    /// by it. Where it does, the streaming engine panics where the column holds values in both
+    /// tables, refuses it where it holds nulls alone in one table and the other has no rows or
+    /// holds values, and takes it otherwise. Two or more `by` columns may hold such a column. On
+    /// tables that Polars knows as sorted by them, the streaming engine panics where it compares
+    /// two values of that column, which takes values in both tables.
+    AsofByColumnIsNotNestedAlone,
+    /// A name that `by_left` writes twice is paired with the same name of `by_right` each time,
+    /// and the other way round: Polars refuses two pairs that share one name and not the other at
+    /// execution, `column with name has more than one occurrence`, whether the table has rows or
+    /// not, in the in-memory and the streaming engine.
+    AsofByNamesArePairedOnce,
+    /// Each pair of `by` columns of `join_asof` has one dtype: Polars refuses two dtypes at
+    /// execution, `mismatching dtypes`, except where their stored numbers are of one dtype, such
+    /// as an `Int32` beside a `Date`, which it matches by those numbers, without an error.
+    AsofByColumnsShareADtype,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 101] = [
+    pub const ALL: [Self; 111] = [
         Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
@@ -691,6 +748,16 @@ impl Rule {
         Self::ArrayCutKeepsItsDtype,
         Self::ArraysMeetAtOneWidth,
         Self::ArrayWidthIsALiteral,
+        Self::AsofByColumnIsNotNestedAlone,
+        Self::AsofByColumnsShareADtype,
+        Self::AsofByIsNotEmpty,
+        Self::AsofByNamesArePairedOnce,
+        Self::AsofKeyIsOrdered,
+        Self::AsofKeysArePaired,
+        Self::AsofNearestNeedsADistance,
+        Self::AsofToleranceFitsTheKey,
+        Self::AsofToleranceIsADistance,
+        Self::AsofToleranceIsNotScaled,
         Self::BoundNeedsADtype,
         Self::ColumnPlaceIsInTheTable,
         Self::ConcatArrMeetsOneDtype,
@@ -813,6 +880,16 @@ impl Rule {
             Self::ArrayCutKeepsItsDtype => "array-cut-keeps-its-dtype",
             Self::PlaceIsNotAStruct => "place-is-not-a-struct",
             Self::ArraysMeetAtOneWidth => "arrays-meet-at-one-width",
+            Self::AsofByColumnIsNotNestedAlone => "asof-by-column-is-not-nested-alone",
+            Self::AsofByColumnsShareADtype => "asof-by-columns-share-a-dtype",
+            Self::AsofByIsNotEmpty => "asof-by-is-not-empty",
+            Self::AsofByNamesArePairedOnce => "asof-by-names-are-paired-once",
+            Self::AsofKeyIsOrdered => "asof-key-is-ordered",
+            Self::AsofKeysArePaired => "asof-keys-are-paired",
+            Self::AsofNearestNeedsADistance => "asof-nearest-needs-a-distance",
+            Self::AsofToleranceFitsTheKey => "asof-tolerance-fits-the-key",
+            Self::AsofToleranceIsADistance => "asof-tolerance-is-a-distance",
+            Self::AsofToleranceIsNotScaled => "asof-tolerance-is-not-scaled",
             Self::BoundNeedsADtype => "bound-needs-a-dtype",
             Self::ElementOnlyInPivotAggregate => "element-only-in-pivot-aggregate",
             Self::EwmDecayIsValid => "ewm-decay-is-valid",

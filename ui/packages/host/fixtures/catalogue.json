@@ -16210,6 +16210,342 @@
       ]
     },
     {
+      "id": "LazyFrame.join_asof",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "join_asof",
+      "hint": "each row joined with the row of other whose sorted key is nearest, in the direction of strategy; keys that are not sorted can give wrong matches without an error",
+      "head": "Join asof table",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "other",
+          "shown": "other",
+          "hint": "LazyFrame to take the matched rows from",
+          "kind": {
+            "kind": "table"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "left_on",
+          "shown": "left_on",
+          "hint": "sorted key of this frame",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": {
+            "kind": "outer",
+            "name": "join_left"
+          },
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "right_on",
+          "shown": "right_on",
+          "hint": "sorted key of other",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": {
+            "kind": "outer",
+            "name": "join_right"
+          },
+          "columnsOf": "other",
+          "offered": true
+        },
+        {
+          "name": "on",
+          "shown": "on",
+          "hint": "sorted key of both frames, instead of left_on and right_on",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": {
+            "kind": "outer",
+            "name": "join_left"
+          },
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "by_left",
+          "shown": "by_left",
+          "hint": "columns of this frame whose values must be equal before the keys are compared",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "by_right",
+          "shown": "by_right",
+          "hint": "columns of other paired in order with by_left, each of the same dtype",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": "other",
+          "offered": true
+        },
+        {
+          "name": "by",
+          "shown": "by",
+          "hint": "columns of both frames whose values must be equal before the keys are compared, instead of by_left and by_right",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "strategy",
+          "shown": "strategy",
+          "hint": "which key of other matches: the last one not above the key of this frame, the first one not below it, or the nearest",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "backward",
+                "shown": "backward"
+              },
+              {
+                "word": "forward",
+                "shown": "forward"
+              },
+              {
+                "word": "nearest",
+                "shown": "nearest"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "backward"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "backward"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "suffix",
+          "shown": "suffix",
+          "hint": "suffix for columns with a duplicate name",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "_right"
+          },
+          "defaultSetting": {
+            "kind": "string",
+            "value": "_right",
+            "shown": "_right"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "tolerance",
+          "shown": "tolerance",
+          "hint": "largest distance of two matched keys: a number counts units of the key, which are days for a Date, ticks of the time unit for a Datetime or a Duration and nanoseconds for a Time; a duration string such as 1d is read for those four dtypes, one finer than that unit counts as zero, and beside a time-zone-aware Datetime 1d counts 24 hours and 1w 168 hours, also across a DST transition",
+          "kind": {
+            "kind": "value",
+            "type": "any"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "allow_parallel",
+          "shown": "allow_parallel",
+          "hint": "allow both frames to be computed in parallel up to the join",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": true
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "force_parallel",
+          "shown": "force_parallel",
+          "hint": "force both frames to be computed in parallel up to the join",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "coalesce",
+          "shown": "coalesce",
+          "hint": "merge the key of other into the key of this frame, where both are columns of one name",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": true
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "allow_exact_matches",
+          "shown": "allow_exact_matches",
+          "hint": "match equal keys, and not only a smaller or a greater one",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": true
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "check_sortedness",
+          "shown": "check_sortedness",
+          "hint": "refuse keys that are not sorted; Polars does not always check them where by is given, and its streaming engine does not check every row",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": true
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "LazyFrame.last",
       "applies": "frame",
       "grouped": null,

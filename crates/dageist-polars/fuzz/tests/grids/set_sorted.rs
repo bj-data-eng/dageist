@@ -404,8 +404,9 @@ fn filled(strategy: &str) -> Value {
     )
 }
 
-/// The catalogued steps that follow a claim: every step of a table, a join of every `how`, and a
-/// merge and an update by the column, the other table of each as it is and holding the claim too.
+/// The catalogued steps that follow a claim: every step of a table, a join of every `how`, and an
+/// asof join, a merge and an update by the column, the other table of each as it is and holding
+/// the claim too.
 fn afters() -> Vec<After> {
     let mut steps = vec![
         after("sort as claimed", |claim| {
@@ -632,6 +633,16 @@ fn afters() -> Vec<After> {
                 json!({ "other": { "table": "other" }, "how": doc::choice("cross") }),
             )
         }),
+        after_join(
+            "join_asof on the column",
+            "join_asof on the column, the other table marked",
+            |claim| {
+                then(
+                    "LazyFrame.join_asof",
+                    json!({ "other": { "table": "other" }, "on": column(claim.column) }),
+                )
+            },
+        ),
         after_join(
             "merge_sorted by the column",
             "merge_sorted by the column, the other table marked",
@@ -1312,6 +1323,32 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
     } else {
         known.extend(fills_that_find_no_value(unordered));
     }
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "step",
+                    [
+                        "join_asof on the column",
+                        "join_asof on the column, the other table marked",
+                    ],
+                )
+                .one_of(
+                    "data",
+                    [
+                        "in the claimed order",
+                        "in the other order",
+                        "a null between two values",
+                    ],
+                ),
+            "`join_asof` takes its key in ascending order with its nulls first, and refuses at \
+             execution rows in another order where it checks them, which the data, the claim and \
+             the engine decide, and in the streaming engine how many threads Polars has: the walk \
+             allows the step",
+        )
+        .saying("is not sorted"),
+    );
     known.into_iter().map(Known::shared).collect()
 }
 

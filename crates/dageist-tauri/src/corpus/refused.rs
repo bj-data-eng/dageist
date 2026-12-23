@@ -111,6 +111,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
     cases.extend(reshape_cases());
     cases.extend(claim_cases());
     cases.extend(update_cases());
+    cases.extend(asof_cases());
     cases.extend(holidays_cases());
     cases
 }
@@ -456,6 +457,97 @@ fn update_cases() -> Vec<Case> {
             name: "an update given a key twice".to_owned(),
             document: update(vec![("on", twice)]),
         },
+    ]
+}
+
+/// The documents of the keys, the `tolerance`, the `strategy` and the `by` columns that
+/// `join_asof` does not take, which no call gives at its insertion point: the tables measure no
+/// step by its keys.
+fn asof_cases() -> Vec<Case> {
+    let column = |name: String| {
+        let root = call("polars.col", vec![("name", Value::Columns(vec![name]))]);
+        Value::Expression(checked_expression(Root::Call(root), Vec::new()).expect("an expression"))
+    };
+    let names = |names: &[String]| {
+        Value::List(
+            names
+                .iter()
+                .map(|name| Value::Columns(vec![name.clone()]))
+                .collect(),
+        )
+    };
+    // The step of the two keys of the class given of each table, and `given`.
+    let keyed = |class: Representative, given: Vec<(&'static str, Value)>| {
+        let mut arguments = vec![
+            ("other", Value::Table(OTHER.to_owned())),
+            ("left_on", column(column_of(class))),
+            ("right_on", column(right_column_of(class))),
+        ];
+        arguments.extend(given);
+        one_step("LazyFrame.join_asof", arguments)
+    };
+    let on_integers = |given| keyed(Representative::Int64, given);
+    let text = |word: &str| Value::Choice(word.to_owned());
+    let integer = column_of(Representative::Int64);
+    let paired = |left: &[Representative], right: &[Representative]| {
+        let left: Vec<String> = left.iter().map(|class| column_of(*class)).collect();
+        let right: Vec<String> = right.iter().map(|class| right_column_of(*class)).collect();
+        on_integers(vec![("by_left", names(&left)), ("by_right", names(&right))])
+    };
+    let case = |name: &str, document| Case {
+        name: name.to_owned(),
+        document,
+    };
+    vec![
+        case(
+            "an asof join given `on` beside `left_on`",
+            keyed(Representative::Int64, vec![("on", column(integer.clone()))]),
+        ),
+        case(
+            "an asof join by a `Struct` key",
+            keyed(Representative::Struct, Vec::new()),
+        ),
+        case(
+            "an asof join of the nearest `String` key",
+            keyed(Representative::String, vec![("strategy", text("nearest"))]),
+        ),
+        case(
+            "an asof join within a negative tolerance",
+            on_integers(vec![("tolerance", Value::Integer(-1))]),
+        ),
+        case(
+            "an asof join of a `String` key within a tolerance",
+            keyed(
+                Representative::String,
+                vec![("tolerance", Value::Integer(1))],
+            ),
+        ),
+        case(
+            "an asof join of a `Decimal` key within a tolerance",
+            keyed(
+                Representative::Decimal,
+                vec![("tolerance", Value::Integer(1))],
+            ),
+        ),
+        case(
+            "an asof join by no `by` column",
+            on_integers(vec![("by", Value::List(Vec::new()))]),
+        ),
+        case(
+            "an asof join by one `Struct` column",
+            paired(&[Representative::Struct], &[Representative::Struct]),
+        ),
+        case(
+            "an asof join by a column paired with two names",
+            paired(
+                &[Representative::Int64, Representative::Int64],
+                &[Representative::Int64, Representative::String],
+            ),
+        ),
+        case(
+            "an asof join by columns of two dtypes",
+            paired(&[Representative::Int64], &[Representative::Date]),
+        ),
     ]
 }
 

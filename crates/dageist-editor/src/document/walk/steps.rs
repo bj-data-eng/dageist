@@ -381,7 +381,7 @@ impl Walker<'_> {
     }
 
     /// Refuses at `location`, with the words of a rule, the walk of a step as `refuse` does.
-    fn refuse_rule(&mut self, location: Vec<Segment>, refused: (Rule, String)) {
+    pub(super) fn refuse_rule(&mut self, location: Vec<Segment>, refused: (Rule, String)) {
         self.path = location;
         self.refuse(&rule_refusal_because(refused.0, &refused.1), false);
         self.path.clear();
@@ -807,7 +807,7 @@ impl Walker<'_> {
 
     /// The names the parameter `parameter` of the step writes, each as often as it writes it, or
     /// `None` where the step does not give it.
-    fn written_names(&self, parameter: &str) -> Option<Vec<String>> {
+    pub(super) fn written_names(&self, parameter: &str) -> Option<Vec<String>> {
         match self.step.argument(parameter)? {
             Value::Columns(names) => Some(names.clone()),
             Value::List(items) => Some(
@@ -887,7 +887,7 @@ impl Walker<'_> {
     }
 
     /// Refuses the step at `location` with the words of a rule, as applied to `column`.
-    fn refuse_rule_of_a_column(
+    pub(super) fn refuse_rule_of_a_column(
         &mut self,
         location: Vec<Segment>,
         refused: (Rule, String),

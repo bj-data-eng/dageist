@@ -1131,6 +1131,7 @@ fn every_step_of_the_list_that_can_be_added_is_named() {
         "group_by",
         "head",
         "join",
+        "join_asof",
         "last",
         "limit",
         "max",

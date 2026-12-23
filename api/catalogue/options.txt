@@ -37,7 +37,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 34734 combinations: 12980 allowed; 13938 refused when Polars resolved the schema, 7816 when it ran the rows, 0 when it ran the empty table.
+# 34804 combinations: 13050 allowed; 13938 refused when Polars resolved the schema, 7816 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.all | Array(Int64, 2) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got array[i64, 2])
 Expr.all | Array(Int64, 2) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
@@ -23862,6 +23862,76 @@ LazyFrame.join | - | validate=m:m, maintain_order=right | allowed -
 LazyFrame.join | - | validate=m:m, maintain_order=right_left | allowed -
 LazyFrame.join | - | validate=m:m, nulls_equal=false | allowed -
 LazyFrame.join | - | validate=m:m, nulls_equal=true | allowed -
+LazyFrame.join_asof | - | allow_exact_matches=false, check_sortedness=false | allowed -
+LazyFrame.join_asof | - | allow_exact_matches=false, check_sortedness=true | allowed -
+LazyFrame.join_asof | - | allow_exact_matches=true, check_sortedness=false | allowed -
+LazyFrame.join_asof | - | allow_exact_matches=true, check_sortedness=true | allowed -
+LazyFrame.join_asof | - | allow_parallel=false, allow_exact_matches=false | allowed -
+LazyFrame.join_asof | - | allow_parallel=false, allow_exact_matches=true | allowed -
+LazyFrame.join_asof | - | allow_parallel=false, check_sortedness=false | allowed -
+LazyFrame.join_asof | - | allow_parallel=false, check_sortedness=true | allowed -
+LazyFrame.join_asof | - | allow_parallel=false, coalesce=false | allowed -
+LazyFrame.join_asof | - | allow_parallel=false, coalesce=true | allowed -
+LazyFrame.join_asof | - | allow_parallel=false, force_parallel=false | allowed -
+LazyFrame.join_asof | - | allow_parallel=false, force_parallel=true | allowed -
+LazyFrame.join_asof | - | allow_parallel=true, allow_exact_matches=false | allowed -
+LazyFrame.join_asof | - | allow_parallel=true, allow_exact_matches=true | allowed -
+LazyFrame.join_asof | - | allow_parallel=true, check_sortedness=false | allowed -
+LazyFrame.join_asof | - | allow_parallel=true, check_sortedness=true | allowed -
+LazyFrame.join_asof | - | allow_parallel=true, coalesce=false | allowed -
+LazyFrame.join_asof | - | allow_parallel=true, coalesce=true | allowed -
+LazyFrame.join_asof | - | allow_parallel=true, force_parallel=false | allowed -
+LazyFrame.join_asof | - | allow_parallel=true, force_parallel=true | allowed -
+LazyFrame.join_asof | - | coalesce=false, allow_exact_matches=false | allowed -
+LazyFrame.join_asof | - | coalesce=false, allow_exact_matches=true | allowed -
+LazyFrame.join_asof | - | coalesce=false, check_sortedness=false | allowed -
+LazyFrame.join_asof | - | coalesce=false, check_sortedness=true | allowed -
+LazyFrame.join_asof | - | coalesce=true, allow_exact_matches=false | allowed -
+LazyFrame.join_asof | - | coalesce=true, allow_exact_matches=true | allowed -
+LazyFrame.join_asof | - | coalesce=true, check_sortedness=false | allowed -
+LazyFrame.join_asof | - | coalesce=true, check_sortedness=true | allowed -
+LazyFrame.join_asof | - | force_parallel=false, allow_exact_matches=false | allowed -
+LazyFrame.join_asof | - | force_parallel=false, allow_exact_matches=true | allowed -
+LazyFrame.join_asof | - | force_parallel=false, check_sortedness=false | allowed -
+LazyFrame.join_asof | - | force_parallel=false, check_sortedness=true | allowed -
+LazyFrame.join_asof | - | force_parallel=false, coalesce=false | allowed -
+LazyFrame.join_asof | - | force_parallel=false, coalesce=true | allowed -
+LazyFrame.join_asof | - | force_parallel=true, allow_exact_matches=false | allowed -
+LazyFrame.join_asof | - | force_parallel=true, allow_exact_matches=true | allowed -
+LazyFrame.join_asof | - | force_parallel=true, check_sortedness=false | allowed -
+LazyFrame.join_asof | - | force_parallel=true, check_sortedness=true | allowed -
+LazyFrame.join_asof | - | force_parallel=true, coalesce=false | allowed -
+LazyFrame.join_asof | - | force_parallel=true, coalesce=true | allowed -
+LazyFrame.join_asof | - | strategy=backward, allow_exact_matches=false | allowed -
+LazyFrame.join_asof | - | strategy=backward, allow_exact_matches=true | allowed -
+LazyFrame.join_asof | - | strategy=backward, allow_parallel=false | allowed -
+LazyFrame.join_asof | - | strategy=backward, allow_parallel=true | allowed -
+LazyFrame.join_asof | - | strategy=backward, check_sortedness=false | allowed -
+LazyFrame.join_asof | - | strategy=backward, check_sortedness=true | allowed -
+LazyFrame.join_asof | - | strategy=backward, coalesce=false | allowed -
+LazyFrame.join_asof | - | strategy=backward, coalesce=true | allowed -
+LazyFrame.join_asof | - | strategy=backward, force_parallel=false | allowed -
+LazyFrame.join_asof | - | strategy=backward, force_parallel=true | allowed -
+LazyFrame.join_asof | - | strategy=forward, allow_exact_matches=false | allowed -
+LazyFrame.join_asof | - | strategy=forward, allow_exact_matches=true | allowed -
+LazyFrame.join_asof | - | strategy=forward, allow_parallel=false | allowed -
+LazyFrame.join_asof | - | strategy=forward, allow_parallel=true | allowed -
+LazyFrame.join_asof | - | strategy=forward, check_sortedness=false | allowed -
+LazyFrame.join_asof | - | strategy=forward, check_sortedness=true | allowed -
+LazyFrame.join_asof | - | strategy=forward, coalesce=false | allowed -
+LazyFrame.join_asof | - | strategy=forward, coalesce=true | allowed -
+LazyFrame.join_asof | - | strategy=forward, force_parallel=false | allowed -
+LazyFrame.join_asof | - | strategy=forward, force_parallel=true | allowed -
+LazyFrame.join_asof | - | strategy=nearest, allow_exact_matches=false | allowed -
+LazyFrame.join_asof | - | strategy=nearest, allow_exact_matches=true | allowed -
+LazyFrame.join_asof | - | strategy=nearest, allow_parallel=false | allowed -
+LazyFrame.join_asof | - | strategy=nearest, allow_parallel=true | allowed -
+LazyFrame.join_asof | - | strategy=nearest, check_sortedness=false | allowed -
+LazyFrame.join_asof | - | strategy=nearest, check_sortedness=true | allowed -
+LazyFrame.join_asof | - | strategy=nearest, coalesce=false | allowed -
+LazyFrame.join_asof | - | strategy=nearest, coalesce=true | allowed -
+LazyFrame.join_asof | - | strategy=nearest, force_parallel=false | allowed -
+LazyFrame.join_asof | - | strategy=nearest, force_parallel=true | allowed -
 LazyFrame.merge_sorted | - | maintain_order=false | allowed -
 LazyFrame.merge_sorted | - | maintain_order=true | allowed -
 LazyFrame.pivot | - | maintain_order=false, column_naming=auto | allowed -

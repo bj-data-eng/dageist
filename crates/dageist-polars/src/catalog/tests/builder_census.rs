@@ -266,6 +266,8 @@ fn baseline(entry: &Entry, frames: &Frames) -> Given {
     match entry.id().as_str() {
         "LazyFrame.group_by" => given.push(("by", key("k"))),
         "LazyFrame.join" => given.push(("on", key("u"))),
+        // One key, which both tables hold, and not a list of keys.
+        "LazyFrame.join_asof" => given.push(("on", expression(column("u")))),
         // A merge takes a table of the schema it starts from.
         "LazyFrame.merge_sorted" => {
             set(&mut given, "other", Argument::Table(frames.left.clone()));
@@ -294,6 +296,35 @@ fn with_option(
         ("LazyFrame.join", "left_on" | "right_on") => {
             given.retain(|(key, _)| *key != "on");
             given.extend([("left_on", key("k")), ("right_on", key("rk"))]);
+            return given;
+        }
+        ("LazyFrame.join_asof", "left_on" | "right_on") => {
+            given.retain(|(key, _)| *key != "on");
+            given.extend([
+                ("left_on", expression(column("u"))),
+                ("right_on", expression(column("u"))),
+            ]);
+            return given;
+        }
+        // Both tables hold `key`, and `by_left` and `by_right` name a column of each.
+        ("LazyFrame.join_asof", "by") => {
+            given.push((
+                "by",
+                Argument::Many(vec![Argument::Columns(vec!["key".to_owned()])]),
+            ));
+            return given;
+        }
+        ("LazyFrame.join_asof", "by_left" | "by_right") => {
+            given.extend([
+                (
+                    "by_left",
+                    Argument::Many(vec![Argument::Columns(vec!["k".to_owned()])]),
+                ),
+                (
+                    "by_right",
+                    Argument::Many(vec![Argument::Columns(vec!["rk".to_owned()])]),
+                ),
+            ]);
             return given;
         }
         // The key of both tables is `u`, which both hold.

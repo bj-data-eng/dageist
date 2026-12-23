@@ -1330,3 +1330,20 @@ fn a_range_for_each_row_is_written_as_python_calls_it_and_read_back() {
         assert_eq!(written, text);
     }
 }
+
+/// `join_asof` is written as the call Python makes of it, with each parameter by name but `other`,
+/// and read back as the document it was written from.
+#[test]
+fn join_asof_is_written_and_read_back_as_the_call_python_makes() {
+    for text in [
+        "lf.join_asof(other, on=pl.col(\"a\"))\n",
+        "lf.join_asof(\n    other,\n    left_on=pl.col(\"a\"),\n    right_on=pl.col(\"b\"),\n    strategy=\"nearest\",\n    tolerance=2,\n)\n",
+        "lf.join_asof(other, on=pl.col(\"a\"), by=\"g\", tolerance=\"1d\", coalesce=False)\n",
+        "lf.join_asof(\n    other,\n    on=pl.col(\"a\"),\n    by_left=[\"g\", \"h\"],\n    by_right=[\"i\", \"j\"],\n    suffix=\"_x\",\n    tolerance=1.5,\n)\n",
+        "lf.join_asof(\n    other,\n    on=pl.col(\"a\"),\n    allow_parallel=False,\n    force_parallel=True,\n    allow_exact_matches=False,\n    check_sortedness=False,\n)\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+    }
+}

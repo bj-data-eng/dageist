@@ -191,8 +191,12 @@ impl ContextPosition {
             ("LazyFrame.sort" | "LazyFrame.top_k" | "LazyFrame.bottom_k", "by" | "more_by") => {
                 Self::Outer(Outer::Sort)
             }
-            ("LazyFrame.join", "on" | "left_on") => Self::Outer(Outer::JoinLeft),
-            ("LazyFrame.join", "right_on") => Self::Outer(Outer::JoinRight),
+            // The key of `join_asof` stands as a key of `join` does: Polars holds it to the same
+            // checks at schema resolution.
+            ("LazyFrame.join" | "LazyFrame.join_asof", "on" | "left_on") => {
+                Self::Outer(Outer::JoinLeft)
+            }
+            ("LazyFrame.join" | "LazyFrame.join_asof", "right_on") => Self::Outer(Outer::JoinRight),
             ("LazyFrame.pivot", "aggregate_function") => Self::Outer(Outer::PivotAggregate),
             ("LazyFrame.group_by", "by" | "named_by") => Self::Outer(Outer::GroupKey),
             ("LazyGroupBy.agg", "aggs" | "named_aggs") => Self::Outer(Outer::Aggregate),

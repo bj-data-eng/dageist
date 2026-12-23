@@ -249,6 +249,8 @@ pub enum WireDurationUse {
     Window,
     /// The `half_life` of an exponentially weighted method by a key.
     HalfLife,
+    /// The `tolerance` of an asof join.
+    Tolerance,
 }
 
 impl From<DurationUse> for WireDurationUse {
@@ -259,6 +261,7 @@ impl From<DurationUse> for WireDurationUse {
             DurationUse::Round => Self::Round,
             DurationUse::Window => Self::Window,
             DurationUse::HalfLife => Self::HalfLife,
+            DurationUse::Tolerance => Self::Tolerance,
         }
     }
 }
@@ -271,6 +274,7 @@ impl From<WireDurationUse> for DurationUse {
             WireDurationUse::Round => Self::Round,
             WireDurationUse::Window => Self::Window,
             WireDurationUse::HalfLife => Self::HalfLife,
+            WireDurationUse::Tolerance => Self::Tolerance,
         }
     }
 }

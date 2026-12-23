@@ -7,7 +7,8 @@ use dageist_engine_contract::polars::{
     QueryError, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
-    DocumentDtype, Dtype, LiteralValue, RequestContext, Scalar, ScalarValue, TimeZonePolicy,
+    DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar, ScalarValue,
+    TimeZonePolicy,
 };
 
 pub type DurationReply = fn(&str, DurationUse, &TemporalDtype) -> Result<(), DurationError>;
@@ -20,6 +21,8 @@ pub type PatternReply = fn(&str) -> Result<(), PatternError>;
 pub struct FixtureQuestions {
     pub basic_literals: bool,
     pub duration: Option<DurationReply>,
+    /// Whether the engine fails on a duration question, in place of answering it.
+    pub duration_fails: bool,
     pub cast_literal: Option<CastLiteralReply>,
     pub range: Option<RangeReply>,
     /// Whether a string is a regular expression, for a test that asks the question.
@@ -143,6 +146,11 @@ impl LocalPolarsQuestions for FixtureQuestions {
         on: &TemporalDtype,
     ) -> Result<(), QueryError<DurationError>> {
         context.check().map_err(QueryError::Engine)?;
+        if self.duration_fails {
+            return Err(QueryError::Engine(EngineError::cancelled(
+                "duration question",
+            )));
+        }
         let reply = self.duration.expect("unexpected duration question");
         reply(string, using, on).map_err(QueryError::Rejected)
     }

@@ -28,8 +28,8 @@ fn the_table_a_parameter_reads_columns_of_is_a_table_parameter_of_the_same_entry
 #[test]
 fn the_keys_of_the_second_table_are_the_parameters_that_read_its_columns() {
     // Of the signatures of `api/polars/python.txt`, `right_on` names the keys of `other` and of no
-    // other table. `on` names columns of both tables, and `left_on` those of the table the step
-    // begins with.
+    // other table, and `by_right` its `by` columns. `on` and `by` name columns of both tables, and
+    // `left_on` and `by_left` those of the table the step begins with.
     let reading: Vec<(&str, &str, Option<&str>)> = entries()
         .iter()
         .flat_map(|entry| {
@@ -50,6 +50,8 @@ fn the_keys_of_the_second_table_are_the_parameters_that_read_its_columns() {
         reading,
         [
             ("LazyFrame.join", "right_on", Some("other")),
+            ("LazyFrame.join_asof", "right_on", Some("other")),
+            ("LazyFrame.join_asof", "by_right", Some("other")),
             ("LazyFrame.update", "right_on", Some("other")),
         ]
     );

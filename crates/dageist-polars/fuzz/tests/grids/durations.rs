@@ -259,6 +259,9 @@ fn polars_says(using: DurationUse, dtype: &DataType, string: &str) -> Polars {
             DurationUse::Window | DurationUse::HalfLife => {
                 unreachable!("the methods of a key are left out of this grid")
             }
+            DurationUse::Tolerance => {
+                unreachable!("the `tolerance` of `join_asof` is a value, not a method's duration")
+            }
         };
         frame
             .lazy()

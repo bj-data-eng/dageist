@@ -34,6 +34,7 @@ mod group;
 mod group_keys;
 mod group_window;
 mod horizontal;
+mod join_asof;
 mod join_keys;
 mod kernels;
 mod keys_and_boolean_parameters;

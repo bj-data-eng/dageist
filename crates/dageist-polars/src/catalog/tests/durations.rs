@@ -217,3 +217,38 @@ fn a_datetime_of_constants_that_nanoseconds_cannot_hold_is_refused_at_the_build_
     // year read from a column is not known.
     assert!(function("polars.datetime", &parts(262_143, "ns")).is_ok());
 }
+
+#[test]
+fn a_tolerance_is_a_duration_string_without_a_month_and_not_negative() {
+    // Polars' own words from schema resolution of `join_asof(..., tolerance=...)` in Python
+    // Polars 2.2.0, the same for a `Date`, a `Datetime`, a `Duration` and a `Time` key.
+    let month = "cannot use month offset in timedelta of an asof join; consider using 4 weeks";
+    let negative = "a `tolerance` is not negative, and Polars takes the absolute value of it";
+    let too_large = "Polars holds a `Duration` of at most `2^63 - 1` nanoseconds; write a shorter duration string";
+    for duration in ["1d", "2h30m", "999us", "1i", "", "0mo", "-0d", "3w"] {
+        assert_eq!(
+            check_duration(duration, DurationUse::Tolerance, &any_datetime()),
+            Ok(()),
+            "{duration:?}"
+        );
+    }
+    for (duration, reason) in [
+        ("1mo", month),
+        ("1q", month),
+        ("1y", month),
+        ("-1mo", month),
+        ("-1d", negative),
+        ("-1ns", negative),
+        (
+            "abc",
+            "expected leading integer in the duration string, found 'a'",
+        ),
+        ("99999999999999999999d", too_large),
+        ("200000000d", too_large),
+    ] {
+        for on in [any_datetime(), DataType::Date] {
+            let error = check_duration(duration, DurationUse::Tolerance, &on).expect_err(duration);
+            assert_eq!(error.reason(), reason, "{duration} {on:?}");
+        }
+    }
+}
