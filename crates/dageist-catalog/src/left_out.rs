@@ -141,13 +141,15 @@ pub fn left_out() -> &'static [LeftOut] {
 //   `col(column).quantile(quantile, interpolation)`, and so on. The spelling gives the same
 //   expression as the two entries it stands for, `polars.col` and the method, which are offered, so
 //   offering both would show one operation twice. `polars.count` without a name is refused by
-//   Python, which counts nothing without a column. `polars.all` and `exclude` are not spellings and
-//   stay `NotYetCatalogued`: given no name, `all()` reads the columns of the table as a whole, as
-//   the wildcard `col("*")`, and `exclude` is always the wildcard without the names it is given.
-//   `polars.first` and `last` are entries: given no name, each is the selector of the first or the
-//   last column of the table, which `polars.col` and `Expr.first` have no form for, and given names
-//   Python writes `col(*names).first()` or `.last()`, which the entry builds the same way and does
-//   not offer, for the two entries it is made of are offered already.
+//   Python, which counts nothing without a column. `polars.all` and `exclude` are entries and not
+//   spellings: given no name, `all()` reads the columns of the table as a whole, as the wildcard
+//   `col("*")`, and `exclude` is always the wildcard without the names it is given. Given names,
+//   Python writes `col(*names).all(ignore_nulls=ignore_nulls)`, which the entry builds the same way
+//   and does not offer, as for `polars.first`. `polars.first` and `last` are entries: given no
+//   name, each is the selector of the first or the last column of the table, which `polars.col` and
+//   `Expr.first` have no form for, and given names Python writes `col(*names).first()` or
+//   `.last()`, which the entry builds the same way and does not offer, for the two entries it is
+//   made of are offered already.
 // - `polars.arange` is Python's `int_range` under another name: it takes the same `start`, `end`,
 //   `step`, `dtype` and `eager` with the same defaults and returns `int_range` of them, so offering
 //   both would show one operation twice.
@@ -197,6 +199,10 @@ pub fn left_out() -> &'static [LeftOut] {
 //
 // Forms of a catalogued parameter that wait:
 //
+// - `columns` and `more_columns` of `Expr.exclude` and `polars.exclude` take in Python a name or a
+//   dtype, and not both. The catalogue takes the names. A dtype, where a class such as
+//   `pl.Datetime` stands for every time unit and time zone, waits for a parameter that holds names
+//   or dtypes.
 // - `ambiguous` of `Expr.str.strptime` and `to_datetime`, as of `Expr.dt.replace`,
 //   `replace_time_zone` and `polars.datetime`, takes in Python one of its words or an expression,
 //   which reads a word for each row. The catalogue takes the word, a choice, and the expression
@@ -260,7 +266,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.cumulative_eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.cut", Reason::Deprecated),
     LeftOut::new("Expr.deserialize", Reason::NeverOffered),
-    LeftOut::new("Expr.exclude", Reason::NotYetCatalogued),
     LeftOut::new("Expr.ext.storage", Reason::NotYetCatalogued),
     LeftOut::new("Expr.ext.to", Reason::NotYetCatalogued),
     LeftOut::new("Expr.hist", Reason::NotYetCatalogued),
@@ -364,7 +369,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.width", Reason::NeverOffered),
     LeftOut::new("LazyGroupBy.map_groups", Reason::TakesPythonFunction),
     LeftOut::new("polars.align_frames", Reason::NeverOffered),
-    LeftOut::new("polars.all", Reason::NotYetCatalogued),
     LeftOut::new("polars.any", Reason::NeverOffered),
     LeftOut::new("polars.approx_n_unique", Reason::NeverOffered),
     LeftOut::new("polars.arange", Reason::NeverOffered),
@@ -378,7 +382,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.cum_sum", Reason::NeverOffered),
     LeftOut::new("polars.dtype_of", Reason::NotYetCatalogued),
     LeftOut::new("polars.escape_regex", Reason::NeverOffered),
-    LeftOut::new("polars.exclude", Reason::NotYetCatalogued),
     LeftOut::new("polars.explain_all", Reason::NeverOffered),
     LeftOut::new("polars.field", Reason::NotYetCatalogued),
     LeftOut::new("polars.fold", Reason::TakesPythonFunction),

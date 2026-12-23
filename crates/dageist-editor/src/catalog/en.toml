@@ -2503,6 +2503,30 @@ hint = "value for the condition before it"
 name = "statement"
 hint = "value where the condition is true"
 
+[entries."polars.all"]
+name = "all"
+hint = "all columns of the context, or `all` of the named columns"
+
+[entries."polars.all".parameters.names]
+name = "names"
+hint = "columns to aggregate"
+
+[entries."polars.all".parameters.ignore_nulls]
+name = "ignore_nulls"
+hint = "null values are ignored; if False, Kleene logic is used"
+
+[entries."polars.exclude"]
+name = "exclude"
+hint = "all columns of the context except the named ones"
+
+[entries."polars.exclude".parameters.columns]
+name = "columns"
+hint = "name or pattern of the columns to exclude"
+
+[entries."polars.exclude".parameters.more_columns]
+name = "more_columns"
+hint = "more names or patterns of columns to exclude"
+
 [entries."polars.col"]
 name = "col"
 hint = "expression representing the columns named"
@@ -3849,6 +3873,18 @@ hint = "maximum value, propagating NaN values"
 [entries."Expr.nan_min"]
 name = "nan_min"
 hint = "minimum value, propagating NaN values"
+
+[entries."Expr.exclude"]
+name = "exclude"
+hint = "the columns of a selection except the named ones"
+
+[entries."Expr.exclude".parameters.columns]
+name = "columns"
+hint = "name or pattern of the columns to exclude"
+
+[entries."Expr.exclude".parameters.more_columns]
+name = "more_columns"
+hint = "more names or patterns of columns to exclude"
 
 [entries."Expr.all"]
 name = "all"

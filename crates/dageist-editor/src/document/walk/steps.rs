@@ -2,7 +2,7 @@
 
 use super::arguments::option_words;
 use super::counts::given_other_than_a_scalar;
-use super::selection::{Picked, picked};
+use super::selection::{Picked, leading_excludes, selected};
 use super::{Operand, Walk, WalkRefusal, Walker};
 use crate::allowed;
 use crate::allowed::{After, Allowance, Chosen, InsertionPoint, Verdict};
@@ -215,7 +215,7 @@ impl Walker<'_> {
                 expression.root(),
                 Root::Call(root)
                     if matches!(
-                        picked(root, self.against()),
+                        selected(root, leading_excludes(expression.methods()), self.against()),
                         Some(Picked::Columns(names)) if names.is_empty()
                     )
             )

@@ -289,6 +289,10 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::GatherIndicesAreWholeNumbers => {
             "The indices of `gather` must be of an integer dtype. Cast them to an integer dtype such as `Int64`."
         }
+        // Python refuses it as it builds the expression.
+        Rule::ExcludeFollowsASelection => {
+            "`exclude` must follow a selection of columns: `col`, `all`, `exclude`, `nth`, or `first` or `last` without names. Exclude the columns from the selection, before any other method."
+        }
         // Polars refuses an empty list at schema resolution, whether the table has rows or not, in
         // the in-memory and the streaming engine.
         Rule::ExplodeTakesAColumn => {
@@ -822,6 +826,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::KeptOrderNeedsKeysOfTheRows
         | Rule::KeyFlagsAreOneForEachKey
         | Rule::UniqueKeysAreNotEmpty
+        | Rule::ExcludeFollowsASelection
         | Rule::ExplodeTakesAColumn
         | Rule::ExplodeTakesListsAndArrays
         | Rule::GatherIndicesAreWholeNumbers
@@ -2514,6 +2519,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::KeyIsElementwise
         | Rule::KeyFlagsAreOneForEachKey
         | Rule::UniqueKeysAreNotEmpty
+        | Rule::ExcludeFollowsASelection
         | Rule::ExplodeTakesAColumn
         | Rule::ExplodeTakesListsAndArrays
         | Rule::GatherIndicesAreWholeNumbers

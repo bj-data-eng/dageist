@@ -4664,6 +4664,54 @@
       ]
     },
     {
+      "id": "Expr.exclude",
+      "applies": "expression",
+      "grouped": null,
+      "family": "names",
+      "name": "exclude",
+      "hint": "the columns of a selection except the named ones",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "columns",
+          "shown": "columns",
+          "hint": "name or pattern of the columns to exclude",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "more_columns",
+          "shown": "more_columns",
+          "hint": "more names or patterns of columns to exclude",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.exp",
       "applies": "expression",
       "grouped": null,
@@ -18965,6 +19013,58 @@
       ]
     },
     {
+      "id": "polars.all",
+      "applies": "function",
+      "grouped": null,
+      "family": "functions",
+      "name": "all",
+      "hint": "all columns of the context, or `all` of the named columns",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "names",
+          "shown": "names",
+          "hint": "columns to aggregate",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": false
+        },
+        {
+          "name": "ignore_nulls",
+          "shown": "ignore_nulls",
+          "hint": "null values are ignored; if False, Kleene logic is used",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": true
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": false
+        }
+      ]
+    },
+    {
       "id": "polars.all_horizontal",
       "applies": "function",
       "grouped": null,
@@ -21154,6 +21254,54 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "polars.exclude",
+      "applies": "function",
+      "grouped": null,
+      "family": "functions",
+      "name": "exclude",
+      "hint": "all columns of the context except the named ones",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "columns",
+          "shown": "columns",
+          "hint": "name or pattern of the columns to exclude",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "more_columns",
+          "shown": "more_columns",
+          "hint": "more names or patterns of columns to exclude",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "polars.first",

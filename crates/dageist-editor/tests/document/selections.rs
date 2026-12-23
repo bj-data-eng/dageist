@@ -184,7 +184,14 @@ fn unique_is_refused_where_every_key_is_a_selection_of_no_column() {
             Vec::new(),
         )
     };
-    for keys in [vec![nth()], vec![col(&["^z$"])], vec![nth(), col(&["^z$"])]] {
+    let all = || expression_from(call("polars.all", json!({})), Vec::new());
+    for keys in [
+        vec![nth()],
+        vec![col(&["^z$"])],
+        vec![nth(), col(&["^z$"])],
+        vec![excluded(col(&["a"]), &["a"])],
+        vec![excluded(all(), &["*"])],
+    ] {
         let walk = walked(unique(keys.clone()));
         let refusal = walk.refusal().unwrap_or_else(|| panic!("{keys:?}"));
         assert_eq!(
@@ -192,7 +199,208 @@ fn unique_is_refused_where_every_key_is_a_selection_of_no_column() {
             RefusalSource::Rule(Rule::UniqueKeysAreNotEmpty)
         );
     }
-    for keys in [vec![col(&["a"])], vec![nth(), col(&["a"])]] {
+    for keys in [
+        vec![col(&["a"])],
+        vec![nth(), col(&["a"])],
+        vec![excluded(col(&["a", "b"]), &["a"])],
+    ] {
         assert!(walked(unique(keys.clone())).refusal().is_none(), "{keys:?}");
     }
+}
+
+fn excluded(mut expression: Value, names: &[&str]) -> Value {
+    let mut arguments = json!({ "columns": { "columns": [names[0]] } });
+    if names.len() > 1 {
+        arguments["more_columns"] = many(
+            names[1..]
+                .iter()
+                .map(|name| json!({ "columns": [name] }))
+                .collect(),
+        );
+    }
+    expression["expression"]["methods"]
+        .as_array_mut()
+        .expect("methods")
+        .push(call("Expr.exclude", arguments));
+    expression
+}
+
+fn root(entry: &str, arguments: Value) -> Value {
+    expression_from(call(entry, arguments), Vec::new())
+}
+
+#[test]
+fn exclude_takes_the_columns_of_the_selection_but_the_named_ones_in_the_order_of_the_table() {
+    for (selected, expected) in [
+        (excluded(col(&["c", "b"]), &["zz"]), &["b", "c"][..]),
+        (excluded(col(&["*"]), &["a", "^k$"]), &["b", "c"]),
+        (excluded(col(&["^[ab]$"]), &["b"]), &["a"]),
+        (
+            root("polars.exclude", json!({ "columns": { "columns": ["b"] } })),
+            &["k", "a", "c"],
+        ),
+        (excluded(root("polars.all", json!({})), &["*"]), &[]),
+        (excluded(root("polars.first", json!({})), &["zz"]), &["k"]),
+    ] {
+        let walk = walked(select(selected.clone()));
+        assert!(walk.refusal().is_none(), "{selected}");
+        assert_eq!(
+            names_after_last(&walk, "exprs item 1"),
+            names(expected),
+            "{selected}"
+        );
+    }
+}
+
+#[test]
+fn exclude_is_refused_after_any_expression_that_is_no_selection() {
+    let abs = |mut expression: Value| {
+        expression["expression"]["methods"]
+            .as_array_mut()
+            .expect("methods")
+            .push(call("Expr.abs", json!({})));
+        expression
+    };
+    for expression in [
+        excluded(root("polars.len", json!({})), &["a"]),
+        excluded(abs(col(&["b"])), &["a"]),
+        excluded(
+            root(
+                "polars.all",
+                json!({ "names": many(vec![json!({ "columns": ["c"] })]) }),
+            ),
+            &["a"],
+        ),
+        abs(excluded(abs(excluded(col(&["b"]), &["a"])), &["a"])),
+    ] {
+        let walk = walked(select(expression.clone()));
+        let refusal = walk.refusal().unwrap_or_else(|| panic!("{expression}"));
+        assert_eq!(
+            refusal.refusal().source(),
+            RefusalSource::Rule(Rule::ExcludeFollowsASelection),
+            "{expression}"
+        );
+    }
+}
+
+#[test]
+fn all_of_names_reads_each_named_column_and_refuses_one_that_all_refuses() {
+    let all = |name: &str| {
+        root(
+            "polars.all",
+            json!({ "names": many(vec![json!({ "columns": [name] })]) }),
+        )
+    };
+    let walk = walked(select(all("c")));
+    assert!(walk.refusal().is_none());
+    assert_eq!(names_after_last(&walk, "exprs item 1"), names(&["c"]));
+    // Polars casts an integer to a `Boolean` and refuses a `String`.
+    assert!(walked(select(all("b"))).refusal().is_none());
+    assert!(walked(select(all("k"))).refusal().is_some());
+    // What it gives is a `Boolean`, which a predicate takes, though the column is an integer.
+    let filter = step(
+        "s",
+        "LazyFrame.filter",
+        json!({ "predicates": many(vec![all("b")]) }),
+    );
+    assert!(walked(filter).refusal().is_none());
+}
+
+#[test]
+fn a_wildcard_and_a_pattern_that_exclude_is_given_leave_each_key_of_the_group() {
+    let grouped = |selected: Value| {
+        grouping(
+            "s",
+            json!({ "by": many(vec![col(&["k"])]) }),
+            vec![call(
+                "LazyGroupBy.agg",
+                json!({ "aggs": many(vec![selected]) }),
+            )],
+        )
+    };
+    let first = || expression_from(call("polars.first", json!({})), Vec::new());
+    for (selected, expected) in [
+        (excluded(col(&["k", "b"]), &["*"]), &["k"][..]),
+        (excluded(col(&["k", "b"]), &["^k$"]), &["k", "b"]),
+        (excluded(first(), &["*"]), &["k"]),
+        (excluded(col(&["k", "b"]), &["k"]), &["b"]),
+    ] {
+        let walk = walked(grouped(selected.clone()));
+        assert_eq!(
+            names_after_last(&walk, "aggs item 1"),
+            names(expected),
+            "{selected}"
+        );
+        // The key that stays is written twice, which the step refuses.
+        let refused = walk.refusal().map(|refusal| refusal.refusal().source());
+        let twice = expected
+            .contains(&"k")
+            .then_some(RefusalSource::Rule(Rule::GroupedNamesAreDistinct));
+        assert_eq!(refused, twice, "{selected}");
+    }
+}
+
+/// The step that groups by `key` and aggregates `selected`.
+fn aggregated_by(key: Value, selected: Value) -> Value {
+    grouping(
+        "s",
+        json!({ "by": many(vec![key]) }),
+        vec![call(
+            "LazyGroupBy.agg",
+            json!({ "aggs": many(vec![selected]) }),
+        )],
+    )
+}
+
+#[test]
+fn what_exclude_leaves_out_by_a_wildcard_or_a_pattern_is_not_known_beside_an_unnamed_key() {
+    // The walk reads no regular expression of `name.replace`, so it does not know what the key is
+    // named, and `*` and a pattern match no key.
+    let key = || {
+        let mut key = col(&["k"]);
+        key["expression"]["methods"]
+            .as_array_mut()
+            .expect("methods")
+            .push(call(
+                "Expr.name.replace",
+                json!({ "pattern": { "pattern": "k+" }, "value": { "string": "k" } }),
+            ));
+        key
+    };
+    let engine = FixtureEngine::with_matching(matching).accepting_patterns();
+    let walked = |selected: Value| {
+        let document = read(vec![aggregated_by(key(), selected)]);
+        walk_with(&engine, &document).expect("the fixture answers every question")
+    };
+    for excluded_name in ["*", "^k$"] {
+        let selected = excluded(col(&["a", "b"]), &[excluded_name]);
+        let walk = walked(selected);
+        assert!(walk.refusal().is_none(), "{excluded_name}");
+        assert_eq!(
+            names_after_last(&walk, "aggs item 1"),
+            None,
+            "{excluded_name}"
+        );
+        assert!(walk.not_known().is_some(), "{excluded_name}");
+    }
+    // A name written out matches the key or not by itself.
+    let walk = walked(excluded(col(&["a", "b"]), &["a"]));
+    assert_eq!(names_after_last(&walk, "aggs item 1"), names(&["b"]));
+}
+
+#[test]
+fn a_window_in_agg_leaves_each_key_beside_what_exclude_is_given() {
+    let mut windowed = col(&["a"]);
+    windowed["expression"]["methods"]
+        .as_array_mut()
+        .expect("methods")
+        .push(call(
+            "Expr.over",
+            json!({ "partition_by": many(vec![excluded(col(&["k", "b"]), &["*"])]) }),
+        ));
+    let walk = walked(aggregated_by(col(&["k"]), windowed));
+    assert_eq!(
+        names_after_last(&walk, "partition_by item 1"),
+        names(&["k"])
+    );
 }

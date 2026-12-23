@@ -2512,6 +2512,24 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.exclude",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.exclude` is a method: write an expression before it",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.exp",
       "verdict": {
         "kind": "refused",
@@ -6760,6 +6778,20 @@
       "unsetParameters": []
     },
     {
+      "entry": "polars.all",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "resultLength": "frameLength",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "polars.all_horizontal",
       "verdict": {
         "kind": "allowed",
@@ -7080,6 +7112,20 @@
           "statement": "`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.",
           "detail": null,
           "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "polars.exclude",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "resultLength": "frameLength",
+        "ending": {
+          "kind": "allowed"
         }
       },
       "argument": null,

@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use polars::lazy::frame::LazyGroupBy;
 use polars::prelude::{
     DataFrame, DataType, Expr, IntoLazy, IntoSeries, LazyFrame, ListChunked, NamedFrom, Series,
-    StructChunked, TimeUnit, lit, when,
+    StructChunked, TimeUnit, col, lit, when,
 };
 
 use crate::catalog::{Argument, Arguments, Build, Conditional};
@@ -411,7 +411,12 @@ fn invoke(
         .audit_lookups(entry);
     let result = match build {
         Build::Expression(build) => {
-            let receiver = lit(series(representative(entry.accepts()), "receiver"));
+            // `exclude` follows a selection of columns, which a literal is not.
+            let receiver = if entry.id().as_str() == "Expr.exclude" {
+                col("receiver")
+            } else {
+                lit(series(representative(entry.accepts()), "receiver"))
+            };
             build(receiver, &arguments).map(drop)
         }
         Build::Frame(build) => build(frames.left.clone(), &arguments).map(drop),

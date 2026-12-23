@@ -849,7 +849,7 @@ impl Walker<'_> {
 }
 
 /// The unit a `Datetime` or a `Duration` of the dtype is counted in.
-const fn unit_of(dtype: &Dtype) -> Option<TimeUnit> {
+pub(super) const fn unit_of(dtype: &Dtype) -> Option<TimeUnit> {
     match dtype {
         Dtype::Datetime(unit, _) | Dtype::Duration(unit) => Some(*unit),
         _ => None,
@@ -1010,6 +1010,16 @@ impl Walker<'_> {
         let first = *known.first()?;
         let other = known.iter().find(|at| **at != first)?;
         Some((self.zones[first].clone(), self.zones[*other].clone()))
+    }
+
+    /// The zone of `dtype`, where it is a `Datetime`: naive, or the one the walk holds its name
+    /// under.
+    pub(super) fn zone_of_dtype(&mut self, dtype: &Dtype) -> Option<Zone> {
+        match dtype {
+            Dtype::Datetime(_, None) => Some(Zone::Naive),
+            Dtype::Datetime(_, Some(name)) => Some(self.zone_named(name)),
+            _ => None,
+        }
     }
 
     /// The zone the walk holds under `name`.

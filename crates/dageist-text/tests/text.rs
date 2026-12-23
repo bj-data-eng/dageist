@@ -1369,3 +1369,27 @@ fn repeat_by_is_written_as_python_calls_it_and_read_back() {
         assert_eq!(write(&document).expect("written"), text);
     }
 }
+
+/// `all`, `exclude` and `Expr.exclude` are written as Python calls them: `all` bare or given names
+/// with `ignore_nulls` by its keyword, and `exclude` with each name by position; each is read back
+/// as the document it was written from. `pl.exclude` given dtypes is left out.
+#[test]
+fn the_selections_are_written_as_python_calls_them_and_read_back() {
+    for text in [
+        "lf.select(pl.all())\n",
+        "lf.select(pl.all(ignore_nulls=False))\n",
+        "lf.select(pl.all(\"a\"))\n",
+        "lf.select(pl.all(\"a\", \"b\", ignore_nulls=False))\n",
+        "lf.select(pl.exclude(\"a\"))\n",
+        "lf.select(pl.exclude(\"a\", \"^b$\"))\n",
+        "lf.select(pl.exclude([\"a\", \"b\"]))\n",
+        "lf.select(pl.exclude([]))\n",
+        "lf.select(pl.all().exclude(\"a\"))\n",
+        "lf.select(pl.col(\"a\", \"b\").exclude(\"a\", \"zz\").name.keep())\n",
+        "lf.select(pl.col(\"*\").exclude(\"a\").exclude(\"b\"))\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+    }
+}

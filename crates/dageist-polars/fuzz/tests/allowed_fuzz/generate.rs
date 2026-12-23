@@ -561,13 +561,14 @@ fn methods() -> Vec<&'static Entry> {
 /// does of rows that the claim is false of is the data's, which a campaign's random rows make
 /// false, so that some calls panic where a build asserts the claim and a key of a rolling method
 /// slices past its window; the grids of `set_sorted` cross each such call on rows the claim is true
-/// of and false of.
+/// of and false of. `exclude` is one as well: it follows a selection of columns alone, which the
+/// grids of the selections cross.
 fn is_held_back(entry: &Entry) -> bool {
     dageist_catalog::Counting::of(entry, &[]).is_some()
         || is_a_range_for_each_row(entry.id().as_str())
         || matches!(
             entry.id().as_str(),
-            "Expr.is_in" | "Expr.implode" | "Expr.set_sorted"
+            "Expr.is_in" | "Expr.implode" | "Expr.set_sorted" | "Expr.exclude"
         )
         || is_of_nested_dtypes(entry.id().as_str())
         || makes_or_reads_structs(entry)
@@ -3165,6 +3166,7 @@ impl Gen<'_> {
         given.extend(self.windows(entry));
         given.extend(self.strings(entry));
         given.extend(self.patterns(entry));
+        given.extend(self.excluded_names(entry));
         given.extend(self.time_zones(entry));
         if id == "Expr.over" {
             let ordered = given.iter().any(|(name, _)| *name == "order_by");
@@ -3409,6 +3411,14 @@ impl Gen<'_> {
                 (parameter.name(), Value::Pattern(text.to_owned()))
             })
             .collect()
+    }
+
+    /// The names `exclude` is given: one that the table may or may not hold.
+    fn excluded_names(&mut self, entry: &'static Entry) -> Option<(&'static str, Value)> {
+        (entry.id().as_str() == "Expr.exclude").then(|| {
+            let name: &str = self.draw.pick(&["a", "b", "k", "zz"]);
+            ("columns", Value::Columns(vec![name.to_owned()]))
+        })
     }
 
     /// The time zones a method is given for the parameters that take one, which it must be given:

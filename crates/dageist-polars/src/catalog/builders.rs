@@ -376,6 +376,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.ewm_sum", Build::Expression(ewm::ewm_sum)),
     ("Expr.ewm_sum_by", Build::Expression(ewm::ewm_sum_by)),
     ("Expr.ewm_var", Build::Expression(ewm::ewm_var)),
+    (
+        "Expr.exclude",
+        Build::Expression(column_functions::expr_exclude),
+    ),
     ("Expr.exp", Build::Expression(unary::exp)),
     ("Expr.explode", Build::Expression(nested::explode)),
     (
@@ -976,6 +980,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ),
     ("Then.when", Build::ConditionMethod(conditions::then_when)),
     ("When.then", Build::ConditionMethod(conditions::when_then)),
+    ("polars.all", Build::Function(column_functions::polars_all)),
     (
         "polars.all_horizontal",
         Build::Function(horizontal::polars_all_horizontal),
@@ -1053,6 +1058,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Function(functions::polars_duration),
     ),
     ("polars.element", Build::Function(functions::polars_element)),
+    (
+        "polars.exclude",
+        Build::Function(column_functions::polars_exclude),
+    ),
     (
         "polars.first",
         Build::Function(column_functions::polars_first),

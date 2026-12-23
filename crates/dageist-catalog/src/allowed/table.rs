@@ -759,6 +759,17 @@ pub fn is_method(entry: &catalog::Entry) -> bool {
     entry.applies() == Applies::Expression
 }
 
+/// The entry whose lines of the context table say where `entry` stands: `polars.all` and
+/// `polars.exclude` take columns of the table as `polars.col` does, and the measuring frame cannot
+/// make `all()` take one column alone, so they stand where `col` stands.
+#[must_use]
+pub fn stands_as(entry: &str) -> &str {
+    match entry {
+        "polars.all" | "polars.exclude" => "polars.col",
+        other => other,
+    }
+}
+
 /// Whether the entry is measured on a dtype that its call is given: a method, on the value it
 /// follows, and a root function that takes expressions, on the first of
 /// them, which is its subject. The options of such an entry are measured on each dtype.

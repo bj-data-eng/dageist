@@ -1,13 +1,16 @@
-//! The columns that a selection takes of a table, and their order. A selection is the root of an
-//! expression that picks columns of the table: `polars.col` of names, a `^...$` pattern or `*`,
-//! and `first()`, `last()` and `nth(*indices, strict)`, which pick by the index in the table. The
-//! walk works the columns out here, once for each reader: the dtype of the root, the names of the
-//! columns, `name.keep`, the names of the keys and the calls that give no expression.
+//! The columns that a selection takes of a table, and their order. A selection is an expression
+//! that picks columns of the table: its root, `polars.col` of names, a `^...$` pattern or `*`,
+//! `polars.all()`, `polars.exclude`, or `first()`, `last()` or `nth(*indices, strict)`, which pick
+//! by the index in the table, and the `Expr.exclude` calls that follow the root before any other
+//! method. The walk works the columns out here, once for each reader: the dtype of the root, the
+//! names of the columns, `name.keep`, the names of the keys and the calls that give no expression.
 //!
-//! `first` and `last` given names are `col(*names).first()` and `col(*names).last()`: one value
-//! for each column that `col` of the names takes. The catalogue has `Expr.first` and `Expr.last`
-//! for these. The parameter `columns` is in the signature and is built as Python builds it, but it
-//! is not offered.
+//! `first`, `last` and `all` given names are `col(*names).first()`, `col(*names).last()` and
+//! `col(*names).all(ignore_nulls)`: one value for each column that `col` of the names takes. The
+//! catalogue has `Expr.first`, `Expr.last` and `Expr.all` for these. The parameters `columns` of
+//! `first` and `last` and `names` of `all` are in the signature and are built as Python builds
+//! them, but they are not offered. Such a root is an aggregation and no selection that `exclude`
+//! follows.
 //!
 //! # What the walk reads
 //!
@@ -18,11 +21,16 @@
 //!   not the table has it, and Polars refuses a name that the table lacks.
 //! - `col` of a name that is `*` or a `^...$` pattern, alone or beside names, takes its columns in
 //!   the order of the table: every column for `*`, and the columns a pattern matches, which the
-//!   engine is asked. A name beside them is taken as well.
+//!   engine is asked. A name beside them is taken as well. `all()` is `col("*")`.
+//! - `exclude` takes the columns of the selection it follows but the ones named, in the order of
+//!   the table. A name that the table lacks is ignored, a `^...$` name is a pattern and `*` is
+//!   every column. `polars.exclude` is `col("*").exclude`.
 //! - `nth` takes the columns at the indices in the order written. `first()` takes the first column
 //!   and `last()` the last.
 //! - In `agg` and `having` of a `group_by`, `*` and a pattern leave out each column that an output
-//!   name of a key names. A column given by its name or its index stays.
+//!   name of a key names. A column given by its name or its index stays. This holds for the names
+//!   that `exclude` is given as well: `*` and a pattern there match no key, so a key that the
+//!   selection holds by its name or its index stays.
 //!
 //! If a selection picks one column, the walk gives the name and the dtype in full, as `col` of
 //! that column does. If it picks several columns, the walk gives each its name and leaves the dtype
@@ -53,6 +61,8 @@
 //!   walk gives `first()` and `nth(0)` the dtype of the column that the pivot takes its values
 //!   from.
 //! - `pattern-is-valid`: a pattern is a regular expression that Polars can compile.
+//! - `exclude-follows-a-selection`: `exclude` follows a selection, which the walk holds in
+//!   `expressions.rs`.
 //!
 //! The grids of `selections.rs` and `named_and_indexed.rs` hold each selection to the names and
 //! dtypes that Polars resolves. Their `Known` lines name each difference between the walk and
@@ -136,7 +146,8 @@ impl Patterns {
 
 /// The patterns that the selections of `call` name, and those of the calls it is given.
 fn patterns_in_call(call: &Call, found: &mut Vec<String>) {
-    for name in names_given(call).into_iter().flatten() {
+    let names = names_given(call).into_iter().chain(excluded_names(call));
+    for name in names.flatten() {
         if is_a_pattern(&name) {
             found.push(name);
         }
@@ -189,22 +200,54 @@ pub(super) fn is_by_index(entry: &str) -> bool {
     matches!(entry, "polars.first" | "polars.last" | "polars.nth")
 }
 
-/// Whether the root `root` picks columns of the table: `col`, `first`, `last` and `nth`.
+/// Whether the root `root` picks columns of the table: `col`, `all`, `exclude`, `first`, `last`
+/// and `nth`, `first`, `last` and `all` of names among them.
 pub(super) fn is_a_selection(root: &Call) -> bool {
-    root.entry_id() == "polars.col" || is_by_index(root.entry_id())
+    matches!(
+        root.entry_id(),
+        "polars.col" | "polars.all" | "polars.exclude"
+    ) || is_by_index(root.entry_id())
 }
 
-/// The names the call gives for columns: those of `col`, or those of `first` and `last`, in the
-/// order written, and `None` for a name that is not written out.
+/// Whether `exclude` may follow the root `root`: a selection that Python holds as a column or a
+/// selector, which `first`, `last` and `all` of names are not.
+pub(super) fn may_be_excluded_from(root: &Call) -> bool {
+    is_a_selection(root) && !is_a_value_of_named_columns(root)
+}
+
+/// The `Expr.exclude` calls that follow the root of an expression before any other call.
+pub(super) fn leading_excludes(methods: &[Call]) -> &[Call] {
+    let count = methods
+        .iter()
+        .take_while(|method| method.entry_id() == "Expr.exclude")
+        .count();
+    &methods[..count]
+}
+
+/// The names the call gives for columns: those of `col`, or those of `first`, `last` and `all`, in
+/// the order written, and `None` for a name that is not written out.
 fn names_given(root: &Call) -> Vec<Option<String>> {
-    let parameters: &[&str] = match root.entry_id() {
-        "polars.col" => &["name", "more_names"],
-        "polars.first" | "polars.last" => &["columns"],
-        _ => return Vec::new(),
-    };
+    match root.entry_id() {
+        "polars.col" => names_of(root, &["name", "more_names"]),
+        "polars.first" | "polars.last" => names_of(root, &["columns"]),
+        "polars.all" => names_of(root, &["names"]),
+        _ => Vec::new(),
+    }
+}
+
+/// The names that `exclude`, as a root or a method, is given.
+fn excluded_names(call: &Call) -> Vec<Option<String>> {
+    match call.entry_id() {
+        "polars.exclude" | "Expr.exclude" => names_of(call, &["columns", "more_columns"]),
+        _ => Vec::new(),
+    }
+}
+
+/// The names that the parameters of `call` give, in order, and `None` for one not written out.
+fn names_of(call: &Call, parameters: &[&str]) -> Vec<Option<String>> {
     let mut names = Vec::new();
     for parameter in parameters {
-        match root.argument(parameter) {
+        match call.argument(parameter) {
             None => {}
             Some(Value::Columns(given)) => names.extend(given.iter().cloned().map(Some)),
             Some(Value::List(items)) => {
@@ -283,11 +326,88 @@ fn at(index: i64, width: usize) -> Option<usize> {
     }
 }
 
+/// Every column of the table but those the keys leave out, as `col("*")` takes them.
+fn wildcard(against: Against<'_>) -> Picked {
+    named(vec![Some("*".to_owned())], against)
+}
+
+/// The columns of `base` but those that `call`, an `exclude`, names, in the order of the table.
+pub(super) fn without(base: Picked, call: &Call, against: Against<'_>) -> Picked {
+    let columns = match base {
+        Picked::Columns(columns) => columns,
+        Picked::Refused(refusal) => return Picked::Refused(refusal),
+        Picked::Element | Picked::ReadsAColumn => return Picked::ReadsAColumn,
+        Picked::Unknown => return Picked::Unknown,
+    };
+    let Some(names) = excluded_names(call).into_iter().collect::<Option<Vec<_>>>() else {
+        return Picked::Unknown;
+    };
+    for pattern in names.iter().filter(|name| is_a_pattern(name)) {
+        match against.patterns.matched.get(pattern) {
+            Some(Err(refusal)) => return Picked::Refused(refusal.clone()),
+            Some(Ok(_)) => {}
+            None => return Picked::Unknown,
+        }
+    }
+    let Some(schema) = against.schema else {
+        return Picked::Unknown;
+    };
+    let mut taken = HashSet::new();
+    // Polars refuses a column it lacks and a column taken twice before it leaves any out.
+    if !columns
+        .iter()
+        .all(|column| schema.get(column).is_some() && taken.insert(column.as_str()))
+    {
+        return Picked::Unknown;
+    }
+    // In `agg` and `having`, `*` and a pattern match no key, so what they leave out is known only
+    // where the names of the keys are known.
+    let a_group = |name: &String| name == "*" || is_a_pattern(name);
+    let keys = match against.keys {
+        Some(keys) => keys,
+        None if names.iter().any(a_group) => return Picked::Unknown,
+        None => &[],
+    };
+    let excluded = |name: &str| {
+        let is_a_key = keys.iter().any(|key| key == name);
+        names.iter().any(|excluded| {
+            if !a_group(excluded) {
+                return excluded == name;
+            }
+            !is_a_key
+                && (excluded == "*"
+                    || against.patterns.matched.get(excluded).is_some_and(|found| {
+                        found.as_ref().is_ok_and(|found| found.contains(name))
+                    }))
+        })
+    };
+    Picked::Columns(
+        schema
+            .iter()
+            .map(|field| field.name())
+            .filter(|name| taken.contains(name) && !excluded(name))
+            .map(str::to_owned)
+            .collect(),
+    )
+}
+
+/// What the selection of the root `root` and the `excludes` that follow it takes of the table.
+pub(super) fn selected(root: &Call, excludes: &[Call], against: Against<'_>) -> Option<Picked> {
+    excludes
+        .iter()
+        .try_fold(picked(root, against)?, |base, call| {
+            Some(without(base, call, against))
+        })
+}
+
 /// What the root `root` picks of the table, where it is a selection, and `None` where it is another
 /// call. In a pivot's aggregate, Polars takes `first()` and `nth(0)`, `strict` set or not, as it
 /// takes `element()`, the values of a group, and refuses every other form of these functions.
 pub(super) fn picked(root: &Call, against: Against<'_>) -> Option<Picked> {
-    if against.in_a_pivot && is_by_index(root.entry_id()) {
+    if against.in_a_pivot
+        && (is_by_index(root.entry_id())
+            || matches!(root.entry_id(), "polars.all" | "polars.exclude"))
+    {
         let element = match root.entry_id() {
             "polars.first" => names_given(root).is_empty(),
             "polars.nth" => {
@@ -304,6 +424,15 @@ pub(super) fn picked(root: &Call, against: Against<'_>) -> Option<Picked> {
     }
     let indices: Vec<i64> = match root.entry_id() {
         "polars.col" => return Some(named(names_given(root), against)),
+        "polars.all" => {
+            let names = names_given(root);
+            return Some(if names.is_empty() {
+                wildcard(against)
+            } else {
+                named(names, against)
+            });
+        }
+        "polars.exclude" => return Some(without(wildcard(against), root, against)),
         "polars.first" | "polars.last" => {
             let names = names_given(root);
             if !names.is_empty() {
@@ -356,7 +485,10 @@ pub(super) fn picked(root: &Call, against: Against<'_>) -> Option<Picked> {
 /// Whether the root reads the first or the last value of the columns it names, which is one
 /// value for each and not the column.
 pub(super) fn is_a_value_of_named_columns(root: &Call) -> bool {
-    matches!(root.entry_id(), "polars.first" | "polars.last") && !names_given(root).is_empty()
+    matches!(
+        root.entry_id(),
+        "polars.first" | "polars.last" | "polars.all"
+    ) && !names_given(root).is_empty()
 }
 
 #[cfg(test)]

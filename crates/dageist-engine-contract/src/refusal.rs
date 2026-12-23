@@ -433,6 +433,10 @@ pub enum Rule {
     /// and the streaming engine. A list literal of integers is a `Series` of `Int64`, so it is
     /// never refused.
     GatherIndicesAreWholeNumbers,
+    /// `exclude` follows a selection of columns: `col`, `all`, `exclude`, `nth`, and `first` and
+    /// `last` without names, with no method but `exclude` between them. Python refuses it after any
+    /// other expression as it builds the expression, `expr ... is not a selector`.
+    ExcludeFollowsASelection,
     /// The step `explode` is given a column: Polars refuses an empty list, `no columns provided in
     /// explode`, at schema resolution, whatever the rows, in the in-memory and the streaming
     /// engine.
@@ -740,7 +744,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 111] = [
+    pub const ALL: [Self; 112] = [
         Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
@@ -771,6 +775,7 @@ impl Rule {
         Self::ElementOnlyInPivotAggregate,
         Self::EwmDecayIsValid,
         Self::EwmKeyMatchesTheValues,
+        Self::ExcludeFollowsASelection,
         Self::ExplodeTakesAColumn,
         Self::ExplodeTakesListsAndArrays,
         Self::FieldIsOfTheStruct,
@@ -951,6 +956,7 @@ impl Rule {
             Self::UnnestTakesStructs => "unnest-takes-structs",
             Self::UnpivotNamesMeetNoColumn => "unpivot-names-meet-no-column",
             Self::ExplodeTakesListsAndArrays => "explode-takes-lists-and-arrays",
+            Self::ExcludeFollowsASelection => "exclude-follows-a-selection",
             Self::ExplodeTakesAColumn => "explode-takes-a-column",
             Self::UnpivotValuesShareADtype => "unpivot-values-share-a-dtype",
             Self::UpdateColumnsShareADtype => "update-columns-share-a-dtype",

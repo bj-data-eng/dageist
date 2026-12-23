@@ -42,6 +42,7 @@
     "element-only-in-pivot-aggregate",
     "ewm-decay-is-valid",
     "ewm-key-matches-the-values",
+    "exclude-follows-a-selection",
     "explode-takes-a-column",
     "explode-takes-lists-and-arrays",
     "field-is-of-the-struct",

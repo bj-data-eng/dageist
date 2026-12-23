@@ -3,6 +3,7 @@
 
 use dageist_catalog::Applies;
 use dageist_catalog::Entry;
+use dageist_catalog::allowed::table::ResultLength;
 use dageist_catalog::allowed::{
     Representative, forbids, forbids_an_array_slice_of, forbids_argument_of_classes,
     forbids_constants, forbids_conversion, forbids_decay, forbids_integers,
@@ -90,6 +91,19 @@ pub(super) fn by_rules(
     // Polars' reason may be a panic.
     if let Some(rule) = forbids(id, insertion_point.context) {
         return Some(rule_refusal(rule));
+    }
+    // A selection gives one value per row, so `exclude` after a scalar or a counted number of
+    // values follows none.
+    if id == "Expr.exclude"
+        && matches!(
+            insertion_point.after,
+            After::Value {
+                result_length: ResultLength::Scalar | ResultLength::Counted,
+                ..
+            }
+        )
+    {
+        return Some(rule_refusal(Rule::ExcludeFollowsASelection));
     }
     // A width Polars cannot write the zeros of is refused before it is asked: it panics on it.
     if let Some(asked) = chosen.zfill_too_wide {

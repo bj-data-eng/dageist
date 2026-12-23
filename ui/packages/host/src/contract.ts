@@ -759,6 +759,7 @@ export const RULE_NAMES = [
   'fill-null-limit-needs-a-direction',
   'shift-fill-meets-the-shifted-dtype',
   'gather-indices-are-whole-numbers',
+  'exclude-follows-a-selection',
   'explode-takes-a-column',
   'explode-takes-lists-and-arrays',
   'unnest-takes-structs',

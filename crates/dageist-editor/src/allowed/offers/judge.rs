@@ -9,7 +9,7 @@ use super::chosen::Chosen;
 use super::insertion_point::{After, ConditionState, InsertionPoint};
 use super::outcome::{Allowance, Ending, Unknown};
 use dageist_catalog::allowed::table::{
-    Outcome, Produces, ResultLength, Tables, coerces, is_method, restored, subject_of,
+    Outcome, Produces, ResultLength, Tables, coerces, is_method, restored, stands_as, subject_of,
 };
 use dageist_catalog::allowed::{
     Inner, Outer, ReceiverFit, Representative, ResultDtype, boolean_needed, check_casts,
@@ -567,7 +567,7 @@ pub(super) fn judge(
     let measured_as = if id == "Expr.struct.unnest" && matches!(struct_gives, Gives::Field(_)) {
         "Expr.struct.field"
     } else {
-        id
+        stands_as(id)
     };
     // The columns an unnest writes are the keys of a join as many as the other side's keys are,
     // which the tables measured as one, and are named by the fields, which the keys' names are

@@ -1,7 +1,8 @@
 //! The grids of this file hold the columns that a selection takes, and their order, to Polars: the
-//! names of `polars.col`, a `^...$` pattern, `*`, and the indices of `nth`, `first` and `last`.
-//! They check that the walk and Polars both allow or both refuse the step of each cell, and compare
-//! the names and the dtypes that the walk gives after each call with those that Polars resolves.
+//! names of `polars.col`, a `^...$` pattern, `*`, the indices of `nth`, `first` and `last`,
+//! `polars.all`, `polars.exclude` and `Expr.exclude`. They check that the walk and Polars both
+//! allow or both refuse the step of each cell, and compare the names and the dtypes that the walk
+//! gives after each call with those that Polars resolves.
 //!
 //! What Polars does, as `dsl/selector.rs` and `dsl_to_ir` of the release read:
 //!
@@ -11,6 +12,10 @@
 //!   where one of them is `*` or a pattern. A name that the table lacks is refused;
 //! - `nth` gives the columns at the indices in the order written, and refuses an index written
 //!   twice;
+//! - `all()` is `col("*")`, and `all(*names)` is `col(*names).all(ignore_nulls)`;
+//! - `exclude`, which Python makes of the selector of the expression it follows, gives the columns
+//!   of that selector but the ones named, in the order of the table, and refuses an expression that
+//!   is no column or selector as it builds it;
 //! - in `agg` and `having` of a `group_by`, `*` and a pattern leave out the columns that the output
 //!   names of the keys name. A column given by name or by index stays.
 //!
@@ -25,6 +30,8 @@
 //! - `in-groups`: the selections in `agg`, `having` and `agg` given names, beside the keys of a
 //!   group by: a column, a computed column, a column under another name, a name given to another
 //!   column, a literal, two columns, a pattern and a column given by its index;
+//! - `excluded-from`: `exclude` after each form of a root, the selections and the calls that are
+//!   none, on the contexts `select` and `agg`;
 //! - `as-unique-keys`: `unique` given the selections that take no column and some that take
 //!   columns, with each `keep` and `maintain_order`, on tables of rows, of no rows and of no
 //!   column.
@@ -175,9 +182,48 @@ impl Selection {
     }
 }
 
+/// `polars.all` of `names`, with `ignore_nulls` where it is given.
+fn all(names: &[&str], ignore_nulls: Option<bool>) -> Value {
+    let mut arguments = json!({});
+    if !names.is_empty() {
+        arguments["names"] = many(names.iter().map(|name| columns(&[name])).collect());
+    }
+    if let Some(ignore_nulls) = ignore_nulls {
+        arguments["ignore_nulls"] = boolean(ignore_nulls);
+    }
+    call("polars.all", arguments)
+}
+
+/// The arguments of `exclude` of `names`: the first as `columns` and the others as
+/// `more_columns`, and `columns` of no name where there is none.
+fn excluding(names: &[&str]) -> Value {
+    let Some((first, more)) = names.split_first() else {
+        return json!({ "columns": columns(&[]) });
+    };
+    let mut arguments = json!({ "columns": columns(&[first]) });
+    if !more.is_empty() {
+        arguments["more_columns"] = many(more.iter().map(|name| columns(&[name])).collect());
+    }
+    arguments
+}
+
+/// `polars.exclude` of `names`.
+fn exclude(names: &[&str]) -> Value {
+    call("polars.exclude", excluding(names))
+}
+
+/// `Expr.exclude` of `names`.
+fn then_exclude(names: &[&str]) -> Value {
+    call("Expr.exclude", excluding(names))
+}
+
 /// Each form of a selection, over the columns of [`world`].
 fn selections() -> Choices<Selection> {
     let of = |root| Selection::of(root);
+    let excluded = |root, excludes: &[&[&str]]| Selection {
+        root,
+        calls: excludes.iter().map(|names| then_exclude(names)).collect(),
+    };
     Choices::of(
         "selection",
         [
@@ -206,6 +252,63 @@ fn selections() -> Choices<Selection> {
             ("nth(9, strict=False)", of(nth(&[9], Some(false)))),
             ("first()", of(call("polars.first", json!({})))),
             ("last()", of(call("polars.last", json!({})))),
+            ("all()", of(all(&[], None))),
+            ("all(ignore_nulls=False)", of(all(&[], Some(false)))),
+            ("all('c')", of(all(&["c"], None))),
+            ("all('c', ignore_nulls=False)", of(all(&["c"], Some(false)))),
+            ("all('b')", of(all(&["b"], None))),
+            ("all('c', 'b')", of(all(&["c", "b"], None))),
+            ("exclude('b')", of(exclude(&["b"]))),
+            ("exclude('b', 'zz')", of(exclude(&["b", "zz"]))),
+            (
+                "exclude(['k', 'c'])",
+                of(call(
+                    "polars.exclude",
+                    json!({ "columns": columns(&["k", "c"]) }),
+                )),
+            ),
+            ("exclude('^(a|b)$')", of(exclude(&["^(a|b)$"]))),
+            ("exclude('*')", of(exclude(&["*"]))),
+            ("exclude([])", of(exclude(&[]))),
+            (
+                "exclude('k', 'a', 'c', 'd')",
+                of(exclude(&["k", "a", "c", "d"])),
+            ),
+            (
+                "col('a', 'b').exclude('zz')",
+                excluded(col(&["a", "b"]), &[&["zz"]]),
+            ),
+            ("col('b').exclude('b')", excluded(col(&["b"]), &[&["b"]])),
+            ("col('zz').exclude('a')", excluded(col(&["zz"]), &[&["a"]])),
+            ("col('*').exclude('a')", excluded(col(&["*"]), &[&["a"]])),
+            (
+                "col('^(a|b)$').exclude('b')",
+                excluded(col(&["^(a|b)$"]), &[&["b"]]),
+            ),
+            (
+                "nth(2, 1).exclude([])",
+                excluded(nth(&[2, 1], None), &[&[]]),
+            ),
+            (
+                "nth(0, 0).exclude('a')",
+                excluded(nth(&[0, 0], None), &[&["a"]]),
+            ),
+            (
+                "first().exclude('zz')",
+                excluded(call("polars.first", json!({})), &[&["zz"]]),
+            ),
+            (
+                "all().exclude('a').exclude('b', '^k$')",
+                excluded(all(&[], None), &[&["a"], &["b", "^k$"]]),
+            ),
+            (
+                "col('*').exclude('^($')",
+                excluded(col(&["*"]), &[&["^($"]]),
+            ),
+            (
+                "exclude('a').exclude('b')",
+                excluded(exclude(&["a"]), &[&["b"]]),
+            ),
         ],
     )
 }
@@ -470,6 +573,9 @@ struct Point {
     subset: Option<Vec<Value>>,
     keep: Option<&'static str>,
     maintain_order: Option<bool>,
+    /// What `exclude` follows, and the names it is given.
+    receiver: Option<Value>,
+    excluded: Option<&'static [&'static str]>,
 }
 
 fn question() -> Question {
@@ -538,7 +644,7 @@ fn the_columns_a_selection_takes_of_a_narrow_table_are_what_polars_takes() {
         narrow_places(),
         narrow_tables(),
     )
-    .assert_agree(&known(), 300);
+    .assert_agree(&known_on_narrow_tables(), 300);
 }
 
 // ---------------------------------------------------------------------------
@@ -597,9 +703,16 @@ fn keys() -> Choices<Value> {
     )
 }
 
-/// The selections a group by takes, over the columns of [`world`].
+/// The selections a group by takes, over the columns of [`world`]: forms of the contexts, and
+/// selections that hold the key `k` by its name or by its index followed by an `exclude` of it,
+/// written out, as `*` or as a pattern.
 fn selections_in_groups() -> Choices<Selection> {
-    selections().keep_unless(|label, _| {
+    let holding_the_key = [
+        ("col('k', 'b')", col(&["k", "b"])),
+        ("nth(0, 1)", nth(&[0, 1], None)),
+        ("first()", call("polars.first", json!({}))),
+    ];
+    let mut axis = selections().keep_unless(|label, _| {
         (!matches!(
             label,
             "col('b')"
@@ -615,11 +728,32 @@ fn selections_in_groups() -> Choices<Selection> {
                 | "col('^.*$')"
                 | "nth(2, 1)"
                 | "first()"
+                | "all()"
+                | "all('c')"
+                | "exclude('b')"
+                | "exclude('k', 'a', 'c', 'd')"
+                | "col('a', 'b').exclude('zz')"
+                | "col('*').exclude('a')"
+                | "col('^(a|b)$').exclude('b')"
+                | "nth(2, 1).exclude([])"
+                | "first().exclude('zz')"
         ))
         .then(|| {
             "the grid of the contexts holds this form, and the keys change nothing of it".to_owned()
         })
-    })
+    });
+    for (held, root) in holding_the_key {
+        for excluded in ["k", "*", "^k$"] {
+            axis = axis.with(
+                format!("{held}.exclude('{excluded}')"),
+                Selection {
+                    root: root.clone(),
+                    calls: vec![then_exclude(&[excluded])],
+                },
+            );
+        }
+    }
+    axis
 }
 
 fn followers_in_groups() -> Choices<Vec<Value>> {
@@ -697,6 +831,161 @@ fn the_columns_a_selection_takes_beside_the_keys_of_a_group_are_what_polars_take
 }
 
 // ---------------------------------------------------------------------------
+// what `exclude` follows
+
+/// Each form of the expression that `exclude` follows: the selections, and the calls that are none,
+/// over the columns of [`world`].
+fn receivers() -> Choices<Value> {
+    let of = |root: Value, then: Vec<Value>| expression_from(root, then);
+    let plain = |root: Value| expression_from(root, Vec::new());
+    let condition = |otherwise: bool| {
+        let mut then = vec![call("When.then", json!({ "statement": column("b") }))];
+        if otherwise {
+            then.push(call("Then.otherwise", json!({ "statement": column("a") })));
+        }
+        expression_from(
+            call(
+                "polars.when",
+                json!({ "predicates": many(vec![column("c")]) }),
+            ),
+            then,
+        )
+    };
+    let function = |entry: &str, names: &[&str]| {
+        plain(call(
+            entry,
+            json!({ "exprs": many(names.iter().map(|name| column(name)).collect()) }),
+        ))
+    };
+    Choices::of(
+        "receiver",
+        [
+            ("col('b')", plain(col(&["b"]))),
+            ("col('a', 'b')", plain(col(&["a", "b"]))),
+            ("col('*')", plain(col(&["*"]))),
+            ("col('^(a|b)$')", plain(col(&["^(a|b)$"]))),
+            ("nth(0)", plain(nth(&[0], None))),
+            ("first()", plain(call("polars.first", json!({})))),
+            ("last()", plain(call("polars.last", json!({})))),
+            ("all()", plain(all(&[], None))),
+            ("exclude('a')", plain(exclude(&["a"]))),
+            (
+                "col('*').exclude('a')",
+                of(col(&["*"]), vec![then_exclude(&["a"])]),
+            ),
+            (
+                "first('b')",
+                plain(call(
+                    "polars.first",
+                    json!({ "columns": many(vec![columns(&["b"])]) }),
+                )),
+            ),
+            (
+                "last('a', 'b')",
+                plain(call(
+                    "polars.last",
+                    json!({ "columns": many(vec![columns(&["a"]), columns(&["b"])]) }),
+                )),
+            ),
+            ("all('c')", plain(all(&["c"], None))),
+            ("lit(1)", integer_literal(1)),
+            ("len()", plain(call("polars.len", json!({})))),
+            (
+                "col('b').abs()",
+                of(col(&["b"]), vec![call("Expr.abs", json!({}))]),
+            ),
+            (
+                "col('b').alias('z')",
+                of(
+                    col(&["b"]),
+                    vec![call("Expr.alias", json!({ "name": string("z") }))],
+                ),
+            ),
+            (
+                "col('b').name.keep()",
+                of(col(&["b"]), vec![call("Expr.name.keep", json!({}))]),
+            ),
+            (
+                "col('b').sum()",
+                of(col(&["b"]), vec![call("Expr.sum", json!({}))]),
+            ),
+            (
+                "col('*').exclude('a').abs()",
+                of(
+                    col(&["*"]),
+                    vec![then_exclude(&["a"]), call("Expr.abs", json!({}))],
+                ),
+            ),
+            (
+                "nth().abs()",
+                of(nth(&[], None), vec![call("Expr.abs", json!({}))]),
+            ),
+            ("struct(col('b'))", function("polars.struct", &["b"])),
+            (
+                "sum_horizontal(col('b'), col('a'))",
+                function("polars.sum_horizontal", &["b", "a"]),
+            ),
+            ("row_index()", plain(call("polars.row_index", json!({})))),
+            (
+                "ones(3)",
+                plain(call("polars.ones", json!({ "n": integer_literal(3) }))),
+            ),
+            ("when.then", condition(false)),
+            ("when.then.otherwise", condition(true)),
+        ],
+    )
+}
+
+fn judge_excluded_from(point: &Point) -> Judged<Outcome> {
+    let mut receiver = point.receiver.clone().expect("a receiver");
+    let names = point.excluded.expect("names to exclude");
+    receiver["expression"]["methods"]
+        .as_array_mut()
+        .expect("an expression argument")
+        .push(then_exclude(names));
+    let built = case_at(
+        point.place.expect("a context"),
+        receiver,
+        working(point.table.expect("a table")),
+    );
+    judged(point, built)
+}
+
+fn excluded_from_grid() -> Verdicts<Outcome> {
+    Grid::<Point>::new("selections-excluded-from")
+        .axis(receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(
+            Choices::of(
+                "excluded",
+                [
+                    ("'a'", &["a"][..]),
+                    ("'b'", &["b"][..]),
+                    ("'zz'", &["zz"][..]),
+                ],
+            ),
+            |point, names| point.excluded = Some(*names),
+        )
+        .axis(
+            places().keep_unless(|_, place| {
+                (!matches!(place, Place::Select | Place::Agg)).then(|| {
+                    "the grid of the contexts holds where a selection stands, and what follows it decides nothing of the context".to_owned()
+                })
+            }),
+            |point, place| point.place = Some(*place),
+        )
+        .axis(wide_tables(), |point, table| point.table = Some(*table))
+        .axis(engines(), |point, engine| point.engine = Some(*engine))
+        .judge(judge_excluded_from)
+}
+
+#[test]
+fn exclude_follows_a_selection_and_no_other_expression_as_polars_says() {
+    excluded_from_grid().assert_agree(&known_excluded_from(), 300);
+}
+
+// ---------------------------------------------------------------------------
 // the keys of unique
 
 fn subsets() -> Choices<Vec<Value>> {
@@ -716,6 +1005,13 @@ fn subsets() -> Choices<Vec<Value>> {
             ("[col('^zzz$').abs()]", vec![abs(col(&["^zzz$"]))]),
             ("[nth(), col('a')]", vec![key(nth(&[], None)), column("a")]),
             ("[col('*')]", vec![key(col(&["*"]))]),
+            ("[all()]", vec![key(all(&[], None))]),
+            ("[exclude('*')]", vec![key(exclude(&["*"]))]),
+            (
+                "[col('a').exclude('a')]",
+                vec![expression_from(col(&["a"]), vec![then_exclude(&["a"])])],
+            ),
+            ("[exclude('b')]", vec![key(exclude(&["b"]))]),
             ("[col('^(a|b)$')]", vec![key(col(&["^(a|b)$"]))]),
             ("[col('a', 'b')]", vec![key(col(&["a", "b"]))]),
             ("[nth(0)]", vec![key(nth(&[0], None))]),
@@ -782,7 +1078,7 @@ fn unique_given_selections_is_what_polars_says() {
 // the cells that are known to differ
 
 /// The selections of [`selections`] that take several columns of the tables of the grids.
-const SEVERAL: [&str; 8] = [
+const SEVERAL: [&str; 21] = [
     "col('a', 'b')",
     "col(['k', 'c'])",
     "col('*')",
@@ -791,6 +1087,19 @@ const SEVERAL: [&str; 8] = [
     "col('^.*$')",
     "col('c', '^a$')",
     "nth(2, 1)",
+    "all()",
+    "all(ignore_nulls=False)",
+    "all('c', 'b')",
+    "exclude('b')",
+    "exclude('b', 'zz')",
+    "exclude(['k', 'c'])",
+    "exclude('^(a|b)$')",
+    "exclude([])",
+    "col('a', 'b').exclude('zz')",
+    "col('*').exclude('a')",
+    "nth(2, 1).exclude([])",
+    "all().exclude('a').exclude('b', '^k$')",
+    "exclude('a').exclude('b')",
 ];
 
 /// The words the walk says where an expression gives several columns, and so no dtype.
@@ -846,29 +1155,16 @@ fn a_having_of_no_group(pattern: Pattern) -> Known<Kind> {
     .saying_one_of(&["having-gives-one-value", "having-casts-to-boolean"])
 }
 
-/// The cells that the grids of the contexts are known to differ in.
+/// The cells that the grid of the contexts is known to differ in.
 fn known() -> Vec<Known<Kind>> {
     vec![
-        several_columns(Pattern::new().one_of("selection", SEVERAL)).shared(),
-        a_name_the_table_lacks(Pattern::new().is("selection", "col('zz')")).shared(),
-        a_name_the_table_lacks(
-            Pattern::new()
-                .one_of("selection", ["col('b')", "col('b', 'b')"])
-                .is("table", "no column"),
-        )
-        .shared(),
-        no_key_of_no_column(
-            Pattern::new()
-                .is("context", "unique subset")
-                .is("table", "no column"),
-        )
-        .shared(),
+        several_columns(Pattern::new().one_of("selection", SEVERAL)),
+        a_name_the_table_lacks(Pattern::new().is("selection", "col('zz')")),
         a_having_of_no_group(
             Pattern::new()
                 .is("context", "having")
                 .is("table", "no rows"),
-        )
-        .shared(),
+        ),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
@@ -878,34 +1174,46 @@ fn known() -> Vec<Known<Kind>> {
              `pivot-aggregate-gives-one-value`, where Polars gives a list of the values of a \
              group: stricter by design",
         )
-        .saying("pivot-aggregate-gives-one-value")
-        .shared(),
+        .saying("pivot-aggregate-gives-one-value"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .is("context", "condition predicate")
-                .one_of("selection", ["col('b')", "col('b', 'b')", "col('^b$')"])
+                .one_of(
+                    "selection",
+                    [
+                        "col('b')",
+                        "col('b', 'b')",
+                        "col('^b$')",
+                        "col('^(a|b)$').exclude('b')",
+                        "exclude('k', 'a', 'c', 'd')",
+                        "all('b')",
+                        "all('c')",
+                        "all('c', ignore_nulls=False)",
+                    ],
+                )
                 .is("after", "sum")
                 .is("engine", "streaming")
                 .is("table", "no rows"),
-            "the predicate of `when` is the sum of a column of integers, an integer, which \
-             `condition-predicate-is-boolean` refuses; of a table with no rows, the streaming \
-             engine does not refuse a predicate that is a sum: stricter by design",
+            "the predicate of `when` is the sum of a column of integers or of `Boolean` values, \
+             an integer, which `condition-predicate-is-boolean` refuses; of a table with no rows, \
+             the streaming engine does not refuse a predicate that is a sum: stricter by design",
         )
-        .saying("condition-predicate-is-boolean")
-        .shared(),
+        .saying("condition-predicate-is-boolean"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .is("context", "sort by")
                 .is("after", "sum")
-                .one_of("selection", ["col('^k$')", "first()", "last()"]),
+                .one_of(
+                    "selection",
+                    ["col('^k$')", "first()", "first().exclude('zz')", "last()"],
+                ),
             "a sort by the sum of a `String` or a `Datetime` column is a sort by a scalar, which \
              Polars leaves unevaluated; the walk holds every expression to its dtypes: stricter \
              by design",
         )
-        .saying("`sum` operation not supported")
-        .shared(),
+        .saying("`sum` operation not supported"),
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new()
@@ -917,8 +1225,7 @@ fn known() -> Vec<Known<Kind>> {
              renames its column by `name.prefix`, on tables that it knows as sorted by the \
              column, such as a table with no rows",
         )
-        .saying("merge_join")
-        .shared(),
+        .saying("merge_join"),
         Known::new(
             Kind::DtypeDiffers,
             Pattern::new()
@@ -929,8 +1236,7 @@ fn known() -> Vec<Known<Kind>> {
              against the table, where it is the column `k`, so it compares the dtype of another \
              column",
         )
-        .saying("Polars gives String")
-        .shared(),
+        .saying("Polars gives String"),
         Known::new(
             Kind::DtypeDiffers,
             Pattern::new()
@@ -941,8 +1247,29 @@ fn known() -> Vec<Known<Kind>> {
              class, `Datetime(us)` in UTC, where the column is of the time unit milliseconds, \
              which Polars keeps (#425)",
         )
-        .saying("Datetime(ms, UTC)")
-        .shared(),
+        .saying("Datetime(ms, UTC)"),
+    ]
+}
+
+/// The cells that the grid of the narrow tables is known to differ in.
+fn known_on_narrow_tables() -> Vec<Known<Kind>> {
+    vec![
+        a_name_the_table_lacks(Pattern::new().is("selection", "col('zz')")),
+        a_name_the_table_lacks(
+            Pattern::new()
+                .one_of("selection", ["col('b')", "col('b', 'b')", "all('b')"])
+                .is("table", "no column"),
+        ),
+        a_name_the_table_lacks(
+            Pattern::new()
+                .one_of("selection", ["all('c')", "all('c', ignore_nulls=False)"])
+                .one_of("table", ["one column", "no column"]),
+        ),
+        no_key_of_no_column(
+            Pattern::new()
+                .is("context", "unique subset")
+                .is("table", "no column"),
+        ),
     ]
 }
 
@@ -951,9 +1278,29 @@ fn known_groups() -> Vec<Known<Kind>> {
     vec![
         several_columns(Pattern::new().one_of("selection", SEVERAL)),
         several_columns(Pattern::new().is("keys", "col('k', 'c')")),
-        a_name_the_table_lacks(Pattern::new().is("selection", "col('zz')")).shared(),
+        // A pattern that `exclude` is given leaves the key `k` of each of these.
+        several_columns(Pattern::new().one_of(
+            "selection",
+            ["col('k', 'b').exclude('^k$')", "nth(0, 1).exclude('^k$')"],
+        )),
+        a_name_the_table_lacks(Pattern::new().is("selection", "col('zz')")),
         a_having_of_no_group(Pattern::new().is("call", "having").is("table", "no rows")),
     ]
+}
+
+/// The cells that the grid of what `exclude` follows is known to differ in.
+fn known_excluded_from() -> Vec<Known<Kind>> {
+    vec![several_columns(Pattern::new().one_of(
+        "receiver",
+        [
+            "col('a', 'b')",
+            "col('*')",
+            "col('^(a|b)$')",
+            "all()",
+            "exclude('a')",
+            "col('*').exclude('a')",
+        ],
+    ))]
 }
 
 /// The cells that the grid of the keys of `unique` is known to differ in.
@@ -961,7 +1308,13 @@ fn known_unique() -> Vec<Known<Kind>> {
     vec![
         several_columns(Pattern::new().one_of(
             "subset",
-            ["[col('*')]", "[col('^(a|b)$')]", "[col('a', 'b')]"],
+            [
+                "[col('*')]",
+                "[col('^(a|b)$')]",
+                "[col('a', 'b')]",
+                "[all()]",
+                "[exclude('b')]",
+            ],
         )),
         no_key_of_no_column(Pattern::new().is("table", "no column")),
     ]

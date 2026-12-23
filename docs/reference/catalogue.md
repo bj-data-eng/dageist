@@ -40,8 +40,8 @@ This table lists the families in the order that the step editor offers them. A s
 | [`Logic`](#logic) | Logic · and, or, not | 10 |
 | [`Nulls`](#nulls) | Nulls · fill_null, drop_nulls, null_count | 9 |
 | [`Conversion`](#conversion) | Conversion · cast, replace, str.strptime, to_physical | 18 |
-| [`Names`](#names) | Names · alias, prefix, suffix | 9 |
-| [`Functions`](#functions) | Functions · col, lit, int_range, sum_horizontal | 49 |
+| [`Names`](#names) | Names · alias, prefix, suffix | 10 |
+| [`Functions`](#functions) | Functions · col, lit, int_range, sum_horizontal | 51 |
 | [`Condition`](#condition) | Condition · when, then, otherwise | 7 |
 
 In a signature, `list[T]` is an ordered list of `T`, and `T | list[T]` is one `T` or one for each item of another parameter. A parameter after `*` takes its argument by name. The section [Parameter kinds](#parameter-kinds) gives the other names of a signature. The column `Accepts` gives the dtype groups that a method takes for its receiver.
@@ -677,6 +677,7 @@ The step editor shows this family as "Names · alias, prefix, suffix".
 | Entry | Signature | Accepts | Hint |
 | --- | --- | --- | --- |
 | [`Expr.alias`](../../crates/dageist-catalog/src/entries.rs) | `alias(name: str)` | `any` | expression renamed |
+| [`Expr.exclude`](../../crates/dageist-catalog/src/entries.rs) | `exclude(columns: column, *more_columns: column)` | `any` | the columns of a selection except the named ones |
 | [`Expr.name.keep`](../../crates/dageist-catalog/src/entries.rs) | `name.keep()` | `any` | original root column name |
 | [`Expr.name.prefix`](../../crates/dageist-catalog/src/entries.rs) | `name.prefix(prefix: str)` | `any` | root column name with prefix added |
 | [`Expr.name.replace`](../../crates/dageist-catalog/src/entries.rs) | `name.replace(pattern: pattern, value: str, *, literal: bool = False)` | `any` | root column name with the matches of pattern replaced by value |
@@ -694,6 +695,7 @@ The step editor shows this family as "Functions · col, lit, int_range, sum_hori
 
 | Entry | Signature | Hint |
 | --- | --- | --- |
+| [`polars.all`](../../crates/dageist-catalog/src/entries.rs) | `all(*names: column, ignore_nulls: bool = True)` | all columns of the context, or `all` of the named columns |
 | [`polars.all_horizontal`](../../crates/dageist-catalog/src/entries.rs) | `all_horizontal(*exprs: expr)` | logical AND horizontally across columns |
 | [`polars.any_horizontal`](../../crates/dageist-catalog/src/entries.rs) | `any_horizontal(*exprs: expr)` | logical OR horizontally across columns |
 | [`polars.arctan2`](../../crates/dageist-catalog/src/entries.rs) | `arctan2(y: expr, x: expr)` | angle in radians between the positive x-axis and the ray from the origin to (x, y) |
@@ -717,6 +719,7 @@ The step editor shows this family as "Functions · col, lit, int_range, sum_hori
 | [`polars.datetime_ranges`](../../crates/dageist-catalog/src/entries.rs) | `datetime_ranges(start: expr, end: expr, interval: duration = '1d', *, closed: Literal['both', 'left', 'right', 'none'] = 'both', time_unit: Literal['ns', 'us', 'ms'] = None, time_zone: time_zone = None, eager: bool = False)` | List per row of Datetime values from start to end in steps of interval |
 | [`polars.duration`](../../crates/dageist-catalog/src/entries.rs) | `duration(*, weeks: expr = None, days: expr = None, hours: expr = None, minutes: expr = None, seconds: expr = None, milliseconds: expr = None, microseconds: expr = None, nanoseconds: expr = None, time_unit: Literal['ns', 'us', 'ms'] = None)` | Duration from weeks, days, hours and smaller components |
 | [`polars.element`](../../crates/dageist-catalog/src/entries.rs) | `element()` | element being evaluated in an eval or filter expression |
+| [`polars.exclude`](../../crates/dageist-catalog/src/entries.rs) | `exclude(columns: column, *more_columns: column)` | all columns of the context except the named ones |
 | [`polars.first`](../../crates/dageist-catalog/src/entries.rs) | `first(*columns: column)` | first column of the context, or the first value of the given columns |
 | [`polars.format`](../../crates/dageist-catalog/src/entries.rs) | `format(f_string: str, *args: expr)` | args formatted as a string by the placeholders of f_string |
 | [`polars.from_epoch`](../../crates/dageist-catalog/src/entries.rs) | `from_epoch(column: expr, time_unit: Literal['ns', 'us', 'ms', 's', 'd'] = 's')` | Date or Datetime from a count since the Unix epoch |
@@ -767,9 +770,9 @@ What an entry is applied to.
 | Applies to | Entries | Description |
 | --- | --- | --- |
 | [`Condition`](../../crates/dageist-catalog/src/lib.rs) | 7 | A call of a `when-then-otherwise` expression: `when`, `then` or `otherwise`. The call begins, continues or ends the condition. Of these calls, `otherwise` alone gives an expression. |
-| [`Expression`](../../crates/dageist-catalog/src/lib.rs) | 369 | A method of an expression, such as `shift`. The methods of the namespaces of an expression are included, such as `dt.offset_by`. |
+| [`Expression`](../../crates/dageist-catalog/src/lib.rs) | 370 | A method of an expression, such as `shift`. The methods of the namespaces of an expression are included, such as `dt.offset_by`. |
 | [`Frame`](../../crates/dageist-catalog/src/lib.rs) | 49 | A method of a `LazyFrame`, which begins a step. It gives a `LazyFrame`, or a `LazyGroupBy` as `group_by` does. A `Grouped` call finishes the `LazyGroupBy`. |
-| [`Function`](../../crates/dageist-catalog/src/lib.rs) | 49 | A function that makes an expression from its arguments, such as `col`. |
+| [`Function`](../../crates/dageist-catalog/src/lib.rs) | 51 | A function that makes an expression from its arguments, such as `col`. |
 | [`Grouped`](../../crates/dageist-catalog/src/lib.rs) | 15 | A method of the `LazyGroupBy` that `group_by` gives. `having` filters the groups. `agg`, its shortcuts, `head` and `tail` finish the `LazyGroupBy`. The call comes after the `group_by` that begins its step. |
 
 ## Dtype groups
@@ -834,7 +837,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | --- | --- | --- |
 | [`Deprecated`](../../crates/dageist-catalog/src/left_out.rs) | 2 | Polars marks the item deprecated. |
 | [`NeverOffered`](../../crates/dageist-catalog/src/left_out.rs) | 109 | The item is not an operation that a step can use. It always raises an error, is Python's syntax for an operation with its own entry, returns its input, sets state of the Python process, gives several tables, or runs, reads or shows a query or an expression. The host runs, reads and shows queries and expressions itself. The comment before `LEFT_OUT` gives the reason for each item. |
-| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 74 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
+| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 71 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
 | [`PythonObject`](../../crates/dageist-catalog/src/left_out.rs) | 10 | The item needs an object that exists in Python alone, such as a pyarrow dataset or a Delta table. |
 | [`TakesPythonFunction`](../../crates/dageist-catalog/src/left_out.rs) | 20 | A parameter takes a Python function. The item belongs to the custom expression language, and not to an entry. |
 
@@ -898,7 +901,6 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`Expr.cumulative_eval`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.cut`](../../crates/dageist-catalog/src/left_out.rs) | `Deprecated` |
 | [`Expr.deserialize`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
-| [`Expr.exclude`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.ext.storage`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.ext.to`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.hist`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
@@ -1002,7 +1004,6 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`LazyFrame.width`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`LazyGroupBy.map_groups`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
 | [`polars.align_frames`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
-| [`polars.all`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`polars.any`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.approx_n_unique`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.arange`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
@@ -1016,7 +1017,6 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`polars.cum_sum`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.dtype_of`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`polars.escape_regex`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
-| [`polars.exclude`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`polars.explain_all`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.field`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`polars.fold`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |

@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 68 grid files with 445 grids. The engine worker judges the cells of 415 of them.
+The folder has 68 grid files with 446 grids. The engine worker judges the cells of 416 of them.
 
 ## Grid files
 
@@ -64,7 +64,7 @@ The folder has 68 grid files with 445 grids. The engine worker judges the cells 
 | [`round_receivers.rs`](../../crates/dageist-polars/fuzz/tests/grids/round_receivers.rs) | 1 | Yes | The grid of this file asks about a round by a duration that is zero in the time unit of a `Datetime`. The round stands in the element of the aggregate of a pivot. That is the one context where the walk meets a value that no column of the step holds. |
 | [`samples.rs`](../../crates/dageist-polars/fuzz/tests/grids/samples.rs) | 5 | Yes | The five grids of this file hold `Expr.sample` and `Expr.list.sample` to Python and Polars. These methods take some values of a column, or of each sub-list, at random. The grids check that the walk and Polars, asked through its Python API, both allow or both refuse the step of each cell. |
 | [`seeds.rs`](../../crates/dageist-polars/fuzz/tests/grids/seeds.rs) | 1 | Yes | The grid of this file holds to Python and Polars the seed of each method of the catalogue that takes one. It checks that the walk and Polars, asked through its Python API, both allow or both refuse the step of each cell. |
-| [`selections.rs`](../../crates/dageist-polars/fuzz/tests/grids/selections.rs) | 4 | Yes | The grids of this file hold the columns that a selection takes, and their order, to Polars: the names of `polars.col`, a `^...$` pattern, `*`, and the indices of `nth`, `first` and `last`. They check that the walk and Polars both allow or both refuse the step of each cell, and compare the names and the dtypes that the walk gives after each call with those that Polars resolves. |
+| [`selections.rs`](../../crates/dageist-polars/fuzz/tests/grids/selections.rs) | 5 | Yes | The grids of this file hold the columns that a selection takes, and their order, to Polars: the names of `polars.col`, a `^...$` pattern, `*`, the indices of `nth`, `first` and `last`, `polars.all`, `polars.exclude` and `Expr.exclude`. They check that the walk and Polars both allow or both refuse the step of each cell, and compare the names and the dtypes that the walk gives after each call with those that Polars resolves. |
 | [`set_sorted.rs`](../../crates/dageist-polars/fuzz/tests/grids/set_sorted.rs) | 4 | Partly | The grids of this file hold to Polars the step `LazyFrame.set_sorted` and the catalogued steps that follow it. They check that the walk and Polars both allow or both refuse the steps of each cell. |
 | [`shift_contexts.rs`](../../crates/dageist-polars/fuzz/tests/grids/shift_contexts.rs) | 1 | Yes | The grid of this file asks about a shift of a column, filled with a numeric literal without an explicit dtype. The shift stands in every context, and methods that read the shifted values follow it. |
 | [`shift_fill.rs`](../../crates/dageist-polars/fuzz/tests/grids/shift_fill.rs) | 1 | Yes | The grid of this file asks about a shift of a column, filled with a value of a dtype other than that of the column. The fills are a numeric literal without an explicit dtype, whose dtype Polars keeps dynamic, and every other fill beside it. |
@@ -466,6 +466,7 @@ The folder has 68 grid files with 445 grids. The engine worker judges the cells 
 | `seeds-of-the-catalogue` | [`seeds.rs`](../../crates/dageist-polars/fuzz/tests/grids/seeds.rs) | Yes |
 | `selections-as-unique-keys` | [`selections.rs`](../../crates/dageist-polars/fuzz/tests/grids/selections.rs) | Yes |
 | `selections-contexts` | [`selections.rs`](../../crates/dageist-polars/fuzz/tests/grids/selections.rs) | Yes |
+| `selections-excluded-from` | [`selections.rs`](../../crates/dageist-polars/fuzz/tests/grids/selections.rs) | Yes |
 | `selections-in-groups` | [`selections.rs`](../../crates/dageist-polars/fuzz/tests/grids/selections.rs) | Yes |
 | `selections-on-narrow-tables` | [`selections.rs`](../../crates/dageist-polars/fuzz/tests/grids/selections.rs) | Yes |
 | `set-sorted-column` | [`set_sorted.rs`](../../crates/dageist-polars/fuzz/tests/grids/set_sorted.rs) | Yes |

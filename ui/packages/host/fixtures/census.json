@@ -25,6 +25,10 @@
     },
     {
       "kind": "function",
+      "entry": "polars.all"
+    },
+    {
+      "kind": "function",
       "entry": "polars.all_horizontal"
     },
     {
@@ -110,6 +114,10 @@
     {
       "kind": "function",
       "entry": "polars.element"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.exclude"
     },
     {
       "kind": "function",
@@ -874,6 +882,10 @@
     {
       "name": "ewm-key-matches-the-values",
       "statement": "`by` of `ewm_mean_by` and `ewm_sum_by` must be as long as the expression it follows. Use a column of the same table, or an expression of the same length."
+    },
+    {
+      "name": "exclude-follows-a-selection",
+      "statement": "`exclude` must follow a selection of columns: `col`, `all`, `exclude`, `nth`, or `first` or `last` without names. Exclude the columns from the selection, before any other method."
     },
     {
       "name": "explode-takes-a-column",

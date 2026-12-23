@@ -65,7 +65,7 @@ describe('the methods the engine offers after a timestamp', () => {
 
   it('are grouped by family, the shortest group first, and those of a length in the catalogue order', () => {
     // The methods of each family, by its key: `window` one, `cumulative` and `rounding` five,
-    // `structs` seven, `maths`, `search`, `nulls` and `names` nine, `logic` ten, `order`,
+    // `structs` seven, `maths`, `search` and `nulls` nine, `logic` and `names` ten, `order`,
     // `arithmetic` and `checks` twelve, `substrings` thirteen, `trigonometry` fifteen, `strings`
     // seventeen, `conversion` eighteen, `compare` twenty-three, `rolling` twenty-six, `temporal`
     // forty-five, `rows` fifty-two, and `aggregate` sixty.
@@ -77,8 +77,8 @@ describe('the methods the engine offers after a timestamp', () => {
       ['maths', 9],
       ['search', 9],
       ['nulls', 9],
-      ['names', 9],
       ['logic', 10],
+      ['names', 10],
       ['order', 12],
       ['arithmetic', 12],
       ['checks', 12],
@@ -237,7 +237,7 @@ describe('the calls the engine offers at the root of an expression', () => {
     const families = prepareOffers(catalogue, atRoot, ['function', 'condition']);
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
       ['condition', 7],
-      ['functions', 49],
+      ['functions', 51],
     ]);
     const root = families.find((family) => family.key === 'functions')?.offers ?? [];
     // `element` is allowed only in a `pivot` aggregate, by a rule the engine holds.
@@ -259,8 +259,8 @@ describe('the calls the engine offers at the root of an expression', () => {
     const ordered = others.slice();
     ordered.sort();
     expect(others).toEqual(ordered);
-    // The 47 root functions besides a column and a literal, and `when`.
-    expect(rows).toHaveLength(48);
+    // The 49 root functions besides a column and a literal, and `when`.
+    expect(rows).toHaveLength(50);
     for (const name of [
       'all_horizontal',
       'coalesce',

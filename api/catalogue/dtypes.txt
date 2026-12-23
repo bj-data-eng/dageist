@@ -35,7 +35,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 263263 combinations: 56778 allowed; 136738 refused when Polars resolved the schema, 69747 when it ran the rows, 0 when it ran the empty table.
+# 263289 combinations: 56804 allowed; 136738 refused when Polars resolved the schema, 69747 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.abs | - | Array(Int64, 2) | - | refused rows: `abs` operation not supported for dtype `array[i64, 2]`
 Expr.abs | - | Boolean | - | refused rows: `abs` operation not supported for dtype `bool`
@@ -74014,6 +74014,32 @@ Expr.ewm_var | - | UInt16 | - | allowed Float64 many
 Expr.ewm_var | - | UInt32 | - | allowed Float64 many
 Expr.ewm_var | - | UInt64 | - | allowed Float64 many
 Expr.ewm_var | - | UInt8 | - | allowed Float64 many
+Expr.exclude | - | Array(Int64, 2) | - | allowed Array(Int64, 2) many
+Expr.exclude | - | Boolean | - | allowed Boolean many
+Expr.exclude | - | Date | - | allowed Date many
+Expr.exclude | - | Datetime(us) | - | allowed Datetime(us) many
+Expr.exclude | - | Datetime(us, UTC) | - | allowed Datetime(us, UTC) many
+Expr.exclude | - | Decimal(10, 2) | - | allowed Decimal(10, 2) many
+Expr.exclude | - | Duration(us) | - | allowed Duration(us) many
+Expr.exclude | - | Float16 | - | allowed Float16 many
+Expr.exclude | - | Float32 | - | allowed Float32 many
+Expr.exclude | - | Float64 | - | allowed Float64 many
+Expr.exclude | - | Int128 | - | allowed Int128 many
+Expr.exclude | - | Int16 | - | allowed Int16 many
+Expr.exclude | - | Int32 | - | allowed Int32 many
+Expr.exclude | - | Int64 | - | allowed Int64 many
+Expr.exclude | - | Int8 | - | allowed Int8 many
+Expr.exclude | - | List(Int64) | - | allowed List(Int64) many
+Expr.exclude | - | List(String) | - | allowed List(String) many
+Expr.exclude | - | Null | - | allowed Null many
+Expr.exclude | - | String | - | allowed String many
+Expr.exclude | - | Struct(x: Int64, y: String) | - | allowed Struct(x: Int64, y: String) many
+Expr.exclude | - | Time | - | allowed Time many
+Expr.exclude | - | UInt128 | - | allowed UInt128 many
+Expr.exclude | - | UInt16 | - | allowed UInt16 many
+Expr.exclude | - | UInt32 | - | allowed UInt32 many
+Expr.exclude | - | UInt64 | - | allowed UInt64 many
+Expr.exclude | - | UInt8 | - | allowed UInt8 many
 Expr.exp | - | Array(Int64, 2) | - | refused schema: `exp` operation not supported for dtype `array[i64, 2]` as argument 0
 Expr.exp | - | Boolean | - | allowed Float64 many
 Expr.exp | - | Date | - | refused schema: `exp` operation not supported for dtype `date` as argument 0

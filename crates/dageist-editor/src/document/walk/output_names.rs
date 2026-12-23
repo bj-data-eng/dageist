@@ -92,7 +92,7 @@
 //! Polars does, and a list of structs as well.
 
 use super::literals::is_an_integer_or_float_cast_literal;
-use super::selection::{Against, Picked, is_a_selection, picked};
+use super::selection::{Against, Picked, is_a_selection, leading_excludes, selected};
 use super::structs::struct_inputs;
 use super::time::{DATETIME_PARTS, DURATION_PARTS, all_parts_fold};
 use super::{WalkRefusal, WalkedCall, Walker};
@@ -293,7 +293,7 @@ pub(super) fn root_through(
                     RootName::Unknown
                 }
                 Root::Call(call) if is_a_selection(call) => {
-                    match picked(call, reading.against) {
+                    match selected(call, leading_excludes(methods), reading.against) {
                         Some(Picked::Columns(mut names)) if names.len() == 1 => {
                             RootName::Named(names.remove(0))
                         }
@@ -318,6 +318,10 @@ pub(super) fn root_through(
 /// entry, which is the order Python gives them to the function it calls: the expressions it is
 /// given, and the names of columns.
 fn root_in_arguments(call: &Call, reading: Reading<'_>) -> RootName {
+    // `exclude` names the columns it leaves out, which it reads none of.
+    if call.entry_id() == "Expr.exclude" {
+        return RootName::Absent;
+    }
     let Some(entry) = dageist_catalog::entry(call.entry_id()) else {
         return call
             .arguments()
@@ -532,7 +536,7 @@ fn gives_no_expression(expression: &Expression, reading: Reading<'_>) -> bool {
             expression.root(),
             Root::Call(root)
                 if matches!(
-                    picked(root, reading.against),
+                    selected(root, leading_excludes(expression.methods()), reading.against),
                     Some(Picked::Columns(names)) if names.is_empty()
                 )
         )
@@ -559,8 +563,9 @@ pub(super) fn root_output_name(
         "polars.ones" => Some("ones".to_owned()),
         "polars.zeros" => Some("zeros".to_owned()),
         // The column a selection takes is named as it is, where it is one and is known.
-        "polars.col" | "polars.first" | "polars.last" | "polars.nth" => {
-            match picked(root, reading.against) {
+        "polars.col" | "polars.all" | "polars.exclude" | "polars.first" | "polars.last"
+        | "polars.nth" => {
+            match selected(root, leading_excludes(methods), reading.against) {
                 Some(Picked::Columns(mut names)) if names.len() == 1 => Some(names.remove(0)),
                 _ => None,
             }
