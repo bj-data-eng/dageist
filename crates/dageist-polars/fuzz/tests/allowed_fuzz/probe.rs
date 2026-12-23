@@ -527,6 +527,9 @@ pub fn same_reason(source: &Source, tables: &str, probe: &str) -> bool {
         }
         Source::Rule(rule) if *rule == COUNT_RULE => probe.contains("must have the same length as"),
         Source::Rule(rule) if *rule == JSON_PATH_RULE => probe.contains("compiling JSON path"),
+        Source::Rule(rule) if *rule == CONCAT_ARR_RULE => {
+            probe.contains("concat_arr dtype mismatch")
+        }
         // A name that is no field is one Polars did not find, and a field named twice or names of
         // another number are refused in its own words.
         Source::Rule(rule) if *rule == FIELD_RULE => probe.contains(NOT_FOUND),
@@ -810,6 +813,7 @@ fn probe_of_the_subexpression(found: &Found, source: &Source) -> Option<Probe> {
                 || *rule == ROLLING_SAMPLES_RULE
                 || *rule == ROLLING_KEY_RULE
                 || *rule == ROLLING_STRUCT_RULE
+                || *rule == CONCAT_ARR_RULE
                 || COUNT_MATCHING_RULES.contains(rule) =>
         {
             expression_probe(found)
@@ -898,6 +902,10 @@ fn json_path_probe(found: &Found) -> Option<Probe> {
         at: vec![at],
     })
 }
+
+/// The rule that the expressions of `concat_arr` have one inner dtype, whose refusal Polars shows
+/// by the dtypes that do not match.
+const CONCAT_ARR_RULE: &str = "concat-arr-meets-one-dtype";
 
 /// The rule that a replacement take as many values as it is given the number of, whose refusal
 /// Polars shows by the lengths it refuses the call for.
