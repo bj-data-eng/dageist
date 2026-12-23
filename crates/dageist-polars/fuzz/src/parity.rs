@@ -301,6 +301,10 @@ pub fn second_judge(case: &Case, depth: Depth, crashed: bool) -> Second {
     if crate::sample::of_case(case) {
         return Second::without(crate::doc::SAMPLE_NOT_ASKED);
     }
+    // So does the guard of the ranges for each row.
+    if crate::range_size::of_case(case) {
+        return Second::without(crate::doc::RANGE_NOT_ASKED);
+    }
     let Some(worker) = of_run() else {
         return Second::without(NOT_ASKED);
     };

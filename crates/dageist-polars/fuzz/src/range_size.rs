@@ -1,0 +1,834 @@
+//! The size of a range for each row, read before Polars is asked of a case that holds one.
+//!
+//! `date_ranges`, `datetime_ranges`, `time_ranges`, `int_ranges` and `linear_spaces` give a list
+//! for each row, and Polars makes every list from the values of its row and refuses no size first:
+//! `int_ranges` of an end of billions, a `datetime_ranges` of days by `1ns` or a `linear_spaces` of
+//! a `Datetime` as its `num_samples`, which Polars reads as its physical value, fills the memory of
+//! the machine. So the size of each such call is worked out here, from the document and the tables
+//! it runs on, and the case is held back where it cannot be bounded.
+//!
+//! # The rule
+//!
+//! A call makes at most as many values for one row as its operands say: for `int_ranges` the
+//! distance from `start` to `end` over `step`, for a temporal range the span from `start` to `end`
+//! over the shortest step of its `interval`, for `linear_spaces` its `num_samples`. A `Time` is in
+//! one day, so a range of `Time` values is bounded by the day whatever its bounds are. The call
+//! evaluates at most once for each element of the tables and connected lists, once for each pair of
+//! them where the document holds a window or a pivot, and once more for each column where the
+//! document holds a root that reads several columns, which Polars expands the call over. The sum of
+//! these products over the calls of the document is held to [`doc::MOST_RANGE_VALUES`].
+//!
+//! An operand is read only as one of these forms, and every other expression is one the guard
+//! cannot read, as is a column that no table holds and a value of a dtype that the guard does not
+//! know:
+//!
+//! - `polars.lit` with a `value` and at most a `dtype`, followed by nothing or by calls that keep a
+//!   subset of its values (`first`, `last`, `min`, `max`, `head`, `tail`, `limit` and `slice`),
+//!   which is read as the value cast to the `dtype`;
+//! - `polars.col` of exactly one name, followed by nothing or by those calls, which is read as the
+//!   values that the tables hold in the column;
+//! - `polars.len()`, read as the elements of the tables;
+//! - `polars.date`, `polars.datetime` and `polars.time` whose parts are numeric literals without an
+//!   explicit dtype.
+//!
+//! An operand that Polars refuses before it makes a value, such as a `String` bound or an interval
+//! that is no duration, makes no value. The `interval` is read as Python normalizes it: lowercase,
+//! with no spaces. A document of more than one step that names such a call is held back, because a
+//! step before it can make any number of rows. A string that cannot be read and may name such a
+//! call is held back. A case that is held back is no cell to run, and `Case` makes it unbuildable.
+//!
+//! The guard asks Polars only to read the connected tables of a step.
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+use dageist_editor::document::{Document, Step};
+use dageist_engine_contract::DocumentDtype;
+use dageist_polars::polars_types::try_to_polars_dtype;
+use polars::chunked_array::cast::CastOptions;
+use polars::prelude::{DataFrame, DataType, NamedFrom, Series, TimeUnit};
+use serde_json::Value;
+
+use crate::ask::{Connected, Named};
+use crate::asked_policy;
+use crate::doc::MOST_RANGE_VALUES;
+use crate::judge::{Case, Connections};
+use crate::sample::{connected_names, fragments, is_one_step, reads_one_column};
+
+/// The entries that give a range for each row.
+const RANGES: [&str; 5] = [
+    "polars.date_ranges",
+    "polars.datetime_ranges",
+    "polars.int_ranges",
+    "polars.linear_spaces",
+    "polars.time_ranges",
+];
+
+/// The calls after a column that keep a subset of its values.
+const SUBSETS: [&str; 8] = [
+    "Expr.first",
+    "Expr.head",
+    "Expr.last",
+    "Expr.limit",
+    "Expr.max",
+    "Expr.min",
+    "Expr.slice",
+    "Expr.tail",
+];
+
+/// The calls under which an expression is evaluated more than once for an element of its table.
+const MANY_EVALUATIONS: [&str; 4] = [
+    "Expr.over",
+    "Expr.rolling",
+    "LazyFrame.pivot",
+    "LazyFrame.rolling",
+];
+
+const SECOND: i128 = 1_000_000_000;
+const HOUR: i128 = 3_600 * SECOND;
+const DAY: i128 = 24 * HOUR;
+
+/// The least and the greatest value of what an operand holds, in one of the ways it is read.
+type Span = Option<(i128, i128)>;
+
+fn widen(span: &mut Span, value: i128) {
+    *span = Some(span.map_or((value, value), |(low, high)| {
+        (low.min(value), high.max(value))
+    }));
+}
+
+fn joined(first: Span, second: Span) -> Span {
+    let mut all = first;
+    if let Some((low, high)) = second {
+        widen(&mut all, low);
+        widen(&mut all, high);
+    }
+    all
+}
+
+/// What an operand holds, in each way an entry reads it. A way with no span is one in which Polars
+/// makes no value of the operand: it is null, or Polars refuses it first.
+#[derive(Debug, Default, Clone, Copy)]
+struct Operand {
+    /// The values of a numeric operand, as `int_ranges` reads them.
+    numbers: Span,
+    /// The nanoseconds since the Unix epoch of a `Date` or a `Datetime`.
+    datetimes: Span,
+    /// The nanoseconds since midnight, as `time_ranges` reads the operand.
+    of_day: Span,
+    /// The physical values, as `linear_spaces` reads a `num_samples`.
+    physical: Span,
+    /// Whether a value is made by a constructor, whose time zone is applied when it runs.
+    made: bool,
+    /// Whether a value has a time zone.
+    zoned: bool,
+    /// Whether it holds a value that the guard cannot read, which holds the case.
+    unread: bool,
+}
+
+impl Operand {
+    fn number(value: i128) -> Self {
+        Self {
+            numbers: Some((value, value)),
+            of_day: (0..DAY).contains(&value).then_some((value, value)),
+            physical: Some((value, value)),
+            ..Self::default()
+        }
+    }
+
+    /// A Boolean, which `time_ranges` reads as 0 or 1 nanoseconds since midnight and
+    /// `linear_spaces` as that many samples. `int_ranges` and the ranges of dates take none.
+    fn boolean(least: i128, most: i128) -> Self {
+        Self {
+            of_day: Some((least, most)),
+            physical: Some((least, most)),
+            ..Self::default()
+        }
+    }
+
+    fn add(&mut self, other: Self) {
+        self.numbers = joined(self.numbers, other.numbers);
+        self.datetimes = joined(self.datetimes, other.datetimes);
+        self.of_day = joined(self.of_day, other.of_day);
+        self.physical = joined(self.physical, other.physical);
+        self.zoned |= other.zoned;
+        self.unread |= other.unread;
+    }
+}
+
+/// The nanoseconds in a tick of `unit`.
+const fn tick(unit: TimeUnit) -> i128 {
+    match unit {
+        TimeUnit::Nanoseconds => 1,
+        TimeUnit::Microseconds => 1_000,
+        TimeUnit::Milliseconds => 1_000_000,
+    }
+}
+
+/// What the values of `series` are, as an operand. A dtype that Polars refuses in one of the ways
+/// leaves that way with no span, and a value that the guard cannot read makes the operand unread.
+fn read_series(series: &Series) -> Operand {
+    let dtype = series.dtype().clone();
+    let mut read = Operand::default();
+    match &dtype {
+        DataType::List(_) | DataType::Array(..) => {
+            // Polars refuses a `List` and an `Array` as a bound; their elements are read for the
+            // greatest number one can hold.
+            for value in series.iter() {
+                if let polars::prelude::AnyValue::List(inner)
+                | polars::prelude::AnyValue::Array(inner, _) = value
+                {
+                    read.physical = joined(read.physical, read_series(&inner).physical);
+                }
+            }
+        }
+        DataType::Struct(_) => {
+            if let Ok(held) = series.struct_() {
+                for field in held.fields_as_series() {
+                    read.physical = joined(read.physical, read_series(&field).physical);
+                }
+            }
+        }
+        DataType::String | DataType::Categorical(..) | DataType::Enum(..) => {
+            match series.cast(&DataType::String) {
+                Ok(strings) => {
+                    for text in strings
+                        .str()
+                        .into_iter()
+                        .flat_map(|text| text.iter().flatten())
+                    {
+                        widen(&mut read.physical, number_in(text));
+                    }
+                }
+                Err(_) => read.unread = true,
+            }
+        }
+        // Polars refuses a `Binary` in each way.
+        DataType::Null | DataType::Binary | DataType::BinaryOffset => {}
+        dtype if dtype.is_float() => {
+            match series.cast_with_options(&DataType::Float64, CastOptions::NonStrict) {
+                Ok(floats) => {
+                    // An infinite value or a NaN is one that no cast to an integer takes.
+                    for float in floats
+                        .f64()
+                        .into_iter()
+                        .flat_map(|floats| floats.iter().flatten())
+                    {
+                        if float.is_finite() {
+                            read.add(float_operand(float));
+                        }
+                    }
+                }
+                Err(_) => read.unread = true,
+            }
+        }
+        dtype
+            if dtype.is_integer()
+                || dtype.is_temporal()
+                || dtype.is_bool()
+                || dtype.is_decimal() =>
+        {
+            // A decimal is read by its value, not by its scaled integer.
+            let held = if dtype.is_decimal() {
+                series.clone()
+            } else {
+                series.to_physical_repr().into_owned()
+            };
+            let Ok(integers) = held.cast_with_options(&DataType::Int128, CastOptions::NonStrict)
+            else {
+                read.unread = true;
+                return read;
+            };
+            // A value past the greatest `Int128` casts to a null.
+            read.unread = integers.null_count() > held.null_count();
+            let Ok(integers) = integers.i128() else {
+                read.unread = true;
+                return read;
+            };
+            for value in integers.iter().flatten() {
+                match dtype {
+                    DataType::Date => {
+                        widen(&mut read.datetimes, value.saturating_mul(DAY));
+                        widen(&mut read.physical, value);
+                    }
+                    DataType::Datetime(unit, zone) => {
+                        let nanoseconds = value.saturating_mul(tick(*unit));
+                        widen(&mut read.datetimes, nanoseconds);
+                        widen(&mut read.of_day, nanoseconds.rem_euclid(DAY));
+                        widen(&mut read.physical, value);
+                        read.zoned |= zone.is_some();
+                    }
+                    DataType::Time => {
+                        widen(&mut read.of_day, value);
+                        widen(&mut read.physical, value);
+                    }
+                    DataType::Duration(_) => widen(&mut read.physical, value),
+                    DataType::Boolean => read.add(Operand::boolean(value, value)),
+                    _ => read.add(Operand::number(value)),
+                }
+            }
+        }
+        _ => read.unread = series.null_count() < series.len(),
+    }
+    read
+}
+
+/// The greatest number that a cast of `text` to a number can give: the number it is, and otherwise
+/// one of as many digits as it has characters.
+fn number_in(text: &str) -> i128 {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return 0;
+    }
+    if let Ok(number) = trimmed.parse::<i128>() {
+        return number;
+    }
+    if let Ok(number) = trimmed.parse::<f64>()
+        && number.is_finite()
+    {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a cast of a float saturates"
+        )]
+        return number as i128;
+    }
+    10_i128.saturating_pow(u32::try_from(trimmed.chars().count()).unwrap_or(u32::MAX))
+}
+
+/// What a finite float is, as an operand: each integer about it.
+fn float_operand(float: f64) -> Operand {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a cast of a float saturates"
+    )]
+    let (below, above) = (float.floor() as i128, float.ceil() as i128);
+    let mut read = Operand::number(below);
+    read.add(Operand::number(above));
+    read
+}
+
+/// What the literal `polars.lit` given `arguments` is, or `None` where it cannot be read. A literal
+/// with a dtype is read as the value that the cast gives, which the builder makes by the same
+/// strict cast of one value: a `Float32` rounds an integer, and a `Decimal` or a `Date` changes it
+/// too. A cast that Polars refuses gives no value.
+fn read_literal(arguments: &Value) -> Option<Operand> {
+    let map = arguments.as_object()?;
+    if !map.keys().all(|key| key == "value" || key == "dtype") {
+        return None;
+    }
+    let value = map.get("value")?.as_object()?;
+    let mut fields = value.iter();
+    let (Some((kind, inner)), None) = (fields.next(), fields.next()) else {
+        return None;
+    };
+    let name = "literal".into();
+    let series = match (kind.as_str(), inner) {
+        ("integer", Value::Number(number)) => Series::new(name, [number.as_i64()?]),
+        ("float", Value::Number(number)) => Series::new(name, [number.as_f64()?]),
+        // A float that JSON has no number of is written as its name.
+        ("float", Value::String(text)) => Series::new(name, [text.parse::<f64>().ok()?]),
+        ("boolean", Value::Bool(boolean)) => Series::new(name, [*boolean]),
+        ("boolean", Value::Null) => Series::new_null(name, 1),
+        ("string", Value::String(text)) => Series::new(name, [text.as_str()]),
+        // A list is one value of a `List` dtype, which Polars refuses in each way.
+        ("list", _) => return Some(Operand::default()),
+        _ => return None,
+    };
+    let Some(dtype) = map.get("dtype") else {
+        return Some(read_series(&series));
+    };
+    let word = dtype.as_object()?.get("dtype")?.as_str()?;
+    let dtype = DocumentDtype::parse(word, asked_policy()).ok()?;
+    let dtype = try_to_polars_dtype(dtype.as_dtype()).ok()?;
+    match catch_unwind(AssertUnwindSafe(|| series.strict_cast(&dtype))) {
+        Ok(Ok(cast)) => Some(read_series(&cast)),
+        Ok(Err(_)) => Some(Operand::default()),
+        Err(_) => None,
+    }
+}
+
+/// The days from the Unix epoch to the day `day` of the month `month` of the year `year`.
+fn days_from_civil(year: i128, month: i128, day: i128) -> i128 {
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = year.div_euclid(400);
+    let year_of_era = year - era * 400;
+    let month = (month + 9).rem_euclid(12);
+    let day_of_year = (153 * month + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    era * 146_097 + day_of_era - 719_468
+}
+
+/// What `polars.date`, `polars.datetime` or `polars.time` of numeric literals is, or `None` where a
+/// part is no such literal.
+fn read_made(entry: &str, arguments: &Value) -> Option<Operand> {
+    let map = arguments.as_object()?;
+    let part = |name: &str| -> Option<Option<i128>> {
+        let Some(argument) = map.get(name) else {
+            return Some(None);
+        };
+        let expression = argument.get("expression")?;
+        let root = expression.get("root")?;
+        if root.get("entry")?.as_str()? != "polars.lit"
+            || !expression.get("methods")?.as_array()?.is_empty()
+            || root.get("arguments")?.get("dtype").is_some()
+        {
+            return None;
+        }
+        let value = root.get("arguments")?.get("value")?;
+        let number = value.get("integer").or_else(|| value.get("float"))?;
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a cast of a float saturates"
+        )]
+        let number = match number.as_i64() {
+            Some(integer) => i128::from(integer),
+            None => number.as_f64()? as i128,
+        };
+        // A part past any calendar makes no value, and is bounded so that the sums below hold.
+        Some(Some(number.clamp(-1_000_000_000_000, 1_000_000_000_000)))
+    };
+    let clock = |name: &str| part(name).map(Option::unwrap_or_default);
+    let time = if entry == "polars.date" {
+        0
+    } else {
+        clock("hour")? * HOUR
+            + clock("minute")? * 60 * SECOND
+            + clock("second")? * SECOND
+            + clock("microsecond")? * 1_000
+    };
+    let zoned = map
+        .get("time_zone")
+        .is_some_and(|zone| zone.get("time_zone").is_some_and(Value::is_string));
+    let mut read = Operand {
+        made: true,
+        zoned,
+        ..Operand::default()
+    };
+    if entry == "polars.time" {
+        read.of_day = (0..DAY).contains(&time).then_some((time, time));
+        read.physical = Some((time, time));
+        return Some(read);
+    }
+    let days = days_from_civil(part("year")??, part("month")??, part("day")??);
+    let nanoseconds = days.saturating_mul(DAY).saturating_add(time);
+    read.datetimes = Some((nanoseconds, nanoseconds));
+    if entry == "polars.date" {
+        read.physical = Some((days, days));
+    } else {
+        // `time_ranges` reads a time in a zone in UTC, which can be any time of the day.
+        read.of_day = Some(if zoned {
+            (0, DAY - 1)
+        } else {
+            (nanoseconds.rem_euclid(DAY), nanoseconds.rem_euclid(DAY))
+        });
+        read.physical = Some((nanoseconds, nanoseconds));
+    }
+    Some(read)
+}
+
+/// What the tables and lists a case runs on say of a size.
+struct Tables<'a> {
+    frames: &'a [&'a DataFrame],
+    /// The most elements a table, a list or a sub-list of a column holds, and at least 1.
+    elements: u128,
+    /// The most columns a table holds, and at least 1.
+    columns: u128,
+}
+
+fn elements_of(series: &Series) -> usize {
+    let mut most = series.len();
+    if matches!(series.dtype(), DataType::List(_) | DataType::Array(..)) {
+        for value in series.iter() {
+            if let polars::prelude::AnyValue::List(inner)
+            | polars::prelude::AnyValue::Array(inner, _) = value
+            {
+                most = most.max(elements_of(&inner));
+            }
+        }
+    }
+    most
+}
+
+impl<'a> Tables<'a> {
+    fn of(frames: &'a [&'a DataFrame], lists: &[&Series]) -> Self {
+        let mut elements = 1;
+        let mut columns = 1;
+        for table in frames {
+            elements = elements.max(table.height());
+            columns = columns.max(table.width());
+            for column in table.columns() {
+                elements = elements.max(elements_of(column.as_materialized_series()));
+            }
+        }
+        for list in lists {
+            elements = elements.max(elements_of(list));
+        }
+        Self {
+            frames,
+            elements: elements as u128,
+            columns: columns as u128,
+        }
+    }
+
+    /// What the columns of the name `name` hold.
+    fn column(&self, name: &str) -> Operand {
+        let mut read = Operand::default();
+        let mut found = false;
+        for table in self.frames {
+            if let Ok(column) = table.column(name) {
+                read.add(read_series(column.as_materialized_series()));
+                found = true;
+            }
+        }
+        read.unread |= !found;
+        read
+    }
+
+    /// What the argument `argument` is, or `None` where it is none of the forms the guard reads.
+    fn read(&self, argument: &Value) -> Option<Operand> {
+        let expression = argument.get("expression")?;
+        let root = expression.get("root")?;
+        let methods = expression.get("methods")?.as_array()?;
+        let arguments = root.get("arguments")?;
+        let subset = methods.iter().all(|method| {
+            method
+                .get("entry")
+                .and_then(Value::as_str)
+                .is_some_and(|entry| SUBSETS.contains(&entry))
+        });
+        let held = match root.get("entry")?.as_str()? {
+            "polars.lit" if subset => read_literal(arguments),
+            "polars.col" if subset && reads_one_column(arguments) => {
+                let name = arguments["name"]["columns"][0].as_str().unwrap_or_default();
+                Some(self.column(name))
+            }
+            "polars.len" if methods.is_empty() => {
+                let mut read = Operand::number(0);
+                read.add(Operand::number(self.elements as i128));
+                Some(read)
+            }
+            entry @ ("polars.date" | "polars.datetime" | "polars.time") if methods.is_empty() => {
+                read_made(entry, arguments)
+            }
+            _ => None,
+        };
+        held.filter(|held| !held.unread)
+    }
+}
+
+/// The values a range makes of a `span` in steps of `step`, with both ends.
+fn steps(span: i128, step: i128) -> u128 {
+    if span < 0 {
+        return 0;
+    }
+    u128::try_from(span / step.max(1)).map_or(u128::MAX, |whole| whole.saturating_add(1))
+}
+
+/// The most values one row of `int_ranges` given `arguments` makes, or `None` where it cannot be
+/// read.
+fn integers(arguments: &Value, tables: &Tables<'_>) -> Option<u128> {
+    let read = |name: &str| arguments.get(name).map(|argument| tables.read(argument));
+    let zero = Some((0, 0));
+    let (start, end) = match (read("start"), read("end")) {
+        (start, Some(end)) => (
+            start.map_or(Some(zero), |held| held.map(|h| h.numbers))?,
+            end?.numbers,
+        ),
+        (Some(start), None) => (zero, start?.numbers),
+        (None, None) => (zero, zero),
+    };
+    let (Some((start_low, start_high)), Some((end_low, end_high))) = (start, end) else {
+        return Some(0);
+    };
+    // A step that the guard cannot read is taken as 1 and as -1, which make the most values.
+    let step = match read("step") {
+        None => Some((1, 1)),
+        Some(held) => match held {
+            Some(held) => match held.numbers {
+                Some(numbers) => Some(numbers),
+                None => return Some(0),
+            },
+            None => None,
+        },
+    };
+    let up = end_high.saturating_sub(start_low);
+    let down = start_high.saturating_sub(end_low);
+    let (distance, shortest) = match step {
+        Some((low, high)) if low > 0 => (up, low.min(high)),
+        Some((low, high)) if high < 0 => (down, -high.max(low)),
+        _ => (up.max(down), 1),
+    };
+    // The end is no value of the range.
+    Some(if distance > 0 {
+        steps(distance - 1, shortest)
+    } else {
+        0
+    })
+}
+
+/// The shortest step of an interval.
+enum Interval {
+    /// The fewest nanoseconds one step is.
+    Step(i128),
+    /// Polars refuses it before it makes a value.
+    Refused,
+    /// It is past what the guard adds up.
+    Unread,
+}
+
+/// The shortest step of the interval `text`, as Python normalizes it, lowercase and with no
+/// spaces, and Polars parses it.
+fn interval_of(text: &str) -> Interval {
+    let normalized = text.replace(' ', "").to_lowercase();
+    if normalized.starts_with('-') {
+        return Interval::Refused;
+    }
+    let mut rest = normalized.strip_prefix('+').unwrap_or(&normalized);
+    let mut total = 0_i128;
+    while !rest.is_empty() {
+        let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        if digits == 0 {
+            return Interval::Refused;
+        }
+        let Ok(amount) = rest[..digits].parse::<i64>() else {
+            return Interval::Unread;
+        };
+        rest = &rest[digits..];
+        let letters = rest.len()
+            - rest
+                .trim_start_matches(|c: char| c.is_ascii_alphabetic())
+                .len();
+        let (unit, after) = rest.split_at(letters);
+        rest = after;
+        // A month is taken as 27 days, a week as 6 days and a day as 23 hours, which no calendar
+        // and no DST transition make shorter.
+        let length: i128 = match unit {
+            "ns" | "i" => 1,
+            "us" => 1_000,
+            "ms" => 1_000_000,
+            "s" => SECOND,
+            "m" => 60 * SECOND,
+            "h" => HOUR,
+            "d" => 23 * HOUR,
+            "w" => 6 * DAY,
+            "mo" => 27 * DAY,
+            "q" => 3 * 27 * DAY,
+            "y" => 12 * 27 * DAY,
+            _ => return Interval::Refused,
+        };
+        total = total.saturating_add(i128::from(amount).saturating_mul(length));
+        if total > i128::from(i64::MAX) {
+            return Interval::Unread;
+        }
+    }
+    if total == 0 {
+        Interval::Refused
+    } else {
+        Interval::Step(total)
+    }
+}
+
+/// The most values one row of the temporal range `entry` given `arguments` makes, or `None` where
+/// it cannot be read.
+fn temporal(entry: &str, arguments: &Value, tables: &Tables<'_>) -> Option<u128> {
+    let of_time = entry == "polars.time_ranges";
+    let text = match arguments.get("interval") {
+        None => Some(if of_time { "1h" } else { "1d" }),
+        Some(interval) => interval.get("duration").and_then(Value::as_str),
+    };
+    let step = match interval_of(text?) {
+        Interval::Step(step) => step,
+        Interval::Refused => return Some(0),
+        Interval::Unread => return None,
+    };
+    let zone_given = arguments
+        .get("time_zone")
+        .is_some_and(|zone| zone.get("time_zone").is_some_and(Value::is_string));
+    let read = |name: &str| arguments.get(name).map(|argument| tables.read(argument));
+    if of_time {
+        // A `Time` is in one day: a bound that cannot be read is one of its ends.
+        let bound = |name: &str, default: i128, otherwise: i128| match read(name) {
+            None => Some((default, default)),
+            Some(None) => Some((otherwise, otherwise)),
+            Some(Some(held)) => held.of_day,
+        };
+        let (Some((start, _)), Some((_, end))) =
+            (bound("start", 0, 0), bound("end", DAY - 1_000, DAY - 1))
+        else {
+            return Some(0);
+        };
+        return Some(steps(end.saturating_sub(start), step));
+    }
+    let (start, end) = (read("start")??, read("end")??);
+    let zoned = zone_given || start.zoned || end.zoned;
+    // A constructor's local time is moved by the offset of the zone, which is less than a day.
+    let margin = |held: Operand| if zoned && held.made { DAY } else { 0 };
+    let (Some((low, _)), Some((_, high))) = (start.datetimes, end.datetimes) else {
+        return Some(0);
+    };
+    let span = high
+        .saturating_sub(low)
+        .saturating_add(margin(start))
+        .saturating_add(margin(end));
+    Some(steps(span, step))
+}
+
+/// The most values one row of `linear_spaces` given `arguments` makes, or `None` where it cannot
+/// be read.
+fn samples(arguments: &Value, tables: &Tables<'_>) -> Option<u128> {
+    let argument = arguments.get("num_samples")?;
+    // Given as an array, the number of samples must be a literal: Polars refuses an expression of a
+    // column or of the length before it makes a value.
+    let as_array = arguments
+        .get("as_array")
+        .and_then(|flag| flag.get("boolean"))
+        == Some(&Value::Bool(true));
+    let root = argument
+        .get("expression")
+        .and_then(|expression| expression.get("root"))
+        .and_then(|root| root.get("entry"))
+        .and_then(Value::as_str);
+    if as_array && matches!(root, Some("polars.col" | "polars.len")) {
+        return Some(0);
+    }
+    let held = tables.read(argument)?;
+    Some(
+        held.physical
+            .map_or(0, |(_, high)| u128::try_from(high).unwrap_or(0)),
+    )
+}
+
+/// Every call of the document that `value` holds, as its entry and its arguments.
+fn calls<'a>(value: &'a Value, found: &mut Vec<(&'a str, &'a Value)>) {
+    match value {
+        Value::Object(map) => {
+            map.values().for_each(|item| calls(item, found));
+            if let Some(entry) = map.get("entry").and_then(Value::as_str) {
+                found.push((entry, map.get("arguments").unwrap_or(&Value::Null)));
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|item| calls(item, found)),
+        _ => {}
+    }
+}
+
+/// Whether `text` may name a range for each row, which a string that cannot be read is held back
+/// for: it holds a part of one of their names, or a backslash followed by `u`, with which the
+/// document reader decodes the name of an entry that this scan cannot.
+fn may_name_a_range(text: &str) -> bool {
+    text.contains("_ranges") || text.contains("linear_spaces") || text.contains("\\u")
+}
+
+/// Whether the document `text`, run on `tables` and with `lists` connected, holds ranges for each
+/// row that can make more values than the grids and the campaigns ask of Polars. It asks no
+/// Polars.
+#[must_use]
+pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) -> bool {
+    let (read, unread) = fragments(text);
+    if unread && may_name_a_range(text) {
+        return true;
+    }
+    let mut found = Vec::new();
+    read.iter().for_each(|parsed| calls(parsed, &mut found));
+    if !found.iter().any(|(entry, _)| RANGES.contains(entry)) {
+        return false;
+    }
+    if !is_one_step(text) {
+        return true;
+    }
+    let tables = Tables::of(tables, lists);
+    let mut evaluations = tables.elements;
+    if found
+        .iter()
+        .any(|(entry, _)| MANY_EVALUATIONS.contains(entry))
+    {
+        evaluations = evaluations.saturating_mul(tables.elements);
+    }
+    if found.iter().any(|(entry, arguments)| {
+        matches!(*entry, "polars.nth" | "Expr.struct.field")
+            || (*entry == "polars.col" && !reads_one_column(arguments))
+    }) {
+        evaluations = evaluations.saturating_mul(tables.columns);
+    }
+    let mut total = 0_u128;
+    for (entry, arguments) in found {
+        let of_a_row = match entry {
+            "polars.int_ranges" => integers(arguments, &tables),
+            "polars.linear_spaces" => samples(arguments, &tables),
+            "polars.date_ranges" | "polars.datetime_ranges" | "polars.time_ranges" => {
+                temporal(entry, arguments, &tables)
+            }
+            _ => continue,
+        };
+        let Some(of_a_row) = of_a_row else {
+            return true;
+        };
+        total = total.saturating_add(of_a_row.saturating_mul(evaluations));
+    }
+    total > MOST_RANGE_VALUES
+}
+
+/// The same for the document `text` of a case: the tables are the working one and each connected
+/// one, and the lists those connected.
+#[must_use]
+pub fn of_connections(text: &str, working: &DataFrame, connections: &Connections) -> bool {
+    let tables: Vec<&DataFrame> = std::iter::once(working)
+        .chain(connections.tables().map(|(_, table)| table))
+        .collect();
+    let lists: Vec<&Series> = connections.lists().map(|(_, list)| list).collect();
+    past_what_is_asked(text, &tables, &lists)
+}
+
+/// The same for the document of `case`.
+#[must_use]
+pub fn of_case(case: &Case) -> bool {
+    of_connections(&case.document.write(), &case.working, &case.connections)
+}
+
+/// Whether `step` names a range for each row. The plan of several steps holds every such step
+/// back, because a step before it can make any number of rows.
+#[must_use]
+pub fn names_a_range(step: &Step) -> bool {
+    match Document::new(vec![step.clone()]) {
+        Ok(document) => {
+            let (read, unread) = fragments(&document.write());
+            let mut found = Vec::new();
+            read.iter().for_each(|parsed| calls(parsed, &mut found));
+            unread || found.iter().any(|(entry, _)| RANGES.contains(entry))
+        }
+        Err(_) => may_name_a_range(&format!("{step:?}")),
+    }
+}
+
+/// The same for the one step `step`, run on `working` with `connected` as what it names. What the
+/// step names that `connected` cannot give, or that cannot be read, holds it.
+#[must_use]
+pub fn past_what_is_asked_of_step(
+    step: &Step,
+    working: &DataFrame,
+    connected: Connected<'_>,
+) -> bool {
+    if !names_a_range(step) {
+        return false;
+    }
+    let Ok(document) = Document::new(vec![step.clone()]) else {
+        return true;
+    };
+    let text = document.write();
+    let mut tables = vec![working.clone()];
+    let mut lists = Vec::new();
+    for name in connected_names(&text) {
+        let read = catch_unwind(AssertUnwindSafe(|| connected.named(&name)));
+        match read {
+            Ok(Some(Named::Table(table))) => tables.push(table),
+            Ok(Some(Named::List(list))) => lists.push(list),
+            _ => return true,
+        }
+    }
+    let tables: Vec<&DataFrame> = tables.iter().collect();
+    let lists: Vec<&Series> = lists.iter().collect();
+    past_what_is_asked(&text, &tables, &lists)
+}
+
+#[cfg(test)]
+#[path = "range_size/tests.rs"]
+mod tests;

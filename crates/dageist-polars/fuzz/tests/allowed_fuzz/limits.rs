@@ -5475,7 +5475,9 @@ fn case_with_samples_that_replace(case: &Case) -> Option<Case> {
         given.push(("with_replacement", Value::Boolean(Some(true))));
         checked_call(entry_of(call), given).ok()
     })?;
-    (!super::target::sample_is_past_what_is_asked(&control)).then_some(control)
+    (!super::target::sample_is_past_what_is_asked(&control)
+        && !super::target::range_is_past_what_is_asked(&control))
+    .then_some(control)
 }
 
 /// Whether Polars refuses the case for a sample past what it follows still when each sample draws

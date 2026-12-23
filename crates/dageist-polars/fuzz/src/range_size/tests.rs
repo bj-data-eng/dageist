@@ -1,0 +1,555 @@
+//! What the guard holds and what it lets through. No test here asks Polars for a range.
+
+use polars::prelude::{DataFrame, DataType, IntoColumn, NamedFrom, Series, TimeUnit, df};
+use serde_json::{Value, json};
+
+use super::*;
+use crate::doc::{
+    self, call, column, column_call, document, expression_from, integer_literal, many, step,
+    string_literal, then,
+};
+
+/// Three rows: `a` of the integers 1, 2 and 3.
+fn three() -> DataFrame {
+    df!("a" => [1_i64, 2, 3], "s" => ["x", "y", "z"]).expect("a table")
+}
+
+/// The expression argument of the call of `entry` given `arguments`.
+fn range(entry: &str, arguments: Value) -> Value {
+    expression_from(call(entry, arguments), Vec::new())
+}
+
+/// The document of a `select` of `items`.
+fn selecting(items: Vec<Value>) -> String {
+    document(vec![step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(items) }),
+    )])
+}
+
+fn held_on(table: &DataFrame, entry: &str, arguments: Value) -> bool {
+    past_what_is_asked(&selecting(vec![range(entry, arguments)]), &[table], &[])
+}
+
+fn held(entry: &str, arguments: Value) -> bool {
+    held_on(&three(), entry, arguments)
+}
+
+fn literal(value: Value, dtype: &str) -> Value {
+    expression_from(
+        call(
+            "polars.lit",
+            json!({ "value": value, "dtype": doc::dtype(dtype) }),
+        ),
+        Vec::new(),
+    )
+}
+
+fn made(entry: &str, parts: &[(&str, i64)]) -> Value {
+    let arguments: serde_json::Map<String, Value> = parts
+        .iter()
+        .map(|(name, number)| ((*name).to_owned(), integer_literal(*number)))
+        .collect();
+    range(entry, Value::Object(arguments))
+}
+
+fn date(year: i64, month: i64, day: i64) -> Value {
+    made(
+        "polars.date",
+        &[("year", year), ("month", month), ("day", day)],
+    )
+}
+
+fn datetime(year: i64, month: i64, day: i64, hour: i64) -> Value {
+    made(
+        "polars.datetime",
+        &[
+            ("year", year),
+            ("month", month),
+            ("day", day),
+            ("hour", hour),
+        ],
+    )
+}
+
+fn interval(text: &str) -> Value {
+    json!({ "duration": text })
+}
+
+fn ints(start: i64, end: i64) -> Value {
+    json!({ "start": integer_literal(start), "end": integer_literal(end) })
+}
+
+#[test]
+fn int_ranges_are_held_by_the_distance_over_the_step() {
+    let entry = "polars.int_ranges";
+    assert!(held(entry, ints(0, 4_294_967_296)));
+    assert!(held(entry, ints(i64::MIN, i64::MAX)));
+    assert!(held(
+        entry,
+        json!({ "start": integer_literal(4_294_967_296_i64) })
+    ));
+    assert!(!held(entry, ints(0, 1_000)));
+    assert!(!held(entry, ints(4_294_967_296, 0)));
+    assert!(!held(entry, ints(i64::MAX - 3, i64::MAX)));
+    // A step shortens the range, and a step the guard cannot read is taken as 1.
+    let stepped = |step: Value| {
+        let mut arguments = ints(0, 1_000_000_000);
+        arguments["step"] = step;
+        held(entry, arguments)
+    };
+    assert!(!stepped(integer_literal(1_000_000)));
+    assert!(stepped(integer_literal(1)));
+    assert!(stepped(then(column("a"), [call("Expr.sum", json!({}))])));
+    // A negative step counts down.
+    let down = json!({
+        "start": integer_literal(1_000_000_000),
+        "end": integer_literal(0),
+        "step": integer_literal(-1),
+    });
+    assert!(held(entry, down));
+    // A bound of a column is read from the tables, the greatest and the least of it.
+    let wide = df!("a" => [0_i64, 4_294_967_296]).expect("a table");
+    let to_column = json!({ "start": integer_literal(0), "end": column("a") });
+    assert!(held_on(&wide, entry, to_column.clone()));
+    assert!(!held_on(&three(), entry, to_column));
+    let first = json!({
+        "start": integer_literal(0),
+        "end": then(column("a"), [call("Expr.first", json!({}))]),
+    });
+    assert!(held_on(&wide, entry, first));
+}
+
+#[test]
+fn a_temporal_range_is_held_by_its_span_over_its_interval() {
+    let dates = |first: Value, last: Value| json!({ "start": first, "end": last });
+    assert!(held(
+        "polars.date_ranges",
+        dates(date(1, 1, 1), date(9999, 1, 1))
+    ));
+    assert!(!held(
+        "polars.date_ranges",
+        dates(date(2024, 1, 1), date(2024, 2, 1))
+    ));
+    assert!(!held(
+        "polars.date_ranges",
+        dates(date(9999, 1, 1), date(1, 1, 1))
+    ));
+    let datetime_bounds = |text: &str| {
+        json!({
+            "start": datetime(2024, 1, 1, 0),
+            "end": datetime(2024, 1, 2, 0),
+            "interval": interval(text),
+        })
+    };
+    let entry = "polars.datetime_ranges";
+    // A day of nanoseconds, and of the spellings that Python normalizes to them.
+    for fine in ["1ns", "1NS", "1 n s", "1500ns", "1us", "+1ms"] {
+        assert!(held(entry, datetime_bounds(fine)), "{fine}");
+    }
+    for coarse in ["1h", "1 H", "1d", "1mo", "1q", "1y", "1w"] {
+        assert!(!held(entry, datetime_bounds(coarse)), "{coarse}");
+    }
+    // What is no duration, or is not positive, makes no value.
+    for refused in ["", "0ns", "-1ns", "1x", "ns", "1"] {
+        assert!(!held(entry, datetime_bounds(refused)), "{refused}");
+    }
+    // An amount past what is added up cannot be read.
+    assert!(held(entry, datetime_bounds("18446744073709551617ns")));
+    // A time zone moves a local time by less than a day.
+    let zoned = json!({
+        "start": datetime(2024, 1, 1, 0),
+        "end": datetime(2024, 1, 1, 0),
+        "interval": interval("1ns"),
+        "time_zone": { "time_zone": "Europe/London" },
+    });
+    assert!(held(entry, zoned));
+    // A column is the values that the tables hold, in its own unit.
+    let column_bounds = |unit: TimeUnit| {
+        let table = DataFrame::new(
+            2,
+            vec![
+                Series::new("a".into(), [1_i64, 3])
+                    .cast(&DataType::Datetime(unit, None))
+                    .expect("a datetime column")
+                    .into_column(),
+            ],
+        )
+        .expect("a table");
+        held_on(
+            &table,
+            entry,
+            json!({ "start": column("a"), "end": column("a"), "interval": interval("1ns") }),
+        )
+    };
+    assert!(!column_bounds(TimeUnit::Nanoseconds));
+    assert!(column_bounds(TimeUnit::Milliseconds));
+    // A bound that cannot be read holds the case.
+    let summed = then(column("a"), [call("Expr.sum", json!({}))]);
+    assert!(held(entry, dates(summed, date(2024, 1, 1))));
+}
+
+#[test]
+fn a_range_of_time_values_is_bounded_by_the_day() {
+    let entry = "polars.time_ranges";
+    assert!(held(entry, json!({ "interval": interval("1ns") })));
+    assert!(held(entry, json!({ "interval": interval("1us") })));
+    assert!(!held(entry, json!({ "interval": interval("1m") })));
+    assert!(!held(entry, json!({})));
+    let summed = then(column("a"), [call("Expr.sum", json!({}))]);
+    assert!(held(
+        entry,
+        json!({ "start": summed.clone(), "interval": interval("1ns") })
+    ));
+    assert!(!held(
+        entry,
+        json!({ "start": summed, "interval": interval("1h") })
+    ));
+    // The integers of a column are nanoseconds since midnight.
+    assert!(!held(
+        entry,
+        json!({ "start": column("a"), "end": column("a"), "interval": interval("1ns") })
+    ));
+}
+
+#[test]
+fn a_boolean_bound_of_a_range_of_time_values_is_a_nanosecond_after_midnight() {
+    let entry = "polars.time_ranges";
+    let held_from = |table: &DataFrame, start: Value, text: &str| {
+        held_on(
+            table,
+            entry,
+            json!({ "start": start, "interval": interval(text) }),
+        )
+    };
+    let booleans = df!("a" => [true, false]).expect("a table");
+    let bounds = [
+        ("a column", column("a")),
+        (
+            "a literal",
+            expression_from(
+                call("polars.lit", json!({ "value": { "boolean": true } })),
+                Vec::new(),
+            ),
+        ),
+        ("an integer", literal(json!({ "integer": 5 }), "Boolean")),
+        ("a float", literal(json!({ "float": 1e20 }), "Boolean")),
+    ];
+    for (form, start) in bounds {
+        assert!(held_from(&booleans, start.clone(), "1us"), "{form}");
+        assert!(!held_from(&booleans, start, "1h"), "{form}");
+    }
+}
+
+#[test]
+fn a_literal_with_a_numeric_dtype_is_read_as_its_cast() {
+    let entry = "polars.int_ranges";
+    let to = |start: Value| json!({ "start": start, "end": integer_literal(1_000_000_000) });
+    for start in [
+        literal(json!({ "boolean": true }), "Int64"),
+        literal(json!({ "string": "5" }), "Int64"),
+    ] {
+        assert!(held(entry, to(start.clone())), "{start}");
+    }
+    assert!(!held(
+        entry,
+        json!({ "start": integer_literal(0), "end": literal(json!({ "string": "5" }), "Int64") })
+    ));
+    for step in [
+        literal(json!({ "boolean": true }), "Int64"),
+        literal(json!({ "string": "1" }), "Int64"),
+    ] {
+        let mut arguments = ints(0, 1_000_000_000);
+        arguments["step"] = step.clone();
+        assert!(held(entry, arguments), "{step}");
+    }
+}
+
+#[test]
+fn a_column_that_no_table_holds_and_a_value_past_int128_cannot_be_read() {
+    assert!(held(
+        "polars.int_ranges",
+        json!({ "start": integer_literal(0), "end": column("missing") })
+    ));
+    let past = DataFrame::new(
+        1,
+        vec![
+            Series::new("a".into(), [u64::MAX])
+                .cast(&DataType::UInt128)
+                .and_then(|values| &values * &values)
+                .expect("a value past Int128")
+                .into_column(),
+        ],
+    )
+    .expect("a table");
+    assert!(held_on(
+        &past,
+        "polars.int_ranges",
+        json!({ "start": integer_literal(0), "end": column("a") })
+    ));
+    // Polars refuses a `Binary` in each way, so it makes no value.
+    let binary = df!("a" => [b"1".as_slice()]).expect("a table");
+    assert!(!held_on(
+        &binary,
+        "polars.int_ranges",
+        json!({ "start": integer_literal(0), "end": column("a") })
+    ));
+}
+
+#[test]
+fn a_literal_with_a_dtype_is_read_as_the_value_its_cast_gives() {
+    // A `Float32` holds 999999984306749440 for 10**18, so about 15.7 billion integers stand between
+    // them.
+    let entry = "polars.int_ranges";
+    let end = integer_literal(1_000_000_000_000_000_000);
+    for start in [
+        literal(
+            json!({ "integer": 1_000_000_000_000_000_000_i64 }),
+            "Float32",
+        ),
+        literal(json!({ "float": 1e18 }), "Float32"),
+        literal(json!({ "string": "1000000000000000000" }), "Float32"),
+    ] {
+        assert!(
+            held(entry, json!({ "start": start, "end": end })),
+            "{start}"
+        );
+    }
+    // A `Float64` holds 10**18, so no value stands between them.
+    assert!(!held(
+        entry,
+        json!({ "start": literal(json!({ "integer": 1_000_000_000_000_000_000_i64 }), "Float64"), "end": end })
+    ));
+    // As a time of the day, a `Float32` holds 394,368 nanoseconds less than this.
+    let time = 43_200_002_000_000_i64;
+    let bounds = |start: Value| {
+        json!({
+            "start": start,
+            "end": literal(json!({ "integer": time }), "Time"),
+            "interval": interval("1ns"),
+        })
+    };
+    assert!(held(
+        "polars.time_ranges",
+        bounds(literal(json!({ "integer": time }), "Float32"))
+    ));
+    assert!(!held(
+        "polars.time_ranges",
+        bounds(literal(json!({ "integer": time }), "Int64"))
+    ));
+    // A temporal dtype counts its integer in its own unit: days, or the ticks of its time unit.
+    let from = |dtype: &str| {
+        json!({
+            "start": literal(json!({ "integer": -700_000 }), dtype),
+            "end": date(2024, 1, 1),
+            "interval": interval("1d"),
+        })
+    };
+    assert!(held("polars.date_ranges", from("Date")));
+    assert!(!held(
+        "polars.date_ranges",
+        from("Datetime(time_unit='ms', time_zone=None)")
+    ));
+    // Polars casts no `String` to a temporal dtype, so the cast gives no value.
+    assert!(!held(
+        "polars.date_ranges",
+        json!({ "start": literal(json!({ "string": "0001-01-01" }), "Date"), "end": date(2024, 1, 1) })
+    ));
+}
+
+#[test]
+fn a_null_bound_of_any_dtype_makes_no_value() {
+    let entry = "polars.datetime_ranges";
+    for dtype in [
+        "Date",
+        "Time",
+        "Int64",
+        "Datetime(time_unit='us', time_zone=None)",
+    ] {
+        let start = literal(json!({ "boolean": null }), dtype);
+        assert!(
+            !held(
+                entry,
+                json!({ "start": start, "end": date(2024, 1, 1), "interval": interval("1ns") })
+            ),
+            "{dtype}"
+        );
+    }
+}
+
+#[test]
+fn a_time_in_a_zone_bounds_a_range_of_time_values_by_the_day() {
+    let zoned = range(
+        "polars.datetime",
+        json!({
+            "year": integer_literal(2024),
+            "month": integer_literal(1),
+            "day": integer_literal(1),
+            "hour": integer_literal(10),
+            "time_zone": { "time_zone": "Asia/Tokyo" },
+        }),
+    );
+    // Three rows of the seconds from 01:00 to 11:00 are 108,003 values: the start is read in UTC.
+    let entry = "polars.time_ranges";
+    let end = literal(json!({ "integer": 39_600_000_000_000_i64 }), "Time");
+    assert!(held(
+        entry,
+        json!({ "start": zoned, "end": end, "interval": interval("1s") })
+    ));
+}
+
+#[test]
+fn linear_spaces_are_held_by_their_number_of_samples() {
+    let entry = "polars.linear_spaces";
+    let samples = |num_samples: Value| json!({ "start": integer_literal(0), "end": integer_literal(1), "num_samples": num_samples });
+    assert!(held(entry, samples(integer_literal(4_294_967_295))));
+    assert!(!held(entry, samples(integer_literal(1_000))));
+    assert!(!held(entry, samples(integer_literal(-1))));
+    assert!(held(entry, samples(doc::float_literal(1e12))));
+    assert!(held(entry, samples(string_literal("1000000000"))));
+    // A temporal value is read by Polars as its physical value.
+    let stamp = literal(
+        json!({ "integer": 1_700_000_000_000_000_i64 }),
+        "Datetime(time_unit='us', time_zone=None)",
+    );
+    assert!(held(entry, samples(stamp)));
+    assert!(held(entry, samples(datetime(2024, 1, 1, 0))));
+    let stamps = DataFrame::new(
+        1,
+        vec![
+            Series::new("a".into(), [1_700_000_000_000_i64])
+                .cast(&DataType::Datetime(TimeUnit::Milliseconds, None))
+                .expect("a datetime column")
+                .into_column(),
+        ],
+    )
+    .expect("a table");
+    assert!(held_on(&stamps, entry, samples(column("a"))));
+    // As an array, Polars makes the width for every row before it reads one, and refuses a column.
+    let as_array = |num_samples: Value| {
+        let mut arguments = samples(num_samples);
+        arguments["as_array"] = doc::boolean(true);
+        arguments
+    };
+    assert!(held(entry, as_array(integer_literal(1_000_000_000_000))));
+    assert!(!held(entry, as_array(integer_literal(2))));
+    assert!(!held_on(&stamps, entry, as_array(column("a"))));
+    assert!(held(
+        entry,
+        samples(then(column("a"), [call("Expr.sum", json!({}))]))
+    ));
+}
+
+#[test]
+fn the_values_of_every_row_call_window_and_column_are_added_up() {
+    let entry = "polars.int_ranges";
+    let of = |count: i64| range(entry, ints(0, count));
+    let held = |items: Vec<Value>| past_what_is_asked(&selecting(items), &[&three()], &[]);
+    // Three rows of 30,000 values are 90,000, and of 40,000 are 120,000.
+    assert!(!held(vec![of(30_000)]));
+    assert!(held(vec![of(40_000)]));
+    assert!(held(vec![of(20_000), of(20_000)]));
+    // A window can evaluate the call once for each pair of rows.
+    let windowed = then(
+        of(20_000),
+        [call(
+            "Expr.over",
+            json!({ "partition_by": many(vec![column("a")]) }),
+        )],
+    );
+    assert!(held(vec![windowed]));
+    // A root that reads several columns evaluates the call once for each.
+    let several = then(
+        expression_from(
+            call("polars.col", json!({ "name": { "columns": ["a", "s"] } })),
+            Vec::new(),
+        ),
+        [call("Expr.add", json!({ "other": of(20_000) }))],
+    );
+    assert!(held(vec![several]));
+    // An empty table is one evaluation: a list of literals is a scalar.
+    let empty = three().clear();
+    assert!(held_on(&empty, entry, ints(0, 200_000)));
+    // A range as a bound of a range is one the guard cannot read.
+    assert!(held(vec![range(
+        entry,
+        json!({ "start": integer_literal(0), "end": of(3) })
+    )]));
+}
+
+#[test]
+fn a_document_of_several_steps_and_a_string_that_cannot_be_read_are_held() {
+    let small = selecting(vec![range("polars.int_ranges", ints(0, 3))]);
+    assert!(!past_what_is_asked(&small, &[&three()], &[]));
+    let two = document(vec![
+        step(
+            "t",
+            "LazyFrame.with_columns",
+            json!({ "exprs": many(vec![column("a")]) }),
+        ),
+        step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![range("polars.int_ranges", ints(0, 3))]) }),
+        ),
+    ]);
+    assert!(past_what_is_asked(&two, &[&three()], &[]));
+    assert!(past_what_is_asked("polars.int_ranges {", &[&three()], &[]));
+    assert!(past_what_is_asked(
+        "polars.linear_spaces {",
+        &[&three()],
+        &[]
+    ));
+    assert!(!past_what_is_asked("not json at all", &[&three()], &[]));
+    // A document with no range for each row is not held.
+    let single = selecting(vec![range("polars.int_range", ints(0, 4_294_967_296))]);
+    assert!(!past_what_is_asked(&single, &[&three()], &[]));
+}
+
+#[test]
+fn a_case_of_a_range_past_what_is_asked_is_unbuildable_with_the_reason_of_the_guard() {
+    use crate::judge::{Case, Connections};
+    for (entry, arguments) in [
+        ("polars.int_ranges", ints(0, 4_294_967_296)),
+        (
+            "polars.date_ranges",
+            json!({ "start": date(1, 1, 1), "end": date(9999, 1, 1) }),
+        ),
+        (
+            "polars.datetime_ranges",
+            json!({ "start": datetime(2024, 1, 1, 0), "end": datetime(2024, 1, 2, 0), "interval": interval("1ns") }),
+        ),
+        ("polars.time_ranges", json!({ "interval": interval("1ns") })),
+        (
+            "polars.linear_spaces",
+            json!({ "start": integer_literal(0), "end": integer_literal(1), "num_samples": integer_literal(4_294_967_295) }),
+        ),
+    ] {
+        let selected = json!({ "exprs": many(vec![range(entry, arguments)]) });
+        let made = Case::of_step(
+            "LazyFrame.select",
+            selected.clone(),
+            three(),
+            Connections::new(),
+        );
+        assert_eq!(made.err().as_deref(), Some(doc::RANGE_NOT_ASKED), "{entry}");
+        let grouped = Case::of_grouping(
+            json!({ "by": many(vec![expression_from(column_call("a"), Vec::new())]) }),
+            vec![call(
+                "LazyGroupBy.agg",
+                json!({ "named_aggs": doc::named(vec![(
+                "out",
+                selected["exprs"]["list"][0].clone(),
+            )]) }),
+            )],
+            three(),
+            Connections::new(),
+        );
+        assert_eq!(
+            grouped.err().as_deref(),
+            Some(doc::RANGE_NOT_ASKED),
+            "{entry}"
+        );
+    }
+}

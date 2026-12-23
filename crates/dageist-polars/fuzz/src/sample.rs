@@ -94,7 +94,7 @@ fn may_name_a_sample(text: &str) -> bool {
 /// The fragments of JSON that `text` holds: the whole of it as one JSON value, or, where it is not
 /// one, each of its lines that is not blank and can be read. Whether a line could not be read is
 /// the second of the pair.
-fn fragments(text: &str) -> (Vec<Value>, bool) {
+pub(crate) fn fragments(text: &str) -> (Vec<Value>, bool) {
     if let Ok(whole) = serde_json::from_str::<Value>(text) {
         return (vec![whole], false);
     }
@@ -142,7 +142,7 @@ fn samples_that_replace(text: &str) -> Option<Vec<Value>> {
 }
 
 /// Whether the document `text` has exactly one step. A string whose steps cannot be read has not.
-fn is_one_step(text: &str) -> bool {
+pub(crate) fn is_one_step(text: &str) -> bool {
     fragments(text)
         .0
         .iter()
@@ -258,7 +258,7 @@ fn is_empty_object(value: &Value) -> bool {
 
 /// Whether the arguments of a `polars.col` give exactly one name that builds no selector: not `*`
 /// and not a regular expression, which starts with `^` and ends with `$`.
-fn reads_one_column(arguments: &Value) -> bool {
+pub(crate) fn reads_one_column(arguments: &Value) -> bool {
     let Some(map) = arguments.as_object() else {
         return false;
     };
@@ -392,7 +392,7 @@ pub fn past_what_is_asked_of_step(
 }
 
 /// The names of the tables and of the values and lists that `text` connects.
-fn connected_names(text: &str) -> Vec<String> {
+pub(crate) fn connected_names(text: &str) -> Vec<String> {
     fn scan(value: &Value, found: &mut Vec<String>) {
         match value {
             Value::Object(map) => {

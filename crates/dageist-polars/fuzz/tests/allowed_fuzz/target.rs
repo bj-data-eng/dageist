@@ -728,6 +728,23 @@ pub(super) fn sample_is_past_what_is_asked(case: &Case) -> bool {
         })
 }
 
+/// Whether a range for each row in the case can make more values than the grids and the campaigns
+/// ask of Polars, on the rows of any of the tables the case is run on: the sample, its rows again,
+/// with a null in each and tied. Polars makes every list it is told to and refuses no size first.
+pub(super) fn range_is_past_what_is_asked(case: &Case) -> bool {
+    let text = case.document.write();
+    [Rows::Sample, Rows::Repeated, Rows::Nulled, Rows::Tied]
+        .into_iter()
+        .any(|rows| {
+            let frames = Tables {
+                rows,
+                ..Tables::default()
+            }
+            .of(case, &[DataType::Int64]);
+            dageist_polars_fuzz::range_size::past_what_is_asked(&text, &frames.held(), &[])
+        })
+}
+
 impl CaseTarget for AllowedTarget {
     type Case = Case;
 
@@ -786,6 +803,13 @@ impl CaseTarget for AllowedTarget {
                 dageist_polars_fuzz::doc::SAMPLE_NOT_ASKED,
             )?));
         }
+        // A range for each row is made as long as its rows say and refuses no size first either.
+        if range_is_past_what_is_asked(&case) {
+            tally("drawn again: a range for each row that is no cell to run");
+            return Ok(Generation::Rejected(GenerationRejection::new(
+                dageist_polars_fuzz::doc::RANGE_NOT_ASKED,
+            )?));
+        }
         // The engine ends the whole run for an input over the ceiling the descriptor declares,
         // so a case that long is drawn again, as one that holds no method in focus is.
         if case.encode().len() as u64 > self.descriptor.limits().bytes() {
@@ -803,6 +827,10 @@ impl CaseTarget for AllowedTarget {
         if sample_is_past_what_is_asked(case) {
             tally("a sample that is no cell to run");
             return CaseOutcome::unsupported(dageist_polars_fuzz::doc::SAMPLE_NOT_ASKED);
+        }
+        if range_is_past_what_is_asked(case) {
+            tally("a range for each row that is no cell to run");
+            return CaseOutcome::unsupported(dageist_polars_fuzz::doc::RANGE_NOT_ASKED);
         }
         let prediction = predict(case);
         let observed = observe_checked(case);
