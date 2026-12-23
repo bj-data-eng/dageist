@@ -146,3 +146,103 @@ fn one_boolean_and_an_entry_without_booleans_for_each_key_are_never_refused() {
     );
     assert_eq!(refused("Expr.sum", vec![]), None);
 }
+
+fn set_sorted(
+    column: &[&str],
+    more: &[&str],
+    given: &[(&'static str, Value)],
+) -> Option<(&'static str, Rule, String)> {
+    let names =
+        |names: &[&str]| Value::Columns(names.iter().map(|name| (*name).to_owned()).collect());
+    let mut arguments = vec![NamedArgument::new("column", names(column))];
+    if !more.is_empty() {
+        let each = more.iter().map(|name| names(&[name])).collect();
+        arguments.push(NamedArgument::new("more_columns", Value::List(each)));
+    }
+    arguments.extend(
+        given
+            .iter()
+            .map(|(parameter, value)| NamedArgument::new(*parameter, value.clone())),
+    );
+    refused("LazyFrame.set_sorted", arguments)
+}
+
+#[test]
+fn set_sorted_compares_a_list_of_booleans_with_the_names_and_takes_a_list_of_one() {
+    // Two names in `column` and one in `more_columns` are three columns.
+    let three = booleans(&[Some(true), Some(false), Some(true)]);
+    for given in [three, booleans(&[Some(true)]), Value::Boolean(Some(true))] {
+        assert_eq!(
+            set_sorted(&["a", "b"], &["c"], &[("descending", given.clone())]),
+            None,
+            "{given:?}"
+        );
+    }
+    for length in [0, 2, 4] {
+        let (parameter, rule, said) = set_sorted(
+            &["a", "b"],
+            &["c"],
+            &[("nulls_last", booleans(&vec![Some(true); length]))],
+        )
+        .expect("refused");
+        assert_eq!(parameter, "nulls_last", "{length}");
+        assert_eq!(rule, Rule::KeyFlagsAreOneForEachKey);
+        assert_eq!(
+            said,
+            "`set_sorted` expects the same amount of `columns` as `nulls_last` values."
+        );
+    }
+    // No column takes a list of one or of none.
+    for length in [0, 1] {
+        let given = booleans(&vec![Some(true); length]);
+        assert_eq!(
+            set_sorted(&[], &[], &[("descending", given)]),
+            None,
+            "{length}"
+        );
+    }
+    assert!(set_sorted(&[], &[], &[("descending", booleans(&[Some(true); 2]))]).is_some());
+}
+
+#[test]
+fn set_sorted_refuses_an_unset_boolean_before_a_length_and_descending_before_nulls_last() {
+    let long = booleans(&[Some(true); 3]);
+    let (parameter, _, said) = set_sorted(
+        &["a"],
+        &[],
+        &[
+            ("descending", long.clone()),
+            ("nulls_last", booleans(&[None])),
+        ],
+    )
+    .expect("refused");
+    assert_eq!(parameter, "nulls_last");
+    assert_eq!(said, "'None' is not an instance of 'bool'");
+    let (parameter, _, said) = set_sorted(
+        &["a"],
+        &[],
+        &[("descending", long.clone()), ("nulls_last", long)],
+    )
+    .expect("refused");
+    assert_eq!(parameter, "descending");
+    assert_eq!(
+        said,
+        "`set_sorted` expects the same amount of `columns` as `descending` values."
+    );
+}
+
+#[test]
+fn sort_still_refuses_a_list_of_one_boolean_for_two_keys() {
+    let (_, _, said) = refused(
+        "LazyFrame.sort",
+        vec![
+            NamedArgument::new("by", keys(2)),
+            NamedArgument::new("descending", booleans(&[Some(true)])),
+        ],
+    )
+    .expect("refused");
+    assert_eq!(
+        said,
+        "the length of `descending` (1) does not match the length of `by` (2)"
+    );
+}

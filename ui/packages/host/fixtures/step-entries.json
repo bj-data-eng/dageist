@@ -94,6 +94,9 @@
       "entry": "LazyFrame.select_seq"
     },
     {
+      "entry": "LazyFrame.set_sorted"
+    },
+    {
       "entry": "LazyFrame.shift"
     },
     {

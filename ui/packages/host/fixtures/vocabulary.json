@@ -37,6 +37,7 @@
     "fill-null-limit-needs-a-direction",
     "fill-null-takes-a-value-or-a-strategy",
     "filter-predicate-is-boolean",
+    "first-sorted-column-is-in-the-table",
     "flat-number-is-no-list",
     "folded-function-is-no-join-key",
     "format-places-are-the-arguments",

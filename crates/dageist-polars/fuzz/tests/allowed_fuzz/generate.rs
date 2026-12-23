@@ -169,10 +169,11 @@ enum Plain {
     Unnest,
     Unpivot,
     Gather,
+    SetSorted,
 }
 
 impl Plain {
-    const ALL: [Self; 32] = [
+    const ALL: [Self; 33] = [
         Self::Reverse,
         Self::Head,
         Self::Limit,
@@ -205,6 +206,7 @@ impl Plain {
         Self::Unnest,
         Self::Unpivot,
         Self::Gather,
+        Self::SetSorted,
     ];
 
     const fn id(self) -> &'static str {
@@ -241,6 +243,7 @@ impl Plain {
             Self::Unnest => "LazyFrame.unnest",
             Self::Unpivot => "LazyFrame.unpivot",
             Self::Gather => "LazyFrame.gather",
+            Self::SetSorted => "LazyFrame.set_sorted",
         }
     }
 }
@@ -252,7 +255,9 @@ const PLAIN_WEIGHT: usize = 2;
 impl DrawnContext {
     /// The drawn_contexts a case is drawn for where no focus names a step: the grouping is drawn
     /// only where `DAGEIST_FUZZ_FOCUS` names `LazyFrame.group_by`, for a campaign without a
-    /// focus finds disagreements that the grids and the limits of the grouping do not settle.
+    /// focus finds disagreements that the grids and the limits of the grouping do not settle. The
+    /// step `set_sorted` is drawn only where a focus names it, as `Expr.set_sorted` is: a
+    /// campaign's random rows make its claim false.
     const ALL: [(usize, Self); 43] = [
         (22, Self::Select),
         (8, Self::WithColumns),
@@ -1321,6 +1326,17 @@ impl Gen<'_> {
                 ));
             }
             Plain::Explode => given.push(("columns", Value::Columns(vec!["a".to_owned()]))),
+            Plain::SetSorted => {
+                given.push(("column", Value::Columns(self.names(false))));
+                let more: Vec<Value> = self
+                    .names(false)
+                    .into_iter()
+                    .map(|name| Value::Columns(vec![name]))
+                    .collect();
+                if !more.is_empty() {
+                    given.push(("more_columns", Value::List(more)));
+                }
+            }
             Plain::Unnest => {
                 if self.draw.chance(70) {
                     given.push(("columns", Value::Columns(vec!["a".to_owned()])));
@@ -4470,7 +4486,7 @@ mod tests {
     }
 
     /// The identifiers of the steps drawn for themselves, as the generator knows them.
-    const ALL_STEPS: [&str; 32] = [
+    const ALL_STEPS: [&str; 33] = [
         "LazyFrame.reverse",
         "LazyFrame.head",
         "LazyFrame.limit",
@@ -4503,6 +4519,7 @@ mod tests {
         "LazyFrame.unnest",
         "LazyFrame.unpivot",
         "LazyFrame.gather",
+        "LazyFrame.set_sorted",
     ];
 
     /// The steps of [`ALL_STEPS`] that the catalogue holds, which the generator draws.
@@ -4531,7 +4548,7 @@ mod tests {
     }
 
     #[test]
-    fn every_step_that_is_drawn_for_itself_is_drawn_without_a_focus() {
+    fn every_step_that_is_drawn_for_itself_but_set_sorted_is_drawn_without_a_focus() {
         let mut drawn = std::collections::BTreeSet::new();
         for offset in 0..4000_u64 {
             let Some(case) = generate(&entropy(offset), None) else {
@@ -4546,9 +4563,24 @@ mod tests {
         }
         assert_eq!(drawn.into_iter().collect::<Vec<_>>(), {
             let mut every = steps();
+            every.retain(|id| *id != "LazyFrame.set_sorted");
             every.sort_unstable();
             every
         });
+    }
+
+    #[test]
+    fn a_focus_on_set_sorted_draws_it() {
+        let focus = Focus::parse("LazyFrame.set_sorted").unwrap().unwrap();
+        let drawn = (0..200_u64)
+            .filter_map(|offset| generate(&entropy(offset), Some(&focus)))
+            .filter(|case| {
+                case.document
+                    .write()
+                    .contains("\"entry\":\"LazyFrame.set_sorted\"")
+            })
+            .count();
+        assert!(drawn > 50, "{drawn} of 200 focused cases");
     }
 
     #[test]

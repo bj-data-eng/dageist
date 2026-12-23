@@ -292,12 +292,13 @@ pub enum Rule {
     GroupWindowReadsTheTable,
     /// The Boolean parameters a call takes for each key, `reverse` of `top_k_by`, `bottom_k_by` and
     /// the steps `top_k` and `bottom_k`, and `descending` and `nulls_last` of `arg_sort_by`,
-    /// `sort_by` and the step `sort`, are one Boolean, which applies to every key, or a list with
-    /// one Boolean for each key, each `True` or `False`: Python's `extend_bool` refuses a list of
-    /// another length, `the length of `reverse` (1) does not match the length of `by` (2)`, and its
-    /// binding a `None` in the list, `'None' is not an instance of 'bool'`, before it asks Polars,
-    /// whatever the rows, in the in-memory and the streaming engine, whether the table has rows or
-    /// not.
+    /// `sort_by` and the steps `sort` and `set_sorted`, are one Boolean, which applies to every
+    /// key, or a list with one Boolean for each key, each `True` or `False`: Python's `extend_bool`
+    /// refuses a list of another length, `the length of `reverse` (1) does not match the length of
+    /// `by` (2)`, and its binding a `None` in the list, `'None' is not an instance of 'bool'`,
+    /// before it asks Polars, whatever the rows, in the in-memory and the streaming engine, whether
+    /// the table has rows or not. The keys of `set_sorted` are its columns, and its binding, which
+    /// refuses with words of its own, also takes a list of one Boolean for any count of columns.
     KeyFlagsAreOneForEachKey,
     /// A join's own key, and the key of a window in what a group by evaluates in `agg` or `having`
     /// (what the window groups by, and what it orders by), is elementwise: it holds no aggregation
@@ -395,6 +396,13 @@ pub enum Rule {
     /// fill `value` or `strategy``, before it asks Polars, whatever the rows, in the method of
     /// an expression and in the step alike. A `limit` given alone is neither, and is said so.
     FillNullTakesAValueOrAStrategy,
+    /// The first column that `set_sorted` names is a column of the table: Polars marks that column
+    /// alone as sorted where it executes the step, and refuses a name that the table lacks,
+    /// `"zz" not found`, in the in-memory and the streaming engine, whether the table has rows or
+    /// not. Schema resolution accepts the name, and Polars drops the claim where a later step does
+    /// not read the column, so that it then accepts the query; the walk refuses the step there too.
+    /// A later column that the table lacks is accepted.
+    FirstSortedColumnIsInTheTable,
     /// A `limit` of `fill_null` is given beside the strategy `forward` or `backward`, which are the
     /// strategies it bounds: Python refuses it beside any other strategy, and beside a value,
     /// `can only specify `limit` when strategy is set to 'backward' or 'forward'`, before it asks
@@ -634,7 +642,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 94] = [
+    pub const ALL: [Self; 95] = [
         Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
@@ -660,6 +668,7 @@ impl Rule {
         Self::FillNullLimitNeedsADirection,
         Self::FillNullTakesAValueOrAStrategy,
         Self::FilterPredicateIsBoolean,
+        Self::FirstSortedColumnIsInTheTable,
         Self::FlatNumberIsNoList,
         Self::FoldedFunctionIsNoJoinKey,
         Self::FormatPlacesAreTheArguments,
@@ -764,6 +773,7 @@ impl Rule {
             Self::FillNullLimitNeedsADirection => "fill-null-limit-needs-a-direction",
             Self::FillNullTakesAValueOrAStrategy => "fill-null-takes-a-value-or-a-strategy",
             Self::FilterPredicateIsBoolean => "filter-predicate-is-boolean",
+            Self::FirstSortedColumnIsInTheTable => "first-sorted-column-is-in-the-table",
             Self::FlatNumberIsNoList => "flat-number-is-no-list",
             Self::FoldedFunctionIsNoJoinKey => "folded-function-is-no-join-key",
             Self::GatherIndicesAreWholeNumbers => "gather-indices-are-whole-numbers",

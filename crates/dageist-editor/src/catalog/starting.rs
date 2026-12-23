@@ -282,6 +282,7 @@ pub fn step_entry(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepEntry> {
             });
         }
         "LazyFrame.drop" | "LazyFrame.explode" => vec![setting_of("columns")?],
+        "LazyFrame.set_sorted" => vec![setting_of("column")?],
         "LazyFrame.cast" => vec![setting_of("dtypes")?],
         "LazyFrame.fill_nan" => vec![setting_of("value")?],
         "LazyFrame.quantile" => vec![setting_of("quantile")?],

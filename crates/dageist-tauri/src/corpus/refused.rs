@@ -109,6 +109,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
     cases.extend(key_cases());
     cases.extend(unique_cases());
     cases.extend(reshape_cases());
+    cases.extend(claim_cases());
     cases.extend(holidays_cases());
     cases
 }
@@ -417,6 +418,19 @@ fn reshape_cases() -> Vec<Case> {
             ),
         },
     ]
+}
+
+/// The document of a claim of an order by a first column that the table lacks, which Polars refuses
+/// at execution and no call gives at its insertion point: the tables measure no step by the columns
+/// it names.
+fn claim_cases() -> Vec<Case> {
+    vec![Case {
+        name: "a step that marks as sorted a column that the table lacks".to_owned(),
+        document: one_step(
+            "LazyFrame.set_sorted",
+            vec![("column", Value::Columns(vec!["missing".to_owned()]))],
+        ),
+    }]
 }
 
 /// The document of holidays that are a date and not a list of dates, which Polars refuses at schema

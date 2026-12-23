@@ -359,6 +359,7 @@ pub fn dageist_catalog::allowed::forbids_end(context: dageist_catalog::allowed::
 pub fn dageist_catalog::allowed::forbids_explode_of(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_explode_without_columns(names: usize) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_fill_given(given: dageist_catalog::allowed::FillGiven<'_>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_first_sorted_column(name: &str) -> (dageist_engine_contract::refusal::Rule, alloc::string::String)
 pub fn dageist_catalog::allowed::forbids_gather_indices_of(class: dageist_catalog::allowed::Representative) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_integers(entry: &str, numbers: &[(&str, i64)]) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_non_elementwise_key(context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
@@ -370,6 +371,7 @@ pub fn dageist_catalog::allowed::forbids_repeated_key_names(context: dageist_cat
 pub fn dageist_catalog::allowed::forbids_replacement_lists(patterns: dageist_catalog::allowed::StringListLiteral, replacements: dageist_catalog::allowed::StringListLiteral) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_sample_given(given: dageist_catalog::allowed::SampleGiven) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_shift_fill(shifted: dageist_catalog::allowed::Shifted, fill: dageist_catalog::allowed::ShiftFill<'_>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_sorted_booleans(descending: core::option::Option<&[core::option::Option<bool>]>, nulls_last: core::option::Option<&[core::option::Option<bool>]>, columns: usize) -> core::option::Option<(&'static str, dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_unique_key_without_dtype(kind: &str) -> (dageist_engine_contract::refusal::Rule, alloc::string::String)
 pub fn dageist_catalog::allowed::forbids_unique_keys(keys: usize) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_unnest_name(name: &str) -> (dageist_engine_contract::refusal::Rule, alloc::string::String)
@@ -479,6 +481,7 @@ pub fn dageist_catalog::call::json_paths<'a>(call: &'a dageist_engine_contract::
 pub fn dageist_catalog::call::key_count(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry, of: &str) -> usize
 pub fn dageist_catalog::call::names<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str)>
 pub fn dageist_catalog::call::non_literal_every(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> bool
+pub fn dageist_catalog::call::one_boolean_applies_to_every_key(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry, parameter: &dageist_catalog::Parameter) -> bool
 pub fn dageist_catalog::call::parsed_dtype(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<dageist_engine_contract::types::Dtype>
 pub fn dageist_catalog::call::patterns<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str)>
 pub fn dageist_catalog::call::per_key_booleans_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(&'static str, dageist_engine_contract::refusal::Rule, alloc::string::String)>

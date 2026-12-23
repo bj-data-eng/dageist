@@ -2,7 +2,7 @@
 
 A frame step is a method of a `LazyFrame` that a step document offers under the name Polars gives
 it. This reference covers the frame steps that keep, number, fill, shift, clear, reshape or reduce
-the rows of a table. [The catalogue reference](../../../../docs/reference/catalogue.md#steps) lists
+the rows of a table, and `set_sorted`, which claims their order. [The catalogue reference](../../../../docs/reference/catalogue.md#steps) lists
 each step with its parameters. Each step is built as the Python wrapper of the pinned Polars release
 builds it.
 
@@ -17,7 +17,7 @@ builds it.
 | Rules, with their evidence in the doc comment of each | `Rule` in [`refusal.rs`](../../../../crates/dageist-engine-contract/src/refusal.rs), and the words in [`rules.rs`](../../../../crates/dageist-catalog/src/allowed/rules.rs) |
 | The rows and the counts of a step that the engine reports | `StepRows` and `Counted` in [`observations.rs`](../../../../crates/dageist-engine-contract/src/observations.rs) |
 | Value tests of each builder | [`catalog/tests/`](../../../../crates/dageist-polars/src/catalog/tests/mod.rs): `frame_aggregates.rs`, `frame_fills.rs`, `frame_reshape.rs` and `frame_rows.rs` |
-| Grids, with the axes and the leave-outs in the module comment of each file | [`frame_aggregates.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs), [`frame_fills.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs), [`frame_reshape.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) and [`frame_rows.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) |
+| Grids, with the axes and the leave-outs in the module comment of each file | [`frame_aggregates.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs), [`frame_fills.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs), [`frame_reshape.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs), [`frame_rows.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) and [`set_sorted.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/set_sorted.rs) |
 
 [Add entries](add-entries.md) gives the procedure for a new step. The rest of this reference holds
 the facts that span several steps and the facts of single steps that no rule or doc comment holds.
@@ -230,6 +230,18 @@ index that is out of bounds is an error, or a row of nulls where `null_on_oob` i
 decide whether an index is out of bounds, so the walk allows it and a `Known` line names the cells.
 The step does not offer a `LazyFrame` of indices. The rule `gather-indices-are-whole-numbers`
 refuses indices of a dtype that is no integer.
+
+### Claim An Order
+
+`set_sorted` marks the columns it names as sorted. Polars does not check the claim. Where it
+executes the step, it looks up the first column alone, so the rule
+`first-sorted-column-is-in-the-table` refuses a first column that the table lacks, and a later one is
+accepted. A later step that reads the plan reads the claim of every column. Where the claim is false
+of the rows, a later step can give other rows.
+
+The counted replay of a run collects each step's table before the next step. Only the flag of the
+first column is kept there. Under a false claim, the rows that a later step is counted to keep can
+thus differ from the rows of the output.
 
 ### Shift, Fill And Unique
 

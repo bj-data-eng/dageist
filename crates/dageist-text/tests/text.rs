@@ -1251,3 +1251,25 @@ fn sample_and_list_sample_are_written_and_read_back_as_the_calls_python_makes() 
         assert_eq!(write(&document).expect("written"), text, "{text}");
     }
 }
+
+/// `set_sorted` is written and read as Python takes it: one name or a list in `column`, further
+/// names by position, and each Boolean parameter as one Boolean or a list, by its keyword. A name
+/// of the form `^...$` is written as the name it is.
+#[test]
+fn set_sorted_is_written_and_read_back_in_each_of_its_forms() {
+    for text in [
+        "lf.set_sorted(\"a\")\n",
+        "lf.set_sorted([\"a\", \"b\"])\n",
+        "lf.set_sorted([])\n",
+        "lf.set_sorted([], \"b\")\n",
+        "lf.set_sorted(\"a\", \"b\", \"a\")\n",
+        "lf.set_sorted([\"a\", \"b\"], \"c\", descending=True)\n",
+        "lf.set_sorted(\"^a$\", nulls_last=True)\n",
+        "lf.set_sorted(\"a\", \"b\", descending=[True, False], nulls_last=[False])\n",
+        "lf.set_sorted(\"a\", descending=False, nulls_last=[True])\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate).expect("read");
+        assert_eq!(document.steps().len(), 1, "{text}");
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+    }
+}

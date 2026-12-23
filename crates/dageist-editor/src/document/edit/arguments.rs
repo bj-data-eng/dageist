@@ -7,6 +7,7 @@
 //! goes.
 
 use dageist_catalog::Shape;
+use dageist_catalog::call::one_boolean_applies_to_every_key;
 use dageist_engine_contract::BuildError;
 
 use super::super::defaults::{key_count, key_offset};
@@ -398,6 +399,9 @@ impl Document {
                     let Some(offset) = key_offset(call, entry, of, &name) else {
                         continue;
                     };
+                    if one_boolean_applies_to_every_key(call, entry, follower) {
+                        continue;
+                    }
                     let Some(Value::List(values)) = made.argument(follower.name()) else {
                         continue;
                     };
@@ -501,6 +505,9 @@ fn set_for_item(call: &Call, parameter: &str, item: usize, value: &Value) -> Res
     let default = default_value(found);
     let no_default = || at_parameter(parameter, EditProblem::NoDefault);
     let mut values = match call.argument(parameter) {
+        Some(Value::List(held)) if one_boolean_applies_to_every_key(call, entry, found) => {
+            held.iter().cycle().take(items).cloned().collect()
+        }
         Some(Value::List(held)) => held.clone(),
         Some(one) => vec![one.clone(); items],
         None => vec![default.clone().ok_or_else(no_default)?; items],

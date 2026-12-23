@@ -530,22 +530,40 @@ pub fn sample_given_refused(
 
 /// How many keys a call holds for the parameter `of`, which a parameter of Booleans is one for each
 /// of: the items of the parameter and of the starred parameter that follows it in Python's
-/// signature, where it has one. An argument that is no list is one key, and a parameter not given
-/// holds none.
+/// signature, where it has one. They are counted as [`items_of`] counts them.
 #[must_use]
 pub fn key_count(call: &Call, entry: &Entry, of: &str) -> usize {
     items_of(call, of) + starred_after(entry, of).map_or(0, |next| items_of(call, next))
 }
 
 /// How many items the parameter `name` of `call` holds: those of a list, one for any other
-/// argument, and none when it is not given.
+/// argument, and none when it is not given. Column names count one each, so that `column` of
+/// `set_sorted` given a list of two names holds two.
 #[must_use]
 pub fn items_of(call: &Call, name: &str) -> usize {
+    let names_in = |value: &Value| match value {
+        Value::Columns(names) => names.len(),
+        _ => 1,
+    };
     match call.argument(name) {
-        Some(Value::List(items)) => items.len(),
-        Some(_) => 1,
+        Some(Value::List(items)) => items.iter().map(names_in).sum(),
+        Some(value) => names_in(value),
         None => 0,
     }
+}
+
+/// Whether the list of Booleans that `call` is given for `parameter` is one Boolean that applies to
+/// every key: a list of one beside another count of keys, which `set_sorted` takes. `sort`, `top_k`
+/// and the other calls with a Boolean for each key take one Boolean for every key only where it is
+/// written alone.
+#[must_use]
+pub fn one_boolean_applies_to_every_key(call: &Call, entry: &Entry, parameter: &Parameter) -> bool {
+    let Shape::PerItem(of) = parameter.shape() else {
+        return false;
+    };
+    entry.id().as_str() == "LazyFrame.set_sorted"
+        && matches!(call.argument(parameter.name()), Some(Value::List(items)) if items.len() == 1)
+        && key_count(call, entry, of) != 1
 }
 
 /// The name of the starred parameter that follows `of` in Python's signature, if one does.
@@ -563,25 +581,27 @@ pub fn starred_after(entry: &Entry, of: &str) -> Option<&'static str> {
 /// What the Booleans a call is given for each key are refused for, where one is a list literal: the
 /// parameter that holds them and the rule and words that refuse it, as Python words it. `None`
 /// where the entry takes no Boolean for each key, or a parameter holds one Boolean or none.
+/// `set_sorted` is refused as its binding refuses it, which takes a list of one Boolean for any
+/// count of columns.
 #[must_use]
 pub fn per_key_booleans_refused(
     call: &Call,
     entry: &Entry,
 ) -> Option<(&'static str, Rule, String)> {
+    if entry.id().as_str() == "LazyFrame.set_sorted" {
+        let descending = listed_booleans(call, "descending");
+        let nulls_last = listed_booleans(call, "nulls_last");
+        return crate::allowed::forbids_sorted_booleans(
+            descending.as_deref(),
+            nulls_last.as_deref(),
+            key_count(call, entry, "column"),
+        );
+    }
     entry.parameters().iter().find_map(|parameter| {
         let Shape::PerItem(of) = parameter.shape() else {
             return None;
         };
-        let Value::List(items) = call.argument(parameter.name())? else {
-            return None;
-        };
-        let booleans: Vec<Option<bool>> = items
-            .iter()
-            .map(|item| match item {
-                Value::Boolean(boolean) => Some(*boolean),
-                _ => None,
-            })
-            .collect::<Option<_>>()?;
+        let booleans = listed_booleans(call, parameter.name())?;
         crate::allowed::forbids_per_key_booleans(
             parameter.name(),
             of,
@@ -590,6 +610,21 @@ pub fn per_key_booleans_refused(
         )
         .map(|(rule, said)| (parameter.name(), rule, said))
     })
+}
+
+/// The Booleans that `call` is given for `parameter` as a list literal, each true, false or unset:
+/// `None` where it is given one Boolean, a list that holds anything else, or nothing.
+fn listed_booleans(call: &Call, parameter: &str) -> Option<Vec<Option<bool>>> {
+    let Value::List(items) = call.argument(parameter)? else {
+        return None;
+    };
+    items
+        .iter()
+        .map(|item| match item {
+            Value::Boolean(boolean) => Some(*boolean),
+            _ => None,
+        })
+        .collect()
 }
 
 /// What the two lists of strings `replace_many` is given are refused for, where both are list

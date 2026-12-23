@@ -11,9 +11,9 @@ use dageist_catalog::allowed::{
     rule_forbids_a_parameter_given_more_than_one_value, rule_refusal, rule_refusal_because,
 };
 use dageist_catalog::allowed::{
-    ResultDtype, forbids_explode_of, forbids_explode_without_columns, forbids_gather_indices_of,
-    forbids_unnest_name, forbids_unnest_of, forbids_unpivot_name, is_a_pattern,
-    unpivot_opaque_supertype,
+    ResultDtype, forbids_explode_of, forbids_explode_without_columns, forbids_first_sorted_column,
+    forbids_gather_indices_of, forbids_unnest_name, forbids_unnest_of, forbids_unpivot_name,
+    is_a_pattern, unpivot_opaque_supertype,
 };
 use dageist_catalog::fill;
 use dageist_engine_contract::{
@@ -504,6 +504,28 @@ impl Walker<'_> {
             }
             "LazyFrame.unpivot" => self.unpivot_columns(),
             _ => Ok(()),
+        }
+    }
+
+    /// `set_sorted` claims the columns it names are sorted, and Polars looks up the first of them
+    /// alone: the table must have it, and a later name that the table lacks is accepted. A name is
+    /// read as it is written, so that one of the form `^...$` is a column of that name.
+    pub(super) fn first_sorted_column(&mut self) {
+        if self.step.entry_id() != "LazyFrame.set_sorted" {
+            return;
+        }
+        let first = self
+            .selected_names(&["column", "more_columns"])
+            .names
+            .into_iter()
+            .next();
+        if let Some((parameter, name)) = first
+            && self.source.get(&name).is_none()
+        {
+            self.refuse_rule(
+                vec![Segment::Parameter(parameter.to_owned())],
+                forbids_first_sorted_column(&name),
+            );
         }
     }
 

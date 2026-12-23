@@ -16281,6 +16281,96 @@
       ]
     },
     {
+      "id": "LazyFrame.set_sorted",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "set_sorted",
+      "hint": "columns marked as sorted; Polars does not check it",
+      "head": "Mark columns sorted",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "column",
+          "shown": "column",
+          "hint": "column that is sorted",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "offered": true
+        },
+        {
+          "name": "more_columns",
+          "shown": "more_columns",
+          "hint": "columns that are sorted over after column",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "offered": true
+        },
+        {
+          "name": "descending",
+          "shown": "descending",
+          "hint": "the column is sorted in descending order",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "perItem",
+            "of": "column"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "offered": true
+        },
+        {
+          "name": "nulls_last",
+          "shown": "nulls_last",
+          "hint": "the nulls are at the end",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "perItem",
+            "of": "column"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "LazyFrame.shift",
       "applies": "frame",
       "grouped": null,

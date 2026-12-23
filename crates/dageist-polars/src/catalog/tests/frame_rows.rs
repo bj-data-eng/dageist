@@ -1,7 +1,8 @@
-//! The frame steps `remove`, `gather`, `select_seq` and `with_columns_seq`, built through the
-//! catalogue and run on a table of four rows. The expected dtypes and values are what Python Polars
-//! 2.2.0 gives of the same table, recorded here by hand: `LazyFrame.remove()` and its kin, each
-//! called as the test says.
+//! The frame steps `remove`, `gather`, `set_sorted`, `select_seq` and `with_columns_seq`, built
+//! through the catalogue. The tests of `set_sorted` hold their own tables, and the others run on a
+//! table of four rows. The expected dtypes and values are what Python Polars 2.2.0 gives of the
+//! same table, recorded here by hand: `LazyFrame.remove()` and its kin, each called as the test
+//! says.
 //!
 //! | row | i    | s    | b     | u |
 //! | --- | ---- | ---- | ----- | - |
@@ -10,7 +11,7 @@
 //! | 2   | 3    | "c"  | null  | 3 |
 //! | 3   | 4    | "d"  | true  | 4 |
 
-use polars::prelude::{DataFrame, DataType, IntoLazy, LazyFrame, col, df, lit};
+use polars::prelude::{DataFrame, DataType, Engine, IntoLazy, LazyFrame, col, df, lit};
 
 use crate::catalog::{Argument, Arguments};
 
@@ -472,4 +473,189 @@ fn the_schemas_the_steps_resolve_are_the_dtypes_they_run_to() {
         let dtypes: Vec<DataType> = planned.iter_values().cloned().collect();
         assert_eq!(dtypes, own_dtypes(), "{id}");
     }
+}
+
+// `set_sorted` changes no value, and Polars does not check its claim, so these tests claim an order
+// that is false of the rows and then sort by the claimed columns. The streaming engine leaves a
+// `sort` out where the claim of the plan names the same columns with the same `descending` and
+// `nulls_last`, so the rows stay as they are there, and sorts them elsewhere. Each expected list is
+// what Python Polars 2.2.0 gives of the same table and calls, with `engine="streaming"`.
+
+/// The rows of `frame` as the streaming engine sorts them by `by`, each key with its `descending`
+/// and `nulls_last`.
+fn sorted_after(
+    frame: LazyFrame,
+    by: &[&str],
+    descending: &[bool],
+    nulls_last: &[bool],
+) -> DataFrame {
+    let keys = Arguments::new()
+        .with(
+            "by",
+            many(by.iter().map(|name| expression_arg(col(*name))).collect()),
+        )
+        .with(
+            "descending",
+            many(descending.iter().copied().map(boolean).collect()),
+        )
+        .with(
+            "nulls_last",
+            many(nulls_last.iter().copied().map(boolean).collect()),
+        );
+    let sorted = step("LazyFrame.sort", frame, &keys).unwrap();
+    crate::startup::ensure();
+    sorted
+        .collect_with_engine(Engine::Streaming)
+        .expect("rows")
+        .unwrap_single()
+}
+
+fn claimed(frame: LazyFrame, arguments: Arguments) -> LazyFrame {
+    step("LazyFrame.set_sorted", frame, &arguments).unwrap()
+}
+
+#[test]
+fn set_sorted_claims_the_order_that_descending_and_nulls_last_say() {
+    // `a` is 2, null, 1, which no order is true of.
+    let table = || df!("a" => [Some(2_i64), None, Some(1)]).unwrap().lazy();
+    let settings = [(false, false), (false, true), (true, false), (true, true)];
+    let sorted_rows = |(descending, nulls_last): (bool, bool)| match (descending, nulls_last) {
+        (false, false) => vec![None, Some(1), Some(2)],
+        (false, true) => vec![Some(1), Some(2), None],
+        (true, false) => vec![None, Some(2), Some(1)],
+        (true, true) => vec![Some(2), Some(1), None],
+    };
+    for claim in settings {
+        for sort in settings {
+            let arguments = Arguments::new()
+                .with("column", columns(&["a"]))
+                .with("descending", boolean(claim.0))
+                .with("nulls_last", boolean(claim.1));
+            let out = sorted_after(claimed(table(), arguments), &["a"], &[sort.0], &[sort.1]);
+            let expected = if claim == sort {
+                vec![Some(2), None, Some(1)]
+            } else {
+                sorted_rows(sort)
+            };
+            assert_eq!(
+                integers(&out, "a"),
+                expected,
+                "claim {claim:?}, sort {sort:?}"
+            );
+        }
+    }
+    // Neither parameter given is `False` for both.
+    let left_out = Arguments::new().with("column", columns(&["a"]));
+    let out = sorted_after(claimed(table(), left_out), &["a"], &[false], &[false]);
+    assert_eq!(integers(&out, "a"), [Some(2), None, Some(1)]);
+}
+
+#[test]
+fn set_sorted_claims_every_column_it_names_each_with_its_own_booleans() {
+    // `a` holds one value and `b` 2, 3, 1, so that a sort by `a` and `b` moves the rows only where
+    // the claim does not reach `b`, or claims it in another order.
+    let table = || {
+        df!("a" => [1_i64, 1, 1], "b" => [2_i64, 3, 1])
+            .unwrap()
+            .lazy()
+    };
+    let kept = vec![Some(2), Some(3), Some(1)];
+    let sorted = vec![Some(1), Some(2), Some(3)];
+    let b = |arguments: Arguments, descending: [bool; 2], nulls_last: [bool; 2]| {
+        integers(
+            &sorted_after(
+                claimed(table(), arguments),
+                &["a", "b"],
+                &descending,
+                &nulls_last,
+            ),
+            "b",
+        )
+    };
+    let neither = [false, false];
+    let first = || Arguments::new().with("column", columns(&["a"]));
+    let both = || first().with("more_columns", many(vec![columns(&["b"])]));
+    assert_eq!(b(first(), neither, neither), sorted);
+    assert_eq!(b(both(), neither, neither), kept);
+    // A list of names in `column` is those columns.
+    let listed = Arguments::new().with("column", columns(&["a", "b"]));
+    assert_eq!(b(listed, neither, neither), kept);
+
+    let each = |parameter: &'static str, booleans: &[bool]| {
+        both().with(
+            parameter,
+            many(booleans.iter().copied().map(boolean).collect()),
+        )
+    };
+    // One Boolean for each column, in the order of the columns.
+    let second = [false, true];
+    assert_eq!(b(each("descending", &second), second, neither), kept);
+    assert_eq!(
+        b(each("descending", &second), neither, neither),
+        vec![Some(1), Some(2), Some(3)]
+    );
+    assert_eq!(b(each("nulls_last", &second), neither, second), kept);
+    assert_eq!(b(each("nulls_last", &second), neither, neither), sorted);
+    // A list of one Boolean applies to every column.
+    let all = [true, true];
+    assert_eq!(
+        b(each("descending", &[true]), all, neither),
+        vec![Some(2), Some(3), Some(1)]
+    );
+    assert_eq!(b(each("nulls_last", &[true]), neither, all), kept);
+    assert_eq!(b(each("nulls_last", &[true]), neither, second), sorted);
+}
+
+#[test]
+fn set_sorted_refuses_the_booleans_that_python_refuses_in_its_words() {
+    let table = || df!("a" => [1_i64], "b" => [2_i64]).unwrap().lazy();
+    let refused = |arguments: Arguments| match step("LazyFrame.set_sorted", table(), &arguments) {
+        Ok(_) => panic!("accepted"),
+        Err(error) => error.to_string(),
+    };
+    let two = || {
+        Arguments::new()
+            .with("column", columns(&["a"]))
+            .with("more_columns", many(vec![columns(&["b"])]))
+    };
+    let booleans = |count: usize| many(vec![boolean(true); count]);
+    // Python words the length of either list, `descending` first, and a `None` in either list
+    // before both lengths.
+    let said = refused(
+        two()
+            .with("descending", booleans(3))
+            .with("nulls_last", booleans(0)),
+    );
+    assert!(
+        said.contains("`set_sorted` expects the same amount of `columns` as `descending` values."),
+        "{said}"
+    );
+    let said = refused(two().with("nulls_last", booleans(0)));
+    assert!(
+        said.contains("`set_sorted` expects the same amount of `columns` as `nulls_last` values."),
+        "{said}"
+    );
+    let said = refused(
+        two()
+            .with("descending", booleans(3))
+            .with("nulls_last", many(vec![Argument::Boolean(None)])),
+    );
+    assert!(
+        said.contains("'None' is not an instance of 'bool'"),
+        "{said}"
+    );
+    // An empty list of columns takes an empty list of Booleans, or one.
+    let none = || Arguments::new().with("column", columns(&[]));
+    for count in [0, 1] {
+        assert!(
+            step(
+                "LazyFrame.set_sorted",
+                table(),
+                &none().with("descending", booleans(count))
+            )
+            .is_ok()
+        );
+    }
+    let said = refused(none().with("descending", booleans(2)));
+    assert!(said.contains("as `descending` values."), "{said}");
 }

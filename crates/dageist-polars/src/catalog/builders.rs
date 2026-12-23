@@ -908,6 +908,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("LazyFrame.reverse", Build::Frame(frames::frame_reverse)),
     ("LazyFrame.select", Build::Frame(frames::select)),
     ("LazyFrame.select_seq", Build::Frame(frames::select_seq)),
+    (
+        "LazyFrame.set_sorted",
+        Build::Frame(frames::frame_set_sorted),
+    ),
     ("LazyFrame.shift", Build::Frame(frames::frame_shift)),
     ("LazyFrame.slice", Build::Frame(frames::frame_slice)),
     ("LazyFrame.sort", Build::Frame(frames::sort)),

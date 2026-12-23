@@ -828,6 +828,10 @@
       "statement": "A `filter` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value."
     },
     {
+      "name": "first-sorted-column-is-in-the-table",
+      "statement": "`set_sorted` marks the first column it names as sorted, so the table must have that column. Name a column of the table first, or remove the step."
+    },
+    {
       "name": "flat-number-is-no-list",
       "statement": "`indices` of `list.gather`, `other` of `arr.dot` and `list.concat` beside an `Array` take no integer or float literal without an explicit dtype, nor an expression of such literals. Give a list literal or a column."
     },

@@ -2235,6 +2235,8 @@ fn option_step(
             )]),
         )],
         "LazyFrame.explode" => vec![("columns", Argument::Columns(vec!["a".to_owned()]))],
+        // Polars does not check the claim, so any column of the table serves.
+        "LazyFrame.set_sorted" => vec![("column", Argument::Columns(vec!["a".to_owned()]))],
         // A gather is given no index. Whether an index is out of bounds is what the rows decide,
         // and the option table is measured on a table with rows and on one with none, so an index
         // would be refused on the one and taken on the other, which no option decides: the option

@@ -340,7 +340,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.rolling", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.schema", Reason::NeverOffered),
     LeftOut::new("LazyFrame.serialize", Reason::NeverOffered),
-    LeftOut::new("LazyFrame.set_sorted", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.show", Reason::NeverOffered),
     LeftOut::new("LazyFrame.show_graph", Reason::NeverOffered),
     LeftOut::new("LazyFrame.sink_batches", Reason::TakesPythonFunction),

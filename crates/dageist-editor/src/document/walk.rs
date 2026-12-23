@@ -338,6 +338,7 @@ impl Step {
         walker.run_over_columns()?;
         walker.reshape_columns()?;
         walker.gather_indices();
+        walker.first_sorted_column();
         walker.sliced_by_an_integer();
         walker.key_names();
         questions.request.check()?;

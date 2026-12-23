@@ -1326,7 +1326,10 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
   const callPath = path.slice(0, -1);
   const fallback = defaultWordOf(parameter);
   const valueFor = (index: number): string => {
-    const own = argument?.kind === 'list' ? argument.items[index] : argument;
+    // A list of one stands for every item: `set_sorted` takes it so, and the engine refuses it
+    // beside several items elsewhere.
+    const at = argument?.kind === 'list' && argument.items.length === 1 ? 0 : index;
+    const own = argument?.kind === 'list' ? argument.items[at] : argument;
     const held = heldWord(own);
     return held === '' ? fallback : held;
   };

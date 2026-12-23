@@ -2101,6 +2101,27 @@ hint = "number of consecutive nulls to fill with forward or backward"
 name = "matches_supertype"
 hint = "fill all matching supertypes of the value literal"
 
+[entries."LazyFrame.set_sorted"]
+name = "set_sorted"
+hint = "columns marked as sorted; Polars does not check it"
+head = "Mark columns sorted"
+
+[entries."LazyFrame.set_sorted".parameters.column]
+name = "column"
+hint = "column that is sorted"
+
+[entries."LazyFrame.set_sorted".parameters.more_columns]
+name = "more_columns"
+hint = "columns that are sorted over after column"
+
+[entries."LazyFrame.set_sorted".parameters.descending]
+name = "descending"
+hint = "the column is sorted in descending order"
+
+[entries."LazyFrame.set_sorted".parameters.nulls_last]
+name = "nulls_last"
+hint = "the nulls are at the end"
+
 [entries."LazyFrame.shift"]
 name = "shift"
 hint = "every column shifted by n indices"

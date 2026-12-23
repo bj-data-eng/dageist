@@ -277,3 +277,55 @@ fn a_ranking_claims_the_datetime_of_its_column_with_the_unit_and_the_zone_the_co
         );
     }
 }
+
+/// The step `set_sorted` of the columns `a` and `b`, one in `column` and one in `more_columns`, or
+/// both as a list in `column`, with its Booleans.
+fn set_sorted_of(listed: bool, parameter: &str, given: Value) -> Walk {
+    let mut arguments = if listed {
+        json!({ "column": { "columns": ["a", "b"] } })
+    } else {
+        json!({
+            "column": { "columns": ["a"] },
+            "more_columns": { "list": [{ "columns": ["b"] }] },
+        })
+    };
+    arguments[parameter] = given;
+    walked(&document(vec![step(
+        "s",
+        "LazyFrame.set_sorted",
+        arguments,
+    )]))
+}
+
+#[test]
+fn set_sorted_takes_one_boolean_a_list_of_one_or_a_boolean_for_each_column() {
+    // Python Polars 2.2.0 compares the length of a list with the count of the names in `column`
+    // and `more_columns`, and takes a list of one for any count.
+    for listed in [false, true] {
+        for parameter in ["descending", "nulls_last"] {
+            for given in [
+                json!({ "boolean": true }),
+                booleans(&[Some(true)]),
+                booleans(&[Some(false), Some(true)]),
+            ] {
+                assert_eq!(
+                    set_sorted_of(listed, parameter, given.clone()).refusal(),
+                    None,
+                    "{parameter} {given}"
+                );
+            }
+            for given in [
+                booleans(&[]),
+                booleans(&[Some(true); 3]),
+                booleans(&[None]),
+                booleans(&[Some(true), None]),
+            ] {
+                assert_eq!(
+                    the_rule_of(&set_sorted_of(listed, parameter, given.clone())),
+                    "key-flags-are-one-for-each-key",
+                    "{parameter} {given}"
+                );
+            }
+        }
+    }
+}
