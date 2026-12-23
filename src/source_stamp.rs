@@ -29,7 +29,7 @@ pub(crate) struct SourceIdentity {
 
 impl SourceIdentity {
     /// The identity of the file at `path`, or `None` when `path` is not a canonical absolute
-    /// path to a regular file, names a pattern, or was changed while it was observed.
+    /// path to a regular file, or was changed while it was observed.
     pub(crate) fn observe(path: &Path) -> Option<Self> {
         observe_path(path, false).map(|version| version.identity)
     }
@@ -95,10 +95,7 @@ fn stamp_path(path: &Path, directory: bool) -> Option<Stat> {
 
 #[cfg(unix)]
 fn is_canonical(path: &Path) -> Option<()> {
-    (path.is_absolute()
-        && !path.to_str()?.contains(['*', '?', '[', ']', '{', '}'])
-        && path.canonicalize().ok()?.as_os_str() == path.as_os_str())
-    .then_some(())
+    (path.is_absolute() && path.canonicalize().ok()?.as_os_str() == path.as_os_str()).then_some(())
 }
 
 #[cfg(unix)]
@@ -116,9 +113,10 @@ use windows::{file_stamp, is_canonical, parent_stamp};
 
 #[cfg(any(unix, windows))]
 fn observe_path(path: &Path, check_ancestor_changes: bool) -> Option<SourceVersion> {
-    // A scan pattern or a remote location can refer to inputs other than the file a stamp sees.
-    // The scan uses the configured path, and an alias can be retargeted during a read and
-    // restored before the next check, so only the canonical component path is observed.
+    // A remote location can refer to inputs other than the file a stamp sees. The scan reads
+    // the configured path as the name of one file, but an alias can be retargeted during a
+    // read and restored before the next check, so only the canonical component path is
+    // observed.
     is_canonical(path)?;
     let initial = file_stamp(path)?;
     let mut parents = Vec::new();

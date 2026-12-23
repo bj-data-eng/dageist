@@ -27,7 +27,6 @@ pub(super) fn is_canonical(path: &Path) -> Option<()> {
     let string = path.to_str()?;
     let ordinary = string.strip_prefix(r"\\?\").unwrap_or(string);
     if !path.is_absolute()
-        || ordinary.contains(['*', '?', '[', ']', '{', '}'])
         || path.components().any(|component| {
             matches!(component, Component::Normal(name) if name.to_str().is_some_and(|name| name.contains(':')))
         })
