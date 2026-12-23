@@ -13,20 +13,22 @@
 //!
 //! What the grids cross:
 //!
-//! - a column of every class and dtype of the world, whose rows no order is true of, with each
-//!   Boolean omitted, true and false, on a table of rows, of no rows and of nulls, in each of
-//!   Polars' engines;
+//! - a column of every class and dtype of the world, with each Boolean omitted, true and false, on
+//!   a table of rows, of no rows and of nulls, in each of Polars' engines; no order is true of the
+//!   world's rows, but for the column of the `Null` dtype, whose rows are all null;
 //! - the lists of columns (none; one; two; three; a name given twice; `column` as a list alone and
 //!   beside `more_columns`; a name of the form `^...$` that is a column and one that is not; a
 //!   first and a later column that the table lacks) with each Boolean omitted, true, false, and a
 //!   list of each length from zero to four, with a `None` among them, on the same tables and
 //!   engines;
-//! - each catalogued step that follows a claim of a column of every class, alone and before the
-//!   column `n`, with each setting of `descending` and `nulls_last`, on rows the claim is true of,
-//!   on rows in the reverse order, on rows with a null between two values, on no rows and on rows
-//!   of nulls, in each of Polars' engines, run as one plan, as the output of a document is, and
-//!   step by step, as the rows of a run are counted;
-//! - the same steps after a claim whose first column, or a later one, the table lacks.
+//! - every catalogued step of a table, and a join of every `how`, the other table as it is and
+//!   holding the claim too, after a claim of a column of every class, alone and before the column
+//!   `n`, with each setting of `descending` and `nulls_last`, on rows the claim is true of, on rows
+//!   in the reverse order, on rows with a null between two values, on no rows and on rows of nulls,
+//!   in each of Polars' engines, run as one plan, as the output of a document is, and step by step,
+//!   as the rows of a run are counted;
+//! - the same steps after a claim whose first column, or a later one, the table lacks, on rows with
+//!   a null between two values, on no rows and on rows of nulls.
 //!
 //! The grids compare what is allowed and refused. Whether the rows a later step gives are right
 //! where the claim is false is the data's, which Polars does not check.
@@ -36,6 +38,9 @@
 //! The engine worker judges the cells of the grids of the step alone. It is given no cell of the
 //! grids of the steps after it, whose judge asks two steps.
 
+use std::collections::BTreeSet;
+
+use dageist_catalog::EntryKind;
 use dageist_editor::document::{Document, WalkRefusal};
 use dageist_engine_contract::{Inputs, RefusalSource};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
@@ -48,8 +53,10 @@ use dageist_polars_fuzz::doc::{self, call, column, column_then, many};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::world::{Column, World};
 use dageist_polars_fuzz::{asked_policy, fixture_engine, panics, parity, with_engine};
-use polars::prelude::{DataFrame, Engine, IntoLazy, NamedFrom, Series, SortMultipleOptions};
-use polars::series::IsSorted;
+use polars::prelude::{
+    DataFrame, Engine, IntoLazy, IntoSeries, LazyFrame, ListChunked, NamedFrom, Series,
+    SortMultipleOptions, StructChunked,
+};
 use serde_json::{Map, Value, json};
 
 use super::explode_elements::{by_in_memory_engine, in_memory_line, streaming_line};
@@ -245,8 +252,7 @@ fn a_claim_of_each_list_of_columns_with_each_list_of_booleans_is_what_polars_say
 // ---------------------------------------------------------------------------
 // The steps after a claim
 
-/// What the step after a claim reads: the claimed column, the claim's Booleans and the other table
-/// of a join.
+/// What the step after a claim reads of the claim: the claimed column and the claim's Booleans.
 struct Claim<'a> {
     column: &'a str,
     descending: bool,
@@ -257,8 +263,19 @@ struct Claim<'a> {
 struct After {
     label: &'static str,
     step: fn(&Claim<'_>) -> Value,
-    /// Whether the column of the other table of a join is marked as the claim says.
+    /// Whether the other table of a join holds the claim too.
     other_is_marked: bool,
+    /// A column the step reads beside those of the table, which no claim names.
+    beside: Option<Beside>,
+}
+
+/// A column a step that reshapes a table reads.
+#[derive(Debug, Clone, Copy)]
+enum Beside {
+    /// `l`, a `List` of one integer in each row.
+    List,
+    /// `s`, a `Struct` of one integer field.
+    Struct,
 }
 
 fn after(label: &'static str, step: fn(&Claim<'_>) -> Value) -> After {
@@ -266,7 +283,73 @@ fn after(label: &'static str, step: fn(&Claim<'_>) -> Value) -> After {
         label,
         step,
         other_is_marked: false,
+        beside: None,
     }
+}
+
+fn after_beside(label: &'static str, beside: Beside, step: fn(&Claim<'_>) -> Value) -> After {
+    After {
+        beside: Some(beside),
+        ..after(label, step)
+    }
+}
+
+/// The two steps of a join of one `how`: the other table as it is, and holding the claim too.
+fn after_join(
+    label: &'static str,
+    marked: &'static str,
+    step: fn(&Claim<'_>) -> Value,
+) -> [After; 2] {
+    [
+        after(label, step),
+        After {
+            other_is_marked: true,
+            ..after(marked, step)
+        },
+    ]
+}
+
+fn greatest_over(entry: &str, claim: &Claim<'_>) -> Value {
+    then(
+        entry,
+        json!({ "named_exprs": doc::named(vec![(
+            "w",
+            column_then(
+                claim.column,
+                vec![
+                    call("Expr.max", json!({})),
+                    call(
+                        "Expr.over",
+                        json!({ "partition_by": many(vec![column(claim.column)]) }),
+                    ),
+                ],
+            ),
+        )]) }),
+    )
+}
+
+fn cast_to(claim: &Claim<'_>, dtype: &str) -> Value {
+    then(
+        "LazyFrame.cast",
+        json!({ "dtypes": { "pairs": [[one_column(claim.column), { "dtype": dtype }]] } }),
+    )
+}
+
+/// A pivot of `on` by `index`, whose cells hold `aggregate` of `values`.
+fn pivoted(on: &str, on_columns: &str, index: &str, values: &str, aggregate: &str) -> Value {
+    then(
+        "LazyFrame.pivot",
+        json!({
+            "on": one_column(on),
+            "on_columns": { "table": on_columns },
+            "index": one_column(index),
+            "values": one_column(values),
+            "aggregate_function": doc::expression_from(
+                call("polars.element", json!({})),
+                vec![call(aggregate, json!({}))],
+            ),
+        }),
+    )
 }
 
 fn then(entry: &str, arguments: Value) -> Value {
@@ -321,8 +404,8 @@ fn filled(strategy: &str) -> Value {
     )
 }
 
-/// The catalogued steps that follow a claim: each that reads the order of rows or of a column, and
-/// the ones that drop, rename or move the claimed column.
+/// The catalogued steps that follow a claim: every step of a table, and a join of every `how`, the
+/// other table as it is and holding the claim too.
 fn afters() -> Vec<After> {
     let mut steps = vec![
         after("sort as claimed", |claim| {
@@ -361,8 +444,6 @@ fn afters() -> Vec<After> {
             )
         }),
         after("unique", |_| then("LazyFrame.unique", json!({}))),
-        after("inner join on the column", |claim| joined(claim, "inner")),
-        after("left join on the column", |claim| joined(claim, "left")),
         after("max", |_| then("LazyFrame.max", json!({}))),
         after("min", |_| then("LazyFrame.min", json!({}))),
         after("median", |_| then("LazyFrame.median", json!({}))),
@@ -435,32 +516,125 @@ fn afters() -> Vec<After> {
             then(SET_SORTED, json!({ "column": one_column("n") }))
         }),
         after("the greatest over the column", |claim| {
-            then(
-                "LazyFrame.with_columns",
-                json!({ "named_exprs": doc::named(vec![(
-                    "w",
-                    column_then(
-                        claim.column,
-                        vec![
-                            call("Expr.max", json!({})),
-                            call(
-                                "Expr.over",
-                                json!({ "partition_by": many(vec![column(claim.column)]) }),
-                            ),
-                        ],
-                    ),
-                )]) }),
-            )
+            greatest_over("LazyFrame.with_columns", claim)
         }),
         after("with_row_index", |_| {
             then("LazyFrame.with_row_index", json!({}))
         }),
+        after("cast the column to String", |claim| {
+            cast_to(claim, "String")
+        }),
+        after("cast the column to Float64", |claim| {
+            cast_to(claim, "Float64")
+        }),
+        after("clear", |_| then("LazyFrame.clear", json!({}))),
+        after("drop_nans", |_| then("LazyFrame.drop_nans", json!({}))),
+        after("fill_nan", |_| {
+            then("LazyFrame.fill_nan", json!({ "value": doc::float(0.5) }))
+        }),
+        after("first", |_| then("LazyFrame.first", json!({}))),
+        after("last", |_| then("LazyFrame.last", json!({}))),
+        after("limit of one row", |_| {
+            then("LazyFrame.limit", json!({ "n": doc::integer(1) }))
+        }),
+        after("tail of one row", |_| {
+            then("LazyFrame.tail", json!({ "n": doc::integer(1) }))
+        }),
+        after("slice from the second row", |_| {
+            then("LazyFrame.slice", json!({ "offset": doc::integer(1) }))
+        }),
+        after("gather_every second row", |_| {
+            then("LazyFrame.gather_every", json!({ "n": doc::integer(2) }))
+        }),
+        after("gather the first row", |_| {
+            then(
+                "LazyFrame.gather",
+                json!({
+                    "indices": many(vec![doc::integer(0)]),
+                    "null_on_oob": doc::boolean(true),
+                }),
+            )
+        }),
+        after("remove the nulls of the column", |claim| {
+            then(
+                "LazyFrame.remove",
+                json!({ "predicates": many(vec![column_then(
+                    claim.column,
+                    vec![call("Expr.is_null", json!({}))],
+                )]) }),
+            )
+        }),
+        after("select_seq the column", |claim| {
+            then(
+                "LazyFrame.select_seq",
+                json!({ "exprs": many(vec![column(claim.column)]) }),
+            )
+        }),
+        after("with_columns_seq, the greatest over the column", |claim| {
+            greatest_over("LazyFrame.with_columns_seq", claim)
+        }),
+        after_beside("explode a list beside the column", Beside::List, |_| {
+            then("LazyFrame.explode", json!({ "columns": one_column("l") }))
+        }),
+        after_beside("unnest a struct beside the column", Beside::Struct, |_| {
+            then("LazyFrame.unnest", json!({ "columns": one_column("s") }))
+        }),
+        after("unpivot n and m beside the column", |claim| {
+            then(
+                "LazyFrame.unpivot",
+                json!({
+                    "on": { "columns": ["n", "m"] },
+                    "index": one_column(claim.column),
+                }),
+            )
+        }),
+        after("pivot by the column, the sum of m", |claim| {
+            pivoted("n", "on_n", claim.column, "m", "Expr.sum")
+        }),
+        after("pivot the greatest of the column", |claim| {
+            pivoted("k", "on_k", "n", claim.column, "Expr.max")
+        }),
     ];
-    steps.push(After {
-        label: "inner join on the column, the other table marked",
-        step: |claim| joined(claim, "inner"),
-        other_is_marked: true,
-    });
+    for joins in [
+        after_join(
+            "inner join on the column",
+            "inner join on the column, the other table marked",
+            |claim| joined(claim, "inner"),
+        ),
+        after_join(
+            "left join on the column",
+            "left join on the column, the other table marked",
+            |claim| joined(claim, "left"),
+        ),
+        after_join(
+            "right join on the column",
+            "right join on the column, the other table marked",
+            |claim| joined(claim, "right"),
+        ),
+        after_join(
+            "full join on the column",
+            "full join on the column, the other table marked",
+            |claim| joined(claim, "full"),
+        ),
+        after_join(
+            "semi join on the column",
+            "semi join on the column, the other table marked",
+            |claim| joined(claim, "semi"),
+        ),
+        after_join(
+            "anti join on the column",
+            "anti join on the column, the other table marked",
+            |claim| joined(claim, "anti"),
+        ),
+        after_join("cross join", "cross join, the other table marked", |_| {
+            then(
+                "LazyFrame.join",
+                json!({ "other": { "table": "other" }, "how": doc::choice("cross") }),
+            )
+        }),
+    ] {
+        steps.extend(joins);
+    }
     steps
 }
 
@@ -473,22 +647,35 @@ fn after_axis() -> Choices<usize> {
             .map(|(at, after)| (after.label, at)),
     )
     .leave_out(
-        "a pivot",
-        "a pivot groups by its index, which the steps that group hold",
+        "`having`, and the calls that finish a grouped step other than `len` and `agg`: `all`, \
+         `first`, `head`, `last`, `max`, `mean`, `median`, `min`, `n_unique`, `quantile`, `sum` \
+         and `tail`",
+        "the keys of the `group_by` read the claim and are crossed, and what a lacking column \
+         does depends on which columns the finish reads",
     )
-    .leave_out(
-        "tail, slice, first, last, limit and gather_every",
-        "they take rows by their position, as head does",
-    )
-    .leave_out(
-        "explode, unnest and unpivot",
-        "they reshape a list, a struct or columns of values, and read no order of rows",
-    )
-    .leave_out(
-        "cast, drop_nans, fill_nan, clear, gather, remove, select_seq and with_columns_seq",
-        "they are the methods of an expression or the steps that filter and select, which the \
-         steps of this axis and the grids of `set_sorted` of an expression hold",
-    )
+}
+
+/// Every step of a table that the catalogue holds follows a claim in the grids.
+#[test]
+fn every_step_of_a_table_follows_a_claim() {
+    let claim = Claim {
+        column: "c",
+        descending: false,
+        nulls_last: false,
+    };
+    let crossed: BTreeSet<String> = afters()
+        .iter()
+        .map(|after| {
+            let step = (after.step)(&claim);
+            step["call"]["entry"].as_str().expect("an entry").to_owned()
+        })
+        .collect();
+    let steps: BTreeSet<String> = dageist_catalog::entries()
+        .iter()
+        .filter(|entry| matches!(entry.kind(), EntryKind::Frame | EntryKind::Grouping))
+        .map(|entry| entry.id().as_str().to_owned())
+        .collect();
+    assert_eq!(crossed, steps);
 }
 
 /// The columns a claim names beside the claimed column.
@@ -535,6 +722,7 @@ enum Data {
     /// The rows with `descending` the other way, which the claim is false of where they differ.
     Reversed,
     /// The world's rows: a value, a null and another value, which no claim of an order is true of.
+    /// The rows of the column of the `Null` dtype are all null.
     #[default]
     NullBetween,
     NoRows,
@@ -595,9 +783,32 @@ struct Then {
     engine: Option<Engine>,
 }
 
-/// The table of the cell: the column and the helpers, with the rows of its data.
-fn table_of(point: &Then, held: &Column) -> Result<DataFrame, String> {
-    let table = World::get().of(&[held.label.as_str()]);
+/// The table of the cell: the column and the helpers, the column its step reads beside them, with
+/// the rows of its data.
+fn table_of(point: &Then, held: &Column, beside: Option<Beside>) -> Result<DataFrame, String> {
+    let mut table = World::get().of(&[held.label.as_str()]);
+    let added = match beside {
+        Some(Beside::List) => Some(
+            ListChunked::from_iter((1..=3_i64).map(|item| Some(Series::new("".into(), [item]))))
+                .into_series()
+                .with_name("l".into()),
+        ),
+        Some(Beside::Struct) => Some(
+            StructChunked::from_series(
+                "s".into(),
+                3,
+                [Series::new("x".into(), [1_i64, 2, 3])].iter(),
+            )
+            .map_err(|error| error.to_string())?
+            .into_series(),
+        ),
+        None => None,
+    };
+    if let Some(added) = added {
+        table
+            .with_column(added.into())
+            .map_err(|error| error.to_string())?;
+    }
     let (descending, nulls_last) = point.setting;
     let by: Vec<&str> = match point.claimed {
         Claimed::BeforeN => vec![held.name.as_str(), "n"],
@@ -619,19 +830,69 @@ fn table_of(point: &Then, held: &Column) -> Result<DataFrame, String> {
     })
 }
 
-/// The other table of a join: the table of the cell, with the joined column marked where asked.
-fn other_of(table: &DataFrame, name: &str, mark: Option<(bool, bool)>) -> DataFrame {
-    let mut other = table.clone();
-    if let Some((descending, _)) = mark {
-        let mut held = other.column(name).expect("the joined column").clone();
-        held.set_sorted_flag(if descending {
-            IsSorted::Descending
-        } else {
-            IsSorted::Ascending
-        });
-        other.with_column(held).expect("the column back");
+/// The tables connected to the second step of a cell: the other table of a join, and the values a
+/// pivot makes columns for.
+struct Others {
+    other: DataFrame,
+    /// The other table as a join is given it: its plan, which holds the claim where the step says.
+    other_plan: LazyFrame,
+    on_n: DataFrame,
+    on_k: DataFrame,
+}
+
+impl Others {
+    /// The other table is the table of the cell. Where `marked` holds a claim, its plan ends with
+    /// that claim, as the output of a transform whose last step is `set_sorted` does.
+    fn new(table: &DataFrame, marked: Option<Value>) -> Result<Self, String> {
+        let plan = table.clone().lazy();
+        let other_plan = match marked {
+            Some(claim) => {
+                let text = doc::document(vec![doc::step("s", SET_SORTED, claim)]);
+                let document = Document::read(&text, asked_policy())
+                    .map_err(|error| format!("not a document: {error}"))?;
+                let none = |_: &str| None;
+                let literals = |_: &str| None;
+                ask::plan_of(document.steps(), plan, Connected::new(&none, &literals))?
+            }
+            None => plan,
+        };
+        let of = |series: Series| {
+            DataFrame::new(2, vec![series.into()]).map_err(|error| error.to_string())
+        };
+        Ok(Self {
+            other: table.clone(),
+            other_plan,
+            on_n: of(Series::new("n".into(), [1_i64, 2]))?,
+            on_k: of(Series::new("k".into(), ["a", "b"]))?,
+        })
     }
-    other
+
+    fn plan(&self, name: &str) -> Option<LazyFrame> {
+        match name {
+            "other" => Some(self.other_plan.clone()),
+            "on_n" => Some(self.on_n.clone().lazy()),
+            "on_k" => Some(self.on_k.clone().lazy()),
+            _ => None,
+        }
+    }
+
+    fn inputs(&self) -> Inputs {
+        let mut inputs = Inputs::new();
+        for (name, table) in [
+            ("other", &self.other),
+            ("on_n", &self.on_n),
+            ("on_k", &self.on_k),
+        ] {
+            inputs
+                .add_frame(
+                    name,
+                    name,
+                    &fixture_engine().frame_from_lazy(table.clone().lazy()),
+                )
+                .expect("a table that is connected once");
+        }
+        inputs
+    }
 }
 
 fn execute(
@@ -639,9 +900,9 @@ fn execute(
     engine: Engine,
     document: &Document,
     table: &DataFrame,
-    other: &DataFrame,
+    others: &Others,
 ) -> Result<DataFrame, String> {
-    let tables = |name: &str| (name == "other").then(|| other.clone().lazy());
+    let tables = |name: &str| others.plan(name);
     let literals = |_: &str| None;
     let connected = Connected::new(&tables, &literals);
     match run {
@@ -671,7 +932,9 @@ fn walk_words(found: &WalkRefusal) -> String {
 fn judged_after(point: &Then) -> Judged<Outcome> {
     let unbuildable = |reason: String| Judged::new(Outcome::Unbuildable(reason));
     let held = point.column.as_ref().expect("a column");
-    let table = match table_of(point, held) {
+    let steps = afters();
+    let step = &steps[point.after];
+    let table = match table_of(point, held, step.beside) {
         Ok(table) => table,
         Err(reason) => return unbuildable(reason),
     };
@@ -687,37 +950,33 @@ fn judged_after(point: &Then) -> Judged<Outcome> {
         descending,
         nulls_last,
     };
-    let steps = afters();
-    let step = &steps[point.after];
-    let other = other_of(
-        &table,
-        &held.name,
-        step.other_is_marked.then_some(point.setting),
-    );
+    let claim_of = |columns: &Names| {
+        arguments(
+            columns,
+            &BooleansPerKey::One(descending),
+            &BooleansPerKey::One(nulls_last),
+        )
+    };
+    // The other table holds no `zz`, so that it claims the columns it has.
+    let marked = step.other_is_marked.then(|| {
+        claim_of(&match point.claimed {
+            Claimed::BeforeN => names(&[&held.name], &["n"]),
+            _ => names(&[&held.name], &[]),
+        })
+    });
+    let others = match Others::new(&table, marked) {
+        Ok(others) => others,
+        Err(reason) => return unbuildable(reason),
+    };
     let text = doc::document(vec![
-        doc::step(
-            "s",
-            SET_SORTED,
-            arguments(
-                &claimed,
-                &BooleansPerKey::One(descending),
-                &BooleansPerKey::One(nulls_last),
-            ),
-        ),
+        doc::step("s", SET_SORTED, claim_of(&claimed)),
         (step.step)(&claim),
     ]);
     let document = match Document::read(&text, asked_policy()) {
         Ok(document) => document,
         Err(error) => return unbuildable(format!("not a document: {error}")),
     };
-    let mut inputs = Inputs::new();
-    inputs
-        .add_frame(
-            "other",
-            "other",
-            &fixture_engine().frame_from_lazy(other.clone().lazy()),
-        )
-        .expect("a table that is connected once");
+    let inputs = others.inputs();
     let schema = from_polars_schema(table.schema());
     let walked = with_engine(|context| {
         let mut refusal = None;
@@ -737,7 +996,7 @@ fn judged_after(point: &Then) -> Judged<Outcome> {
         (refusal, not_known)
     });
     let engine = point.engine.unwrap_or(Engine::Auto);
-    let ran = panics::watch(|| execute(point.run, engine, &document, &table, &other));
+    let ran = panics::watch(|| execute(point.run, engine, &document, &table, &others));
     let outcome = match (ran, walked) {
         (Err(_) | Ok(Err(_)), (Some(_), _)) => Outcome::BothRefuse,
         (Err(panic), (None, _)) => Outcome::PolarsPanicked(panic.to_string()),
@@ -793,11 +1052,13 @@ fn each_step_after_a_claim_of_a_column_the_table_lacks_is_what_polars_says() {
             [
                 ("a null between two values", Data::NullBetween),
                 ("no rows", Data::NoRows),
+                ("every column all null", Data::AllNull),
             ],
         )
         .leave_out(
-            "the rows in order, and rows of nulls",
-            "what Polars says of a column the table lacks does not depend on the rows",
+            "the rows in the claimed order and in the other order",
+            "they are the rows with a null between two values in another order, which does not \
+             change whether Polars accepts or refuses a claim of a column the table lacks",
         ),
         Choices::of("claim", [("ascending, nulls first", (false, false))]).leave_out(
             "every other setting",
@@ -818,15 +1079,21 @@ fn each_step_after_a_claim_of_a_column_the_table_lacks_is_what_polars_says() {
 fn known_of_the_steps() -> Vec<Known<Kind>> {
     let lists = || Pattern::new().contains_one_of("column", ["List(", "Array("]);
     let fills = ["fill_null forward", "fill_null backward", "fill_null max"];
+    let casts = ["cast the column to String", "cast the column to Float64"];
+    // The data of a table that holds no value to cast.
+    let no_values = ["no rows", "every column all null"];
     let mut known = vec![
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of("column", NO_CLASS).one_of(
                 "step",
-                fills.into_iter().chain([
+                fills.into_iter().chain(casts).chain([
                     "shift",
                     "filter on the column",
+                    "remove the nulls of the column",
                     "the greatest over the column",
+                    "with_columns_seq, the greatest over the column",
+                    "pivot the greatest of the column",
                 ]),
             ),
             "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell what \
@@ -836,7 +1103,9 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
             "before `Expr.fill_null`",
             "before `Expr.shift`",
             "before `Expr.is_not_null`",
+            "before `Expr.is_null`",
             "before `Expr.max`",
+            "before `Expr.cast`",
         ]),
         Known::new(
             Kind::WalkRefusesOnly,
@@ -846,6 +1115,40 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
              design",
         )
         .saying("rule element-dtype-is-measured"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            lists().one_of("step", casts).one_of("data", no_values),
+            "the tables do not measure the method on a list or an array of that inner dtype, which \
+             Polars may panic on, so the rule element-dtype-is-measured leaves it out, where Polars \
+             casts no value of a table of no row or of nulls alone: stricter by design",
+        )
+        .saying("rule element-dtype-is-measured"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .contains_one_of("column", ["List(", "Array(", "Struct(", "Duration("])
+                .one_of("step", casts)
+                .one_of("data", no_values),
+            "Polars refuses such a cast only where it converts a value, and accepts it on a table \
+             of no row or of nulls alone; the tables were measured on a column that holds values: \
+             stricter by design",
+        )
+        .saying_one_of(&[
+            "tables of Polars at Execution: cannot cast ",
+            "tables of Polars at Execution: casting from ",
+            "tables of Polars at Execution: conversion from `struct",
+        ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "String")
+                .is("step", "cast the column to Float64"),
+            "the tables were measured with the string 1d, which is not numeric, and the world's \
+             strings are of digits, which Polars parses as the numeric values it casts them to; a \
+             table of no row or of nulls alone holds no string to parse; the walk does not read \
+             the values and refuses the cast (#226)",
+        )
+        .saying("tables of Polars at Execution: conversion from `str` to `f"),
         Known::new(
             Kind::WalkRefusesOnly,
             lists()
@@ -879,15 +1182,16 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
         reverse(),
         words,
         "`reverse` of an Array of a dtype that is not numeric panics Polars, with a claim or \
-         without one, on rows and on none, in the in-memory engine: a Polars bug candidate (#292)",
+         without one, on rows and on none, in the in-memory engine, and the walk allows the step \
+         (#597): a Polars bug candidate (#292)",
     ));
     known.push(streaming_line(
         reverse(),
         words,
-        "`reverse` of an Array of a dtype that is not numeric panics Polars in the streaming \
-         engine, which the one Polars picks may be, where Polars has one or two threads and not \
-         where it has three or four, so that a run names these cells or none by the threads Polars \
-         has: a Polars bug candidate (#292)",
+        "`reverse` of an Array of a dtype that is not numeric panics Polars on rows in the \
+         streaming engine, which the one Polars picks may be, where Polars has one or two threads \
+         and not where it has three or four, so that a run names these cells or none by the \
+         threads Polars has, and the walk allows the step (#597): a Polars bug candidate (#292)",
     ));
     // The columns that hold one value in each row, of the dtypes whose greatest value Polars reads
     // from the mark of an order.
@@ -903,6 +1207,33 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
         .map(str::to_owned)
         .collect();
     if cfg!(debug_assertions) {
+        // `unpivot` repeats the index column by appending it to itself, a `Boolean` one too.
+        let appended: Vec<String> = unordered
+            .iter()
+            .cloned()
+            .chain(["Boolean".to_owned()])
+            .collect();
+        known.extend(by_in_memory_engine(
+            move || {
+                Pattern::new()
+                    .one_of("column", appended.clone())
+                    .is("data", "a null between two values")
+                    .is("step", "unpivot n and m beside the column")
+            },
+            "incorrect sorted flag",
+            "a debug build of Polars asserts, where `unpivot` appends the index column to itself \
+             and the column is marked as sorted, that the row the mark takes for its last value \
+             that is no null holds one; rows with a null between two values, which a claim of an \
+             order is false of, break it, in the in-memory engine; a release build does not check \
+             it, so that a claim that is false of the rows is the data's",
+            "a debug build of Polars asserts, where `unpivot` appends the index column to itself \
+             and the column is marked as sorted, that the row the mark takes for its last value \
+             that is no null holds one; rows with a null between two values break it, in the \
+             streaming engine, which the one Polars picks may be, where Polars has one thread and \
+             not where it has two, three or four, so that a run names these cells or none by the \
+             threads Polars has; a release build does not check it, so that a claim that is false \
+             of the rows is the data's",
+        ));
         known.extend(by_in_memory_engine(
             move || {
                 Pattern::new()
@@ -998,8 +1329,12 @@ fn known_of_a_lacking_column() -> Vec<Known<Kind>> {
                     "group_by the column, max of n",
                     "select n",
                     "select the column",
+                    "select_seq the column",
                     "drop the column",
                     "drop n",
+                    "unpivot n and m beside the column",
+                    "pivot by the column, the sum of m",
+                    "pivot the greatest of the column",
                     "median",
                     "quantile",
                     "mean",
@@ -1027,6 +1362,13 @@ fn known_of_a_lacking_column() -> Vec<Known<Kind>> {
         ),
         Known::new(
             Kind::WalkRefusesOnly,
+            lacking().is("step", "clear"),
+            "`clear` takes no row of the plan, and Polars accepts it after a claim of a column the \
+             table lacks, on a table with rows and on one with none: the walk refuses the claim, \
+             which is wrong whatever the rows, stricter by design",
+        ),
+        Known::new(
+            Kind::WalkRefusesOnly,
             streaming().is("data", "no rows").one_of(
                 "step",
                 [
@@ -1038,6 +1380,7 @@ fn known_of_a_lacking_column() -> Vec<Known<Kind>> {
                     "bottom_k",
                     "filter on the column",
                     "drop_nulls of the column",
+                    "remove the nulls of the column",
                 ],
             ),
             "on a table with no rows the streaming engine, which the one Polars picks may be, \
@@ -1049,13 +1392,45 @@ fn known_of_a_lacking_column() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             streaming()
-                .is("data", "a null between two values")
-                .is("column", "Null")
-                .one_of("step", ["filter on the column", "drop_nulls of the column"]),
+                .is("data", "no rows")
+                .starts("column", "Float")
+                .is("step", "drop_nans"),
+            "`drop_nans` of a table with a float column is a filter, which Polars pushes below the \
+             claim, of which the streaming engine, which the one Polars picks may be, looks up no \
+             column on a table with no rows: the walk refuses the claim, stricter by design",
+        ),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            streaming().is("data", "every column all null").one_of(
+                "step",
+                [
+                    "filter on the column",
+                    "drop_nulls of the column",
+                    "remove the nulls of the column",
+                ],
+            ),
             "a filter of the nulls of a column of nulls alone keeps no row, and Polars pushes it \
              below the claim, of which the streaming engine, which the one Polars picks may be, \
-             looks up no column where no row reaches it: the walk refuses the claim, stricter by \
-             design",
+             looks up no column where no row reaches it, where it looks it up on rows with a \
+             value: the walk refuses the claim, stricter by design",
+        ),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            streaming()
+                .is("data", "a null between two values")
+                .is("column", "Null")
+                .one_of(
+                    "step",
+                    [
+                        "filter on the column",
+                        "drop_nulls of the column",
+                        "remove the nulls of the column",
+                    ],
+                ),
+            "the rows of a column of the `Null` dtype are all null, so that a filter of its nulls \
+             keeps no row; Polars pushes it below the claim, of which the streaming engine, which \
+             the one Polars picks may be, looks up no column where no row reaches it: the walk \
+             refuses the claim, stricter by design",
         ),
     ]
     .into_iter()
