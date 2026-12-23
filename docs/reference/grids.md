@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 62 grid files with 396 grids. The engine worker judges the cells of 366 of them.
+The folder has 63 grid files with 400 grids. The engine worker judges the cells of 370 of them.
 
 ## Grid files
 
@@ -16,6 +16,7 @@ The folder has 62 grid files with 396 grids. The engine worker judges the cells 
 | --- | --- | --- | --- |
 | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | 10 | Yes | The grids of this file hold `Expr.dt.add_business_days`, `Expr.dt.is_business_day` and `polars.business_day_count` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | 11 | Yes | The grids of this file hold nine methods to Polars. Each of the methods follows another column, looks for a value or asks what a dtype holds. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`date_diff.rs`](../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) | 4 | Yes | The grids of this file hold `polars.date_diff` to Polars: they check that the walk and Polars both allow or both refuse the step of each cell, and that the walk gives the dtype that Polars gives. |
 | [`datetime_constants.rs`](../../crates/dageist-polars/fuzz/tests/grids/datetime_constants.rs) | 2 | Partly | The grids of this file ask about a `Datetime` literal that `polars.datetime` makes, in every time unit. The literal stands alone and as the bounds of a range. |
 | [`durations.rs`](../../crates/dageist-polars/fuzz/tests/grids/durations.rs) | 1 | No | The grid of this file asks the engine and Polars about a duration string. It asks this on each `Date` and `Datetime` receiver of a method that reads the string. |
 | [`ewm.rs`](../../crates/dageist-polars/fuzz/tests/grids/ewm.rs) | 6 | Yes | The grids of this file hold the exponentially weighted methods of `Expr` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
@@ -105,6 +106,10 @@ The folder has 62 grid files with 396 grids. The engine worker judges the cells 
 | `by-and-bounds-pairs` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
 | `by-and-bounds-receivers` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
 | `column-direct-cuts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
+| `date-diff-columns` | [`date_diff.rs`](../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) | Yes |
+| `date-diff-contexts` | [`date_diff.rs`](../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) | Yes |
+| `date-diff-forms` | [`date_diff.rs`](../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) | Yes |
+| `date-diff-pairs` | [`date_diff.rs`](../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) | Yes |
 | `datetime-constants` | [`datetime_constants.rs`](../../crates/dageist-polars/fuzz/tests/grids/datetime_constants.rs) | Yes |
 | `datetime-edges` | [`datetime_constants.rs`](../../crates/dageist-polars/fuzz/tests/grids/datetime_constants.rs) | No |
 | `durations-strings` | [`durations.rs`](../../crates/dageist-polars/fuzz/tests/grids/durations.rs) | No |

@@ -23,6 +23,7 @@
     "column-place-is-in-the-table",
     "concat-arr-meets-one-dtype",
     "condition-predicate-is-boolean",
+    "date-diff-takes-dates-or-times",
     "decimal-scale-is-in-range",
     "duration-is-valid",
     "element-dtype-is-implemented",

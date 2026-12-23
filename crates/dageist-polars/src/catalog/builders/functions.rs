@@ -6,11 +6,12 @@ use super::datetimes::time_unit;
 use super::reading::{integer, optional_dtype, refused, required_columns};
 use crate::polars_types::python_dtype_name;
 use dageist_catalog::KindName;
-use dageist_catalog::choices::{AMBIGUOUS, CLOSED, EPOCH_UNIT, TIME_UNIT};
+use dageist_catalog::choices::{AMBIGUOUS, CLOSED, DATE_DIFF_UNIT, EPOCH_UNIT, TIME_UNIT};
 use dageist_catalog::datetime::{Part as DatetimePart, Parts as DatetimeParts, nanosecond_refusal};
 use dageist_catalog::interval::range_interval;
 use polars::chunked_array::temporal::string::StringMethods;
-use polars::lazy::dsl::{date_range, time_range};
+use polars::lazy::dsl::{date_diff, date_range, time_range};
+use polars::lazy::prelude::DateDiffUnit;
 use polars::prelude::{
     AnyValue, ClosedInterval, ClosedWindow, DataType, DatetimeArgs, Duration, DurationArgs, Expr,
     IntoSeries, NULL, NamedFrom, Operator, PlSmallStr, PolarsError, PolarsResult, Scalar, Series,
@@ -407,6 +408,33 @@ pub(super) fn polars_int_range(arguments: &Arguments) -> Result<Expr, BuildError
     };
     let dtype = optional_dtype(arguments, "dtype")?.unwrap_or(DataType::Int64);
     Ok(int_range(start, end, integer(arguments, "step", 1)?, dtype))
+}
+
+/// `polars.date_diff`: the `unit` boundaries crossed from `start` to `end`.
+pub(super) fn polars_date_diff(arguments: &Arguments) -> Result<Expr, BuildError> {
+    if arguments.get("unit").is_none() {
+        return Err(BuildError::Missing {
+            parameter: "unit".into(),
+        });
+    }
+    let unit = match arguments.choice("unit", DATE_DIFF_UNIT, "day")? {
+        "year" => DateDiffUnit::Year,
+        "quarter" => DateDiffUnit::Quarter,
+        "month" => DateDiffUnit::Month,
+        "week" => DateDiffUnit::Week,
+        "hour" => DateDiffUnit::Hour,
+        "minute" => DateDiffUnit::Minute,
+        "second" => DateDiffUnit::Second,
+        "millisecond" => DateDiffUnit::Millisecond,
+        "microsecond" => DateDiffUnit::Microsecond,
+        "nanosecond" => DateDiffUnit::Nanosecond,
+        _ => DateDiffUnit::Day,
+    };
+    Ok(date_diff(
+        arguments.required_expression("start")?,
+        arguments.required_expression("end")?,
+        unit,
+    ))
 }
 
 /// `polars.date_range`: the dates from `start` to `end`, an interval apart.

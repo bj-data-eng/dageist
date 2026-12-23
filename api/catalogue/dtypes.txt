@@ -35,7 +35,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 260961 combinations: 55500 allowed; 135967 refused when Polars resolved the schema, 69494 when it ran the rows, 0 when it ran the empty table.
+# 261013 combinations: 55510 allowed; 135967 refused when Polars resolved the schema, 69536 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.abs | - | Array(Int64, 2) | - | refused rows: `abs` operation not supported for dtype `array[i64, 2]`
 Expr.abs | - | Boolean | - | refused rows: `abs` operation not supported for dtype `bool`
@@ -252471,6 +252471,58 @@ polars.date | year | - | UInt16 | allowed Date many
 polars.date | year | - | UInt32 | allowed Date many
 polars.date | year | - | UInt64 | allowed Date many
 polars.date | year | - | UInt8 | allowed Date many
+polars.date_diff | end | - | Array(Int64, 2) | refused rows: `date_diff` expects Date, Datetime or Time inputs, got array[i64, 2]
+polars.date_diff | end | - | Boolean | refused rows: `date_diff` expects Date, Datetime or Time inputs, got bool
+polars.date_diff | end | - | Date | allowed Int64 many
+polars.date_diff | end | - | Datetime(us) | allowed Int64 many
+polars.date_diff | end | - | Datetime(us, UTC) | allowed Int64 many
+polars.date_diff | end | - | Decimal(10, 2) | refused rows: `date_diff` expects Date, Datetime or Time inputs, got decimal[10,2]
+polars.date_diff | end | - | Duration(us) | refused rows: `date_diff` expects Date, Datetime or Time inputs, got duration[μs]
+polars.date_diff | end | - | Float16 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got f16
+polars.date_diff | end | - | Float32 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got f32
+polars.date_diff | end | - | Float64 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got f64
+polars.date_diff | end | - | Int128 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got i128
+polars.date_diff | end | - | Int16 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got i16
+polars.date_diff | end | - | Int32 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got i32
+polars.date_diff | end | - | Int64 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got i64
+polars.date_diff | end | - | Int8 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got i8
+polars.date_diff | end | - | List(Int64) | refused rows: `date_diff` expects Date, Datetime or Time inputs, got list[i64]
+polars.date_diff | end | - | List(String) | refused rows: `date_diff` expects Date, Datetime or Time inputs, got list[str]
+polars.date_diff | end | - | Null | allowed Int64 many
+polars.date_diff | end | - | String | refused rows: `date_diff` expects Date, Datetime or Time inputs, got str
+polars.date_diff | end | - | Struct(x: Int64, y: String) | refused rows: `date_diff` expects Date, Datetime or Time inputs, got struct[2]
+polars.date_diff | end | - | Time | allowed Int64 many
+polars.date_diff | end | - | UInt128 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got u128
+polars.date_diff | end | - | UInt16 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got u16
+polars.date_diff | end | - | UInt32 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got u32
+polars.date_diff | end | - | UInt64 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got u64
+polars.date_diff | end | - | UInt8 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got u8
+polars.date_diff | start | - | Array(Int64, 2) | refused rows: `date_diff` expects Date, Datetime or Time inputs, got array[i64, 2]
+polars.date_diff | start | - | Boolean | refused rows: `date_diff` expects Date, Datetime or Time inputs, got bool
+polars.date_diff | start | - | Date | allowed Int64 many
+polars.date_diff | start | - | Datetime(us) | allowed Int64 many
+polars.date_diff | start | - | Datetime(us, UTC) | allowed Int64 many
+polars.date_diff | start | - | Decimal(10, 2) | refused rows: `date_diff` expects Date, Datetime or Time inputs, got decimal[10,2]
+polars.date_diff | start | - | Duration(us) | refused rows: `date_diff` expects Date, Datetime or Time inputs, got duration[μs]
+polars.date_diff | start | - | Float16 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got f16
+polars.date_diff | start | - | Float32 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got f32
+polars.date_diff | start | - | Float64 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got f64
+polars.date_diff | start | - | Int128 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got i128
+polars.date_diff | start | - | Int16 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got i16
+polars.date_diff | start | - | Int32 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got i32
+polars.date_diff | start | - | Int64 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got i64
+polars.date_diff | start | - | Int8 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got i8
+polars.date_diff | start | - | List(Int64) | refused rows: `date_diff` expects Date, Datetime or Time inputs, got list[i64]
+polars.date_diff | start | - | List(String) | refused rows: `date_diff` expects Date, Datetime or Time inputs, got list[str]
+polars.date_diff | start | - | Null | allowed Int64 many
+polars.date_diff | start | - | String | refused rows: `date_diff` expects Date, Datetime or Time inputs, got str
+polars.date_diff | start | - | Struct(x: Int64, y: String) | refused rows: `date_diff` expects Date, Datetime or Time inputs, got struct[2]
+polars.date_diff | start | - | Time | allowed Int64 many
+polars.date_diff | start | - | UInt128 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got u128
+polars.date_diff | start | - | UInt16 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got u16
+polars.date_diff | start | - | UInt32 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got u32
+polars.date_diff | start | - | UInt64 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got u64
+polars.date_diff | start | - | UInt8 | refused rows: `date_diff` expects Date, Datetime or Time inputs, got u8
 polars.date_range | end | - | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 polars.date_range | end | - | Boolean | refused schema: 'start' must be Date or Datetime, got Boolean
 polars.date_range | end | - | Date | allowed Date counted

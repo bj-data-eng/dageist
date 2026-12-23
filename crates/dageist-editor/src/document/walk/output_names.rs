@@ -716,8 +716,8 @@ pub(super) fn root_output_name(
             Some(Value::Expression(first)) => key_name(first, reading)?,
             _ => None,
         },
-        // The days between two dates are named as the `start` argument is.
-        "polars.business_day_count" => match root.argument("start") {
+        // What is counted between two values is named as the `start` argument is.
+        "polars.business_day_count" | "polars.date_diff" => match root.argument("start") {
             Some(Value::Expression(first)) => key_name(first, reading)?,
             _ => None,
         },

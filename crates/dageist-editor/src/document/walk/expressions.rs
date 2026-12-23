@@ -24,7 +24,8 @@ use super::output_names::{
 };
 use super::structs::{StructInput, width_after};
 use super::time::{
-    Supertype, incompatible_bounds, is_folded_into_a_literal, range_class, unit_after,
+    Supertype, date_diff_refused, incompatible_bounds, is_folded_into_a_literal, range_class,
+    unit_after,
 };
 use super::{
     Around, Cur, FieldsAt, NameAt, Operand, Taken, Valued, WalkedCall, WalkedExpression, Walker,
@@ -197,10 +198,11 @@ impl Walker<'_> {
                 let takes_expressions = takes_expressions(entry);
                 let counted_by_arguments = Counting::of(entry, &[]) == Some(Counting::TheArguments);
                 // The two ends of a range of `Datetime` values are in one time zone, as the two
-                // ends of a linear space are: Polars finds no dtype that two zones have in common.
+                // ends of a linear space and of a `date_diff` are: Polars finds no dtype that two
+                // zones have in common.
                 let clash = if matches!(
                     root.entry_id(),
-                    "polars.datetime_range" | "polars.linear_space"
+                    "polars.date_diff" | "polars.datetime_range" | "polars.linear_space"
                 ) {
                     self.bounds_clash(&root_arguments)
                 } else if coerces_to_supertype(root.entry_id()) {
@@ -378,6 +380,16 @@ impl Walker<'_> {
                         || self.gathers_other_parts(&root_arguments))
                 {
                     verdict = Verdict::Refused(rule_refusal(Rule::ConcatArrMeetsOneDtype));
+                }
+                // Polars finds what `date_diff` cannot count between only at execution, which the
+                // tables judge one value at a time.
+                if verdict.is_allowed()
+                    && let Some(said) = date_diff_refused(root, &root_arguments)
+                {
+                    verdict = Verdict::Refused(rule_refusal_because(
+                        Rule::DateDiffTakesDatesOrTimes,
+                        &said,
+                    ));
                 }
                 // The positions of the values of a condition that hold are a count, as many as
                 // the values it is at most.
@@ -2596,6 +2608,7 @@ fn broadcasts_its_inputs(function: &str) -> bool {
             | "polars.concat_list"
             | "polars.corr"
             | "polars.cov"
+            | "polars.date_diff"
             | "polars.format"
             | "polars.rolling_corr"
             | "polars.rolling_cov"
@@ -2609,11 +2622,16 @@ fn ranks_every_row(function: &str) -> bool {
 }
 
 /// Whether a function gives the one dtype whatever it is given, which its table line says: the
-/// positions of rows, a string, and the number of business days between two dates.
+/// positions of rows, a string, and the numbers of business days or of unit boundaries between two
+/// values.
 fn gives_one_dtype(function: &str) -> bool {
     matches!(
         function,
-        "polars.arg_sort_by" | "polars.arg_where" | "polars.business_day_count" | "polars.format"
+        "polars.arg_sort_by"
+            | "polars.arg_where"
+            | "polars.business_day_count"
+            | "polars.date_diff"
+            | "polars.format"
     )
 }
 

@@ -2642,6 +2642,35 @@ hint = "dtype of the resulting column"
 name = "eager"
 hint = "evaluate immediately and return a Series"
 
+[entries."polars.date_diff"]
+name = "date_diff"
+hint = "number of unit boundaries crossed from start to end"
+
+[entries."polars.date_diff".parameters.start]
+name = "start"
+hint = "start Date, Datetime or Time values"
+
+[entries."polars.date_diff".parameters.end]
+name = "end"
+hint = "end values"
+
+[entries."polars.date_diff".parameters.unit]
+name = "unit"
+hint = "unit to count; Time values take units shorter than a day"
+
+[entries."polars.date_diff".parameters.unit.choices]
+year = "year"
+quarter = "quarter"
+month = "month"
+week = "week"
+day = "day"
+hour = "hour"
+minute = "minute"
+second = "second"
+millisecond = "millisecond"
+microsecond = "microsecond"
+nanosecond = "nanosecond"
+
 [entries."polars.date_range"]
 name = "date_range"
 hint = "range of Date values from start to end, in steps of interval"

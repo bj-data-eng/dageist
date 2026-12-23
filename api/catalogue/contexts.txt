@@ -67,6 +67,7 @@
 #   column-place-is-in-the-table: `nth` takes indices `-n <= i < n` for a table of `n` columns, and `first` and `last` need a column. Use an index the table holds, or set `strict=False`.
 #   concat-arr-meets-one-dtype: The expressions of `concat_arr` must have one inner dtype, time unit and `Decimal` precision, and a literal without an explicit dtype stands only beside such literals, all integers or all floats. Cast them to one dtype.
 #   condition-predicate-is-boolean: The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.
+#   date-diff-takes-dates-or-times: `date_diff` takes two `Time` values, or two values that are each a `Date` or a `Datetime`, and counts `Time` values only in units shorter than a day. Cast one value, or count in `hour` or a shorter unit.
 #   decimal-scale-is-in-range: `scale` of `str.to_decimal` must be `0 <= scale <= 38`. Set `scale` to an integer in that range.
 #   duration-is-valid: A duration must be a valid duration string, such as `1d` or `2h30m`, in bounds and accepted by its method; `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit. Correct it.
 #   element-dtype-is-implemented: On an `Array`, `arr.min`, `arr.max` and `reverse` need an integer or float inner dtype; `list.mean` takes no `List(Float16)`; and `list.set_union` and the other set methods take no inner dtypes with a `Struct` supertype, nor `Null` beside `Null`, `List` or `Array`. Cast the inner dtype.
@@ -163,7 +164,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 38160 combinations: 26362 allowed; 5080 refused when Polars resolved the schema, 6718 when it ran the rows, 0 when it ran the empty table.
+# 38250 combinations: 26426 allowed; 5090 refused when Polars resolved the schema, 6734 when it ran the rows, 0 when it ran the empty table.
 #
 ChainedThen.otherwise | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed -
 ChainedThen.otherwise | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
@@ -35805,6 +35806,96 @@ polars.date | sort > over.partition_by | continues | - | - | - | allowed Date ma
 polars.date | sort > over.partition_by | ends | - | - | - | allowed Date many
 polars.date | sort | continues | - | - | - | allowed Date many
 polars.date | sort | ends | - | - | - | allowed Date many
+polars.date_diff | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int64 many
+polars.date_diff | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+polars.date_diff | aggregate > condition.value | continues | - | - | - | allowed Int64 many
+polars.date_diff | aggregate > condition.value | ends | - | - | - | allowed Int64 many
+polars.date_diff | aggregate > over.order_by | continues | - | - | key-is-elementwise | allowed Int64 many
+polars.date_diff | aggregate > over.order_by | ends | - | - | key-is-elementwise | allowed Int64 many
+polars.date_diff | aggregate > over.partition_by | continues | - | - | key-is-elementwise | allowed Int64 many
+polars.date_diff | aggregate > over.partition_by | ends | - | - | key-is-elementwise | allowed Int64 many
+polars.date_diff | aggregate | continues | - | - | - | allowed Int64 many
+polars.date_diff | aggregate | ends | - | - | - | allowed Int64 many
+polars.date_diff | filter > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int64 many
+polars.date_diff | filter > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+polars.date_diff | filter > condition.value | continues | - | - | filter-predicate-is-boolean | allowed Int64 many
+polars.date_diff | filter > condition.value | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Int64`
+polars.date_diff | filter > over.order_by | continues | - | - | - | allowed Int64 many
+polars.date_diff | filter > over.order_by | ends | - | - | - | allowed Int64 many
+polars.date_diff | filter > over.partition_by | continues | - | - | - | allowed Int64 many
+polars.date_diff | filter > over.partition_by | ends | - | - | - | allowed Int64 many
+polars.date_diff | filter | continues | - | - | filter-predicate-is-boolean | allowed Int64 many
+polars.date_diff | filter | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Int64`
+polars.date_diff | group_key > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int64 many
+polars.date_diff | group_key > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+polars.date_diff | group_key > condition.value | continues | - | - | - | allowed Int64 many
+polars.date_diff | group_key > condition.value | ends | - | - | - | allowed Int64 many
+polars.date_diff | group_key > over.order_by | continues | - | - | - | allowed Int64 many
+polars.date_diff | group_key > over.order_by | ends | - | - | - | allowed Int64 many
+polars.date_diff | group_key > over.partition_by | continues | - | - | - | allowed Int64 many
+polars.date_diff | group_key > over.partition_by | ends | - | - | - | allowed Int64 many
+polars.date_diff | group_key | continues | - | - | - | allowed Int64 many
+polars.date_diff | group_key | ends | - | - | - | allowed Int64 many
+polars.date_diff | having > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int64 many
+polars.date_diff | having > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+polars.date_diff | having > condition.value | continues | - | - | having-casts-to-boolean | allowed Int64 many
+polars.date_diff | having > condition.value | ends | - | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Int64', to: 'Boolean')
+polars.date_diff | having > over.order_by | continues | - | - | key-is-elementwise | allowed Int64 many
+polars.date_diff | having > over.order_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.date_diff | having > over.partition_by | continues | - | - | key-is-elementwise | allowed Int64 many
+polars.date_diff | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.date_diff | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed Int64 many
+polars.date_diff | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Int64', to: 'Boolean')
+polars.date_diff | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int64 many
+polars.date_diff | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed Int64 many
+polars.date_diff | join_left > condition.value | continues | - | - | - | allowed Int64 many
+polars.date_diff | join_left > condition.value | ends | - | - | - | allowed Int64 many
+polars.date_diff | join_left > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.date_diff | join_left > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.date_diff | join_left > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.date_diff | join_left > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.date_diff | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+polars.date_diff | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+polars.date_diff | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int64 many
+polars.date_diff | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `ra`
+polars.date_diff | join_right > condition.value | continues | - | - | - | allowed Int64 many
+polars.date_diff | join_right > condition.value | ends | - | - | - | allowed Int64 many
+polars.date_diff | join_right > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.date_diff | join_right > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.date_diff | join_right > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.date_diff | join_right > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.date_diff | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+polars.date_diff | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+polars.date_diff | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int64 many
+polars.date_diff | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+polars.date_diff | pivot_aggregate > condition.value | continues | - | - | - | allowed Int64 many
+polars.date_diff | pivot_aggregate > condition.value | ends | - | - | - | allowed Int64 many
+polars.date_diff | pivot_aggregate > over.order_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.date_diff | pivot_aggregate > over.order_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.date_diff | pivot_aggregate > over.partition_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.date_diff | pivot_aggregate > over.partition_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.date_diff | pivot_aggregate | continues | - | - | pivot-aggregate-gives-one-value | allowed Int64 many
+polars.date_diff | pivot_aggregate | ends | - | - | pivot-aggregate-gives-one-value | allowed Int64 many
+polars.date_diff | select > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int64 many
+polars.date_diff | select > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+polars.date_diff | select > condition.value | continues | - | - | - | allowed Int64 many
+polars.date_diff | select > condition.value | ends | - | - | - | allowed Int64 many
+polars.date_diff | select > over.order_by | continues | - | - | - | allowed Int64 many
+polars.date_diff | select > over.order_by | ends | - | - | - | allowed Int64 many
+polars.date_diff | select > over.partition_by | continues | - | - | - | allowed Int64 many
+polars.date_diff | select > over.partition_by | ends | - | - | - | allowed Int64 many
+polars.date_diff | select | continues | - | - | - | allowed Int64 many
+polars.date_diff | select | ends | - | - | - | allowed Int64 many
+polars.date_diff | sort > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int64 many
+polars.date_diff | sort > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+polars.date_diff | sort > condition.value | continues | - | - | - | allowed Int64 many
+polars.date_diff | sort > condition.value | ends | - | - | - | allowed Int64 many
+polars.date_diff | sort > over.order_by | continues | - | - | - | allowed Int64 many
+polars.date_diff | sort > over.order_by | ends | - | - | - | allowed Int64 many
+polars.date_diff | sort > over.partition_by | continues | - | - | - | allowed Int64 many
+polars.date_diff | sort > over.partition_by | ends | - | - | - | allowed Int64 many
+polars.date_diff | sort | continues | - | - | - | allowed Int64 many
+polars.date_diff | sort | ends | - | - | - | allowed Int64 many
 polars.date_range | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Date counted
 polars.date_range | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
 polars.date_range | aggregate > condition.value | continues | - | - | - | allowed Date counted

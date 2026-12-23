@@ -664,11 +664,16 @@ pub enum Rule {
     /// for it at schema resolution and a `signed` at execution. Give the literal a dtype, as
     /// `pl.lit(1, dtype=pl.Int64)` does, cast it, or reinterpret a column or an aggregation.
     OpenNumberIsNotReinterpreted,
+    /// `date_diff` counts between two `Time` values, or between two values that are each a `Date`
+    /// or a `Datetime`, a `Null` beside each, and between `Time` values only in a unit shorter than
+    /// a day. Polars refuses another pair, and a longer unit of `Time` values, at execution. Cast
+    /// one value to the dtype of the other, or count in `hour` or a shorter unit.
+    DateDiffTakesDatesOrTimes,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 98] = [
+    pub const ALL: [Self; 99] = [
         Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
@@ -680,6 +685,7 @@ impl Rule {
         Self::ColumnPlaceIsInTheTable,
         Self::ConcatArrMeetsOneDtype,
         Self::ConditionPredicateIsBoolean,
+        Self::DateDiffTakesDatesOrTimes,
         Self::DecimalScaleIsInRange,
         Self::DurationIsValid,
         Self::ElementDtypeIsImplemented,
@@ -778,6 +784,7 @@ impl Rule {
             Self::PivotAggregateReadsNoColumn => "pivot-aggregate-reads-no-column",
             Self::PivotAggregateGivesOneValue => "pivot-aggregate-gives-one-value",
             Self::ConditionPredicateIsBoolean => "condition-predicate-is-boolean",
+            Self::DateDiffTakesDatesOrTimes => "date-diff-takes-dates-or-times",
             Self::DecimalScaleIsInRange => "decimal-scale-is-in-range",
             Self::DurationIsValid => "duration-is-valid",
             Self::ElementDtypeIsImplemented => "element-dtype-is-implemented",

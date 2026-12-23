@@ -31,6 +31,20 @@ pub const MAPPING_STRATEGY: &[&str] = &["group_to_rows", "join", "explode"];
 /// The words Python's binding takes for `mode`. Polars' enum also has `to_zero`, which the
 /// documentation lists and the binding refuses, as `truncate` does it.
 pub const ROUND_MODE: &[&str] = &["half_to_even", "half_away_from_zero"];
+/// The units `date_diff` counts in, as Python's `DateDiffUnit` lists them.
+pub const DATE_DIFF_UNIT: &[&str] = &[
+    "year",
+    "quarter",
+    "month",
+    "week",
+    "day",
+    "hour",
+    "minute",
+    "second",
+    "millisecond",
+    "microsecond",
+    "nanosecond",
+];
 /// The words Python's `is_between` takes for `closed`, which sides of the interval hold their
 /// bound.
 pub const CLOSED: &[&str] = &["both", "left", "right", "none"];

@@ -115,6 +115,15 @@ Python builds the call.
   [output_names.rs](../../../../crates/dageist-editor/src/document/walk/output_names.rs) says how
   the walk names these calls.
 
+## Counting Between Two Temporal Values
+
+`polars.date_diff` counts the boundaries of a unit from `start` to `end`. Polars gives `Int64` at
+schema resolution for each pair of dtypes, and it refuses a pair at execution. The rule
+`date-diff-takes-dates-or-times` holds the pairs and the units. `moments-share-a-zone` refuses two
+`Datetime` values of two time zones, or a naive value beside a time-zone-aware one. Polars reads a
+`Date` beside a time-zone-aware `Datetime` as midnight UTC. The grids
+[date_diff.rs](../../../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) hold the function.
+
 ## The Duration String
 
 The methods `dt.offset_by`, `dt.truncate` and `dt.round` take a duration string as an expression,

@@ -120,7 +120,7 @@ describe('the offers at a context position', () => {
 
   it('offer every entry of the catalogue that is an expression, and no step', () => {
     const entries = decodeOffers(offersValue).entries;
-    expect(entries).toHaveLength(417);
+    expect(entries).toHaveLength(418);
     expect(entries.some((entry) => entry.entry.startsWith('LazyFrame.'))).toBe(false);
   });
 

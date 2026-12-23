@@ -6,8 +6,8 @@
 
 use crate::choices::{
     AMBIGUOUS, APPROX_QUANTILE_METHOD, BUILD_SIDE, BUSINESS_ROLL, CLOSED, COLUMN_NAMING,
-    CORRELATION_METHOD, EPOCH_UNIT, ERROR_TIGHTNESS, FILL_STRATEGY, HOW, MAINTAIN_ORDER,
-    MAPPING_STRATEGY, NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD,
+    CORRELATION_METHOD, DATE_DIFF_UNIT, EPOCH_UNIT, ERROR_TIGHTNESS, FILL_STRATEGY, HOW,
+    MAINTAIN_ORDER, MAPPING_STRATEGY, NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD,
     ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, STRING_ENCODING, TIME_UNIT, UNICODE_FORM,
     UNIQUE_KEEP, UPDATE_HOW, VALIDATE,
 };
@@ -4926,6 +4926,18 @@ pub(super) const ENTRIES: &[Entry] = &[
             required("year", EXPRESSION, Shape::One),
             required("month", EXPRESSION, Shape::One),
             required("day", EXPRESSION, Shape::One),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
+        id: EntryId("polars.date_diff"),
+        family: Family::Functions,
+        accepts: &[],
+        parameters: &[
+            required("start", EXPRESSION, Shape::One),
+            required("end", EXPRESSION, Shape::One),
+            required("unit", Kind::Choice(DATE_DIFF_UNIT), Shape::One),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,

@@ -61,3 +61,57 @@ fn the_interval_of_a_temporal_range_is_read_as_python_reads_it() {
     assert_eq!(dtype, DataType::Date);
     assert_eq!(values, [Some(0), Some(7), Some(14)]);
 }
+
+/// The count of `unit` boundaries from `start` to `end`, built through the catalogue.
+fn date_diff(start: Expr, end: Expr, unit: &str) -> (DataType, Vec<Option<i64>>) {
+    let arguments = Arguments::new()
+        .with("start", expression_arg(start))
+        .with("end", expression_arg(end))
+        .with("unit", Argument::Choice(unit.to_owned()));
+    integers_of(function("polars.date_diff", &arguments).expect("the count builds"))
+}
+
+#[test]
+fn date_diff_counts_the_boundaries_of_each_unit_from_start_to_end() {
+    let naive = DataType::Datetime(TimeUnit::Microseconds, None);
+    // 2023-12-31 23:59:59.999999, a Sunday, and 2025-05-07 01:02:03.000004, a Wednesday 493 days
+    // later, in microseconds since the Unix epoch.
+    let day = 86_400_000_000_i64;
+    let start = lit(19_722 * day + day - 1).cast(naive.clone());
+    let end = lit((19_723 + 492) * day + 3_723_000_004).cast(naive);
+    // Each boundary crossed: the years 2024 and 2025; the quarters from the last of 2023 to the
+    // second of 2025; the months from December 2023 to May 2025; the Mondays from 1 January 2024
+    // to 5 May 2025; the midnights; and, from the last hour, minute, second, millisecond and
+    // microsecond of the first day, those that start up to 01:02:03.000004 on the last.
+    let expected: [(&str, i64); 11] = [
+        ("year", 2),
+        ("quarter", 6),
+        ("month", 17),
+        ("week", 71),
+        ("day", 493),
+        ("hour", 493 * 24 + 1 - 23),
+        ("minute", 493 * 1_440 + 62 - 1_439),
+        ("second", 493 * 86_400 + 3_723 - 86_399),
+        ("millisecond", (493 * 86_400 + 3_723) * 1_000 - 86_399_999),
+        (
+            "microsecond",
+            (493 * 86_400 + 3_723) * 1_000_000 + 4 - 86_399_999_999,
+        ),
+        (
+            "nanosecond",
+            ((493 * 86_400 + 3_723) * 1_000_000 + 4 - 86_399_999_999) * 1_000,
+        ),
+    ];
+    for (unit, count) in expected {
+        let (dtype, values) = date_diff(start.clone(), end.clone(), unit);
+        assert_eq!(dtype, DataType::Int64, "{unit}");
+        assert_eq!(values, [Some(count)], "{unit}");
+        // The count is negative where `end` is before `start`.
+        let (_, back) = date_diff(end.clone(), start.clone(), unit);
+        assert_eq!(back, [Some(-count)], "{unit} backwards");
+    }
+    // Two `Time` values: 10:59 to 11:01 crosses one hour.
+    let time = |minutes: i64| lit(minutes * 60_000_000_000).cast(DataType::Time);
+    let (_, hours) = date_diff(time(659), time(661), "hour");
+    assert_eq!(hours, [Some(1)]);
+}

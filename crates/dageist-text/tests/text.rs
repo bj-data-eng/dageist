@@ -1302,3 +1302,10 @@ fn merge_sorted_and_update_are_written_and_read_back_as_the_calls_python_makes()
         "lf.update(other, on=\"a\", how=\"inner\")\n"
     );
 }
+
+#[test]
+fn a_count_of_unit_boundaries_is_written_as_python_calls_it_and_read_back() {
+    let text = "lf.with_columns(pl.date_diff(pl.col(\"start\"), pl.col(\"end\"), \"day\"))\n";
+    let document = read(text, TimeZonePolicy::Validate).expect("read");
+    assert_eq!(write(&document).expect("written"), text);
+}

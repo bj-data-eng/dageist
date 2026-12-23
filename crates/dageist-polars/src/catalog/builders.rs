@@ -1020,6 +1020,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ),
     ("polars.date", Build::Function(functions::polars_date)),
     (
+        "polars.date_diff",
+        Build::Function(functions::polars_date_diff),
+    ),
+    (
         "polars.date_range",
         Build::Function(functions::polars_date_range),
     ),

@@ -6952,6 +6952,20 @@
       "unsetParameters": []
     },
     {
+      "entry": "polars.date_diff",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Int64",
+        "resultLength": "frameLength",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "polars.date_range",
       "verdict": {
         "kind": "allowed",

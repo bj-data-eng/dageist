@@ -81,6 +81,10 @@
     },
     {
       "kind": "function",
+      "entry": "polars.date_diff"
+    },
+    {
+      "kind": "function",
       "entry": "polars.date_range"
     },
     {
@@ -770,6 +774,10 @@
     {
       "name": "condition-predicate-is-boolean",
       "statement": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value."
+    },
+    {
+      "name": "date-diff-takes-dates-or-times",
+      "statement": "`date_diff` takes two `Time` values, or two values that are each a `Date` or a `Datetime`, and counts `Time` values only in units shorter than a day. Cast one value, or count in `hour` or a shorter unit."
     },
     {
       "name": "decimal-scale-is-in-range",

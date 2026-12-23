@@ -367,7 +367,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.cum_fold", Reason::TakesPythonFunction),
     LeftOut::new("polars.cum_reduce", Reason::TakesPythonFunction),
     LeftOut::new("polars.cum_sum", Reason::NeverOffered),
-    LeftOut::new("polars.date_diff", Reason::NotYetCatalogued),
     LeftOut::new("polars.date_ranges", Reason::NotYetCatalogued),
     LeftOut::new("polars.datetime_ranges", Reason::NotYetCatalogued),
     LeftOut::new("polars.dtype_of", Reason::NotYetCatalogued),

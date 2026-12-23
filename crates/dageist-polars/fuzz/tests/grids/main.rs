@@ -19,6 +19,7 @@ use dageist_test_support::process as support;
 mod business_days;
 mod by_and_bounds;
 mod child;
+mod date_diff;
 mod datetime_constants;
 mod durations;
 mod ewm;

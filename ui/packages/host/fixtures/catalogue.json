@@ -19603,6 +19603,118 @@
       ]
     },
     {
+      "id": "polars.date_diff",
+      "applies": "function",
+      "grouped": null,
+      "family": "functions",
+      "name": "date_diff",
+      "hint": "number of unit boundaries crossed from start to end",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "start",
+          "shown": "start",
+          "hint": "start Date, Datetime or Time values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "end",
+          "shown": "end",
+          "hint": "end values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "unit",
+          "shown": "unit",
+          "hint": "unit to count; Time values take units shorter than a day",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "year",
+                "shown": "year"
+              },
+              {
+                "word": "quarter",
+                "shown": "quarter"
+              },
+              {
+                "word": "month",
+                "shown": "month"
+              },
+              {
+                "word": "week",
+                "shown": "week"
+              },
+              {
+                "word": "day",
+                "shown": "day"
+              },
+              {
+                "word": "hour",
+                "shown": "hour"
+              },
+              {
+                "word": "minute",
+                "shown": "minute"
+              },
+              {
+                "word": "second",
+                "shown": "second"
+              },
+              {
+                "word": "millisecond",
+                "shown": "millisecond"
+              },
+              {
+                "word": "microsecond",
+                "shown": "microsecond"
+              },
+              {
+                "word": "nanosecond",
+                "shown": "nanosecond"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "polars.date_range",
       "applies": "function",
       "grouped": null,

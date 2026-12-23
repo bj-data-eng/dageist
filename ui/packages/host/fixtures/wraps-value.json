@@ -191,6 +191,22 @@
       }
     },
     {
+      "entry": "polars.date_diff",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "execution"
+          },
+          "reason": "`date_diff` expects Date, Datetime or Time inputs, got i64",
+          "statement": null,
+          "detail": null,
+          "polars": "`date_diff` expects Date, Datetime or Time inputs, got i64"
+        }
+      }
+    },
+    {
       "entry": "polars.date_range",
       "verdict": {
         "kind": "refused",

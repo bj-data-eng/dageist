@@ -505,6 +505,45 @@ pub(super) fn incompatible_bounds(
     })
 }
 
+/// Why `date_diff` is given values that it does not count between, where the walk knows them: a
+/// `Time` beside a `Date` or a `Datetime`, and a unit of a day or longer of `Time` values. A value
+/// of another dtype is refused by the tables.
+pub(super) fn date_diff_refused(root: &Call, arguments: &[(String, Operand)]) -> Option<String> {
+    use Representative as R;
+    if root.entry_id() != "polars.date_diff" {
+        return None;
+    }
+    let class_of = |name: &str| {
+        arguments
+            .iter()
+            .find(|(given, _)| given == name)
+            .and_then(|(_, operand)| operand.dtype)
+    };
+    let (start, end) = (class_of("start"), class_of("end"));
+    let is_date_or_datetime =
+        |class: Option<R>| matches!(class, Some(R::Date | R::Datetime | R::DatetimeZoned));
+    if (start == Some(R::Time) && is_date_or_datetime(end))
+        || (end == Some(R::Time) && is_date_or_datetime(start))
+    {
+        let named = |class: Option<R>| class.map_or_else(String::new, |class| class.class_name());
+        return Some(format!(
+            "`start` is {} and `end` is {}",
+            named(start),
+            named(end)
+        ));
+    }
+    let of_time = start == Some(R::Time) || end == Some(R::Time);
+    match root.argument("unit") {
+        Some(Value::Choice(unit))
+            if of_time
+                && matches!(unit.as_str(), "year" | "quarter" | "month" | "week" | "day") =>
+        {
+            Some(format!("`unit` is '{unit}', and the values are Time"))
+        }
+        _ => None,
+    }
+}
+
 /// The class of what a range or a repeat gives where it is the arguments that decide it: the dtype
 /// a repeat is given or the dtype of its value, the integer, float or `Datetime` values a linear
 /// space is made of, and the `Datetime` values of a range of `Datetime` values, in the zone they

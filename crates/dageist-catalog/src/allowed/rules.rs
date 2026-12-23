@@ -461,6 +461,13 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::AngleIsNotOfAStruct => {
             "`arctan2` does not take a `Struct` as `y` or `x`. Apply it to a field, as `struct.field(\"a\")` does, or to another column."
         }
+        // Polars finds no supertype of `Time` and a `Date` or a `Datetime`, and no `date_diff`
+        // index of another dtype, and refuses `year`, `quarter`, `month`, `week` and `day` of
+        // `Time` values, all at execution, in the in-memory and the streaming engine; a `Null` is
+        // taken beside each.
+        Rule::DateDiffTakesDatesOrTimes => {
+            "`date_diff` takes two `Time` values, or two values that are each a `Date` or a `Datetime`, and counts `Time` values only in units shorter than a day. Cast one value, or count in `hour` or a shorter unit."
+        }
         // Polars refuses Datetime or Duration of two time units, Decimal of two precisions, and a
         // literal without an explicit dtype beside another dtype at schema resolution, in the
         // in-memory and the streaming engine, whatever the values, whether the table has rows or
@@ -721,6 +728,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         Rule::AngleIsNotOfAStruct
         | Rule::AppendWithoutUpcastMeetsOneDtype
         | Rule::ConcatArrMeetsOneDtype
+        | Rule::DateDiffTakesDatesOrTimes
         | Rule::FormatPlacesAreTheArguments
         | Rule::FlatNumberIsNoList
         | Rule::NameKeepNeedsAColumn
@@ -2178,6 +2186,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::AngleIsNotOfAStruct
         | Rule::AppendWithoutUpcastMeetsOneDtype
         | Rule::ConcatArrMeetsOneDtype
+        | Rule::DateDiffTakesDatesOrTimes
         | Rule::FormatPlacesAreTheArguments
         | Rule::FlatNumberIsNoList
         | Rule::OverlappingIsNotLeftmost

@@ -478,6 +478,10 @@ fn the_corpus_holds_each_outcome_of_a_step_each_state_of_its_rows_and_each_cause
 /// editing one that is allowed. These are the rest.
 const NOT_HELD: &[(&str, &str)] = &[
     (
+        "date-diff-takes-dates-or-times",
+        "no document the corpus plans gives `date_diff` a `Time` beside a `Date` or a `Datetime`, or counts `Time` values in a unit of a day or more; the grids of `date_diff` hold each cell of it to Polars",
+    ),
+    (
         "column-place-is-in-the-table",
         "no document the corpus plans reads an index that the table it runs on lacks. Whether one is possible is untested. The grid of the indices of `nth` holds each such cell to Polars",
     ),

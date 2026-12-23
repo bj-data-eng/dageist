@@ -395,6 +395,18 @@ fn companions(
             }
             others
         }
+        // The other value of a count of unit boundaries is a column of the dtype that is tested,
+        // and the unit is the hour, which `Time` values take and the option table holds
+        // with each other unit.
+        ("polars.date_diff", tested) => {
+            let mut others: Vec<(&'static str, Argument)> = ["start", "end"]
+                .into_iter()
+                .filter(|name| Some(*name) != tested)
+                .filter_map(|name| stands_in(name).ok().map(|held| (name, expression(held))))
+                .collect();
+            others.push(("unit", Argument::Choice("hour".to_owned())));
+            others
+        }
         ("polars.linear_space", Some("num_samples")) => vec![
             ("start", expression(integer(0))),
             ("end", expression(integer(10))),
@@ -581,7 +593,11 @@ fn companions(
     // A pattern that a method must be given is the harness's, which every one of them accepts.
     if let Some(entry) = dageist_catalog::entry(entry) {
         given.extend(patterns(entry));
-        given.extend(required_choices(entry));
+        let choices: Vec<(&'static str, Argument)> = required_choices(entry)
+            .into_iter()
+            .filter(|(name, _)| !given.iter().any(|(given, _)| given == name))
+            .collect();
+        given.extend(choices);
         let missing: Vec<(&'static str, Argument)> = required_values(entry)
             .into_iter()
             .filter(|(name, _)| !given.iter().any(|(given, _)| given == name))
@@ -1790,6 +1806,25 @@ fn context_line(
                         ("end", expression(integer(2))),
                     ],
                 ),
+                // The days between the dates that the column, or the values of a group, are
+                // cast to.
+                "polars.date_diff" => {
+                    let dates = || {
+                        method(
+                            super::build::entry("Expr.cast"),
+                            scope.root(),
+                            vec![("dtype", Argument::Dtype(DataType::Date))],
+                        )
+                    };
+                    function(
+                        id,
+                        vec![
+                            ("start", expression(dates()?)),
+                            ("end", expression(dates()?)),
+                            ("unit", Argument::Choice("day".to_owned())),
+                        ],
+                    )
+                }
                 "polars.date_range" => function(
                     id,
                     vec![
