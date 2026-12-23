@@ -53,6 +53,7 @@ mod nulls;
 mod output_names;
 mod panic_support;
 mod range_counts;
+mod range_intervals;
 mod ranges;
 mod reinterpret;
 mod repeat_count;

@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 61 grid files with 395 grids. The engine worker judges the cells of 366 of them.
+The folder has 62 grid files with 396 grids. The engine worker judges the cells of 366 of them.
 
 ## Grid files
 
@@ -49,6 +49,7 @@ The folder has 61 grid files with 395 grids. The engine worker judges the cells 
 | [`nulls.rs`](../../crates/dageist-polars/fuzz/tests/grids/nulls.rs) | 2 | Yes | The grids of this file ask about a comparison of a column of integers with a literal, as the key of a join. The comparisons include the forms that also compare nulls. The walk refuses a key that is not elementwise, where Polars refuses it. |
 | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | 11 | Yes | The grids of this file hold `Expr.alias` and the methods of `Expr.name` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. They also compare the name and the dtype that each method resolves to. |
 | [`range_counts.rs`](../../crates/dageist-polars/fuzz/tests/grids/range_counts.rs) | 1 | No | The grid of this file asks about a range of `Date`, `Datetime` or `Time` values between literal bounds. The engine counts the range, and Polars makes it. |
+| [`range_intervals.rs`](../../crates/dageist-polars/fuzz/tests/grids/range_intervals.rs) | 1 | No | The grid of this file holds the `interval` of a temporal range to Python: a `date_range`, a `datetime_range` and a `time_range` take each spelling of an interval as Python does, which makes it lowercase and removes its spaces before it asks Polars. |
 | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | 9 | No | This file holds standalone grids of the range functions and of `repeat`. |
 | [`reinterpret.rs`](../../crates/dageist-polars/fuzz/tests/grids/reinterpret.rs) | 3 | Yes | The three grids of this file hold `Expr.reinterpret` to Python and Polars. The method reads the bits of a numeric value as a value of another numeric dtype with the same width. The grids check that the walk and Polars, asked through its Python API, both allow or both refuse the step of each cell. |
 | [`repeat_count.rs`](../../crates/dageist-polars/fuzz/tests/grids/repeat_count.rs) | 1 | Yes | The grid of this file asks about the count of `repeat`, and of the other entries that the catalogue counts in the same way. The count is a literal, or read from the rows in every dtype that they hold it in. The grid asks in every context, on tables of zero and of three rows. |
@@ -377,6 +378,7 @@ The folder has 61 grid files with 395 grids. The engine worker judges the cells 
 | `range-counts-literals` | [`range_counts.rs`](../../crates/dageist-polars/fuzz/tests/grids/range_counts.rs) | No |
 | `range-direct-cuts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
 | `range-foldable-chain-cuts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
+| `range-intervals` | [`range_intervals.rs`](../../crates/dageist-polars/fuzz/tests/grids/range_intervals.rs) | No |
 | `range-intrinsic-refusals` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
 | `range-literal-counts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
 | `range-literal-expression-cuts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
