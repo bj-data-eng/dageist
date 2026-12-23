@@ -10,14 +10,35 @@ use polars::prelude::{
 
 use crate::polars_types::from_polars_schema;
 
-/// Plans a scan without reading its rows.
+/// Plans a scan of the one file that `path` names, without reading its rows.
 pub(crate) fn scan(path: &Path, format: FileFormat) -> Result<LazyFrame, EngineError> {
     crate::startup::ensure();
+    // Polars reads every file under a folder, with path expansion on or off.
+    if path.is_dir() {
+        // No context, so that the person reads the reason alone.
+        return Err(EngineError::request(
+            "",
+            format!(
+                "a source reads one file, and `{}` is a folder. Choose a file.",
+                path.display()
+            ),
+        ));
+    }
     let path = PlRefPath::try_from_path(path)
         .map_err(|error| EngineError::with_backend("naming the file", error))?;
+    // Path expansion is off, so that `*`, `?` and `[` are characters of the file's name.
     match format {
-        FileFormat::Parquet => LazyFrame::scan_parquet(path, ScanArgsParquet::default()),
-        FileFormat::Csv => LazyCsvReader::new(path).with_has_header(true).finish(),
+        FileFormat::Parquet => LazyFrame::scan_parquet(
+            path,
+            ScanArgsParquet {
+                glob: false,
+                ..ScanArgsParquet::default()
+            },
+        ),
+        FileFormat::Csv => LazyCsvReader::new(path)
+            .with_glob(false)
+            .with_has_header(true)
+            .finish(),
     }
     .map_err(|error| EngineError::with_backend("planning a scan of the file", error))
 }

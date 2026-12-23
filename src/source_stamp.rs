@@ -29,7 +29,7 @@ pub(crate) struct SourceIdentity {
 
 impl SourceIdentity {
     /// The identity of the file at `path`, or `None` when `path` is not a canonical absolute
-    /// path to a regular file, names a pattern, or was changed while it was observed.
+    /// path to a regular file, or was changed while it was observed.
     pub(crate) fn observe(path: &Path) -> Option<Self> {
         observe_path(path, false).map(|version| version.identity)
     }
@@ -95,10 +95,7 @@ fn stamp_path(path: &Path, directory: bool) -> Option<Stat> {
 
 #[cfg(unix)]
 fn is_canonical(path: &Path) -> Option<()> {
-    (path.is_absolute()
-        && !path.to_str()?.contains(['*', '?', '[', ']', '{', '}'])
-        && path.canonicalize().ok()?.as_os_str() == path.as_os_str())
-    .then_some(())
+    (path.is_absolute() && path.canonicalize().ok()?.as_os_str() == path.as_os_str()).then_some(())
 }
 
 #[cfg(unix)]
@@ -116,9 +113,10 @@ use windows::{file_stamp, is_canonical, parent_stamp};
 
 #[cfg(any(unix, windows))]
 fn observe_path(path: &Path, check_ancestor_changes: bool) -> Option<SourceVersion> {
-    // A scan pattern or a remote location can refer to inputs other than the file a stamp sees.
-    // The scan uses the configured path, and an alias can be retargeted during a read and
-    // restored before the next check, so only the canonical component path is observed.
+    // A remote location can refer to inputs other than the file a stamp sees. The scan reads
+    // the configured path as the name of one file, but an alias can be retargeted during a
+    // read and restored before the next check, so only the canonical component path is
+    // observed.
     is_canonical(path)?;
     let initial = file_stamp(path)?;
     let mut parents = Vec::new();
@@ -302,17 +300,29 @@ mod tests {
     fn only_a_canonical_absolute_path_to_a_regular_file_is_observed() {
         let folder = Folder::new();
         let source = folder.file("source.csv", "value\n1\n");
-        let glob = folder.file("source[1].csv", "value\n2\n");
-        let pattern = folder.path.join("*.csv");
         let missing = folder.path.join("missing.csv");
 
         assert!(SourceIdentity::observe(&source).is_some());
         assert!(SourceIdentity::observe(&folder.path).is_none());
-        assert!(SourceIdentity::observe(&glob).is_none());
-        assert!(SourceIdentity::observe(&pattern).is_none());
         assert!(SourceIdentity::observe(&missing).is_none());
         assert!(SourceIdentity::observe(Path::new("source.csv")).is_none());
         assert!(SourceIdentity::observe(Path::new("")).is_none());
+    }
+
+    #[test]
+    fn a_file_whose_path_holds_pattern_characters_is_observed() {
+        let folder = Folder::new();
+        let parent = folder.path.join("p [2024] {1}");
+        fs::create_dir(&parent).expect("a fixture folder");
+        for name in ["set[1].csv", "brace{1,2}.csv", "any*.csv", "one?.csv"] {
+            // Windows permits neither character in a file name.
+            if cfg!(windows) && name.contains(['*', '?']) {
+                continue;
+            }
+            let path = parent.join(name);
+            fs::write(&path, "value\n1\n").expect("a fixture file");
+            assert!(SourceIdentity::observe(&path).is_some(), "{name}");
+        }
     }
 
     #[cfg(unix)]

@@ -54,7 +54,9 @@ pub trait FrameCache: Send + Sync {
 
 /// Plans a scan of a file.
 pub trait FrameScans {
-    /// Plans a scan at the supplied native path without collecting rows.
+    /// Plans a scan of the one file at the supplied native path without collecting rows.
+    ///
+    /// No character of the path is read as a pattern, and a path that names a folder is refused.
     fn scan(
         &self,
         request: &RequestContext,
