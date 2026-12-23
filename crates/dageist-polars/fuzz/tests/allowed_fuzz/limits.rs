@@ -7848,8 +7848,10 @@ mod tests {
             .filter(|id| {
                 !matches!(
                     *id,
-                    "polars.col"
+                    "polars.all"
+                        | "polars.col"
                         | "polars.element"
+                        | "polars.exclude"
                         | "polars.first"
                         | "polars.last"
                         | "polars.nth"

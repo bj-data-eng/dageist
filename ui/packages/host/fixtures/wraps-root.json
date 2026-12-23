@@ -10,6 +10,21 @@
   },
   "entries": [
     {
+      "entry": "polars.all",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "no expression to pass to a function: write an expression first",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      }
+    },
+    {
       "entry": "polars.all_horizontal",
       "verdict": {
         "kind": "refused",
@@ -341,6 +356,21 @@
     },
     {
       "entry": "polars.element",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "no expression to pass to a function: write an expression first",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      }
+    },
+    {
+      "entry": "polars.exclude",
       "verdict": {
         "kind": "refused",
         "refusal": {

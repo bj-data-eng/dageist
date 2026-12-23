@@ -53,6 +53,13 @@ pub enum WireQuery {
         /// The authored pattern.
         pattern: String,
     },
+    /// Gives the names among some that a pattern matches.
+    MatchingNames {
+        /// The authored pattern.
+        pattern: String,
+        /// The names, in order.
+        names: Vec<String>,
+    },
     /// Checks the duration as used by an operation and receiver.
     CheckDuration {
         /// The authored duration.
@@ -82,6 +89,8 @@ pub enum WireQueryAnswer {
     CheckJsonPath(WireResult<(), WirePatternError>),
     /// The ordered capture group names.
     PatternGroups(WireResult<Vec<String>, WirePatternError>),
+    /// The names the pattern matches, in order.
+    MatchingNames(WireResult<Vec<String>, WirePatternError>),
     /// The contextual duration validation.
     CheckDuration(WireResult<(), WireDurationError>),
     /// The exact count, or unknown.
@@ -147,6 +156,13 @@ impl WireQuery {
                     Ok(WirePatternError::from_model(&error))
                 })?,
             ),
+            Self::MatchingNames { pattern, names } => {
+                WireQueryAnswer::MatchingNames(WireResult::from_query(
+                    questions.matching_names(context, &pattern, &names),
+                    Ok,
+                    |error| Ok(WirePatternError::from_model(&error)),
+                )?)
+            }
             Self::CheckDuration {
                 duration,
                 using,
@@ -180,6 +196,7 @@ impl WireQuery {
             Self::CheckPattern { .. } => WireQueryAnswer::CheckPattern(WireResult::Engine(error)),
             Self::CheckJsonPath { .. } => WireQueryAnswer::CheckJsonPath(WireResult::Engine(error)),
             Self::PatternGroups { .. } => WireQueryAnswer::PatternGroups(WireResult::Engine(error)),
+            Self::MatchingNames { .. } => WireQueryAnswer::MatchingNames(WireResult::Engine(error)),
             Self::CheckDuration { .. } => WireQueryAnswer::CheckDuration(WireResult::Engine(error)),
             Self::RangeCount(_) => WireQueryAnswer::RangeCount(WireResult::Engine(error)),
         }
@@ -225,6 +242,7 @@ impl WireQueryAnswer {
             | (WireQuery::CheckPattern { .. }, Self::CheckPattern(_))
             | (WireQuery::CheckJsonPath { .. }, Self::CheckJsonPath(_))
             | (WireQuery::PatternGroups { .. }, Self::PatternGroups(_))
+            | (WireQuery::MatchingNames { .. }, Self::MatchingNames(_))
             | (WireQuery::CheckDuration { .. }, Self::CheckDuration(_))
             | (WireQuery::RangeCount(_), Self::RangeCount(_)) => Ok(()),
             _ => Err(ModelError::shape(

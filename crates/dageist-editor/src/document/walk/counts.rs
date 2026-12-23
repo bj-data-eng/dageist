@@ -86,10 +86,10 @@
 //! `crates/dageist-editor/tests/document/counted.rs` and `walk.rs`.
 
 use super::arguments::option_words;
-use super::by_index::is_a_value_of_named_columns;
 use super::integers::{integer_value, is_a_replacement};
 use super::literals::cast_literal;
 use super::nulls::is_a_null_literal_without_dtype;
+use super::selection::is_a_value_of_named_columns;
 use super::{Operand, Taken, WalkRefusal, Walker};
 use crate::allowed;
 use crate::document::model::admitted_entry;

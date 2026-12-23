@@ -1,7 +1,6 @@
 //! Walking an expression: its root, then each method after it.
 
 use super::arguments::option_words;
-use super::by_index::{Picked, is_a_value_of_named_columns, is_by_index, picked};
 use super::conditions::{array_widths, arrays_of_other_widths, structs_of_other_fields, unify};
 use super::counts::{
     broadcast, broadcast_pair, differs_from_the_receiver_in_number, given_other_than_a_scalar,
@@ -19,13 +18,16 @@ use super::nulls::{
     root_is_a_temporal_with_a_null_part, with_null_columns_as_literals,
 };
 use super::output_names::{
-    RootName, flattens_its_inputs, name_after, named_by_col, names_after, picks_by_a_pattern,
-    root_output_name, root_through,
+    RootName, flattens_its_inputs, name_after, names_after, root_output_name, root_through,
+};
+use super::selection::{
+    Picked, is_a_selection, is_a_value_of_named_columns, leading_excludes, may_be_excluded_from,
+    picked, selected, without,
 };
 use super::structs::{StructInput, width_after};
 use super::time::{
     Supertype, array_width_refused, date_diff_refused, incompatible_bounds,
-    is_folded_into_a_literal, range_class, unit_after,
+    is_folded_into_a_literal, range_class, unit_after, unit_of,
 };
 use super::{
     Around, Cur, FieldsAt, NameAt, Operand, Taken, Valued, WalkedCall, WalkedExpression, Walker,
@@ -39,15 +41,14 @@ use crate::document::model::admitted_entry;
 use crate::document::ranges::{Made, made_by, refused_for_each_row};
 use dageist_catalog::allowed::table::{coerces, coerces_to_supertype};
 use dageist_catalog::allowed::{
-    Context, Count, Inner, LiteralWithoutDtype, Nested, Outer, Receiver, Representative,
+    Context, Count, Inner, LiteralWithoutDtype, Nested, Opaque, Outer, Receiver, Representative,
     ResultDtype, ResultLength, adapted_dtype, adapts_to_numeric_only, dtype_name, format_refusal,
     is_count, is_left_unresolved, is_numeric, is_refused_as_a_count, is_required, keeps_its_dtype,
     key_count_rule, operand_adapts, receiver_beside, refusal_of_a_connected_list,
-    rule_forbids_a_column_index_the_table_lacks, rule_forbids_a_column_read_in_a_pivot,
-    rule_forbids_a_datetime_nanoseconds_do_not_hold, rule_forbids_a_dtype_with_no_one_or_zero,
-    rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_key_known_not_elementwise,
-    rule_forbids_a_parameter_given_more_than_one_value, rule_forbids_a_range_that_cannot_be_made,
-    rule_refusal, rule_refusal_because, unknown_dtype,
+    rule_forbids_a_column_read_in_a_pivot, rule_forbids_a_datetime_nanoseconds_do_not_hold,
+    rule_forbids_a_dtype_with_no_one_or_zero, rule_forbids_a_folded_function_in_a_join_key,
+    rule_forbids_a_key_known_not_elementwise, rule_forbids_a_parameter_given_more_than_one_value,
+    rule_forbids_a_range_that_cannot_be_made, rule_refusal, rule_refusal_because, unknown_dtype,
 };
 use dageist_catalog::call::{
     constants, datetime_parts, durations, floats, integers, json_paths, names, non_literal_every,
@@ -69,7 +70,7 @@ impl Walker<'_> {
             expression.root(),
             Root::Call(root)
                 if matches!(
-                    picked(root, self.read_against(), self.in_a_pivot_aggregate()),
+                    picked(root, self.against()),
                     Some(Picked::Columns(names)) if names.is_empty()
                 )
         )
@@ -539,13 +540,12 @@ impl Walker<'_> {
                 // after a column say.
                 if verdict.is_allowed()
                     && is_a_value_of_named_columns(root)
-                    && let Some(class) = class
-                    && let Some(made_of) =
-                        dageist_catalog::entry(if root.entry_id() == "polars.first" {
-                            "Expr.first"
-                        } else {
-                            "Expr.last"
-                        })
+                    && let Some(class) = self.column_class(root)
+                    && let Some(made_of) = dageist_catalog::entry(match root.entry_id() {
+                        "polars.first" => "Expr.first",
+                        "polars.last" => "Expr.last",
+                        _ => "Expr.all",
+                    })
                     && let Verdict::Refused(refusal) = allowed::offer(
                         made_of,
                         &InsertionPoint::new(
@@ -570,6 +570,8 @@ impl Walker<'_> {
                         "polars.row_index"
                             | "polars.ones"
                             | "polars.zeros"
+                            | "polars.all"
+                            | "polars.exclude"
                             | "polars.first"
                             | "polars.last"
                             | "polars.nth"
@@ -582,19 +584,15 @@ impl Walker<'_> {
                             .with_result_dtype(ResultDtype::of_dtype(exact.into_owned())),
                     );
                 }
-                // A column selected by its index that the table does not hold, and a dtype that
-                // Python has no one or zero of, are refused whatever the rows.
+                // A selection that Polars refuses whatever the rows, and a dtype that Python has no
+                // one or zero of, are refused.
                 if !refused_by_a_rule(&verdict)
-                    && let Some(Picked::Refused(said)) =
-                        picked(root, self.read_against(), self.in_a_pivot_aggregate())
-                    && let Err(refusal) = rule_forbids_a_column_index_the_table_lacks(&said)
+                    && let Some(Picked::Refused(refusal)) = picked(root, self.against())
                 {
                     verdict = Verdict::Refused(refusal);
                 }
                 if !refused_by_a_rule(&verdict)
-                    && is_by_index(root.entry_id())
-                    && picked(root, self.read_against(), self.in_a_pivot_aggregate())
-                        == Some(Picked::ReadsAColumn)
+                    && picked(root, self.against()) == Some(Picked::ReadsAColumn)
                     && let Err(refusal) = rule_forbids_a_column_read_in_a_pivot()
                 {
                     verdict = Verdict::Refused(refusal);
@@ -622,9 +620,7 @@ impl Walker<'_> {
                         }
                         // An expansion has a dtype for each column, so whether it
                         // may end is not known, whatever the table measured.
-                        if (Self::names_several(root) || self.picks_other_than_one(root))
-                            && last_end == Some(Ending::Allowed)
-                        {
+                        if self.selects_other_than_one(root) && last_end == Some(Ending::Allowed) {
                             last_end = Some(Ending::NotKnown(Unknown::TheFunctionsDtype));
                         }
                         // The two expressions of a correlation, a covariance and an angle are as
@@ -811,23 +807,18 @@ impl Walker<'_> {
             root => root_output_name(root, expression.methods(), self.reading())?,
         };
         // The names the expression gives at its root and after each method, in the order of
-        // its calls. A `col` that names several columns gives the name of each, where a pattern
-        // gives names the walk does not read, and what follows a pattern gives as many columns as
-        // it does.
+        // its calls. A selection gives the name of each column it takes, where the walk knows
+        // them, and what follows a selection whose columns are not known gives as many columns as
+        // it takes.
         let mut listed: Option<Vec<String>> = match expression.root() {
-            Root::Call(root) if root.entry_id() == "polars.col" => named_by_col(root),
-            // The columns an index picks are named as the table names them, where it is known.
-            Root::Call(root) if is_by_index(root.entry_id()) => {
-                match picked(root, self.read_against(), self.in_a_pivot_aggregate()) {
-                    Some(Picked::Columns(names)) => Some(names),
-                    _ => None,
-                }
-            }
+            Root::Call(root) if is_a_selection(root) => match picked(root, self.against()) {
+                Some(Picked::Columns(names)) => Some(names),
+                _ => None,
+            },
             _ => name.clone().map(|held| vec![held]),
         };
-        let mut listed_is_dynamic = picks_by_a_pattern(expression.root())
-            || matches!(expression.root(), Root::Call(root)
-                if is_by_index(root.entry_id()) && listed.is_none());
+        let mut listed_is_dynamic = matches!(expression.root(), Root::Call(root)
+                if is_a_selection(root) && listed.is_none());
         // What is given what gives no expression, and does not leave it out, gives no column.
         if root_given_none {
             listed = Some(Vec::new());
@@ -883,8 +874,39 @@ impl Walker<'_> {
         // It stays one through the calls that keep it open, until a call settles it or a
         // cumulative sum gives it the dtype it falls back to.
         let mut dynamic_value = dynamic;
+        // The `exclude` calls that are part of the selection at the root, and what the method
+        // after them follows, which is what the root gives where there is none.
+        let excludes = leading_excludes(expression.methods()).len();
+        let mut decimal_of_start = match expression.root() {
+            Root::Call(root) => self.root_decimal(root),
+            _ => None,
+        };
+        let mut opaque_of_start = match expression.root() {
+            Root::Call(root) => self.root_opaque(root),
+            _ => None,
+        };
         for (at, method) in expression.methods().iter().enumerate() {
             self.path.push(Segment::Method(at));
+            // `exclude` follows a selection and no other expression, which Python refuses as it
+            // builds it, whatever the expression gives.
+            if method.entry_id() == "Expr.exclude"
+                && !matches!(expression.root(), Root::Hole)
+                && !(at < excludes
+                    && matches!(expression.root(), Root::Call(root) if may_be_excluded_from(root)))
+            {
+                let refusal = rule_refusal(Rule::ExcludeFollowsASelection);
+                self.refuse(&refusal, false);
+                calls.push(WalkedCall {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                });
+                held_fields.push(None);
+                held_names.push(None);
+                cur = Cur::Dead;
+                last_end = None;
+                self.path.pop();
+                continue;
+            }
             // What follows a root, or a call given an expression, that gives no expression is
             // none either.
             if root_gives_none || arguments_gave_none {
@@ -892,6 +914,46 @@ impl Walker<'_> {
                 held_fields.push(None);
                 held_names.push(None);
                 cur = Cur::Dead;
+                self.path.pop();
+                continue;
+            }
+            if at < excludes
+                && let Root::Call(root) = expression.root()
+                && method.entry_id() == "Expr.exclude"
+            {
+                let selection = selected(root, &expression.methods()[..at], self.against())
+                    .map(|base| without(base, method, self.against()));
+                let excluded = self.excluded(selection, context, &mut cur, &mut last_end)?;
+                gives_no_expression |= excluded.none;
+                arguments_gave_none |= excluded.none;
+                calls.push(excluded.walked_call);
+                listed = excluded.names;
+                listed_is_dynamic = listed.is_none();
+                name = match listed.as_deref() {
+                    Some([one]) => Some(one.clone()),
+                    _ => None,
+                };
+                unit = excluded.dtype.as_ref().and_then(unit_of);
+                width = match &excluded.dtype {
+                    Some(Dtype::Array(_, width)) => Some(*width),
+                    _ => None,
+                };
+                zone = excluded
+                    .dtype
+                    .as_ref()
+                    .and_then(|dtype| self.zone_of_dtype(dtype));
+                decimal_of_start = match &excluded.dtype {
+                    Some(Dtype::Decimal(precision, scale)) => Some((*precision, *scale)),
+                    _ => None,
+                };
+                opaque_of_start = excluded.dtype.as_ref().and_then(Opaque::of);
+                fields = excluded
+                    .dtype
+                    .as_ref()
+                    .and_then(Fields::of_dtype)
+                    .map(|found| self.hold(found));
+                held_fields.push(fields);
+                held_names.push(listed.clone());
                 self.path.pop();
                 continue;
             }
@@ -999,17 +1061,11 @@ impl Walker<'_> {
                     follows_a_dynamic_value: dynamic_value,
                     unit,
                     width,
-                    decimal: match expression.root() {
-                        Root::Call(root) if at == 0 => self.root_decimal(root),
-                        _ => None,
-                    },
+                    decimal: decimal_of_start.filter(|_| at == excludes),
                     widened,
                     zone,
                     fields,
-                    opaque: match expression.root() {
-                        Root::Call(root) if at == 0 => self.root_opaque(root),
-                        _ => None,
-                    },
+                    opaque: opaque_of_start.filter(|_| at == excludes),
                     from_a_list,
                     received: received.as_ref(),
                     output_name: name_before.as_deref(),
@@ -1295,7 +1351,7 @@ impl Walker<'_> {
             let by_a_field = expression.methods().iter().any(|method| {
                 matches!(
                     method.entry_id(),
-                    "Expr.struct.field" | "Expr.struct.unnest"
+                    "Expr.struct.field" | "Expr.struct.unnest" | "Expr.struct.__getitem__"
                 )
             });
             self.written.push((location.clone(), names, by_a_field));
@@ -2652,6 +2708,131 @@ impl Walker<'_> {
             _ => Cur::Dead,
         };
         Ok((next, walked_call))
+    }
+}
+
+/// What an `exclude` that is part of a selection gives the walk.
+struct Excluded {
+    walked_call: WalkedCall,
+    /// The columns it leaves, where the walk knows them.
+    names: Option<Vec<String>>,
+    /// The dtype of the column it leaves, where it leaves one the walk knows.
+    dtype: Option<Dtype>,
+    /// Whether it leaves no column, so that the expression gives no expression.
+    none: bool,
+}
+
+impl Walker<'_> {
+    /// Judges an `exclude` that leaves the columns of `selection`: what follows it follows the
+    /// column it leaves, as it follows a root that reads one.
+    fn excluded(
+        &mut self,
+        selection: Option<Picked>,
+        context: Context,
+        cur: &mut Cur,
+        last_end: &mut Option<Ending>,
+    ) -> Result<Excluded, EngineError> {
+        let value = |dtype| Cur::Value {
+            dtype,
+            result_length: ResultLength::FrameLength,
+            count: Count::NotKnown,
+            taken: Taken::default(),
+        };
+        let unasked = |names, none| Excluded {
+            walked_call: WalkedCall::not_asked(),
+            names,
+            dtype: None,
+            none,
+        };
+        let refused = match selection {
+            Some(Picked::Columns(names)) => {
+                if names.is_empty() {
+                    *cur = Cur::Dead;
+                    *last_end = None;
+                    return Ok(unasked(Some(names), true));
+                }
+                let dtype = match names.as_slice() {
+                    [name] => self
+                        .read_against()
+                        .and_then(|schema| schema.get(name))
+                        .cloned(),
+                    _ => None,
+                };
+                let Some(class) = dtype.as_ref().and_then(Representative::of) else {
+                    *cur = value(None);
+                    *last_end = Some(Ending::NotKnown(Unknown::TheFunctionsDtype));
+                    return Ok(Excluded {
+                        dtype,
+                        ..unasked(Some(names), false)
+                    });
+                };
+                let Some(entry) = dageist_catalog::entry("Expr.exclude") else {
+                    return Ok(unasked(Some(names), false));
+                };
+                let after = After::Value {
+                    dtype: class,
+                    result_length: ResultLength::FrameLength,
+                };
+                let mut verdict = allowed::offer(
+                    entry,
+                    &InsertionPoint::new(context, after),
+                    &Chosen::default(),
+                    self.questions,
+                )?;
+                if let Verdict::Allowed(allowance) = &verdict
+                    && let Some(exact) = &dtype
+                {
+                    verdict = Verdict::Allowed(
+                        allowance
+                            .clone()
+                            .with_result_dtype(ResultDtype::of_dtype(exact.clone())),
+                    );
+                }
+                match &verdict {
+                    Verdict::Allowed(allowance) => {
+                        *last_end = Some(allowance.can_end().clone());
+                        *cur = value(Some(class));
+                    }
+                    Verdict::Refused(refusal) => {
+                        self.refuse(refusal, false);
+                        *last_end = None;
+                        *cur = Cur::Dead;
+                    }
+                }
+                return Ok(Excluded {
+                    walked_call: WalkedCall {
+                        follows: Some(after),
+                        verdict: Some(verdict),
+                    },
+                    names: Some(names),
+                    dtype,
+                    none: false,
+                });
+            }
+            Some(Picked::Refused(refusal)) => refusal,
+            Some(Picked::Element | Picked::ReadsAColumn) => {
+                match rule_forbids_a_column_read_in_a_pivot() {
+                    Err(refusal) => refusal,
+                    Ok(()) => return Ok(unasked(None, false)),
+                }
+            }
+            Some(Picked::Unknown) | None => {
+                self.blind("the columns that `exclude` leaves are not known");
+                *cur = value(None);
+                *last_end = Some(Ending::NotKnown(Unknown::TheFunctionsDtype));
+                return Ok(unasked(None, false));
+            }
+        };
+        self.refuse(&refused, false);
+        *cur = Cur::Dead;
+        *last_end = None;
+        Ok(Excluded {
+            walked_call: WalkedCall {
+                follows: None,
+                verdict: Some(Verdict::Refused(refused)),
+            },
+            ..unasked(None, false)
+        })
     }
 }
 

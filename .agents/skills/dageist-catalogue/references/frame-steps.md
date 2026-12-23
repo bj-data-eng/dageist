@@ -90,9 +90,10 @@ The step takes a literal, because the tables hold no context for an expression.
 ## A Name Can Be A Pattern
 
 `drop` takes its columns by name, as Python's `*columns` does. A name of the form `^...$` in `drop`,
-`explode`, `unnest` or `unpivot` is a pattern, and Polars reads it as the columns it matches. The
-walk cannot read which columns a pattern picks, so it leaves the pattern to Polars. Polars decides
-these cases:
+`explode`, `unnest` or `unpivot` is a pattern, and Polars reads it as the columns it matches. In
+these steps, the walk does not read which columns a pattern picks
+([#412](https://github.com/bj-data-eng/dageist/issues/412)), so it leaves the pattern to Polars.
+Polars decides these cases:
 
 - Polars refuses an `explode` of a pattern that picks no column, or that picks a column that is not
   a `List` or an `Array`.

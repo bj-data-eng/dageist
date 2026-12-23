@@ -1,4 +1,4 @@
-//! Builders of the functions that name the column they give or select one by its index, as Python
+//! Builders of the functions that name the column they give or select columns, as Python
 //! Polars 2.2.0 builds them (`functions/lazy.py`, `functions/repeat.py` and `selectors.py` of the
 //! release).
 //!
@@ -9,17 +9,20 @@
 //!   refuses it with a `TypeError` before it asks Polars;
 //! - `first()` and `last()` are the selectors of the first and the last column, and given names
 //!   they are `col(*names).first()` and `col(*names).last()`;
-//! - `nth(*indices, strict)` is the selector of the columns at those indices, in the order written.
+//! - `nth(*indices, strict)` is the selector of the columns at those indices, in the order written;
+//! - `all()` is `col("*")`, and given names it is `col(*names).all(ignore_nulls)`;
+//! - `exclude` is the selector of what it follows, `col("*")` for `polars.exclude`, without the
+//!   selector `by_name` of the names it is given.
 
 use super::super::refusals::repeat_count;
 use super::super::{Argument, Arguments, BuildError, backend_error};
 use super::functions::lazily;
-use super::reading::optional_dtype;
+use super::reading::{optional_dtype, required_columns};
 use crate::polars_types::python_dtype_name;
 use dageist_catalog::KindName;
 use polars::prelude::{
-    AnyValue, DataType, Expr, NamedFrom, PolarsError, PolarsResult, Scalar, Selector, Series, col,
-    cols, int_range, len, lit, repeat,
+    AnyValue, DataType, Expr, NamedFrom, PolarsError, PolarsResult, Scalar, Selector, Series,
+    by_name, col, cols, int_range, len, lit, repeat,
 };
 
 /// The dtype of the index Python Polars 2.2.0 gives a row: `get_index_type()` of a build with
@@ -128,6 +131,50 @@ fn named(names: Vec<String>) -> Expr {
         Ok([name]) => col(name),
         Err(names) => cols(names).as_expr(),
     }
+}
+
+/// `polars.all`: every column of the table, which Python writes `col("*")`. Given names, it is
+/// `col(*names).all(ignore_nulls=ignore_nulls)`, and `ignore_nulls` is read only then.
+pub(super) fn polars_all(arguments: &Arguments) -> Result<Expr, BuildError> {
+    let names = arguments.columns("names")?;
+    if names.is_empty() {
+        return Ok(col("*"));
+    }
+    Ok(named(names).all(arguments.boolean("ignore_nulls", true)?))
+}
+
+/// `polars.exclude`: every column of the table but the ones named, which Python writes
+/// `col("*").exclude(columns, *more_columns)`.
+pub(super) fn polars_exclude(arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(without(Selector::Wildcard, excluded_names(arguments)?))
+}
+
+/// `Expr.exclude`: the columns of the selection it follows but the ones named, which Python writes
+/// `self.meta.as_selector().exclude(columns, *more_columns).as_expr()`. It refuses an expression
+/// that is no selection as it is built.
+pub(super) fn expr_exclude(receiver: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let excluded = excluded_names(arguments)?;
+    let written = receiver.to_string();
+    let Some(selector) = receiver.into_selector() else {
+        return Err(backend_error(PolarsError::InvalidOperation(
+            format!("expr `{written}` is not a selector").into(),
+        )));
+    };
+    Ok(without(selector, excluded))
+}
+
+/// The names that `columns` and `more_columns` of `exclude` give.
+fn excluded_names(arguments: &Arguments) -> Result<Vec<String>, BuildError> {
+    let mut names = required_columns(arguments, "columns")?;
+    names.extend(arguments.columns("more_columns")?);
+    Ok(names)
+}
+
+/// `selector` without the columns of `names`, as Python's `Selector.exclude` takes it from the
+/// selection `by_name(names, strict=False, expand_patterns=True)`: a name the table lacks is
+/// ignored, a `^...$` name is a pattern and `*` is every column.
+fn without(selector: Selector, names: Vec<String>) -> Expr {
+    (selector - by_name(names, false, true)).as_expr()
 }
 
 /// `polars.first` and `polars.last`: given no name, the selector of the first or the last column of

@@ -91,20 +91,18 @@
 //! The tables refuse `prefix_fields` and `suffix_fields` of an expression that is no struct, as
 //! Polars does, and a list of structs as well.
 
-use super::by_index::{Picked, is_by_index, picked};
 use super::literals::is_an_integer_or_float_cast_literal;
+use super::selection::{Against, Picked, is_a_selection, leading_excludes, selected};
 use super::structs::struct_inputs;
 use super::time::{DATETIME_PARTS, DURATION_PARTS, all_parts_fold};
 use super::{WalkRefusal, WalkedCall, Walker};
-use crate::allowed::{Ending, Fields};
+use crate::allowed::{Ending, Fields, column_at};
 use dageist_catalog::allowed::{
     Context, Outer, rule_forbids_a_name_written_twice, rule_forbids_a_repeated_pair_of_key_names,
     rule_refusal_because,
 };
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{
-    Call, EngineError, Expression, Location, Root, Schema, Segment, Value,
-};
+use dageist_engine_contract::{Call, EngineError, Expression, Location, Root, Segment, Value};
 
 /// Whether the parameter `parameter` of `step` holds a list of keys, whose items
 /// each hold a key.
@@ -120,10 +118,8 @@ pub(super) struct Reading<'a> {
     /// The expressions of the document that gave no expression, by address, as the walk found
     /// them.
     pub(super) gave_none: &'a std::collections::HashSet<usize>,
-    pub(super) schema: Option<&'a Schema>,
-    /// Whether the expression stands in the aggregate of a pivot, where Polars reads the rows of
-    /// the group as the values `element()` stands for.
-    pub(super) pivot: bool,
+    /// What the selections are read against.
+    pub(super) against: Against<'a>,
 }
 
 /// The output name Polars gives a join's key: the column the expression reads
@@ -151,8 +147,7 @@ fn key_name(key: &Expression, reading: Reading<'_>) -> Result<Option<String>, En
 pub(super) enum RootName {
     /// The first column read is this one.
     Named(String),
-    /// The first node is a `col` that names several columns, which Polars expands: each keeps its
-    /// own.
+    /// The first node is a selection of several columns, which Polars expands: each keeps its own.
     Several(Vec<String>),
     /// The expression reads columns the walk cannot name the first of: a pattern, a connected list
     /// or a root not chosen yet.
@@ -234,43 +229,6 @@ fn makes_a_condition(entry: &str) -> bool {
     )
 }
 
-/// The columns a `col` names, in order, where the walk knows them all: none where one is a pattern.
-/// Polars drops a name it has met, so `col("a", "b", "a")` is two columns, `a` and `b`.
-pub(super) fn named_by_col(root: &Call) -> Option<Vec<String>> {
-    if root.entry_id() != "polars.col" {
-        return None;
-    }
-    let Some(Value::Columns(first)) = root.argument("name") else {
-        return None;
-    };
-    let mut names = first.clone();
-    match root.argument("more_names") {
-        Some(Value::List(items)) => {
-            for item in items {
-                let Value::Columns(more) = item else {
-                    return None;
-                };
-                names.extend(more.iter().cloned());
-            }
-        }
-        Some(_) => return None,
-        None => {}
-    }
-    let mut seen = std::collections::HashSet::new();
-    names.retain(|name| seen.insert(name.clone()));
-    (!names.is_empty()
-        && !names
-            .iter()
-            .any(|name| dageist_catalog::allowed::is_a_pattern(name)))
-    .then_some(names)
-}
-
-/// Whether a `col` names columns the walk cannot name, for a name of it is a pattern.
-pub(super) fn picks_by_a_pattern(root: &Root) -> bool {
-    matches!(root, Root::Call(call)
-        if call.entry_id() == "polars.col" && named_by_col(call).is_none())
-}
-
 /// The first column the root of an expression reads and the first `methods` calls after it, the
 /// expression as `name.keep` finds it where it stands after them: what a later call is given is no
 /// part of it, for `lit(1).name.keep().add(col("a"))` keeps the name of no column.
@@ -320,18 +278,13 @@ pub(super) fn root_through(
         }
         start => {
             let first = match start {
-                Root::Call(call) if call.entry_id() == "polars.col" => match named_by_col(call) {
-                    Some(mut names) if names.len() == 1 => RootName::Named(names.remove(0)),
-                    Some(names) => RootName::Several(names),
-                    None => RootName::Unknown,
-                },
                 // A pivot's aggregate counts the rows of a group, or stands for the values of it,
                 // as a read of the values it aggregates, so what does either finds a name to keep:
                 // Polars puts the values in place of `element()` before it reads the names. Inside
                 // `Expr.list.eval` in that aggregation Polars refuses `name.keep` of an inner
                 // `element()`, which this arm would allow once `list.eval` is catalogued.
                 Root::Call(call)
-                    if reading.pivot
+                    if reading.against.in_a_pivot
                         && matches!(
                             call.entry_id(),
                             "polars.len" | "polars.row_index" | "polars.element"
@@ -339,13 +292,13 @@ pub(super) fn root_through(
                 {
                     RootName::Unknown
                 }
-                Root::Call(call) if is_by_index(call.entry_id()) => {
-                    match picked(call, reading.schema, reading.pivot) {
+                Root::Call(call) if is_a_selection(call) => {
+                    match selected(call, leading_excludes(methods), reading.against) {
                         Some(Picked::Columns(mut names)) if names.len() == 1 => {
                             RootName::Named(names.remove(0))
                         }
                         Some(Picked::Columns(names)) if names.len() > 1 => RootName::Several(names),
-                        // An index the table does not hold is refused, and where no column is
+                        // A selection that is refused asks no `keep`, and where no column is
                         // picked Polars makes no expression, so no `keep` is asked of any column.
                         _ => RootName::Unknown,
                     }
@@ -365,6 +318,10 @@ pub(super) fn root_through(
 /// entry, which is the order Python gives them to the function it calls: the expressions it is
 /// given, and the names of columns.
 fn root_in_arguments(call: &Call, reading: Reading<'_>) -> RootName {
+    // `exclude` names the columns it leaves out, which it reads none of.
+    if call.entry_id() == "Expr.exclude" {
+        return RootName::Absent;
+    }
     let Some(entry) = dageist_catalog::entry(call.entry_id()) else {
         return call
             .arguments()
@@ -512,6 +469,14 @@ pub(super) fn names_after(
         "Expr.name.to_lowercase" => each(&|name| Some(name.to_lowercase())),
         "Expr.name.to_uppercase" => each(&|name| Some(name.to_uppercase())),
         "Expr.name.replace" => each(&|name| replaced(method, name)),
+        "Expr.struct.__getitem__" => {
+            let Some(Value::Integer(index)) = method.argument("item") else {
+                return None;
+            };
+            let followed = followed?;
+            let at = column_at(*index, followed.len())?;
+            Some(vec![followed.iter().nth(at)?.name().to_owned()])
+        }
         "Expr.struct.field" => {
             let Some(Value::Field(first)) = method.argument("name") else {
                 return None;
@@ -579,7 +544,7 @@ fn gives_no_expression(expression: &Expression, reading: Reading<'_>) -> bool {
             expression.root(),
             Root::Call(root)
                 if matches!(
-                    picked(root, reading.schema, reading.pivot),
+                    selected(root, leading_excludes(expression.methods()), reading.against),
                     Some(Picked::Columns(names)) if names.is_empty()
                 )
         )
@@ -596,18 +561,6 @@ pub(super) fn root_output_name(
         return Ok(None);
     };
     Ok(match root.entry_id() {
-        "polars.col" => {
-            if Walker::names_several(root) {
-                return Ok(None);
-            }
-            let Some(Value::Columns(names)) = root.argument("name") else {
-                return Ok(None);
-            };
-            let Some(name) = names.first() else {
-                return Ok(None);
-            };
-            (!dageist_catalog::allowed::is_a_pattern(name)).then(|| name.clone())
-        }
         "polars.lit" => Some("literal".to_owned()),
         // Python names the column of the one it makes an alias of: the name given for the index
         // of the rows, and `ones` and `zeros` for the ones and the zeros.
@@ -617,9 +570,10 @@ pub(super) fn root_output_name(
         }),
         "polars.ones" => Some("ones".to_owned()),
         "polars.zeros" => Some("zeros".to_owned()),
-        // The column an index picks is named as it is, where it is one and the table is known.
-        "polars.first" | "polars.last" | "polars.nth" => {
-            match picked(root, reading.schema, reading.pivot) {
+        // The column a selection takes is named as it is, where it is one and is known.
+        "polars.col" | "polars.all" | "polars.exclude" | "polars.first" | "polars.last"
+        | "polars.nth" => {
+            match selected(root, leading_excludes(methods), reading.against) {
                 Some(Picked::Columns(mut names)) if names.len() == 1 => Some(names.remove(0)),
                 _ => None,
             }
@@ -998,31 +952,5 @@ impl Walker<'_> {
                 return;
             }
         }
-    }
-
-    /// Whether a `col` names more than one column, which expands it to an
-    /// expression for each, whatever the first one is.
-    pub(super) fn names_several(call: &Call) -> bool {
-        if call.entry_id() != "polars.col" {
-            return false;
-        }
-        // Polars drops a name it has met, so a name written twice is one column.
-        let mut distinct = std::collections::HashSet::new();
-        if let Some(Value::Columns(names)) = call.argument("name") {
-            distinct.extend(names.iter());
-        }
-        match call.argument("more_names") {
-            Some(Value::List(items)) => {
-                for item in items {
-                    match item {
-                        Value::Columns(names) => distinct.extend(names.iter()),
-                        _ => return true,
-                    }
-                }
-            }
-            Some(_) => return true,
-            None => {}
-        }
-        distinct.len() > 1
     }
 }

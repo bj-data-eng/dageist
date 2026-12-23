@@ -239,10 +239,16 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 Kind::Expression(_) => expression_arg(col(column)),
                 // A rolling quantile's share: the middle.
                 Kind::Value(ValueType::Float) => Argument::Float(0.5),
+                // The index of a field of the struct of the sample: its first.
+                Kind::Value(ValueType::Integer) if parameter.name() == "item" => {
+                    Argument::Integer(0)
+                }
                 // `round_sig_figs`'s `digits`: any integer it takes will do.
                 Kind::Value(ValueType::Integer) => Argument::Integer(2),
                 // The name of a field of the struct of the sample: its first.
                 Kind::Field => Argument::Field("x".to_owned()),
+                // `exclude`'s `columns`: a name the sample lacks, which leaves what it follows.
+                Kind::Column => Argument::Columns(vec!["zz".to_owned()]),
                 // The names that a struct of two fields, and a list of two values, are given.
                 Kind::Value(ValueType::String)
                     if matches!(parameter.name(), "names" | "fields") =>

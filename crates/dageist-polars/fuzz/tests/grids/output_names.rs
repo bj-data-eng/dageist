@@ -2124,11 +2124,12 @@ fn known_several_columns() -> Vec<Known<Kind>> {
                     "two names",
                     "a name and more names",
                     "a name written twice with another between",
+                    "a pattern that picks several columns",
                     "the fields of a struct, unnested",
                 ],
             ),
-            "a base expression that names several columns or unnests the fields of a struct gives \
-             the walk each name, which the grid holds to the names Polars resolves, and no dtype, \
+            "a base expression that names several columns, by their names or by a pattern, or \
+             unnests the fields of a struct gives the walk each name, which the grid holds to the names Polars resolves, and no dtype, \
              so it asks no method from there on, where Polars resolves the method on each column \
              it gives (#419)",
         )
@@ -2178,18 +2179,9 @@ fn known_receivers_without_a_dtype() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of(
-                "receiver",
-                [
-                    "a pattern that picks no column",
-                    "a pattern that picks one column",
-                    "a pattern that picks several columns",
-                ],
-            ),
-            "a base expression that selects columns by a pattern gives the walk no names and no \
-             dtype, for it reads no pattern against the columns of a table, so it asks no method \
-             from there on, where Polars resolves the method on each column the pattern selects \
-             (#419)",
+            Pattern::new().is("receiver", "a pattern that picks no column"),
+            "a pattern that matches no name gives no expression, so the walk asks no method from \
+             there on and has no name of what follows it, where Polars writes no column (#419)",
         )
         .saying("the names the expression gives are not known"),
     );

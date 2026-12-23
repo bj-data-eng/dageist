@@ -6,7 +6,7 @@ use dageist_catalog::KindName;
 use polars::prelude::{Expr, PlSmallStr, PolarsError, as_struct};
 
 use super::builders::functions::lazily;
-use super::builders::reading::name_of;
+use super::builders::reading::{integer, name_of};
 use super::{Argument, Arguments, BuildError, backend_error};
 
 type Built = Result<Expr, BuildError>;
@@ -58,6 +58,19 @@ fn parts(arguments: &Arguments, parameter: &'static str) -> Result<usize, BuildE
 
 pub(super) fn struct_field(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr.struct_().field_by_name(&one_field(arguments, "name")?))
+}
+
+/// `struct[index]`: the field at the index, counted from the end where it is negative, as Python
+/// builds the subscript of an `int`.
+pub(super) fn struct_getitem(expr: Expr, arguments: &Arguments) -> Built {
+    if arguments.get("item").is_none() {
+        return Err(BuildError::Missing {
+            parameter: "item".into(),
+        });
+    }
+    Ok(expr
+        .struct_()
+        .field_by_index(integer(arguments, "item", 0)?))
 }
 
 pub(super) fn struct_rename_fields(expr: Expr, arguments: &Arguments) -> Built {

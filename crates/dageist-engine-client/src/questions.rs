@@ -22,6 +22,7 @@ pub(crate) enum Answer {
     CheckPattern(Result<(), QueryError<PatternError>>),
     CheckJsonPath(Result<(), QueryError<PatternError>>),
     PatternGroups(Result<Vec<String>, QueryError<PatternError>>),
+    MatchingNames(Result<Vec<String>, QueryError<PatternError>>),
     CheckDuration(Result<(), QueryError<DurationError>>),
     RangeCount(Result<RangeCount, QueryError<RangeError>>),
 }
@@ -41,7 +42,7 @@ impl Answer {
             Self::ParseDate(outcome) => engine_error(outcome),
             Self::CheckPattern(outcome) => engine_error(outcome),
             Self::CheckJsonPath(outcome) => engine_error(outcome),
-            Self::PatternGroups(outcome) => engine_error(outcome),
+            Self::PatternGroups(outcome) | Self::MatchingNames(outcome) => engine_error(outcome),
             Self::CheckDuration(outcome) => engine_error(outcome),
             Self::RangeCount(outcome) => engine_error(outcome),
         }
@@ -75,6 +76,10 @@ impl Answer {
             WireQueryAnswer::PatternGroups(outcome) => checked(
                 outcome.into_query(Ok, |error| Ok(error.into_model())),
                 Self::PatternGroups,
+            ),
+            WireQueryAnswer::MatchingNames(outcome) => checked(
+                outcome.into_query(Ok, |error| Ok(error.into_model())),
+                Self::MatchingNames,
             ),
             WireQueryAnswer::CheckDuration(outcome) => checked(
                 outcome.into_query(Ok, |error| Ok(error.into_model())),
@@ -226,6 +231,23 @@ macro_rules! use_polars_questions {
                     })
                 })? {
                     Answer::PatternGroups(outcome) => outcome,
+                    _ => Err(wrong_answer()),
+                }
+            }
+
+            fn matching_names(
+                &self,
+                context: &RequestContext,
+                string: &str,
+                names: &[String],
+            ) -> Result<Vec<String>, QueryError<PatternError>> {
+                match self.question(context, || {
+                    Ok(WireQuery::MatchingNames {
+                        pattern: string.into(),
+                        names: names.to_vec(),
+                    })
+                })? {
+                    Answer::MatchingNames(outcome) => outcome,
                     _ => Err(wrong_answer()),
                 }
             }

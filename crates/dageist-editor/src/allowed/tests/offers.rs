@@ -654,3 +654,34 @@ fn a_condition_holds_an_expression_as_its_predicate_only_where_the_expression_gi
     );
     assert!(when(&boolean).is_allowed(), "{:?}", when(&boolean));
 }
+
+#[test]
+fn exclude_is_offered_after_a_value_of_each_row_alone() {
+    // A selection gives one value per row, so `exclude` after a scalar or after a counted number
+    // of values follows none: Python raises `InvalidOperationError`, as the expression is no
+    // selector.
+    for (result_length, offered) in [
+        (ResultLength::FrameLength, true),
+        (ResultLength::Scalar, false),
+        (ResultLength::Counted, false),
+    ] {
+        let insertion_point = InsertionPoint::new(
+            Context::step(Outer::Select),
+            After::Value {
+                dtype: Representative::Int64,
+                result_length,
+            },
+        );
+        let verdict = verdict("Expr.exclude", &insertion_point, &[]);
+        match &verdict {
+            Verdict::Refused(refusal) => {
+                assert!(!offered, "{result_length:?}: {refusal}");
+                assert_eq!(
+                    refusal.source(),
+                    RefusalSource::Rule(Rule::ExcludeFollowsASelection)
+                );
+            }
+            _ => assert!(offered, "{result_length:?}: {verdict:?}"),
+        }
+    }
+}

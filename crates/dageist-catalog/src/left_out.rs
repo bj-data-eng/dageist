@@ -15,9 +15,10 @@ pub enum Reason {
     /// table.
     PythonObject,
     /// The item is not an operation that a step can use. It always raises an error, is Python's
-    /// syntax for an operation with its own entry, returns its input, or runs, reads or shows a
-    /// query or an expression. The host runs, reads and shows queries and expressions itself. The
-    /// comment before `LEFT_OUT` gives the reason for each item.
+    /// syntax for an operation with its own entry, returns its input, sets state of the Python
+    /// process, gives several tables, or runs, reads or shows a query or an expression. The host
+    /// runs, reads and shows queries and expressions itself. The comment before `LEFT_OUT` gives
+    /// the reason for each item.
     NeverOffered,
     /// A step can use the item, but the catalogue has no entry for it. The number of these items
     /// shows how far the catalogue is from complete.
@@ -89,6 +90,24 @@ pub fn left_out() -> &'static [LeftOut] {
 // - `Expr.meta.tree_format` and `show_graph` print or draw an expression, or give it as a string,
 //   as `LazyFrame.explain` and `show_graph` do a plan.
 // - `Expr.meta.as_expression` returns the expression it is given, unchanged.
+// - `Expr.meta.as_selector` gives the selection it is given again, and raises for every other
+//   expression. `col("a")` becomes the selector of the column `a`, which gives the same column.
+// - `Expr.meta.undo_aliases` gives the expression it is given without its `alias` and `name` calls.
+//   Python applies it to an expression that it holds. A step document holds the expression itself,
+//   so it is written without these calls.
+// - `Expr.deserialize` and `LazyFrame.deserialize` read an expression or a plan that Python keeps
+//   as bytes or in a file, the inverse of `Expr.meta.serialize` and `LazyFrame.serialize`. A step
+//   document is the form that a workspace keeps, and the walk cannot judge a plan it reads from a
+//   file.
+// - `LazyFrame.cache` gives the same rows and schema as the frame it is given. It is a hint for how
+//   Polars runs a plan that uses the frame more than once, and the host runs the plans.
+// - `polars.set_random_seed` returns `None` and sets the random seed of the Python process. The
+//   calls that draw at random, such as `Expr.shuffle` and `Expr.sample`, take `seed`.
+// - `polars.self_dtype` gives the dtype of the expression that a Python function is applied to, in
+//   the `return_dtype` of that function. Anywhere a step can write it, Polars refuses it.
+// - `polars.align_frames` returns a list of tables, one for each table it is given. A step gives
+//   one table. Each of these tables is made by joins, a sort and a select, which have entries of
+//   their own.
 // - `Expr.inspect` prints the values of an expression and gives them back as they were, as
 //   `LazyFrame.inspect` does the rows of a table. Python builds it from a Python function.
 // - The dunder methods of `Expr` are Python's operator syntax, `+`, `~`, `<` and the rest. Each
@@ -122,13 +141,15 @@ pub fn left_out() -> &'static [LeftOut] {
 //   `col(column).quantile(quantile, interpolation)`, and so on. The spelling gives the same
 //   expression as the two entries it stands for, `polars.col` and the method, which are offered, so
 //   offering both would show one operation twice. `polars.count` without a name is refused by
-//   Python, which counts nothing without a column. `polars.all` and `exclude` are not spellings and
-//   stay `NotYetCatalogued`: given no name, `all()` reads the columns of the table as a whole, as
-//   the wildcard `col("*")`, and `exclude` is always the wildcard without the names it is given.
-//   `polars.first` and `last` are entries: given no name, each is the selector of the first or the
-//   last column of the table, which `polars.col` and `Expr.first` have no form for, and given names
-//   Python writes `col(*names).first()` or `.last()`, which the entry builds the same way and does
-//   not offer, for the two entries it is made of are offered already.
+//   Python, which counts nothing without a column. `polars.all` and `exclude` are entries and not
+//   spellings: given no name, `all()` reads the columns of the table as a whole, as the wildcard
+//   `col("*")`, and `exclude` is always the wildcard without the names it is given. Given names,
+//   Python writes `col(*names).all(ignore_nulls=ignore_nulls)`, which the entry builds the same way
+//   and does not offer, as for `polars.first`. `polars.first` and `last` are entries: given no
+//   name, each is the selector of the first or the last column of the table, which `polars.col` and
+//   `Expr.first` have no form for, and given names Python writes `col(*names).first()` or
+//   `.last()`, which the entry builds the same way and does not offer, for the two entries it is
+//   made of are offered already.
 // - `polars.arange` is Python's `int_range` under another name: it takes the same `start`, `end`,
 //   `step`, `dtype` and `eager` with the same defaults and returns `int_range` of them, so offering
 //   both would show one operation twice.
@@ -161,9 +182,7 @@ pub fn left_out() -> &'static [LeftOut] {
 //   position that no table is measured in and that gives what its body gives. They wait for the
 //   body shape, which the walk does not have, though it now carries the fields of a struct for the
 //   body to read. `polars.struct_with_fields` builds a dtype expression, which is no expression of
-//   a step, and `Expr.struct.__getitem__` is Python's subscript for `field` that also takes an
-//   index, which `Expr.struct.field` does not: a field by its index waits for a way to say which
-//   index.
+//   a step.
 // - The methods of `Expr.list` and `Expr.arr` that are left take more than the list or the array
 //   they follow, and wait for what each takes. The methods that take no expression argument, a
 //   value, an index, a count, a separator or another list are catalogued, on a column of every
@@ -178,6 +197,10 @@ pub fn left_out() -> &'static [LeftOut] {
 //
 // Forms of a catalogued parameter that wait:
 //
+// - `columns` and `more_columns` of `Expr.exclude` and `polars.exclude` take in Python a name or a
+//   dtype, and not both. The catalogue takes the names. A dtype, where a class such as
+//   `pl.Datetime` stands for every time unit and time zone, waits for a parameter that holds names
+//   or dtypes.
 // - `ambiguous` of `Expr.str.strptime` and `to_datetime`, as of `Expr.dt.replace`,
 //   `replace_time_zone` and `polars.datetime`, takes in Python one of its words or an expression,
 //   which reads a word for each row. The catalogue takes the word, a choice, and the expression
@@ -240,8 +263,7 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.cat.to", Reason::NotYetCatalogued),
     LeftOut::new("Expr.cumulative_eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.cut", Reason::Deprecated),
-    LeftOut::new("Expr.deserialize", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.exclude", Reason::NotYetCatalogued),
+    LeftOut::new("Expr.deserialize", Reason::NeverOffered),
     LeftOut::new("Expr.ext.storage", Reason::NotYetCatalogued),
     LeftOut::new("Expr.ext.to", Reason::NotYetCatalogued),
     LeftOut::new("Expr.hist", Reason::NotYetCatalogued),
@@ -266,7 +288,7 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.meta.__eq__", Reason::NeverOffered),
     LeftOut::new("Expr.meta.__ne__", Reason::NeverOffered),
     LeftOut::new("Expr.meta.as_expression", Reason::NeverOffered),
-    LeftOut::new("Expr.meta.as_selector", Reason::NotYetCatalogued),
+    LeftOut::new("Expr.meta.as_selector", Reason::NeverOffered),
     LeftOut::new("Expr.meta.eq", Reason::NeverOffered),
     LeftOut::new("Expr.meta.has_multiple_outputs", Reason::NeverOffered),
     LeftOut::new("Expr.meta.is_column", Reason::NeverOffered),
@@ -284,7 +306,7 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.meta.serialize", Reason::NeverOffered),
     LeftOut::new("Expr.meta.show_graph", Reason::NeverOffered),
     LeftOut::new("Expr.meta.tree_format", Reason::NeverOffered),
-    LeftOut::new("Expr.meta.undo_aliases", Reason::NotYetCatalogued),
+    LeftOut::new("Expr.meta.undo_aliases", Reason::NeverOffered),
     LeftOut::new("Expr.name.map", Reason::TakesPythonFunction),
     LeftOut::new("Expr.name.map_fields", Reason::TakesPythonFunction),
     LeftOut::new("Expr.pipe", Reason::TakesPythonFunction),
@@ -295,7 +317,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.rolling_map", Reason::TakesPythonFunction),
     LeftOut::new("Expr.str.decode", Reason::NotYetCatalogued),
     LeftOut::new("Expr.str.json_decode", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.struct.__getitem__", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.with_fields", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.__contains__", Reason::NeverOffered),
@@ -306,7 +327,7 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.__le__", Reason::NeverOffered),
     LeftOut::new("LazyFrame.__lt__", Reason::NeverOffered),
     LeftOut::new("LazyFrame.__ne__", Reason::NeverOffered),
-    LeftOut::new("LazyFrame.cache", Reason::NotYetCatalogued),
+    LeftOut::new("LazyFrame.cache", Reason::NeverOffered),
     LeftOut::new("LazyFrame.clone", Reason::NeverOffered),
     LeftOut::new("LazyFrame.collect", Reason::NeverOffered),
     LeftOut::new("LazyFrame.collect_async", Reason::NeverOffered),
@@ -314,7 +335,7 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.collect_schema", Reason::NeverOffered),
     LeftOut::new("LazyFrame.columns", Reason::NeverOffered),
     LeftOut::new("LazyFrame.describe", Reason::NeverOffered),
-    LeftOut::new("LazyFrame.deserialize", Reason::NotYetCatalogued),
+    LeftOut::new("LazyFrame.deserialize", Reason::NeverOffered),
     LeftOut::new("LazyFrame.dtypes", Reason::NeverOffered),
     LeftOut::new("LazyFrame.execute", Reason::NeverOffered),
     LeftOut::new("LazyFrame.explain", Reason::NeverOffered),
@@ -344,8 +365,7 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.sql", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.width", Reason::NeverOffered),
     LeftOut::new("LazyGroupBy.map_groups", Reason::TakesPythonFunction),
-    LeftOut::new("polars.align_frames", Reason::NotYetCatalogued),
-    LeftOut::new("polars.all", Reason::NotYetCatalogued),
+    LeftOut::new("polars.align_frames", Reason::NeverOffered),
     LeftOut::new("polars.any", Reason::NeverOffered),
     LeftOut::new("polars.approx_n_unique", Reason::NeverOffered),
     LeftOut::new("polars.arange", Reason::NeverOffered),
@@ -359,7 +379,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.cum_sum", Reason::NeverOffered),
     LeftOut::new("polars.dtype_of", Reason::NotYetCatalogued),
     LeftOut::new("polars.escape_regex", Reason::NeverOffered),
-    LeftOut::new("polars.exclude", Reason::NotYetCatalogued),
     LeftOut::new("polars.explain_all", Reason::NeverOffered),
     LeftOut::new("polars.field", Reason::NotYetCatalogued),
     LeftOut::new("polars.fold", Reason::TakesPythonFunction),
@@ -389,8 +408,8 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.scan_parquet", Reason::NotYetCatalogued),
     LeftOut::new("polars.scan_pyarrow_dataset", Reason::PythonObject),
     LeftOut::new("polars.select", Reason::NotYetCatalogued),
-    LeftOut::new("polars.self_dtype", Reason::NotYetCatalogued),
-    LeftOut::new("polars.set_random_seed", Reason::NotYetCatalogued),
+    LeftOut::new("polars.self_dtype", Reason::NeverOffered),
+    LeftOut::new("polars.set_random_seed", Reason::NeverOffered),
     LeftOut::new("polars.sql_expr", Reason::NotYetCatalogued),
     LeftOut::new("polars.std", Reason::NeverOffered),
     LeftOut::new("polars.struct_with_fields", Reason::NotYetCatalogued),

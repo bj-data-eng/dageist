@@ -149,6 +149,11 @@ pub enum Rule {
     /// 13 does, and Polars then refuses the call at execution, in the in-memory and the streaming
     /// engine.
     FoldedFunctionIsNoJoinKey,
+    /// The index of `struct[index]` is one of the `Struct`'s: from `-n` to `n - 1` for a `Struct`
+    /// of `n` fields. Polars refuses another at schema resolution, `cannot get the i-th column
+    /// when schema has n columns`, whatever the rows, in the in-memory and the streaming
+    /// engine.
+    FieldIndexIsInTheStruct,
     /// A field that a method reads or drops is one of the fields of the `Struct` it is applied to,
     /// which the walk knows: Polars refuses a name that is no field of it, or one that was renamed
     /// or dropped before.
@@ -378,12 +383,13 @@ pub enum Rule {
     /// of a condition, and the new values of a replacement and its default, where they are
     /// `Datetime` values, are in one time zone: Polars finds no supertype of two time zones.
     MomentsShareAZone,
-    /// The keys that `unique` compares the rows by, where they are given as a list literal, are at
-    /// least one: Polars refuses an empty list, `at least one key is required in a group_by
-    /// operation`, at execution, whatever the rows are, and its streaming engine panics on it where
-    /// `keep` is `any`, which is its default, or `first`, in either order of the rows; where `keep`
-    /// is `last` or `none` the streaming engine gives the error the in-memory engine does. A call
-    /// given no list compares the rows by every column.
+    /// The keys that `unique` compares the rows by, where `subset` is given, are at least one:
+    /// Polars refuses an empty list, and keys that are all selections of no column, `at least one
+    /// key is required in a group_by operation`, at execution, whatever the rows are, and its
+    /// streaming engine panics on them where `keep` is `any`, which is its default, or `first`, in
+    /// either order of the rows; where `keep` is `last` or `none` the streaming engine gives the
+    /// error the in-memory engine does. A call given no `subset` compares the rows by every
+    /// column.
     UniqueKeysAreNotEmpty,
     /// A key of `unique` is not a numeric or a Boolean literal standing alone: Python reads the
     /// keys of `subset` as column names, selectors and expressions, and refuses an integer, a float
@@ -432,6 +438,10 @@ pub enum Rule {
     /// and the streaming engine. A list literal of integers is a `Series` of `Int64`, so it is
     /// never refused.
     GatherIndicesAreWholeNumbers,
+    /// `exclude` follows a selection of columns: `col`, `all`, `exclude`, `nth`, and `first` and
+    /// `last` without names, with no method but `exclude` between them. Python refuses it after any
+    /// other expression as it builds the expression, `expr ... is not a selector`.
+    ExcludeFollowsASelection,
     /// The step `explode` is given a column: Polars refuses an empty list, `no columns provided in
     /// explode`, at schema resolution, whatever the rows, in the in-memory and the streaming
     /// engine.
@@ -739,7 +749,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 111] = [
+    pub const ALL: [Self; 113] = [
         Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
@@ -770,8 +780,10 @@ impl Rule {
         Self::ElementOnlyInPivotAggregate,
         Self::EwmDecayIsValid,
         Self::EwmKeyMatchesTheValues,
+        Self::ExcludeFollowsASelection,
         Self::ExplodeTakesAColumn,
         Self::ExplodeTakesListsAndArrays,
+        Self::FieldIndexIsInTheStruct,
         Self::FieldIsOfTheStruct,
         Self::FieldNamesFitTheStruct,
         Self::FillNullLimitNeedsADirection,
@@ -894,6 +906,7 @@ impl Rule {
             Self::ElementOnlyInPivotAggregate => "element-only-in-pivot-aggregate",
             Self::EwmDecayIsValid => "ewm-decay-is-valid",
             Self::EwmKeyMatchesTheValues => "ewm-key-matches-the-values",
+            Self::FieldIndexIsInTheStruct => "field-index-is-in-the-struct",
             Self::FieldIsOfTheStruct => "field-is-of-the-struct",
             Self::FieldNamesFitTheStruct => "field-names-fit-the-struct",
             Self::FillNullLimitNeedsADirection => "fill-null-limit-needs-a-direction",
@@ -950,6 +963,7 @@ impl Rule {
             Self::UnnestTakesStructs => "unnest-takes-structs",
             Self::UnpivotNamesMeetNoColumn => "unpivot-names-meet-no-column",
             Self::ExplodeTakesListsAndArrays => "explode-takes-lists-and-arrays",
+            Self::ExcludeFollowsASelection => "exclude-follows-a-selection",
             Self::ExplodeTakesAColumn => "explode-takes-a-column",
             Self::UnpivotValuesShareADtype => "unpivot-values-share-a-dtype",
             Self::UpdateColumnsShareADtype => "update-columns-share-a-dtype",

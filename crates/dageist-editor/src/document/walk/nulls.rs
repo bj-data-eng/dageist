@@ -3,6 +3,7 @@
 
 use super::counts::{is_an_aggregation, is_counting, operands, wholly_scalar};
 use super::integers::{holds_a_replacement_of_columns, is_a_negative_integer};
+use super::selection::is_a_selection;
 use crate::document::model::{admitted_entry, checked_call, checked_expression};
 use dageist_catalog::Comparison;
 use dageist_engine_contract::{Call, Dtype, Expression, Root, Schema, Value};
@@ -218,7 +219,7 @@ pub(super) fn reads_a_column(expression: &Expression) -> bool {
         .chain(expression.methods());
     matches!(
         expression.root(),
-        Root::Call(root) if root.entry_id() == "polars.col"
+        Root::Call(root) if is_a_selection(root)
     ) || calls
         .into_iter()
         .any(|call| operands(call).into_iter().any(reads_a_column))
@@ -290,7 +291,7 @@ fn holds_a_null_comparison(expression: &Expression) -> bool {
     };
     let mut reads = matches!(
         root,
-        Some(root) if root.entry_id() == "polars.col"
+        Some(root) if is_a_selection(root)
     ) || root.is_some_and(|root| operands(root).into_iter().any(reads_a_column));
     // A comparison with a null that follows a scalar or literals alone folds into a null and
     // drops what it follows, the calls before it and what they are given, unevaluated: a

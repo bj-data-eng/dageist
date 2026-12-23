@@ -25,6 +25,10 @@
     },
     {
       "kind": "function",
+      "entry": "polars.all"
+    },
+    {
+      "kind": "function",
       "entry": "polars.all_horizontal"
     },
     {
@@ -110,6 +114,10 @@
     {
       "kind": "function",
       "entry": "polars.element"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.exclude"
     },
     {
       "kind": "function",
@@ -876,12 +884,20 @@
       "statement": "`by` of `ewm_mean_by` and `ewm_sum_by` must be as long as the expression it follows. Use a column of the same table, or an expression of the same length."
     },
     {
+      "name": "exclude-follows-a-selection",
+      "statement": "`exclude` must follow a selection of columns: `col`, `all`, `exclude`, `nth`, or `first` or `last` without names. Exclude the columns from the selection, before any other method."
+    },
+    {
       "name": "explode-takes-a-column",
       "statement": "`explode` must name at least one column in `columns` or `more_columns`. Name the columns to explode."
     },
     {
       "name": "explode-takes-lists-and-arrays",
       "statement": "`explode` takes `List` or `Array` columns only. Cast the column to a `List`, or remove it from `columns` or `more_columns`."
+    },
+    {
+      "name": "field-index-is-in-the-struct",
+      "statement": "`struct[index]` must give an index of a field of the `Struct`: from `-n` to `n - 1` for a `Struct` of `n` fields."
     },
     {
       "name": "field-is-of-the-struct",
@@ -1141,7 +1157,7 @@
     },
     {
       "name": "unique-keys-are-not-empty",
-      "statement": "`subset` of `unique`, given as a list, must name at least one column. Name a column, or remove `subset` to compare every column."
+      "statement": "`unique` must be given at least one key column, which an empty `subset` and a selection of no column do not give. Name a column, or remove `subset` to compare every column."
     },
     {
       "name": "unnest-fields-meet-no-column",

@@ -171,6 +171,8 @@ impl LocalPolarsQuestions for TestEngine {
         fn check_pattern(request: &RequestContext, string: &str) -> Result<(), QueryError<PatternError>>;
         fn check_json_path(request: &RequestContext, string: &str) -> Result<(), QueryError<PatternError>>;
         fn pattern_groups(request: &RequestContext, string: &str) -> Result<Vec<String>, QueryError<PatternError>>;
+        fn matching_names(request: &RequestContext, pattern: &str, names: &[String])
+            -> Result<Vec<String>, QueryError<PatternError>>;
         fn check_duration(request: &RequestContext, string: &str, using: DurationUse, on: &TemporalDtype)
             -> Result<(), QueryError<DurationError>>;
         fn range_count(request: &RequestContext, range: &RangeRequest)

@@ -239,9 +239,11 @@ fn the_dtype_table_has_a_line_for_every_method_receiver_and_argument() {
 
 #[test]
 fn the_context_table_has_a_line_for_every_entry_that_is_not_a_step_in_every_context() {
+    // An entry that stands as another has no lines of its own.
     let entries: Vec<_> = catalog::entries()
         .iter()
         .filter(|entry| !entry.applies().is_of_a_step())
+        .filter(|entry| table::stands_as(entry.id().as_str()) == entry.id().as_str())
         .collect();
     let tables = Tables::committed();
     // A method that takes an option in place of a parameter has a cell for each word of it, in
@@ -755,9 +757,11 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::ElementDtypeIsMeasured => Some(Rule::ElementOnlyInPivotAggregate),
         Rule::ElementOnlyInPivotAggregate => Some(Rule::EwmDecayIsValid),
         Rule::EwmDecayIsValid => Some(Rule::EwmKeyMatchesTheValues),
-        Rule::EwmKeyMatchesTheValues => Some(Rule::ExplodeTakesAColumn),
+        Rule::EwmKeyMatchesTheValues => Some(Rule::ExcludeFollowsASelection),
+        Rule::ExcludeFollowsASelection => Some(Rule::ExplodeTakesAColumn),
         Rule::ExplodeTakesAColumn => Some(Rule::ExplodeTakesListsAndArrays),
-        Rule::ExplodeTakesListsAndArrays => Some(Rule::FieldIsOfTheStruct),
+        Rule::ExplodeTakesListsAndArrays => Some(Rule::FieldIndexIsInTheStruct),
+        Rule::FieldIndexIsInTheStruct => Some(Rule::FieldIsOfTheStruct),
         Rule::FieldIsOfTheStruct => Some(Rule::FieldNamesFitTheStruct),
         Rule::FieldNamesFitTheStruct => Some(Rule::FillNullLimitNeedsADirection),
         Rule::FillNullLimitNeedsADirection => Some(Rule::FillNullTakesAValueOrAStrategy),

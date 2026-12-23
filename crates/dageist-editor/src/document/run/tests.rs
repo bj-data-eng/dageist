@@ -189,6 +189,15 @@ impl LocalPolarsQuestions for DurationProbe<'_> {
         panic!("unexpected pattern groups question");
     }
 
+    fn matching_names(
+        &self,
+        _request: &RequestContext,
+        _text: &str,
+        _names: &[String],
+    ) -> Result<Vec<String>, QueryError<PatternError>> {
+        panic!("unexpected matching-names question");
+    }
+
     fn check_duration(
         &self,
         request: &RequestContext,

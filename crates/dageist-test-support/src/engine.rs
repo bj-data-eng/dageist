@@ -15,7 +15,9 @@ use dageist_engine_contract::{
     LiteralValue, OperationResult, RequestContext, Scalar, Schema, TimeZonePolicy,
 };
 
-use crate::questions::{CastLiteralReply, DurationReply, FixtureQuestions, RangeReply};
+use crate::questions::{
+    CastLiteralReply, DurationReply, FixtureQuestions, MatchingReply, RangeReply,
+};
 
 /// The engine that answers the editor's questions from a script.
 pub struct FixtureEngine {
@@ -66,6 +68,27 @@ impl FixtureEngine {
         engine.questions.range = Some(reply);
         // Every interval string is accepted as a duration, so that the range is what is asked.
         engine.questions.duration = Some(|_, _, _| Ok(()));
+        engine
+    }
+
+    /// An engine that answers which names a pattern matches by `reply`.
+    #[must_use]
+    pub fn with_matching(reply: MatchingReply) -> Self {
+        Self::new().matching(reply)
+    }
+
+    /// This engine, which also answers which names a pattern matches by `reply`.
+    #[must_use]
+    pub fn matching(mut self, reply: MatchingReply) -> Self {
+        self.questions.matching = Some(reply);
+        self
+    }
+
+    /// An engine that fails on every question of the names a pattern matches.
+    #[must_use]
+    pub fn with_failing_matching() -> Self {
+        let mut engine = Self::new();
+        engine.questions.matching_fails = true;
         engine
     }
 
@@ -167,6 +190,15 @@ impl LocalPolarsQuestions for FixtureEngine {
         string: &str,
     ) -> Result<Vec<String>, QueryError<PatternError>> {
         self.questions.pattern_groups(context, string)
+    }
+
+    fn matching_names(
+        &self,
+        context: &RequestContext,
+        string: &str,
+        names: &[String],
+    ) -> Result<Vec<String>, QueryError<PatternError>> {
+        self.questions.matching_names(context, string, names)
     }
 
     fn check_duration(

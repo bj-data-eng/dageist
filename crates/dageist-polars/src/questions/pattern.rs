@@ -8,7 +8,9 @@
 //! for it.
 
 use dageist_engine_contract::polars::PatternError;
-use polars::prelude::{DataFrame, DataType, Field, IntoLazy, PlSmallStr, Schema, col, lit};
+use polars::prelude::{
+    DataFrame, DataType, Field, IntoLazy, PlSmallStr, Schema, Selector, col, lit,
+};
 
 /// Whether `pattern` is a regular expression Polars can compile.
 ///
@@ -21,6 +23,28 @@ pub fn check_pattern(pattern: &str) -> Result<(), PatternError> {
         .extract_groups(pattern)
         .map(drop)
         .map_err(|error| PatternError::new(error.to_string()))
+}
+
+/// The names among `names` that `pattern` matches, in their order, as the selection of the
+/// pattern takes the columns of a table of those names.
+///
+/// # Errors
+///
+/// Polars' own reason, where the string is no pattern.
+pub fn matching_names(pattern: &str, names: &[String]) -> Result<Vec<String>, PatternError> {
+    crate::startup::ensure();
+    let schema = Schema::from_iter(
+        names
+            .iter()
+            .map(|name| Field::new(name.as_str().into(), DataType::Null)),
+    );
+    let matched = Selector::Matches(pattern.into())
+        .into_columns(&schema, &Default::default())
+        .map_err(|error| PatternError::new(error.to_string()))?;
+    Ok(matched
+        .iter()
+        .map(|name| name.as_str().to_owned())
+        .collect())
 }
 
 /// The capture names in the order Polars gives them, with numbers for unnamed groups.

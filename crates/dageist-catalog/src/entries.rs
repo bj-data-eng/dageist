@@ -1651,6 +1651,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.exclude"),
+        family: Family::Names,
+        accepts: &[Dtypes::Any],
+        parameters: &[
+            required("columns", Kind::Column, Shape::One),
+            starred("more_columns", Kind::Column),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.exp"),
         family: Family::Maths,
         accepts: NUMERIC_OR_BOOLEAN,
@@ -3762,6 +3773,19 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.struct.__getitem__"),
+        family: Family::Structs,
+        accepts: STRUCT,
+        // Python takes a name as well, which is `struct.field`: the editor offers it for that.
+        parameters: &[required(
+            "item",
+            Kind::Value(ValueType::Integer),
+            Shape::One,
+        )],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.struct.drop"),
         family: Family::Structs,
         accepts: STRUCT,
@@ -4780,6 +4804,19 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::ConditionStep,
     },
     Entry {
+        id: EntryId("polars.all"),
+        family: Family::Functions,
+        accepts: &[],
+        parameters: &[
+            // Python reads the names of columns, which it then takes `all` of; the editor offers
+            // `polars.col` and `Expr.all` for that, and this entry is every column of the table.
+            starred("names", Kind::Column).not_offered(),
+            boolean("ignore_nulls", "True").keyword_only().not_offered(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
         id: EntryId("polars.all_horizontal"),
         family: Family::Functions,
         accepts: &[],
@@ -5098,6 +5135,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Functions,
         accepts: &[],
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
+        id: EntryId("polars.exclude"),
+        family: Family::Functions,
+        accepts: &[],
+        parameters: &[
+            required("columns", Kind::Column, Shape::One),
+            starred("more_columns", Kind::Column),
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
     },

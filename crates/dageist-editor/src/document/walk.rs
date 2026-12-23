@@ -24,7 +24,6 @@
 
 mod arguments;
 mod asof;
-mod by_index;
 mod conditions;
 pub(super) mod counts;
 mod expressions;
@@ -38,6 +37,7 @@ mod integers;
 mod literals;
 mod nulls;
 mod output_names;
+mod selection;
 mod steps;
 mod structs;
 mod time;
@@ -293,7 +293,14 @@ impl Step {
             Some(Value::Table(name)) => inputs.table_schema(name)?,
             _ => None,
         };
+        let patterns = selection::Patterns::ask(
+            std::iter::once(self.call()).chain(self.methods()),
+            [Some(source), other.as_ref()],
+            questions,
+        )?;
         let mut walker = Walker {
+            patterns,
+            group_keys: Some(Vec::new()),
             zones: Vec::new(),
             fieldsets: Vec::new(),
             gave_no_expression: 0,
@@ -324,6 +331,7 @@ impl Step {
             not_known: None,
         };
         let given = walker.arguments(self.call(), false)?;
+        walker.group_keys = walker.output_names_of_the_keys();
         // The calls on a group by follow the call that groups, each at the index of its call.
         for (at, method) in self.methods().iter().enumerate() {
             walker.path = vec![Segment::Method(at)];
@@ -343,6 +351,7 @@ impl Step {
         walker.gather_indices();
         walker.first_sorted_column();
         walker.sliced_by_an_integer();
+        walker.unique_takes_a_column();
         walker.key_names();
         questions.request.check()?;
         Ok(Walk {
@@ -657,6 +666,11 @@ struct Walker<'a> {
     selected: Vec<(Location, ResultLength, Count)>,
     /// Where an expression whose root is a connected list still gives a count of its values.
     of_lists: Vec<Location>,
+    /// The names that each pattern of the step matches.
+    patterns: selection::Patterns,
+    /// The output names of the keys of a group by, which `*` and a pattern leave out in `agg` and
+    /// `having`, and `None` where they are not known.
+    group_keys: Option<Vec<String>>,
 }
 
 impl Walker<'_> {

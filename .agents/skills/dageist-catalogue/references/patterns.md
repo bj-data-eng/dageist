@@ -25,7 +25,7 @@ keeps the test `a_pattern_is_asked_of_polars_and_refused_in_its_words_where_it_i
 of the [adapter](../../../../crates/dageist-polars/src/catalog/tests/strings.rs) true. This test checks
 that Polars refuses each invalid pattern with the same words when a method runs.
 
-The editor refuses an invalid pattern in two places:
+The editor refuses an invalid pattern in three places:
 
 - The catalogue build refuses it at the parameter with `BuildError::NotAPattern`, as
   [execution.rs](../../../../crates/dageist-polars/src/execution.rs) holds.
@@ -34,6 +34,11 @@ The editor refuses an invalid pattern in two places:
   [refusals.rs](../../../../crates/dageist-editor/src/allowed/offers/judge/refusals.rs) asks Polars for
   each pattern of the call. A step with a half-typed pattern is still a document, so the walk reports the
   step as refused at the pattern, whatever follows it.
+- The walk refuses a `^...$` name of a selection of columns, such as `polars.col("^($")`, with the
+  same rule. It asks the engine which columns each pattern of a selection matches, by the question
+  [`matching_names`](../../../../crates/dageist-polars/src/questions/pattern.rs), and
+  [selection.rs](../../../../crates/dageist-editor/src/document/walk/selection.rs) works out the
+  columns that the selection takes.
 
 ## The Families Of The Methods
 

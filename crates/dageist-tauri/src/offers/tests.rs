@@ -381,6 +381,7 @@ fn the_roots_that_an_expression_may_have_depend_on_its_context() {
     assert_eq!(
         allowed(&select),
         [
+            "polars.all",
             "polars.all_horizontal",
             "polars.any_horizontal",
             "polars.arctan2",
@@ -403,6 +404,7 @@ fn the_roots_that_an_expression_may_have_depend_on_its_context() {
             "polars.datetime_range",
             "polars.datetime_ranges",
             "polars.duration",
+            "polars.exclude",
             "polars.first",
             "polars.format",
             "polars.from_epoch",
@@ -1339,6 +1341,7 @@ fn the_grid_holds_a_cell_for_every_context_and_value_and_a_bit_for_every_entry_t
             .expect("an entry")
     };
     let roots = [
+        at("polars.all"),
         at("polars.all_horizontal"),
         at("polars.any_horizontal"),
         at("polars.arctan2"),
@@ -1361,6 +1364,7 @@ fn the_grid_holds_a_cell_for_every_context_and_value_and_a_bit_for_every_entry_t
         at("polars.datetime_range"),
         at("polars.datetime_ranges"),
         at("polars.duration"),
+        at("polars.exclude"),
         at("polars.first"),
         at("polars.format"),
         at("polars.from_epoch"),

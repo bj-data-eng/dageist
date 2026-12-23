@@ -115,6 +115,7 @@ pub fn dageist_catalog::allowed::table::lines<T>(text: &'static str, parse: impl
 pub fn dageist_catalog::allowed::table::measured_as(entry: &str, class: dageist_catalog::allowed::Representative) -> core::option::Option<dageist_catalog::allowed::Representative>
 pub fn dageist_catalog::allowed::table::measured_classes(entry: &str) -> &'static [dageist_catalog::allowed::Representative]
 pub fn dageist_catalog::allowed::table::restored(outcome: &dageist_catalog::allowed::table::Outcome, asked: &[core::option::Option<dageist_catalog::allowed::Representative>], read: &[core::option::Option<dageist_catalog::allowed::Representative>]) -> dageist_catalog::allowed::table::Outcome
+pub fn dageist_catalog::allowed::table::stands_as(entry: &str) -> &str
 pub fn dageist_catalog::allowed::table::subject_of(entry: &dageist_catalog::Entry) -> core::option::Option<&'static str>
 pub fn dageist_catalog::allowed::table::unknown_dtype() -> dageist_engine_contract::types::Dtype
 pub type dageist_catalog::allowed::table::ContextKey = (&'static str, alloc::vec::Vec<dageist_catalog::allowed::table::OptionValue>, dageist_catalog::allowed::Context)

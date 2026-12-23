@@ -583,6 +583,10 @@ fn companions(
             .ok()
             .map(|held| vec![("patterns", expression(held))])
             .unwrap_or_default(),
+        // The first field of the struct the tables measure, which a `Struct` of two fields has.
+        ("Expr.struct.__getitem__", _) => vec![("item", Argument::Integer(0))],
+        // `exclude` of a name the measuring frame lacks, which leaves the column it follows.
+        ("Expr.exclude", _) => vec![("columns", Argument::Columns(vec!["zz".to_owned()]))],
         ("Expr.is_between", Some("lower_bound")) => vec![("upper_bound", own())],
         ("Expr.is_between", Some("upper_bound")) => vec![("lower_bound", own())],
         _ => Vec::new(),
@@ -1576,6 +1580,9 @@ fn context_lines(
     for entry in dageist_catalog::entries()
         .iter()
         .filter(|entry| !entry.applies().is_of_a_step())
+        .filter(|entry| {
+            dageist_catalog::allowed::table::stands_as(entry.id().as_str()) == entry.id().as_str()
+        })
     {
         let forms = if entry.applies() == Applies::Expression {
             forms(entry)

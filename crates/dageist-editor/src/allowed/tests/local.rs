@@ -130,6 +130,15 @@ impl LocalPolarsQuestions for FixtureQuestions {
         Ok(names.iter().map(|name| (*name).to_owned()).collect())
     }
 
+    fn matching_names(
+        &self,
+        _: &RequestContext,
+        text: &str,
+        _: &[String],
+    ) -> Result<Vec<String>, QueryError<PatternError>> {
+        panic!("unexpected matching-names question: {text:?}")
+    }
+
     fn check_duration(
         &self,
         request: &RequestContext,

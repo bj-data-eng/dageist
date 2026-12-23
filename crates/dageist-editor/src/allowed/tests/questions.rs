@@ -105,6 +105,15 @@ impl LocalPolarsQuestions for FailingQuestion {
         fixture_engine().pattern_groups(context, text)
     }
 
+    fn matching_names(
+        &self,
+        context: &RequestContext,
+        text: &str,
+        names: &[String],
+    ) -> Result<Vec<String>, QueryError<PatternError>> {
+        fixture_engine().matching_names(context, text, names)
+    }
+
     fn check_duration(
         &self,
         context: &RequestContext,

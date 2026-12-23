@@ -103,6 +103,22 @@ pub(super) fn cause_cases() -> Vec<Case> {
             name: "a step with something still to be picked".to_owned(),
             document: still_to_pick,
         },
+        Case {
+            name: "a field of a struct at an index past its end".to_owned(),
+            document: selected(
+                call(
+                    "polars.col",
+                    vec![(
+                        "name",
+                        Value::Columns(vec![column_of(Representative::Struct)]),
+                    )],
+                ),
+                vec![call(
+                    "Expr.struct.__getitem__",
+                    vec![("item", Value::Integer(9))],
+                )],
+            ),
+        },
     ];
     cases.extend(list_literal_cases());
     cases.extend(week_mask_cases());

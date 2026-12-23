@@ -3,6 +3,7 @@
 //! independent Polars plan for these cases is in the `output_names` grid of the engine's harness.
 
 use dageist_editor::document::{Document, Walk, WalkedExpression};
+use dageist_engine_contract::polars::PatternError;
 use dageist_engine_contract::polars::RangeCount;
 use dageist_engine_contract::{
     Dtype, Field, Inputs, RefusalSource, Rule, Schema, Segment, TimeZonePolicy,
@@ -29,6 +30,21 @@ fn columns() -> Schema {
     ])
 }
 
+/// The names that the patterns of these tests match, as a regular expression does.
+fn matched(pattern: &str, names: &[String]) -> Result<Vec<String>, PatternError> {
+    let matched: &[&str] = match pattern {
+        "^Ab$" => &["Ab"],
+        "^(Ab|k)$" => &["Ab", "k"],
+        "^zzz$" => &[],
+        _ => panic!("unexpected pattern: {pattern:?}"),
+    };
+    Ok(names
+        .iter()
+        .filter(|name| matched.contains(&name.as_str()))
+        .cloned()
+        .collect())
+}
+
 fn selecting(items: Vec<Value>) -> Walk {
     let document = Document::read(
         &document(vec![step(
@@ -40,7 +56,9 @@ fn selecting(items: Vec<Value>) -> Walk {
     )
     .expect("a document");
     let request = RequestContext::within(std::time::Duration::from_secs(60));
-    let engine = FixtureEngine::with_range(|_| Ok(RangeCount::Exact(3))).accepting_patterns();
+    let engine = FixtureEngine::with_range(|_| Ok(RangeCount::Exact(3)))
+        .accepting_patterns()
+        .matching(matched);
     let context = engine.context(&request);
     document.steps()[0]
         .walk(
@@ -551,14 +569,27 @@ fn keep_names_each_column_of_a_call_that_is_made_again_for_each_column_it_is_giv
 }
 
 #[test]
-fn a_pattern_gives_no_name_to_what_it_picks_nor_to_what_follows() {
-    for pattern in ["^Ab$", "^(Ab|k)$", "^zzz$"] {
-        let names = all_names(
+fn a_pattern_names_the_columns_it_matches_and_what_follows_them() {
+    let names_of = |pattern: &str| {
+        all_names(
             call("polars.col", json!({ "name": { "columns": [pattern] } })),
             vec![prefix("p_"), alias("w")],
-        );
-        assert!(names.iter().all(Option::is_none), "{pattern}: {names:?}");
-    }
+        )
+    };
+    assert_eq!(
+        names_of("^Ab$"),
+        vec![listed(&["Ab"]), listed(&["p_Ab"]), listed(&["w"])]
+    );
+    assert_eq!(
+        names_of("^(Ab|k)$"),
+        vec![
+            listed(&["Ab", "k"]),
+            listed(&["p_Ab", "p_k"]),
+            listed(&["w", "w"])
+        ]
+    );
+    // A pattern that matches no name gives no expression, and nothing follows it.
+    assert_eq!(names_of("^zzz$"), vec![listed(&[]), None, None]);
 }
 
 #[test]

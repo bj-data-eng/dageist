@@ -83,6 +83,10 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::EwmKeyMatchesTheValues => {
             "`by` of `ewm_mean_by` and `ewm_sum_by` must be as long as the expression it follows. Use a column of the same table, or an expression of the same length."
         }
+        // Polars refuses an index out of bounds when it resolves the schema, whatever the rows.
+        Rule::FieldIndexIsInTheStruct => {
+            "`struct[index]` must give an index of a field of the `Struct`: from `-n` to `n - 1` for a `Struct` of `n` fields."
+        }
         // Polars refuses a name that is not a field, as one renamed or dropped before.
         Rule::FieldIsOfTheStruct => {
             "`struct.field` and `struct.drop` must name a field of the `Struct`. Name one of its fields, or set `strict=False` on `struct.drop`."
@@ -240,7 +244,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // Polars refuses an empty list at execution, whether the table has rows or not; the
         // streaming engine panics instead where keep is any or first.
         Rule::UniqueKeysAreNotEmpty => {
-            "`subset` of `unique`, given as a list, must name at least one column. Name a column, or remove `subset` to compare every column."
+            "`unique` must be given at least one key column, which an empty `subset` and a selection of no column do not give. Name a column, or remove `subset` to compare every column."
         }
         // Python refuses a bare int, float or bool before Polars is asked, whether the table has
         // rows or not; it reads a string as a column name and a literal with an explicit dtype as
@@ -288,6 +292,10 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // list literal of integers is Int64.
         Rule::GatherIndicesAreWholeNumbers => {
             "The indices of `gather` must be of an integer dtype. Cast them to an integer dtype such as `Int64`."
+        }
+        // Python refuses it as it builds the expression.
+        Rule::ExcludeFollowsASelection => {
+            "`exclude` must follow a selection of columns: `col`, `all`, `exclude`, `nth`, or `first` or `last` without names. Exclude the columns from the selection, before any other method."
         }
         // Polars refuses an empty list at schema resolution, whether the table has rows or not, in
         // the in-memory and the streaming engine.
@@ -730,6 +738,7 @@ const CLAUSES_QUOTING_POLARS: &[Rule] = &[
     Rule::RollingMinSamplesFitsTheWindow,
     Rule::EwmDecayIsValid,
     Rule::ColumnPlaceIsInTheTable,
+    Rule::FieldIndexIsInTheStruct,
     Rule::OneOrZeroFitsTheDtype,
     Rule::TypedListIsGivenAListDtype,
     Rule::TypedListMeetsOneDtype,
@@ -813,6 +822,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::SampleTakesNOrAFraction
         | Rule::SeedIsUnsigned
         | Rule::JsonPathIsValid
+        | Rule::FieldIndexIsInTheStruct
         | Rule::FieldIsOfTheStruct
         | Rule::FieldNamesFitTheStruct
         | Rule::GroupKeysDependOnTheTable
@@ -822,6 +832,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::KeptOrderNeedsKeysOfTheRows
         | Rule::KeyFlagsAreOneForEachKey
         | Rule::UniqueKeysAreNotEmpty
+        | Rule::ExcludeFollowsASelection
         | Rule::ExplodeTakesAColumn
         | Rule::ExplodeTakesListsAndArrays
         | Rule::GatherIndicesAreWholeNumbers
@@ -1031,8 +1042,9 @@ pub fn forbids_week_mask(mask: Option<&[Option<bool>]>) -> Option<(Rule, String)
     })
 }
 
-/// The rule that forbids the step `unique` the keys it is given, if one does: an empty list, which
-/// Polars refuses at execution. `keys` is how many keys the list holds.
+/// The rule that forbids the step `unique` the keys it is given, if one does: none, as an empty
+/// list and keys that are all selections of no column are, which Polars refuses at execution.
+/// `keys` is how many keys Polars is given.
 #[must_use]
 pub fn forbids_unique_keys(keys: usize) -> Option<(Rule, String)> {
     (keys == 0).then(|| {
@@ -2513,6 +2525,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::KeyIsElementwise
         | Rule::KeyFlagsAreOneForEachKey
         | Rule::UniqueKeysAreNotEmpty
+        | Rule::ExcludeFollowsASelection
         | Rule::ExplodeTakesAColumn
         | Rule::ExplodeTakesListsAndArrays
         | Rule::GatherIndicesAreWholeNumbers
@@ -2586,6 +2599,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::SampleTakesNOrAFraction
         | Rule::SeedIsUnsigned
         | Rule::JsonPathIsValid
+        | Rule::FieldIndexIsInTheStruct
         | Rule::FieldIsOfTheStruct
         | Rule::FieldNamesFitTheStruct
         | Rule::GroupedNamesAreDistinct

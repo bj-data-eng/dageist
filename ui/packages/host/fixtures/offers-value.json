@@ -2369,6 +2369,20 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.exclude",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "resultLength": "frameLength",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": ["columns"]
+    },
+    {
       "entry": "Expr.exp",
       "verdict": {
         "kind": "refused",
@@ -5932,6 +5946,25 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.struct.__getitem__",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schemaResolution"
+          },
+          "reason": "struct.field operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "struct.field operation not supported for dtype `datetime[μs]`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.struct.drop",
       "verdict": {
         "kind": "refused",
@@ -6387,6 +6420,24 @@
       "unsetParameters": []
     },
     {
+      "entry": "polars.all",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`polars.all` can only be the root of an expression and cannot follow one",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "polars.all_horizontal",
       "verdict": {
         "kind": "refused",
@@ -6791,6 +6842,24 @@
             "by": "structure"
           },
           "reason": "`polars.element` can only be the root of an expression and cannot follow one",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "polars.exclude",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`polars.exclude` can only be the root of an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null

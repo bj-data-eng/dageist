@@ -1,16 +1,20 @@
-//! `polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth` built through the catalogue and
-//! run on small tables, against the names, dtypes and values that Python Polars 2.2.0 gives the
-//! same calls, which are written here by hand from running them there.
+//! `polars.row_index`, `ones`, `zeros`, `first`, `last`, `nth`, `all` and `exclude`,
+//! `Expr.exclude` and `Expr.struct.__getitem__` built through the catalogue and run on small
+//! tables, against the names, dtypes and values that Python Polars 2.2.0 gives the same calls,
+//! which are written here by hand from running them there.
 //!
 //! The table of the tests, as Python writes it, is
 //! `pl.DataFrame({"a": [1, 2, 3], "b": ["x", "y", "z"], "c": [1.5, None, 2.5]})`.
 
-use polars::prelude::{AnyValue, DataFrame, DataType, IntoLazy, Series, TimeUnit, df};
+use polars::prelude::{
+    AnyValue, DataFrame, DataType, IntoColumn, IntoLazy, IntoSeries, NamedFrom, Series,
+    StructChunked, TimeUnit, col, cols, df,
+};
 
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{boolean, expression_arg, function, many, run, string};
+use super::build::{boolean, columns, expression_arg, function, many, method, run, string};
 
 fn table() -> DataFrame {
     df!(
@@ -487,4 +491,162 @@ fn the_first_column_of_a_table_of_no_columns_is_refused() {
         .select([function("polars.first", &Arguments::new()).unwrap()]);
     crate::startup::ensure();
     assert!(frame.collect_schema().is_err());
+}
+
+/// The table of the selections' tests, as Python writes it:
+/// `pl.DataFrame({"b": [True, None, False], "a": [True, True, None], "k": ["x", "y", "x"]})`.
+fn flags() -> DataFrame {
+    df!(
+        "b" => [Some(true), None, Some(false)],
+        "a" => [Some(true), Some(true), None],
+        "k" => ["x", "y", "x"],
+    )
+    .unwrap()
+}
+
+fn booleans(frame: &DataFrame, name: &str) -> Vec<Option<bool>> {
+    column(frame, name)
+        .bool()
+        .expect("a Boolean")
+        .iter()
+        .collect()
+}
+
+#[test]
+fn all_without_names_is_every_column_and_reads_no_ignore_nulls() {
+    // `df.select(pl.all(ignore_nulls=False))` gives the columns `b`, `a` and `k` as they are.
+    let given = Arguments::new().with("ignore_nulls", boolean(false));
+    let found = selected("polars.all", &given, flags());
+    assert_eq!(names(&found), ["b", "a", "k"]);
+    assert_eq!(found, flags());
+}
+
+#[test]
+fn all_of_names_is_all_of_each_column_and_ignore_nulls_decides_what_a_null_gives() {
+    // `df.select(pl.all("a", "b"))` gives `a` True and `b` False, and with
+    // `ignore_nulls=False` `a` null, by Kleene logic, and `b` False.
+    let named = Arguments::new().with("names", many(vec![columns(&["a"]), columns(&["b"])]));
+    let ignoring = selected("polars.all", &named, flags());
+    assert_eq!(names(&ignoring), ["a", "b"]);
+    assert_eq!(booleans(&ignoring, "a"), [Some(true)]);
+    assert_eq!(booleans(&ignoring, "b"), [Some(false)]);
+    let kleene = selected(
+        "polars.all",
+        &named.with("ignore_nulls", boolean(false)),
+        flags(),
+    );
+    assert_eq!(booleans(&kleene, "a"), [None]);
+    assert_eq!(booleans(&kleene, "b"), [Some(false)]);
+}
+
+#[test]
+fn exclude_gives_every_column_but_the_named_ones_in_the_order_of_the_table() {
+    // `df.select(pl.exclude("k"))` gives `b`, `a`; `pl.exclude("^(a|k)$")` gives `b`;
+    // `pl.exclude("zz", "a")` gives `b`, `k`; `pl.exclude([])` gives all three; `pl.exclude("*")`
+    // gives no column.
+    let excluded = |first: &[&str], more: &[&str]| {
+        let mut given = Arguments::new().with("columns", columns(first));
+        if !more.is_empty() {
+            given = given.with(
+                "more_columns",
+                many(more.iter().map(|name| columns(&[name])).collect()),
+            );
+        }
+        names(&selected("polars.exclude", &given, flags()))
+    };
+    assert_eq!(excluded(&["k"], &[]), ["b", "a"]);
+    assert_eq!(excluded(&["^(a|k)$"], &[]), ["b"]);
+    assert_eq!(excluded(&["zz"], &["a"]), ["b", "k"]);
+    assert_eq!(excluded(&["b", "k"], &[]), ["a"]);
+    assert_eq!(excluded(&[], &[]), ["b", "a", "k"]);
+    assert!(excluded(&["*"], &[]).is_empty());
+}
+
+#[test]
+fn exclude_of_a_selection_leaves_out_names_in_the_order_of_the_table() {
+    // `df.select(pl.col("k", "b").exclude("zz"))` gives `b`, `k`, in the order of the table, and
+    // `pl.col("*").exclude("b")` `a`, `k`.
+    let after = |receiver: polars::prelude::Expr, name: &str| {
+        let given = Arguments::new().with("columns", columns(&[name]));
+        let expr = method("Expr.exclude", receiver, &given).expect("a selection");
+        names(&run(flags().lazy().select([expr])))
+    };
+    assert_eq!(after(cols(["k", "b"]).as_expr(), "zz"), ["b", "k"]);
+    assert_eq!(after(col("*"), "b"), ["a", "k"]);
+    assert_eq!(after(col("b"), "b"), Vec::<String>::new());
+}
+
+#[test]
+fn exclude_refuses_an_expression_that_is_no_selection() {
+    // Python: `pl.col("a").sum().exclude("a")` raises `InvalidOperationError: expr
+    // `col("a").sum()` is not a selector`.
+    let given = Arguments::new().with("columns", columns(&["a"]));
+    let refused = method("Expr.exclude", col("a").sum(), &given).expect_err("no selection");
+    assert!(
+        refused.to_string().contains("is not a selector"),
+        "{refused}"
+    );
+}
+
+#[test]
+fn a_struct_gives_the_field_at_an_index_counted_from_either_end() {
+    // `df.select(pl.col("s").struct[i])` gives `x` at 0 and -2 and `y` at 1 and -1, and
+    // `pl.col("t", "s").struct[0]` the columns `z` and `x`, the first field of each.
+    let frame = || {
+        let structs = |name: &str, fields: Vec<Series>| {
+            StructChunked::from_series(name.into(), 3, fields.iter())
+                .expect("fields of one length")
+                .into_series()
+        };
+        DataFrame::new(
+            3,
+            vec![
+                structs(
+                    "s",
+                    vec![
+                        Series::new("x".into(), [Some(1_i64), Some(2), None]),
+                        Series::new("y".into(), [Some("a"), None, None]),
+                    ],
+                )
+                .into_column(),
+                structs("t", vec![Series::new("z".into(), [true, false, true])]).into_column(),
+            ],
+        )
+        .expect("columns of one height")
+    };
+    let at = |receiver: polars::prelude::Expr, index: i64| {
+        let given = Arguments::new().with("item", Argument::Integer(index));
+        let expr = method("Expr.struct.__getitem__", receiver, &given).expect("an index");
+        run(frame().lazy().select([expr]))
+    };
+    for (index, field) in [(0, "x"), (-2, "x"), (1, "y"), (-1, "y")] {
+        assert_eq!(names(&at(col("s"), index)), [field], "{index}");
+    }
+    let first = at(cols(["t", "s"]).as_expr(), 0);
+    assert_eq!(names(&first), ["z", "x"]);
+    assert_eq!(
+        column(&first, "x"),
+        Series::new("x".into(), [Some(1_i64), Some(2), None])
+    );
+}
+
+#[test]
+fn a_struct_has_no_field_at_an_index_past_either_end() {
+    // Python: `ColumnNotFoundError: cannot get the 2-th column when schema has 2 columns`.
+    let frame = df!("x" => [1_i64]).expect("a table");
+    for index in [1, -2] {
+        let given = Arguments::new().with("item", Argument::Integer(index));
+        let expr = method(
+            "Expr.struct.__getitem__",
+            polars::prelude::as_struct(vec![col("x")]),
+            &given,
+        )
+        .expect("an index");
+        let refused = frame.clone().lazy().select([expr]).collect();
+        let refused = refused.expect_err("past the end").to_string();
+        assert!(
+            refused.contains("-th column when schema has 1"),
+            "{refused}"
+        );
+    }
 }

@@ -235,6 +235,10 @@ fn a_question_accepts_only_an_answer_of_its_own_type() {
             WireQuery::PatternGroups {
                 pattern: "(x)".into(),
             },
+            WireQuery::MatchingNames {
+                pattern: "^x$".into(),
+                names: vec!["x".into()],
+            },
             WireQuery::CheckDuration {
                 duration: "3h".into(),
                 using: DurationUse::Truncate.into(),
@@ -258,6 +262,7 @@ fn a_question_accepts_only_an_answer_of_its_own_type() {
             WireQueryAnswer::CheckPattern(WireResult::Value(())),
             WireQueryAnswer::CheckJsonPath(WireResult::Value(())),
             WireQueryAnswer::PatternGroups(WireResult::Value(vec!["1".into()])),
+            WireQueryAnswer::MatchingNames(WireResult::Value(vec!["x".into()])),
             WireQueryAnswer::CheckDuration(WireResult::Value(())),
             WireQueryAnswer::RangeCount(WireResult::Value(WireRangeCount::Exact(3))),
         ]

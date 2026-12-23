@@ -226,6 +226,7 @@ pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_duration(&se
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_json_path(&self, context: &dageist_engine_contract::RequestContext, path: &str) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_pattern(&self, context: &dageist_engine_contract::RequestContext, pattern: &str) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::literal_dtype(&self, context: &dageist_engine_contract::RequestContext, value: &dageist_engine_contract::LiteralValue) -> core::result::Result<core::option::Option<dageist_engine_contract::Dtype>, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::LiteralError>>
+pub fn dageist_engine_contract::polars::LocalPolarsQuestions::matching_names(&self, context: &dageist_engine_contract::RequestContext, pattern: &str, names: &[alloc::string::String]) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::parse_date(&self, context: &dageist_engine_contract::RequestContext, date: &str) -> core::result::Result<alloc::string::String, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::DateParseError>>
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::pattern_groups(&self, context: &dageist_engine_contract::RequestContext, pattern: &str) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::range_count(&self, context: &dageist_engine_contract::RequestContext, request: &dageist_engine_contract::polars::RangeRequest) -> core::result::Result<dageist_engine_contract::polars::RangeCount, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::RangeError>>
@@ -693,6 +694,9 @@ pub dageist_engine_contract::wire::WireQuery::CheckPattern
 pub dageist_engine_contract::wire::WireQuery::CheckPattern::pattern: alloc::string::String
 pub dageist_engine_contract::wire::WireQuery::LiteralDtype
 pub dageist_engine_contract::wire::WireQuery::LiteralDtype::value: dageist_engine_contract::wire::WireLiteralValue
+pub dageist_engine_contract::wire::WireQuery::MatchingNames
+pub dageist_engine_contract::wire::WireQuery::MatchingNames::names: alloc::vec::Vec<alloc::string::String>
+pub dageist_engine_contract::wire::WireQuery::MatchingNames::pattern: alloc::string::String
 pub dageist_engine_contract::wire::WireQuery::ParseDate
 pub dageist_engine_contract::wire::WireQuery::ParseDate::date: alloc::string::String
 pub dageist_engine_contract::wire::WireQuery::PatternGroups
@@ -709,6 +713,7 @@ pub dageist_engine_contract::wire::WireQueryAnswer::CheckDuration(dageist_engine
 pub dageist_engine_contract::wire::WireQueryAnswer::CheckJsonPath(dageist_engine_contract::wire::WireResult<(), dageist_engine_contract::wire::WirePatternError>)
 pub dageist_engine_contract::wire::WireQueryAnswer::CheckPattern(dageist_engine_contract::wire::WireResult<(), dageist_engine_contract::wire::WirePatternError>)
 pub dageist_engine_contract::wire::WireQueryAnswer::LiteralDtype(dageist_engine_contract::wire::WireResult<core::option::Option<dageist_engine_contract::wire::WireDtype>, dageist_engine_contract::wire::WireLiteralError>)
+pub dageist_engine_contract::wire::WireQueryAnswer::MatchingNames(dageist_engine_contract::wire::WireResult<alloc::vec::Vec<alloc::string::String>, dageist_engine_contract::wire::WirePatternError>)
 pub dageist_engine_contract::wire::WireQueryAnswer::ParseDate(dageist_engine_contract::wire::WireResult<alloc::string::String, dageist_engine_contract::wire::WireDateParseError>)
 pub dageist_engine_contract::wire::WireQueryAnswer::PatternGroups(dageist_engine_contract::wire::WireResult<alloc::vec::Vec<alloc::string::String>, dageist_engine_contract::wire::WirePatternError>)
 pub dageist_engine_contract::wire::WireQueryAnswer::RangeCount(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireRangeCount, dageist_engine_contract::wire::WireRangeError>)
@@ -1390,8 +1395,10 @@ pub dageist_engine_contract::Rule::ElementDtypeIsMeasured
 pub dageist_engine_contract::Rule::ElementOnlyInPivotAggregate
 pub dageist_engine_contract::Rule::EwmDecayIsValid
 pub dageist_engine_contract::Rule::EwmKeyMatchesTheValues
+pub dageist_engine_contract::Rule::ExcludeFollowsASelection
 pub dageist_engine_contract::Rule::ExplodeTakesAColumn
 pub dageist_engine_contract::Rule::ExplodeTakesListsAndArrays
+pub dageist_engine_contract::Rule::FieldIndexIsInTheStruct
 pub dageist_engine_contract::Rule::FieldIsOfTheStruct
 pub dageist_engine_contract::Rule::FieldNamesFitTheStruct
 pub dageist_engine_contract::Rule::FillNullLimitNeedsADirection
@@ -1472,7 +1479,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 111]
+pub const dageist_engine_contract::Rule::ALL: [Self; 113]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

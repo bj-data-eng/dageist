@@ -165,6 +165,7 @@ impl LocalPolarsQuestions for RecoveringEngine {
         fn check_pattern(_request: &RequestContext, _text: &str) -> Result<(), QueryError<PatternError>>;
         fn check_json_path(_request: &RequestContext, _text: &str) -> Result<(), QueryError<PatternError>>;
         fn pattern_groups(_request: &RequestContext, _text: &str) -> Result<Vec<String>, QueryError<PatternError>>;
+        fn matching_names(_request: &RequestContext, _text: &str, _names: &[String]) -> Result<Vec<String>, QueryError<PatternError>>;
         fn check_duration(_request: &RequestContext, _text: &str, _using: DurationUse, _on: &TemporalDtype)
             -> Result<(), QueryError<DurationError>>;
         fn range_count(_request: &RequestContext, _range: &RangeRequest)

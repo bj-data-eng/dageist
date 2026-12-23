@@ -1,9 +1,9 @@
 //! Walking the arguments of a call, and what the tables are told of them.
 
-use super::by_index::{Picked, picked};
 use super::counts::imploded;
 use super::literals::{list_literal_of, literal_class};
 use super::output_names::Reading;
+use super::selection::{Against, Picked, is_a_value_of_named_columns, picked};
 use super::time::made_dtype;
 use super::{Operand, Walker};
 use crate::document::model::admitted_entry;
@@ -252,16 +252,30 @@ impl Walker<'_> {
         Ok(())
     }
 
-    /// The class of the column an argument names, in the table the expression
-    /// is evaluated against, where it names one.
-    fn column_of(&self, call: &Call) -> Option<Representative> {
-        let Some(Value::Columns(names)) = call.argument("name") else {
-            return None;
-        };
-        if Self::names_several(call) {
-            return None;
+    /// What the selections of the expression being walked are read against.
+    pub(super) fn against(&self) -> Against<'_> {
+        let aggregates = matches!(
+            self.context_positions.first(),
+            Some(ContextPosition::Outer(Outer::Aggregate | Outer::Having))
+        );
+        Against {
+            schema: self.read_against(),
+            keys: if aggregates {
+                self.group_keys.as_deref()
+            } else {
+                Some(&[])
+            },
+            in_a_pivot: self.in_a_pivot_aggregate(),
+            patterns: &self.patterns,
         }
-        Representative::of(self.read_against()?.get(names.first()?)?)
+    }
+
+    /// The one column that the root takes, where it is a selection that takes one.
+    pub(super) fn one_column(&self, root: &Call) -> Option<String> {
+        match picked(root, self.against())? {
+            Picked::Columns(mut names) if names.len() == 1 => names.pop(),
+            _ => None,
+        }
     }
 
     /// The schema of the table the expression being walked reads its columns
@@ -289,17 +303,14 @@ impl Walker<'_> {
             self.step.entry_id(),
             "LazyFrame.join" | "LazyFrame.join_asof"
         );
-        if !in_on || call.entry_id() != "polars.col" || Self::names_several(call) {
+        if !in_on || call.entry_id() != "polars.col" {
             return;
         }
-        let Some(Value::Columns(names)) = call.argument("name") else {
-            return;
-        };
-        let Some(name) = names.first() else {
+        let Some(name) = self.one_column(call) else {
             return;
         };
         match self.read_against() {
-            Some(schema) if schema.get(name).is_some() => {}
+            Some(schema) if schema.get(&name).is_some() => {}
             Some(_) => self.blind(format!("the table has no column {name:?}")),
             None => self.blind("the schema of the other table is not known"),
         }
@@ -321,8 +332,7 @@ impl Walker<'_> {
     pub(super) fn reading(&self) -> Reading<'_> {
         Reading {
             questions: self.questions,
-            schema: self.read_against(),
-            pivot: self.in_a_pivot_aggregate(),
+            against: self.against(),
             gave_none: &self.gave_none,
         }
     }
@@ -358,29 +368,26 @@ impl Walker<'_> {
         root: &'dtype Call,
     ) -> Option<Cow<'dtype, Dtype>> {
         match root.entry_id() {
-            "polars.col" => {
-                let Some(Value::Columns(names)) = root.argument("name") else {
-                    return None;
-                };
-                if Self::names_several(root) {
-                    return None;
-                }
-                self.read_against()?.get(names.first()?).map(Cow::Borrowed)
-            }
-            // The column an index picks, where it is one and the table is known, and what a pivot's
-            // aggregate reads as `element()`.
-            "polars.first" | "polars.last" | "polars.nth" => {
-                match picked(root, self.read_against(), self.in_a_pivot_aggregate())? {
-                    Picked::Columns(names) => {
-                        let [name] = names.as_slice() else {
-                            return None;
-                        };
-                        self.read_against()?.get(name).map(Cow::Borrowed)
-                    }
-                    Picked::Element => self.values_of_a_pivot().map(Cow::Borrowed),
-                    Picked::Refused(_) | Picked::ReadsAColumn | Picked::Unknown => None,
+            // The column a selection takes, where it takes one and the table is known, and what a
+            // pivot's aggregate reads as `element()`.
+            // `all` of names gives a `Boolean` of each column it reads.
+            "polars.all" if is_a_value_of_named_columns(root) => {
+                match picked(root, self.against())? {
+                    Picked::Columns(names) if names.len() == 1 => Some(Cow::Owned(Dtype::Boolean)),
+                    _ => None,
                 }
             }
+            "polars.col" | "polars.all" | "polars.exclude" | "polars.first" | "polars.last"
+            | "polars.nth" => match picked(root, self.against())? {
+                Picked::Columns(names) => {
+                    let [name] = names.as_slice() else {
+                        return None;
+                    };
+                    self.read_against()?.get(name).map(Cow::Borrowed)
+                }
+                Picked::Element => self.values_of_a_pivot().map(Cow::Borrowed),
+                Picked::Refused(_) | Picked::ReadsAColumn | Picked::Unknown => None,
+            },
             "polars.lit" => match (list_literal_of(root), root.argument("dtype")) {
                 (Some(list), _) => list.ok().map(Cow::Owned),
                 (None, Some(Value::Dtype(dtype))) => Some(Cow::Borrowed(dtype.as_dtype())),
@@ -391,24 +398,28 @@ impl Walker<'_> {
         }
     }
 
-    /// Whether a function that selects columns by index picks no column, or several, or the columns
-    /// it picks are not known: the walk then gives no dtype, as it gives none to a `col` of several
-    /// names.
-    pub(super) fn picks_other_than_one(&self, root: &Call) -> bool {
-        match picked(root, self.read_against(), self.in_a_pivot_aggregate()) {
+    /// Whether a selection takes no column, or several, or columns that are not known: the walk
+    /// then gives no dtype.
+    pub(super) fn selects_other_than_one(&self, root: &Call) -> bool {
+        match picked(root, self.against()) {
             Some(Picked::Columns(names)) => names.len() != 1,
             Some(Picked::Unknown) => true,
             Some(Picked::Element | Picked::Refused(_) | Picked::ReadsAColumn) | None => false,
         }
     }
 
+    /// The class of the one column that `root` reads, where it reads one.
+    pub(super) fn column_class(&self, root: &Call) -> Option<Representative> {
+        Representative::of(self.read_against()?.get(&self.one_column(root)?)?)
+    }
+
     /// The class a root gives, where its arguments decide it.
     pub(super) fn root_class(&self, root: &Call) -> Result<Option<Representative>, EngineError> {
         Ok(match root.entry_id() {
-            "polars.col" => self.column_of(root),
             "polars.lit" => literal_class(root, self.questions)?,
             "polars.element" => self.group_of(),
-            "polars.first" | "polars.last" | "polars.nth" => self
+            "polars.col" | "polars.all" | "polars.exclude" | "polars.first" | "polars.last"
+            | "polars.nth" => self
                 .root_dtype(root)
                 .as_deref()
                 .and_then(Representative::of),
