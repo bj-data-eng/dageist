@@ -105,6 +105,39 @@ impl Step {
                     columns: &say.listed(&columns),
                 })
             }
+            "LazyFrame.update" => {
+                let table = match call.argument("other") {
+                    Some(Value::Table(name)) => name.clone(),
+                    _ => String::new(),
+                };
+                let matched = if call.argument("left_on").is_some() {
+                    keys(&["left_on"])
+                } else {
+                    keys(&["on"])
+                };
+                if matched.is_empty() {
+                    return table;
+                }
+                let columns: Vec<String> = matched.into_iter().map(|key| say.key(key)).collect();
+                say.phrase(SummaryPhrase::JoinedOn {
+                    table: &table,
+                    columns: &say.listed(&columns),
+                })
+            }
+            "LazyFrame.merge_sorted" => {
+                let table = match call.argument("other") {
+                    Some(Value::Table(name)) => name.clone(),
+                    _ => String::new(),
+                };
+                let key: Vec<String> = keys(&["key"]).into_iter().map(|key| say.key(key)).collect();
+                if key.is_empty() {
+                    return table;
+                }
+                say.phrase(SummaryPhrase::MergedBy {
+                    table: &table,
+                    columns: &say.listed(&key),
+                })
+            }
             "LazyFrame.pivot" => {
                 let column = match call.argument("on") {
                     Some(Value::Columns(names)) => say.listed(names),

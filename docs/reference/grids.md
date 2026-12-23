@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 59 grid files with 387 grids. The engine worker judges the cells of 358 of them.
+The folder has 61 grid files with 395 grids. The engine worker judges the cells of 366 of them.
 
 ## Grid files
 
@@ -43,6 +43,7 @@ The folder has 59 grid files with 387 grids. The engine worker judges the cells 
 | [`literals_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/literals_without_dtype.rs) | 4 | Yes | The grids of this file ask about a numeric literal without an explicit dtype, whose dtype Polars keeps dynamic as `dyn int` or `dyn float`. The literal goes through every method that keeps that dtype, in every context where it can stand. Polars is the judge. |
 | [`lookup_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/lookup_without_dtype.rs) | 1 | Yes | The grid of this file asks about `is_in`, which looks up a value in a list gathered from integer literals without an explicit dtype. It asks in every context, on tables of zero rows and of three rows. |
 | [`membership.rs`](../../crates/dageist-polars/fuzz/tests/grids/membership.rs) | 3 | Yes | The grids of this file hold `is_in` and `implode` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`merge_sorted.rs`](../../crates/dageist-polars/fuzz/tests/grids/merge_sorted.rs) | 3 | Yes | The grids of this file hold to Polars the step `LazyFrame.merge_sorted`. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | 17 | Yes | The grids of this file hold `polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. They also compare the name and the dtype that each function resolves to. |
 | [`null_legacy.rs`](../../crates/dageist-polars/fuzz/tests/grids/null_legacy.rs) | 8 | Yes | The grids of this file ask about nulls, comparisons and expression shapes. Each case is a step document that runs on rows. |
 | [`nulls.rs`](../../crates/dageist-polars/fuzz/tests/grids/nulls.rs) | 2 | Yes | The grids of this file ask about a comparison of a column of integers with a literal, as the key of a join. The comparisons include the forms that also compare nulls. The walk refuses a key that is not elementwise, where Polars refuses it. |
@@ -69,6 +70,7 @@ The folder has 59 grid files with 387 grids. The engine worker judges the cells 
 | [`taken.rs`](../../crates/dageist-polars/fuzz/tests/grids/taken.rs) | 4 | No | The grids of this file ask whether a window refuses a value that a method took of a scalar, as Polars refuses it. They ask this for every parameter of the catalogue that takes an expression. |
 | [`timezone.rs`](../../crates/dageist-polars/fuzz/tests/grids/timezone.rs) | 6 | No | The grids of this file ask about the strings that name a time zone. The time-zone parser of the pinned Polars release is the oracle for their spelling, for refusals and for the bypass `POLARS_IGNORE_TIMEZONE_PARSE_ERROR`. |
 | [`two_expressions.rs`](../../crates/dageist-polars/fuzz/tests/grids/two_expressions.rs) | 9 | Yes | The grids of this file hold to Polars five functions of two expressions. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`update.rs`](../../crates/dageist-polars/fuzz/tests/grids/update.rs) | 5 | Yes | The grids of this file hold to Polars the step `LazyFrame.update`. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`value_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_methods.rs) | 7 | Yes | The grids of this file hold to Polars ten string and numeric methods that give a value of their own. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`value_reads.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_reads.rs) | 9 | Yes | The grids of this file hold five methods to Polars. These methods ask what the values are, read one of them, shorten them or cast them. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`window_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/window_keys.rs) | 1 | No | The grid of this file asks about the keys of a group by that are a window over a numeric literal. |
@@ -336,6 +338,9 @@ The folder has 59 grid files with 387 grids. The engine worker judges the cells 
 | `many-replacements` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
 | `many-rows` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
 | `many-settings` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
+| `merge-sorted-dtypes` | [`merge_sorted.rs`](../../crates/dageist-polars/fuzz/tests/grids/merge_sorted.rs) | Yes |
+| `merge-sorted-maintain-order` | [`merge_sorted.rs`](../../crates/dageist-polars/fuzz/tests/grids/merge_sorted.rs) | Yes |
+| `merge-sorted-schemas` | [`merge_sorted.rs`](../../crates/dageist-polars/fuzz/tests/grids/merge_sorted.rs) | Yes |
 | `missing-comparisons` | [`nulls.rs`](../../crates/dageist-polars/fuzz/tests/grids/nulls.rs) | Yes |
 | `missing-comparisons-against-a-column` | [`nulls.rs`](../../crates/dageist-polars/fuzz/tests/grids/nulls.rs) | Yes |
 | `missing-start` | [`literals_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/literals_without_dtype.rs) | Yes |
@@ -447,6 +452,11 @@ The folder has 59 grid files with 387 grids. The engine worker judges the cells 
 | `two-expressions-settings` | [`two_expressions.rs`](../../crates/dageist-polars/fuzz/tests/grids/two_expressions.rs) | Yes |
 | `two-expressions-units` | [`two_expressions.rs`](../../crates/dageist-polars/fuzz/tests/grids/two_expressions.rs) | Yes |
 | `two-expressions-zones` | [`two_expressions.rs`](../../crates/dageist-polars/fuzz/tests/grids/two_expressions.rs) | Yes |
+| `update-keys` | [`update.rs`](../../crates/dageist-polars/fuzz/tests/grids/update.rs) | Yes |
+| `update-names` | [`update.rs`](../../crates/dageist-polars/fuzz/tests/grids/update.rs) | Yes |
+| `update-options` | [`update.rs`](../../crates/dageist-polars/fuzz/tests/grids/update.rs) | Yes |
+| `update-values` | [`update.rs`](../../crates/dageist-polars/fuzz/tests/grids/update.rs) | Yes |
+| `update-values-rows` | [`update.rs`](../../crates/dageist-polars/fuzz/tests/grids/update.rs) | Yes |
 | `value-method-bases` | [`value_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_methods.rs) | Yes |
 | `value-method-contexts` | [`value_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_methods.rs) | Yes |
 | `value-method-json-paths` | [`value_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_methods.rs) | Yes |

@@ -256,6 +256,11 @@ export interface ParameterView {
    */
   readonly contextPosition: ContextPositionView | null;
   /**
+   * The table parameter of the same entry whose columns the parameter is picked from, or `null`
+   * where it is picked from the columns the step is given.
+   */
+  readonly columnsOf: string | null;
+  /**
    * Whether the editor offers the parameter among a method's options. One that is not is in
    * Python's signature and changes nothing here.
    */
@@ -760,6 +765,9 @@ export const RULE_NAMES = [
   'unnest-fields-meet-no-column',
   'unpivot-names-meet-no-column',
   'unpivot-values-share-a-dtype',
+  'update-columns-share-a-dtype',
+  'update-keys-are-paired',
+  'update-key-names-are-not-repeated',
   'holidays-are-a-list-of-dates',
   'week-mask-has-a-business-day',
   'week-mask-is-seven-flags',

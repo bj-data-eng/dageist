@@ -2192,6 +2192,22 @@ fn option_step(
             ("other", Argument::Table(frames.other(empty))),
             ("on", expressions(vec![column("u")])),
         ],
+        // A merge takes a table of the same schema as the one it starts from, and a key that both
+        // hold.
+        "LazyFrame.merge_sorted" => vec![
+            ("other", Argument::Table(frames.left(empty))),
+            (
+                "key",
+                Argument::Many(vec![Argument::Columns(vec!["u".to_owned()])]),
+            ),
+        ],
+        "LazyFrame.update" => vec![
+            ("other", Argument::Table(frames.other(empty))),
+            (
+                "on",
+                Argument::Many(vec![Argument::Columns(vec!["u".to_owned()])]),
+            ),
+        ],
         "LazyFrame.pivot" => vec![
             ("on", Argument::Columns(vec!["g".to_owned()])),
             ("on_columns", Argument::Table(frames.on_g.clone().lazy())),

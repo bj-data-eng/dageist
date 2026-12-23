@@ -5,9 +5,10 @@
  * The view keeps none of it; it asks the host.
  */
 
-import type { InputView, NodeView, OriginView } from '@dageist/host';
+import type { CallView, InputView, NodeView, OriginView, ParameterView } from '@dageist/host';
 
-import type { Schema } from './schema';
+import { namedArgumentOf } from './doc';
+import type { Column, Schema } from './schema';
 import { NULL_DASH, valuesLine } from './values';
 
 /** A table a step can join to, by the name the step refers to it with. */
@@ -31,6 +32,54 @@ export function tablesOf(node: NodeView): readonly NamedTable[] {
 /** Returns the table called `name`, if there is one. */
 export function findTable(node: NodeView, name: string): NamedTable | null {
   return tablesOf(node).find((table) => table.name === name) ?? null;
+}
+
+/**
+ * Returns the columns the parameter of `call` is picked from: those of the table that `call` names
+ * in the parameter `columnsOf` of `parameter`, or else `schema`, the columns the step is given.
+ * Where no connected table is named there, there are none.
+ */
+export function columnsReadBy(
+  parameter: Pick<ParameterView, 'columnsOf'>,
+  call: CallView,
+  node: NodeView,
+  schema: Schema,
+): Schema {
+  if (parameter.columnsOf === null) return schema;
+  const table = tableReadBy(parameter, call, null);
+  return table === null ? [] : (findTable(node, table)?.columns ?? []);
+}
+
+/**
+ * Returns the name of the other table whose columns the parameter of `call` is picked from, which
+ * `call` names in the parameter `columnsOf` of `parameter`, or `null` where no table is named
+ * there. A parameter that reads no other table keeps `around`, the other table that what it stands
+ * in is picked from, or `null` for the columns the step is given.
+ */
+export function tableReadBy(
+  parameter: Pick<ParameterView, 'columnsOf'>,
+  call: CallView,
+  around: string | null,
+): string | null {
+  if (parameter.columnsOf === null) return around;
+  const table = namedArgumentOf(call, parameter.columnsOf);
+  return table?.kind === 'table' ? table.name : null;
+}
+
+/**
+ * Returns the hint of a column: its name, its dtype and where it comes from. A column of another
+ * table than the one the step is given, which `table` names, comes from that table. A column the
+ * step is given comes from the step that `made` says last made it, or else from `source`.
+ */
+export function columnHint(
+  column: Column,
+  table: string | null,
+  made: ReadonlyMap<string, number>,
+  source: string,
+): string {
+  const step = made.get(column.name);
+  const from = table ?? (step === undefined ? source : `step ${String(step)}`);
+  return `${column.name} · ${column.dtype} · from ${from}`;
 }
 
 /** Returns the words that say what supplies an input to the node. */

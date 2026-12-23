@@ -21,12 +21,12 @@
 //!   first and a later column that the table lacks) with each Boolean omitted, true, false, and a
 //!   list of each length from zero to four, with a `None` among them, on the same tables and
 //!   engines;
-//! - every catalogued step of a table, and a join of every `how`, the other table as it is and
-//!   holding the claim too, after a claim of a column of every class, alone and before the column
-//!   `n`, with each setting of `descending` and `nulls_last`, on rows the claim is true of, on rows
-//!   in the reverse order, on rows with a null between two values, on no rows and on rows of nulls,
-//!   in each of Polars' engines, run as one plan, as the output of a document is, and step by step,
-//!   as the rows of a run are counted;
+//! - every catalogued step of a table, a join of every `how`, and a merge and an update by the
+//!   column, the other table of each as it is and holding the claim too, after a claim of a column
+//!   of every class, alone and before the column `n`, with each setting of `descending` and
+//!   `nulls_last`, on rows the claim is true of, on rows in the reverse order, on rows with a null
+//!   between two values, on no rows and on rows of nulls, in each of Polars' engines, run as one
+//!   plan, as the output of a document is, and step by step, as the rows of a run are counted;
 //! - the same steps after a claim whose first column, or a later one, the table lacks, on rows with
 //!   a null between two values, on no rows and on rows of nulls.
 //!
@@ -404,8 +404,8 @@ fn filled(strategy: &str) -> Value {
     )
 }
 
-/// The catalogued steps that follow a claim: every step of a table, and a join of every `how`, the
-/// other table as it is and holding the claim too.
+/// The catalogued steps that follow a claim: every step of a table, a join of every `how`, and a
+/// merge and an update by the column, the other table of each as it is and holding the claim too.
 fn afters() -> Vec<After> {
     let mut steps = vec![
         after("sort as claimed", |claim| {
@@ -632,6 +632,32 @@ fn afters() -> Vec<After> {
                 json!({ "other": { "table": "other" }, "how": doc::choice("cross") }),
             )
         }),
+        after_join(
+            "merge_sorted by the column",
+            "merge_sorted by the column, the other table marked",
+            |claim| {
+                then(
+                    "LazyFrame.merge_sorted",
+                    json!({
+                        "other": { "table": "other" },
+                        "key": many(vec![one_column(claim.column)]),
+                    }),
+                )
+            },
+        ),
+        after_join(
+            "update on the column",
+            "update on the column, the other table marked",
+            |claim| {
+                then(
+                    "LazyFrame.update",
+                    json!({
+                        "other": { "table": "other" },
+                        "on": many(vec![one_column(claim.column)]),
+                    }),
+                )
+            },
+        ),
     ] {
         steps.extend(joins);
     }
@@ -1083,6 +1109,31 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
     // The data of a table that holds no value to cast.
     let no_values = ["no rows", "every column all null"];
     let mut known = vec![
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("column", "Null")
+                .one_of(
+                    "step",
+                    [
+                        "merge_sorted by the column",
+                        "merge_sorted by the column, the other table marked",
+                    ],
+                )
+                .one_of(
+                    "data",
+                    [
+                        "in the claimed order",
+                        "in the other order",
+                        "a null between two values",
+                        "every column all null",
+                    ],
+                ),
+            "a Polars bug candidate: Polars panics at execution where the key is the one column \
+             of the dtype `Null`, another column is of another dtype and both tables have rows, \
+             since it takes every row from `other` (#292)",
+        )
+        .saying("unwrap"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of("column", NO_CLASS).one_of(

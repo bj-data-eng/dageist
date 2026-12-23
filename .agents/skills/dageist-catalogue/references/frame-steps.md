@@ -129,6 +129,7 @@ column, as a `select` of the method would. A refusal of a column is the refusal 
 | `drop_nans` with a `subset` | `Expr.is_nan` | Each column that the `subset` names. A `String` column is refused. An integer column holds no NaN, so it is no reason to drop a row. |
 | `quantile` | `Expr.quantile` | Each column for which Polars computes a quantile, with the share and the interpolation. |
 | `unpivot` | `polars.coalesce` of two columns | The supertype of the dtype found so far and the dtype of the next column, in the order of `on`. |
+| `update` | `polars.coalesce` of two columns | The supertype of each column that both tables hold and no right key names: the column of the second table first, as Python gives them. The walk asks it whatever `include_nulls` says. |
 
 ### Cast
 

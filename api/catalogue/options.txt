@@ -37,7 +37,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 31607 combinations: 12368 allowed; 11709 refused when Polars resolved the schema, 7530 when it ran the rows, 0 when it ran the empty table.
+# 31640 combinations: 12401 allowed; 11709 refused when Polars resolved the schema, 7530 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.all | Array(Int64, 2) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got array[i64, 2])
 Expr.all | Array(Int64, 2) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
@@ -23862,6 +23862,8 @@ LazyFrame.join | - | validate=m:m, maintain_order=right | allowed -
 LazyFrame.join | - | validate=m:m, maintain_order=right_left | allowed -
 LazyFrame.join | - | validate=m:m, nulls_equal=false | allowed -
 LazyFrame.join | - | validate=m:m, nulls_equal=true | allowed -
+LazyFrame.merge_sorted | - | maintain_order=false | allowed -
+LazyFrame.merge_sorted | - | maintain_order=true | allowed -
 LazyFrame.pivot | - | maintain_order=false, column_naming=auto | allowed -
 LazyFrame.pivot | - | maintain_order=false, column_naming=combine | allowed -
 LazyFrame.pivot | - | maintain_order=true, column_naming=auto | allowed -
@@ -23912,6 +23914,37 @@ LazyFrame.unique | - | keep=last, maintain_order=false | allowed -
 LazyFrame.unique | - | keep=last, maintain_order=true | allowed -
 LazyFrame.unique | - | keep=none, maintain_order=false | allowed -
 LazyFrame.unique | - | keep=none, maintain_order=true | allowed -
+LazyFrame.update | - | how=full, include_nulls=false | allowed -
+LazyFrame.update | - | how=full, include_nulls=true | allowed -
+LazyFrame.update | - | how=full, maintain_order=left | allowed -
+LazyFrame.update | - | how=full, maintain_order=left_right | allowed -
+LazyFrame.update | - | how=full, maintain_order=none | allowed -
+LazyFrame.update | - | how=full, maintain_order=right | allowed -
+LazyFrame.update | - | how=full, maintain_order=right_left | allowed -
+LazyFrame.update | - | how=inner, include_nulls=false | allowed -
+LazyFrame.update | - | how=inner, include_nulls=true | allowed -
+LazyFrame.update | - | how=inner, maintain_order=left | allowed -
+LazyFrame.update | - | how=inner, maintain_order=left_right | allowed -
+LazyFrame.update | - | how=inner, maintain_order=none | allowed -
+LazyFrame.update | - | how=inner, maintain_order=right | allowed -
+LazyFrame.update | - | how=inner, maintain_order=right_left | allowed -
+LazyFrame.update | - | how=left, include_nulls=false | allowed -
+LazyFrame.update | - | how=left, include_nulls=true | allowed -
+LazyFrame.update | - | how=left, maintain_order=left | allowed -
+LazyFrame.update | - | how=left, maintain_order=left_right | allowed -
+LazyFrame.update | - | how=left, maintain_order=none | allowed -
+LazyFrame.update | - | how=left, maintain_order=right | allowed -
+LazyFrame.update | - | how=left, maintain_order=right_left | allowed -
+LazyFrame.update | - | include_nulls=false, maintain_order=left | allowed -
+LazyFrame.update | - | include_nulls=false, maintain_order=left_right | allowed -
+LazyFrame.update | - | include_nulls=false, maintain_order=none | allowed -
+LazyFrame.update | - | include_nulls=false, maintain_order=right | allowed -
+LazyFrame.update | - | include_nulls=false, maintain_order=right_left | allowed -
+LazyFrame.update | - | include_nulls=true, maintain_order=left | allowed -
+LazyFrame.update | - | include_nulls=true, maintain_order=left_right | allowed -
+LazyFrame.update | - | include_nulls=true, maintain_order=none | allowed -
+LazyFrame.update | - | include_nulls=true, maintain_order=right | allowed -
+LazyFrame.update | - | include_nulls=true, maintain_order=right_left | allowed -
 polars.arg_sort_by | Array(Int64, 2) | descending=false, maintain_order=false | allowed UInt32 many
 polars.arg_sort_by | Array(Int64, 2) | descending=false, maintain_order=true | allowed UInt32 many
 polars.arg_sort_by | Array(Int64, 2) | descending=false, multithreaded=false | allowed UInt32 many

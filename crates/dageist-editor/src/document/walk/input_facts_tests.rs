@@ -53,5 +53,17 @@ fn a_walk_asks_only_for_its_named_other_table_and_propagates_engine_failure() {
         .walk(0, &schema, &facts, questions)
         .expect_err("the requested table schema needs the engine");
     assert!(error.is_cancelled());
-    assert_eq!(facts.requested.into_inner(), ["wanted"]);
+    assert_eq!(facts.requested.replace(Vec::new()), ["wanted"]);
+
+    let update = checked_call(
+        dageist_catalog::entry("LazyFrame.update").expect("update"),
+        [("other", Value::Table("newer".to_owned()))],
+    )
+    .expect("an update call");
+    let step = Step::new(StepId::new("update").expect("a name"), update).expect("an update step");
+    let error = step
+        .walk(0, &schema, &facts, questions)
+        .expect_err("the requested table schema needs the engine");
+    assert!(error.is_cancelled());
+    assert_eq!(facts.requested.into_inner(), ["newer"]);
 }

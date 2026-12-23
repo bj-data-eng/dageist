@@ -278,6 +278,9 @@ struct ParameterView {
     /// The context of the expression the parameter holds, when a named position
     /// holds it. The tables of allowed combinations are asked at that position.
     context_position: Option<ContextPositionView>,
+    /// The table parameter of the same entry whose columns the parameter is picked from, or
+    /// `None` where it is picked from the columns the step is given.
+    columns_of: Option<&'static str>,
     /// Whether the editor offers the parameter: it lists it among a method's options. One that is
     /// not is in Python's signature and changes nothing here.
     offered: bool,
@@ -521,6 +524,7 @@ fn parameter_view(
             .map(setting_view),
         context_position: ContextPosition::of_parameter(id.as_str(), parameter.name())
             .map(context_position_view),
+        columns_of: parameter.columns_of(),
         offered: parameter.offered(),
     })
 }
@@ -696,6 +700,7 @@ mod tests {
                         "default": { "kind": "integer", "value": 1 },
                         "defaultSetting": { "kind": "integer", "value": 1, "shown": "1" },
                         "contextPosition": null,
+                        "columnsOf": null,
                         "offered": true
                     },
                     {
@@ -707,6 +712,7 @@ mod tests {
                         "default": { "kind": "pythonNone" },
                         "defaultSetting": null,
                         "contextPosition": null,
+                        "columnsOf": null,
                         "offered": true
                     }
                 ]
@@ -731,6 +737,7 @@ mod tests {
                 "default": { "kind": "string", "value": "inner" },
                 "defaultSetting": { "kind": "word", "value": "inner" },
                 "contextPosition": null,
+                "columnsOf": null,
                 "offered": true
             })
         );
@@ -751,6 +758,7 @@ mod tests {
                 "default": { "kind": "boolean", "value": false },
                 "defaultSetting": { "kind": "boolean", "value": false },
                 "contextPosition": null,
+                "columnsOf": null,
                 "offered": true
             })
         );

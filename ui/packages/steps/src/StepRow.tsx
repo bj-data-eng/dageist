@@ -83,7 +83,8 @@ import {
 import { groupLayoutOf } from './model/group';
 import type { Schema } from './model/schema';
 import { joinTableAction } from './model/actions';
-import { findTable, tablesOf } from './model/inputs';
+import { columnsReadBy, findTable, tableReadBy, tablesOf } from './model/inputs';
+import { ReadTableContext } from './origins';
 import { chosenOptions } from './model/offers';
 import type { PreparedStep, ProblemPart, ProblemSaid } from './model/report';
 import { outputDtypeOf, rowEndOf, sayingOf } from './model/report';
@@ -194,6 +195,7 @@ function StepParameter({
   schema,
 }: HeadProps & { readonly name: string }): React.JSX.Element {
   const catalogue = useCatalogue();
+  const node = useNode();
   const parameter = catalogue.entries
     .get(call.entry)
     ?.parameters.find((candidate) => candidate.name === name);
@@ -205,12 +207,17 @@ function StepParameter({
     );
   }
   return (
-    <ParameterDrawing
-      parameter={parameter}
-      argument={namedArgumentOf(call, name)}
-      path={[parameterSegment(name)]}
-      around={{ schema, items: (of) => keyLabels(call, of) }}
-    />
+    <ReadTableContext.Provider value={tableReadBy(parameter, call, null)}>
+      <ParameterDrawing
+        parameter={parameter}
+        argument={namedArgumentOf(call, name)}
+        path={[parameterSegment(name)]}
+        around={{
+          schema: columnsReadBy(parameter, call, node, schema),
+          items: (of) => keyLabels(call, of),
+        }}
+      />
+    </ReadTableContext.Provider>
   );
 }
 
@@ -384,7 +391,6 @@ function JoinHead({ call, schema }: HeadProps): React.JSX.Element {
   const edits = useStepEdits();
   const other = namedArgumentOf(call, HEAD.join.other);
   const name = other?.kind === 'table' ? other.name : null;
-  const table = name === null ? null : findTable(node, name);
   return (
     <>
       <TableDrawing
@@ -403,7 +409,7 @@ function JoinHead({ call, schema }: HeadProps): React.JSX.Element {
       <FixedWord tone="compare" look="compare">
         ==
       </FixedWord>
-      <StepParameter call={call} name={HEAD.join.rightOn} schema={table?.columns ?? []} />
+      <StepParameter call={call} name={HEAD.join.rightOn} schema={schema} />
     </>
   );
 }

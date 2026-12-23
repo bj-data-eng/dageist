@@ -162,6 +162,7 @@ function parameterOf(shape: ShapeView, kind: ParameterKindView): ParameterView {
     default: { kind: 'required' },
     defaultSetting: null,
     contextPosition: null,
+    columnsOf: null,
     offered: true,
   };
 }

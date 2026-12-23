@@ -456,6 +456,28 @@ pub enum Rule {
     /// `duplicate column name` at schema resolution, whatever the rows, in the in-memory and the
     /// streaming engine. The names it gives them by default are `variable` and `value`.
     UnpivotNamesMeetNoColumn,
+    /// `update` takes its keys in `on`, or in `left_on` and `right_on`, as many names in one as
+    /// in the other, or none: Python takes `on` alone and ignores `left_on` and `right_on` beside
+    /// it, refuses one of the two alone, `missing join columns for left frame` or `right frame`,
+    /// before it asks Polars, and Polars refuses two lengths that differ, `the number of columns
+    /// given as join key (left: 2, right:1) should be equal`, as the plan is built. Where `how`
+    /// is not `full` and the second table has exactly as many columns as right keys are written,
+    /// Python gives the first table back before it joins them, whatever the two lengths are.
+    UpdateKeysArePaired,
+    /// `update` takes each key name once in `on`, `left_on` and `right_on`: Polars refuses a name
+    /// that `on` or `right_on` writes twice, `projections contained duplicate output name`, at
+    /// schema resolution. A name that `left_on` alone writes twice Polars accepts. Where `how`
+    /// is not `full` and the second table has exactly as many columns as right keys are written,
+    /// Python gives the first table back with no update, before it joins by the keys.
+    UpdateKeyNamesAreNotRepeated,
+    /// A column that both tables of `update` hold takes the supertype of its two dtypes, which
+    /// Python finds by `coalesce`, or with `include_nulls` by `when`: a `Binary`, a `Categorical`
+    /// or an `Enum` has one with a `String`, the dtype `Null` and its own dtype, and with no
+    /// other, and Polars refuses the rest at schema resolution, `failed to determine supertype`.
+    /// Two `Struct`s of other field names, at any depth of a `Struct`, a `List` or an `Array`,
+    /// `coalesce` refuses at schema resolution too, and `include_nulls` merges. A `Struct` of no
+    /// field takes the fields of the other.
+    UpdateColumnsShareADtype,
     /// The columns an `unpivot` turns into the one column of values have a supertype, as Polars
     /// finds it by taking each after the ones before: a `Binary`, a `Categorical` or an `Enum` has
     /// one with a `String`, the dtype `Null` and its own dtype, and with no other. Polars 2.2.0 and
@@ -646,7 +668,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 95] = [
+    pub const ALL: [Self; 98] = [
         Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
@@ -735,6 +757,9 @@ impl Rule {
         Self::UnnestTakesStructs,
         Self::UnpivotNamesMeetNoColumn,
         Self::UnpivotValuesShareADtype,
+        Self::UpdateColumnsShareADtype,
+        Self::UpdateKeyNamesAreNotRepeated,
+        Self::UpdateKeysArePaired,
         Self::ValuesMeetInCount,
         Self::WeekMaskHasABusinessDay,
         Self::WeekMaskIsSevenFlags,
@@ -830,6 +855,9 @@ impl Rule {
             Self::ExplodeTakesListsAndArrays => "explode-takes-lists-and-arrays",
             Self::ExplodeTakesAColumn => "explode-takes-a-column",
             Self::UnpivotValuesShareADtype => "unpivot-values-share-a-dtype",
+            Self::UpdateColumnsShareADtype => "update-columns-share-a-dtype",
+            Self::UpdateKeyNamesAreNotRepeated => "update-key-names-are-not-repeated",
+            Self::UpdateKeysArePaired => "update-keys-are-paired",
             Self::ValuesMeetInCount => "values-meet-in-count",
             Self::WeekMaskHasABusinessDay => "week-mask-has-a-business-day",
             Self::WeekMaskIsSevenFlags => "week-mask-is-seven-flags",

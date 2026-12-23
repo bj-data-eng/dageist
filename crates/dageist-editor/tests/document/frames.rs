@@ -1,5 +1,6 @@
 //! What the walk decides about the column dtypes a frame operation examines.
 
+use dageist_catalog::allowed::{reason_parts, rule_statement};
 use dageist_editor::document::Document;
 use dageist_engine_contract::{
     Dtype, Field, Inputs, RefusalSource, Stage, TimeUnit, TimeZonePolicy,
@@ -7,7 +8,8 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, column_argument, document, engine_context, expression_from, schema, step,
+    RequestContext, call, column_argument, document, engine_context, expression_from,
+    fixture_engine, schema, step,
 };
 
 fn columns(names: &[&str]) -> Value {
@@ -1362,5 +1364,262 @@ fn set_sorted_is_refused_a_first_column_the_table_lacks_and_no_later_one() {
     assert_eq!(
         sorted(booleans).map(|(rule, _)| rule),
         Some("key-flags-are-one-for-each-key".to_owned())
+    );
+}
+
+/// The walk of an `update` of `left` by a table `other` of the schema `right`, or by one that is
+/// not connected.
+fn update_of(
+    left: &dageist_engine_contract::Schema,
+    right: Option<dageist_engine_contract::Schema>,
+    mut arguments: Value,
+) -> dageist_editor::document::Walk {
+    arguments["other"] = json!({ "table": "other" });
+    let document = Document::read(
+        &one("LazyFrame.update", arguments),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document");
+    let mut inputs = Inputs::new();
+    if let Some(right) = right {
+        inputs
+            .add_frame("other", "Other", &fixture_engine().frame(right))
+            .expect("a first input");
+    }
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    let context = engine_context(&request);
+    document.steps()[0]
+        .walk(
+            0,
+            left,
+            &inputs.facts(context.engine, context.request),
+            context.questions(),
+        )
+        .expect("the in-process engine answers")
+}
+
+fn keys(names: &[&str]) -> Value {
+    json!({ "list": names.iter().map(|name| columns(&[name])).collect::<Vec<_>>() })
+}
+
+#[test]
+fn an_update_takes_its_keys_in_on_or_paired_in_left_on_and_right_on_each_once() {
+    let table = schema([("k", Dtype::Int64), ("j", Dtype::Int64)]);
+    let rule = |arguments: Value| rule_of(&update_of(&table, Some(table.clone()), arguments));
+    let paired = |parameter: &str| {
+        Some((
+            "update-keys-are-paired".to_owned(),
+            format!("step \"s\", {parameter}"),
+        ))
+    };
+    let repeated = |parameter: &str| {
+        Some((
+            "update-key-names-are-not-repeated".to_owned(),
+            format!("step \"s\", {parameter}"),
+        ))
+    };
+    assert_eq!(rule(json!({})), None);
+    assert_eq!(rule(json!({ "on": keys(&["k", "j"]) })), None);
+    assert_eq!(
+        rule(json!({ "left_on": keys(&["k"]), "right_on": keys(&["j"]) })),
+        None
+    );
+    assert_eq!(
+        rule(json!({ "on": keys(&["k"]), "left_on": keys(&["k"]) })),
+        paired("left_on")
+    );
+    assert_eq!(
+        rule(json!({ "on": keys(&["k"]), "right_on": keys(&["k"]) })),
+        paired("right_on")
+    );
+    assert_eq!(rule(json!({ "left_on": keys(&["k"]) })), paired("left_on"));
+    assert_eq!(
+        rule(json!({ "right_on": keys(&["k"]) })),
+        paired("right_on")
+    );
+    assert_eq!(
+        rule(json!({ "left_on": keys(&["k", "j"]), "right_on": keys(&["k"]) })),
+        paired("right_on")
+    );
+    assert_eq!(rule(json!({ "on": keys(&["k", "k"]) })), repeated("on"));
+    assert_eq!(
+        rule(json!({ "left_on": keys(&["k", "k"]), "right_on": keys(&["k", "j"]) })),
+        repeated("left_on")
+    );
+    assert_eq!(
+        rule(json!({ "left_on": keys(&["k", "j"]), "right_on": keys(&["j", "j"]) })),
+        repeated("right_on")
+    );
+}
+
+/// The columns of both tables that no right key names are judged by their two dtypes.
+#[test]
+fn an_update_is_judged_by_the_supertype_of_each_column_that_both_tables_hold() {
+    let opaque = |name: &str| Dtype::Unclassified {
+        name: name.to_owned(),
+        display: name.to_lowercase(),
+    };
+    let structure = |name: &str| Dtype::Struct(vec![Field::new(name, Dtype::Int64)]);
+    let on_k = || json!({ "on": keys(&["k"]) });
+    // The walk of an update of `v` of the dtype `left` by a `v` of the dtype `right`.
+    let walk_of = |left: Dtype, right: Dtype| {
+        let table = schema([("k", Dtype::Int64), ("v", left)]);
+        let other = schema([("k", Dtype::Int64), ("v", right)]);
+        update_of(&table, Some(other), on_k())
+    };
+    let refused = |left: Dtype, right: Dtype| {
+        let walk = walk_of(left, right);
+        let found = walk.refusal().expect("refused");
+        assert_eq!(found.column(), Some("v"));
+        assert_eq!(found.location().to_string(), "step \"s\", other");
+        rule_of(&walk).expect("refused").0
+    };
+    let allowed = |left: Dtype, right: Dtype| {
+        let walk = walk_of(left, right);
+        assert_eq!(walk.refusal(), None);
+        assert_eq!(walk.not_known(), None);
+    };
+    allowed(Dtype::Int8, Dtype::Int64);
+    allowed(Dtype::String, opaque("Categorical"));
+    allowed(opaque("Enum"), opaque("Enum"));
+    allowed(Dtype::Null, opaque("Binary"));
+    assert_eq!(
+        refused(Dtype::Int64, opaque("Binary")),
+        "update-columns-share-a-dtype"
+    );
+    assert_eq!(
+        refused(structure("x"), structure("z")),
+        "update-columns-share-a-dtype"
+    );
+    assert_eq!(
+        refused(
+            Dtype::List(Box::new(structure("x"))),
+            Dtype::List(Box::new(structure("z")))
+        ),
+        "update-columns-share-a-dtype"
+    );
+    // What the tables say of `polars.coalesce` of the two: no supertype of a list and an integer
+    // at schema resolution, and none of a `Duration` and a `String` on the rows.
+    let list = Dtype::List(Box::new(Dtype::Int64));
+    assert_eq!(refused(Dtype::Int64, list), "Polars(SchemaResolution)");
+    assert_eq!(
+        refused(Dtype::Duration(TimeUnit::Microseconds), Dtype::String),
+        "Polars(Execution)"
+    );
+    // The tables do not say the supertype of an 8-bit integer and a decimal.
+    let walk = walk_of(Dtype::Int8, Dtype::Decimal(10, 2));
+    assert_eq!(walk.refusal(), None);
+    assert!(walk.not_known().is_some());
+}
+
+#[test]
+fn an_update_judges_no_column_of_a_right_key_and_every_shared_column_by_the_row_index() {
+    let table = schema([("k", Dtype::Int64), ("a", Dtype::Int64)]);
+    let other = schema([
+        ("k", Dtype::List(Box::new(Dtype::Int64))),
+        ("a", Dtype::Int64),
+    ]);
+    // `k` is the key, whose dtypes Polars judges as it joins; by the row index it is a column
+    // that both tables hold, which has no supertype.
+    let keyed = update_of(&table, Some(other.clone()), json!({ "on": keys(&["k"]) }));
+    assert_eq!(keyed.refusal(), None);
+    let by_index = update_of(&table, Some(other.clone()), json!({}));
+    assert!(by_index.refusal().is_some());
+    // A right key under another name than the left one leaves the column of the left key's name
+    // one of both tables.
+    let renamed = update_of(
+        &table,
+        Some(other),
+        json!({ "left_on": keys(&["k"]), "right_on": keys(&["a"]) }),
+    );
+    assert!(renamed.refusal().is_some());
+    let unconnected = update_of(&table, None, json!({ "on": keys(&["k"]) }));
+    assert_eq!(unconnected.refusal(), None);
+    assert!(unconnected.not_known().is_some());
+}
+
+/// Each clause of the three rules of `update` is dageist's words of the case, so it is the detail
+/// of the refusal, and Polars' own error is none of it.
+#[test]
+fn a_refusal_of_update_shows_its_clause_as_its_detail_and_quotes_no_error_of_polars() {
+    let table = schema([("k", Dtype::Int64), ("j", Dtype::Int64)]);
+    let parts = |left: &dageist_engine_contract::Schema,
+                 right: dageist_engine_contract::Schema,
+                 arguments: Value| {
+        let walk = update_of(left, Some(right), arguments);
+        let refusal = walk.refusal().expect("refused").refusal().clone();
+        let parts = reason_parts(&refusal);
+        let RefusalSource::Rule(rule) = refusal.source() else {
+            panic!("no rule: {refusal}");
+        };
+        assert_eq!(parts.statement(), Some(rule_statement(rule)), "{refusal}");
+        (
+            rule.name(),
+            parts.detail().map(str::to_owned),
+            parts.polars().map(str::to_owned),
+        )
+    };
+    let keyed = |arguments: Value| parts(&table, table.clone(), arguments);
+    let detail = |name: &'static str, words: &str| (name, Some(words.to_owned()), None);
+    let paired = |words| detail("update-keys-are-paired", words);
+    let beside = "cannot use 'on' in conjunction with 'left_on' or 'right_on'";
+    assert_eq!(
+        keyed(json!({ "on": keys(&["k"]), "left_on": keys(&["k"]) })),
+        paired(beside)
+    );
+    assert_eq!(
+        keyed(json!({ "on": keys(&["k"]), "right_on": keys(&["k"]) })),
+        paired(beside)
+    );
+    assert_eq!(
+        keyed(json!({ "on": keys(&["k"]), "left_on": keys(&["k"]), "right_on": keys(&["k"]) })),
+        paired(beside)
+    );
+    assert_eq!(
+        keyed(json!({ "left_on": keys(&["k"]) })),
+        paired("missing join columns for right frame")
+    );
+    assert_eq!(
+        keyed(json!({ "right_on": keys(&["k"]) })),
+        paired("missing join columns for left frame")
+    );
+    assert_eq!(
+        keyed(json!({ "left_on": keys(&["k", "j"]), "right_on": keys(&["k"]) })),
+        paired("the number of columns given as join key (left: 2, right:1) should be equal")
+    );
+    let repeated = |words| detail("update-key-names-are-not-repeated", words);
+    assert_eq!(
+        keyed(json!({ "on": keys(&["k", "k"]) })),
+        repeated("`on` writes `k` twice")
+    );
+    assert_eq!(
+        keyed(json!({ "left_on": keys(&["j", "j"]), "right_on": keys(&["k", "j"]) })),
+        repeated("`left_on` writes `j` twice")
+    );
+    assert_eq!(
+        keyed(json!({ "left_on": keys(&["k", "j"]), "right_on": keys(&["j", "j"]) })),
+        repeated("`right_on` writes `j` twice")
+    );
+    // The columns: the supertype is asked of `v`, the column of the second table first.
+    let columns = |left: Dtype, right: Dtype| {
+        parts(
+            &schema([("k", Dtype::Int64), ("v", left)]),
+            schema([("k", Dtype::Int64), ("v", right)]),
+            json!({ "on": keys(&["k"]) }),
+        )
+    };
+    let binary = Dtype::Unclassified {
+        name: "Binary".to_owned(),
+        display: "binary".to_owned(),
+    };
+    let structure = |name: &str| Dtype::Struct(vec![Field::new(name, Dtype::Int64)]);
+    let shared = |words| detail("update-columns-share-a-dtype", words);
+    assert_eq!(
+        columns(Dtype::Int64, binary),
+        shared("failed to determine supertype of binary and i64")
+    );
+    assert_eq!(
+        columns(structure("x"), structure("z")),
+        shared("failed to determine supertype of struct[1] and struct[1]")
     );
 }

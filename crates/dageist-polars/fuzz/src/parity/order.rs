@@ -24,6 +24,8 @@ enum Asks {
     Boolean(&'static str),
     /// A choice, which asks for it when it is anything but `none`.
     Choice(&'static str),
+    /// A choice whose default keeps the order, so that only `none` asks for no order.
+    ChoiceOfNone(&'static str),
     /// An integer seed, which asks for it when it is given: the call draws the order of its values
     /// at random unless a seed fixes it.
     Seed(&'static str),
@@ -52,15 +54,22 @@ const UNORDERED_VALUES: [(&str, Asks); 8] = [
 const DRAWN_VALUES: [&str; 2] = ["Expr.sample", "Expr.list.sample"];
 
 /// The steps that give their rows in no order Polars keeps unless asked, each with what asks for
-/// it: a group by, and a join, whose `maintain_order` is `none` unless a choice says otherwise.
-const UNORDERED_ROWS: [(&str, Asks); 2] = [
+/// it: a group by, a join, whose `maintain_order` is `none` unless a choice says otherwise, and an
+/// update, whose `maintain_order` is `left` unless a choice says `none`.
+const UNORDERED_ROWS: [(&str, Asks); 3] = [
     ("LazyFrame.group_by", Asks::Boolean("maintain_order")),
     ("LazyFrame.join", Asks::Choice("maintain_order")),
+    ("LazyFrame.update", Asks::ChoiceOfNone("maintain_order")),
 ];
 
 /// The sort, whose rows that tie on its keys come in any order unless `maintain_order` asks for
 /// the order they had.
 const UNSTABLE_SORT: [(&str, Asks); 1] = [("LazyFrame.sort", Asks::Boolean("maintain_order"))];
+
+/// The merge of two sorted tables, whose rows that are equal on `key` come from either table first
+/// unless `maintain_order` asks for those of the first table.
+const UNSTABLE_MERGE: [(&str, Asks); 1] =
+    [("LazyFrame.merge_sorted", Asks::Boolean("maintain_order"))];
 
 /// The steps whose expressions each name a column of the output, so that a call in one of them
 /// feeds the column the expression names.
@@ -174,7 +183,24 @@ fn rows_of(call: &Value) -> Rows {
             None => Rows::Unread,
         };
     }
+    if is_free(call, &UNSTABLE_MERGE) {
+        return match merge_keys(&call["arguments"]["key"]) {
+            Some(keys) => Rows::Tied(keys),
+            None => Rows::Unread,
+        };
+    }
     Rows::Kept
+}
+
+/// The names of the columns in the list that `key` of a merge is.
+fn merge_keys(key: &Value) -> Option<Vec<String>> {
+    let mut keys = Vec::new();
+    for item in key["list"].as_array()? {
+        for name in item["columns"].as_array()? {
+            keys.push(name.as_str()?.to_owned());
+        }
+    }
+    (!keys.is_empty()).then_some(keys)
 }
 
 /// The names of the columns a sort's keys are, where every key is a column and no more, which is
@@ -219,6 +245,9 @@ fn is_free(call: &Value, calls: &[(&str, Asks)]) -> bool {
                 Asks::Choice(choice) => call["arguments"]
                     .get(*choice)
                     .is_none_or(|held| *held == serde_json::json!({ "choice": "none" })),
+                Asks::ChoiceOfNone(choice) => call["arguments"]
+                    .get(*choice)
+                    .is_some_and(|held| *held == serde_json::json!({ "choice": "none" })),
                 // A seed that is not given leaves the draw to chance; a document holds no other way
                 // of writing a seed that is not given, and any seed it holds is taken to fix the
                 // order.

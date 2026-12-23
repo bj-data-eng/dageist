@@ -64,7 +64,7 @@ import { useCatalogue, useNode } from './EngineProvider';
 import { ValueSlot } from './Values';
 import { readingRows } from './engineLists';
 import { anyColumn, counted, columnOffers, matches, offer, titled } from './offers';
-import { useColumnHint } from './origins';
+import { ReadTableContext, useColumnHint } from './origins';
 import { useListState, useContextPositions } from './contextPositions';
 import { usePreparedStep } from './engine';
 import type { LiteralType } from './model/controls';
@@ -90,7 +90,7 @@ import { handlingOf } from './model/edits';
 import { formChoices, formName, formOf, takesBothForms } from './model/forms';
 import { findColumn } from './model/schema';
 import type { Dtype, Schema } from './model/schema';
-import { findInput } from './model/inputs';
+import { columnsReadBy, findInput, tableReadBy } from './model/inputs';
 import type { Layout } from './model/ordering';
 import {
   dragInBlock,
@@ -1628,6 +1628,9 @@ export function OptionRows({
   const drafts = useDrafts();
   const step = useStepAt();
   const edits = useStepEdits();
+  const node = useNode();
+  // The other table of what these options stand in, such as an expression of `right_on`.
+  const readTable = useContext(ReadTableContext);
   if (entry === null) return null;
   const given = entry.parameters.flatMap((parameter) => {
     const held = call.arguments.find((candidate) => candidate.parameter === parameter.name);
@@ -1643,30 +1646,42 @@ export function OptionRows({
           draftKey('option', step.id, pathKey(under(callPath, parameterSegment(parameter.name)))),
         ) !== undefined),
   );
+  // A parameter that reads the columns of another table is drawn against that table's.
+  const surroundingsOf = (parameter: ParameterView): Surroundings => ({
+    ...around,
+    schema: columnsReadBy(parameter, call, node, around.schema),
+  });
   const row = (
     parameter: ParameterView,
     argument: ArgumentView | undefined,
     path: Path,
   ): React.JSX.Element => (
     <Row key={parameter.name} layout={layout} label={<Word>{parameter.shown}</Word>}>
-      {argument === undefined ? (
-        // An option that has no value yet is not in the document: it waits here until it has one.
-        <OneDrawing
-          kind={parameter.kind}
-          parameter={parameter}
-          argument={undefined}
-          path={null}
-          describedAs={describe(parameter)}
-          around={around}
-          openId={freshKey(step.id, path)}
-          onSet={(request) => {
-            drafts.clear(draftKey('option', step.id, pathKey(path)));
-            void edits.setArgument(path, request);
-          }}
-        />
-      ) : (
-        <ParameterDrawing parameter={parameter} argument={argument} path={path} around={around} />
-      )}
+      <ReadTableContext.Provider value={tableReadBy(parameter, call, readTable)}>
+        {argument === undefined ? (
+          // An option that has no value yet is not in the document: it waits here until it has one.
+          <OneDrawing
+            kind={parameter.kind}
+            parameter={parameter}
+            argument={undefined}
+            path={null}
+            describedAs={describe(parameter)}
+            around={surroundingsOf(parameter)}
+            openId={freshKey(step.id, path)}
+            onSet={(request) => {
+              drafts.clear(draftKey('option', step.id, pathKey(path)));
+              void edits.setArgument(path, request);
+            }}
+          />
+        ) : (
+          <ParameterDrawing
+            parameter={parameter}
+            argument={argument}
+            path={path}
+            around={surroundingsOf(parameter)}
+          />
+        )}
+      </ReadTableContext.Provider>
       {argument !== undefined && atDefault?.has(pathKey(path)) === true && (
         <span className="font-sans text-xs text-muted">same as the default</span>
       )}

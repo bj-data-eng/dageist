@@ -43,6 +43,9 @@ pub fn key_column_index(name: &str) -> Option<usize> {
 
 /// The name of the connected table a join takes.
 pub const OTHER: &str = "other";
+/// The name of the connected table that has the schema of the left table, and its rows, which a
+/// merge of sorted tables takes.
+pub const SAME: &str = "same";
 /// The name of the column a probe stands a value of some dtype in with.
 pub const STAND_IN: &str = "p";
 
@@ -353,11 +356,8 @@ impl Frames {
     /// without, and the values a pivot makes columns for.
     pub fn inputs(&self, empty: bool) -> Inputs {
         let mut inputs = Inputs::new();
-        for name in [OTHER, ON_COLUMNS] {
-            let (node, table) = (
-                if name == OTHER { "Other" } else { "Columns" },
-                self.table(name, empty).expect("a table the steps name"),
-            );
+        for (name, node) in [(OTHER, "Other"), (SAME, "Same"), (ON_COLUMNS, "Columns")] {
+            let table = self.table(name, empty).expect("a table the steps name");
             inputs
                 .add_frame(name, node, &fixture_engine().frame_from_lazy(table))
                 .expect("an input");
@@ -383,6 +383,8 @@ impl Frames {
         match name {
             OTHER if empty => Some(self.other_empty.clone().lazy()),
             OTHER => Some(self.other_rows.clone().lazy()),
+            SAME if empty => Some(self.empty.clone().lazy()),
+            SAME => Some(self.rows.clone().lazy()),
             ON_COLUMNS => Some(self.on_columns.clone().lazy()),
             _ => None,
         }

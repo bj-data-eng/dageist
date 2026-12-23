@@ -319,6 +319,23 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::UnpivotValuesShareADtype => {
             "The columns `unpivot` turns into values must have a supertype; `Binary`, `Categorical` and `Enum` have one only with `String`, `Null` and their own dtype. Cast them to `String` in a step before."
         }
+        // Python ignores `left_on` and `right_on` beside `on`, refuses one of the two alone,
+        // and Polars refuses two lengths that differ, except where `how` is not `full` and the
+        // second table has exactly as many columns as right keys are written, when Python gives
+        // the first table back.
+        Rule::UpdateKeysArePaired => {
+            "`update` takes its keys in `on`, or in `left_on` and `right_on` with as many names in one as in the other. Give `on` alone, or both `left_on` and `right_on`, or no key to match the rows by row index."
+        }
+        // Polars refuses a repeated key of `on` or `right_on`, and takes one of `left_on` beside
+        // two names of `right_on`. Python gives the first table back with no update where `how`
+        // is not `full` and the second table has exactly as many columns as right keys are
+        // written, before it joins by the keys.
+        Rule::UpdateKeyNamesAreNotRepeated => {
+            "`update` takes each key name once in `on`, `left_on` and `right_on`. Remove the name written twice."
+        }
+        Rule::UpdateColumnsShareADtype => {
+            "A column that both tables of `update` hold needs a supertype of its two dtypes: `Binary`, `Categorical` and `Enum` have one only with `String`, `Null` and their own dtype, and two `Struct`s need the same field names. Cast one of the two columns in a step before."
+        }
         // Polars refuses a name that is a column, whether the step reads it in on or index or not,
         // at schema resolution, whether the table has rows or not, in the in-memory and the
         // streaming engine.
@@ -640,8 +657,8 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
 /// The rules whose clause, the words that follow the statement in a refusal, is Polars' or
 /// Python's own error and not dageist's words. The list is kept by rule: a rule whose sites append
 /// clauses of both kinds, Polars' error at one site and dageist's words at another, such as
-/// `range-is-valid`, `typed-list-elements-fit-their-dtype` and `struct-arithmetic-needs-numbers`,
-/// stays out of it, so that its clauses are drawn as dageist's words.
+/// `range-is-valid`, `typed-list-elements-fit-their-dtype`, `struct-arithmetic-needs-numbers` and
+/// the three rules of `update`, stays out of it, so that its clauses are drawn as dageist's words.
 const CLAUSES_QUOTING_POLARS: &[Rule] = &[
     Rule::KeyFlagsAreOneForEachKey,
     Rule::RollingMinSamplesFitsTheWindow,
@@ -743,6 +760,9 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::UnnestFieldsMeetNoColumn
         | Rule::UnpivotNamesMeetNoColumn
         | Rule::UnpivotValuesShareADtype
+        | Rule::UpdateColumnsShareADtype
+        | Rule::UpdateKeysArePaired
+        | Rule::UpdateKeyNamesAreNotRepeated
         | Rule::UniqueKeyIsNotABareValue
         | Rule::FillNullTakesAValueOrAStrategy
         | Rule::FillNullLimitNeedsADirection
@@ -1049,6 +1069,66 @@ pub fn forbids_unpivot_name(name: &str) -> (Rule, String) {
     )
 }
 
+/// The rule that forbids `update` the keys it is given, if one does, with the parameter it is
+/// said at: `on` beside `left_on` or `right_on`, which Python ignores beside `on`; one of
+/// `left_on` and `right_on` alone, which Python refuses; `left_on` and `right_on` of two lengths;
+/// and a name written twice in one parameter. Each parameter holds the names it gives, or `None`
+/// where the step does not give it.
+#[must_use]
+pub fn forbids_update_keys(
+    on: Option<&[String]>,
+    left_on: Option<&[String]>,
+    right_on: Option<&[String]>,
+) -> Option<(&'static str, Rule, String)> {
+    let paired = |parameter, said: String| Some((parameter, Rule::UpdateKeysArePaired, said));
+    let beside_on = if left_on.is_some() {
+        Some("left_on")
+    } else if right_on.is_some() {
+        Some("right_on")
+    } else {
+        None
+    };
+    if let (Some(_), Some(parameter)) = (on, beside_on) {
+        return paired(
+            parameter,
+            "cannot use 'on' in conjunction with 'left_on' or 'right_on'".to_owned(),
+        );
+    }
+    match (left_on, right_on) {
+        (Some(_), None) => {
+            return paired("left_on", "missing join columns for right frame".to_owned());
+        }
+        (None, Some(_)) => {
+            return paired("right_on", "missing join columns for left frame".to_owned());
+        }
+        (Some(left), Some(right)) if left.len() != right.len() => {
+            return paired(
+                "right_on",
+                format!(
+                    "the number of columns given as join key (left: {}, right:{}) should be equal",
+                    left.len(),
+                    right.len()
+                ),
+            );
+        }
+        _ => {}
+    }
+    [("on", on), ("left_on", left_on), ("right_on", right_on)]
+        .into_iter()
+        .find_map(|(parameter, names)| {
+            let names = names?;
+            let twice = names
+                .iter()
+                .enumerate()
+                .find(|(at, name)| names[..*at].contains(name))?;
+            Some((
+                parameter,
+                Rule::UpdateKeyNamesAreNotRepeated,
+                format!("`{parameter}` writes `{}` twice", twice.1),
+            ))
+        })
+}
+
 /// The supertype of the dtype `held` of the columns an unpivot has turned into rows so far and the
 /// dtype `next` of the column after them, where one of them is `Null`, `Binary`,
 /// `Categorical` or `Enum`, which the tables have no class of; `None` where neither is, which the
@@ -1071,6 +1151,69 @@ pub fn unpivot_opaque_supertype(
     held: &Dtype,
     next: &Dtype,
 ) -> Option<Result<Dtype, (Rule, String)>> {
+    opaque_supertype(Rule::UnpivotValuesShareADtype, held, next)
+}
+
+/// The supertype of the dtypes `right` and `left` of a column that both tables of `update` hold,
+/// that of the second table first, as Python gives them to `coalesce`, where one of them is
+/// `Null`, `Binary`, `Categorical` or `Enum`; `None` where neither is, which the tables judge as
+/// `polars.coalesce` of the two. It is judged as [`unpivot_opaque_supertype`] judges two dtypes.
+///
+/// # Errors
+///
+/// The rule that forbids the step and Polars' words, where the two dtypes have no supertype.
+#[must_use]
+pub fn update_opaque_supertype(
+    right: &Dtype,
+    left: &Dtype,
+) -> Option<Result<Dtype, (Rule, String)>> {
+    opaque_supertype(Rule::UpdateColumnsShareADtype, right, left)
+}
+
+/// The rule that forbids `update` a column of both tables whose dtypes `right` and `left` hold
+/// `Struct`s of other field names, at the same place: Polars' `coalesce` refuses two such
+/// `Struct`s at schema resolution, at every depth of a `Struct`, a `List` or an `Array`, where
+/// `include_nulls` merges their fields. A `Struct` of no field takes the fields of the other, and
+/// `Null` the other dtype, at every depth.
+#[must_use]
+pub fn forbids_update_fields(right: &Dtype, left: &Dtype) -> Option<(Rule, String)> {
+    fn of_other_fields(right: &Dtype, left: &Dtype) -> bool {
+        match (right, left) {
+            // A `Struct` of no field takes the fields of the other.
+            (Dtype::Struct(one), Dtype::Struct(other)) if one.is_empty() || other.is_empty() => {
+                false
+            }
+            (Dtype::Struct(one), Dtype::Struct(other)) => {
+                one.len() != other.len()
+                    || one.iter().any(|field| {
+                        other
+                            .iter()
+                            .find(|held| held.name() == field.name())
+                            .is_none_or(|held| of_other_fields(field.dtype(), held.dtype()))
+                    })
+            }
+            (
+                Dtype::List(one) | Dtype::Array(one, _),
+                Dtype::List(other) | Dtype::Array(other, _),
+            ) => of_other_fields(one, other),
+            _ => false,
+        }
+    }
+    of_other_fields(right, left).then(|| {
+        (
+            Rule::UpdateColumnsShareADtype,
+            format!("failed to determine supertype of {right} and {left}"),
+        )
+    })
+}
+
+/// The supertype of `held` and `next` where one of them is a dtype the tables have no class of,
+/// and `rule` where the two have none.
+fn opaque_supertype(
+    rule: Rule,
+    held: &Dtype,
+    next: &Dtype,
+) -> Option<Result<Dtype, (Rule, String)>> {
     if *next == Dtype::Null {
         return Some(Ok(held.clone()));
     }
@@ -1079,7 +1222,7 @@ pub fn unpivot_opaque_supertype(
     }
     let refused = || {
         Err((
-            Rule::UnpivotValuesShareADtype,
+            rule,
             format!("failed to determine supertype of {held} and {next}"),
         ))
     };
@@ -2014,6 +2157,9 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::UnnestFieldsMeetNoColumn
         | Rule::UnpivotNamesMeetNoColumn
         | Rule::UnpivotValuesShareADtype
+        | Rule::UpdateColumnsShareADtype
+        | Rule::UpdateKeysArePaired
+        | Rule::UpdateKeyNamesAreNotRepeated
         | Rule::UniqueKeyIsNotABareValue
         | Rule::FillNullTakesAValueOrAStrategy
         | Rule::FillNullLimitNeedsADirection

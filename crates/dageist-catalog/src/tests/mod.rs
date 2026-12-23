@@ -12,6 +12,7 @@ mod group_values;
 mod grouping;
 mod inventory;
 mod list_literal;
+mod other_tables;
 mod ownership_starting;
 mod patterns;
 mod per_key_booleans;

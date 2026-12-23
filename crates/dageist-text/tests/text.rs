@@ -1273,3 +1273,32 @@ fn set_sorted_is_written_and_read_back_in_each_of_its_forms() {
         assert_eq!(write(&document).expect("written"), text, "{text}");
     }
 }
+
+/// The steps that take a second table are written as the Polars calls they are, the table as the
+/// name it is connected by, one key as its name and several as a list, and read back as the
+/// document they were written from.
+#[test]
+fn merge_sorted_and_update_are_written_and_read_back_as_the_calls_python_makes() {
+    for text in [
+        "lf.merge_sorted(other, \"a\")\n",
+        "lf.merge_sorted(other, [\"a\", \"b\"], maintain_order=True)\n",
+        "lf.update(other)\n",
+        "lf.update(other, on=\"a\")\n",
+        "lf.update(other, on=\"a\", how=\"full\", include_nulls=True, maintain_order=\"right\")\n",
+        "lf.update(other, how=\"inner\", left_on=[\"a\", \"b\"], right_on=[\"c\", \"d\"])\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+    }
+    // Python takes `on` and `how` by position too.
+    let by_position = read(
+        "lf.update(other, \"a\", \"inner\")\n",
+        TimeZonePolicy::Validate,
+    )
+    .expect("the positions are read");
+    assert_eq!(
+        write(&by_position).expect("written"),
+        "lf.update(other, on=\"a\", how=\"inner\")\n"
+    );
+}

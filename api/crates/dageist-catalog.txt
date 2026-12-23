@@ -377,6 +377,8 @@ pub fn dageist_catalog::allowed::forbids_unique_keys(keys: usize) -> core::optio
 pub fn dageist_catalog::allowed::forbids_unnest_name(name: &str) -> (dageist_engine_contract::refusal::Rule, alloc::string::String)
 pub fn dageist_catalog::allowed::forbids_unnest_of(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_unpivot_name(name: &str) -> (dageist_engine_contract::refusal::Rule, alloc::string::String)
+pub fn dageist_catalog::allowed::forbids_update_fields(right: &dageist_engine_contract::types::Dtype, left: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_update_keys(on: core::option::Option<&[alloc::string::String]>, left_on: core::option::Option<&[alloc::string::String]>, right_on: core::option::Option<&[alloc::string::String]>) -> core::option::Option<(&'static str, dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_week_mask(mask: core::option::Option<&[core::option::Option<bool>]>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::format_refusal(template: &str, arguments: usize) -> core::option::Option<alloc::string::String>
 pub fn dageist_catalog::allowed::governing(entry: &str, context: dageist_catalog::allowed::Context) -> alloc::vec::Vec<dageist_engine_contract::refusal::Rule>
@@ -424,6 +426,7 @@ pub fn dageist_catalog::allowed::rule_refusal_because(rule: dageist_engine_contr
 pub const fn dageist_catalog::allowed::rule_statement(rule: dageist_engine_contract::refusal::Rule) -> &'static str
 pub fn dageist_catalog::allowed::unknown_dtype() -> dageist_engine_contract::types::Dtype
 pub fn dageist_catalog::allowed::unpivot_opaque_supertype(held: &dageist_engine_contract::types::Dtype, next: &dageist_engine_contract::types::Dtype) -> core::option::Option<core::result::Result<dageist_engine_contract::types::Dtype, (dageist_engine_contract::refusal::Rule, alloc::string::String)>>
+pub fn dageist_catalog::allowed::update_opaque_supertype(right: &dageist_engine_contract::types::Dtype, left: &dageist_engine_contract::types::Dtype) -> core::option::Option<core::result::Result<dageist_engine_contract::types::Dtype, (dageist_engine_contract::refusal::Rule, alloc::string::String)>>
 pub fn dageist_catalog::allowed::width_of_an_array_slice(entry: &str, constants: &[(&str, dageist_catalog::call::Constant)], width: usize) -> core::option::Option<usize>
 pub fn dageist_catalog::allowed::without_the_measuring_frame(error: &str) -> alloc::borrow::Cow<'_, str>
 pub mod dageist_catalog::call
@@ -519,6 +522,7 @@ pub const dageist_catalog::choices::STRING_ENCODING: &[&str]
 pub const dageist_catalog::choices::TIME_UNIT: &[&str]
 pub const dageist_catalog::choices::UNICODE_FORM: &[&str]
 pub const dageist_catalog::choices::UNIQUE_KEEP: &[&str]
+pub const dageist_catalog::choices::UPDATE_HOW: &[&str]
 pub const dageist_catalog::choices::VALIDATE: &[&str]
 pub mod dageist_catalog::datetime
 pub enum dageist_catalog::datetime::Part
@@ -858,6 +862,7 @@ pub const fn dageist_catalog::Parameter::as_many_as(&self) -> core::option::Opti
 pub const fn dageist_catalog::Parameter::broadcasts(&self) -> bool
 pub const fn dageist_catalog::Parameter::broadcasts_in_a_window(&self) -> bool
 pub const fn dageist_catalog::Parameter::casts(&self) -> &'static [&'static str]
+pub const fn dageist_catalog::Parameter::columns_of(&self) -> core::option::Option<&'static str>
 pub const fn dageist_catalog::Parameter::decay(&self) -> core::option::Option<dageist_catalog::Decay>
 pub const fn dageist_catalog::Parameter::default(&self) -> dageist_catalog::ParameterDefault
 pub const fn dageist_catalog::Parameter::duration_string(&self) -> core::option::Option<dageist_engine_contract::polars::duration::DurationUse>

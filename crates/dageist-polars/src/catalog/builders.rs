@@ -19,6 +19,7 @@ pub(super) mod reading;
 mod rolling;
 mod statistics;
 mod strings;
+mod two_tables;
 mod unary;
 mod values;
 
@@ -896,6 +897,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("LazyFrame.max", Build::Frame(frames::frame_max)),
     ("LazyFrame.mean", Build::Frame(frames::frame_mean)),
     ("LazyFrame.median", Build::Frame(frames::frame_median)),
+    (
+        "LazyFrame.merge_sorted",
+        Build::Frame(two_tables::frame_merge_sorted),
+    ),
     ("LazyFrame.min", Build::Frame(frames::frame_min)),
     (
         "LazyFrame.null_count",
@@ -922,6 +927,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("LazyFrame.unique", Build::Frame(frames::frame_unique)),
     ("LazyFrame.unnest", Build::Frame(frames::frame_unnest)),
     ("LazyFrame.unpivot", Build::Frame(frames::frame_unpivot)),
+    ("LazyFrame.update", Build::Frame(two_tables::frame_update)),
     ("LazyFrame.var", Build::Frame(frames::frame_var)),
     ("LazyFrame.with_columns", Build::Frame(frames::with_columns)),
     (
