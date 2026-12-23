@@ -1,7 +1,6 @@
 //! Walking an expression: its root, then each method after it.
 
 use super::arguments::option_words;
-use super::by_index::{Picked, is_a_value_of_named_columns, is_by_index, picked};
 use super::conditions::{array_widths, arrays_of_other_widths, structs_of_other_fields, unify};
 use super::counts::{
     broadcast, broadcast_pair, differs_from_the_receiver_in_number, given_other_than_a_scalar,
@@ -19,9 +18,9 @@ use super::nulls::{
     root_is_a_temporal_with_a_null_part, with_null_columns_as_literals,
 };
 use super::output_names::{
-    RootName, flattens_its_inputs, name_after, named_by_col, names_after, picks_by_a_pattern,
-    root_output_name, root_through,
+    RootName, flattens_its_inputs, name_after, names_after, root_output_name, root_through,
 };
+use super::selection::{Picked, is_a_selection, is_a_value_of_named_columns, is_by_index, picked};
 use super::structs::{StructInput, width_after};
 use super::time::{
     Supertype, array_width_refused, date_diff_refused, incompatible_bounds,
@@ -43,11 +42,10 @@ use dageist_catalog::allowed::{
     ResultDtype, ResultLength, adapted_dtype, adapts_to_numeric_only, dtype_name, format_refusal,
     is_count, is_left_unresolved, is_numeric, is_refused_as_a_count, is_required, keeps_its_dtype,
     key_count_rule, operand_adapts, receiver_beside, refusal_of_a_connected_list,
-    rule_forbids_a_column_index_the_table_lacks, rule_forbids_a_column_read_in_a_pivot,
-    rule_forbids_a_datetime_nanoseconds_do_not_hold, rule_forbids_a_dtype_with_no_one_or_zero,
-    rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_key_known_not_elementwise,
-    rule_forbids_a_parameter_given_more_than_one_value, rule_forbids_a_range_that_cannot_be_made,
-    rule_refusal, rule_refusal_because, unknown_dtype,
+    rule_forbids_a_column_read_in_a_pivot, rule_forbids_a_datetime_nanoseconds_do_not_hold,
+    rule_forbids_a_dtype_with_no_one_or_zero, rule_forbids_a_folded_function_in_a_join_key,
+    rule_forbids_a_key_known_not_elementwise, rule_forbids_a_parameter_given_more_than_one_value,
+    rule_forbids_a_range_that_cannot_be_made, rule_refusal, rule_refusal_because, unknown_dtype,
 };
 use dageist_catalog::call::{
     constants, datetime_parts, durations, floats, integers, json_paths, names, non_literal_every,
@@ -69,7 +67,7 @@ impl Walker<'_> {
             expression.root(),
             Root::Call(root)
                 if matches!(
-                    picked(root, self.read_against(), self.in_a_pivot_aggregate()),
+                    picked(root, self.against()),
                     Some(Picked::Columns(names)) if names.is_empty()
                 )
         )
@@ -582,19 +580,16 @@ impl Walker<'_> {
                             .with_result_dtype(ResultDtype::of_dtype(exact.into_owned())),
                     );
                 }
-                // A column selected by its index that the table does not hold, and a dtype that
-                // Python has no one or zero of, are refused whatever the rows.
+                // A selection that Polars refuses whatever the rows, and a dtype that Python has no
+                // one or zero of, are refused.
                 if !refused_by_a_rule(&verdict)
-                    && let Some(Picked::Refused(said)) =
-                        picked(root, self.read_against(), self.in_a_pivot_aggregate())
-                    && let Err(refusal) = rule_forbids_a_column_index_the_table_lacks(&said)
+                    && let Some(Picked::Refused(refusal)) = picked(root, self.against())
                 {
                     verdict = Verdict::Refused(refusal);
                 }
                 if !refused_by_a_rule(&verdict)
                     && is_by_index(root.entry_id())
-                    && picked(root, self.read_against(), self.in_a_pivot_aggregate())
-                        == Some(Picked::ReadsAColumn)
+                    && picked(root, self.against()) == Some(Picked::ReadsAColumn)
                     && let Err(refusal) = rule_forbids_a_column_read_in_a_pivot()
                 {
                     verdict = Verdict::Refused(refusal);
@@ -622,9 +617,7 @@ impl Walker<'_> {
                         }
                         // An expansion has a dtype for each column, so whether it
                         // may end is not known, whatever the table measured.
-                        if (Self::names_several(root) || self.picks_other_than_one(root))
-                            && last_end == Some(Ending::Allowed)
-                        {
+                        if self.selects_other_than_one(root) && last_end == Some(Ending::Allowed) {
                             last_end = Some(Ending::NotKnown(Unknown::TheFunctionsDtype));
                         }
                         // The two expressions of a correlation, a covariance and an angle are as
@@ -811,23 +804,18 @@ impl Walker<'_> {
             root => root_output_name(root, expression.methods(), self.reading())?,
         };
         // The names the expression gives at its root and after each method, in the order of
-        // its calls. A `col` that names several columns gives the name of each, where a pattern
-        // gives names the walk does not read, and what follows a pattern gives as many columns as
-        // it does.
+        // its calls. A selection gives the name of each column it takes, where the walk knows
+        // them, and what follows a selection whose columns are not known gives as many columns as
+        // it takes.
         let mut listed: Option<Vec<String>> = match expression.root() {
-            Root::Call(root) if root.entry_id() == "polars.col" => named_by_col(root),
-            // The columns an index picks are named as the table names them, where it is known.
-            Root::Call(root) if is_by_index(root.entry_id()) => {
-                match picked(root, self.read_against(), self.in_a_pivot_aggregate()) {
-                    Some(Picked::Columns(names)) => Some(names),
-                    _ => None,
-                }
-            }
+            Root::Call(root) if is_a_selection(root) => match picked(root, self.against()) {
+                Some(Picked::Columns(names)) => Some(names),
+                _ => None,
+            },
             _ => name.clone().map(|held| vec![held]),
         };
-        let mut listed_is_dynamic = picks_by_a_pattern(expression.root())
-            || matches!(expression.root(), Root::Call(root)
-                if is_by_index(root.entry_id()) && listed.is_none());
+        let mut listed_is_dynamic = matches!(expression.root(), Root::Call(root)
+                if is_a_selection(root) && listed.is_none());
         // What is given what gives no expression, and does not leave it out, gives no column.
         if root_given_none {
             listed = Some(Vec::new());

@@ -122,6 +122,18 @@ impl LocalPolarsQuestions for Questions<'_> {
         Ok(vec!["later".into(), "first".into()])
     }
 
+    fn matching_names(
+        &self,
+        context: &RequestContext,
+        string: &str,
+        names: &[String],
+    ) -> Result<Vec<String>, QueryError<PatternError>> {
+        self.record(context, "matching names");
+        assert_eq!(string, "^a");
+        assert_eq!(names, ["ab", "b"]);
+        Ok(vec!["ab".into()])
+    }
+
     fn check_duration(
         &self,
         context: &RequestContext,
@@ -157,7 +169,7 @@ impl LocalPolarsQuestions for Questions<'_> {
     }
 }
 
-fn queries() -> [WireQuery; 8] {
+fn queries() -> [WireQuery; 9] {
     [
         WireQuery::LiteralDtype {
             value: WireLiteralValue::from_model(&LiteralValue::Integer(7)),
@@ -188,6 +200,10 @@ fn queries() -> [WireQuery; 8] {
             )),
         },
         WireQuery::RangeCount(WireRangeRequest::from_model(&repeat()).unwrap()),
+        WireQuery::MatchingNames {
+            pattern: "^a".into(),
+            names: vec!["ab".into(), "b".into()],
+        },
     ]
 }
 
@@ -209,6 +225,7 @@ fn each_wire_query_checks_its_input_and_uses_the_supplied_context() {
         WireQueryAnswer::PatternGroups(WireResult::Value(groups)),
         WireQueryAnswer::CheckDuration(operational),
         WireQueryAnswer::RangeCount(WireResult::Value(count)),
+        WireQueryAnswer::MatchingNames(WireResult::Value(matched)),
     ] = answers
     else {
         panic!("the answer variants do not match the queries");
@@ -245,8 +262,10 @@ fn each_wire_query_checks_its_input_and_uses_the_supplied_context() {
             "pattern groups",
             "check duration",
             "range count",
+            "matching names",
         ]
     );
+    assert_eq!(matched, ["ab"]);
 }
 
 #[test]

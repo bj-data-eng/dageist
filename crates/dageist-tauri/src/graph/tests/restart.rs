@@ -497,6 +497,7 @@ impl LocalPolarsQuestions for AfterAnIdleEnd {
         fn check_pattern(request: &RequestContext, pattern: &str) -> Result<(), QueryError<PatternError>>;
         fn check_json_path(request: &RequestContext, path: &str) -> Result<(), QueryError<PatternError>>;
         fn pattern_groups(request: &RequestContext, pattern: &str) -> Result<Vec<String>, QueryError<PatternError>>;
+        fn matching_names(request: &RequestContext, pattern: &str, names: &[String]) -> Result<Vec<String>, QueryError<PatternError>>;
         fn check_duration(request: &RequestContext, duration: &str, using: DurationUse, on: &TemporalDtype)
             -> Result<(), QueryError<DurationError>>;
         fn range_count(request: &RequestContext, range: &RangeRequest)

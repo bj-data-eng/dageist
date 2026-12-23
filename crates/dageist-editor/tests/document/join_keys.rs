@@ -2,8 +2,8 @@
 //! The independent Polars plan for these cases is in the engine-fuzz join-key grid.
 
 use crate::support::{
-    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
-    fixture_engine, integer_literal, many, schema, step,
+    FixtureEngine, RequestContext, call, col_then, column_argument, document, expression_from,
+    integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_editor::allowed::Ending;
@@ -33,10 +33,10 @@ fn right() -> Schema {
     ])
 }
 
-fn inputs_of(other: Schema) -> Inputs {
+fn inputs_of(engine: &FixtureEngine, other: Schema) -> Inputs {
     let mut inputs = Inputs::new();
     inputs
-        .add_frame("other", "Other", &fixture_engine().frame(other))
+        .add_frame("other", "Other", &engine.frame(other))
         .expect("a first input");
     inputs
 }
@@ -50,12 +50,20 @@ fn join_of(left: Schema, other: Schema, mut arguments: Value) -> Walk {
     )
     .expect("a document");
     let request = RequestContext::within(std::time::Duration::from_secs(60));
-    let context = engine_context(&request);
+    // The one pattern of the keys matches the columns `a` and `b`.
+    let engine = FixtureEngine::with_matching(|_, names| {
+        Ok(names
+            .iter()
+            .filter(|name| ["a", "b"].contains(&name.as_str()))
+            .cloned()
+            .collect())
+    });
+    let context = engine.context(&request);
     document.steps()[0]
         .walk(
             0,
             &left,
-            &inputs_of(other).facts(context.engine, context.request),
+            &inputs_of(&engine, other).facts(context.engine, context.request),
             context.questions(),
         )
         .expect("the fixture supplies schema and questions")

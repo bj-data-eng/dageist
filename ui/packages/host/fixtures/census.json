@@ -1141,7 +1141,7 @@
     },
     {
       "name": "unique-keys-are-not-empty",
-      "statement": "`subset` of `unique`, given as a list, must name at least one column. Name a column, or remove `subset` to compare every column."
+      "statement": "`unique` must be given at least one key column, which an empty `subset` and a selection of no column do not give. Name a column, or remove `subset` to compare every column."
     },
     {
       "name": "unnest-fields-meet-no-column",

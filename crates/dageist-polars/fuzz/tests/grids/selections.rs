@@ -34,7 +34,7 @@
 //! columns and no selection; the dtypes of the columns that a selection takes, which the walk does
 //! not give where it takes several (#419).
 
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Verdicts};
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::doc::{
     boolean, call, choice, column, column_then, columns, expression_from, integer, integer_literal,
     many, named, string,
@@ -424,7 +424,13 @@ fn case_at(place: Place, expression: Value, working: DataFrame) -> Result<Case, 
                 ),
                 vec![
                     call("When.then", json!({ "statement": expression.clone() })),
-                    call("Then.otherwise", json!({ "statement": integer_literal(0) })),
+                    call(
+                        "Then.otherwise",
+                        json!({ "statement": expression_from(
+                            call("polars.lit", json!({ "value": { "boolean": null } })),
+                            Vec::new(),
+                        ) }),
+                    ),
                 ],
             ),
             working,
@@ -775,17 +781,188 @@ fn unique_given_selections_is_what_polars_says() {
 // ---------------------------------------------------------------------------
 // the cells that are known to differ
 
+/// The selections of [`selections`] that take several columns of the tables of the grids.
+const SEVERAL: [&str; 8] = [
+    "col('a', 'b')",
+    "col(['k', 'c'])",
+    "col('*')",
+    "col('b', '*')",
+    "col('^(a|b)$')",
+    "col('^.*$')",
+    "col('c', '^a$')",
+    "nth(2, 1)",
+];
+
+/// The words the walk says where an expression gives several columns, and so no dtype.
+const NO_DTYPE: [&str; 3] = [
+    "the dtype of the expression before",
+    "the dtype of the root of the expression is not known",
+    "the names the expression gives are not known",
+];
+
+/// An expression of several columns, which the walk names and gives no dtype.
+fn several_columns(pattern: Pattern) -> Known<Kind> {
+    Known::new(
+        Kind::CannotTellPolarsAllows,
+        pattern,
+        "the walk names each column that a selection takes and gives none of them a dtype where \
+         it takes several, so it asks no method from there on, where Polars resolves each column \
+         (#419)",
+    )
+    .saying_one_of(&NO_DTYPE)
+}
+
+/// A name that the table lacks, which the walk does not look up.
+fn a_name_the_table_lacks(pattern: Pattern) -> Known<Kind> {
+    Known::new(
+        Kind::PolarsRefusesOnly,
+        pattern,
+        "the walk looks up no name that `polars.col` is given outside a join's `on`: the editor \
+         picks the columns of the table, so the walk is not asked for one it lacks, which Polars \
+         refuses as not found, whatever the rows",
+    )
+    .saying("not found")
+}
+
+/// `unique` given no key, on a table of no column.
+fn no_key_of_no_column(pattern: Pattern) -> Known<Kind> {
+    Known::new(
+        Kind::WalkRefusesOnly,
+        pattern,
+        "`unique-keys-are-not-empty` refuses a `unique` given no key whatever the table, and \
+         Polars gives a table of no column as it is: stricter by design",
+    )
+    .saying("unique-keys-are-not-empty")
+}
+
+/// A predicate of a `having` that a table of no rows has no group to give.
+fn a_having_of_no_group(pattern: Pattern) -> Known<Kind> {
+    Known::new(
+        Kind::WalkRefusesOnly,
+        pattern,
+        "the walk refuses a `having` predicate by what it gives for each group, and a table of \
+         no rows has no group, so Polars accepts it: stricter by design",
+    )
+    .saying_one_of(&["having-gives-one-value", "having-casts-to-boolean"])
+}
+
 /// The cells that the grids of the contexts are known to differ in.
 fn known() -> Vec<Known<Kind>> {
-    Vec::new()
+    vec![
+        several_columns(Pattern::new().one_of("selection", SEVERAL)).shared(),
+        a_name_the_table_lacks(Pattern::new().is("selection", "col('zz')")).shared(),
+        a_name_the_table_lacks(
+            Pattern::new()
+                .one_of("selection", ["col('b')", "col('b', 'b')"])
+                .is("table", "no column"),
+        )
+        .shared(),
+        no_key_of_no_column(
+            Pattern::new()
+                .is("context", "unique subset")
+                .is("table", "no column"),
+        )
+        .shared(),
+        a_having_of_no_group(
+            Pattern::new()
+                .is("context", "having")
+                .is("table", "no rows"),
+        )
+        .shared(),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("context", "pivot aggregate")
+                .is("selection", "first()"),
+            "a `pivot` aggregate must be one value per group, which the walk holds by \
+             `pivot-aggregate-gives-one-value`, where Polars gives a list of the values of a \
+             group: stricter by design",
+        )
+        .saying("pivot-aggregate-gives-one-value")
+        .shared(),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("context", "condition predicate")
+                .one_of("selection", ["col('b')", "col('b', 'b')", "col('^b$')"])
+                .is("after", "sum")
+                .is("engine", "streaming")
+                .is("table", "no rows"),
+            "the predicate of `when` is the sum of a column of integers, an integer, which \
+             `condition-predicate-is-boolean` refuses; of a table with no rows, the streaming \
+             engine does not refuse a predicate that is a sum: stricter by design",
+        )
+        .saying("condition-predicate-is-boolean")
+        .shared(),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("context", "sort by")
+                .is("after", "sum")
+                .one_of("selection", ["col('^k$')", "first()", "last()"]),
+            "a sort by the sum of a `String` or a `Datetime` column is a sort by a scalar, which \
+             Polars leaves unevaluated; the walk holds every expression to its dtypes: stricter \
+             by design",
+        )
+        .saying("`sum` operation not supported")
+        .shared(),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .one_of("context", ["join on", "join left_on and right_on"])
+                .is("after", "name.prefix")
+                .is("engine", "streaming")
+                .is("table", "no rows"),
+            "a Polars bug candidate (#292): the streaming engine panics on a join whose key \
+             renames its column by `name.prefix`, on tables that it knows as sorted by the \
+             column, such as a table with no rows",
+        )
+        .saying("merge_join")
+        .shared(),
+        Known::new(
+            Kind::DtypeDiffers,
+            Pattern::new()
+                .is("context", "pivot aggregate")
+                .is("selection", "first()")
+                .is("after", "sum"),
+            "`first()` in a pivot's aggregate is the values of `b`, and the harness resolves it \
+             against the table, where it is the column `k`, so it compares the dtype of another \
+             column",
+        )
+        .saying("Polars gives String")
+        .shared(),
+        Known::new(
+            Kind::DtypeDiffers,
+            Pattern::new()
+                .is("context", "select")
+                .is("selection", "last()")
+                .one_of("after", ["alias", "name.keep", "name.prefix"]),
+            "the walk gives a `Datetime` after `alias` or a `name` method as the example of the \
+             class, `Datetime(us)` in UTC, where the column is of the time unit milliseconds, \
+             which Polars keeps (#425)",
+        )
+        .saying("Datetime(ms, UTC)")
+        .shared(),
+    ]
 }
 
 /// The cells that the grid of the groups is known to differ in.
 fn known_groups() -> Vec<Known<Kind>> {
-    Vec::new()
+    vec![
+        several_columns(Pattern::new().one_of("selection", SEVERAL)),
+        several_columns(Pattern::new().is("keys", "col('k', 'c')")),
+        a_name_the_table_lacks(Pattern::new().is("selection", "col('zz')")).shared(),
+        a_having_of_no_group(Pattern::new().is("call", "having").is("table", "no rows")),
+    ]
 }
 
 /// The cells that the grid of the keys of `unique` is known to differ in.
 fn known_unique() -> Vec<Known<Kind>> {
-    Vec::new()
+    vec![
+        several_columns(Pattern::new().one_of(
+            "subset",
+            ["[col('*')]", "[col('^(a|b)$')]", "[col('a', 'b')]"],
+        )),
+        no_key_of_no_column(Pattern::new().is("table", "no column")),
+    ]
 }

@@ -33,6 +33,7 @@ mod reading;
 mod reinterpret;
 mod roots;
 mod sample;
+mod selections;
 mod shown;
 mod statistics;
 mod str_many;

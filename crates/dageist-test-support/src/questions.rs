@@ -15,6 +15,7 @@ pub type DurationReply = fn(&str, DurationUse, &TemporalDtype) -> Result<(), Dur
 pub type CastLiteralReply = fn(&LiteralValue, &DocumentDtype) -> Result<Scalar, LiteralError>;
 pub type RangeReply = fn(&RangeRequest) -> Result<RangeCount, RangeError>;
 pub type PatternReply = fn(&str) -> Result<(), PatternError>;
+pub type MatchingReply = fn(&str, &[String]) -> Result<Vec<String>, PatternError>;
 
 /// Answers the editor's questions from a script, and keeps the range questions it is asked.
 #[derive(Default)]
@@ -27,6 +28,11 @@ pub struct FixtureQuestions {
     pub range: Option<RangeReply>,
     /// Whether a string is a regular expression, for a test that asks the question.
     pub pattern: Option<PatternReply>,
+    /// The names among some that a pattern matches, for a test that asks the question.
+    pub matching: Option<MatchingReply>,
+    /// Whether the engine fails on a question of the names a pattern matches, in place of
+    /// answering it.
+    pub matching_fails: bool,
     /// The policy these questions resolve time zones under; validation unless a test chooses.
     pub time_zone_policy: TimeZonePolicy,
     /// Every range question asked so far, in the order asked, each exactly as the editor sent it.
@@ -136,6 +142,24 @@ impl LocalPolarsQuestions for FixtureQuestions {
         string: &str,
     ) -> Result<Vec<String>, QueryError<PatternError>> {
         panic!("unexpected pattern-groups question: {string:?}")
+    }
+
+    fn matching_names(
+        &self,
+        context: &RequestContext,
+        string: &str,
+        names: &[String],
+    ) -> Result<Vec<String>, QueryError<PatternError>> {
+        context.check().map_err(QueryError::Engine)?;
+        if self.matching_fails {
+            return Err(QueryError::Engine(EngineError::cancelled(
+                "matching-names question",
+            )));
+        }
+        match self.matching {
+            Some(reply) => reply(string, names).map_err(QueryError::Rejected),
+            None => panic!("unexpected matching-names question: {string:?}"),
+        }
     }
 
     fn check_duration(

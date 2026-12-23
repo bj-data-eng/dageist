@@ -240,7 +240,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // Polars refuses an empty list at execution, whether the table has rows or not; the
         // streaming engine panics instead where keep is any or first.
         Rule::UniqueKeysAreNotEmpty => {
-            "`subset` of `unique`, given as a list, must name at least one column. Name a column, or remove `subset` to compare every column."
+            "`unique` must be given at least one key column, which an empty `subset` and a selection of no column do not give. Name a column, or remove `subset` to compare every column."
         }
         // Python refuses a bare int, float or bool before Polars is asked, whether the table has
         // rows or not; it reads a string as a column name and a literal with an explicit dtype as
@@ -1031,8 +1031,9 @@ pub fn forbids_week_mask(mask: Option<&[Option<bool>]>) -> Option<(Rule, String)
     })
 }
 
-/// The rule that forbids the step `unique` the keys it is given, if one does: an empty list, which
-/// Polars refuses at execution. `keys` is how many keys the list holds.
+/// The rule that forbids the step `unique` the keys it is given, if one does: none, as an empty
+/// list and keys that are all selections of no column are, which Polars refuses at execution.
+/// `keys` is how many keys Polars is given.
 #[must_use]
 pub fn forbids_unique_keys(keys: usize) -> Option<(Rule, String)> {
     (keys == 0).then(|| {

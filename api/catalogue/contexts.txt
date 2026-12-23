@@ -152,7 +152,7 @@
 #   typed-list-is-given-a-list-dtype: The dtype of a list literal must be a `List` dtype or `Null`. Set it to a `List` of the inner dtype, or remove it.
 #   typed-list-meets-one-dtype: The elements of a list literal without an explicit dtype must have one dtype; with no null, integers or Booleans may follow a float, and Booleans an integer. Give the list a `List` dtype that fits every element.
 #   unique-key-is-not-a-bare-value: An integer, float or Boolean literal given as a key in `subset` of `unique` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column.
-#   unique-keys-are-not-empty: `subset` of `unique`, given as a list, must name at least one column. Name a column, or remove `subset` to compare every column.
+#   unique-keys-are-not-empty: `unique` must be given at least one key column, which an empty `subset` and a selection of no column do not give. Name a column, or remove `subset` to compare every column.
 #   unnest-fields-meet-no-column: The output columns of `unnest` must have distinct names. Set `separator`, or rename one with `alias` in a step before.
 #   unnest-takes-structs: `unnest` takes `Struct` columns only. Remove the column from `columns` or `more_columns`.
 #   unpivot-names-meet-no-column: `variable_name` and `value_name` of `unpivot`, `variable` and `value` by default, must differ from each other and from every column of the table. Set them to new names.

@@ -10,8 +10,8 @@ use dageist_engine_contract::{
 };
 
 use super::{
-    cast_literal, check_duration, check_json_path, check_pattern, literal_dtype, parse_date,
-    pattern_groups, range_count,
+    cast_literal, check_duration, check_json_path, check_pattern, literal_dtype, matching_names,
+    parse_date, pattern_groups, range_count,
 };
 
 /// Answers questions using the pinned Polars library in the calling process.
@@ -104,6 +104,15 @@ impl LocalPolarsQuestions for InProcessEngine {
         pattern: &str,
     ) -> Result<Vec<String>, QueryError<PatternError>> {
         probe(context, || pattern_groups(pattern))
+    }
+
+    fn matching_names(
+        &self,
+        context: &RequestContext,
+        pattern: &str,
+        names: &[String],
+    ) -> Result<Vec<String>, QueryError<PatternError>> {
+        probe(context, || matching_names(pattern, names))
     }
 
     fn check_duration(

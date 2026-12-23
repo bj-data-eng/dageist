@@ -2,6 +2,7 @@
 
 use super::arguments::option_words;
 use super::counts::given_other_than_a_scalar;
+use super::selection::{Picked, picked};
 use super::{Operand, Walk, WalkRefusal, Walker};
 use crate::allowed;
 use crate::allowed::{After, Allowance, Chosen, InsertionPoint, Verdict};
@@ -12,9 +13,9 @@ use dageist_catalog::allowed::{
 };
 use dageist_catalog::allowed::{
     ResultDtype, forbids_explode_of, forbids_explode_without_columns, forbids_first_sorted_column,
-    forbids_gather_indices_of, forbids_unnest_name, forbids_unnest_of, forbids_unpivot_name,
-    forbids_update_fields, forbids_update_keys, is_a_pattern, unpivot_opaque_supertype,
-    update_opaque_supertype,
+    forbids_gather_indices_of, forbids_unique_keys, forbids_unnest_name, forbids_unnest_of,
+    forbids_unpivot_name, forbids_update_fields, forbids_update_keys, is_a_pattern,
+    unpivot_opaque_supertype, update_opaque_supertype,
 };
 use dageist_catalog::fill;
 use dageist_engine_contract::{
@@ -46,12 +47,15 @@ impl Walker<'_> {
         let finish_at = step.methods().len() - 1;
         let mut keys = self.items_named(step.call(), &[], "by");
         keys.extend(self.pairs_named(step.call(), &[], "named_by"));
-        let mut given = keys.clone();
+        let mut given = self.columns_written(self.items_named(step.call(), &[], "by"), false);
+        given.extend(self.columns_written(self.pairs_named(step.call(), &[], "named_by"), true));
         for (at, method) in step.methods().iter().enumerate() {
             if method.entry_id() == "LazyGroupBy.agg" {
                 let path = [Segment::Method(at)];
-                given.extend(self.items_named(method, &path, "aggs"));
-                given.extend(self.pairs_named(method, &path, "named_aggs"));
+                given.extend(self.columns_written(self.items_named(method, &path, "aggs"), false));
+                given.extend(
+                    self.columns_written(self.pairs_named(method, &path, "named_aggs"), true),
+                );
             }
         }
         // `len` gives its count the name it is given, or `len`.
@@ -111,6 +115,110 @@ impl Walker<'_> {
         }
         self.shortcut_columns(finish, finish_at, &keys)?;
         Ok(())
+    }
+
+    /// The names of the columns that `items` write, each with where its item is: the names of its
+    /// columns, or, where the item is `named` by a pair, the name of the pair for each column.
+    /// An item whose columns the walk does not know writes the name it has.
+    fn columns_written(
+        &self,
+        items: Vec<(Location, Option<String>)>,
+        named: bool,
+    ) -> Vec<(Location, Option<String>)> {
+        items
+            .into_iter()
+            .flat_map(|(location, name)| {
+                let listed = self.listed_names_at(&location);
+                let names = match listed {
+                    Some(listed) if named => vec![name; listed.len()],
+                    Some(listed) => listed.into_iter().map(Some).collect(),
+                    None => vec![name],
+                };
+                names.into_iter().map(move |name| (location.clone(), name))
+            })
+            .collect()
+    }
+
+    /// The names of the columns that the expression at `location` gives after its last call, where
+    /// the walk knows them.
+    fn listed_names_at(&self, location: &Location) -> Option<Vec<String>> {
+        self.walked
+            .iter()
+            .find(|walked| walked.location == *location)
+            .and_then(|walked| walked.names.last().cloned().flatten())
+    }
+
+    /// The output names of the keys of a group by, as the walk found them: `None` where it does
+    /// not know them all, and no name for a step that does not group.
+    pub(super) fn output_names_of_the_keys(&self) -> Option<Vec<String>> {
+        if self.methods.is_empty() {
+            return Some(Vec::new());
+        }
+        let at = |parameter: &str| {
+            self.base
+                .clone()
+                .then(Segment::Parameter(parameter.to_owned()))
+        };
+        let mut keys = Vec::new();
+        match self.step.argument("by") {
+            Some(Value::List(items)) => {
+                for index in 0..items.len() {
+                    keys.extend(self.listed_names_at(&at("by").then(Segment::Item(index)))?);
+                }
+            }
+            Some(_) => keys.extend(self.listed_names_at(&at("by"))?),
+            None => {}
+        }
+        if let Some(Value::Pairs(pairs)) = self.step.argument("named_by") {
+            for (index, (name, _)) in pairs.iter().enumerate() {
+                let location = at("named_by").then(Segment::Value(index));
+                // A key that gives no expression gives no column, whatever name it is given.
+                if self.listed_names_at(&location)?.is_empty() {
+                    continue;
+                }
+                match name {
+                    Value::Columns(names) => keys.extend(names.iter().cloned()),
+                    _ => return None,
+                }
+            }
+        }
+        Some(keys)
+    }
+
+    /// Refuses a `unique` whose keys are all selections that take no column, as an empty list is
+    /// refused: Polars is given no key.
+    pub(super) fn unique_takes_a_column(&mut self) {
+        if self.step.entry_id() != "LazyFrame.unique" {
+            return;
+        }
+        let keys: Vec<&Value> = match self.step.argument("subset") {
+            Some(Value::List(items)) => items.iter().collect(),
+            Some(key) => vec![key],
+            None => return,
+        };
+        // An empty list is refused as the arguments are walked.
+        let takes_none = |key: &&Value| matches!(key, Value::Expression(expression) if self.takes_no_column(expression));
+        if !keys.is_empty()
+            && keys.iter().all(takes_none)
+            && let Some(refused) = forbids_unique_keys(0)
+        {
+            self.refuse_rule(vec![Segment::Parameter("subset".to_owned())], refused);
+        }
+    }
+
+    /// Whether the expression is a selection that takes no column, and what follows it gives no
+    /// expression.
+    fn takes_no_column(&self, expression: &Expression) -> bool {
+        self.gave_none
+            .contains(&(std::ptr::from_ref(expression) as usize))
+            && matches!(
+                expression.root(),
+                Root::Call(root)
+                    if matches!(
+                        picked(root, self.against()),
+                        Some(Picked::Columns(names)) if names.is_empty()
+                    )
+            )
     }
 
     /// Asks the tables whether the method a shortcut aggregates every column with may stand in an

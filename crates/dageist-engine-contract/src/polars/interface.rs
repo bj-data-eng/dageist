@@ -135,6 +135,15 @@ pub trait LocalPolarsQuestions {
         pattern: &str,
     ) -> Result<Vec<String>, QueryError<PatternError>>;
 
+    /// Gives the names among `names` that the pattern matches, in their order: the columns that
+    /// Polars' selection of the pattern takes of a table of those names.
+    fn matching_names(
+        &self,
+        context: &RequestContext,
+        pattern: &str,
+        names: &[String],
+    ) -> Result<Vec<String>, QueryError<PatternError>>;
+
     /// Checks a duration in the requested operation and against the given receiver.
     fn check_duration(
         &self,

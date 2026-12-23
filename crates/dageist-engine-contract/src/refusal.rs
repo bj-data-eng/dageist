@@ -378,12 +378,13 @@ pub enum Rule {
     /// of a condition, and the new values of a replacement and its default, where they are
     /// `Datetime` values, are in one time zone: Polars finds no supertype of two time zones.
     MomentsShareAZone,
-    /// The keys that `unique` compares the rows by, where they are given as a list literal, are at
-    /// least one: Polars refuses an empty list, `at least one key is required in a group_by
-    /// operation`, at execution, whatever the rows are, and its streaming engine panics on it where
-    /// `keep` is `any`, which is its default, or `first`, in either order of the rows; where `keep`
-    /// is `last` or `none` the streaming engine gives the error the in-memory engine does. A call
-    /// given no list compares the rows by every column.
+    /// The keys that `unique` compares the rows by, where `subset` is given, are at least one:
+    /// Polars refuses an empty list, and keys that are all selections of no column, `at least one
+    /// key is required in a group_by operation`, at execution, whatever the rows are, and its
+    /// streaming engine panics on them where `keep` is `any`, which is its default, or `first`, in
+    /// either order of the rows; where `keep` is `last` or `none` the streaming engine gives the
+    /// error the in-memory engine does. A call given no `subset` compares the rows by every
+    /// column.
     UniqueKeysAreNotEmpty,
     /// A key of `unique` is not a numeric or a Boolean literal standing alone: Python reads the
     /// keys of `subset` as column names, selectors and expressions, and refuses an integer, a float
