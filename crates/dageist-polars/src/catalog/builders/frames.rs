@@ -24,6 +24,7 @@ use polars::prelude::{
     PlHashMap, Scalar, Selector, Series, Slice, SortMultipleOptions, UniqueKeepStrategy,
     UnpivotArgsDSL, all, all_horizontal, by_name, col, cols, element, lit,
 };
+use polars_plan::plans::{HintIR, Sorted};
 use std::sync::Arc;
 
 pub(super) fn filter(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
@@ -388,6 +389,73 @@ pub(super) fn frame_cast(frame: LazyFrame, arguments: &Arguments) -> Result<Lazy
         None => Err(BuildError::Missing {
             parameter: "dtypes".into(),
         }),
+    }
+}
+
+/// Python's `set_sorted`: the names of `column`, one or a list, followed by `more_columns`, each a
+/// name as it is written, and the claim that the table is sorted by them, which Polars does not
+/// check. Each Boolean parameter is one Boolean or a list. As the binding takes them, a list holds
+/// one Boolean for each column, or one Boolean alone, which applies to every column, and a list of
+/// another length is refused in its words, `descending` before `nulls_last`.
+pub(super) fn frame_set_sorted(
+    frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    if arguments.get("column").is_none() {
+        return Err(BuildError::Missing {
+            parameter: "column".into(),
+        });
+    }
+    let mut columns = arguments.columns("column")?;
+    columns.extend(arguments.columns("more_columns")?);
+    // The binding takes both lists before it compares a length with the count of columns.
+    let descending = sorted_booleans(arguments, "descending")?;
+    let nulls_last = sorted_booleans(arguments, "nulls_last")?;
+    if descending.len() != columns.len() && descending.len() != 1 {
+        return Err(refused(
+            "`set_sorted` expects the same amount of `columns` as `descending` values.",
+        ));
+    }
+    if nulls_last.len() != columns.len() && nulls_last.len() != 1 {
+        return Err(refused(
+            "`set_sorted` expects the same amount of `columns` as `nulls_last` values.",
+        ));
+    }
+    let of_column = |booleans: &[bool], at: usize| match booleans {
+        [every] => *every,
+        each => each[at],
+    };
+    let sorted: Vec<Sorted> = columns
+        .into_iter()
+        .enumerate()
+        .map(|(at, column)| Sorted {
+            column: column.into(),
+            descending: Some(of_column(&descending, at)),
+            nulls_last: Some(of_column(&nulls_last, at)),
+        })
+        .collect();
+    frame
+        .hint(HintIR::Sorted(sorted.into()))
+        .map_err(backend_error)
+}
+
+/// The Booleans `set_sorted` is given for `parameter`, as Python's wrapper passes them on: one
+/// Boolean, `False` where it is not given, as a list of one, and a list as it is, which holds no
+/// Boolean that is unset.
+fn sorted_booleans(
+    arguments: &Arguments,
+    parameter: &'static str,
+) -> Result<Vec<bool>, BuildError> {
+    match arguments.get(parameter) {
+        Some(Argument::Many(items)) => items
+            .iter()
+            .map(|item| match item {
+                Argument::Boolean(Some(value)) => Ok(*value),
+                Argument::Boolean(None) => Err(refused("'None' is not an instance of 'bool'")),
+                other => Err(Arguments::wrong(parameter, KindName::Boolean.name(), other)),
+            })
+            .collect(),
+        _ => Ok(vec![arguments.boolean(parameter, false)?]),
     }
 }
 

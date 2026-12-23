@@ -43,14 +43,15 @@ pub use rules::{
     boolean_needed, clause_quotes_polars, forbids, forbids_a_folded_function_in_a_key,
     forbids_an_array_slice_of, forbids_argument, forbids_argument_of_classes, forbids_constants,
     forbids_conversion, forbids_decay, forbids_end, forbids_explode_of,
-    forbids_explode_without_columns, forbids_fill_given, forbids_gather_indices_of,
-    forbids_integers, forbids_non_elementwise_key, forbids_overlapping_with_leftmost,
-    forbids_per_key_booleans, forbids_receiver, forbids_reinterpret_given,
-    forbids_repeated_key_names, forbids_replacement_lists, forbids_sample_given,
-    forbids_shift_fill, forbids_unique_key_without_dtype, forbids_unique_keys, forbids_unnest_name,
-    forbids_unnest_of, forbids_unpivot_name, forbids_week_mask, format_refusal, governing,
-    is_a_having_predicate, is_a_pattern, key_count_rule, rule_governs, rule_needs_boolean_end,
-    rule_statement, unpivot_opaque_supertype, width_of_an_array_slice,
+    forbids_explode_without_columns, forbids_fill_given, forbids_first_sorted_column,
+    forbids_gather_indices_of, forbids_integers, forbids_non_elementwise_key,
+    forbids_overlapping_with_leftmost, forbids_per_key_booleans, forbids_receiver,
+    forbids_reinterpret_given, forbids_repeated_key_names, forbids_replacement_lists,
+    forbids_sample_given, forbids_shift_fill, forbids_sorted_booleans,
+    forbids_unique_key_without_dtype, forbids_unique_keys, forbids_unnest_name, forbids_unnest_of,
+    forbids_unpivot_name, forbids_week_mask, format_refusal, governing, is_a_having_predicate,
+    is_a_pattern, key_count_rule, rule_governs, rule_needs_boolean_end, rule_statement,
+    unpivot_opaque_supertype, width_of_an_array_slice,
 };
 pub use table::{Outcome, Produces, Reason, ResultLength, dtype_name, unknown_dtype};
 

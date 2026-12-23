@@ -1297,3 +1297,70 @@ fn a_gather_is_refused_indices_that_are_no_integer() {
         Some("gather-indices-are-whole-numbers".to_owned())
     );
 }
+
+/// `set_sorted` looks up the first column it names, those of `column` and then those of
+/// `more_columns`, and no other: Python Polars 2.2.0 refuses a first name that the table lacks,
+/// `"zz" not found`, and takes a later one. It reads a name of the form `^...$` as it is written.
+/// The Booleans are refused before the column, as the binding refuses them before Polars is asked.
+#[test]
+fn set_sorted_is_refused_a_first_column_the_table_lacks_and_no_later_one() {
+    let table = schema([("k", Dtype::Int64), ("^a$", Dtype::Int64)]);
+    let sorted = |given: Value| rule_over(&one("LazyFrame.set_sorted", given), &table);
+    let lacking = |parameter: &str| {
+        Some((
+            "first-sorted-column-is-in-the-table".to_owned(),
+            format!("step \"s\", {parameter}"),
+        ))
+    };
+    let more = |names: &[&str]| json!({ "list": names.iter().map(|name| columns(&[name])).collect::<Vec<_>>() });
+    assert_eq!(
+        sorted(json!({ "column": columns(&["zz"]) })),
+        lacking("column")
+    );
+    assert_eq!(
+        sorted(json!({ "column": columns(&["zz", "k"]) })),
+        lacking("column")
+    );
+    assert_eq!(
+        sorted(json!({ "column": columns(&[]), "more_columns": more(&["zz", "k"]) })),
+        lacking("more_columns")
+    );
+    assert_eq!(
+        sorted(json!({ "column": columns(&["^k$"]) })),
+        lacking("column")
+    );
+    assert_eq!(sorted(json!({ "column": columns(&["^a$"]) })), None);
+    assert_eq!(sorted(json!({ "column": columns(&["k", "zz"]) })), None);
+    assert_eq!(
+        sorted(json!({ "column": columns(&["k"]), "more_columns": more(&["zz"]) })),
+        None
+    );
+    assert_eq!(
+        sorted(json!({ "column": columns(&[]), "more_columns": more(&["k", "zz"]) })),
+        None
+    );
+    assert_eq!(sorted(json!({ "column": columns(&[]) })), None);
+    let walk = walked_over(
+        &one(
+            "LazyFrame.set_sorted",
+            json!({ "column": columns(&["zz"]) }),
+        ),
+        &table,
+    );
+    assert!(
+        walk.refusal()
+            .expect("refused")
+            .refusal()
+            .reason()
+            .ends_with("\"zz\" not found"),
+        "{:?}",
+        walk.refusal()
+    );
+    let booleans = json!({ "column": columns(&["zz"]), "descending": { "list": [
+        { "boolean": true }, { "boolean": true }
+    ] } });
+    assert_eq!(
+        sorted(booleans).map(|(rule, _)| rule),
+        Some("key-flags-are-one-for-each-key".to_owned())
+    );
+}

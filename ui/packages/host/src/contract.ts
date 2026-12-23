@@ -775,6 +775,7 @@ export const RULE_NAMES = [
   'reinterpret-takes-signed-or-a-dtype',
   'open-number-is-not-reinterpreted',
   'sample-takes-n-or-a-fraction',
+  'first-sorted-column-is-in-the-table',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

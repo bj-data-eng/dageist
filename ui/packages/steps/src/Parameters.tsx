@@ -1326,7 +1326,10 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
   const callPath = path.slice(0, -1);
   const fallback = defaultWordOf(parameter);
   const valueFor = (index: number): string => {
-    const own = argument?.kind === 'list' ? argument.items[index] : argument;
+    // A list of one stands for every item: `set_sorted` takes it so, and the engine refuses it
+    // beside several items elsewhere.
+    const at = argument?.kind === 'list' && argument.items.length === 1 ? 0 : index;
+    const own = argument?.kind === 'list' ? argument.items[at] : argument;
     const held = heldWord(own);
     return held === '' ? fallback : held;
   };
@@ -1338,8 +1341,9 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
   };
   const entries: Entry[] = items.map((item, index) => {
     const word = shownWord(valueFor(index));
+    // A column can be named twice, so the index is part of the id.
     return {
-      id: item,
+      id: `${String(index)}:${item}`,
       wrong: false,
       blocks: [
         { label: item, tone: 'column', look: 'plain' },
@@ -1409,7 +1413,7 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
                   }
                 },
                 {
-                  id: `each:${item}`,
+                  id: `each:${String(index)}:${item}`,
                   act: true,
                   extra: (
                     <EachControl

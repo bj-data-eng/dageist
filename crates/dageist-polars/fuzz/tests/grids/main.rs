@@ -61,6 +61,7 @@ mod round_every;
 mod round_receivers;
 mod samples;
 mod seeds;
+mod set_sorted;
 mod shift_contexts;
 mod shift_fill;
 mod sorted_and_shuffled;

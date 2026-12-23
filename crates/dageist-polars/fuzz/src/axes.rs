@@ -1,6 +1,7 @@
 //! The axes the catalogue and the tables of allowed combinations give, so that no grid lists a
 //! method, a parameter or a call by hand: what a grid leaves out of one is named on the axis, with
-//! why.
+//! why. Beside them are the axes of a step on a table that several grid files cross: Polars'
+//! engines, the rows of the table and the Booleans given for each key.
 
 use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_catalog::{Applies, Entry, Kind, Parameter, Role, ValueType};
@@ -8,7 +9,8 @@ use dageist_editor::allowed::{self, After, Chosen, InsertionPoint};
 use dageist_engine_contract::DocumentDtype;
 use dageist_fuzz::grid::{Choices, Scale};
 use dageist_polars::polars_types::from_polars_dtype;
-use serde_json::Value;
+use polars::prelude::{DataFrame, Engine, Series};
+use serde_json::{Value, json};
 
 use crate::doc;
 use crate::lists::Listed;
@@ -787,4 +789,124 @@ pub fn accepted_class(entry: &Entry) -> Representative {
         Some(Dtypes::Struct) => Representative::Struct,
         Some(Dtypes::Any | Dtypes::Numeric | Dtypes::Integer) | None => Representative::Int64,
     }
+}
+
+/// Polars' engines a step is executed by: the one Polars picks for the plan, and each of the two.
+#[must_use]
+pub fn engines() -> Choices<Engine> {
+    Choices::of(
+        "engine",
+        [
+            ("the one Polars picks", Engine::Auto),
+            ("in memory", Engine::InMemory),
+            ("streaming", Engine::Streaming),
+        ],
+    )
+}
+
+/// The rows of the table a cell runs on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TableRows {
+    AsTheyAre,
+    None,
+    AllNull,
+}
+
+/// The rows a table of three rows with a null among them is given: as they are, none and all null.
+#[must_use]
+pub fn table_rows() -> Choices<TableRows> {
+    Choices::of(
+        "table",
+        [
+            ("three rows, a null among them", TableRows::AsTheyAre),
+            ("no rows", TableRows::None),
+            ("every column all null", TableRows::AllNull),
+        ],
+    )
+}
+
+/// `frame` with the rows `rows` says, of the same columns.
+///
+/// # Panics
+///
+/// Never for a frame, whose columns have one height.
+#[must_use]
+pub fn shaped(frame: &DataFrame, rows: TableRows) -> DataFrame {
+    match rows {
+        TableRows::AsTheyAre => frame.clone(),
+        TableRows::None => frame.clear(),
+        TableRows::AllNull => {
+            let nulls: Vec<_> = frame
+                .columns()
+                .iter()
+                .map(|held| Series::full_null(held.name().clone(), held.len(), held.dtype()).into())
+                .collect();
+            DataFrame::new(frame.height(), nulls).expect("columns of one height")
+        }
+    }
+}
+
+/// What a cell gives one Boolean parameter that takes one Boolean for each key: no value, one
+/// Boolean, or a list of Booleans with their own length, which may hold an unset one.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum BooleansPerKey {
+    #[default]
+    Omitted,
+    One(bool),
+    Listed(Vec<Option<bool>>),
+}
+
+impl BooleansPerKey {
+    /// The argument as the document writes it, `None` where it is omitted.
+    #[must_use]
+    pub fn json(&self) -> Option<Value> {
+        match self {
+            Self::Omitted => None,
+            Self::One(set) => Some(doc::boolean(*set)),
+            Self::Listed(items) => Some(doc::many(
+                items
+                    .iter()
+                    .map(|item| item.map_or_else(|| json!({ "boolean": null }), doc::boolean))
+                    .collect(),
+            )),
+        }
+    }
+}
+
+/// The settings a parameter of Booleans is crossed with, beside `keys` keys: omitted, one Boolean
+/// each way, and a list of each length from zero to one more than the keys, of Booleans that
+/// alternate from true and from false, with the list of the right length once more with its first
+/// Boolean unset and once with its last.
+///
+/// # Panics
+///
+/// Where `keys` is zero, which leaves no list to unset a Boolean of.
+#[must_use]
+pub fn booleans_per_key(name: &'static str, keys: usize) -> Choices<BooleansPerKey> {
+    let mut axis = Choices::new(name)
+        .with("omitted", BooleansPerKey::Omitted)
+        .with("one Boolean, true", BooleansPerKey::One(true))
+        .with("one Boolean, false", BooleansPerKey::One(false));
+    for length in 0..=keys + 1 {
+        for root in [true, false] {
+            let items: Vec<Option<bool>> =
+                (0..length).map(|at| Some((at % 2 == 0) == root)).collect();
+            axis = axis.with(
+                format!("a list of {length} from {root}"),
+                BooleansPerKey::Listed(items),
+            );
+        }
+    }
+    let mut first_unset: Vec<Option<bool>> = vec![Some(true); keys];
+    first_unset[0] = None;
+    let mut last_unset: Vec<Option<bool>> = vec![Some(false); keys];
+    last_unset[keys - 1] = None;
+    axis.with(
+        format!("a list of {keys} with the first unset"),
+        BooleansPerKey::Listed(first_unset),
+    )
+    .with(
+        format!("a list of {keys} with the last unset"),
+        BooleansPerKey::Listed(last_unset),
+    )
 }

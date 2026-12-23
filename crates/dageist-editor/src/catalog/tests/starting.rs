@@ -368,6 +368,7 @@ fn every_step_of_the_catalogue_can_be_added() {
         "LazyFrame.reverse",
         "LazyFrame.select",
         "LazyFrame.select_seq",
+        "LazyFrame.set_sorted",
         "LazyFrame.slice",
         "LazyFrame.sort",
         "LazyFrame.tail",
@@ -466,8 +467,8 @@ fn every_argument_a_new_step_is_added_with_is_a_parameter_of_its_entry() {
         .iter()
         .filter_map(|entry| step_entry(entry, &frame).map(|added| (entry, added)))
         .collect();
-    // The forty-five steps of the catalogue.
-    assert_eq!(steps.len(), 45);
+    // The forty-six steps of the catalogue.
+    assert_eq!(steps.len(), 46);
     for (entry, added) in steps {
         for (name, _) in added.arguments() {
             assert!(

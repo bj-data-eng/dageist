@@ -13,6 +13,7 @@ use super::super::model::{admitted_entry, checked_call, checked_expression};
 use super::error::{EditError, EditProblem, Thing, Wanted};
 use super::starting::default_value;
 use dageist_catalog::Shape;
+use dageist_catalog::call::one_boolean_applies_to_every_key;
 use dageist_engine_contract::{Call, Root, Value};
 
 /// An edit that could not be made, before it is given the `Location` it was made
@@ -109,7 +110,7 @@ pub(super) enum Leaf<'a> {
 /// the two, the values of its keys are the stretch of them that begins where its keys
 /// do: a new key holds the parameter's default, those of keys that are gone go, and the
 /// values of the keys of the other stay where they were. One value for every key stays
-/// as it is.
+/// as it is, and so does a list of one that applies to every key, as `set_sorted` takes it.
 ///
 /// A list of values that does not have as many values as there are keys is not made right:
 /// the stretch of the keys that changed is taken as far as the list goes, and what lies
@@ -131,7 +132,7 @@ pub(super) fn with_named_argument(
             continue;
         };
         let (was, now) = (items_of(call, parameter), items_of(&made, parameter));
-        if was == now {
+        if was == now || one_boolean_applies_to_every_key(call, entry, follower) {
             continue;
         }
         let Some(Value::List(values)) = made.argument(follower.name()) else {

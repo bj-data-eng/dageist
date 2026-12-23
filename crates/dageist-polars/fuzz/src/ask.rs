@@ -430,6 +430,51 @@ pub fn collect_on(
         .map_err(|error| first_line(&error.to_string()))
 }
 
+/// The plan of the steps `steps` of a document on `source`: each step is built on the plan of the
+/// one before it, and no table is collected between them, as the output of a document is executed.
+///
+/// # Errors
+///
+/// The first line of why a step cannot be built.
+pub fn plan_of(steps: &[Step], source: LazyFrame, tables: Tables) -> Result<LazyFrame, String> {
+    let mut frame = source;
+    for (index, step) in steps.iter().enumerate() {
+        let schema = frame
+            .collect_schema()
+            .map_err(|error| first_line(&error.to_string()))?;
+        let source = DataFrame::empty_with_schema(&schema);
+        if crate::sample::past_what_is_asked_of_step(step, &source, tables) {
+            return Err(crate::doc::SAMPLE_NOT_ASKED.to_owned());
+        }
+        let mut asking = Asking::new(step, index, &source, tables, true);
+        frame = match asking.step(step, frame) {
+            Ok(frame) => frame,
+            Err(Stop::Refused(refused)) => return Err(refused.reason),
+            Err(Stop::CannotAsk) => return Err("the step cannot be asked".to_owned()),
+        };
+    }
+    Ok(frame)
+}
+
+/// The first `limit` rows of the table [`plan_of`] the steps `steps` on `working` gives, run by
+/// `engine`, or the first line of why not.
+pub fn collect_plan_on(
+    engine: Engine,
+    steps: &[Step],
+    working: &DataFrame,
+    tables: Tables,
+    limit: usize,
+) -> Result<DataFrame, String> {
+    plan_of(steps, working.clone().lazy(), tables)?
+        .limit(IdxSize::try_from(limit).unwrap_or(IdxSize::MAX))
+        .collect_with_engine(engine)
+        .map(|result| match result {
+            QueryResult::Single(frame) => frame,
+            QueryResult::Multiple(_) => DataFrame::empty(),
+        })
+        .map_err(|error| first_line(&error.to_string()))
+}
+
 /// What Polars said when it refused `step`, the `index`th of a document, on `working`: at schema
 /// resolution, or at the execution of the first rows of the table; `None` where it did neither. A
 /// step that cannot be asked is not one that Polars refused.

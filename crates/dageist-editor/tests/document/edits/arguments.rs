@@ -744,6 +744,76 @@ fn a_per_key_option_that_held_too_few_values_gives_the_default_to_the_keys_it_ha
     );
 }
 
+/// A `set_sorted` of the columns of `column`, with `extra` arguments.
+fn set_sorted(column: &[&str], extra: Json) -> Json {
+    let mut arguments = json!({ "column": { "columns": column } });
+    for (name, value) in extra.as_object().expect("an object") {
+        arguments[name] = value.clone();
+    }
+    step("sorted", "LazyFrame.set_sorted", arguments)
+}
+
+fn names(names: &[&str]) -> Value {
+    Value::Columns(names.iter().map(|name| (*name).to_owned()).collect())
+}
+
+#[test]
+fn a_name_added_to_the_column_of_set_sorted_gets_the_default_of_each_per_column_option() {
+    let column = inside(0, "sorted", vec![parameter("column")]);
+    let edited = read(vec![set_sorted(
+        &["a"],
+        json!({ "descending": many(vec![boolean(true)]) }),
+    )])
+    .set_argument(&column, names(&["a", "b"]))
+    .expect("set");
+    assert_steps(
+        &edited,
+        vec![set_sorted(
+            &["a", "b"],
+            json!({ "descending": many(vec![boolean(true), boolean(false)]) }),
+        )],
+    );
+}
+
+#[test]
+fn a_list_of_one_boolean_that_applies_to_every_column_of_set_sorted_stays_through_edits() {
+    // Two columns and one Boolean, which `set_sorted` applies to both.
+    let shared = || json!({ "descending": many(vec![boolean(true)]) });
+    let column = inside(0, "sorted", vec![parameter("column")]);
+    let edited = read(vec![set_sorted(&["a", "b"], shared())])
+        .set_argument(&column, names(&["a", "b", "c"]))
+        .expect("set");
+    assert_steps(&edited, vec![set_sorted(&["a", "b", "c"], shared())]);
+
+    let more = inside(0, "sorted", vec![parameter("more_columns")]);
+    let with_more = |columns: &[&str]| {
+        let mut extra = shared();
+        extra["more_columns"] = columns_of(columns);
+        set_sorted(&["a"], extra)
+    };
+    let inserted = read(vec![with_more(&["b"])])
+        .insert_item(&more, 0, names(&["c"]))
+        .expect("inserted");
+    assert_steps(&inserted, vec![with_more(&["c", "b"])]);
+
+    // Setting the Boolean of one column keeps it for the others.
+    let set = read(vec![set_sorted(&["a", "b", "c"], shared())])
+        .set_for_item(
+            &step_at(0, "sorted"),
+            "descending",
+            1,
+            Value::Boolean(Some(false)),
+        )
+        .expect("set");
+    assert_steps(
+        &set,
+        vec![set_sorted(
+            &["a", "b", "c"],
+            json!({ "descending": many(vec![boolean(true), boolean(false), boolean(true)]) }),
+        )],
+    );
+}
+
 #[test]
 fn a_boolean_option_is_added_with_the_word_that_is_not_its_default() {
     let edited = read(vec![sort(json!({}))])

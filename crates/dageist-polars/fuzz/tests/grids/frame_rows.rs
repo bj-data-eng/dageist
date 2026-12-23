@@ -59,6 +59,7 @@
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::ask::{self, Connected};
+use dageist_polars_fuzz::axes::{TableRows, engines, shaped, table_rows};
 use dageist_polars_fuzz::doc::{
     call, column, column_then, expression_from, integer, integer_literal, many, named,
 };
@@ -68,7 +69,7 @@ use dageist_polars_fuzz::panics;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{
     Column as FrameColumn, DataFrame, Engine, Expr, IdxCa, IdxSize, IntoLazy, NewChunkedArray,
-    Series, all_horizontal, col, lit,
+    all_horizontal, col, lit,
 };
 use serde_json::{Map, Value, json};
 
@@ -78,51 +79,6 @@ const REMOVE: &str = "LazyFrame.remove";
 const GATHER: &str = "LazyFrame.gather";
 const SELECT_SEQ: &str = "LazyFrame.select_seq";
 const WITH_COLUMNS_SEQ: &str = "LazyFrame.with_columns_seq";
-
-/// The table a cell runs on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Table {
-    Rows,
-    NoRows,
-    AllNull,
-}
-
-fn tables() -> Choices<Table> {
-    Choices::of(
-        "table",
-        [
-            ("three rows, a null among them", Table::Rows),
-            ("no rows", Table::NoRows),
-            ("every column all null", Table::AllNull),
-        ],
-    )
-}
-
-fn shaped(frame: &DataFrame, table: Table) -> DataFrame {
-    match table {
-        Table::Rows => frame.clone(),
-        Table::NoRows => frame.clear(),
-        Table::AllNull => {
-            let nulls: Vec<_> = frame
-                .columns()
-                .iter()
-                .map(|held| Series::full_null(held.name().clone(), held.len(), held.dtype()).into())
-                .collect();
-            DataFrame::new(frame.height(), nulls).expect("columns of one height")
-        }
-    }
-}
-
-fn engines() -> Choices<Engine> {
-    Choices::of(
-        "engine",
-        [
-            ("the one Polars picks", Engine::Auto),
-            ("in memory", Engine::InMemory),
-            ("streaming", Engine::Streaming),
-        ],
-    )
-}
 
 /// How a step is told to be given the indices or the predicate: the forms of an expression a column
 /// stands as, and what Python reads apart where a value is written alone.
@@ -232,7 +188,7 @@ struct Point {
     /// The table before it is given its rows.
     base: Option<DataFrame>,
     column: Option<Column>,
-    table: Option<Table>,
+    table: Option<TableRows>,
     arguments: Map<String, Value>,
     engine: Option<Engine>,
     native: Option<Native>,
@@ -352,7 +308,7 @@ fn remove_predicate_verdicts() -> Verdicts<Outcome> {
                 _ => None,
             };
         })
-        .axis(tables(), |point, table| point.table = Some(*table))
+        .axis(table_rows(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged_with_dtypes(point, &question_of(point)))
 }
@@ -388,7 +344,7 @@ fn remove_constraint_verdicts() -> Verdicts<Outcome> {
             point.native = own_expression(&held, *form)
                 .map(|own| Native::Remove(col(held.name.as_str()).eq(own)));
         })
-        .axis(tables(), |point, table| point.table = Some(*table))
+        .axis(table_rows(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged_with_dtypes(point, &question_of(point)))
 }
@@ -589,7 +545,7 @@ fn remove_several_verdicts() -> Verdicts<Outcome> {
             });
             point.kept = Some(written.kept);
         })
-        .axis(tables(), |point, table| point.table = Some(*table))
+        .axis(table_rows(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged_with_dtypes(point, &question_of(point)))
 }
@@ -648,7 +604,7 @@ fn remove_pair_verdicts() -> Verdicts<Outcome> {
                 })));
             }
         })
-        .axis(tables(), |point, table| point.table = Some(*table))
+        .axis(table_rows(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged_with_dtypes(point, &question_of(point)))
 }
@@ -702,7 +658,7 @@ fn gather_class_verdicts() -> Verdicts<Outcome> {
         .axis(null_on_oobs(), |point, boolean| {
             set_null_on_oob(point, *boolean);
         })
-        .axis(tables(), |point, table| point.table = Some(*table))
+        .axis(table_rows(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged_with_dtypes(point, &question_of(point)))
 }
@@ -803,7 +759,7 @@ fn gather_indices_verdicts() -> Verdicts<Outcome> {
         .axis(null_on_oobs(), |point, boolean| {
             set_null_on_oob(point, *boolean)
         })
-        .axis(tables(), |point, table| point.table = Some(*table))
+        .axis(table_rows(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged_with_dtypes(point, &question_of(point)))
 }
@@ -906,7 +862,7 @@ fn gather_expression_verdicts() -> Verdicts<Outcome> {
         .axis(null_on_oobs(), |point, boolean| {
             set_null_on_oob(point, *boolean)
         })
-        .axis(tables(), |point, table| point.table = Some(*table))
+        .axis(table_rows(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged_with_dtypes(point, &question_of(point)))
 }
@@ -1008,7 +964,7 @@ fn rows_of_every_class_verdicts() -> Verdicts<Outcome> {
             }
             point.native = Some(rows.native.clone());
         })
-        .axis(tables(), |point, table| point.table = Some(*table))
+        .axis(table_rows(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged_with_dtypes(point, &question_of(point)))
 }
@@ -1055,7 +1011,7 @@ fn seq_item_verdicts() -> Verdicts<Outcome> {
                 Err(reason) => point.unbuildable = Some(reason),
             }
         })
-        .axis(tables(), |point, table| point.table = Some(*table))
+        .axis(table_rows(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged_with_dtypes(point, &question_of(point)))
 }
@@ -1214,7 +1170,7 @@ fn seq_several_verdicts() -> Verdicts<Outcome> {
                 point.set("named_exprs", named(items.named.clone()));
             }
         })
-        .axis(tables(), |point, table| point.table = Some(*table))
+        .axis(table_rows(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged_with_dtypes(point, &question_of(point)))
 }
@@ -1356,7 +1312,7 @@ fn same_dtypes(point: &Point) -> Result<(), String> {
             ));
         }
     }
-    if let (Some(kept), Some(Table::Rows)) = (point.kept, point.table) {
+    if let (Some(kept), Some(TableRows::AsTheyAre)) = (point.kept, point.table) {
         let wanted: Vec<i64> = kept
             .iter()
             .zip(3_i64..)
@@ -1539,7 +1495,7 @@ fn then_verdicts() -> Verdicts<Outcome> {
             point.column = Some(held.clone());
             point.base = Some(with_helpers(held));
         })
-        .axis(tables(), |point, table| point.table = Some(*table))
+        .axis(table_rows(), |point, table| point.table = Some(*table))
         .axis(selects(), |point, then| point.then = Some(*then))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| {

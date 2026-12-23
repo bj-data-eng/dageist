@@ -248,6 +248,11 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::UniqueKeyIsNotABareValue => {
             "An integer, float or Boolean literal given as a key in `subset` of `unique` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column."
         }
+        // Polars refuses a name that the table lacks at execution, in the in-memory and the
+        // streaming engine, whether the table has rows or not.
+        Rule::FirstSortedColumnIsInTheTable => {
+            "`set_sorted` marks the first column it names as sorted, so the table must have that column. Give a column of the table as the first name, or remove the step."
+        }
         // Python refuses both, and neither, before Polars is asked, in the expression method and
         // the frame method alike; a `limit` alone is neither.
         Rule::FillNullTakesAValueOrAStrategy => {
@@ -663,6 +668,7 @@ const CLAUSES_QUOTING_POLARS: &[Rule] = &[
     Rule::UnpivotNamesMeetNoColumn,
     Rule::FillNullTakesAValueOrAStrategy,
     Rule::FillNullLimitNeedsADirection,
+    Rule::FirstSortedColumnIsInTheTable,
     Rule::UniqueKeysAreNotEmpty,
     Rule::UniqueKeyIsNotABareValue,
     Rule::SampleTakesNOrAFraction,
@@ -740,6 +746,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::UniqueKeyIsNotABareValue
         | Rule::FillNullTakesAValueOrAStrategy
         | Rule::FillNullLimitNeedsADirection
+        | Rule::FirstSortedColumnIsInTheTable
         | Rule::ShiftFillMeetsTheShiftedDtype
         | Rule::LiteralBesideValuesInAGroup
         | Rule::LookupListIsTyped
@@ -1323,6 +1330,46 @@ pub fn forbids_per_key_booleans(
             "'None' is not an instance of 'bool'".to_owned(),
         )
     })
+}
+
+/// The rule that forbids `set_sorted` the Booleans it is given, if one does, with the parameter
+/// that holds them and Python's words: `descending` and `nulls_last` are those written as a list
+/// literal, each true, false or unset, for `columns` columns. The binding refuses a Boolean that is
+/// unset in either list before it compares a length, `descending` before `nulls_last`, and takes a
+/// list of one Boolean for any count of columns.
+#[must_use]
+pub fn forbids_sorted_booleans(
+    descending: Option<&[Option<bool>]>,
+    nulls_last: Option<&[Option<bool>]>,
+    columns: usize,
+) -> Option<(&'static str, Rule, String)> {
+    let lists = [("descending", descending), ("nulls_last", nulls_last)];
+    let refused = |parameter, said| Some((parameter, Rule::KeyFlagsAreOneForEachKey, said));
+    for (parameter, list) in lists {
+        if list.is_some_and(|booleans| booleans.contains(&None)) {
+            return refused(parameter, "'None' is not an instance of 'bool'".to_owned());
+        }
+    }
+    for (parameter, list) in lists {
+        if list.is_some_and(|booleans| booleans.len() != 1 && booleans.len() != columns) {
+            return refused(
+                parameter,
+                format!(
+                    "`set_sorted` expects the same amount of `columns` as `{parameter}` values."
+                ),
+            );
+        }
+    }
+    None
+}
+
+/// The rule that forbids the step `set_sorted` the first column it names, which the table lacks.
+#[must_use]
+pub fn forbids_first_sorted_column(name: &str) -> (Rule, String) {
+    (
+        Rule::FirstSortedColumnIsInTheTable,
+        format!("\"{name}\" not found"),
+    )
 }
 
 /// The rule that forbids `entry` the options of a method that finds many patterns at once, if one
@@ -1970,6 +2017,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::UniqueKeyIsNotABareValue
         | Rule::FillNullTakesAValueOrAStrategy
         | Rule::FillNullLimitNeedsADirection
+        | Rule::FirstSortedColumnIsInTheTable
         | Rule::ShiftFillMeetsTheShiftedDtype
         | Rule::KeptOrderNeedsKeysOfTheRows
         | Rule::LiteralBesideValuesInAGroup

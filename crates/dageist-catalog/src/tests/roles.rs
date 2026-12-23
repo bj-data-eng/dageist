@@ -151,6 +151,8 @@ fn a_parameter_that_holds_a_scalar_for_each_item_of_another_is_a_boolean_or_a_ch
             ("Expr.sort_by", "nulls_last"),
             ("Expr.top_k_by", "reverse"),
             ("LazyFrame.bottom_k", "reverse"),
+            ("LazyFrame.set_sorted", "descending"),
+            ("LazyFrame.set_sorted", "nulls_last"),
             ("LazyFrame.sort", "descending"),
             ("LazyFrame.sort", "nulls_last"),
             ("LazyFrame.top_k", "reverse"),

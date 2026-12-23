@@ -4325,6 +4325,31 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Frame,
     },
     Entry {
+        id: EntryId("LazyFrame.set_sorted"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            required("column", Kind::Column, Shape::One),
+            starred("more_columns", Kind::Column),
+            optional(
+                "descending",
+                Kind::Boolean,
+                Shape::PerItem("column"),
+                "False",
+            )
+            .keyword_only(),
+            optional(
+                "nulls_last",
+                Kind::Boolean,
+                Shape::PerItem("column"),
+                "False",
+            )
+            .keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
         id: EntryId("LazyFrame.shift"),
         family: Family::Steps,
         accepts: &[],
