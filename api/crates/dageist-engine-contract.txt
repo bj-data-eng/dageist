@@ -1398,6 +1398,7 @@ pub dageist_engine_contract::Rule::EwmKeyMatchesTheValues
 pub dageist_engine_contract::Rule::ExcludeFollowsASelection
 pub dageist_engine_contract::Rule::ExplodeTakesAColumn
 pub dageist_engine_contract::Rule::ExplodeTakesListsAndArrays
+pub dageist_engine_contract::Rule::FieldIndexIsInTheStruct
 pub dageist_engine_contract::Rule::FieldIsOfTheStruct
 pub dageist_engine_contract::Rule::FieldNamesFitTheStruct
 pub dageist_engine_contract::Rule::FillNullLimitNeedsADirection
@@ -1478,7 +1479,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 112]
+pub const dageist_engine_contract::Rule::ALL: [Self; 113]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

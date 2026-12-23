@@ -83,6 +83,10 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::EwmKeyMatchesTheValues => {
             "`by` of `ewm_mean_by` and `ewm_sum_by` must be as long as the expression it follows. Use a column of the same table, or an expression of the same length."
         }
+        // Polars refuses an index out of bounds when it resolves the schema, whatever the rows.
+        Rule::FieldIndexIsInTheStruct => {
+            "`struct[index]` must give an index of a field of the `Struct`: from `-n` to `n - 1` for a `Struct` of `n` fields."
+        }
         // Polars refuses a name that is not a field, as one renamed or dropped before.
         Rule::FieldIsOfTheStruct => {
             "`struct.field` and `struct.drop` must name a field of the `Struct`. Name one of its fields, or set `strict=False` on `struct.drop`."
@@ -734,6 +738,7 @@ const CLAUSES_QUOTING_POLARS: &[Rule] = &[
     Rule::RollingMinSamplesFitsTheWindow,
     Rule::EwmDecayIsValid,
     Rule::ColumnPlaceIsInTheTable,
+    Rule::FieldIndexIsInTheStruct,
     Rule::OneOrZeroFitsTheDtype,
     Rule::TypedListIsGivenAListDtype,
     Rule::TypedListMeetsOneDtype,
@@ -817,6 +822,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::SampleTakesNOrAFraction
         | Rule::SeedIsUnsigned
         | Rule::JsonPathIsValid
+        | Rule::FieldIndexIsInTheStruct
         | Rule::FieldIsOfTheStruct
         | Rule::FieldNamesFitTheStruct
         | Rule::GroupKeysDependOnTheTable
@@ -2593,6 +2599,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::SampleTakesNOrAFraction
         | Rule::SeedIsUnsigned
         | Rule::JsonPathIsValid
+        | Rule::FieldIndexIsInTheStruct
         | Rule::FieldIsOfTheStruct
         | Rule::FieldNamesFitTheStruct
         | Rule::GroupedNamesAreDistinct

@@ -179,12 +179,13 @@ pub(super) fn dynamic_after(
     questions: QuestionContext<'_>,
 ) -> Result<bool, EngineError> {
     let allowance = walked_call.verdict().and_then(Verdict::allowance);
-    if entry.id().as_str() == "Expr.struct.field"
-        && matches!(
-            allowance.map(allowed::Allowance::can_end),
-            Some(Ending::NotKnown(Unknown::ALiteralWithoutDtypeInAKey))
-        )
-    {
+    if matches!(
+        entry.id().as_str(),
+        "Expr.struct.field" | "Expr.struct.__getitem__"
+    ) && matches!(
+        allowance.map(allowed::Allowance::can_end),
+        Some(Ending::NotKnown(Unknown::ALiteralWithoutDtypeInAKey))
+    ) {
         return Ok(true);
     }
     match entry.id().as_str() {

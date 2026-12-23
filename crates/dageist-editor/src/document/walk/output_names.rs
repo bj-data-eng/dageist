@@ -96,7 +96,7 @@ use super::selection::{Against, Picked, is_a_selection, leading_excludes, select
 use super::structs::struct_inputs;
 use super::time::{DATETIME_PARTS, DURATION_PARTS, all_parts_fold};
 use super::{WalkRefusal, WalkedCall, Walker};
-use crate::allowed::{Ending, Fields};
+use crate::allowed::{Ending, Fields, column_at};
 use dageist_catalog::allowed::{
     Context, Outer, rule_forbids_a_name_written_twice, rule_forbids_a_repeated_pair_of_key_names,
     rule_refusal_because,
@@ -469,6 +469,14 @@ pub(super) fn names_after(
         "Expr.name.to_lowercase" => each(&|name| Some(name.to_lowercase())),
         "Expr.name.to_uppercase" => each(&|name| Some(name.to_uppercase())),
         "Expr.name.replace" => each(&|name| replaced(method, name)),
+        "Expr.struct.__getitem__" => {
+            let Some(Value::Integer(index)) = method.argument("item") else {
+                return None;
+            };
+            let followed = followed?;
+            let at = column_at(*index, followed.len())?;
+            Some(vec![followed.iter().nth(at)?.name().to_owned()])
+        }
         "Expr.struct.field" => {
             let Some(Value::Field(first)) = method.argument("name") else {
                 return None;

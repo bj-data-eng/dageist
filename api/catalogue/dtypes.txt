@@ -35,7 +35,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 263289 combinations: 56804 allowed; 136738 refused when Polars resolved the schema, 69747 when it ran the rows, 0 when it ran the empty table.
+# 263315 combinations: 56805 allowed; 136763 refused when Polars resolved the schema, 69747 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.abs | - | Array(Int64, 2) | - | refused rows: `abs` operation not supported for dtype `array[i64, 2]`
 Expr.abs | - | Boolean | - | refused rows: `abs` operation not supported for dtype `bool`
@@ -234371,6 +234371,32 @@ Expr.str.zfill | length | UInt8 | UInt16 | refused rows: invalid series dtype: e
 Expr.str.zfill | length | UInt8 | UInt32 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
 Expr.str.zfill | length | UInt8 | UInt64 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
 Expr.str.zfill | length | UInt8 | UInt8 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.struct.__getitem__ | - | Array(Int64, 2) | - | refused schema: struct.field operation not supported for dtype `array[i64, 2]`
+Expr.struct.__getitem__ | - | Boolean | - | refused schema: struct.field operation not supported for dtype `bool`
+Expr.struct.__getitem__ | - | Date | - | refused schema: struct.field operation not supported for dtype `date`
+Expr.struct.__getitem__ | - | Datetime(us) | - | refused schema: struct.field operation not supported for dtype `datetime[μs]`
+Expr.struct.__getitem__ | - | Datetime(us, UTC) | - | refused schema: struct.field operation not supported for dtype `datetime[μs, UTC]`
+Expr.struct.__getitem__ | - | Decimal(10, 2) | - | refused schema: struct.field operation not supported for dtype `decimal[10,2]`
+Expr.struct.__getitem__ | - | Duration(us) | - | refused schema: struct.field operation not supported for dtype `duration[μs]`
+Expr.struct.__getitem__ | - | Float16 | - | refused schema: struct.field operation not supported for dtype `f16`
+Expr.struct.__getitem__ | - | Float32 | - | refused schema: struct.field operation not supported for dtype `f32`
+Expr.struct.__getitem__ | - | Float64 | - | refused schema: struct.field operation not supported for dtype `f64`
+Expr.struct.__getitem__ | - | Int128 | - | refused schema: struct.field operation not supported for dtype `i128`
+Expr.struct.__getitem__ | - | Int16 | - | refused schema: struct.field operation not supported for dtype `i16`
+Expr.struct.__getitem__ | - | Int32 | - | refused schema: struct.field operation not supported for dtype `i32`
+Expr.struct.__getitem__ | - | Int64 | - | refused schema: struct.field operation not supported for dtype `i64`
+Expr.struct.__getitem__ | - | Int8 | - | refused schema: struct.field operation not supported for dtype `i8`
+Expr.struct.__getitem__ | - | List(Int64) | - | refused schema: struct.field operation not supported for dtype `list[i64]`
+Expr.struct.__getitem__ | - | List(String) | - | refused schema: struct.field operation not supported for dtype `list[str]`
+Expr.struct.__getitem__ | - | Null | - | refused schema: struct.field operation not supported for dtype `null`
+Expr.struct.__getitem__ | - | String | - | refused schema: struct.field operation not supported for dtype `str`
+Expr.struct.__getitem__ | - | Struct(x: Int64, y: String) | - | allowed Int64 many
+Expr.struct.__getitem__ | - | Time | - | refused schema: struct.field operation not supported for dtype `time`
+Expr.struct.__getitem__ | - | UInt128 | - | refused schema: struct.field operation not supported for dtype `u128`
+Expr.struct.__getitem__ | - | UInt16 | - | refused schema: struct.field operation not supported for dtype `u16`
+Expr.struct.__getitem__ | - | UInt32 | - | refused schema: struct.field operation not supported for dtype `u32`
+Expr.struct.__getitem__ | - | UInt64 | - | refused schema: struct.field operation not supported for dtype `u64`
+Expr.struct.__getitem__ | - | UInt8 | - | refused schema: struct.field operation not supported for dtype `u8`
 Expr.struct.drop | - | Array(Int64, 2) | - | refused schema: struct.drop operation not supported for dtype `array[i64, 2]` (expected: Struct)
 Expr.struct.drop | - | Boolean | - | refused schema: struct.drop operation not supported for dtype `bool` (expected: Struct)
 Expr.struct.drop | - | Date | - | refused schema: struct.drop operation not supported for dtype `date` (expected: Struct)

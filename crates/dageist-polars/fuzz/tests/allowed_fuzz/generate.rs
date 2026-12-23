@@ -3312,6 +3312,9 @@ impl Gen<'_> {
                 // Polars refuses one past them, and Python one below zero, which the grid of the
                 // settings holds.
                 "scale" => Value::Integer(self.draw.pick(&[0, 1, 2, 10, 38])),
+                // The index of a field of a struct, counted from either end: within a struct of
+                // one or two fields, and past it.
+                "item" => Value::Integer(self.draw.pick(&[0, 0, 1, -1, -2, 2, -3])),
                 other => panic!("the generator does not know what to give {other}"),
             };
             numbers.push((name, value));

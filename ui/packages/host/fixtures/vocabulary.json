@@ -45,6 +45,7 @@
     "exclude-follows-a-selection",
     "explode-takes-a-column",
     "explode-takes-lists-and-arrays",
+    "field-index-is-in-the-struct",
     "field-is-of-the-struct",
     "field-names-fit-the-struct",
     "fill-null-limit-needs-a-direction",

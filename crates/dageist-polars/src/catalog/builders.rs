@@ -833,6 +833,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Expression(unary::str_to_uppercase),
     ),
     ("Expr.str.zfill", Build::Expression(strings::str_zfill)),
+    (
+        "Expr.struct.__getitem__",
+        Build::Expression(structs::struct_getitem),
+    ),
     ("Expr.struct.drop", Build::Expression(structs::struct_drop)),
     (
         "Expr.struct.field",

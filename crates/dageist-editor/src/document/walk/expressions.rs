@@ -1351,7 +1351,7 @@ impl Walker<'_> {
             let by_a_field = expression.methods().iter().any(|method| {
                 matches!(
                     method.entry_id(),
-                    "Expr.struct.field" | "Expr.struct.unnest"
+                    "Expr.struct.field" | "Expr.struct.unnest" | "Expr.struct.__getitem__"
                 )
             });
             self.written.push((location.clone(), names, by_a_field));

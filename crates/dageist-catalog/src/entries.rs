@@ -3773,6 +3773,19 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.struct.__getitem__"),
+        family: Family::Structs,
+        accepts: STRUCT,
+        // Python takes a name as well, which is `struct.field`: the editor offers it for that.
+        parameters: &[required(
+            "item",
+            Kind::Value(ValueType::Integer),
+            Shape::One,
+        )],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.struct.drop"),
         family: Family::Structs,
         accepts: STRUCT,

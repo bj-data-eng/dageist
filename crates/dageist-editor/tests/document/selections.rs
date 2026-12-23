@@ -3,7 +3,9 @@
 
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::polars::PatternError;
-use dageist_engine_contract::{Dtype, EngineError, RefusalSource, Rule, Schema, TimeZonePolicy};
+use dageist_engine_contract::{
+    Dtype, EngineError, Field, RefusalSource, Rule, Schema, TimeZonePolicy,
+};
 use serde_json::{Value, json};
 
 use super::support::*;
@@ -304,6 +306,76 @@ fn all_of_names_reads_each_named_column_and_refuses_one_that_all_refuses() {
         json!({ "predicates": many(vec![all("b")]) }),
     );
     assert!(walked(filter).refusal().is_none());
+}
+
+/// The walk of a select of one item over a table of one column `s`, a struct of an integer `x`
+/// and a string `y`.
+fn walked_over_a_struct(item: Value) -> Walk {
+    let engine = fixture_engine();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    let context = engine.context(&request);
+    let held = schema([(
+        "s",
+        Dtype::Struct(vec![
+            Field::new("x", Dtype::Int64),
+            Field::new("y", Dtype::String),
+        ]),
+    )]);
+    read(vec![select(item)]).steps()[0]
+        .walk(
+            0,
+            &held,
+            &dageist_engine_contract::Inputs::new().facts(context.engine, context.request),
+            context.questions(),
+        )
+        .expect("the fixture answers every question")
+}
+
+/// The field of the struct `s` at `index`.
+fn field_at(index: i64) -> Value {
+    let mut expression = col(&["s"]);
+    expression["expression"]["methods"]
+        .as_array_mut()
+        .expect("methods")
+        .push(call(
+            "Expr.struct.__getitem__",
+            json!({ "item": { "integer": index } }),
+        ));
+    expression
+}
+
+#[test]
+fn a_field_by_its_index_is_named_from_either_end_of_the_struct() {
+    for (index, field) in [(0, "x"), (-2, "x"), (1, "y"), (-1, "y")] {
+        let walk = walked_over_a_struct(field_at(index));
+        assert!(walk.refusal().is_none(), "{index}");
+        assert_eq!(
+            names_after_last(&walk, "exprs item 1"),
+            names(&[field]),
+            "{index}"
+        );
+    }
+}
+
+#[test]
+fn a_field_by_an_index_past_either_end_of_the_struct_is_refused() {
+    for index in [2, -3, i64::MAX, i64::MIN] {
+        let walk = walked_over_a_struct(field_at(index));
+        let refusal = walk.refusal().unwrap_or_else(|| panic!("{index}"));
+        assert_eq!(
+            refusal.refusal().source(),
+            RefusalSource::Rule(Rule::FieldIndexIsInTheStruct),
+            "{index}"
+        );
+        assert!(
+            refusal
+                .refusal()
+                .reason()
+                .contains(&format!("cannot get the {index}-th column")),
+            "{index}: {}",
+            refusal.refusal().reason()
+        );
+    }
 }
 
 #[test]

@@ -182,9 +182,7 @@ pub fn left_out() -> &'static [LeftOut] {
 //   position that no table is measured in and that gives what its body gives. They wait for the
 //   body shape, which the walk does not have, though it now carries the fields of a struct for the
 //   body to read. `polars.struct_with_fields` builds a dtype expression, which is no expression of
-//   a step, and `Expr.struct.__getitem__` is Python's subscript for `field` that also takes an
-//   index, which `Expr.struct.field` does not: a field by its index waits for a way to say which
-//   index.
+//   a step.
 // - The methods of `Expr.list` and `Expr.arr` that are left take more than the list or the array
 //   they follow, and wait for what each takes. The methods that take no expression argument, a
 //   value, an index, a count, a separator or another list are catalogued, on a column of every
@@ -319,7 +317,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.rolling_map", Reason::TakesPythonFunction),
     LeftOut::new("Expr.str.decode", Reason::NotYetCatalogued),
     LeftOut::new("Expr.str.json_decode", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.struct.__getitem__", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.with_fields", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.__contains__", Reason::NeverOffered),

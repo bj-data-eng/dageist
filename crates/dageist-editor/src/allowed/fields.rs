@@ -421,6 +421,17 @@ fn integer(chosen: &Chosen<'_>, parameter: &str) -> Option<i64> {
         .map(|(_, integer)| *integer)
 }
 
+/// The column at `index` of a table of `width` columns, or the field at `index` of a `Struct`
+/// of `width` fields, counted from the end where it is negative, as Polars counts it: none where
+/// it is out of bounds.
+pub(crate) fn column_at(index: i64, width: usize) -> Option<usize> {
+    if index >= 0 {
+        usize::try_from(index).ok().filter(|index| *index < width)
+    } else {
+        width.checked_sub(usize::try_from(index.unsigned_abs()).ok()?)
+    }
+}
+
 /// Fields `field_0` and on, each a `String`, `count` of them.
 fn string_fields(count: i64) -> Option<Fields> {
     let count = usize::try_from(count)
@@ -468,6 +479,22 @@ pub(super) fn gives(
     let held = chosen.fields;
     let follows_a_struct = receiver == Some(Representative::Struct);
     match entry.id().as_str() {
+        "Expr.struct.__getitem__" if follows_a_struct => {
+            let (Some(fields), Some(index)) = (held, integer(chosen, "item")) else {
+                return Ok(Gives::Undecided);
+            };
+            let Some(field) = column_at(index, fields.len()).and_then(|at| fields.iter().nth(at))
+            else {
+                return Err((
+                    Rule::FieldIndexIsInTheStruct,
+                    format!(
+                        "cannot get the {index}-th column when schema has {} columns",
+                        fields.len()
+                    ),
+                ));
+            };
+            Ok(Gives::Field(Some(field.clone())))
+        }
         "Expr.struct.field" if follows_a_struct => {
             let names: Vec<&str> = given(chosen, "name")
                 .into_iter()

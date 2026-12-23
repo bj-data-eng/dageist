@@ -5946,6 +5946,25 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.struct.__getitem__",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schemaResolution"
+          },
+          "reason": "struct.field operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "struct.field operation not supported for dtype `datetime[μs]`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.struct.drop",
       "verdict": {
         "kind": "refused",

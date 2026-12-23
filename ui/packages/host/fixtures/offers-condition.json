@@ -6311,6 +6311,24 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.struct.__getitem__",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.struct.__getitem__` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.struct.drop",
       "verdict": {
         "kind": "refused",

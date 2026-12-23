@@ -78,6 +78,7 @@ mod string_conversions;
 mod struct_angle;
 mod struct_clip;
 mod struct_fill_key;
+mod struct_index;
 mod taken;
 mod timezone;
 mod two_expressions;

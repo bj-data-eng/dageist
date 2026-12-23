@@ -583,6 +583,8 @@ fn companions(
             .ok()
             .map(|held| vec![("patterns", expression(held))])
             .unwrap_or_default(),
+        // The first field of the struct the tables measure, which a `Struct` of two fields has.
+        ("Expr.struct.__getitem__", _) => vec![("item", Argument::Integer(0))],
         // `exclude` of a name the measuring frame lacks, which leaves the column it follows.
         ("Expr.exclude", _) => vec![("columns", Argument::Columns(vec!["zz".to_owned()]))],
         ("Expr.is_between", Some("lower_bound")) => vec![("upper_bound", own())],

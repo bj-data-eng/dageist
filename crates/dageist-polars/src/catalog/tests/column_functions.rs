@@ -1,11 +1,15 @@
-//! `polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth` built through the catalogue and
-//! run on small tables, against the names, dtypes and values that Python Polars 2.2.0 gives the
-//! same calls, which are written here by hand from running them there.
+//! `polars.row_index`, `ones`, `zeros`, `first`, `last`, `nth`, `all` and `exclude`,
+//! `Expr.exclude` and `Expr.struct.__getitem__` built through the catalogue and run on small
+//! tables, against the names, dtypes and values that Python Polars 2.2.0 gives the same calls,
+//! which are written here by hand from running them there.
 //!
 //! The table of the tests, as Python writes it, is
 //! `pl.DataFrame({"a": [1, 2, 3], "b": ["x", "y", "z"], "c": [1.5, None, 2.5]})`.
 
-use polars::prelude::{AnyValue, DataFrame, DataType, IntoLazy, Series, TimeUnit, col, cols, df};
+use polars::prelude::{
+    AnyValue, DataFrame, DataType, IntoColumn, IntoLazy, IntoSeries, NamedFrom, Series,
+    StructChunked, TimeUnit, col, cols, df,
+};
 
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
@@ -582,4 +586,67 @@ fn exclude_refuses_an_expression_that_is_no_selection() {
         refused.to_string().contains("is not a selector"),
         "{refused}"
     );
+}
+
+#[test]
+fn a_struct_gives_the_field_at_an_index_counted_from_either_end() {
+    // `df.select(pl.col("s").struct[i])` gives `x` at 0 and -2 and `y` at 1 and -1, and
+    // `pl.col("t", "s").struct[0]` the columns `z` and `x`, the first field of each.
+    let frame = || {
+        let structs = |name: &str, fields: Vec<Series>| {
+            StructChunked::from_series(name.into(), 3, fields.iter())
+                .expect("fields of one length")
+                .into_series()
+        };
+        DataFrame::new(
+            3,
+            vec![
+                structs(
+                    "s",
+                    vec![
+                        Series::new("x".into(), [Some(1_i64), Some(2), None]),
+                        Series::new("y".into(), [Some("a"), None, None]),
+                    ],
+                )
+                .into_column(),
+                structs("t", vec![Series::new("z".into(), [true, false, true])]).into_column(),
+            ],
+        )
+        .expect("columns of one height")
+    };
+    let at = |receiver: polars::prelude::Expr, index: i64| {
+        let given = Arguments::new().with("item", Argument::Integer(index));
+        let expr = method("Expr.struct.__getitem__", receiver, &given).expect("an index");
+        run(frame().lazy().select([expr]))
+    };
+    for (index, field) in [(0, "x"), (-2, "x"), (1, "y"), (-1, "y")] {
+        assert_eq!(names(&at(col("s"), index)), [field], "{index}");
+    }
+    let first = at(cols(["t", "s"]).as_expr(), 0);
+    assert_eq!(names(&first), ["z", "x"]);
+    assert_eq!(
+        column(&first, "x"),
+        Series::new("x".into(), [Some(1_i64), Some(2), None])
+    );
+}
+
+#[test]
+fn a_struct_has_no_field_at_an_index_past_either_end() {
+    // Python: `ColumnNotFoundError: cannot get the 2-th column when schema has 2 columns`.
+    let frame = df!("x" => [1_i64]).expect("a table");
+    for index in [1, -2] {
+        let given = Arguments::new().with("item", Argument::Integer(index));
+        let expr = method(
+            "Expr.struct.__getitem__",
+            polars::prelude::as_struct(vec![col("x")]),
+            &given,
+        )
+        .expect("an index");
+        let refused = frame.clone().lazy().select([expr]).collect();
+        let refused = refused.expect_err("past the end").to_string();
+        assert!(
+            refused.contains("-th column when schema has 1"),
+            "{refused}"
+        );
+    }
 }

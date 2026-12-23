@@ -710,6 +710,7 @@ export const RULE_NAMES = [
   'window-input-is-not-counted',
   'window-input-is-not-widened',
   'arrays-meet-at-one-width',
+  'field-index-is-in-the-struct',
   'field-is-of-the-struct',
   'field-names-fit-the-struct',
   'one-column-is-needed',

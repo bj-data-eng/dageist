@@ -149,6 +149,11 @@ pub enum Rule {
     /// 13 does, and Polars then refuses the call at execution, in the in-memory and the streaming
     /// engine.
     FoldedFunctionIsNoJoinKey,
+    /// The index of `struct[index]` is one of the `Struct`'s: from `-n` to `n - 1` for a `Struct`
+    /// of `n` fields. Polars refuses another at schema resolution, `cannot get the i-th column
+    /// when schema has n columns`, whatever the rows, in the in-memory and the streaming
+    /// engine.
+    FieldIndexIsInTheStruct,
     /// A field that a method reads or drops is one of the fields of the `Struct` it is applied to,
     /// which the walk knows: Polars refuses a name that is no field of it, or one that was renamed
     /// or dropped before.
@@ -744,7 +749,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 112] = [
+    pub const ALL: [Self; 113] = [
         Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
@@ -778,6 +783,7 @@ impl Rule {
         Self::ExcludeFollowsASelection,
         Self::ExplodeTakesAColumn,
         Self::ExplodeTakesListsAndArrays,
+        Self::FieldIndexIsInTheStruct,
         Self::FieldIsOfTheStruct,
         Self::FieldNamesFitTheStruct,
         Self::FillNullLimitNeedsADirection,
@@ -900,6 +906,7 @@ impl Rule {
             Self::ElementOnlyInPivotAggregate => "element-only-in-pivot-aggregate",
             Self::EwmDecayIsValid => "ewm-decay-is-valid",
             Self::EwmKeyMatchesTheValues => "ewm-key-matches-the-values",
+            Self::FieldIndexIsInTheStruct => "field-index-is-in-the-struct",
             Self::FieldIsOfTheStruct => "field-is-of-the-struct",
             Self::FieldNamesFitTheStruct => "field-names-fit-the-struct",
             Self::FillNullLimitNeedsADirection => "fill-null-limit-needs-a-direction",

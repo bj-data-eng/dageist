@@ -1393,3 +1393,17 @@ fn the_selections_are_written_as_python_calls_them_and_read_back() {
         assert_eq!(write(&document).expect("written"), text, "{text}");
     }
 }
+
+/// A field of a `Struct` by its index is written as the method call `struct.__getitem__(index)`,
+/// for the notation has no subscripts, and read back as `Expr.struct.__getitem__`.
+#[test]
+fn a_field_by_its_index_is_written_as_a_method_call_and_read_back() {
+    for text in [
+        "lf.select(pl.col(\"s\").struct.__getitem__(0))\n",
+        "lf.select(pl.col(\"s\").struct.__getitem__(-1).alias(\"z\"))\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+    }
+}

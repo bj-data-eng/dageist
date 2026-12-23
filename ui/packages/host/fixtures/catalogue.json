@@ -14331,6 +14331,37 @@
       ]
     },
     {
+      "id": "Expr.struct.__getitem__",
+      "applies": "expression",
+      "grouped": null,
+      "family": "structs",
+      "name": "struct.__getitem__",
+      "hint": "Struct field at the index, retrieved as a new column",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "item",
+          "shown": "item",
+          "hint": "index of the Struct field, counted from the end where negative",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.struct.drop",
       "applies": "expression",
       "grouped": null,

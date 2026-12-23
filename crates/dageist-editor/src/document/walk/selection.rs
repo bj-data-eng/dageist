@@ -70,6 +70,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::allowed::column_at;
+
 use dageist_catalog::allowed::{
     is_a_pattern, rule_forbids_a_column_index_the_table_lacks, rule_refusal_because,
 };
@@ -316,16 +318,6 @@ fn named(names: Vec<Option<String>>, against: Against<'_>) -> Picked {
     )
 }
 
-/// The column at `index` of a table of `width` columns, counted from the end where it is below
-/// nothing, as Polars counts it: none where it is outside the table.
-fn at(index: i64, width: usize) -> Option<usize> {
-    if index >= 0 {
-        usize::try_from(index).ok().filter(|index| *index < width)
-    } else {
-        width.checked_sub(usize::try_from(index.unsigned_abs()).ok()?)
-    }
-}
-
 /// Every column of the table but those the keys leave out, as `col("*")` takes them.
 fn wildcard(against: Against<'_>) -> Picked {
     named(vec![Some("*".to_owned())], against)
@@ -464,7 +456,7 @@ pub(super) fn picked(root: &Call, against: Against<'_>) -> Option<Picked> {
     };
     let mut columns = Vec::with_capacity(indices.len());
     for index in indices {
-        match at(index, schema.len()) {
+        match column_at(index, schema.len()) {
             Some(found) => columns.push(schema.columns()[found].name().to_owned()),
             None if strict => {
                 let said = format!(

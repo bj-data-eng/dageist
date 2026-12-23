@@ -207,7 +207,7 @@ pub(super) fn signed(arguments: &Arguments, parameter: &'static str) -> Result<i
 
 /// The integer given for `parameter`, which Python passes on as it is, or `default` when it was
 /// not given.
-pub(super) fn integer(
+pub(in crate::catalog) fn integer(
     arguments: &Arguments,
     parameter: &'static str,
     default: i64,

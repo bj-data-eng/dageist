@@ -4490,6 +4490,14 @@ hint = "variance of each sub-list"
 name = "ddof"
 hint = "delta degrees of freedom: the divisor is N - ddof"
 
+[entries."Expr.struct.__getitem__"]
+name = "struct.__getitem__"
+hint = "Struct field at the index, retrieved as a new column"
+
+[entries."Expr.struct.__getitem__".parameters.item]
+name = "item"
+hint = "index of the Struct field, counted from the end where negative"
+
 [entries."Expr.struct.field"]
 name = "struct.field"
 hint = "Struct field retrieved as a new column"

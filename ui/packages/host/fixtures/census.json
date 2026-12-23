@@ -896,6 +896,10 @@
       "statement": "`explode` takes `List` or `Array` columns only. Cast the column to a `List`, or remove it from `columns` or `more_columns`."
     },
     {
+      "name": "field-index-is-in-the-struct",
+      "statement": "`struct[index]` must give an index of a field of the `Struct`: from `-n` to `n - 1` for a `Struct` of `n` fields."
+    },
+    {
       "name": "field-is-of-the-struct",
       "statement": "`struct.field` and `struct.drop` must name a field of the `Struct`. Name one of its fields, or set `strict=False` on `struct.drop`."
     },
