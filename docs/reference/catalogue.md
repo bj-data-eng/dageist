@@ -833,8 +833,8 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | Reason | Items | Description |
 | --- | --- | --- |
 | [`Deprecated`](../../crates/dageist-catalog/src/left_out.rs) | 2 | Polars marks the item deprecated. |
-| [`NeverOffered`](../../crates/dageist-catalog/src/left_out.rs) | 101 | The item is not an operation that a step can use. It always raises an error, is Python's syntax for an operation with its own entry, returns its input, or runs, reads or shows a query or an expression. The host runs, reads and shows queries and expressions itself. The comment before `LEFT_OUT` gives the reason for each item. |
-| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 82 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
+| [`NeverOffered`](../../crates/dageist-catalog/src/left_out.rs) | 109 | The item is not an operation that a step can use. It always raises an error, is Python's syntax for an operation with its own entry, returns its input, sets state of the Python process, gives several tables, or runs, reads or shows a query or an expression. The host runs, reads and shows queries and expressions itself. The comment before `LEFT_OUT` gives the reason for each item. |
+| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 74 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
 | [`PythonObject`](../../crates/dageist-catalog/src/left_out.rs) | 10 | The item needs an object that exists in Python alone, such as a pyarrow dataset or a Delta table. |
 | [`TakesPythonFunction`](../../crates/dageist-catalog/src/left_out.rs) | 20 | A parameter takes a Python function. The item belongs to the custom expression language, and not to an entry. |
 
@@ -897,7 +897,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`Expr.cat.to`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.cumulative_eval`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.cut`](../../crates/dageist-catalog/src/left_out.rs) | `Deprecated` |
-| [`Expr.deserialize`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
+| [`Expr.deserialize`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`Expr.exclude`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.ext.storage`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.ext.to`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
@@ -923,7 +923,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`Expr.meta.__eq__`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`Expr.meta.__ne__`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`Expr.meta.as_expression`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
-| [`Expr.meta.as_selector`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
+| [`Expr.meta.as_selector`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`Expr.meta.eq`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`Expr.meta.has_multiple_outputs`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`Expr.meta.is_column`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
@@ -941,7 +941,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`Expr.meta.serialize`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`Expr.meta.show_graph`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`Expr.meta.tree_format`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
-| [`Expr.meta.undo_aliases`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
+| [`Expr.meta.undo_aliases`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`Expr.name.map`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
 | [`Expr.name.map_fields`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
 | [`Expr.pipe`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
@@ -963,7 +963,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`LazyFrame.__le__`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`LazyFrame.__lt__`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`LazyFrame.__ne__`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
-| [`LazyFrame.cache`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
+| [`LazyFrame.cache`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`LazyFrame.clone`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`LazyFrame.collect`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`LazyFrame.collect_async`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
@@ -971,7 +971,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`LazyFrame.collect_schema`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`LazyFrame.columns`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`LazyFrame.describe`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
-| [`LazyFrame.deserialize`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
+| [`LazyFrame.deserialize`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`LazyFrame.dtypes`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`LazyFrame.execute`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`LazyFrame.explain`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
@@ -1001,7 +1001,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`LazyFrame.sql`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`LazyFrame.width`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`LazyGroupBy.map_groups`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
-| [`polars.align_frames`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
+| [`polars.align_frames`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.all`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`polars.any`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.approx_n_unique`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
@@ -1046,8 +1046,8 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`polars.scan_parquet`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`polars.scan_pyarrow_dataset`](../../crates/dageist-catalog/src/left_out.rs) | `PythonObject` |
 | [`polars.select`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`polars.self_dtype`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`polars.set_random_seed`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
+| [`polars.self_dtype`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
+| [`polars.set_random_seed`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.sql_expr`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`polars.std`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.struct_with_fields`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
