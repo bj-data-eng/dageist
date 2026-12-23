@@ -927,6 +927,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("LazyFrame.unique", Build::Frame(frames::frame_unique)),
     ("LazyFrame.unnest", Build::Frame(frames::frame_unnest)),
     ("LazyFrame.unpivot", Build::Frame(frames::frame_unpivot)),
+    ("LazyFrame.update", Build::Frame(two_tables::frame_update)),
     ("LazyFrame.var", Build::Frame(frames::frame_var)),
     ("LazyFrame.with_columns", Build::Frame(frames::with_columns)),
     (

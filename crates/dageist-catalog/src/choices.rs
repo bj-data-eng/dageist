@@ -3,6 +3,8 @@
 pub const HOW: &[&str] = &["inner", "left", "right", "full", "semi", "anti", "cross"];
 pub const VALIDATE: &[&str] = &["m:m", "m:1", "1:m", "1:1"];
 pub const MAINTAIN_ORDER: &[&str] = &["none", "left", "right", "left_right", "right_left"];
+/// The words Python's `update` takes for `how`, the join strategy it matches the rows by.
+pub const UPDATE_HOW: &[&str] = &["left", "inner", "full"];
 pub const BUILD_SIDE: &[&str] = &[
     "auto",
     "prefer_left",

@@ -1080,6 +1080,18 @@
       "statement": "The columns `unpivot` turns into values must have a supertype; `Binary`, `Categorical` and `Enum` have one only with `String`, `Null` and their own dtype. Cast them to `String` in a step before."
     },
     {
+      "name": "update-columns-share-a-dtype",
+      "statement": "A column that both tables of `update` hold needs a supertype of its two dtypes: `Binary`, `Categorical` and `Enum` have one only with `String`, `Null` and their own dtype, and two `Struct`s need the same field names. Cast one of the two columns in a step before."
+    },
+    {
+      "name": "update-key-names-are-not-repeated",
+      "statement": "`update` takes each key name once in `on`, `left_on` and `right_on`. Remove the name written twice."
+    },
+    {
+      "name": "update-keys-are-paired",
+      "statement": "`update` takes its keys in `on`, or in `left_on` and `right_on` with as many names in one as in the other. Give `on` alone, or both `left_on` and `right_on`, or no key to match the rows by row index."
+    },
+    {
       "name": "values-meet-in-count",
       "statement": "Operands must be scalars or as long as one another, and `new` and `default` of `replace` and `replace_strict` a scalar where the expression is one. Use an aggregation such as `first`."
     },

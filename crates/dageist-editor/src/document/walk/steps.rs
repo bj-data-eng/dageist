@@ -13,7 +13,8 @@ use dageist_catalog::allowed::{
 use dageist_catalog::allowed::{
     ResultDtype, forbids_explode_of, forbids_explode_without_columns, forbids_first_sorted_column,
     forbids_gather_indices_of, forbids_unnest_name, forbids_unnest_of, forbids_unpivot_name,
-    is_a_pattern, unpivot_opaque_supertype,
+    forbids_update_fields, forbids_update_keys, is_a_pattern, unpivot_opaque_supertype,
+    update_opaque_supertype,
 };
 use dageist_catalog::fill;
 use dageist_engine_contract::{
@@ -503,6 +504,7 @@ impl Walker<'_> {
                 Ok(())
             }
             "LazyFrame.unpivot" => self.unpivot_columns(),
+            "LazyFrame.update" => self.update_columns(),
             _ => Ok(()),
         }
     }
@@ -786,7 +788,13 @@ impl Walker<'_> {
                 }
                 None if held == *next => {}
                 None => {
-                    let Some(supertype) = self.supertype_as_coalesce(&held, next, &location)?
+                    let Some(supertype) = self.supertype_as_coalesce(
+                        &held,
+                        next,
+                        &location,
+                        None,
+                        "the supertype of the two columns `unpivot` combines is not known",
+                    )?
                     else {
                         return Ok(());
                     };
@@ -797,15 +805,115 @@ impl Walker<'_> {
         Ok(())
     }
 
+    /// The names the parameter `parameter` of the step writes, each as often as it writes it, or
+    /// `None` where the step does not give it.
+    fn written_names(&self, parameter: &str) -> Option<Vec<String>> {
+        match self.step.argument(parameter)? {
+            Value::Columns(names) => Some(names.clone()),
+            Value::List(items) => Some(
+                items
+                    .iter()
+                    .flat_map(|item| match item {
+                        Value::Columns(names) => names.clone(),
+                        _ => Vec::new(),
+                    })
+                    .collect(),
+            ),
+            _ => None,
+        }
+    }
+
+    /// An `update` takes its keys in `on`, or in `left_on` and `right_on` of one length, each name
+    /// once, or none, to match the rows by row index. Each column of the second table that the
+    /// first table has and no right key names takes the supertype of its two dtypes, which Python
+    /// finds by `coalesce` of the column of the second table and that of the first: the walk asks
+    /// what `polars.coalesce` of the two may take, whatever `include_nulls` says.
+    fn update_columns(&mut self) -> Result<(), EngineError> {
+        let on = self.written_names("on");
+        let left_on = self.written_names("left_on");
+        let right_on = self.written_names("right_on");
+        if let Some((parameter, rule, said)) =
+            forbids_update_keys(on.as_deref(), left_on.as_deref(), right_on.as_deref())
+        {
+            self.refuse_rule(vec![Segment::Parameter(parameter.to_owned())], (rule, said));
+            return Ok(());
+        }
+        let Some(other) = self.other.clone() else {
+            self.blind("the schema of the other table is not known");
+            return Ok(());
+        };
+        let keys = on.or(right_on).unwrap_or_default();
+        let shared: Vec<(String, Dtype, Dtype)> = self
+            .source
+            .iter()
+            .filter(|field| !keys.iter().any(|key| key == field.name()))
+            .filter_map(|field| {
+                let right = other.get(field.name())?;
+                Some((
+                    field.name().to_owned(),
+                    right.clone(),
+                    field.dtype().clone(),
+                ))
+            })
+            .collect();
+        let location = vec![Segment::Parameter("other".to_owned())];
+        for (name, right, left) in shared {
+            match update_opaque_supertype(&right, &left) {
+                Some(Ok(_)) => {}
+                Some(Err(refused)) => {
+                    self.refuse_rule_of_a_column(location.clone(), refused, &name);
+                    return Ok(());
+                }
+                None if right == left => {}
+                None => {
+                    if let Some(refused) = forbids_update_fields(&right, &left) {
+                        self.refuse_rule_of_a_column(location.clone(), refused, &name);
+                        return Ok(());
+                    }
+                    self.supertype_as_coalesce(
+                        &right,
+                        &left,
+                        &location,
+                        Some(&name),
+                        "the supertype of a column of both tables of `update` is not known",
+                    )?;
+                    if self.refusal.is_some() {
+                        return Ok(());
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Refuses the step at `location` with the words of a rule, as applied to `column`.
+    fn refuse_rule_of_a_column(
+        &mut self,
+        location: Vec<Segment>,
+        refused: (Rule, String),
+        column: &str,
+    ) {
+        let location = location.into_iter().fold(self.base.clone(), Location::then);
+        self.refusal.get_or_insert(WalkRefusal {
+            location,
+            refusal: rule_refusal_because(refused.0, &refused.1),
+            at_end: false,
+            argument_unknown: false,
+            column: Some(column.to_owned()),
+        });
+    }
+
     /// The supertype of `held` and `next` as the tables say of `polars.coalesce` of two columns of
     /// them, as exact as the tables follow it. `None` where the walk refuses them, which it does at
-    /// `location`, or cannot say their supertype, which marks the step not known and ends the walk
-    /// of the columns: what is not known is not guessed.
+    /// `location` as applied to `column`, or cannot say their supertype, which marks the step not
+    /// known in the words the tables give, or in `unknown`: what is not known is not guessed.
     fn supertype_as_coalesce(
         &mut self,
         held: &Dtype,
         next: &Dtype,
         location: &[Segment],
+        column: Option<&str>,
+        unknown: &str,
     ) -> Result<Option<Dtype>, EngineError> {
         let two = Schema::try_from_columns(vec![
             Field::new("held", held.clone()),
@@ -824,7 +932,7 @@ impl Walker<'_> {
             Vec::new(),
         ));
         let walk = self.walk_select(&two, vec![coalesce])?;
-        if self.take_what_a_select_refuses(&walk, location.to_vec(), None) {
+        if self.take_what_a_select_refuses(&walk, location.to_vec(), column) {
             return Ok(None);
         }
         // The expressions of the select are those inside another's arguments first, and the
@@ -843,9 +951,7 @@ impl Walker<'_> {
         // dtype the walk does not have.
         let words = match (walk.not_known(), &supertype) {
             (Some(words), _) => Some(words.to_owned()),
-            (None, None) => {
-                Some("the supertype of the two columns `unpivot` combines is not known".to_owned())
-            }
+            (None, None) => Some(unknown.to_owned()),
             (None, Some(_)) => None,
         };
         if let Some(words) = words {

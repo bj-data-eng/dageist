@@ -74,6 +74,7 @@ mod struct_fill_key;
 mod taken;
 mod timezone;
 mod two_expressions;
+mod update;
 mod value_methods;
 mod value_reads;
 mod window_keys;

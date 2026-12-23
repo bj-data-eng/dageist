@@ -130,6 +130,9 @@
       "entry": "LazyFrame.unpivot"
     },
     {
+      "entry": "LazyFrame.update"
+    },
+    {
       "entry": "LazyFrame.var"
     },
     {

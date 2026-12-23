@@ -171,10 +171,11 @@ enum Plain {
     Gather,
     SetSorted,
     MergeSorted,
+    Update,
 }
 
 impl Plain {
-    const ALL: [Self; 34] = [
+    const ALL: [Self; 35] = [
         Self::Reverse,
         Self::Head,
         Self::Limit,
@@ -209,6 +210,7 @@ impl Plain {
         Self::Gather,
         Self::SetSorted,
         Self::MergeSorted,
+        Self::Update,
     ];
 
     const fn id(self) -> &'static str {
@@ -247,6 +249,7 @@ impl Plain {
             Self::Gather => "LazyFrame.gather",
             Self::SetSorted => "LazyFrame.set_sorted",
             Self::MergeSorted => "LazyFrame.merge_sorted",
+            Self::Update => "LazyFrame.update",
         }
     }
 }
@@ -261,7 +264,7 @@ impl DrawnContext {
     /// focus finds disagreements that the grids and the limits of the grouping do not settle. The
     /// step `set_sorted` is drawn only where a focus names it, as `Expr.set_sorted` is: a
     /// campaign's random rows make its claim false.
-    const ALL: [(usize, Self); 44] = [
+    const ALL: [(usize, Self); 45] = [
         (22, Self::Select),
         (8, Self::WithColumns),
         (16, Self::Filter),
@@ -303,6 +306,7 @@ impl DrawnContext {
         (PLAIN_WEIGHT, Self::Plain(Plain::Unpivot)),
         (PLAIN_WEIGHT, Self::Plain(Plain::Gather)),
         (PLAIN_WEIGHT, Self::Plain(Plain::MergeSorted)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Update)),
         (PLAIN_WEIGHT, Self::Remove),
         (PLAIN_WEIGHT, Self::SelectSeq),
         (PLAIN_WEIGHT, Self::WithColumnsSeq),
@@ -1351,6 +1355,20 @@ impl Gen<'_> {
                     .collect();
                 if !more.is_empty() {
                     given.push(("more_columns", Value::List(more)));
+                }
+            }
+            Plain::Update => {
+                // The other table holds the column `u` and the join keys of the left table, and
+                // `rk` beside `k`: a key on each of them, or the row index.
+                given.push(("other", Value::Table(OTHER.to_owned())));
+                let named = |name: &str| Value::List(vec![Value::Columns(vec![name.to_owned()])]);
+                match self.draw.below(3) {
+                    0 => {}
+                    1 => given.push(("on", named("u"))),
+                    _ => {
+                        given.push(("left_on", named("k")));
+                        given.push(("right_on", named("rk")));
+                    }
                 }
             }
             Plain::Unnest => {
@@ -4502,7 +4520,7 @@ mod tests {
     }
 
     /// The identifiers of the steps drawn for themselves, as the generator knows them.
-    const ALL_STEPS: [&str; 34] = [
+    const ALL_STEPS: [&str; 35] = [
         "LazyFrame.reverse",
         "LazyFrame.head",
         "LazyFrame.limit",
@@ -4537,6 +4555,7 @@ mod tests {
         "LazyFrame.gather",
         "LazyFrame.set_sorted",
         "LazyFrame.merge_sorted",
+        "LazyFrame.update",
     ];
 
     /// The steps of [`ALL_STEPS`] that the catalogue holds, which the generator draws.

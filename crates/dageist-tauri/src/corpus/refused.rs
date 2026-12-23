@@ -110,6 +110,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
     cases.extend(unique_cases());
     cases.extend(reshape_cases());
     cases.extend(claim_cases());
+    cases.extend(update_cases());
     cases.extend(holidays_cases());
     cases
 }
@@ -431,6 +432,31 @@ fn claim_cases() -> Vec<Case> {
             vec![("column", Value::Columns(vec!["missing".to_owned()]))],
         ),
     }]
+}
+
+/// The documents of the keys an `update` does not take, which Python refuses or ignores and no
+/// call gives at its insertion point: the tables measure no step by its keys.
+fn update_cases() -> Vec<Case> {
+    let key = Value::List(vec![Value::Columns(vec![column_of(Representative::Int64)])]);
+    let update = |keys: Vec<(&str, Value)>| {
+        let mut given = vec![("other", Value::Table(OTHER.to_owned()))];
+        given.extend(keys);
+        one_step("LazyFrame.update", given)
+    };
+    let twice = Value::List(vec![
+        Value::Columns(vec![column_of(Representative::Int64)]),
+        Value::Columns(vec![column_of(Representative::Int64)]),
+    ]);
+    vec![
+        Case {
+            name: "an update given `on` beside `left_on`".to_owned(),
+            document: update(vec![("on", key.clone()), ("left_on", key)]),
+        },
+        Case {
+            name: "an update given a key twice".to_owned(),
+            document: update(vec![("on", twice)]),
+        },
+    ]
 }
 
 /// The document of holidays that are a date and not a list of dates, which Polars refuses at schema

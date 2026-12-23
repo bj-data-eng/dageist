@@ -1145,6 +1145,7 @@ fn every_step_of_the_list_that_can_be_added_is_named() {
         "unique",
         "unnest",
         "unpivot",
+        "update",
         "var",
         "with_columns",
         "with_columns_seq",

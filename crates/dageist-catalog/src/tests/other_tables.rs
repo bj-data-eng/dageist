@@ -46,5 +46,11 @@ fn the_keys_of_the_second_table_are_the_parameters_that_read_its_columns() {
                 })
         })
         .collect();
-    assert_eq!(reading, [("LazyFrame.join", "right_on", Some("other"))]);
+    assert_eq!(
+        reading,
+        [
+            ("LazyFrame.join", "right_on", Some("other")),
+            ("LazyFrame.update", "right_on", Some("other")),
+        ]
+    );
 }

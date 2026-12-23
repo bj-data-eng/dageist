@@ -2201,6 +2201,13 @@ fn option_step(
                 Argument::Many(vec![Argument::Columns(vec!["u".to_owned()])]),
             ),
         ],
+        "LazyFrame.update" => vec![
+            ("other", Argument::Table(frames.other(empty))),
+            (
+                "on",
+                Argument::Many(vec![Argument::Columns(vec!["u".to_owned()])]),
+            ),
+        ],
         "LazyFrame.pivot" => vec![
             ("on", Argument::Columns(vec!["g".to_owned()])),
             ("on_columns", Argument::Table(frames.on_g.clone().lazy())),

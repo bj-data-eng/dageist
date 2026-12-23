@@ -439,6 +439,33 @@ fn the_rows_of_a_join_are_free_unless_a_choice_keeps_an_order() {
     }
 }
 
+fn update_on_k(maintain_order: Option<&str>) -> Case {
+    let mut arguments =
+        json!({ "other": { "table": "other" }, "on": many(vec![columns_named(&["k"])]) });
+    if let Some(choice) = maintain_order {
+        arguments["maintain_order"] = json!({ "choice": choice });
+    }
+    case_of("LazyFrame.update", arguments)
+}
+
+#[test]
+fn the_rows_of_an_update_keep_their_order_unless_the_choice_is_none() {
+    for choice in [
+        None,
+        Some("left"),
+        Some("right"),
+        Some("left_right"),
+        Some("right_left"),
+    ] {
+        assert_eq!(
+            freedom_of(&update_on_k(choice)).rows,
+            Rows::Kept,
+            "{choice:?}"
+        );
+    }
+    assert_eq!(freedom_of(&update_on_k(Some("none"))).rows, Rows::Free);
+}
+
 fn merge_by(key: &[&str], maintain_order: Option<bool>) -> Case {
     let key = many(key.iter().map(|name| columns_named(&[name])).collect());
     let mut arguments = json!({ "other": { "table": "other" }, "key": key });

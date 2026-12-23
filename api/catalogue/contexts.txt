@@ -144,6 +144,9 @@
 #   unnest-takes-structs: `unnest` takes `Struct` columns only. Remove the column from `columns` or `more_columns`.
 #   unpivot-names-meet-no-column: `variable_name` and `value_name` of `unpivot`, `variable` and `value` by default, must differ from each other and from every column of the table. Set them to new names.
 #   unpivot-values-share-a-dtype: The columns `unpivot` turns into values must have a supertype; `Binary`, `Categorical` and `Enum` have one only with `String`, `Null` and their own dtype. Cast them to `String` in a step before.
+#   update-columns-share-a-dtype: A column that both tables of `update` hold needs a supertype of its two dtypes: `Binary`, `Categorical` and `Enum` have one only with `String`, `Null` and their own dtype, and two `Struct`s need the same field names. Cast one of the two columns in a step before.
+#   update-key-names-are-not-repeated: `update` takes each key name once in `on`, `left_on` and `right_on`. Remove the name written twice.
+#   update-keys-are-paired: `update` takes its keys in `on`, or in `left_on` and `right_on` with as many names in one as in the other. Give `on` alone, or both `left_on` and `right_on`, or no key to match the rows by row index.
 #   values-meet-in-count: Operands must be scalars or as long as one another, and `new` and `default` of `replace` and `replace_strict` a scalar where the expression is one. Use an aggregation such as `first`.
 #   week-mask-has-a-business-day: `week_mask` must hold at least one `True`. Set at least one day to `True`.
 #   week-mask-is-seven-flags: `week_mask` must be seven Booleans, Monday first, with no null. Give one Boolean for each day of the week.

@@ -269,6 +269,8 @@ pub fn step_entry(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepEntry> {
             ("how", Setting::Word(JOIN_HOW.to_owned())),
         ],
         "LazyFrame.merge_sorted" => vec![("other", first_table()), setting_of("key")?],
+        // `update` with no key matches the rows by row index.
+        "LazyFrame.update" => vec![("other", first_table())],
         "LazyFrame.pivot" => vec![
             ("on", Setting::ToGive),
             ("on_columns", first_table()),

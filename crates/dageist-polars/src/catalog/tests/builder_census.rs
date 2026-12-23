@@ -292,6 +292,28 @@ fn with_option(
             given.extend([("left_on", key("k")), ("right_on", key("rk"))]);
             return given;
         }
+        // The key of both tables is `u`, which both hold.
+        ("LazyFrame.update", "on") => {
+            given.push((
+                "on",
+                Argument::Many(vec![Argument::Columns(vec!["u".to_owned()])]),
+            ));
+            return given;
+        }
+        ("LazyFrame.update", "left_on" | "right_on") => {
+            given.retain(|(key, _)| *key != "on");
+            given.extend([
+                (
+                    "left_on",
+                    Argument::Many(vec![Argument::Columns(vec!["k".to_owned()])]),
+                ),
+                (
+                    "right_on",
+                    Argument::Many(vec![Argument::Columns(vec!["rk".to_owned()])]),
+                ),
+            ]);
+            return given;
+        }
         ("LazyFrame.join", "how") if matches!(&value, Argument::Choice(word) if word == "cross") => {
             given.retain(|(key, _)| *key != "on");
         }

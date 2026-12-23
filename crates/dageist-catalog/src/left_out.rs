@@ -352,7 +352,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.sink_ndjson", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.sink_parquet", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.sql", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.update", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.width", Reason::NeverOffered),
     LeftOut::new("LazyGroupBy.map_groups", Reason::TakesPythonFunction),
     LeftOut::new("polars.align_frames", Reason::NotYetCatalogued),

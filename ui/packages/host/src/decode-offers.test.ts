@@ -498,6 +498,7 @@ describe('which steps can be added', () => {
       'LazyFrame.unique',
       'LazyFrame.unnest',
       'LazyFrame.unpivot',
+      'LazyFrame.update',
       'LazyFrame.var',
       'LazyFrame.with_columns',
       'LazyFrame.with_columns_seq',

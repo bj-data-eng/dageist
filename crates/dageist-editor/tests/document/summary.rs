@@ -231,6 +231,42 @@ fn a_join_and_a_pivot_say_what_they_match_and_what_they_turn_into_columns() {
 }
 
 #[test]
+fn a_merge_and_an_update_say_their_table_and_their_keys() {
+    let merge = |arguments: Value| summary(step("s", "LazyFrame.merge_sorted", arguments));
+    assert_eq!(
+        merge(json!({
+            "other": { "table": "lookup" },
+            "key": many(vec![json!({ "columns": ["a"] }), json!({ "columns": ["b"] })]),
+        })),
+        "lookup by a, b"
+    );
+    assert_eq!(merge(json!({ "other": { "table": "lookup" } })), "lookup");
+    let update = |arguments: Value| summary(step("s", "LazyFrame.update", arguments));
+    let keys = |names: &[&str]| {
+        many(
+            names
+                .iter()
+                .map(|name| json!({ "columns": [name] }))
+                .collect(),
+        )
+    };
+    assert_eq!(
+        update(json!({ "other": { "table": "lookup" }, "on": keys(&["a"]) })),
+        "lookup on a"
+    );
+    assert_eq!(
+        update(json!({
+            "other": { "table": "lookup" },
+            "left_on": keys(&["a", "b"]),
+            "right_on": keys(&["x", "y"]),
+        })),
+        "lookup on a, b"
+    );
+    // With no key the rows are matched by their index, and the table alone says the step.
+    assert_eq!(update(json!({ "other": { "table": "lookup" } })), "lookup");
+}
+
+#[test]
 fn a_column_that_is_added_is_named_and_several_are_listed() {
     let added = |names: &[&str]| {
         summary(step(

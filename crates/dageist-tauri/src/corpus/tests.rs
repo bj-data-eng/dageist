@@ -641,6 +641,10 @@ const NOT_HELD: &[(&str, &str)] = &[
         "window-input-is-not-widened",
         "no document the corpus plans gives a window function a value of one row that an expression widens. Whether one is possible is untested",
     ),
+    (
+        "update-columns-share-a-dtype",
+        "no table of the corpus holds a `Binary`, a `Categorical` or an `Enum` column, or two `Struct` columns of other field names, and a step document has no word for one. The grids of `update` hold each such cell to Polars",
+    ),
 ];
 
 /// Every word of a rule that a report names as the source of a refusal.

@@ -9,7 +9,7 @@ use crate::choices::{
     CORRELATION_METHOD, EPOCH_UNIT, ERROR_TIGHTNESS, FILL_STRATEGY, HOW, MAINTAIN_ORDER,
     MAPPING_STRATEGY, NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD,
     ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, STRING_ENCODING, TIME_UNIT, UNICODE_FORM,
-    UNIQUE_KEEP, VALIDATE,
+    UNIQUE_KEEP, UPDATE_HOW, VALIDATE,
 };
 
 use super::{
@@ -4488,6 +4488,30 @@ pub(super) const ENTRIES: &[Entry] = &[
                 Kind::Value(ValueType::String),
                 Shape::One,
                 "None",
+            )
+            .keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.update"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            required("other", Kind::Table, Shape::One),
+            optional("on", Kind::Column, Shape::Many, "None"),
+            optional("how", Kind::Choice(UPDATE_HOW), Shape::One, "'left'"),
+            optional("left_on", Kind::Column, Shape::Many, "None").keyword_only(),
+            optional("right_on", Kind::Column, Shape::Many, "None")
+                .reading_columns_of("other")
+                .keyword_only(),
+            boolean("include_nulls", "False").keyword_only(),
+            optional(
+                "maintain_order",
+                Kind::Choice(MAINTAIN_ORDER),
+                Shape::One,
+                "'left'",
             )
             .keyword_only(),
         ],

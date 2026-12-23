@@ -5,14 +5,16 @@ use std::collections::BTreeSet;
 
 use crate::allowed::context::{Context, ContextPosition, Nested, Outer};
 use crate::allowed::dtype::{Representative, ResultDtype};
-use crate::allowed::rules::{forbids_end, governing, rule_needs_boolean_end, rule_statement};
+use crate::allowed::rules::{
+    forbids_end, forbids_update_fields, governing, rule_needs_boolean_end, rule_statement,
+};
 use crate::allowed::table::dtype_name;
 use crate::allowed::table::{
     self, ContextLine, DtypeLine, OptionLine, Outcome, ResultLength, Tables, lines,
     measured_classes,
 };
 use crate::{self as catalog, Applies, Kind, ParameterDefault};
-use dageist_engine_contract::{DocumentDtype, Dtype, Rule, Stage, TimeZonePolicy};
+use dageist_engine_contract::{DocumentDtype, Dtype, Field, Rule, Stage, TimeZonePolicy};
 
 /// Each line of a table, read and written again, is the line.
 fn round_trips(text: &'static str, name: &str, read: impl Fn(&str) -> Option<String>) {
@@ -690,7 +692,7 @@ fn a_context_line_of_a_form_names_the_option_given_in_place_of_a_parameter_after
 /// with `None`.
 fn chain<T: Copy>(first: T, next: impl Fn(T) -> Option<T>) -> Vec<T> {
     /// More than any list here has, so a chain that loops fails and does not hang.
-    const MOST: usize = 96;
+    const MOST: usize = 128;
     let mut walked = vec![first];
     while let Some(following) = next(walked[walked.len() - 1]) {
         assert!(walked.len() < MOST, "the chain does not end");
@@ -811,7 +813,10 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::UnnestFieldsMeetNoColumn => Some(Rule::UnnestTakesStructs),
         Rule::UnnestTakesStructs => Some(Rule::UnpivotNamesMeetNoColumn),
         Rule::UnpivotNamesMeetNoColumn => Some(Rule::UnpivotValuesShareADtype),
-        Rule::UnpivotValuesShareADtype => Some(Rule::ValuesMeetInCount),
+        Rule::UnpivotValuesShareADtype => Some(Rule::UpdateColumnsShareADtype),
+        Rule::UpdateColumnsShareADtype => Some(Rule::UpdateKeyNamesAreNotRepeated),
+        Rule::UpdateKeyNamesAreNotRepeated => Some(Rule::UpdateKeysArePaired),
+        Rule::UpdateKeysArePaired => Some(Rule::ValuesMeetInCount),
         Rule::ValuesMeetInCount => Some(Rule::WeekMaskHasABusinessDay),
         Rule::WeekMaskHasABusinessDay => Some(Rule::WeekMaskIsSevenFlags),
         Rule::WeekMaskIsSevenFlags => Some(Rule::WindowInputIsNotCounted),
@@ -1190,4 +1195,44 @@ fn the_dtypes_an_unpivot_coerces_without_a_class_coerce_as_polars_finds() {
     assert_eq!(supertype(&Dtype::String, &Dtype::String), None);
     assert_eq!(supertype(&binary, &opaque("Object")), None);
     assert_eq!(supertype(&opaque("Object"), &categorical), None);
+}
+
+/// Polars' `coalesce` takes a `Struct` of no field beside any `Struct`, at every depth of a
+/// `Struct`, a `List` or an `Array`, and refuses two of other field names there.
+#[test]
+fn a_struct_of_no_field_takes_the_fields_of_the_other_at_every_depth() {
+    let structure = |fields: Vec<(&str, Dtype)>| {
+        Dtype::Struct(
+            fields
+                .into_iter()
+                .map(|(name, dtype)| Field::new(name, dtype))
+                .collect(),
+        )
+    };
+    let empty = || structure(vec![]);
+    let of = |name, dtype| structure(vec![(name, dtype)]);
+    let z = || of("z", Dtype::Int64);
+    let list = |dtype| Dtype::List(Box::new(dtype));
+    let array = |dtype| Dtype::Array(Box::new(dtype), 2);
+    for (one, other) in [
+        (empty(), z()),
+        (of("s", empty()), of("s", z())),
+        (of("a", of("s", empty())), of("a", of("s", z()))),
+        (of("l", list(empty())), of("l", list(z()))),
+        (list(of("s", empty())), list(of("s", z()))),
+        (array(of("s", empty())), array(of("s", z()))),
+    ] {
+        assert_eq!(forbids_update_fields(&one, &other), None, "{one} {other}");
+        assert_eq!(forbids_update_fields(&other, &one), None, "{other} {one}");
+    }
+    for (one, other) in [
+        (of("x", Dtype::Int64), z()),
+        (of("s", of("x", Dtype::Int64)), of("s", z())),
+        (list(of("s", of("x", Dtype::Int64))), list(of("s", z()))),
+    ] {
+        assert!(
+            forbids_update_fields(&one, &other).is_some(),
+            "{one} {other}"
+        );
+    }
 }

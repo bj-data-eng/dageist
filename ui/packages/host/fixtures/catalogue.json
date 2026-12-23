@@ -17650,6 +17650,192 @@
       ]
     },
     {
+      "id": "LazyFrame.update",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "update",
+      "hint": "values of this frame replaced by those of other in the columns both hold, rows matched by key or by row index",
+      "head": "Update values",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "other",
+          "shown": "other",
+          "hint": "LazyFrame whose values update this frame",
+          "kind": {
+            "kind": "table"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "on",
+          "shown": "on",
+          "hint": "key columns of both frames; with no key, rows are matched by row index",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "how",
+          "shown": "how",
+          "hint": "rows to keep; where other holds the key columns alone, left and inner give this frame back",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "inner",
+                "shown": "inner"
+              },
+              {
+                "word": "full",
+                "shown": "full"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "left"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "left"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "left_on",
+          "shown": "left_on",
+          "hint": "key columns of this frame",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "right_on",
+          "shown": "right_on",
+          "hint": "key columns of other",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": "other",
+          "offered": true
+        },
+        {
+          "name": "include_nulls",
+          "shown": "include_nulls",
+          "hint": "a null of other replaces the value of a matched row",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "maintain_order",
+          "shown": "maintain_order",
+          "hint": "which row order to preserve, if any",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "none",
+                "shown": "none"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "left_right",
+                "shown": "left_right"
+              },
+              {
+                "word": "right_left",
+                "shown": "right_left"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "left"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "left"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "LazyFrame.var",
       "applies": "frame",
       "grouped": null,
