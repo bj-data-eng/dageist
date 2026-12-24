@@ -23,7 +23,8 @@
 //! value longer than its input, which is one the guard cannot bound.
 //!
 //! What the calls of a document make together, each evaluated once for each element of the tables
-//! and connected lists, and more as [`range_size::evaluations`] counts it, is held to
+//! and connected lists, or for each pair of rows of a `join_where`, and more as
+//! [`range_size::evaluations`] counts it, is held to
 //! [`doc::MOST_SHAPED_VALUES`]. A document of more than one step that holds a call that makes
 //! values is held back, because a step before it can make any number of rows. A dimension or a
 //! count that cannot be read is held back, as is a string that may name one of the calls and cannot
@@ -159,7 +160,7 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     if !is_one_step(text) {
         return true;
     }
-    let tables = Tables::of(tables, lists);
+    let tables = Tables::of(tables, lists).paired(&found);
     let evaluations =
         range_size::evaluations(&found, &tables, &[&MANY_EVALUATIONS, &EVALUATES_ELEMENTS]);
     made.saturating_mul(evaluations) > MOST_SHAPED_VALUES

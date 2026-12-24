@@ -42,12 +42,13 @@
 //!    past what a float dtype holds gives an infinity (`-1e300` as `Float32` is minus infinity),
 //!    which is one more reason a value past 16 is unread; the check of the builders holds it.
 //! 2. In a document of exactly one step, `polars.len()` with no method after it, read as the most
-//!    the tables, the connected lists and the sub-lists and sub-arrays of their columns hold, and
-//!    `polars.col` of exactly one name that is neither `*` nor a regular expression, alone or
-//!    followed by exactly one of `Expr.first`, `Expr.last`, `Expr.min` and `Expr.max`, read as the
-//!    largest numeric value any column of the tables and lists holds (an infinity included, which
-//!    holds the document). In a document of several steps a size that is not a literal is unread,
-//!    because a step before it can make any column and any length.
+//!    the tables, the connected lists and the sub-lists and sub-arrays of their columns hold, or in
+//!    a `join_where` at least the pairs of a row of each of its two tables, and `polars.col` of
+//!    exactly one name that is neither `*` nor a regular expression, alone or followed by exactly
+//!    one of `Expr.first`, `Expr.last`, `Expr.min` and `Expr.max`, read as the largest numeric
+//!    value any column of the tables and lists holds (an infinity included, which holds the
+//!    document). In a document of several steps a size that is not a literal is unread, because a
+//!    step before it can make any column and any length.
 //!
 //! The string is read as one JSON value, indented or not, and only where it is not one value, line
 //! by line (a string of several JSON values, one to a line); a string that parses whole holds every
@@ -69,6 +70,7 @@ use crate::doc::{
     self, MOST_GROWTH_OF_SAMPLES, MOST_SAMPLED_FRACTION, MOST_SAMPLES_WITH_REPLACEMENT,
 };
 use crate::judge::{Case, Connections};
+use crate::range_size;
 
 /// The entries that sample.
 const SAMPLES: [&str; 2] = ["Expr.sample", "Expr.list.sample"];
@@ -231,9 +233,10 @@ impl Sizes {
         let arguments = root.get("arguments")?;
         match root.get("entry")?.as_str()? {
             "polars.lit" if methods.is_empty() => literal_size(arguments),
-            // Inside a list `len()` is the length of the list. If `Expr.list.eval` or
-            // `LazyFrame.join_where` is ever catalogued, `len()` reads more there (the length of a
-            // list the document makes, the rows of a cross product): read it again then.
+            // Inside a list `len()` is the length of the list. If `Expr.list.eval` is ever
+            // catalogued, `len()` reads more there (the length of a list the document makes): read
+            // it again then. In a predicate of `join_where` it is the pairs of rows, which the
+            // caller counts into `elements`.
             "polars.len" if one_step && methods.is_empty() && is_empty_object(arguments) => {
                 Some(self.elements as f64)
             }
@@ -316,7 +319,16 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     if calls.len() > MOST_SAMPLES_WITH_REPLACEMENT {
         return true;
     }
-    let sizes = Sizes::of(tables, lists);
+    let mut sizes = Sizes::of(tables, lists);
+    let (read, _) = fragments(text);
+    let mut found = Vec::new();
+    read.iter()
+        .for_each(|parsed| range_size::calls(parsed, &mut found));
+    if let Some(pairs) = range_size::pairs_of_rows(&found, tables) {
+        sizes.elements = sizes
+            .elements
+            .max(usize::try_from(pairs).unwrap_or(usize::MAX));
+    }
     let one_step = is_one_step(text);
     let mut growth = 1.0_f64;
     for arguments in &calls {

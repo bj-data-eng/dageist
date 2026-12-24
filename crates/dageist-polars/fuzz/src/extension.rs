@@ -9,6 +9,9 @@
 //!   [`doc::MOST_EXTENSION`] `< n < 2^64`, whatever else the count does with the value. The written
 //!   value holds the case back, both in a count that calls only `polars.lit` and in one that calls
 //!   more;
+//! - the count calls more than `polars.lit`, and the step is a `join_where`
+//!   ([`doc::reads_two_tables`]), whose predicates are evaluated on the pairs of rows of two
+//!   tables, which no count is worked out for;
 //! - the count calls more than `polars.lit`, and the document has more than one step
 //!   ([`doc::has_several_steps`]). The count is read over the table the document starts from, which
 //!   only its first step reads: a step after it reads what the steps before it leave, rows filtered
@@ -47,7 +50,7 @@ use crate::ask::{self, Connected};
 use crate::doc::{
     calls_only_literals, changes_it_beyond_a_group_by, changes_what_a_count_reads,
     counts_of_extension, has_several_steps, is_past_what_is_asked,
-    is_worth_the_same_in_every_context, many, numeric_values_written, step,
+    is_worth_the_same_in_every_context, many, numeric_values_written, reads_two_tables, step,
 };
 use crate::{doc, panics};
 
@@ -82,7 +85,7 @@ pub fn past_what_is_asked(
             Some(Held::Past(number))
         } else if calls_only_literals(&count) {
             None
-        } else if has_several_steps(text) {
+        } else if has_several_steps(text) || reads_two_tables(text) {
             Some(Held::InAContext)
         } else if !changes_what_a_count_reads(text) || is_worth_the_same_in_every_context(&count) {
             calculated(&select_of(&count), working, connected).map(Held::Past)
