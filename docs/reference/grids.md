@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 73 grid files with 470 grids. The engine worker judges the cells of 440 of them.
+The folder has 74 grid files with 471 grids. The engine worker judges the cells of 441 of them.
 
 ## Grid files
 
@@ -34,6 +34,7 @@ The folder has 73 grid files with 470 grids. The engine worker judges the cells 
 | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | 12 | Yes | The grids of this file hold to Polars nine functions that combine several expressions. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`join_asof.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) | 9 | Yes | The grids of this file hold to Polars the step `LazyFrame.join_asof`. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`join_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_keys.rs) | 1 | No | The grid of this file asks Polars alone about each join-key case, at schema resolution. The engine tests of the same join keys check the walk's refusal paths, rules and contexts. |
+| [`join_where.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_where.rs) | 1 | Yes | The grids of this file hold to Polars the refusal of an alias in a key of `join` and of `join_asof`. Each asks whether the walk and Polars both refuse the step of each cell for the reason the grid names, or neither does. |
 | [`json_decode.rs`](../../crates/dageist-polars/fuzz/tests/grids/json_decode.rs) | 5 | Yes | The grids of this file hold to Polars `Expr.str.json_decode`. They check that the walk and Polars both allow or both refuse the call of each cell, and that they give it the same dtype, with its time unit and time zone. |
 | [`kernels.rs`](../../crates/dageist-polars/fuzz/tests/grids/kernels.rs) | 3 | Yes | The grids of this file hold to Polars what a group by evaluates on the values of each group, in `agg` and in `having`. They check that the walk and Polars both allow or both refuse the step of each cell. Each case is also asked in a select. The select shows whether a refusal comes from the group. |
 | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | 19 | Yes | The grids of this file hold to Polars the lists of keys and of Booleans of five entries. They check that the walk and Polars both allow or both refuse the step of each cell. |
@@ -266,6 +267,7 @@ The folder has 73 grid files with 470 grids. The engine worker judges the cells 
 | `integers-without-dtype` | [`literals_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/literals_without_dtype.rs) | Yes |
 | `is-in` | [`membership.rs`](../../crates/dageist-polars/fuzz/tests/grids/membership.rs) | Yes |
 | `is-in-original-operands` | [`membership.rs`](../../crates/dageist-polars/fuzz/tests/grids/membership.rs) | Yes |
+| `join-keys-of-an-alias` | [`join_where.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_where.rs) | Yes |
 | `join-keys-plan` | [`join_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_keys.rs) | No |
 | `json-decode-followed` | [`json_decode.rs`](../../crates/dageist-polars/fuzz/tests/grids/json_decode.rs) | Yes |
 | `json-decode-followed-durations` | [`json_decode.rs`](../../crates/dageist-polars/fuzz/tests/grids/json_decode.rs) | Yes |

@@ -24,7 +24,7 @@ use dageist_editor::allowed;
 use dageist_editor::document::{Step, WalkedExpression};
 use dageist_engine_contract::polars::{DurationUse, PatternError, TemporalDtype};
 use dageist_engine_contract::{BuildError, EngineError};
-use dageist_engine_contract::{Call, Expression, Location, Root, Segment, Value};
+use dageist_engine_contract::{Call, Expression, Location, Root, Rule, Segment, Value};
 use dageist_polars::catalog::{
     Argument, Arguments, Build, Conditional, any_datetime, builder, check_duration, counted_key,
 };
@@ -661,14 +661,16 @@ impl<'a> Asking<'a> {
 
     /// Whether the root function of an expression may stand in the named positions that hold
     /// the expression: `element` stands only in a pivot's aggregate, and Polars panics where it
-    /// stands anywhere else.
+    /// stands anywhere else. No other rule keeps a call from Polars.
     fn allowed_in_context(&self, call: &Call) -> Result<(), Stop> {
         let Some(context) = Context::from_context_positions(&self.positions) else {
             return Ok(());
         };
-        match dageist_catalog::allowed::rule_forbids(entry_of(call), context) {
-            Ok(()) => Ok(()),
-            Err(refusal) => self.refused(refusal),
+        match dageist_catalog::allowed::forbids(entry_of(call).id().as_str(), context) {
+            Some(rule @ Rule::ElementOnlyInPivotAggregate) => {
+                self.refused(dageist_catalog::allowed::rule_refusal(rule))
+            }
+            _ => Ok(()),
         }
     }
 
