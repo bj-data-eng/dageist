@@ -10,6 +10,7 @@ export interface Deferred<T> {
   readonly reject: (error: Error) => void;
 }
 
+/** Returns a promise that is settled by calling what it is returned with. */
 export function deferred<T>(): Deferred<T> {
   const settle: Array<(value: T) => void> = [];
   const fail: Array<(error: Error) => void> = [];

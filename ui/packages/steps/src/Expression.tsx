@@ -20,7 +20,7 @@ import {
   StyleInjector,
 } from '@dnd-kit/dom';
 import { DragDropProvider } from '@dnd-kit/react';
-import { isSortable, useSortable } from '@dnd-kit/react/sortable';
+import { useSortable } from '@dnd-kit/react/sortable';
 import { Fragment, createContext, useCallback, useContext, useMemo, useState } from 'react';
 
 import type { Look, OfferGroup, Tone } from '@dageist/design';
@@ -48,6 +48,7 @@ import {
 
 import { useCandidateFits, useOffers, useOptions, useReadLiteral, useWraps } from './ask';
 import type { FitSlot } from './ask';
+import { useDrags } from './drags';
 import { useStepAt, useStepEdits } from './editor';
 import { useCatalogue, useNode } from './EngineProvider';
 import { usePreparedStep } from './engine';
@@ -647,11 +648,6 @@ export function ExpressionBlocks({
   const contextPositions = useContextPositions();
   const dtypes = prepared?.expressionDtypes.get(pathKey(path));
   const [insertion, setInsertion] = useState<Insertion | null>(null);
-  // How many drags have ended in a move: the methods are drawn again from scratch after each.
-  const [round, setRound] = useState(0);
-  const redraw = useCallback(() => {
-    setRound((last) => last + 1);
-  }, []);
   // An expression whose function must be given nothing opens its list of methods as soon as it is
   // shown.
   const [opensMethods, setOpensMethods] = useState(
@@ -772,20 +768,15 @@ export function ExpressionBlocks({
   // Each expression sorts its own methods, so a method cannot leave its expression.
   const group = `expression:${step.id}:${pathKey(path)}`;
   const names = methodNames(catalogue, otherMethods);
+  const drags = useDrags(({ from, to }) => {
+    const drop = dropOf(before, from, to);
+    // The methods are drawn by their indices, so React does not move the elements a drag moved.
+    return drop === null
+      ? null
+      : edits.moveMethod(under(path, methodSegment(drop.from)), drop.to).then(() => false);
+  });
   const methodsDrawn = (
-    <DragDropProvider
-      key={round}
-      {...partSettings}
-      onDragEnd={(event) => {
-        const dragged = event.operation.source;
-        if (event.canceled || !isSortable(dragged)) return;
-        const drop = dropOf(before, dragged.initialIndex, dragged.index);
-        if (drop === null) return;
-        // The drag moves the elements itself, and React, which draws the methods by their indices,
-        // does not move them back, whether the edit was made or refused.
-        void edits.moveMethod(under(path, methodSegment(drop.from)), drop.to).then(redraw, redraw);
-      }}
-    >
+    <DragDropProvider key={drags.round} {...partSettings} {...drags.handlers}>
       {otherMethods.map((call, at) => {
         const index = before + at;
         return (

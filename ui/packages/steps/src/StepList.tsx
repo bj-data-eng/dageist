@@ -5,7 +5,6 @@
  */
 
 import { DragDropProvider } from '@dnd-kit/react';
-import { isSortable } from '@dnd-kit/react/sortable';
 import { useMemo, useState } from 'react';
 
 import type { DocumentStepView, FrameRequest } from '@dageist/host';
@@ -13,6 +12,7 @@ import type { Fresh } from '@dageist/design';
 import { FreshContext, Ground, Picker } from '@dageist/design';
 
 import { useStepEntries } from './ask';
+import { useDrags } from './drags';
 import {
   ExpressionBlocks,
   DragSettingsContext,
@@ -71,6 +71,14 @@ export function StepList({
   const catalogue = useCatalogue();
   const node = useNode();
   const listEdits = useListEdits();
+  const drags = useDrags(({ group, from, to }) => {
+    const moved = steps[from];
+    return group !== STEP_GROUP || moved === undefined
+      ? null
+      : listEdits
+          .moveStep({ index: from, id: moved.id }, to)
+          .then((sent) => sent.status === 'edited');
+  });
   // What was just added, so that its first slot opens or its name is typed straight away.
   const [freshId, setFreshId] = useState<string | null>(null);
   const fresh = useMemo((): Fresh => ({ id: freshId, mark: setFreshId }), [freshId]);
@@ -108,22 +116,7 @@ export function StepList({
       <DragSettingsContext.Provider value={dragSettings}>
         <FreshContext.Provider value={fresh}>
           <div onPointerDownCapture={settle} onKeyDownCapture={settle}>
-            <DragDropProvider
-              {...dragSettings}
-              onDragEnd={(event) => {
-                const { source: dragged } = event.operation;
-                if (event.canceled || !isSortable(dragged)) return;
-                if (dragged.group === STEP_GROUP && dragged.index !== dragged.initialIndex) {
-                  const moved = steps[dragged.initialIndex];
-                  if (moved !== undefined) {
-                    void listEdits.moveStep(
-                      { index: dragged.initialIndex, id: moved.id },
-                      dragged.index,
-                    );
-                  }
-                }
-              }}
-            >
+            <DragDropProvider key={drags.round} {...dragSettings} {...drags.handlers}>
               <div className="rounded-lg border border-line">
                 {steps.map((step, index) => {
                   const result = results[index];

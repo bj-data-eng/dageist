@@ -85,6 +85,24 @@ Each drop is one edit of the engine, `moveItem` or `movePair`. What a sort keeps
 as its `descending` value, moves with the key.
 [`Ordered.tsx`](../../../../ui/packages/steps/src/Ordered.tsx) holds the lists that are dragged.
 
+While a thing is dragged, its list shows an order that no document holds. The list keeps that order
+until the engine answers the edit of the drop. The lists that are dragged, the steps and the methods
+of an expression therefore keep to two rules:
+
+- A drag does not start in a list that waits for the answer to its last move.
+- A drop edits the document that was drawn when its drag started. If that document has changed, the
+  host refuses the edit as stale.
+
+The list is drawn again in the order of the document in these cases:
+
+- The edit is not made. The rows of an open list of columns instead return to the order that they had
+  before the drag, and the list stays open.
+- A drag puts nothing down, and the document has changed since the drag started.
+- The edit is made, in a list that draws its items by their index: the methods, the items of a list
+  and the pairs.
+
+[`model/drags.ts`](../../../../ui/packages/steps/src/model/drags.ts) holds these rules.
+
 ## Signs
 
 In a step and in the list of steps, a comparison with a sign of its own is written as that sign.

@@ -106,10 +106,7 @@ function Body({
             selectedId={selectedId}
             styleNonce={styleNonce}
             onSelect={selection.choose}
-            onMove={(from, to) => {
-              const moved = steps[from];
-              if (moved !== undefined) void listEdits.moveStep({ index: from, id: moved.id }, to);
-            }}
+            onMove={async (step, to) => (await listEdits.moveStep(step, to)).status === 'edited'}
             onOpen={null}
           />
         </nav>
