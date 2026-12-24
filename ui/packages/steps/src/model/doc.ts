@@ -14,7 +14,6 @@ import type {
   RootView,
 } from '@dageist/host';
 
-import { CONDITION_PREDICATES } from './catalogue';
 import { shownOf } from './values';
 
 /** The way from a step to a thing inside it, outermost first. */
@@ -290,27 +289,29 @@ export const FURTHER_WHENS: ReadonlySet<string> = new Set(['Then.when', 'Chained
 /** The methods that end a condition with the value of every case that did not hold. */
 export const OTHERWISES: ReadonlySet<string> = new Set(['Then.otherwise', 'ChainedThen.otherwise']);
 
-/** One case of a condition: the methods that hold its test and its value. */
+/** One case of a condition: the calls that hold its test and its value, and where they are. */
 export interface WhenCase {
   /**
    * The index among the methods of the one that holds the test, or `null` for the first case, whose
    * test the `when` call holds.
    */
   readonly whenIndex: number | null;
+  /** The call that holds the test: the `when` call for the first case. */
+  readonly whenCall: CallView;
   /** The index among the methods of the one that holds the value. */
   readonly value: number;
+  /** The call that holds the value. */
+  readonly thenCall: CallView;
 }
 
 /** An expression whose root is `when`, drawn as its cases and its `otherwise`. */
 export interface WhenLayout {
-  /** The `when` call. */
-  readonly call: CallView;
-  /** The first case's conditions, which must all hold: the list `predicates` of the call, or `undefined` where it is not given. */
-  readonly predicates: ArgumentView | undefined;
   /** The cases in order, the first by the `when` call itself. */
   readonly cases: readonly WhenCase[];
   /** The index among the methods of the `otherwise`. */
   readonly otherwise: number;
+  /** The call of the `otherwise`. */
+  readonly otherwiseCall: CallView;
   /** How many methods come before the other methods: the cases' and the `otherwise`. */
   readonly before: number;
 }
@@ -324,20 +325,23 @@ export function whenOf(expression: ExpressionView): WhenLayout | null {
   const call = rootCall(expression.root);
   if (call?.entry !== 'polars.when') return null;
   const { methods } = expression;
-  if (methods[0]?.entry !== THEN) return null;
-  const cases: WhenCase[] = [{ whenIndex: null, value: 0 }];
+  const [firstThen] = methods;
+  if (firstThen?.entry !== THEN) return null;
+  const cases: WhenCase[] = [{ whenIndex: null, whenCall: call, value: 0, thenCall: firstThen }];
   let at = 1;
-  while (FURTHER_WHENS.has(methods[at]?.entry ?? '')) {
-    if (methods[at + 1]?.entry !== FURTHER_THEN) return null;
-    cases.push({ whenIndex: at, value: at + 1 });
+  let next = methods[at];
+  while (next !== undefined && FURTHER_WHENS.has(next.entry)) {
+    const thenCall = methods[at + 1];
+    if (thenCall?.entry !== FURTHER_THEN) return null;
+    cases.push({ whenIndex: at, whenCall: next, value: at + 1, thenCall });
     at += 2;
+    next = methods[at];
   }
-  if (!OTHERWISES.has(methods[at]?.entry ?? '')) return null;
+  if (next === undefined || !OTHERWISES.has(next.entry)) return null;
   return {
-    call,
-    predicates: namedArgumentOf(call, CONDITION_PREDICATES),
     cases,
     otherwise: at,
+    otherwiseCall: next,
     before: at + 1,
   };
 }

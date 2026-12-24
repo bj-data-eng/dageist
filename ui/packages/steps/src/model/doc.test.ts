@@ -186,11 +186,18 @@ describe('a condition drawn as when, then and otherwise', () => {
   it('is the layout of a when with its then and otherwise', () => {
     const layout = whenOf(columnOf('a_days'));
 
-    expect(layout?.call.entry).toBe('polars.when');
     expect(layout?.before).toBe(2);
-    expect(layout?.cases).toMatchObject([{ whenIndex: null, value: 0 }]);
+    expect(layout?.cases).toMatchObject([
+      {
+        whenIndex: null,
+        whenCall: {
+          entry: 'polars.when',
+          arguments: [{ parameter: 'predicates', value: { kind: 'list' } }],
+        },
+        value: 0,
+      },
+    ]);
     expect(layout?.otherwise).toBe(1);
-    expect(layout?.predicates?.kind).toBe('list');
   });
 
   it('is `null` for an expression whose root is not when, or lacks the otherwise', () => {
