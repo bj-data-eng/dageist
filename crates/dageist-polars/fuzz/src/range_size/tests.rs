@@ -147,6 +147,35 @@ fn the_key_of_a_join_is_counted_on_both_tables() {
 }
 
 #[test]
+fn a_key_of_left_on_and_right_on_is_counted_once_for_each_side() {
+    // Each side is a call of its own, evaluated on one of the two tables of three rows: 16,666
+    // values a row on each side make 99,996, and one more a row makes 100,002.
+    for entry in ["LazyFrame.join", "LazyFrame.join_asof"] {
+        let joining = |end: i64| {
+            let key = range("polars.int_ranges", ints(0, end));
+            document(vec![step(
+                "s",
+                entry,
+                json!({
+                    "other": { "table": "other" },
+                    "left_on": { "list": [key.clone()] },
+                    "right_on": { "list": [key] },
+                }),
+            )])
+        };
+        let tables = [&three(), &three()];
+        assert!(
+            !past_what_is_asked(&joining(16_666), &tables, &[]),
+            "{entry}"
+        );
+        assert!(
+            past_what_is_asked(&joining(16_667), &tables, &[]),
+            "{entry}"
+        );
+    }
+}
+
+#[test]
 fn a_temporal_range_is_held_by_its_span_over_its_interval() {
     let dates = |first: Value, last: Value| json!({ "start": first, "end": last });
     assert!(held(
@@ -223,6 +252,85 @@ fn a_temporal_range_is_held_by_its_span_over_its_interval() {
     // A bound that cannot be read holds the case.
     let summed = then(column("a"), [call("Expr.sum", json!({}))]);
     assert!(held(entry, dates(summed, date(2024, 1, 1))));
+}
+
+/// A `Datetime` in time unit `us` of `microseconds` since the Unix epoch, in `zone` as Python
+/// writes it.
+fn timestamp(microseconds: i64, zone: &str) -> Value {
+    literal(
+        json!({ "integer": microseconds }),
+        &format!("Datetime(time_unit='us', time_zone={zone})"),
+    )
+}
+
+/// 2024-01-01, 19,723 days after the Unix epoch.
+fn new_year() -> Value {
+    literal(json!({ "integer": 19_723 }), "Date")
+}
+
+/// Three rows of 2024-01-01 in the column `d`.
+fn new_years() -> DataFrame {
+    DataFrame::new(
+        3,
+        vec![
+            Series::new("d".into(), [19_723_i32; 3])
+                .cast(&DataType::Date)
+                .expect("a date column")
+                .into_column(),
+        ],
+    )
+    .expect("a table")
+}
+
+/// Whether the `datetime_ranges` of `start` and `end` by `every`, given `time_zone` where it is
+/// some, is held on [`new_years`].
+fn held_between(start: &Value, end: &Value, every: &str, time_zone: Option<&str>) -> bool {
+    let mut arguments = json!({ "start": start, "end": end, "interval": interval(every) });
+    if let Some(zone) = time_zone {
+        arguments["time_zone"] = json!({ "time_zone": zone });
+    }
+    held_on(&new_years(), "polars.datetime_ranges", arguments)
+}
+
+#[test]
+fn a_date_beside_a_bound_in_a_time_zone_is_midnight_in_that_zone() {
+    // 04:00 UTC of 2024-01-01 is 23:00 of the day before in New York, an hour before the `Date`
+    // begins there, though four hours after it begins in UTC.
+    let in_new_york = timestamp(1_704_081_600_000_000, "'America/New_York'");
+    // 15:30 UTC of 2023-12-31 is half an hour after the `Date` begins in Tokyo.
+    let in_tokyo = timestamp(1_704_036_600_000_000, "'Asia/Tokyo'");
+    for (form, date) in [("a literal", new_year()), ("a column", column("d"))] {
+        assert!(held_between(&in_new_york, &date, "1ns", None), "{form}");
+        assert!(held_between(&date, &in_tokyo, "1ns", None), "{form}");
+    }
+}
+
+#[test]
+fn a_date_beside_a_bound_is_midnight_in_the_time_zone_given() {
+    let four_hours = timestamp(1_704_081_600_000_000, "'UTC'");
+    let half_past_three = timestamp(1_704_036_600_000_000, "'UTC'");
+    for (form, date) in [("a literal", new_year()), ("a column", column("d"))] {
+        let zone = Some("America/New_York");
+        assert!(held_between(&four_hours, &date, "1ns", zone), "{form}");
+        let zone = Some("Asia/Tokyo");
+        assert!(held_between(&date, &half_past_three, "1ns", zone), "{form}");
+    }
+}
+
+#[test]
+fn naive_bounds_in_a_time_zone_given_are_counted_across_its_transitions() {
+    // 2024-11-03 00:00 and 09:00. New York's clocks go back that night, so ten hours pass between
+    // them: three rows of the seconds of nine hours are 97,203 values, and of ten are 108,003.
+    let midnight = timestamp(1_730_592_000_000_000, "None");
+    let nine = timestamp(1_730_624_400_000_000, "None");
+    let zone = Some("America/New_York");
+    assert!(held_between(&midnight, &nine, "1s", zone));
+    assert!(!held_between(&midnight, &nine, "1s", None));
+    // The guard reads no transition: a bound that the zone moves widens the span by a day.
+    for (form, bound) in [("a literal", midnight), ("a `Date` column", column("d"))] {
+        assert!(held_between(&bound, &bound, "1ns", zone), "{form}");
+        assert!(!held_between(&bound, &bound, "1ns", None), "{form}");
+    }
 }
 
 #[test]
@@ -499,6 +607,27 @@ fn linear_spaces_are_held_by_their_number_of_samples() {
     assert!(held(
         entry,
         samples(then(column("a"), [call("Expr.sum", json!({}))]))
+    ));
+}
+
+#[test]
+fn a_number_of_samples_that_polars_datetime_makes_in_a_time_zone_is_its_value_in_utc() {
+    // 23:00 of 1969-12-31 in New York is 04:00 UTC of 1970-01-01, 14,400,000 ms after the Unix
+    // epoch, so as many samples, though the local time is before the epoch.
+    let before_the_epoch = range(
+        "polars.datetime",
+        json!({
+            "year": integer_literal(1969),
+            "month": integer_literal(12),
+            "day": integer_literal(31),
+            "hour": integer_literal(23),
+            "time_unit": doc::choice("ms"),
+            "time_zone": { "time_zone": "America/New_York" },
+        }),
+    );
+    assert!(held(
+        "polars.linear_spaces",
+        json!({ "start": integer_literal(0), "end": integer_literal(1), "num_samples": before_the_epoch })
     ));
 }
 

@@ -178,6 +178,32 @@ fn the_key_of_a_join_is_counted_on_both_tables() {
 }
 
 #[test]
+fn a_key_of_left_on_and_right_on_is_counted_on_both_tables_at_a_count_of_one() {
+    // The counts of the calls are multiplied, not added, so a count of 1 on each side counts the
+    // pair once: strings of 166,666 characters on three rows of each side make 999,996, and of one
+    // character more 1,000,002.
+    for entry in ["LazyFrame.join", "LazyFrame.join_asof"] {
+        let joining = |length: usize| {
+            let key = repeated(column_call("s"), integer_literal(1), Vec::new());
+            let document = document(vec![step(
+                "s",
+                entry,
+                json!({
+                    "other": { "table": "other" },
+                    "left_on": { "list": [key.clone()] },
+                    "right_on": { "list": [key] },
+                }),
+            )]);
+            let strings = vec!["x".repeat(length); 3];
+            let table = df!("s" => strings).expect("a table");
+            past_what_is_asked(&document, &[&table, &table], &[])
+        };
+        assert!(!joining(166_666), "{entry}");
+        assert!(joining(166_667), "{entry}");
+    }
+}
+
+#[test]
 fn the_size_of_a_value_multiplies_the_count() {
     // 40,000 copies of a string of 10 characters on three rows are 1,200,000 characters.
     assert!(held(column_call("s"), integer_literal(40_000)));
