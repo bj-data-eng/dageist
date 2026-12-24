@@ -110,7 +110,7 @@ import {
   literalRoot,
 } from './model/requests';
 import { ROOT_FUNCTION_TONE, rootFunctionLayoutOf } from './model/rootFunctions';
-import { movesOf } from './model/moves';
+import { dropOf, movesOf } from './model/moves';
 import type { MoveOffer } from './model/moves';
 import { holdsValue, wrapPathOf, wrapRequest } from './model/wraps';
 import { OFFERED_INPUTS, actionsOf, expressionBodyOf, rootWordOf } from './model/words';
@@ -356,6 +356,8 @@ interface MethodTokenProps {
   readonly path: Path;
   /** Where the method is among the methods of its expression. */
   readonly index: number;
+  /** Where the method is among the methods of its group, counted from 0 as a drag counts them. */
+  readonly groupIndex: number;
   readonly call: CallView;
   /**
    * The dtypes after the root of the expression and after each of its methods, when the engine has
@@ -377,6 +379,7 @@ interface MethodTokenProps {
 function MethodToken({
   path,
   index,
+  groupIndex,
   call,
   dtypes,
   schema,
@@ -410,7 +413,7 @@ function MethodToken({
   );
   const { ref, handleRef, isDragSource } = useSortable({
     id: pathKey(path),
-    index,
+    index: groupIndex,
     group,
     type: `part:${group}`,
     accept: `part:${group}`,
@@ -644,7 +647,13 @@ export function ExpressionBlocks({
   const contextPositions = useContextPositions();
   const dtypes = prepared?.expressionDtypes.get(pathKey(path));
   const [insertion, setInsertion] = useState<Insertion | null>(null);
-  // An expression made by carrying a column on opens its list of methods as soon as it is shown.
+  // How many drags have ended in a move: the methods are drawn again from scratch after each.
+  const [round, setRound] = useState(0);
+  const redraw = useCallback(() => {
+    setRound((last) => last + 1);
+  }, []);
+  // An expression whose function must be given nothing opens its list of methods as soon as it is
+  // shown.
   const [opensMethods, setOpensMethods] = useState(
     () => fresh.id === `${freshKey(step.id, path)}:method`,
   );
@@ -652,13 +661,13 @@ export function ExpressionBlocks({
     setInsertion(null);
     setOpensMethods(false);
   }, []);
-  const { root, methods: allMethods } = expression;
+  const { root, methods } = expression;
   const expressionBody = expressionBodyOf(expression);
   const when = expressionBody.body === 'when' ? expressionBody.layout : null;
   // The methods of the condition (its `then`, further `when`/`then` pairs and `otherwise`) come
   // first, and the other methods after them.
   const before = when?.before ?? 0;
-  const methods = allMethods.slice(before);
+  const otherMethods = methods.slice(before);
   const rootPath = under(path, ROOT_SEGMENT);
   const rootWrong = wrongAt(rootPath);
   const rootCall = root.kind === 'call' ? root.call : null;
@@ -762,25 +771,29 @@ export function ExpressionBlocks({
 
   // Each expression sorts its own methods, so a method cannot leave its expression.
   const group = `expression:${step.id}:${pathKey(path)}`;
-  const names = methodNames(catalogue, methods);
+  const names = methodNames(catalogue, otherMethods);
   const methodsDrawn = (
     <DragDropProvider
+      key={round}
       {...partSettings}
       onDragEnd={(event) => {
         const dragged = event.operation.source;
         if (event.canceled || !isSortable(dragged)) return;
-        if (dragged.index !== dragged.initialIndex) {
-          void edits.moveMethod(under(path, methodSegment(dragged.initialIndex)), dragged.index);
-        }
+        const drop = dropOf(before, dragged.initialIndex, dragged.index);
+        if (drop === null) return;
+        // The drag moves the elements itself, and React, which draws the methods by their indices,
+        // does not move them back, whether the edit was made or refused.
+        void edits.moveMethod(under(path, methodSegment(drop.from)), drop.to).then(redraw, redraw);
       }}
     >
-      {methods.map((call, at) => {
+      {otherMethods.map((call, at) => {
         const index = before + at;
         return (
           <MethodToken
             key={index}
             path={under(path, methodSegment(index))}
             index={index}
+            groupIndex={at}
             call={call}
             dtypes={dtypes}
             schema={schema}
@@ -794,23 +807,17 @@ export function ExpressionBlocks({
   );
   // What a condition holds stands in a position inside the expression: its predicates in one, its
   // values in another.
-  const given = (method: number, label: string): React.JSX.Element => {
-    const call = methods[method];
+  const given = (method: number, call: CallView, label: string): React.JSX.Element => {
     const valuePath = under(path, methodSegment(method), parameterSegment('statement'));
     return (
       <ValueSlot
-        expression={expressionOf(
-          call === undefined ? undefined : namedArgumentOf(call, 'statement'),
-        )}
+        expression={expressionOf(namedArgumentOf(call, 'statement'))}
         path={valuePath}
         schema={schema}
         label={label}
         contextPositions={within(
           contextPositions,
-          contextPositionOfParameter(
-            call === undefined ? null : (catalogue.entries.get(call.entry) ?? null),
-            'statement',
-          ),
+          contextPositionOfParameter(catalogue.entries.get(call.entry) ?? null, 'statement'),
         )}
         argument={null}
         onSet={(request) => {
@@ -872,9 +879,7 @@ export function ExpressionBlocks({
     body = (
       <Lines>
         {casesOf(when).map((held, caseIndex) => {
-          const whenCall = held.whenIndex === null ? when.call : methods[held.whenIndex];
-          const entry =
-            whenCall === undefined ? null : (catalogue.entries.get(whenCall.entry) ?? null);
+          const entry = catalogue.entries.get(held.whenCall.entry) ?? null;
           const shownName = entry?.name ?? whenWord.text;
           const hint = entry?.hint ?? whenWord.hint;
           const first = held.further === null;
@@ -926,13 +931,7 @@ export function ExpressionBlocks({
                 </SyntaxUnit>
                 <ConditionBlocks
                   path={predicatesPath}
-                  argument={
-                    first
-                      ? when.predicates
-                      : whenCall === undefined
-                        ? undefined
-                        : namedArgumentOf(whenCall, CONDITION_PREDICATES)
-                  }
+                  argument={namedArgumentOf(held.whenCall, CONDITION_PREDICATES)}
                   schema={schema}
                   contextPositions={within(
                     contextPositions,
@@ -943,7 +942,11 @@ export function ExpressionBlocks({
               </Line>
               <Line>
                 <Word title={thenWord.hint}>{thenWord.text}</Word>
-                {given(held.thenIndex, `Value of ${pair}, where its condition is true`)}
+                {given(
+                  held.thenIndex,
+                  held.thenCall,
+                  `Value of ${pair}, where its condition is true`,
+                )}
               </Line>
             </Fragment>
           );
@@ -972,14 +975,18 @@ export function ExpressionBlocks({
         </Line>
         <Line>
           <Word title={otherwiseWord.hint}>{otherwiseWord.text}</Word>
-          {given(when.otherwise, `Value of ${otherwiseWord.text}, where no condition is true`)}
+          {given(
+            when.otherwise,
+            when.otherwiseCall,
+            `Value of ${otherwiseWord.text}, where no condition is true`,
+          )}
         </Line>
         {lacking.length > 0 && (
           <Line>
             <span className="font-sans text-xs text-wrong">{`not in the catalogue as ${lacking.join(', ')}`}</span>
           </Line>
         )}
-        {methods.length > 0 && <Line>{methodsDrawn}</Line>}
+        {otherMethods.length > 0 && <Line>{methodsDrawn}</Line>}
       </Lines>
     );
   } else if (expressionBody.body === 'element') {
@@ -1028,7 +1035,7 @@ export function ExpressionBlocks({
           [`${rootEntry?.name ?? rootCall.entry} · ${rootEntry?.hint ?? 'not in the catalogue'}`],
           `Function ${rootEntry?.name ?? rootCall.entry}, the root of the expression`,
         )}
-        methods={methods.length > 0 ? methodsDrawn : null}
+        methods={otherMethods.length > 0 ? methodsDrawn : null}
       />
     );
   } else if (expressionBody.body === 'literal') {
