@@ -142,7 +142,8 @@ pub enum Rule {
     /// of many beside one, and of another length beside any, in the in-memory and the streaming
     /// engine, whether the table has rows or not.
     EwmKeyMatchesTheValues,
-    /// A `Datetime` or a `Duration` built from numeric literals is no part of a join's key:
+    /// A `Datetime` or a `Duration` built from numeric literals is no part of a join's key or of a
+    /// predicate of `join_where`:
     /// Polars folds the call into a literal and names it by an alias, which a key may not hold
     /// anywhere: Polars refuses the key with `'alias' is not allowed in a join key`. A column among
     /// the parts, or a zone, leaves the call a call. The values may stop the folding, as a month of
@@ -199,6 +200,23 @@ pub enum Rule {
     /// an earlier one, beside a key on the other side that repeats the name it
     /// was paired with, makes the same pair again.
     JoinKeyNamesAreNotRepeated,
+    /// A predicate of `join_where` is elementwise, or a scalar literal: Polars' own analysis of the
+    /// expression, over the columns of both tables, says it is row separable and gives a value for
+    /// each row or one scalar. Polars accepts other predicates, such as an aggregation or a window,
+    /// whose rows can depend on `how`, on whether its engine is the in-memory or the streaming
+    /// engine, and on the number of threads. Where Polars cannot resolve the expression, the rule
+    /// says nothing and Polars gives its own refusal. The engine asks as it builds the step.
+    JoinWherePredicateIsElementwise,
+    /// A predicate of `join_where` selects no columns: Polars resolves a predicate without
+    /// expanding it, so it refuses a selection, also of one column, such as `first()`, `nth`, a
+    /// pattern, `col` of several names, `exclude`, `struct.unnest` and a field of a struct by its
+    /// index, with "not allowed in this context/location", whatever the rows, in the in-memory and
+    /// the streaming engine.
+    JoinWherePredicateIsNoSelection,
+    /// `join_where` is given at least one predicate: Polars refuses a call with none, with
+    /// "expected join keys/predicates", whatever the rows, in the in-memory and the streaming
+    /// engine.
+    JoinWhereTakesAPredicate,
     /// A duration literal, where a method parses a string as a duration, is a duration string
     /// Polars parses.
     DurationIsValid,
@@ -674,12 +692,13 @@ pub enum Rule {
     /// columns gives holds, and an expression that gives the same list on every table is left to
     /// Polars as well (#258).
     ReplacementListsHoldNoNull,
-    /// `alias` is no part of a join's key, nor are `row_index`, `ones`, `zeros`, `date`, `time`,
-    /// `cum_sum_horizontal`, `arg_sort_by` and a field of `struct` given by name, which Polars or
-    /// Python makes with an alias, `arg_sort_by` in Polars' own Rust function: Polars refuses it
-    /// wherever it is in the key, whatever the rows, with `'alias' is not allowed in a join key,
-    /// use 'with_columns' first`. The name methods are no alias, and a key may hold them after a
-    /// column it reads.
+    /// `alias` is no part of a join's key or of a predicate of `join_where`, nor are `row_index`,
+    /// `ones`, `zeros`, `date`, `time`, `cum_sum_horizontal`, `arg_sort_by` and a field of
+    /// `struct` given by name, which Polars or Python makes with an alias, `arg_sort_by` in Polars'
+    /// own Rust function: Polars refuses it wherever it
+    /// is in the key or the predicate, whatever the rows, with `'alias' is not allowed in a
+    /// join key, use 'with_columns' first`. The name methods are no alias, and a key may hold
+    /// them after a column it reads.
     AliasIsNoJoinKey,
     /// `name.keep` is applied to an expression that reads a column: Polars finds the name it keeps
     /// in the first column the expression reads, and refuses one that reads none, a numeric
@@ -792,7 +811,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 120] = [
+    pub const ALL: [Self; 123] = [
         Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
@@ -849,6 +868,9 @@ impl Rule {
         Self::IntegerBaseFitsThirtyTwoBits,
         Self::IsInTakesAList,
         Self::JoinKeyNamesAreNotRepeated,
+        Self::JoinWherePredicateIsElementwise,
+        Self::JoinWherePredicateIsNoSelection,
+        Self::JoinWhereTakesAPredicate,
         Self::JsonPathIsValid,
         Self::KeptOrderNeedsKeysOfTheRows,
         Self::KeyFlagsAreOneForEachKey,
@@ -979,6 +1001,9 @@ impl Rule {
             Self::JsonPathIsValid => "json-path-is-valid",
             Self::IsInTakesAList => "is-in-takes-a-list",
             Self::JoinKeyNamesAreNotRepeated => "join-key-names-are-not-repeated",
+            Self::JoinWherePredicateIsElementwise => "join-where-predicate-is-elementwise",
+            Self::JoinWherePredicateIsNoSelection => "join-where-predicate-is-no-selection",
+            Self::JoinWhereTakesAPredicate => "join-where-takes-a-predicate",
             Self::KeptOrderNeedsKeysOfTheRows => "kept-order-needs-keys-of-the-rows",
             Self::KeyFlagsAreOneForEachKey => "key-flags-are-one-for-each-key",
             Self::KeyIsElementwise => "key-is-elementwise",

@@ -302,6 +302,13 @@ pub fn step_entry(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepEntry> {
             setting_of("right_on")?,
             ("how", Setting::Word(JOIN_HOW.to_owned())),
         ],
+        "LazyFrame.join_where" => vec![
+            ("other", first_table()),
+            (
+                "predicates",
+                Setting::List(vec![Setting::started_predicate()]),
+            ),
+        ],
         "LazyFrame.join_asof" => vec![
             ("other", first_table()),
             setting_of("left_on")?,

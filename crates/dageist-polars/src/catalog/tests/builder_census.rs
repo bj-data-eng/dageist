@@ -276,7 +276,7 @@ fn baseline(entry: &Entry, frames: &Frames) -> Given {
         "Expr.over" => given.push(("partition_by", key("k"))),
         // The one placeholder of the template is written of one expression.
         "polars.format" => given.push(("args", key("a"))),
-        "polars.when" | "Then.when" | "ChainedThen.when" => {
+        "polars.when" | "Then.when" | "ChainedThen.when" | "LazyFrame.join_where" => {
             given.push(("predicates", expressions(vec![boolean(true)])));
         }
         _ => {}

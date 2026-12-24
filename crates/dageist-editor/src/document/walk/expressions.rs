@@ -51,8 +51,8 @@ use dageist_catalog::allowed::{
     rule_forbids_a_range_that_cannot_be_made, rule_refusal, rule_refusal_because, unknown_dtype,
 };
 use dageist_catalog::call::{
-    adds_an_alias, constants, datetime_parts, durations, floats, integers, json_paths, names,
-    non_literal_every, parsed_dtype, patterns, replacement_lists_refused, reshape_dimensions,
+    constants, datetime_parts, durations, floats, integers, json_paths, names, non_literal_every,
+    parsed_dtype, patterns, replacement_lists_refused, reshape_dimensions,
     reshape_dimensions_refused, time_zones, week_mask_refused, zfill_too_wide,
 };
 use dageist_catalog::{Applies, Counting};
@@ -605,12 +605,8 @@ impl Walker<'_> {
                 {
                     verdict = Verdict::Refused(refusal);
                 }
-                // A field given by name makes a struct with an alias, which the tables, measured
-                // with a field given by position, do not say Polars refuses in a join key.
-                if matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight)
-                    && adds_an_alias(root)
-                {
-                    verdict = Verdict::Refused(rule_refusal(Rule::AliasIsNoJoinKey));
+                if let Some(refusal) = self.refused_in_a_join(root, context)? {
+                    verdict = Verdict::Refused(refusal);
                 }
                 match &verdict {
                     Verdict::Refused(refusal) => self.refuse(refusal, false),
@@ -902,6 +898,19 @@ impl Walker<'_> {
                     && matches!(expression.root(), Root::Call(root) if may_be_excluded_from(root)))
             {
                 let refusal = rule_refusal(Rule::ExcludeFollowsASelection);
+                self.refuse(&refusal, false);
+                calls.push(WalkedCall {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                });
+                held_fields.push(None);
+                held_names.push(None);
+                cur = Cur::Dead;
+                last_end = None;
+                self.path.pop();
+                continue;
+            }
+            if let Some(refusal) = self.refused_in_a_join(method, context)? {
                 self.refuse(&refusal, false);
                 calls.push(WalkedCall {
                     follows: None,

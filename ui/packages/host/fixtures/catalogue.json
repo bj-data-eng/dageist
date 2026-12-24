@@ -16809,6 +16809,121 @@
       ]
     },
     {
+      "id": "LazyFrame.join_where",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "join_where",
+      "hint": "frame joined with another LazyFrame on predicates, such as inequalities",
+      "head": "Join table where",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "other",
+          "shown": "other",
+          "hint": "LazyFrame to join with",
+          "kind": {
+            "kind": "table"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "predicates",
+          "shown": "predicates",
+          "hint": "Boolean expressions over the columns of both frames, combined with &",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "contextPosition": {
+            "kind": "outer",
+            "name": "filter"
+          },
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "how",
+          "shown": "how",
+          "hint": "join strategy",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "inner",
+                "shown": "inner"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "full",
+                "shown": "full"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "inner"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "inner"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "suffix",
+          "shown": "suffix",
+          "hint": "suffix for columns of other with a duplicate name",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "_right"
+          },
+          "defaultSetting": {
+            "kind": "string",
+            "value": "_right",
+            "shown": "_right"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "LazyFrame.last",
       "applies": "frame",
       "grouped": null,

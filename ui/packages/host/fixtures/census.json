@@ -765,7 +765,7 @@
   "rules": [
     {
       "name": "alias-is-no-join-key",
-      "statement": "A join key must not hold `alias`, nor what adds one: `pl.row_index`, `pl.ones`, `pl.zeros`, `pl.date`, `pl.time`, `pl.cum_sum_horizontal`, `pl.arg_sort_by` or a field of `pl.struct` given by name. Add the column with `with_columns` in a step before the join, or rename it with a `name` method."
+      "statement": "A join key or a `join_where` predicate must not hold `alias`, nor what adds one: `pl.row_index`, `pl.ones`, `pl.zeros`, `pl.date`, `pl.time`, `pl.cum_sum_horizontal`, `pl.arg_sort_by` or a field of `pl.struct` given by name. Add the column with `with_columns` in a step before the join, rename it with a `name` method, or remove the alias from a predicate."
     },
     {
       "name": "angle-is-not-of-a-struct",
@@ -917,7 +917,7 @@
     },
     {
       "name": "filter-predicate-is-boolean",
-      "statement": "A `filter` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value."
+      "statement": "A `filter` or `join_where` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value."
     },
     {
       "name": "first-sorted-column-is-in-the-table",
@@ -929,7 +929,7 @@
     },
     {
       "name": "folded-function-is-no-join-key",
-      "statement": "A join key must not hold `pl.datetime` or `pl.duration` of literals only. Read a column in one of its arguments, or add the column with `with_columns` in a step before the join."
+      "statement": "A join key or a `join_where` predicate must not hold `pl.datetime` or `pl.duration` of literals only. Read a column in one of its arguments, or add the column with `with_columns` in a step before the join."
     },
     {
       "name": "format-places-are-the-arguments",
@@ -986,6 +986,18 @@
     {
       "name": "join-key-names-are-not-repeated",
       "statement": "A join must not pair the same two key names twice. Remove the repeated pair, or add a renamed column with `with_columns` in a step before the join."
+    },
+    {
+      "name": "join-where-predicate-is-elementwise",
+      "statement": "A predicate of `join_where` must be elementwise: it may not aggregate, sort, filter or explode values, nor read other rows. Compute such a value with `with_columns` in a step before the join, or filter the rows in a step after it."
+    },
+    {
+      "name": "join-where-predicate-is-no-selection",
+      "statement": "A predicate of `join_where` must not select columns, as `pl.first()`, `pl.nth`, `pl.all()`, `pl.exclude`, a pattern, `pl.col` of several names, `struct.unnest` and a field by its index do. Write `pl.col` of one name, or `struct.field` of one name, for each column."
+    },
+    {
+      "name": "join-where-takes-a-predicate",
+      "statement": "`join_where` takes at least one predicate. Add one over a column of each table, or use `join` with `how=\"cross\"` for every pair of rows."
     },
     {
       "name": "json-path-is-valid",

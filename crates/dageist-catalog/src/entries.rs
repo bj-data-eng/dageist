@@ -7,9 +7,10 @@
 use crate::choices::{
     AMBIGUOUS, APPROX_QUANTILE_METHOD, ASOF_STRATEGY, BUILD_SIDE, BUSINESS_ROLL, CLOSED,
     COLUMN_NAMING, CORRELATION_METHOD, DATE_DIFF_UNIT, EPOCH_UNIT, ERROR_TIGHTNESS, EXTRA_COLUMNS,
-    FILL_STRATEGY, HOW, MAINTAIN_ORDER, MAPPING_STRATEGY, MISSING_COLUMNS, NON_EXISTENT,
-    NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE,
-    STRING_ENCODING, TIME_UNIT, UNICODE_FORM, UNIQUE_KEEP, UPCAST, UPDATE_HOW, VALIDATE,
+    FILL_STRATEGY, HOW, JOIN_WHERE_HOW, MAINTAIN_ORDER, MAPPING_STRATEGY, MISSING_COLUMNS,
+    NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE,
+    SEARCH_SIDE, STRING_ENCODING, TIME_UNIT, UNICODE_FORM, UNIQUE_KEEP, UPCAST, UPDATE_HOW,
+    VALIDATE,
 };
 
 use super::{
@@ -4270,6 +4271,25 @@ pub(super) const ENTRIES: &[Entry] = &[
             boolean("coalesce", "True").keyword_only(),
             boolean("allow_exact_matches", "True").keyword_only(),
             boolean("check_sortedness", "True").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.join_where"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            required("other", Kind::Table, Shape::One),
+            PREDICATES,
+            optional("how", Kind::Choice(JOIN_WHERE_HOW), Shape::One, "'inner'").keyword_only(),
+            optional(
+                "suffix",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "'_right'",
+            )
+            .keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,

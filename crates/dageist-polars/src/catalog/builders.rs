@@ -911,6 +911,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "LazyFrame.join_asof",
         Build::Frame(two_tables::frame_join_asof),
     ),
+    ("LazyFrame.join_where", Build::Frame(frames::join_where)),
     ("LazyFrame.last", Build::Frame(frames::frame_last)),
     ("LazyFrame.limit", Build::Frame(frames::frame_head)),
     (

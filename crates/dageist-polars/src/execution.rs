@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use dageist_catalog::allowed::{self, Context, ContextPosition, Outer};
-use dageist_catalog::call::{durations, patterns};
+use dageist_catalog::call::{JOIN_WHERE, durations, join_where_suffix, patterns};
 use dageist_catalog::{Entry, Finish, GroupValues, Kind};
 use dageist_engine_contract::polars::{QueryError, QuestionContext, TemporalDtype};
 use dageist_engine_contract::{
@@ -609,6 +609,9 @@ impl Builder<'_> {
         let (entry, build) = self.operation(call)?;
         self.elements = self.values_of_a_group(entry, call);
         let arguments = self.arguments(call, entry)?;
+        if entry.id().as_str() == JOIN_WHERE {
+            self.predicates_are_elementwise(call, &arguments)?;
+        }
         match build {
             Build::Frame(build) => {
                 if self.probe.is_some() {
@@ -668,6 +671,37 @@ impl Builder<'_> {
             }
             _ => self.out_of_order(FRAME_METHOD, entry),
         }
+    }
+
+    /// The columns that the predicates of `call`, a `join_where`, read: those of the table the
+    /// step begins with and of its second table `second`, `None` where Polars resolves no schema of
+    /// the second or two columns take one name.
+    fn columns_of_both(&self, call: &Call, second: LazyFrame) -> Option<NativeSchema> {
+        let second = second.clone().collect_schema().ok()?;
+        crate::catalog::columns_of_a_join_where(&self.schema, &second, join_where_suffix(call))
+    }
+
+    /// Refuses a `join_where` whose predicate Polars' own analysis says is not elementwise, over
+    /// the columns of both tables. Where those columns or the analysis of a predicate are not
+    /// known, Polars gives its own refusal.
+    fn predicates_are_elementwise(&self, call: &Call, arguments: &Arguments) -> Result<(), Stop> {
+        let second = self.built(arguments.table("other"))?;
+        let Some(both) = self.columns_of_both(call, second) else {
+            return Ok(());
+        };
+        let predicates = self.built(arguments.expressions("predicates"))?;
+        let Some(at) = crate::catalog::predicate_that_is_not_elementwise(&predicates, &both) else {
+            return Ok(());
+        };
+        Err(Stop::Located {
+            path: vec![
+                Segment::Parameter("predicates".to_owned()),
+                Segment::Item(at),
+            ],
+            cause: Some(Box::new(RunCause::NotAllowed(allowed::rule_refusal(
+                Rule::JoinWherePredicateIsElementwise,
+            )))),
+        })
     }
 
     /// Keeps the conditions of a call of `having`, with the location of each.
@@ -801,6 +835,26 @@ impl Builder<'_> {
             .map(|schema| schema.iter_names().map(ToString::to_string).collect())
     }
 
+    /// Where the dtypes are wanted and the columns of both tables of `call`, a `join_where`, are
+    /// known, makes the probe an empty table of them, and gives the probe it replaces.
+    fn probe_of_both(&mut self, call: &Call) -> Result<Option<LazyFrame>, Stop> {
+        let Some(Value::Table(name)) = call.argument("other") else {
+            return Ok(None);
+        };
+        let Some(second) = table(self.engine, self.inputs, name).map_err(Stop::Engine)? else {
+            return Ok(None);
+        };
+        if self.probe.is_none() {
+            return Ok(None);
+        }
+        let Some(both) = self.columns_of_both(call, second) else {
+            return Ok(None);
+        };
+        Ok(self
+            .probe
+            .replace(DataFrame::empty_with_schema(&both).lazy()))
+    }
+
     /// The arguments of `call`, built, and checked as the catalogue checks them.
     fn arguments(&mut self, call: &Call, entry: &'static Entry) -> Result<Arguments, Stop> {
         let id = entry.id().as_str();
@@ -811,6 +865,13 @@ impl Builder<'_> {
                 .push(Segment::Parameter(argument.parameter().to_owned()));
             let position = ContextPosition::of_parameter(id, argument.parameter());
             self.positions.extend(position);
+            // A predicate of `join_where` sees the columns of both tables, which it is judged
+            // against as the other arguments are against the table of the step.
+            let before_both = if id == JOIN_WHERE && argument.parameter() == "predicates" {
+                self.probe_of_both(call)?
+            } else {
+                None
+            };
             // An expression in a position that is evaluated against another
             // table's columns, as a join's `right_on` is, sees that table's.
             let other = match position {
@@ -865,6 +926,9 @@ impl Builder<'_> {
                 if let [dtype] = dtypes.as_slice() {
                     dtypes_given.push((argument.parameter().to_owned(), dtype.clone()));
                 }
+            }
+            if let Some(before) = before_both {
+                self.probe = Some(before);
             }
             given.push((argument.parameter(), built));
             if position.is_some() {

@@ -65,5 +65,18 @@ fn a_walk_asks_only_for_its_named_other_table_and_propagates_engine_failure() {
         .walk(0, &schema, &facts, questions)
         .expect_err("the requested table schema needs the engine");
     assert!(error.is_cancelled());
-    assert_eq!(facts.requested.into_inner(), ["newer"]);
+    assert_eq!(facts.requested.replace(Vec::new()), ["newer"]);
+
+    let join_where = checked_call(
+        dageist_catalog::entry("LazyFrame.join_where").expect("join_where"),
+        [("other", Value::Table("paired".to_owned()))],
+    )
+    .expect("a join_where call");
+    let step = Step::new(StepId::new("join_where").expect("a name"), join_where)
+        .expect("a join_where step");
+    let error = step
+        .walk(0, &schema, &facts, questions)
+        .expect_err("the requested table schema needs the engine");
+    assert!(error.is_cancelled());
+    assert_eq!(facts.requested.into_inner(), ["paired"]);
 }

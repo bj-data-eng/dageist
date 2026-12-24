@@ -476,8 +476,8 @@ fn every_argument_a_new_step_is_added_with_is_a_parameter_of_its_entry() {
         .iter()
         .filter_map(|entry| step_entry(entry, &frame).map(|added| (entry, added)))
         .collect();
-    // The fifty steps of the catalogue.
-    assert_eq!(steps.len(), 50);
+    // The fifty-one steps of the catalogue.
+    assert_eq!(steps.len(), 51);
     for (entry, added) in steps {
         for (name, _) in added.arguments() {
             assert!(

@@ -77,6 +77,15 @@ cells names the outcome in a `Known` line.
   of the nested column, which takes values in both tables, also where the other `by` column holds
   nulls alone in both. The in-memory engine answers. The `Known` line is in
   [`join_asof.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs).
+- `!=` over the pairs of a cross join, in `join_where` or in a `filter` after a cross join, in the
+  in-memory engine, of a `Struct` column and a `Null` column, or of two `Struct` columns of nulls
+  alone, at two or more threads; and of a `Struct` column of the first table that holds a null and a
+  `Struct` column, at a lowest thread count that depends on the counts of rows and on where the null
+  is: on three rows a table, two threads or more where the first row is null and three or more where
+  a later row is; one thread or more where the first table is one null row and the second has two
+  rows or more. The `Known` lines of the first two forms are in
+  [`join_where.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/join_where.rs); no grid
+  holds the third, as the world has no null `Struct`.
 - A `Date` or a `Datetime` out of range as an operand of `concat_list` or
   `format`. The `Known` lines are in
   [`gathering.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/gathering.rs),

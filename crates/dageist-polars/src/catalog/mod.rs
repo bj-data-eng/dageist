@@ -8,6 +8,7 @@ mod arguments;
 mod builders;
 mod condition;
 mod duration;
+mod join_where;
 mod nested;
 mod nested_values;
 mod refusals;
@@ -24,6 +25,8 @@ pub use builders::Build;
 pub use condition::Conditional;
 pub(crate) use duration::{TOO_LARGE, fits_polars};
 pub use duration::{any_datetime, check_duration, counted_key};
+pub use join_where::columns_of_a_join_where;
+pub(crate) use join_where::predicate_that_is_not_elementwise;
 pub(crate) use refusals::{
     WindowIn, engine_error, key_that_panics_a_count_of_groups, window_resolved_without_a_column,
 };

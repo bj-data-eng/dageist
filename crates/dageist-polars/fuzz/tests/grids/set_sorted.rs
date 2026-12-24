@@ -404,9 +404,15 @@ fn filled(strategy: &str) -> Value {
     )
 }
 
+/// The labels of the two steps of `join_where`, the other table as it is and marked.
+const JOIN_WHERE_STEPS: [&str; 2] = [
+    "join_where, the column below that of the other table",
+    "join_where, the column below that of the other table, which is marked",
+];
+
 /// The catalogued steps that follow a claim: every step of a table, a join of every `how`, and an
-/// asof join, a merge and an update by the column, the other table of each as it is and holding
-/// the claim too.
+/// asof join, a `join_where` by an inequality, a merge and an update by the column, the other
+/// table of each as it is and holding the claim too.
 fn afters() -> Vec<After> {
     let mut steps = vec![
         after("sort as claimed", |claim| {
@@ -652,6 +658,19 @@ fn afters() -> Vec<After> {
                 )
             },
         ),
+        after_join(JOIN_WHERE_STEPS[0], JOIN_WHERE_STEPS[1], |claim| {
+            let other = format!("{}_right", claim.column);
+            then(
+                "LazyFrame.join_where",
+                json!({
+                    "other": { "table": "other" },
+                    "predicates": many(vec![column_then(
+                        claim.column,
+                        vec![call("Expr.lt", json!({ "other": column(&other) }))],
+                    )]),
+                }),
+            )
+        }),
         after_join(
             "merge_sorted by the column",
             "merge_sorted by the column, the other table marked",
@@ -1165,7 +1184,8 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
                     "the greatest over the column",
                     "with_columns_seq, the greatest over the column",
                     "pivot the greatest of the column",
-                ]),
+                ])
+                .chain(JOIN_WHERE_STEPS),
             ),
             "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell what \
              a call on one of them gives, where Polars allows the calls it can make of them (#237)",
@@ -1177,7 +1197,21 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
             "before `Expr.is_null`",
             "before `Expr.max`",
             "before `Expr.cast`",
+            "before `Expr.lt`",
         ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .contains_one_of("column", ["List(", "Array(", "Struct("])
+                .one_of("step", JOIN_WHERE_STEPS)
+                .is("data", "no rows")
+                .one_of("engine", ["streaming", "the one Polars picks"]),
+            "the tables record that Polars refuses an order comparison of lists, arrays or structs \
+             where it compares values, and the walk refuses it as in a `filter`; a table of no rows makes no \
+             pair of rows to compare, and the streaming engine, which the one Polars picks may be, \
+             answers: stricter by design",
+        )
+        .saying("tables of Polars at Execution: cannot perform '<' comparison"),
         Known::new(
             Kind::WalkRefusesOnly,
             lists().one_of("step", fills),
@@ -1329,6 +1363,41 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
              threads Polars has; a release build does not check it, so that a claim that is false \
              of the rows is the data's",
         ));
+        known.push(
+            Known::new(
+                Kind::PolarsPanicked,
+                Pattern::new()
+                    .one_of("step", JOIN_WHERE_STEPS)
+                    .one_of("data", ["in the other order", "a null between two values"])
+                    .is("run", "as one plan")
+                    .one_of("engine", ["streaming", "the one Polars picks"]),
+                "a debug build of Polars asserts, where the streaming engine joins by a range, \
+                 that the side it searches is sorted, which it takes from the claim without \
+                 sorting it; rows that the claim of an order is false of break it, in the \
+                 streaming engine, which the one Polars picks may be, where Polars has two or \
+                 more threads, so that a run names more or fewer of these cells, or none, by the \
+                 threads Polars has; a release build does not check it and may give other pairs, \
+                 so that a claim that is false of the rows is the data's",
+            )
+            .saying("point input to range-join node is not sorted correctly"),
+        );
+        known.push(
+            Known::new(
+                Kind::PolarsPanicked,
+                Pattern::new()
+                    .one_of("column", ["Binary", "Boolean", "String"])
+                    .is("step", JOIN_WHERE_STEPS[1])
+                    .is("data", "a null between two values")
+                    .is("engine", "in memory"),
+                "a debug build of Polars asserts, where the in-memory engine reads the last value \
+                 that is no null of the column of the other table, which is marked as sorted, \
+                 that the row it takes there holds one; rows with a null between two values break \
+                 it, where Polars has one or two threads and not where it has three or four, so \
+                 that a run names these cells or none by the threads Polars has; a release build \
+                 does not check it, so that a claim that is false of the rows is the data's",
+            )
+            .saying("incorrect sorted flag"),
+        );
     } else {
         known.extend(fills_that_find_no_value(unordered));
     }

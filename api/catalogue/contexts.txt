@@ -56,7 +56,7 @@
 #
 # The rules column names the rules that govern the line, which dageist holds and Polars
 # does not. The outcome is Polars' alone, whatever the rules say. The rules are:
-#   alias-is-no-join-key: A join key must not hold `alias`, nor what adds one: `pl.row_index`, `pl.ones`, `pl.zeros`, `pl.date`, `pl.time`, `pl.cum_sum_horizontal`, `pl.arg_sort_by` or a field of `pl.struct` given by name. Add the column with `with_columns` in a step before the join, or rename it with a `name` method.
+#   alias-is-no-join-key: A join key or a `join_where` predicate must not hold `alias`, nor what adds one: `pl.row_index`, `pl.ones`, `pl.zeros`, `pl.date`, `pl.time`, `pl.cum_sum_horizontal`, `pl.arg_sort_by` or a field of `pl.struct` given by name. Add the column with `with_columns` in a step before the join, rename it with a `name` method, or remove the alias from a predicate.
 #   angle-is-not-of-a-struct: `arctan2` does not take a `Struct` as `y` or `x`. Apply it to a field, as `struct.field("a")` does, or to another column.
 #   append-without-upcast-meets-one-dtype: The expression and `other` of `append` with `upcast=False` must have one dtype. Cast them to one dtype, or set `upcast=True`.
 #   array-cut-is-of-a-constant: `n`, `offset` and `length` of `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` must be integer constants: an integer literal, a literal with an integer dtype, a cast of one to an integer dtype, or a difference of them. Write an integer literal, or set `as_array=False`.
@@ -94,10 +94,10 @@
 #   field-names-fit-the-struct: `struct.rename_fields` and `arr.to_struct` take one name per field, and the fields of a `Struct` must have distinct names. Give one distinct name per field.
 #   fill-null-limit-needs-a-direction: `limit` of `fill_null` requires `strategy` `forward` or `backward`. Set `strategy` to one of them, or remove `limit`.
 #   fill-null-takes-a-value-or-a-strategy: `fill_null` takes exactly one of `value` and `strategy`. Set one and remove the other.
-#   filter-predicate-is-boolean: A `filter` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value.
+#   filter-predicate-is-boolean: A `filter` or `join_where` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value.
 #   first-sorted-column-is-in-the-table: `set_sorted` marks the first column it names as sorted, so the table must have that column. Give a column of the table as the first name, or remove the step.
 #   flat-number-is-no-list: `indices` of `list.gather`, `other` of `arr.dot` and `list.concat` beside an `Array` take no integer or float literal without an explicit dtype, nor an expression of such literals. Give a list literal or a column.
-#   folded-function-is-no-join-key: A join key must not hold `pl.datetime` or `pl.duration` of literals only. Read a column in one of its arguments, or add the column with `with_columns` in a step before the join.
+#   folded-function-is-no-join-key: A join key or a `join_where` predicate must not hold `pl.datetime` or `pl.duration` of literals only. Read a column in one of its arguments, or add the column with `with_columns` in a step before the join.
 #   format-places-are-the-arguments: `f_string` of `pl.format` must hold only `{}` placeholders, one per expression in `args`, and write a literal brace as `{{` or `}}`. Correct the placeholders, or add or remove an expression.
 #   gather-indices-are-whole-numbers: The indices of `gather` must be of an integer dtype. Cast them to an integer dtype such as `Int64`.
 #   group-keys-depend-on-the-table: A `group_by` finished by `len` needs a key that reads the table, or keys that are all scalars. Use a key that reads a column, or add the values in a step before the `group_by`.
@@ -112,6 +112,9 @@
 #   integer-base-fits-thirty-two-bits: `base` of `str.to_integer`, given as a literal, must be `0 <= base <= 2^32 - 1`. Set `base` to an integer in that range.
 #   is-in-takes-a-list: `other` of `is_in` must be a `List` or `Array` one level deeper than the expression. Implode it, or give a list literal.
 #   join-key-names-are-not-repeated: A join must not pair the same two key names twice. Remove the repeated pair, or add a renamed column with `with_columns` in a step before the join.
+#   join-where-predicate-is-elementwise: A predicate of `join_where` must be elementwise: it may not aggregate, sort, filter or explode values, nor read other rows. Compute such a value with `with_columns` in a step before the join, or filter the rows in a step after it.
+#   join-where-predicate-is-no-selection: A predicate of `join_where` must not select columns, as `pl.first()`, `pl.nth`, `pl.all()`, `pl.exclude`, a pattern, `pl.col` of several names, `struct.unnest` and a field by its index do. Write `pl.col` of one name, or `struct.field` of one name, for each column.
+#   join-where-takes-a-predicate: `join_where` takes at least one predicate. Add one over a column of each table, or use `join` with `how="cross"` for every pair of rows.
 #   json-path-is-valid: `json_path` of `str.json_path_match` must be a valid JSON path, such as `$.a` or `$[0]`. Correct it.
 #   kept-order-needs-keys-of-the-rows: With `maintain_order=True`, a `group_by` key must be a scalar or as long as the table. Use a column, or set `maintain_order=False`.
 #   key-flags-are-one-for-each-key: `descending`, `nulls_last` and `reverse` must each be one Boolean, or a list of one Boolean per key with no null. Give one per key, or a single Boolean.

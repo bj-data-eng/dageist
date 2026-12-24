@@ -5,7 +5,8 @@
  * option, and each step. For each part this asks the functions the components call
  * whether the editor has an action that makes it: the root of an expression from the list at
  * its position, a method by adding after the part before it, an argument or an option from the
- * control its parameter gets, a step from the list of steps; and whether the step says something.
+ * control its parameter gets, a step from the list of steps; whether a column of a second table that
+ * an expression reads is offered there; and whether the step says something.
  * It is not part of the package's front door.
  */
 
@@ -42,7 +43,10 @@ import {
   valueSegment,
   whenOf,
   listedOf,
+  namedArgumentOf,
 } from '../src/model/doc';
+import { tableReadBy } from '../src/model/inputs';
+import type { Schema } from '../src/model/schema';
 import type { Cover, Gap, RootKind } from '../src/model/limits';
 import { FOUND_BY, coverKey } from '../src/model/limits';
 import { methodFamilies, rootOffers } from '../src/model/offers';
@@ -168,6 +172,43 @@ export function argumentFits(control: ParameterControl, value: ArgumentView): st
         : `a ${value.kind}, where a Boolean or a choice for each item is drawn`;
     default:
       return control satisfies never;
+  }
+}
+
+/** Returns the name of each column that an expression inside `value` reads by its name. */
+function columnsNamed(value: ArgumentView): readonly string[] {
+  const inCall = (call: CallView): readonly string[] => {
+    const name = columnNameOf(call);
+    return name === null ? call.arguments.flatMap((given) => columnsNamed(given.value)) : [name];
+  };
+  switch (value.kind) {
+    case 'expression': {
+      const root = value.root.kind === 'call' ? inCall(value.root.call) : [];
+      return [...root, ...value.methods.flatMap(inCall)];
+    }
+    case 'list':
+      return value.items.flatMap(columnsNamed);
+    case 'pairs':
+      return value.pairs.flatMap((entry) => [
+        ...columnsNamed(entry.key),
+        ...columnsNamed(entry.value),
+      ]);
+    case 'columns':
+    case 'field':
+    case 'integer':
+    case 'float':
+    case 'string':
+    case 'boolean':
+    case 'choice':
+    case 'dtype':
+    case 'duration':
+    case 'pattern':
+    case 'timeZone':
+    case 'table':
+    case 'path':
+      return [];
+    default:
+      return value satisfies never;
   }
 }
 
@@ -306,6 +347,7 @@ class Rebuild {
         this.gap({ kind: 'stepParameter', entry: call.entry, parameter: given.parameter }, at);
         continue;
       }
+      this.secondTable(at, call, parameter, given.value, result.before);
       const line = given.parameter === CONDITION_PREDICATES && head.has(given.parameter);
       this.argument(
         at,
@@ -315,6 +357,41 @@ class Rebuild {
         report,
         line,
       );
+    }
+  }
+
+  /** Returns the columns of the connected table `name`. */
+  private columnsOf(name: string): Schema {
+    const table = this.inputs.find((input) => input.name === name);
+    return table?.kind === 'table' ? table.columns : [];
+  }
+
+  /**
+   * Notes a gap where an expression of an argument of the step `call` reads a column of the second
+   * table that the step names, under its name or with the suffix after it, and the editor does not
+   * offer it there. `before` is the columns the step is given.
+   */
+  private secondTable(
+    piece: string,
+    call: CallView,
+    parameter: ParameterView,
+    value: ArgumentView,
+    before: Schema,
+  ): void {
+    const named = namedArgumentOf(call, 'other');
+    if (named?.kind !== 'table') return;
+    const second = this.columnsOf(named.name);
+    const read = tableReadBy(parameter, call, null);
+    const offered = read === null ? before : this.columnsOf(read);
+    const given = namedArgumentOf(call, 'suffix');
+    const suffix = given?.kind === 'string' ? given.value : '_right';
+    const unoffered = columnsNamed(value).some(
+      (name) =>
+        !offered.some((column) => column.name === name) &&
+        second.some((column) => column.name === name || `${column.name}${suffix}` === name),
+    );
+    if (unoffered) {
+      this.gap({ kind: 'secondTable', entry: call.entry, parameter: parameter.name }, piece);
     }
   }
 

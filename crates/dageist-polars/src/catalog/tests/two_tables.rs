@@ -1,12 +1,16 @@
-//! The steps that take a second table but `join`, `merge_sorted` and `update`, built through the
-//! catalogue. The expected values are what Python Polars 2.2.0 gives of the same tables, derived by
-//! hand.
+//! The steps that take a second table but `join`: `join_where`, `merge_sorted` and `update`, built
+//! through the catalogue. The expected values are what Python Polars 2.2.0 gives of the same
+//! tables, derived by hand.
 
-use polars::prelude::{DataFrame, DataType, DslPlan, IntoLazy, LazyFrame, MaintainOrderJoin, df};
+use polars::prelude::{
+    DataFrame, DataType, DslPlan, IntoLazy, LazyFrame, MaintainOrderJoin, col, df, lit,
+};
 
 use crate::catalog::{Argument, Arguments};
 
-use super::build::{boolean, choice, columns, integers, many, run, schema, step};
+use super::build::{
+    boolean, choice, columns, expression_arg, integers, many, names, run, schema, step, string,
+};
 
 /// The merge of `left` and `right` by the columns `key`, with `maintain_order` as given.
 fn merged(
@@ -356,4 +360,130 @@ fn update_refuses_on_beside_a_key_of_one_table_and_a_key_its_table_lacks() {
         refused(&[("left_on", &["k"]), ("right_on", &["zz"])])
             .contains("right join column 'zz' not found")
     );
+}
+
+/// The row of a `join_where` of [`first_and_second`]: `k` and `v` of the first table, then `k` and
+/// `w` of the second.
+type JoinedRow = (Option<i64>, Option<String>, Option<i64>, Option<i64>);
+
+/// The two tables of the `join_where` tests.
+fn first_and_second() -> (LazyFrame, LazyFrame) {
+    let first = df!("k" => [1_i64, 2, 5], "v" => ["a", "b", "c"])
+        .expect("a table")
+        .lazy();
+    let second = df!("k" => [2_i64, 3, 0], "w" => [10_i64, 20, 30])
+        .expect("a table")
+        .lazy();
+    (first, second)
+}
+
+/// The rows of a `join_where` of the two tables with `predicates` and `how` and `suffix` as given,
+/// in order, as Polars keeps no order of its own.
+fn joined_where(
+    predicates: Vec<Argument>,
+    how: Option<&str>,
+    suffix: Option<&str>,
+) -> (Vec<String>, Vec<JoinedRow>) {
+    let (first, second) = first_and_second();
+    let mut arguments = Arguments::new()
+        .with("other", Argument::Table(second))
+        .with("predicates", many(predicates));
+    if let Some(how) = how {
+        arguments = arguments.with("how", choice(how));
+    }
+    if let Some(suffix) = suffix {
+        arguments = arguments.with("suffix", string(suffix));
+    }
+    let joined = step("LazyFrame.join_where", first, &arguments).expect("a join_where");
+    let names = names(joined.clone());
+    let frame = run(joined);
+    let second_key = frame
+        .column(&names[2])
+        .expect("a column")
+        .i64()
+        .expect("integers")
+        .iter()
+        .collect::<Vec<_>>();
+    let values = frame
+        .column("v")
+        .expect("a column")
+        .str()
+        .expect("strings")
+        .iter()
+        .map(|value| value.map(ToOwned::to_owned))
+        .collect::<Vec<_>>();
+    let firsts = integers(&frame, "k");
+    let weights = integers(&frame, "w");
+    let mut rows: Vec<JoinedRow> = (0..frame.height())
+        .map(|at| (firsts[at], values[at].clone(), second_key[at], weights[at]))
+        .collect();
+    rows.sort();
+    (names, rows)
+}
+
+/// `k` of the first table is less than the `k` of the second one, named `second`.
+fn k_below(second: &str) -> Argument {
+    expression_arg(col("k").lt(col(second)))
+}
+
+/// A row of values in both tables.
+fn matched(k: i64, v: &str, second: i64, w: i64) -> JoinedRow {
+    (Some(k), Some(v.to_owned()), Some(second), Some(w))
+}
+
+#[test]
+fn join_where_keeps_the_pairs_of_rows_and_the_rows_without_a_match_that_how_says() {
+    // `lf.join_where(other, pl.col("k") < pl.col("k_right"), how=how)` of
+    // k: 1, 2, 5 with v: a, b, c and k: 2, 3, 0 with w: 10, 20, 30. The pairs in which k is below
+    // k_right are (1, 2), (1, 3) and (2, 3); the row of 5 has no match in the first table, and the
+    // row of 0 none in the second.
+    let pairs = [
+        matched(1, "a", 2, 10),
+        matched(1, "a", 3, 20),
+        matched(2, "b", 3, 20),
+    ];
+    let first_alone = (Some(5), Some("c".to_owned()), None, None);
+    let second_alone = (None, None, Some(0), Some(30));
+    let kept = |how| joined_where(vec![k_below("k_right")], how, None).1;
+    let sorted = |mut rows: Vec<JoinedRow>| {
+        rows.sort();
+        rows
+    };
+    assert_eq!(kept(None), pairs);
+    assert_eq!(kept(Some("inner")), pairs);
+    assert_eq!(
+        kept(Some("left")),
+        sorted([pairs.to_vec(), vec![first_alone.clone()]].concat())
+    );
+    assert_eq!(
+        kept(Some("right")),
+        sorted([pairs.to_vec(), vec![second_alone.clone()]].concat())
+    );
+    assert_eq!(
+        kept(Some("full")),
+        sorted([pairs.to_vec(), vec![first_alone, second_alone]].concat())
+    );
+}
+
+#[test]
+fn join_where_keeps_the_pairs_that_every_predicate_is_true_of() {
+    // Of the pairs with k below k_right, those with w above 10.
+    let above = expression_arg(col("w").gt(lit(10_i64)));
+    assert_eq!(
+        joined_where(vec![k_below("k_right"), above], None, None).1,
+        [matched(1, "a", 3, 20), matched(2, "b", 3, 20)]
+    );
+}
+
+#[test]
+fn join_where_names_a_column_of_the_second_table_with_the_suffix_it_is_given() {
+    // The columns of `lf.join_where(other, pl.col("k") < pl.col("k_x"), suffix="_x")`, and with the
+    // suffix `_right` where none is given: only `k` is in both tables.
+    assert_eq!(
+        joined_where(vec![k_below("k_right")], None, None).0,
+        ["k", "v", "k_right", "w"]
+    );
+    let (columns, rows) = joined_where(vec![k_below("k_x")], None, Some("_x"));
+    assert_eq!(columns, ["k", "v", "k_x", "w"]);
+    assert_eq!(rows.len(), 3);
 }
