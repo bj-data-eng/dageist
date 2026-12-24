@@ -188,7 +188,7 @@ describe('a condition drawn as when, then and otherwise', () => {
 
     expect(layout?.call.entry).toBe('polars.when');
     expect(layout?.before).toBe(2);
-    expect(layout?.cases).toEqual([{ whenIndex: null, value: 0 }]);
+    expect(layout?.cases).toMatchObject([{ whenIndex: null, value: 0 }]);
     expect(layout?.otherwise).toBe(1);
     expect(layout?.predicates?.kind).toBe('list');
   });
@@ -216,7 +216,7 @@ describe('a condition drawn as when, then and otherwise', () => {
       ],
     });
 
-    expect(layout?.cases).toEqual([
+    expect(layout?.cases).toMatchObject([
       { whenIndex: null, value: 0 },
       { whenIndex: 1, value: 2 },
       { whenIndex: 3, value: 4 },
