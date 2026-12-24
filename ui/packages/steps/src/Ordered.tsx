@@ -9,22 +9,16 @@
 
 import { PointerActivationConstraints, PointerSensor } from '@dnd-kit/dom';
 import { DragDropProvider } from '@dnd-kit/react';
-import { isSortable, useSortable } from '@dnd-kit/react/sortable';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useSortable } from '@dnd-kit/react/sortable';
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef } from 'react';
 
 import type { EntryWrapProps, RowWrapProps } from '@dageist/design';
 import { Dragged, GRIP } from '@dageist/design';
 
 import { DragSettingsContext, pointerOnly } from './Expression';
+import { useDrags } from './drags';
 import type { StepEdits } from './editor';
+import type { Drop } from './model/drags';
 import type { Reordering } from './model/ordering';
 
 /**
@@ -65,13 +59,16 @@ const ListContext = createContext('');
 interface OrderedProps {
   /** Tells the list from every other, so that a thing cannot be put down in another list. */
   readonly list: string;
-  /** Says what was put down, when it was put at another index than it was picked up at. */
-  readonly onDrop: (dropped: Dropped) => unknown;
+  /**
+   * Makes the edit of what was put down, when it was put at another index than it was picked up at.
+   * Says whether the things then stand where they are drawn, or is `null` where no edit is made.
+   */
+  readonly onDrop: Drop<Dropped>;
   /**
    * Whether the things are drawn by their indices, so that the one at an index is another after a
    * move. Dragging moves their elements itself, and React, which sees the same things at the same
-   * indices, does not move them back, so the things are drawn again from scratch once the edit
-   * has been made. Things drawn by what identifies them need no such thing.
+   * indices, does not move them back, so the things are drawn again from scratch after every
+   * move. Things drawn by what identifies them are drawn again only where the move was not made.
    */
   readonly byIndex?: boolean;
   readonly children: React.ReactNode;
@@ -90,32 +87,15 @@ export function Ordered({
   // of a row. These lists leave it out: their buttons keep their own attributes and nothing
   // around them becomes a tab stop or a button.
   const dragSettings = useMemo(() => pointerOnly(settings), [settings]);
-  const [round, setRound] = useState(0);
+  const drags = useDrags(({ group, from, to, element }) => {
+    const part = group.slice(list.length + 1);
+    if (part !== 'thing' && part !== 'line' && part !== 'row') return null;
+    const made = onDrop({ part, from, to, element });
+    return byIndex && made !== null ? made.then(() => false) : made;
+  });
   return (
     <ListContext.Provider value={list}>
-      <DragDropProvider
-        key={byIndex ? round : 0}
-        {...dragSettings}
-        onDragEnd={(event) => {
-          const dragged = event.operation.source;
-          if (event.canceled || !isSortable(dragged)) return;
-          if (dragged.index === dragged.initialIndex) return;
-          const part = String(dragged.group).slice(list.length + 1);
-          if (part !== 'thing' && part !== 'line' && part !== 'row') return;
-          const made = onDrop({
-            part,
-            from: dragged.initialIndex,
-            to: dragged.index,
-            element: dragged.element,
-          });
-          if (byIndex) {
-            const redraw = (): void => {
-              setRound((before) => before + 1);
-            };
-            void Promise.resolve(made).then(redraw, redraw);
-          }
-        }}
-      >
+      <DragDropProvider key={drags.round} {...dragSettings} {...drags.handlers}>
         {children}
       </DragDropProvider>
     </ListContext.Provider>

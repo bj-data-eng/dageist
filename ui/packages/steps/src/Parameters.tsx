@@ -434,8 +434,9 @@ function ColumnsDrawing({
           // The columns folded away behind a count are not among those a column is dropped among.
           const shown = entriesInView(dropped.element) ?? names.length;
           const to = landing(dropped.from, dropped.to, shown);
-          if (to !== null) void onMove(dropped.from, to);
-        } else if (dropped.part === 'row') {
+          return to === null ? null : onMove(dropped.from, to);
+        }
+        if (dropped.part === 'row') {
           const dragged = dragInBlock(layout, names, rowsFor(narrowed), dropped.from, dropped.to);
           if (dragged !== null) {
             // The row moves, and goes back if the engine did not make the move.
@@ -444,11 +445,21 @@ function ColumnsDrawing({
             const restore = (): void => {
               setKept((now) => (now === dragged.layout ? before : now));
             };
-            onMove(dragged.move.from, dragged.move.to).then((made) => {
-              if (!made) restore();
-            }, restore);
+            // The rows are drawn in the order of the layout, which moves them back by itself, so
+            // the open list is not drawn again.
+            return onMove(dragged.move.from, dragged.move.to).then(
+              (made) => {
+                if (!made) restore();
+                return true;
+              },
+              () => {
+                restore();
+                return true;
+              },
+            );
           }
         }
+        return null;
       }}
     >
       <DraggableRowsContext.Provider value={draggableRows(layout, names)}>
@@ -951,7 +962,7 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
       onDrop={(dropped) => {
         const to = landing(dropped.from, dropped.to, items.length);
         return to === null
-          ? undefined
+          ? null
           : sendReordering(edits, reorderingOf('items', path, dropped.from, to));
       }}
     >
@@ -1165,7 +1176,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
       onDrop={(dropped) => {
         const to = landing(dropped.from, dropped.to, entries.length);
         return to === null
-          ? undefined
+          ? null
           : sendReordering(edits, reorderingOf('entries', path, dropped.from, to));
       }}
     >

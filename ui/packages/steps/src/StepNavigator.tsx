@@ -8,14 +8,16 @@
 
 import { PointerActivationConstraints, PointerSensor } from '@dnd-kit/dom';
 import { DragDropProvider } from '@dnd-kit/react';
-import { isSortable, useSortable } from '@dnd-kit/react/sortable';
+import { useSortable } from '@dnd-kit/react/sortable';
 import { useMemo } from 'react';
 
 import { cx } from '@dageist/design';
 import type { DocumentStepView } from '@dageist/host';
 
+import { useDrags } from './drags';
 import { dragSettingsFor, pointerOnly } from './Expression';
 import { useCatalogue } from './EngineProvider';
+import type { StepAt } from './model/doc';
 import type { PreparedStep } from './model/report';
 import { stepColour, stepHead } from './verbs';
 
@@ -111,8 +113,8 @@ export interface StepNavigatorProps {
    */
   readonly styleNonce: string | null;
   readonly onSelect: (id: string) => void;
-  /** Reports that the step at `from` was dragged to the index `to`. */
-  readonly onMove: (from: number, to: number) => void;
+  /** Moves the step `step` to the index `to`, where it was dragged, and says whether it was moved. */
+  readonly onMove: (step: StepAt, to: number) => Promise<boolean>;
   /** Asks for the editor on a step that was double-clicked, or `null` where the editor is here. */
   readonly onOpen: ((id: string) => void) | null;
 }
@@ -128,15 +130,12 @@ export function StepNavigator({
   onOpen,
 }: StepNavigatorProps): React.JSX.Element {
   const settings = useMemo(() => pointerOnly(dragSettingsFor(styleNonce)), [styleNonce]);
+  const drags = useDrags(({ from, to }) => {
+    const moved = steps[from];
+    return moved === undefined ? null : onMove({ index: from, id: moved.id }, to);
+  });
   return (
-    <DragDropProvider
-      {...settings}
-      onDragEnd={(event) => {
-        const { source } = event.operation;
-        if (event.canceled || !isSortable(source)) return;
-        if (source.index !== source.initialIndex) onMove(source.initialIndex, source.index);
-      }}
-    >
+    <DragDropProvider key={drags.round} {...settings} {...drags.handlers}>
       <ol className="m-0 flex list-none flex-col p-0">
         {steps.map((step, index) => (
           <StepName
