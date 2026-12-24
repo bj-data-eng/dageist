@@ -475,6 +475,7 @@ describe('which steps can be added', () => {
       'LazyFrame.join_asof',
       'LazyFrame.last',
       'LazyFrame.limit',
+      'LazyFrame.match_to_schema',
       'LazyFrame.max',
       'LazyFrame.mean',
       'LazyFrame.median',

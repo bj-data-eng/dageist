@@ -271,6 +271,21 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::UniqueKeyIsNotABareValue => {
             "An integer, float or Boolean literal given as a key in `subset` of `unique` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column."
         }
+        // Polars refuses another pair of dtypes at schema resolution, whatever the rows, in the
+        // in-memory and the streaming engine.
+        Rule::MatchedColumnCastsToItsDtype => {
+            "`match_to_schema` casts a column to the dtype of `schema` only from `Null`, between a naive and a `UTC` `Datetime` of one time unit, or under `upcast`: to an integer that holds every value of the column's dtype (`integer_cast`), or to a wider float (`float_cast`). It casts a `List` column by its inner dtype in the same cases. Give the column's dtype in `schema`, set `integer_cast` or `float_cast` to `upcast`, or cast the column in a step before."
+        }
+        // Polars refuses a column of `schema` that the table lacks at schema resolution under
+        // `missing_columns` `raise`.
+        Rule::SchemaColumnsAreInTheTable => {
+            "`match_to_schema` refuses a column of `schema` that the table lacks. Set `missing_columns` to `insert`, or remove the column from `schema`."
+        }
+        // Polars refuses a column of the table that `schema` lacks at schema resolution under
+        // `extra_columns` `raise`.
+        Rule::TableColumnsAreInTheSchema => {
+            "`match_to_schema` refuses a column of the table that `schema` lacks. Set `extra_columns` to `ignore`, or add the column to `schema`."
+        }
         // Polars refuses a name that the table lacks at execution, in the in-memory and the
         // streaming engine, whether the table has rows or not.
         Rule::FirstSortedColumnIsInTheTable => {
@@ -890,6 +905,9 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::FillNullTakesAValueOrAStrategy
         | Rule::FillNullLimitNeedsADirection
         | Rule::FirstSortedColumnIsInTheTable
+        | Rule::MatchedColumnCastsToItsDtype
+        | Rule::SchemaColumnsAreInTheTable
+        | Rule::TableColumnsAreInTheSchema
         | Rule::ShiftFillMeetsTheShiftedDtype
         | Rule::LiteralBesideValuesInAGroup
         | Rule::LookupListIsTyped
@@ -1161,6 +1179,110 @@ pub fn forbids_explode_of(dtype: &Dtype) -> Option<(Rule, String)> {
             ),
         )
     })
+}
+
+/// Whether `match_to_schema` casts a column of `incoming` to `target`: see
+/// [`forbids_matched_dtype`].
+fn matches_by_cast(
+    incoming: &Dtype,
+    target: &Dtype,
+    integer_upcast: bool,
+    float_upcast: bool,
+) -> bool {
+    match (incoming, target) {
+        _ if incoming == target => true,
+        (Dtype::Null, _) => true,
+        (Dtype::List(incoming), Dtype::List(target)) => {
+            matches_by_cast(incoming, target, integer_upcast, float_upcast)
+        }
+        (Dtype::Datetime(unit, zone), Dtype::Datetime(target_unit, target_zone)) => {
+            unit == target_unit
+                && zone.as_deref().unwrap_or("UTC") == target_zone.as_deref().unwrap_or("UTC")
+        }
+        (Dtype::Float16, Dtype::Float32 | Dtype::Float64) | (Dtype::Float32, Dtype::Float64) => {
+            float_upcast
+        }
+        _ => match (integer_bits(incoming), integer_bits(target)) {
+            // A signed target of more bits holds every value, and an unsigned one only those of
+            // an unsigned dtype.
+            (Some((signed, bits)), Some((target_signed, target_bits))) => {
+                integer_upcast && target_bits > bits && (target_signed || !signed)
+            }
+            _ => false,
+        },
+    }
+}
+
+/// Whether `dtype` is a signed integer dtype and how many bits it holds, `None` where it is no
+/// integer dtype.
+const fn integer_bits(dtype: &Dtype) -> Option<(bool, u8)> {
+    Some(match dtype {
+        Dtype::Int8 => (true, 8),
+        Dtype::Int16 => (true, 16),
+        Dtype::Int32 => (true, 32),
+        Dtype::Int64 => (true, 64),
+        Dtype::Int128 => (true, 128),
+        Dtype::UInt8 => (false, 8),
+        Dtype::UInt16 => (false, 16),
+        Dtype::UInt32 => (false, 32),
+        Dtype::UInt64 => (false, 64),
+        Dtype::UInt128 => (false, 128),
+        _ => return None,
+    })
+}
+
+/// The rule that forbids `match_to_schema` the column `name` of the dtype `incoming` where `schema`
+/// gives it `target`, if one does; `integer_upcast` and `float_upcast` say that `integer_cast` and
+/// `float_cast` are `upcast`. Polars gives the column as it is where the two are one dtype, and
+/// casts it from `Null`, from a `Datetime` of the same time unit whose time zone is the same where
+/// a naive one counts as `UTC`, to an integer dtype that holds every value of `incoming`, to a
+/// wider float, and a `List` by its inner dtype, at every depth. `target` is a dtype that a step
+/// document writes. For other targets, such as `Array`, `Decimal` and `Struct`, this function
+/// allows only a column that already has the dtype, although Polars also casts some of them.
+#[must_use]
+pub fn forbids_matched_dtype(
+    name: &str,
+    incoming: &Dtype,
+    target: &Dtype,
+    integer_upcast: bool,
+    float_upcast: bool,
+) -> Option<(Rule, String)> {
+    (!matches_by_cast(incoming, target, integer_upcast, float_upcast)).then(|| {
+        (
+            Rule::MatchedColumnCastsToItsDtype,
+            format!(
+                "column \"{name}\" is `{}`, and `schema` gives `{}`",
+                dtype_name(incoming),
+                dtype_name(target)
+            ),
+        )
+    })
+}
+
+/// The rule that forbids `match_to_schema` under `missing_columns` `raise` the columns `names` of
+/// `schema`, which the table lacks.
+#[must_use]
+pub fn forbids_missing_columns(names: &[&str]) -> (Rule, String) {
+    (
+        Rule::SchemaColumnsAreInTheTable,
+        format!("the table has no column {}", quoted(names)),
+    )
+}
+
+/// The rule that forbids `match_to_schema` under `extra_columns` `raise` the columns `names` of
+/// the table, which `schema` lacks.
+#[must_use]
+pub fn forbids_extra_columns(names: &[&str]) -> (Rule, String) {
+    (
+        Rule::TableColumnsAreInTheSchema,
+        format!("`schema` has no column {}", quoted(names)),
+    )
+}
+
+/// The names, each between double quotes, one after another.
+fn quoted(names: &[&str]) -> String {
+    let quoted: Vec<String> = names.iter().map(|name| format!("\"{name}\"")).collect();
+    quoted.join(", ")
 }
 
 /// The rule that forbids the step `unnest` a column that is not a struct.
@@ -2598,6 +2720,9 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::FillNullTakesAValueOrAStrategy
         | Rule::FillNullLimitNeedsADirection
         | Rule::FirstSortedColumnIsInTheTable
+        | Rule::MatchedColumnCastsToItsDtype
+        | Rule::SchemaColumnsAreInTheTable
+        | Rule::TableColumnsAreInTheSchema
         | Rule::ShiftFillMeetsTheShiftedDtype
         | Rule::KeptOrderNeedsKeysOfTheRows
         | Rule::LiteralBesideValuesInAGroup

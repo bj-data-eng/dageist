@@ -201,6 +201,11 @@ pub fn left_out() -> &'static [LeftOut] {
 //   dtype, and not both. The catalogue takes the names. A dtype, where a class such as
 //   `pl.Datetime` stands for every time unit and time zone, waits for a parameter that holds names
 //   or dtypes.
+// - `missing_columns`, `missing_struct_fields`, `extra_struct_fields`, `integer_cast` and
+//   `float_cast` of `LazyFrame.match_to_schema` take in Python a word or a mapping of a column to a
+//   word, and `missing_columns` also an expression, for one column or for all. The catalogue takes
+//   the word. The mapping waits for a parameter that holds one word, or a word for each column, and
+//   the expression for a form of the parameter that holds an expression.
 // - `ambiguous` of `Expr.str.strptime` and `to_datetime`, as of `Expr.dt.replace`,
 //   `replace_time_zone` and `polars.datetime`, takes in Python one of its words or an expression,
 //   which reads a word for each row. The catalogue takes the word, a choice, and the expression
@@ -344,7 +349,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.join_where", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.lazy", Reason::NeverOffered),
     LeftOut::new("LazyFrame.map_batches", Reason::TakesPythonFunction),
-    LeftOut::new("LazyFrame.match_to_schema", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.pipe", Reason::TakesPythonFunction),
     LeftOut::new("LazyFrame.pipe_with_schema", Reason::TakesPythonFunction),
     LeftOut::new("LazyFrame.remote", Reason::NeverOffered),

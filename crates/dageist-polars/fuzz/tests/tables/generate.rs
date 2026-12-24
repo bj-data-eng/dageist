@@ -2357,6 +2357,10 @@ fn option_step(
             )]),
         )],
         "LazyFrame.explode" => vec![("columns", Argument::Columns(vec!["a".to_owned()]))],
+        // A match is given the columns and dtypes of the table as they are, which Polars gives
+        // back whatever the options say: whether an option refuses a table is what its columns
+        // and dtypes decide, which no option decides, and the grids hold it.
+        "LazyFrame.match_to_schema" => vec![("schema", own_schema(frames.left(empty)))],
         // Polars does not check the claim, so any column of the table serves.
         "LazyFrame.set_sorted" => vec![("column", Argument::Columns(vec!["a".to_owned()]))],
         // A gather is given no index. Whether an index is out of bounds is what the rows decide,
@@ -2374,6 +2378,22 @@ fn option_step(
         left
     };
     step(id, left, given)
+}
+
+/// The columns of `frame` and their dtypes, as the `schema` of a `match_to_schema` holds them.
+fn own_schema(mut frame: LazyFrame) -> Argument {
+    let schema = frame.collect_schema().expect("the sample has a schema");
+    Argument::Pairs(
+        schema
+            .iter()
+            .map(|(name, dtype)| {
+                (
+                    Argument::Columns(vec![name.to_string()]),
+                    Argument::Dtype(dtype.clone()),
+                )
+            })
+            .collect(),
+    )
 }
 
 /// The candidate of `entry` that follows `receiver` for the option table: the one the dtype table

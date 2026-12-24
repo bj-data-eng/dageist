@@ -118,6 +118,7 @@
 #   key-is-elementwise: A join key, or the key of `over` in `agg` or `having`, must be elementwise, compare no column with null or a literal its dtype cannot hold, and `replace` with no column. Add the column with `with_columns` in a step before.
 #   literal-beside-values-in-a-group: In `agg`, `having` or a `pivot` aggregate, `old` and `new` of `replace` and `replace_strict` of a literal never take values read from the group or an aggregation; other parameters take them where an aggregation follows. Use a column.
 #   lookup-list-is-typed: A list of integer or float literals without an explicit dtype given to `is_in` must have one where the expression is a literal or an integer other than `Int32`. Give the list a dtype, or cast the column to `Int32`.
+#   matched-column-casts-to-its-dtype: `match_to_schema` casts a column to the dtype of `schema` only from `Null`, between a naive and a `UTC` `Datetime` of one time unit, or under `upcast`: to an integer that holds every value of the column's dtype (`integer_cast`), or to a wider float (`float_cast`). It casts a `List` column by its inner dtype in the same cases. Give the column's dtype in `schema`, set `integer_cast` or `float_cast` to `upcast`, or cast the column in a step before.
 #   moment-is-not-shifted-in-an-open-number: An integer or float literal, or an expression of such literals, given as `fill_value` of `shift` on a `Date`, `Datetime`, `Duration` or `Time` expression must have an explicit dtype. Give it one, or remove `fill_value`.
 #   moments-share-a-zone: The `Datetime` operands of one operation, such as a comparison, difference, fill, `when`, list elements or range bounds, must have one time zone. Convert them with `dt.convert_time_zone` or `dt.replace_time_zone`.
 #   name-keep-needs-a-column: `name.keep` must follow an expression that reads a column. Read a column in it, or name it with `alias`.
@@ -143,6 +144,7 @@
 #   rolling-min-samples-fits-the-window: `min_samples` of `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`, `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile`, `rolling_rank`, `rolling_corr` and `rolling_cov` must be `<= window_size`. Decrease `min_samples`, or increase `window_size`.
 #   rolling-values-are-not-a-struct: `rolling_mean`, `rolling_median`, `rolling_quantile`, `rolling_std` and `rolling_var`, and their `_by` forms, do not take a `Struct`. Apply it to a field, as `struct.field("<name>")` does, or to another column.
 #   sample-takes-n-or-a-fraction: `sample` and `list.sample` take not both `n` and `fraction`. Set one and remove the other.
+#   schema-columns-are-in-the-table: `match_to_schema` refuses a column of `schema` that the table lacks. Set `missing_columns` to `insert`, or remove the column from `schema`.
 #   seed-is-unsigned: `seed` must be an integer `>= 0`. Set `seed` to such an integer, or remove it.
 #   shift-fill-meets-the-shifted-dtype: `fill_value` of `shift` must have a supertype with the shifted dtype, which an integer or float literal without an explicit dtype lacks with a nested, `Binary`, `Categorical` or `Enum` dtype. Cast it to the shifted dtype, or remove it.
 #   strptime-dtype-is-a-time: `dtype` of `str.strptime` must be `Date`, `Datetime` or `Time`. Set it to one of them.
@@ -150,6 +152,7 @@
 #   struct-is-filled-forward-or-backward: `strategy` of `fill_null` on a `Struct` must be `forward` or `backward`. Set `strategy` to one of them, or give a `value`.
 #   struct-is-no-bound-of-a-literal: `clip` of a literal does not take a `Struct` as `lower_bound` or `upper_bound`. Clip a field with `struct.field`, or clip a column.
 #   struct-key-is-not-filled-with-a-number: An integer or float literal without an explicit dtype, or an expression of such literals, given as `value` of `fill_null` on a `Struct` `group_by` key must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does.
+#   table-columns-are-in-the-schema: `match_to_schema` refuses a column of the table that `schema` lacks. Set `extra_columns` to `ignore`, or add the column to `schema`.
 #   time-format-is-readable: A `format` for a `Date` or `Datetime` with `exact=True` must hold an hour and a minute directive together or neither, `%S` only with an hour, and `%I` or `%l` and `%p` or `%P` together or neither. Add what is missing.
 #   time-range-bound-is-no-struct: A bound of `time_ranges` must not be a `Struct`. Give a `Time`, or a field of the `Struct`, as `struct.field("a")` does.
 #   time-zone-is-valid: `time_zone` must be an IANA time zone such as `Europe/London` or a whole-hour offset such as `+01:00`; `*` in `str.to_datetime` needs an offset directive such as `%z` in `format`. Correct it, or add `%z`.

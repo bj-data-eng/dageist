@@ -20,6 +20,7 @@ fn a_new_group_by_is_added_with_a_key_still_to_be_picked_and_the_call_that_finis
             0,
             "LazyFrame.group_by",
             &StepFrame {
+                schema: None,
                 columns: &columns,
                 tables: &[],
             },

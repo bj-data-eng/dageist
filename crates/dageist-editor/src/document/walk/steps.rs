@@ -12,8 +12,9 @@ use dageist_catalog::allowed::{
     rule_forbids_a_parameter_given_more_than_one_value, rule_refusal, rule_refusal_because,
 };
 use dageist_catalog::allowed::{
-    ResultDtype, forbids_explode_of, forbids_explode_without_columns, forbids_first_sorted_column,
-    forbids_gather_indices_of, forbids_unique_keys, forbids_unnest_name, forbids_unnest_of,
+    ResultDtype, forbids_explode_of, forbids_explode_without_columns, forbids_extra_columns,
+    forbids_first_sorted_column, forbids_gather_indices_of, forbids_matched_dtype,
+    forbids_missing_columns, forbids_unique_keys, forbids_unnest_name, forbids_unnest_of,
     forbids_unpivot_name, forbids_update_fields, forbids_update_keys, is_a_pattern,
     unpivot_opaque_supertype, update_opaque_supertype,
 };
@@ -603,6 +604,10 @@ impl Walker<'_> {
     pub(super) fn reshape_columns(&mut self) -> Result<(), EngineError> {
         match self.step.entry_id() {
             "LazyFrame.cast" => self.cast_columns(),
+            "LazyFrame.match_to_schema" => {
+                self.match_columns();
+                Ok(())
+            }
             "LazyFrame.explode" => {
                 self.explode_columns();
                 Ok(())
@@ -741,6 +746,73 @@ impl Walker<'_> {
             }
         }
         Ok(())
+    }
+
+    /// Polars takes the columns of the `schema` of `match_to_schema` in its order: it refuses at
+    /// once one whose dtype it does not cast to, and after them the columns the table lacks, where
+    /// `missing_columns` raises them, and then the columns of the table that `schema` lacks, where
+    /// `extra_columns` raises them. Python reads the pairs as one mapping, so that a name given
+    /// twice stands where it is first given and has the last dtype.
+    fn match_columns(&mut self) {
+        let Some(Value::Pairs(pairs)) = self.step.argument("schema") else {
+            return;
+        };
+        // Each column of `schema` once, with its dtype and the pair that gives the dtype.
+        let mut columns: Vec<(&str, &Dtype, usize)> = Vec::new();
+        for (at, (key, value)) in pairs.iter().enumerate() {
+            let (Value::Columns(names), Value::Dtype(dtype)) = (key, value) else {
+                continue;
+            };
+            for name in names {
+                match columns.iter_mut().find(|(held, ..)| *held == name) {
+                    Some(column) => (column.1, column.2) = (dtype.as_dtype(), at),
+                    None => columns.push((name, dtype.as_dtype(), at)),
+                }
+            }
+        }
+        let word = |parameter: &str| match self.step.argument(parameter) {
+            Some(Value::Choice(word)) => Some(word.as_str()),
+            _ => None,
+        };
+        let integer_upcast = word("integer_cast") == Some("upcast");
+        let float_upcast = word("float_cast") == Some("upcast");
+        let inserts_missing = word("missing_columns") == Some("insert");
+        let ignores_extra = word("extra_columns") == Some("ignore");
+        let schema_at = |segment| vec![Segment::Parameter("schema".to_owned()), segment];
+        let mut missing: Vec<(&str, usize)> = Vec::new();
+        for &(name, dtype, at) in &columns {
+            let Some(incoming) = self.source.get(name) else {
+                missing.push((name, at));
+                continue;
+            };
+            if let Some(refused) =
+                forbids_matched_dtype(name, incoming, dtype, integer_upcast, float_upcast)
+            {
+                self.refuse_rule(schema_at(Segment::Value(at)), refused);
+                return;
+            }
+        }
+        if let Some(&(_, at)) = missing.first()
+            && !inserts_missing
+        {
+            let names: Vec<&str> = missing.iter().map(|(name, _)| *name).collect();
+            let refused = forbids_missing_columns(&names);
+            self.refuse_rule(schema_at(Segment::Key(at)), refused);
+            return;
+        }
+        let extra: Vec<&str> = self
+            .source
+            .iter()
+            .map(Field::name)
+            .filter(|name| !columns.iter().any(|(held, ..)| held == name))
+            .collect();
+        if let Some(first) = extra.first()
+            && !ignores_extra
+        {
+            let refused = forbids_extra_columns(&extra);
+            let location = vec![Segment::Parameter("schema".to_owned())];
+            self.refuse_rule_of_a_column(location, refused, first);
+        }
     }
 
     /// An unnest takes struct columns, and gives each field a column named by it, or by the name of

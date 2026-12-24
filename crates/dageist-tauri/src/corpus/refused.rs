@@ -127,6 +127,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
     cases.extend(reshape_cases());
     cases.extend(claim_cases());
     cases.extend(update_cases());
+    cases.extend(match_cases());
     cases.extend(asof_cases());
     cases.extend(holidays_cases());
     cases
@@ -472,6 +473,68 @@ fn update_cases() -> Vec<Case> {
         Case {
             name: "an update given a key twice".to_owned(),
             document: update(vec![("on", twice)]),
+        },
+    ]
+}
+
+/// The documents of the schemas a `match_to_schema` does not take of its table, which no call
+/// gives at its insertion point: the tables measure no step by its schema.
+fn match_cases() -> Vec<Case> {
+    let pair = |name: String, word: &str| {
+        let dtype = DocumentDtype::parse(word, TimeZonePolicy::Validate).expect("a dtype");
+        (Value::Columns(vec![name]), Value::Dtype(dtype))
+    };
+    let matched = |pairs: Vec<(Value, Value)>| {
+        let given = vec![
+            ("schema", Value::Pairs(pairs)),
+            ("extra_columns", Value::Choice("ignore".to_owned())),
+        ];
+        one_step("LazyFrame.match_to_schema", given)
+    };
+    let integers = column_of(Representative::Int64);
+    // A step before reads a second column, so that the table holds one the schema can lack.
+    let column = |class| {
+        let name = Value::Columns(vec![column_of(class)]);
+        let root = call("polars.col", vec![("name", name)]);
+        Value::Expression(checked_expression(Root::Call(root), Vec::new()).expect("an expression"))
+    };
+    let both = Step::new(
+        StepId::new("select").expect("an identifier"),
+        call(
+            "LazyFrame.select",
+            vec![(
+                "exprs",
+                Value::List(vec![
+                    column(Representative::Int64),
+                    column(Representative::String),
+                ]),
+            )],
+        ),
+    )
+    .expect("a step of a lazy frame");
+    let lacking = Step::new(
+        StepId::new("match").expect("an identifier"),
+        call(
+            "LazyFrame.match_to_schema",
+            vec![(
+                "schema",
+                Value::Pairs(vec![pair(integers.clone(), "Int64")]),
+            )],
+        ),
+    )
+    .expect("a step of a lazy frame");
+    vec![
+        Case {
+            name: "a match to a schema that casts an integer column to strings".to_owned(),
+            document: matched(vec![pair(integers.clone(), "String")]),
+        },
+        Case {
+            name: "a match to a schema of a column that the table lacks".to_owned(),
+            document: matched(vec![pair("missing".to_owned(), "Int64")]),
+        },
+        Case {
+            name: "a match to a schema that lacks a column of the table".to_owned(),
+            document: Document::new(vec![both, lacking]).expect("two steps"),
         },
     ]
 }

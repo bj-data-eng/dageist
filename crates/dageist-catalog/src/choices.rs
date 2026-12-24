@@ -5,6 +5,17 @@ pub const VALIDATE: &[&str] = &["m:m", "m:1", "1:m", "1:1"];
 pub const MAINTAIN_ORDER: &[&str] = &["none", "left", "right", "left_right", "right_left"];
 /// The words Python's `update` takes for `how`, the join strategy it matches the rows by.
 pub const UPDATE_HOW: &[&str] = &["left", "inner", "full"];
+/// The words Python's `match_to_schema` takes for `missing_columns`, and for
+/// `missing_struct_fields`: what a column of `schema` that the table lacks gives, a column of nulls
+/// or an error.
+pub const MISSING_COLUMNS: &[&str] = &["insert", "raise"];
+/// The words Python's `match_to_schema` takes for `extra_columns`, and for
+/// `extra_struct_fields`: what a column of the table that `schema` lacks gives, a table without it
+/// or an error.
+pub const EXTRA_COLUMNS: &[&str] = &["ignore", "raise"];
+/// The words Python's `match_to_schema` takes for `integer_cast` and `float_cast`: whether a column
+/// is cast to the wider dtype that `schema` gives it.
+pub const UPCAST: &[&str] = &["upcast", "forbid"];
 /// The words Python's `join_asof` takes for `strategy`, which key of `other` it matches: the last
 /// that is not above the key of the table, the first that is not below it, or the nearest.
 pub const ASOF_STRATEGY: &[&str] = &["backward", "forward", "nearest"];

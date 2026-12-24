@@ -7,11 +7,14 @@ import catalogueFixture from '../../../host/fixtures/catalogue.json';
 import {
   controlOf,
   defaultWordOf,
+  isWrongColumn,
   methodOptionParameters,
+  newColumnKey,
   oneControlOf,
   pairsJoiner,
   settingOf,
   startsWithEngineWord,
+  typedNewColumn,
 } from './controls';
 
 // What each kind and shape of parameter is drawn as, written from what the catalogue's entries are
@@ -237,5 +240,45 @@ describe('the words drawn from what a parameter holds by default', () => {
   it('joins the key and the value of pairs with = for keyword arguments and → for a dictionary', () => {
     expect(pairsJoiner({ ...descending, default: { kind: 'empty' } })).toBe('=');
     expect(pairsJoiner({ ...descending, default: { kind: 'pythonNone' } })).toBe('→');
+  });
+});
+
+/** A `match_to_schema` whose `missing_columns` is `missing`, or is not given. */
+const matched = (missing: string | null) => ({
+  entry: 'LazyFrame.match_to_schema',
+  arguments:
+    missing === null
+      ? []
+      : [{ parameter: 'missing_columns', value: { kind: 'choice' as const, word: missing } }],
+});
+
+describe('a key of the schema of match_to_schema', () => {
+  const schema = [{ name: 'region', dtype: 'String' }];
+  it('may name a column the table lacks, which missing_columns insert adds', () => {
+    expect(newColumnKey(matched('insert'), 'schema')).toEqual({ added: true });
+    expect(newColumnKey(matched('raise'), 'schema')).toEqual({ added: false });
+    expect(newColumnKey(matched(null), 'schema')).toEqual({ added: false });
+  });
+
+  it('is the only key that may name one', () => {
+    expect(newColumnKey(matched('insert'), 'extra_columns')).toBeNull();
+    expect(newColumnKey({ entry: 'LazyFrame.cast', arguments: [] }, 'dtypes')).toBeNull();
+  });
+
+  it('offers what was typed where it names no column of the table', () => {
+    const key = { added: false };
+    expect(typedNewColumn(schema, 'area', key)).toBe('area');
+    expect(typedNewColumn(schema, 'region', key)).toBeNull();
+    expect(typedNewColumn(schema, '  ', key)).toBeNull();
+    expect(typedNewColumn(schema, 'area', null)).toBeNull();
+  });
+
+  it('draws a column the table lacks as wrong unless the step adds it', () => {
+    expect(isWrongColumn(schema, 'area', { added: true })).toBe(false);
+    expect(isWrongColumn(schema, 'area', { added: false })).toBe(true);
+    expect(isWrongColumn(schema, 'area', null)).toBe(true);
+    expect(isWrongColumn(schema, 'region', null)).toBe(false);
+    expect(isWrongColumn(schema, null, { added: true })).toBe(true);
+    expect(isWrongColumn(schema, '', { added: true })).toBe(true);
   });
 });

@@ -6,10 +6,10 @@
 
 use crate::choices::{
     AMBIGUOUS, APPROX_QUANTILE_METHOD, ASOF_STRATEGY, BUILD_SIDE, BUSINESS_ROLL, CLOSED,
-    COLUMN_NAMING, CORRELATION_METHOD, DATE_DIFF_UNIT, EPOCH_UNIT, ERROR_TIGHTNESS, FILL_STRATEGY,
-    HOW, MAINTAIN_ORDER, MAPPING_STRATEGY, NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD,
-    RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, STRING_ENCODING, TIME_UNIT,
-    UNICODE_FORM, UNIQUE_KEEP, UPDATE_HOW, VALIDATE,
+    COLUMN_NAMING, CORRELATION_METHOD, DATE_DIFF_UNIT, EPOCH_UNIT, ERROR_TIGHTNESS, EXTRA_COLUMNS,
+    FILL_STRATEGY, HOW, MAINTAIN_ORDER, MAPPING_STRATEGY, MISSING_COLUMNS, NON_EXISTENT,
+    NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE,
+    STRING_ENCODING, TIME_UNIT, UNICODE_FORM, UNIQUE_KEEP, UPCAST, UPDATE_HOW, VALIDATE,
 };
 
 use super::{
@@ -4284,6 +4284,52 @@ pub(super) const ENTRIES: &[Entry] = &[
             Shape::One,
             "5",
         )],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.match_to_schema"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            required(
+                "schema",
+                Kind::Pairs(&Kind::Column, &Kind::Dtype),
+                Shape::One,
+            ),
+            optional(
+                "missing_columns",
+                Kind::Choice(MISSING_COLUMNS),
+                Shape::One,
+                "'raise'",
+            )
+            .keyword_only(),
+            optional(
+                "missing_struct_fields",
+                Kind::Choice(MISSING_COLUMNS),
+                Shape::One,
+                "'raise'",
+            )
+            .keyword_only()
+            .not_offered(),
+            optional(
+                "extra_columns",
+                Kind::Choice(EXTRA_COLUMNS),
+                Shape::One,
+                "'raise'",
+            )
+            .keyword_only(),
+            optional(
+                "extra_struct_fields",
+                Kind::Choice(EXTRA_COLUMNS),
+                Shape::One,
+                "'raise'",
+            )
+            .keyword_only()
+            .not_offered(),
+            optional("integer_cast", Kind::Choice(UPCAST), Shape::One, "'forbid'").keyword_only(),
+            optional("float_cast", Kind::Choice(UPCAST), Shape::One, "'forbid'").keyword_only(),
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
     },

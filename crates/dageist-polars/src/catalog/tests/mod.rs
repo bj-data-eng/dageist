@@ -23,6 +23,7 @@ mod horizontal;
 mod list_literals;
 mod list_pairs;
 mod many_patterns;
+mod match_to_schema;
 mod maths;
 mod names;
 mod nulls;

@@ -1697,6 +1697,63 @@ name = "count"
 hint = "number of non-null elements of each column"
 head = "Count non-null values"
 
+[entries."LazyFrame.match_to_schema"]
+name = "match_to_schema"
+hint = "columns matched to a given schema, in its order"
+head = "Match schema"
+
+[entries."LazyFrame.match_to_schema".parameters.schema]
+name = "schema"
+hint = "columns and dtypes of the table it gives; a column of a dtype that a step has no word for, such as Struct or Decimal, can only be left out, with extra_columns='ignore'"
+
+[entries."LazyFrame.match_to_schema".parameters.missing_columns]
+name = "missing_columns"
+hint = "a column of schema that the table lacks: insert it as nulls, or raise an error"
+
+[entries."LazyFrame.match_to_schema".parameters.missing_columns.choices]
+insert = "insert"
+raise = "raise"
+
+[entries."LazyFrame.match_to_schema".parameters.missing_struct_fields]
+name = "missing_struct_fields"
+hint = "a struct field of schema that the table lacks: insert it as null, or raise an error"
+
+[entries."LazyFrame.match_to_schema".parameters.missing_struct_fields.choices]
+insert = "insert"
+raise = "raise"
+
+[entries."LazyFrame.match_to_schema".parameters.extra_columns]
+name = "extra_columns"
+hint = "a column of the table that schema lacks: leave it out, or raise an error"
+
+[entries."LazyFrame.match_to_schema".parameters.extra_columns.choices]
+ignore = "ignore"
+raise = "raise"
+
+[entries."LazyFrame.match_to_schema".parameters.extra_struct_fields]
+name = "extra_struct_fields"
+hint = "a struct field of the table that schema lacks: leave it out, or raise an error"
+
+[entries."LazyFrame.match_to_schema".parameters.extra_struct_fields.choices]
+ignore = "ignore"
+raise = "raise"
+
+[entries."LazyFrame.match_to_schema".parameters.integer_cast]
+name = "integer_cast"
+hint = "an integer column of a narrower dtype than schema gives: upcast it, or raise an error"
+
+[entries."LazyFrame.match_to_schema".parameters.integer_cast.choices]
+upcast = "upcast"
+forbid = "forbid"
+
+[entries."LazyFrame.match_to_schema".parameters.float_cast]
+name = "float_cast"
+hint = "a float column of a narrower dtype than schema gives: upcast it, or raise an error"
+
+[entries."LazyFrame.match_to_schema".parameters.float_cast.choices]
+upcast = "upcast"
+forbid = "forbid"
+
 [entries."LazyFrame.max"]
 name = "max"
 hint = "maximum value of each column"

@@ -67,13 +67,15 @@ import { anyColumn, counted, columnOffers, matches, offer, titled } from './offe
 import { ReadTableContext, useColumnHint } from './origins';
 import { useListState, useContextPositions } from './contextPositions';
 import { usePreparedStep } from './engine';
-import type { LiteralType } from './model/controls';
+import type { LiteralType, NewColumnKey } from './model/controls';
 import {
   controlOf,
   defaultWordOf,
+  isWrongColumn,
   oneControlOf,
   pairsJoiner,
   startsWithEngineWord,
+  typedNewColumn,
 } from './model/controls';
 import type { Path } from './model/doc';
 import {
@@ -137,6 +139,8 @@ export interface Surroundings {
   readonly schema: Schema;
   /** Returns the items of the parameter named `of`, for a parameter that holds one value for each. */
   readonly items: (of: string) => readonly string[];
+  /** What a key of the pairs may name besides the columns of the table, where it may name more. */
+  readonly newColumnKey?: NewColumnKey | null | undefined;
   /**
    * The method whose parameters these are, and where the engine reported it stands, when they
    * are a method's: an expression one of them holds is the argument of that method.
@@ -320,6 +324,7 @@ export function ChoiceDrawing({
 /** Draws one column of the rows. */
 export function ColumnDrawing({
   schema,
+  newColumnKey,
   describedAs,
   names,
   openId,
@@ -327,11 +332,28 @@ export function ColumnDrawing({
   onChange,
 }: DrawingProps<string | null> & {
   readonly schema: Schema;
+  /** What the column may be besides a column of the rows, where it may be more. */
+  readonly newColumnKey?: NewColumnKey | null | undefined;
 }): React.JSX.Element {
   const columnHint = useColumnHint();
   const column = value === null ? null : findColumn(schema, value);
   const fields = (typed: string): OfferGroup => {
-    return counted('Columns', columnOffers(schema, typed, anyColumn(onChange)));
+    const offers = columnOffers(schema, typed, anyColumn(onChange));
+    const added = typedNewColumn(schema, typed, newColumnKey ?? null);
+    if (added !== null) {
+      offers.push(
+        offer(
+          added,
+          'column',
+          'not in the table',
+          () => {
+            onChange(added);
+          },
+          { id: `new:${added}` },
+        ),
+      );
+    }
+    return counted('Columns', offers);
   };
   return (
     <Hint lines={columnHint(column)} code={false}>
@@ -339,7 +361,7 @@ export function ColumnDrawing({
         label={value === null || value === '' ? 'column' : value}
         tone={value === null || value === '' ? 'value' : 'column'}
         look={value === null || value === '' ? 'none' : 'plain'}
-        wrong={value === null || column === null}
+        wrong={isWrongColumn(schema, value, newColumnKey ?? null)}
         names={names ?? false}
         openNow={useIsFresh(openId)}
         describedAs={describedAs}
@@ -727,6 +749,8 @@ interface OneProps {
   readonly parameter: ParameterView;
   /** What the document holds there, or `undefined` where it holds no argument yet. */
   readonly argument: ArgumentView | undefined;
+  /** What a column drawn here may be besides a column of the rows, where it may be more. */
+  readonly newColumnKey?: NewColumnKey | null | undefined;
   /** The way to the argument in the step, or `null` for one that is not in the document yet. */
   readonly path: Path | null;
   readonly describedAs: string;
@@ -749,6 +773,7 @@ function OneDrawing({
   around,
   names,
   openId,
+  newColumnKey,
   onRemove,
   onSet,
 }: OneProps): React.JSX.Element {
@@ -789,6 +814,7 @@ function OneDrawing({
         <ColumnDrawing
           {...common}
           schema={around.schema}
+          newColumnKey={newColumnKey}
           value={wordOf(argument)}
           onChange={(name) => {
             onSet(wordArgument(kind, name));
@@ -1165,6 +1191,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
                 kind={kind.key}
                 parameter={parameter}
                 argument={entry.key}
+                newColumnKey={around.newColumnKey}
                 path={keyPath}
                 describedAs={`${described}, key of entry ${String(at + 1)}`}
                 around={around}
@@ -1212,6 +1239,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
             kind={kind.key}
             parameter={parameter}
             argument={waitingArgument(entry.key)}
+            newColumnKey={around.newColumnKey}
             path={null}
             describedAs={`${described}, key of entry ${String(entries.length + at + 1)}`}
             around={around}

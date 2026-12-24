@@ -12,7 +12,11 @@ fn columns() -> Vec<String> {
 }
 
 fn frame<'a>(columns: &'a [String], tables: &'a [String]) -> StepFrame<'a> {
-    StepFrame { columns, tables }
+    StepFrame {
+        columns,
+        schema: None,
+        tables,
+    }
 }
 
 fn empty() -> Document {

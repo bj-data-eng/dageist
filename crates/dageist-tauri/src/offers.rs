@@ -725,7 +725,11 @@ pub fn options_view(entry: &str, chosen: &[ChosenOptionRequest]) -> Result<Optio
 /// Which steps of the list can be added to a table of `columns`, with the connected `tables` it
 /// can bring in. The engine decides it.
 pub fn step_entries_view(columns: &[String], tables: &[String]) -> StepEntriesView {
-    let frame = StepFrame { columns, tables };
+    let frame = StepFrame {
+        columns,
+        schema: None,
+        tables,
+    };
     let entries = dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Frame)

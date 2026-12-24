@@ -1303,6 +1303,25 @@ fn merge_sorted_and_update_are_written_and_read_back_as_the_calls_python_makes()
     );
 }
 
+/// `match_to_schema` is written and read as Python takes it: the schema as a dict of dtypes by
+/// column, and each policy as a keyword. A policy for one column, given as a dict, is not read.
+#[test]
+fn match_to_schema_is_written_and_read_back_as_the_call_python_makes() {
+    for text in [
+        "lf.match_to_schema({\"a\": pl.Int64, \"b\": pl.List(pl.String)})\n",
+        "lf.match_to_schema({})\n",
+        "lf.match_to_schema({\"a\": pl.Int64}, missing_columns=\"insert\", extra_columns=\"ignore\")\n",
+        "lf.match_to_schema({\"a\": pl.Int64}, integer_cast=\"upcast\", float_cast=\"upcast\")\n",
+        "lf.match_to_schema(\n    {\"a\": pl.Int64},\n    missing_struct_fields=\"insert\",\n    extra_struct_fields=\"ignore\",\n)\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+    }
+    let per_column = "lf.match_to_schema({\"a\": pl.Int64}, integer_cast={\"a\": \"upcast\"})\n";
+    assert!(read(per_column, TimeZonePolicy::Validate).is_err());
+}
+
 #[test]
 fn a_count_of_unit_boundaries_is_written_as_python_calls_it_and_read_back() {
     let text = "lf.with_columns(pl.date_diff(pl.col(\"start\"), pl.col(\"end\"), \"day\"))\n";

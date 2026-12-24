@@ -879,7 +879,7 @@ fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_policy_the_engine_wa
     let asked = RequestContext::within(std::time::Duration::from_secs(60));
     for policy in [TimeZonePolicy::Validate, TimeZonePolicy::Bypass] {
         let engine = crate::test_support::engine_under(policy);
-        let made = request.make(&document, QuestionContext::new(&engine, &asked));
+        let made = request.make(&document, None, QuestionContext::new(&engine, &asked));
         match policy {
             // The dtype is refused as a name the engine has no word for, before the edit is made.
             TimeZonePolicy::Validate => {
@@ -1155,6 +1155,118 @@ fn a_request_with_a_field_the_edit_lacks_or_a_kind_it_has_not_does_not_parse() {
     }
 }
 
+/// A new `match_to_schema` starts from the columns of the table before it, each at its dtype,
+/// which the host reads from the run of the steps before it: the step gives that table as it is.
+/// The step after `with_columns` has its column too.
+#[test]
+fn a_new_match_to_schema_is_added_with_the_columns_of_the_table_before_it() {
+    let documents = documents_of(&small_text());
+    let source = invoke_on(documents_clone(&documents), "node_inputs", json!({}))
+        .expect("the inputs")["source"]["columns"]
+        .as_array()
+        .expect("the columns")
+        .iter()
+        .map(|column| column["name"].as_str().expect("a name").to_owned())
+        .collect::<Vec<_>>();
+    for (at, added) in [(0, None), (2, Some("earlier"))] {
+        let answer = edit(
+            documents_clone(&documents),
+            1,
+            json!({ "kind": "addStep", "at": at, "entry": "LazyFrame.match_to_schema",
+                "frame": { "columns": [], "tables": [] } }),
+        )
+        .expect("an answer");
+        assert_eq!(answer["status"], "edited", "{answer}");
+        let step = &answer["document"]["steps"][at];
+        let matched: Vec<&str> = step["call"]["arguments"][0]["value"]["pairs"]
+            .as_array()
+            .unwrap_or_else(|| panic!("pairs: {step}"))
+            .iter()
+            .map(|pair| pair["key"]["names"][0].as_str().expect("a name"))
+            .collect();
+        let mut wanted: Vec<&str> = source.iter().map(String::as_str).collect();
+        wanted.extend(added);
+        assert_eq!(matched, wanted);
+        assert_eq!(
+            answer["run"]["results"][at]["refusal"],
+            Value::Null,
+            "{answer}"
+        );
+    }
+}
+
+/// The name and dtype of each pair of the `schema` of the `match_to_schema` step at `at`.
+fn matched_at(answer: &Value, at: usize) -> Vec<(Value, Value)> {
+    let step = &answer["document"]["steps"][at];
+    step["call"]["arguments"][0]["value"]["pairs"]
+        .as_array()
+        .unwrap_or_else(|| panic!("pairs: {step}"))
+        .iter()
+        .map(|pair| {
+            (
+                pair["key"]["names"][0].clone(),
+                pair["value"]["name"].clone(),
+            )
+        })
+        .collect()
+}
+
+/// A step swapped to `match_to_schema` starts from the columns of the table before its place, each
+/// at its dtype, and not from those the step it replaces gives: that `with_columns` adds a column.
+#[test]
+fn a_step_swapped_to_match_to_schema_starts_from_the_table_before_it() {
+    let documents = documents_of(&small_text());
+    let answer = edit(
+        documents_clone(&documents),
+        1,
+        json!({ "kind": "swapStep", "step": step_location(1, "earlier"),
+            "entry": "LazyFrame.match_to_schema", "frame": { "columns": [], "tables": [] } }),
+    )
+    .expect("an answer");
+    assert_eq!(answer["status"], "edited", "{answer}");
+    let source = [
+        ("document_id", "String"),
+        ("timestamp", "Datetime(time_unit='us', time_zone=None)"),
+        ("step_to", "String"),
+        ("owner", "String"),
+        ("row_days", "Int64"),
+    ]
+    .map(|(name, dtype)| (json!(name), json!(dtype)));
+    assert_eq!(matched_at(&answer, 1), source);
+    assert_eq!(
+        answer["run"]["results"][1]["refusal"],
+        Value::Null,
+        "{answer}"
+    );
+}
+
+/// Where a step before is refused, and so gives no table, `match_to_schema` starts with no column,
+/// added or swapped in.
+#[test]
+fn a_match_to_schema_after_a_refused_step_starts_with_no_column() {
+    let refused = json!({ "version": 1, "steps": [
+        { "id": "pick", "call": { "entry": "LazyFrame.select", "arguments": {
+            "exprs": { "list": [column("missing")] }
+        } } },
+        { "id": "first", "call": { "entry": "LazyFrame.head", "arguments": {} } }
+    ] })
+    .to_string();
+    for request in [
+        json!({ "kind": "addStep", "at": 1, "entry": "LazyFrame.match_to_schema",
+            "frame": { "columns": [], "tables": [] } }),
+        json!({ "kind": "swapStep", "step": step_location(1, "first"),
+            "entry": "LazyFrame.match_to_schema", "frame": { "columns": [], "tables": [] } }),
+    ] {
+        let answer = edit(documents_of(&refused), 1, request).expect("an answer");
+        assert_eq!(answer["status"], "edited", "{answer}");
+        assert_eq!(
+            matched_at(&answer, 1),
+            Vec::<(Value, Value)>::new(),
+            "{answer}"
+        );
+    }
+}
+
 /// The documents the snapshots are written from: the small document, after one edit that was made
 /// and after a list of two whose second edit was refused.
 fn made_and_refused() -> (Value, Value) {
@@ -1270,7 +1382,7 @@ fn an_edit_whose_answer_cannot_be_given_is_not_made() {
         documents
             .lock()
             .edit_document(&crate::graph::tests::starting_transform(), 1, |document| {
-                let _edited = request.make(document, questions);
+                let _edited = request.make(document, None, questions);
                 Err::<dageist_editor::document::Document, _>(ErrorView::of(
                     ErrorKind::Failed,
                     "the run failed",

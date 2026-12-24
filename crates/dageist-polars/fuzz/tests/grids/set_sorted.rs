@@ -501,6 +501,15 @@ fn afters() -> Vec<After> {
                 json!({ "exprs": many(vec![column("n")]) }),
             )
         }),
+        after("match the schema of n alone", |_| {
+            then(
+                "LazyFrame.match_to_schema",
+                json!({
+                    "schema": { "pairs": [[one_column("n"), { "dtype": "Int64" }]] },
+                    "extra_columns": doc::choice("ignore"),
+                }),
+            )
+        }),
         after("select the column", |claim| {
             then(
                 "LazyFrame.select",
@@ -1416,6 +1425,7 @@ fn known_of_a_lacking_column() -> Vec<Known<Kind>> {
                     "group_by the column and n, len",
                     "group_by the column, max of n",
                     "select n",
+                    "match the schema of n alone",
                     "select the column",
                     "select_seq the column",
                     "drop the column",

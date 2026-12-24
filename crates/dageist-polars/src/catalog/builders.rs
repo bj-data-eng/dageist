@@ -909,6 +909,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ),
     ("LazyFrame.last", Build::Frame(frames::frame_last)),
     ("LazyFrame.limit", Build::Frame(frames::frame_head)),
+    (
+        "LazyFrame.match_to_schema",
+        Build::Frame(frames::frame_match_to_schema),
+    ),
     ("LazyFrame.max", Build::Frame(frames::frame_max)),
     ("LazyFrame.mean", Build::Frame(frames::frame_mean)),
     ("LazyFrame.median", Build::Frame(frames::frame_median)),

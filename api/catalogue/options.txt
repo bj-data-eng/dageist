@@ -37,7 +37,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 34908 combinations: 13102 allowed; 13938 refused when Polars resolved the schema, 7868 when it ran the rows, 0 when it ran the empty table.
+# 34968 combinations: 13162 allowed; 13938 refused when Polars resolved the schema, 7868 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.all | Array(Int64, 2) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got array[i64, 2])
 Expr.all | Array(Int64, 2) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
@@ -24036,6 +24036,66 @@ LazyFrame.join_asof | - | strategy=nearest, coalesce=false | allowed -
 LazyFrame.join_asof | - | strategy=nearest, coalesce=true | allowed -
 LazyFrame.join_asof | - | strategy=nearest, force_parallel=false | allowed -
 LazyFrame.join_asof | - | strategy=nearest, force_parallel=true | allowed -
+LazyFrame.match_to_schema | - | extra_columns=ignore, extra_struct_fields=ignore | allowed -
+LazyFrame.match_to_schema | - | extra_columns=ignore, extra_struct_fields=raise | allowed -
+LazyFrame.match_to_schema | - | extra_columns=ignore, float_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | extra_columns=ignore, float_cast=upcast | allowed -
+LazyFrame.match_to_schema | - | extra_columns=ignore, integer_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | extra_columns=ignore, integer_cast=upcast | allowed -
+LazyFrame.match_to_schema | - | extra_columns=raise, extra_struct_fields=ignore | allowed -
+LazyFrame.match_to_schema | - | extra_columns=raise, extra_struct_fields=raise | allowed -
+LazyFrame.match_to_schema | - | extra_columns=raise, float_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | extra_columns=raise, float_cast=upcast | allowed -
+LazyFrame.match_to_schema | - | extra_columns=raise, integer_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | extra_columns=raise, integer_cast=upcast | allowed -
+LazyFrame.match_to_schema | - | extra_struct_fields=ignore, float_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | extra_struct_fields=ignore, float_cast=upcast | allowed -
+LazyFrame.match_to_schema | - | extra_struct_fields=ignore, integer_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | extra_struct_fields=ignore, integer_cast=upcast | allowed -
+LazyFrame.match_to_schema | - | extra_struct_fields=raise, float_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | extra_struct_fields=raise, float_cast=upcast | allowed -
+LazyFrame.match_to_schema | - | extra_struct_fields=raise, integer_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | extra_struct_fields=raise, integer_cast=upcast | allowed -
+LazyFrame.match_to_schema | - | integer_cast=forbid, float_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | integer_cast=forbid, float_cast=upcast | allowed -
+LazyFrame.match_to_schema | - | integer_cast=upcast, float_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | integer_cast=upcast, float_cast=upcast | allowed -
+LazyFrame.match_to_schema | - | missing_columns=insert, extra_columns=ignore | allowed -
+LazyFrame.match_to_schema | - | missing_columns=insert, extra_columns=raise | allowed -
+LazyFrame.match_to_schema | - | missing_columns=insert, extra_struct_fields=ignore | allowed -
+LazyFrame.match_to_schema | - | missing_columns=insert, extra_struct_fields=raise | allowed -
+LazyFrame.match_to_schema | - | missing_columns=insert, float_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | missing_columns=insert, float_cast=upcast | allowed -
+LazyFrame.match_to_schema | - | missing_columns=insert, integer_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | missing_columns=insert, integer_cast=upcast | allowed -
+LazyFrame.match_to_schema | - | missing_columns=insert, missing_struct_fields=insert | allowed -
+LazyFrame.match_to_schema | - | missing_columns=insert, missing_struct_fields=raise | allowed -
+LazyFrame.match_to_schema | - | missing_columns=raise, extra_columns=ignore | allowed -
+LazyFrame.match_to_schema | - | missing_columns=raise, extra_columns=raise | allowed -
+LazyFrame.match_to_schema | - | missing_columns=raise, extra_struct_fields=ignore | allowed -
+LazyFrame.match_to_schema | - | missing_columns=raise, extra_struct_fields=raise | allowed -
+LazyFrame.match_to_schema | - | missing_columns=raise, float_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | missing_columns=raise, float_cast=upcast | allowed -
+LazyFrame.match_to_schema | - | missing_columns=raise, integer_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | missing_columns=raise, integer_cast=upcast | allowed -
+LazyFrame.match_to_schema | - | missing_columns=raise, missing_struct_fields=insert | allowed -
+LazyFrame.match_to_schema | - | missing_columns=raise, missing_struct_fields=raise | allowed -
+LazyFrame.match_to_schema | - | missing_struct_fields=insert, extra_columns=ignore | allowed -
+LazyFrame.match_to_schema | - | missing_struct_fields=insert, extra_columns=raise | allowed -
+LazyFrame.match_to_schema | - | missing_struct_fields=insert, extra_struct_fields=ignore | allowed -
+LazyFrame.match_to_schema | - | missing_struct_fields=insert, extra_struct_fields=raise | allowed -
+LazyFrame.match_to_schema | - | missing_struct_fields=insert, float_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | missing_struct_fields=insert, float_cast=upcast | allowed -
+LazyFrame.match_to_schema | - | missing_struct_fields=insert, integer_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | missing_struct_fields=insert, integer_cast=upcast | allowed -
+LazyFrame.match_to_schema | - | missing_struct_fields=raise, extra_columns=ignore | allowed -
+LazyFrame.match_to_schema | - | missing_struct_fields=raise, extra_columns=raise | allowed -
+LazyFrame.match_to_schema | - | missing_struct_fields=raise, extra_struct_fields=ignore | allowed -
+LazyFrame.match_to_schema | - | missing_struct_fields=raise, extra_struct_fields=raise | allowed -
+LazyFrame.match_to_schema | - | missing_struct_fields=raise, float_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | missing_struct_fields=raise, float_cast=upcast | allowed -
+LazyFrame.match_to_schema | - | missing_struct_fields=raise, integer_cast=forbid | allowed -
+LazyFrame.match_to_schema | - | missing_struct_fields=raise, integer_cast=upcast | allowed -
 LazyFrame.merge_sorted | - | maintain_order=false | allowed -
 LazyFrame.merge_sorted | - | maintain_order=true | allowed -
 LazyFrame.pivot | - | maintain_order=false, column_naming=auto | allowed -

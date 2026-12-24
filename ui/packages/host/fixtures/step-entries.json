@@ -61,6 +61,9 @@
       "entry": "LazyFrame.limit"
     },
     {
+      "entry": "LazyFrame.match_to_schema"
+    },
+    {
       "entry": "LazyFrame.max"
     },
     {

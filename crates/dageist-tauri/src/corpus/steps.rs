@@ -1,27 +1,44 @@
 //! The documents of steps: each step the catalogue has, as the editor adds it and with what it
 //! needs, and each parameter of it given.
 
-use dageist_catalog::allowed::Outer;
+use dageist_catalog::allowed::{Outer, Representative};
 use dageist_catalog::{Applies, EntryKind, Kind};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Location, Segment};
+use dageist_engine_contract::{Field, Location, Schema, Segment};
 
 use super::Case;
 use super::arguments::{give, sample, sample_for, with_required};
 use super::documents::{call_at, filled};
 use super::source::{ON_COLUMNS, OTHER, column_of};
 
+/// The classes of the columns a new step is given to start from.
+const STARTING: [Representative; 3] = [
+    Representative::Int64,
+    Representative::String,
+    Representative::Boolean,
+];
+
 /// The columns a new step is given to start from, and the tables it can bring in.
 fn frame_columns() -> Vec<String> {
-    use dageist_catalog::allowed::Representative::{Boolean, Int64, String};
-    [Int64, String, Boolean].map(column_of).to_vec()
+    STARTING.map(column_of).to_vec()
+}
+
+/// The same columns with their dtypes.
+fn frame_schema() -> Schema {
+    Schema::try_from_columns(
+        STARTING
+            .map(|class| Field::new(column_of(class), class.example_dtype()))
+            .to_vec(),
+    )
+    .expect("columns of different names")
 }
 
 /// The document with the step `id` added as the editor adds it: what the engine starts it with,
 /// and no argument given that it leaves to be picked.
 pub(super) fn added(id: &str) -> Document {
     let columns = frame_columns();
+    let schema = frame_schema();
     let tables = vec![OTHER.to_owned(), ON_COLUMNS.to_owned()];
     Document::new(Vec::new())
         .expect("no steps")
@@ -29,6 +46,7 @@ pub(super) fn added(id: &str) -> Document {
             0,
             id,
             &StepFrame {
+                schema: Some(&schema),
                 columns: &columns,
                 tables: &tables,
             },

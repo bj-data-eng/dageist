@@ -803,6 +803,9 @@ export const RULE_NAMES = [
   'date-diff-takes-dates-or-times',
   'array-width-is-a-literal',
   'time-range-bound-is-no-struct',
+  'matched-column-casts-to-its-dtype',
+  'schema-columns-are-in-the-table',
+  'table-columns-are-in-the-schema',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

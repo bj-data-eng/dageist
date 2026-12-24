@@ -49,6 +49,7 @@ mod literal;
 mod literal_dtype_claims;
 mod literals_without_dtype;
 mod lookup_without_dtype;
+mod match_to_schema;
 mod membership;
 mod merge_sorted;
 mod named_and_indexed;

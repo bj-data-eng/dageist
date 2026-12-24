@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 71 grid files with 462 grids. The engine worker judges the cells of 432 of them.
+The folder has 72 grid files with 465 grids. The engine worker judges the cells of 435 of them.
 
 ## Grid files
 
@@ -46,6 +46,7 @@ The folder has 71 grid files with 462 grids. The engine worker judges the cells 
 | [`literal_dtype_claims.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal_dtype_claims.rs) | 3 | Yes | The grids of this file check each concrete dtype that the walk claims for a numeric literal without an explicit dtype. The literal stands beside each representative class. |
 | [`literals_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/literals_without_dtype.rs) | 4 | Yes | The grids of this file ask about a numeric literal without an explicit dtype, whose dtype Polars keeps dynamic as `dyn int` or `dyn float`. The literal goes through every method that keeps that dtype, in every context where it can stand. Polars is the judge. |
 | [`lookup_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/lookup_without_dtype.rs) | 1 | Yes | The grid of this file asks about `is_in`, which looks up a value in a list gathered from integer literals without an explicit dtype. It asks in every context, on tables of zero rows and of three rows. |
+| [`match_to_schema.rs`](../../crates/dageist-polars/fuzz/tests/grids/match_to_schema.rs) | 3 | Yes | The grids of this file hold to Polars the step `LazyFrame.match_to_schema`. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`membership.rs`](../../crates/dageist-polars/fuzz/tests/grids/membership.rs) | 3 | Yes | The grids of this file hold `is_in` and `implode` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`merge_sorted.rs`](../../crates/dageist-polars/fuzz/tests/grids/merge_sorted.rs) | 3 | Yes | The grids of this file hold to Polars the step `LazyFrame.merge_sorted`. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | 17 | Yes | The grids of this file hold `polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. They also compare the name and the dtype that each function resolves to. |
@@ -378,6 +379,9 @@ The folder has 71 grid files with 462 grids. The engine worker judges the cells 
 | `many-replacements` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
 | `many-rows` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
 | `many-settings` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
+| `match-to-schema-casts` | [`match_to_schema.rs`](../../crates/dageist-polars/fuzz/tests/grids/match_to_schema.rs) | Yes |
+| `match-to-schema-columns` | [`match_to_schema.rs`](../../crates/dageist-polars/fuzz/tests/grids/match_to_schema.rs) | Yes |
+| `match-to-schema-inserted` | [`match_to_schema.rs`](../../crates/dageist-polars/fuzz/tests/grids/match_to_schema.rs) | Yes |
 | `merge-sorted-dtypes` | [`merge_sorted.rs`](../../crates/dageist-polars/fuzz/tests/grids/merge_sorted.rs) | Yes |
 | `merge-sorted-maintain-order` | [`merge_sorted.rs`](../../crates/dageist-polars/fuzz/tests/grids/merge_sorted.rs) | Yes |
 | `merge-sorted-schemas` | [`merge_sorted.rs`](../../crates/dageist-polars/fuzz/tests/grids/merge_sorted.rs) | Yes |
