@@ -674,10 +674,12 @@ pub enum Rule {
     /// columns gives holds, and an expression that gives the same list on every table is left to
     /// Polars as well (#258).
     ReplacementListsHoldNoNull,
-    /// `alias` is no part of a join's key, nor are `row_index`, `ones` and `zeros`, which Python
-    /// makes with an alias: Polars refuses it wherever it is in the key, whatever the rows, and
-    /// says of an `alias` `'alias' is not allowed in a join key, use 'with_columns' first`. The
-    /// name methods are no alias, and a key may hold them after a column it reads.
+    /// `alias` is no part of a join's key, nor are `row_index`, `ones`, `zeros`, `date`, `time`,
+    /// `cum_sum_horizontal`, `arg_sort_by` and a field of `struct` given by name, which Polars or
+    /// Python makes with an alias, `arg_sort_by` in Polars' own Rust function: Polars refuses it
+    /// wherever it is in the key, whatever the rows, with `'alias' is not allowed in a join key,
+    /// use 'with_columns' first`. The name methods are no alias, and a key may hold them after a
+    /// column it reads.
     AliasIsNoJoinKey,
     /// `name.keep` is applied to an expression that reads a column: Polars finds the name it keeps
     /// in the first column the expression reads, and refuses one that reads none, a numeric

@@ -51,8 +51,8 @@ use dageist_catalog::allowed::{
     rule_forbids_a_range_that_cannot_be_made, rule_refusal, rule_refusal_because, unknown_dtype,
 };
 use dageist_catalog::call::{
-    constants, datetime_parts, durations, floats, integers, json_paths, names, non_literal_every,
-    parsed_dtype, patterns, replacement_lists_refused, reshape_dimensions,
+    adds_an_alias, constants, datetime_parts, durations, floats, integers, json_paths, names,
+    non_literal_every, parsed_dtype, patterns, replacement_lists_refused, reshape_dimensions,
     reshape_dimensions_refused, time_zones, week_mask_refused, zfill_too_wide,
 };
 use dageist_catalog::{Applies, Counting};
@@ -604,6 +604,13 @@ impl Walker<'_> {
                         rule_forbids_a_dtype_with_no_one_or_zero(root.entry_id(), dtype.as_dtype())
                 {
                     verdict = Verdict::Refused(refusal);
+                }
+                // A field given by name makes a struct with an alias, which the tables, measured
+                // with a field given by position, do not say Polars refuses in a join key.
+                if matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight)
+                    && adds_an_alias(root)
+                {
+                    verdict = Verdict::Refused(rule_refusal(Rule::AliasIsNoJoinKey));
                 }
                 match &verdict {
                     Verdict::Refused(refusal) => self.refuse(refusal, false),

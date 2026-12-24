@@ -56,7 +56,7 @@
 #
 # The rules column names the rules that govern the line, which dageist holds and Polars
 # does not. The outcome is Polars' alone, whatever the rules say. The rules are:
-#   alias-is-no-join-key: A join key must not hold `alias`, nor `pl.row_index`, `pl.ones` or `pl.zeros`, which add one. Add the column with `with_columns` in a step before the join, or rename it with a `name` method.
+#   alias-is-no-join-key: A join key must not hold `alias`, nor what adds one: `pl.row_index`, `pl.ones`, `pl.zeros`, `pl.date`, `pl.time`, `pl.cum_sum_horizontal`, `pl.arg_sort_by` or a field of `pl.struct` given by name. Add the column with `with_columns` in a step before the join, or rename it with a `name` method.
 #   angle-is-not-of-a-struct: `arctan2` does not take a `Struct` as `y` or `x`. Apply it to a field, as `struct.field("a")` does, or to another column.
 #   append-without-upcast-meets-one-dtype: The expression and `other` of `append` with `upcast=False` must have one dtype. Cast them to one dtype, or set `upcast=True`.
 #   array-cut-is-of-a-constant: `n`, `offset` and `length` of `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` must be integer constants: an integer literal, a literal with an integer dtype, a cast of one to an integer dtype, or a difference of them. Write an integer literal, or set `as_array=False`.
@@ -35327,26 +35327,26 @@ polars.arg_sort_by | having > over.partition_by | continues | - | - | key-is-ele
 polars.arg_sort_by | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
 polars.arg_sort_by | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed UInt32 many
 polars.arg_sort_by | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'UInt32', to: 'Boolean')
-polars.arg_sort_by | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_left > condition.value | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_left > condition.value | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_left > over.order_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_left > over.order_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_left > over.partition_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_left > over.partition_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_right > condition.value | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_right > condition.value | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_right > over.order_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_right > over.order_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_right > over.partition_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_right > over.partition_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.arg_sort_by | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left > condition.predicate | continues | - | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left > condition.predicate | ends | - | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left > condition.value | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left > condition.value | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left > over.order_by | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left > over.order_by | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left > over.partition_by | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left > over.partition_by | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left | continues | - | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left | ends | - | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right > condition.predicate | continues | - | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right > condition.predicate | ends | - | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right > condition.value | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right > condition.value | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right > over.order_by | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right > over.order_by | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right > over.partition_by | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right > over.partition_by | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right | continues | - | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right | ends | - | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
 polars.arg_sort_by | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | refused rows: Polars panicked: called `Result::unwrap()` on an `Err` value: ComputeError(ErrString("unable to find root column name for expr 'element()' when calling 'output_name'"))
 polars.arg_sort_by | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: Polars panicked: called `Result::unwrap()` on an `Err` value: ComputeError(ErrString("unable to find root column name for expr 'element()' when calling 'output_name'"))
 polars.arg_sort_by | pivot_aggregate > condition.value | continues | - | - | - | refused rows: Polars panicked: called `Result::unwrap()` on an `Err` value: ComputeError(ErrString("unable to find root column name for expr 'element()' when calling 'output_name'"))
@@ -36227,26 +36227,26 @@ polars.cum_sum_horizontal | having > over.partition_by | continues | - | - | key
 polars.cum_sum_horizontal | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
 polars.cum_sum_horizontal | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed Struct(a: Int64) many
 polars.cum_sum_horizontal | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Struct({'a': Int64})', to: 'Boolean')
-polars.cum_sum_horizontal | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_left > condition.value | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_left > condition.value | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_left > over.order_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_left > over.order_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_left > over.partition_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_left > over.partition_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_right > condition.value | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_right > condition.value | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_right > over.order_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_right > over.order_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_right > over.partition_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_right > over.partition_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.cum_sum_horizontal | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_left > condition.predicate | continues | - | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_left > condition.predicate | ends | - | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_left > condition.value | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_left > condition.value | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_left > over.order_by | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_left > over.order_by | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_left > over.partition_by | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_left > over.partition_by | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_left | continues | - | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_left | ends | - | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_right > condition.predicate | continues | - | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_right > condition.predicate | ends | - | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_right > condition.value | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_right > condition.value | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_right > over.order_by | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_right > over.order_by | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_right > over.partition_by | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_right > over.partition_by | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_right | continues | - | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.cum_sum_horizontal | join_right | ends | - | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
 polars.cum_sum_horizontal | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Struct(a: Int64) many
 polars.cum_sum_horizontal | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[1]` for series with name `a`
 polars.cum_sum_horizontal | pivot_aggregate > condition.value | continues | - | - | - | allowed Struct(a: Int64) many
@@ -36317,26 +36317,26 @@ polars.date | having > over.partition_by | continues | - | - | key-is-elementwis
 polars.date | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
 polars.date | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed Date many
 polars.date | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Date', to: 'Boolean')
-polars.date | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_left > condition.value | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_left > condition.value | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_left > over.order_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_left > over.order_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_left > over.partition_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_left > over.partition_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_right > condition.value | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_right > condition.value | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_right > over.order_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_right > over.order_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_right > over.partition_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_right > over.partition_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.date | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_left > condition.predicate | continues | - | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_left > condition.predicate | ends | - | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_left > condition.value | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_left > condition.value | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_left > over.order_by | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_left > over.order_by | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_left > over.partition_by | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_left > over.partition_by | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_left | continues | - | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_left | ends | - | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_right > condition.predicate | continues | - | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_right > condition.predicate | ends | - | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_right > condition.value | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_right > condition.value | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_right > over.order_by | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_right > over.order_by | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_right > over.partition_by | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_right > over.partition_by | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_right | continues | - | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.date | join_right | ends | - | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
 polars.date | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Date many
 polars.date | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `datetime`
 polars.date | pivot_aggregate > condition.value | continues | - | - | - | allowed Date many
@@ -39107,26 +39107,26 @@ polars.time | having > over.partition_by | continues | - | - | key-is-elementwis
 polars.time | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
 polars.time | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed Time many
 polars.time | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Time', to: 'Boolean')
-polars.time | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_left > condition.value | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_left > condition.value | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_left > over.order_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_left > over.order_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_left > over.partition_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_left > over.partition_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_right > condition.value | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_right > condition.value | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_right > over.order_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_right > over.order_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_right > over.partition_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_right > over.partition_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
-polars.time | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_left > condition.predicate | continues | - | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_left > condition.predicate | ends | - | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_left > condition.value | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_left > condition.value | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_left > over.order_by | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_left > over.order_by | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_left > over.partition_by | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_left > over.partition_by | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_left | continues | - | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_left | ends | - | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_right > condition.predicate | continues | - | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_right > condition.predicate | ends | - | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_right > condition.value | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_right > condition.value | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_right > over.order_by | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_right > over.order_by | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_right > over.partition_by | continues | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_right > over.partition_by | ends | - | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_right | continues | - | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.time | join_right | ends | - | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
 polars.time | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Time many
 polars.time | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `time` for series with name `datetime`
 polars.time | pivot_aggregate > condition.value | continues | - | - | - | allowed Time many

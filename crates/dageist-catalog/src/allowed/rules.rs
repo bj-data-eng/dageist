@@ -106,9 +106,10 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         }
         // Polars refuses an alias anywhere in a join key at schema resolution, whether the table
         // has rows or not, with "'alias' is not allowed in a join key, use 'with_columns' first";
-        // Python builds `row_index`, `ones` and `zeros` with an alias.
+        // Polars or Python makes these functions, and a field of `pl.struct` given by name, with an
+        // alias: `arg_sort_by` gets it from Polars' own Rust function.
         Rule::AliasIsNoJoinKey => {
-            "A join key must not hold `alias`, nor `pl.row_index`, `pl.ones` or `pl.zeros`, which add one. Add the column with `with_columns` in a step before the join, or rename it with a `name` method."
+            "A join key must not hold `alias`, nor what adds one: `pl.row_index`, `pl.ones`, `pl.zeros`, `pl.date`, `pl.time`, `pl.cum_sum_horizontal`, `pl.arg_sort_by` or a field of `pl.struct` given by name. Add the column with `with_columns` in a step before the join, or rename it with a `name` method."
         }
         // Polars keeps the name of the first column the expression reads, and refuses one that
         // reads none, such as a literal, `pl.len()` or an `int_range` of literals, with
@@ -977,12 +978,22 @@ pub fn forbids(entry: &str, context: Context) -> Option<Rule> {
         .then_some(Rule::AliasIsNoJoinKey)
 }
 
-/// Whether the entry is an `alias` or a function that Python makes with one: `row_index`, `ones`
-/// and `zeros` write the name they give it by an alias, which Polars refuses in a join's key.
-fn is_made_with_an_alias(entry: &str) -> bool {
+/// Whether the entry is an `alias` or a function that Polars or Python makes with one: each writes
+/// the name it gives by an alias, which Polars refuses in a join's key. `arg_sort_by` gets its
+/// alias from Polars' own Rust function. `polars.struct` gives one only to a
+/// field given by name, which the entry does not say: [`adds_an_alias`](crate::call::adds_an_alias)
+/// does.
+pub(crate) fn is_made_with_an_alias(entry: &str) -> bool {
     matches!(
         entry,
-        "Expr.alias" | "polars.row_index" | "polars.ones" | "polars.zeros"
+        "Expr.alias"
+            | "polars.arg_sort_by"
+            | "polars.cum_sum_horizontal"
+            | "polars.date"
+            | "polars.ones"
+            | "polars.row_index"
+            | "polars.time"
+            | "polars.zeros"
     )
 }
 

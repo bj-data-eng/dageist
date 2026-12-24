@@ -501,6 +501,7 @@ pub fn dageist_catalog::call::GroupStage::after(self, entry: &dageist_catalog::E
 pub fn dageist_catalog::call::GroupStage::from_step_call(entry: &dageist_catalog::Entry) -> Self
 pub const fn dageist_catalog::call::GroupStage::is_unfinished(self) -> bool
 pub const fn dageist_catalog::call::GroupStage::name(self) -> &'static str
+pub fn dageist_catalog::call::adds_an_alias(call: &dageist_engine_contract::call::Call) -> bool
 pub fn dageist_catalog::call::constants(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, dageist_catalog::call::Constant)>
 pub fn dageist_catalog::call::datetime_parts(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<dageist_catalog::datetime::Parts>
 pub fn dageist_catalog::call::durations<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str, dageist_engine_contract::polars::duration::DurationUse)>

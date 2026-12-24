@@ -427,6 +427,15 @@ pub fn week_mask_refused(call: &Call, entry: &Entry) -> Option<(Rule, String)> {
     crate::allowed::forbids_week_mask(Some(&mask))
 }
 
+/// Whether `call` is built with an alias: an `alias`, a function that Polars or Python makes with
+/// one, and `polars.struct` given a field by name. Polars refuses an alias anywhere in a join key.
+#[must_use]
+pub fn adds_an_alias(call: &Call) -> bool {
+    crate::allowed::is_made_with_an_alias(call.entry_id())
+        || (call.entry_id() == "polars.struct"
+            && matches!(call.argument("named_exprs"), Some(Value::Pairs(pairs)) if !pairs.is_empty()))
+}
+
 /// The most values a column of Polars holds in the build of the engine, which is the limit of a
 /// range too: no leading part of the dimensions of `reshape` may multiply past it.
 const MOST_VALUES: u64 = u32::MAX as u64;

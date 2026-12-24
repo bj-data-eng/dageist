@@ -765,7 +765,7 @@
   "rules": [
     {
       "name": "alias-is-no-join-key",
-      "statement": "A join key must not hold `alias`, nor `pl.row_index`, `pl.ones` or `pl.zeros`, which add one. Add the column with `with_columns` in a step before the join, or rename it with a `name` method."
+      "statement": "A join key must not hold `alias`, nor what adds one: `pl.row_index`, `pl.ones`, `pl.zeros`, `pl.date`, `pl.time`, `pl.cum_sum_horizontal`, `pl.arg_sort_by` or a field of `pl.struct` given by name. Add the column with `with_columns` in a step before the join, or rename it with a `name` method."
     },
     {
       "name": "angle-is-not-of-a-struct",
