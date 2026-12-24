@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { movesOf } from './moves';
+import { dropOf, movesOf } from './moves';
 
 describe('movesOf', () => {
   it('offers nothing for a method that stands alone', () => {
@@ -24,5 +24,27 @@ describe('movesOf', () => {
 
   it('offers nothing for an index that is not there', () => {
     expect(movesOf(['a', 'b'], 5)).toEqual([]);
+  });
+});
+
+describe('dropOf', () => {
+  it('is no move for a method put back where it was', () => {
+    expect(dropOf(0, 1, 1)).toBeNull();
+    expect(dropOf(4, 0, 0)).toBeNull();
+  });
+
+  it('is between the indices of the drag where every method can be dragged', () => {
+    expect(dropOf(0, 2, 0)).toEqual({ from: 2, to: 0 });
+  });
+
+  it('counts the methods of the condition before the methods that follow it', () => {
+    // A `when` with two cases holds four methods, and `abs`, `neg` and `sign` follow them.
+    expect(dropOf(4, 2, 0)).toEqual({ from: 6, to: 4 });
+    expect(dropOf(4, 0, 2)).toEqual({ from: 4, to: 6 });
+  });
+
+  it('is a move where the index put down at is the index picked up from among all the methods', () => {
+    // A `when` with one case holds two methods: the first after them goes to the third index.
+    expect(dropOf(2, 0, 2)).toEqual({ from: 2, to: 4 });
   });
 });

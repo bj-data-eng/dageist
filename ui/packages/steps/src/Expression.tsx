@@ -110,7 +110,7 @@ import {
   literalRoot,
 } from './model/requests';
 import { ROOT_FUNCTION_TONE, rootFunctionLayoutOf } from './model/rootFunctions';
-import { movesOf } from './model/moves';
+import { dropOf, movesOf } from './model/moves';
 import type { MoveOffer } from './model/moves';
 import { holdsValue, wrapPathOf, wrapRequest } from './model/wraps';
 import { OFFERED_INPUTS, actionsOf, expressionBodyOf, rootWordOf } from './model/words';
@@ -356,6 +356,8 @@ interface MethodTokenProps {
   readonly path: Path;
   /** Where the method is among the methods of its expression. */
   readonly index: number;
+  /** Where the method is among the methods of its group, counted from 0 as a drag counts them. */
+  readonly groupIndex: number;
   readonly call: CallView;
   /**
    * The dtypes after the root of the expression and after each of its methods, when the engine has
@@ -377,6 +379,7 @@ interface MethodTokenProps {
 function MethodToken({
   path,
   index,
+  groupIndex,
   call,
   dtypes,
   schema,
@@ -410,7 +413,7 @@ function MethodToken({
   );
   const { ref, handleRef, isDragSource } = useSortable({
     id: pathKey(path),
-    index,
+    index: groupIndex,
     group,
     type: `part:${group}`,
     accept: `part:${group}`,
@@ -644,7 +647,13 @@ export function ExpressionBlocks({
   const contextPositions = useContextPositions();
   const dtypes = prepared?.expressionDtypes.get(pathKey(path));
   const [insertion, setInsertion] = useState<Insertion | null>(null);
-  // An expression made by carrying a column on opens its list of methods as soon as it is shown.
+  // How many drags have ended in a move: the methods are drawn again from scratch after each.
+  const [round, setRound] = useState(0);
+  const redraw = useCallback(() => {
+    setRound((last) => last + 1);
+  }, []);
+  // An expression whose function must be given nothing opens its list of methods as soon as it is
+  // shown.
   const [opensMethods, setOpensMethods] = useState(
     () => fresh.id === `${freshKey(step.id, path)}:method`,
   );
@@ -765,13 +774,16 @@ export function ExpressionBlocks({
   const names = methodNames(catalogue, otherMethods);
   const methodsDrawn = (
     <DragDropProvider
+      key={round}
       {...partSettings}
       onDragEnd={(event) => {
         const dragged = event.operation.source;
         if (event.canceled || !isSortable(dragged)) return;
-        if (dragged.index !== dragged.initialIndex) {
-          void edits.moveMethod(under(path, methodSegment(dragged.initialIndex)), dragged.index);
-        }
+        const drop = dropOf(before, dragged.initialIndex, dragged.index);
+        if (drop === null) return;
+        // The drag moves the elements itself, and React, which draws the methods by their indices,
+        // does not move them back, whether the edit was made or refused.
+        void edits.moveMethod(under(path, methodSegment(drop.from)), drop.to).then(redraw, redraw);
       }}
     >
       {otherMethods.map((call, at) => {
@@ -781,6 +793,7 @@ export function ExpressionBlocks({
             key={index}
             path={under(path, methodSegment(index))}
             index={index}
+            groupIndex={at}
             call={call}
             dtypes={dtypes}
             schema={schema}
