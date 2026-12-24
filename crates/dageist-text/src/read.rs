@@ -2,7 +2,9 @@
 
 use std::str::FromStr;
 
-use dageist_catalog::{Applies, Entry, EntryKind, Kind, Parameter, Shape, ValueType, Variadic};
+use dageist_catalog::{
+    Applies, Entry, EntryKind, Kind, ListItems, Parameter, Shape, ValueType, Variadic,
+};
 use dageist_editor::allowed::Literal as EditorLiteral;
 use dageist_editor::document::{
     Document, DocumentRefusal, Step, checked_call, checked_expression, value_from_literal,
@@ -500,13 +502,40 @@ fn read_bound(
         .flatten();
     let written = list_literal_expression.as_ref().unwrap_or(written);
     let (value, spans) = match (parameter.shape(), &written.kind) {
-        // The indices `LazyFrame.gather` takes as a list of integers, which Python makes a
-        // `Series` of.
-        (Shape::One, ExprKind::List(list)) if parameter.takes_a_list_of_integers() => {
-            read_list(Kind::Value(ValueType::Integer), list, written.span, policy)?
+        // The indices `gather` takes as a list of integers, and the edges `hist` takes as a list of
+        // integers or floats, which Python makes a `Series` of.
+        (Shape::One, ExprKind::List(list)) if let Some(held) = parameter.list_items() => {
+            if held == ListItems::Numeric
+                && let Some(item) = list
+                    .iter()
+                    .find(|item| !matches!(item.kind, ExprKind::Literal(_)))
+            {
+                return Err(ReadError::new(
+                    item.span,
+                    Problem::Form {
+                        expects: "an integer, a float or None",
+                        found: found(item),
+                    },
+                ));
+            }
+            let item = match held {
+                ListItems::Integers => ValueType::Integer,
+                ListItems::Numeric => ValueType::Any,
+            };
+            read_list(Kind::Value(item), list, written.span, policy)?
         }
         (Shape::Many | Shape::PerItem(_), ExprKind::List(list)) => {
             read_list(parameter.kind(), list, written.span, policy)?
+        }
+        // Python takes `reshape`'s dimensions as a sequence, and refuses a single integer.
+        (Shape::Many, _) if parameter.kind() == Kind::Value(ValueType::Integer) => {
+            return Err(ReadError::new(
+                written.span,
+                Problem::Form {
+                    expects: "a list of integers",
+                    found: found(written),
+                },
+            ));
         }
         (Shape::Many, _) => {
             let (value, spans) = read_kind(parameter.kind(), written, policy)?;

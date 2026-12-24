@@ -309,6 +309,10 @@ pub fn second_judge(case: &Case, depth: Depth, crashed: bool) -> Second {
     if crate::repeat_size::of_case(case) {
         return Second::without(crate::doc::REPEAT_NOT_ASKED);
     }
+    // And the guard of `reshape` and `hist`.
+    if crate::shape_size::of_case(case) {
+        return Second::without(crate::doc::SHAPE_NOT_ASKED);
+    }
     let Some(worker) = of_run() else {
         return Second::without(NOT_ASKED);
     };

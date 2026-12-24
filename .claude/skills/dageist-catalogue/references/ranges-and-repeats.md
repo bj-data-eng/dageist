@@ -198,6 +198,7 @@ forms are these. The statement of the rule in `rules.rs` holds a shorter list.
 - a negative number of samples or times,
 - a number of values that `extend_constant` adds that Polars cannot cast to a `UInt64`,
 - a literal `by` of `repeat_by` that Polars cannot cast to a `UInt32`,
+- a `bin_count` of `hist` that is negative or past 4,294,967,295,
 - bounds of a linear space whose dtypes have no supertype.
 
 The rule `moments-share-a-zone` refuses two `Datetime` values in different time zones.

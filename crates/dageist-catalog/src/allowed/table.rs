@@ -978,13 +978,16 @@ pub fn measured_as(entry: &str, class: Representative) -> Option<Representative>
     }
 }
 
-/// Whether the entry is a method of the `list` or the `arr` namespace, or `Expr.explode`, which the
-/// tables measure on every class: what each does depends on the inner dtype. `Expr.explode` is
-/// the native call that `Expr.list.explode` is, which gives the elements of a list or an array and
-/// a column that is neither as it is, so a class that stands for another inner dtype would give
-/// the wrong one.
+/// Whether the entry is a method of the `list` or the `arr` namespace, `Expr.explode` or
+/// `Expr.reshape`, which the tables measure on every class: what each does depends on the inner
+/// dtype. `Expr.explode` is the native call that `Expr.list.explode` is, which gives the elements
+/// of a list or an array and a column that is neither as it is, and `Expr.reshape` gives the values
+/// inside every list and array, so a class that stands for another inner dtype would give the
+/// wrong one.
 pub fn is_of_nested_dtypes(entry: &str) -> bool {
-    entry.starts_with("Expr.list.") || entry.starts_with("Expr.arr.") || entry == "Expr.explode"
+    entry.starts_with("Expr.list.")
+        || entry.starts_with("Expr.arr.")
+        || matches!(entry, "Expr.explode" | "Expr.reshape")
 }
 
 /// What a line of a table says, written for the class that was read in place of the one asked.
@@ -1429,6 +1432,9 @@ enum Words {
     Named,
 }
 
+/// The name of Polars' `Categorical`, which no class stands for.
+const CATEGORICAL: &str = "Categorical";
+
 /// The dtype the tables write as `text`, as [`dtype_name`] writes it, if there is one, and the
 /// walk's words are the catalogue's.
 ///
@@ -1516,6 +1522,22 @@ impl<'a> Reader<'a> {
         None
     }
 
+    /// Takes the dtype of a field of a struct, which may be the one dtype without a class that
+    /// Polars' results hold as a field, the `Categorical` of the bins of `hist`.
+    fn field_dtype(&mut self) -> Option<Dtype> {
+        if self.words == Words::Measured
+            && let Some(rest) = self.rest.strip_prefix(CATEGORICAL)
+            && rest.starts_with([',', ')'])
+        {
+            self.rest = rest;
+            return Some(Dtype::Unclassified {
+                name: CATEGORICAL.to_owned(),
+                display: "cat".to_owned(),
+            });
+        }
+        self.dtype()
+    }
+
     fn dtype(&mut self) -> Option<Dtype> {
         if self.eat(UNKNOWN_DTYPE).is_some() {
             return Some(unknown_dtype());
@@ -1564,7 +1586,7 @@ impl<'a> Reader<'a> {
                     }
                     let name = self.field_name()?;
                     self.eat(FIELD_END)?;
-                    fields.push(Field::new(name, self.dtype()?));
+                    fields.push(Field::new(name, self.field_dtype()?));
                 }
                 return Some(Dtype::Struct(fields));
             }
@@ -1784,6 +1806,22 @@ mod tests {
         // The tables' results are of the words the catalogue knows alone.
         assert_eq!(read_dtype("Categorical"), None);
         assert_eq!(read_dtype("Struct(a: Binary)"), None);
+        // A field may be a `Categorical`, which the bins of `hist` are written as, with the display
+        // that Polars gives it.
+        let binned = read_dtype("Struct(category: Categorical, count: UInt32)");
+        assert_eq!(
+            binned,
+            Some(Dtype::Struct(vec![
+                Field::new(
+                    "category",
+                    Dtype::Unclassified {
+                        name: "Categorical".to_owned(),
+                        display: "cat".to_owned(),
+                    }
+                ),
+                Field::new("count", Dtype::UInt32),
+            ]))
+        );
     }
 
     #[test]

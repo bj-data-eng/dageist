@@ -724,6 +724,32 @@ pub(super) fn gives(
                 .map(|fields| Gives::Struct(Some(fields)))
                 .map_err(|error| duplicate_field_name(error.name()))
         }
+        // Python's `hist` gives the counts alone, or a struct of the fields its options ask for
+        // beside them.
+        "Expr.hist" => {
+            let breakpoint = word(chosen, "include_breakpoint") == Some("true");
+            let category = word(chosen, "include_category") == Some("true");
+            if !breakpoint && !category {
+                return Ok(Gives::FromTables);
+            }
+            let mut fields = Vec::with_capacity(3);
+            if breakpoint {
+                fields.push(Field::of_class("breakpoint", Some(Representative::Float64)));
+            }
+            if category {
+                fields.push(Field::of_dtype(
+                    "category",
+                    &Dtype::Unclassified {
+                        name: "Categorical".to_owned(),
+                        display: "cat".to_owned(),
+                    },
+                ));
+            }
+            fields.push(Field::of_class("count", Some(Representative::UInt32)));
+            Fields::new(fields)
+                .map(|fields| Gives::Struct(Some(fields)))
+                .map_err(|error| duplicate_field_name(error.name()))
+        }
         // The runs of equal values: how many values in each, a `UInt32`, and the value, of the
         // dtype of what it follows, in that order.
         "Expr.rle" => {

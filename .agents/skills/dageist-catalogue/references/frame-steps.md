@@ -223,8 +223,9 @@ integer, because it compares the predicate with `True`. The rule `filter-predica
 refuses it, and this refusal is stricter than Polars by design.
 
 `gather` takes `indices` as an integer, a list of integers or an expression. The catalogue marks the
-parameter with `takes_a_list_of_integers` in
-[`lib.rs`](../../../../crates/dageist-catalog/src/lib.rs), because a `pl.lit` of a list gives a
+parameter with `or_list_of_integers` in
+[`lib.rs`](../../../../crates/dageist-catalog/src/lib.rs), which `Parameter::list_items` answers as
+`ListItems::Integers`, because a `pl.lit` of a list gives a
 column of lists, which Python does not build.
 
 An index can be negative, which counts from the last row. A null index gives a row of nulls. An

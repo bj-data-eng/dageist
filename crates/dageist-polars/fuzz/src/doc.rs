@@ -192,6 +192,13 @@ pub const MOST_REPEATED_VALUES: u128 = 1_000_000;
 /// cannot bound, is not asked of Polars.
 pub const REPEAT_NOT_ASKED: &str = "Polars makes the list that `repeat_by` gives each row and refuses no size first, so a document whose calls of `repeat_by` can make more than 1,000,000 values, characters or fields, or have a size the guard cannot read, is no cell to run";
 
+/// The most values that the calls of `reshape` with a zero dimension and of `hist` of one case may
+/// make, as [`shape_size`](crate::shape_size) counts them: each makes rows that no table holds.
+pub const MOST_SHAPED_VALUES: u128 = 10_000;
+/// Why a case that holds a `reshape` or a `hist` of more than [`MOST_SHAPED_VALUES`], or that the
+/// guard cannot bound, is not asked of Polars.
+pub const SHAPE_NOT_ASKED: &str = "Polars makes the rows of a `reshape` with a zero dimension and the bins of a `hist` before it refuses anything, so a document whose calls of them can make more than 10,000 values, or have a size the guard cannot read, is no cell to run";
+
 /// The first integer that no count of `extend_constant` reads: 2^64, which is cast to null.
 pub const PAST_COUNTS: f64 = 18_446_744_073_709_551_616.0;
 

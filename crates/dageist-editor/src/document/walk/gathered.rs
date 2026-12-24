@@ -123,6 +123,14 @@ fn element_of_a_list(dtype: &Dtype) -> &Dtype {
     }
 }
 
+/// The dtype inside every `List` and `Array` of `dtype`, which is `dtype` itself where it is none.
+fn leaf_of(dtype: &Dtype) -> &Dtype {
+    match dtype {
+        Dtype::List(inner) | Dtype::Array(inner, _) => leaf_of(inner),
+        other => other,
+    }
+}
+
 impl Walker<'_> {
     /// Holds a dtype in full, once.
     pub(super) fn hold_full(&mut self, dtype: Dtype) -> FullAt {
@@ -240,6 +248,54 @@ impl Walker<'_> {
                 Some(inner) => ResultDtype::of_class_alone(Representative::List(inner)),
                 None => ResultDtype::of_dtype(Dtype::List(Box::new(unknown_dtype()))),
             },
+        }
+    }
+
+    /// What `reshape` gives a value of the class `class` in the shape `dimensions`, which the rule
+    /// of the dimensions allows: the dtype inside every `List` and `Array` of it, in one `Array`
+    /// for each dimension after the first, whose widths they are. `received` is the dtype of
+    /// the value in full, where the walk holds it, and `parts` are what it follows of the value
+    /// otherwise. Where the walk does not know a part of the inner dtype, it gives the class
+    /// alone where a class says it, and otherwise arrays of a dtype it does not know.
+    pub(super) fn reshaped_result(
+        &self,
+        class: Representative,
+        received: Option<&Dtype>,
+        parts: Parts,
+        dimensions: &[i64],
+    ) -> ResultDtype {
+        let after = dimensions.get(1..).unwrap_or_default();
+        let wrapped = |inner: Dtype| {
+            after.iter().rev().fold(inner, |held, width| {
+                let width = usize::try_from(*width).unwrap_or_default();
+                Dtype::Array(Box::new(held), width)
+            })
+        };
+        let leaf_class = class.element().map_or(class, Inner::class);
+        let leaf = received.map(|dtype| leaf_of(dtype).clone()).or_else(|| {
+            // What the walk follows of a list or an array is of its inner dtype, and a width
+            // is of an array.
+            let fields = parts.fields.filter(|_| class == Representative::Struct);
+            self.dtype_of_parts(
+                leaf_class,
+                Parts {
+                    width: None,
+                    fields,
+                    ..parts
+                },
+            )
+        });
+        match (leaf, after) {
+            (Some(leaf), _) => ResultDtype::of_dtype(wrapped(leaf)),
+            (None, []) if leaf_class == Representative::Struct => {
+                ResultDtype::struct_of_unknown_fields()
+            }
+            (None, []) => ResultDtype::of_class_alone(leaf_class),
+            (None, [_]) => match Inner::of_class(leaf_class) {
+                Some(inner) => ResultDtype::of_class_alone(Representative::Array(inner)),
+                None => ResultDtype::of_dtype(wrapped(unknown_dtype())),
+            },
+            (None, _) => ResultDtype::of_dtype(wrapped(unknown_dtype())),
         }
     }
 

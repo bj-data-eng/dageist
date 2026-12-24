@@ -1883,3 +1883,158 @@ fn explode_and_list_explode_after_a_column_of_no_class_goes_blind_and_keeps_the_
         list_explode_after_a_column_of_no_class_goes_blind_and_keeps_the_column_as_it_is(id);
     }
 }
+
+fn reshape(dimensions: &[i64]) -> Value {
+    let list: Vec<Value> = dimensions
+        .iter()
+        .map(|dimension| json!({ "integer": dimension }))
+        .collect();
+    call("Expr.reshape", json!({ "dimensions": { "list": list } }))
+}
+
+#[test]
+fn reshape_gives_as_many_values_as_its_first_dimension_says_or_as_the_data_decide() {
+    // Python Polars 2.2.0 on three rows: `reshape((3, 1))` gives three arrays, `reshape((-1,))`
+    // and `reshape((-1, 1))` of a column give the column, `reshape((-1,))` of a column of lists
+    // gives their elements, and `reshape((1,))` of a value gives one row that is no scalar.
+    let counted_of = |walk: &Walk| item(walk, 0).count();
+    let shape =
+        |name: &str, dimensions: &[i64]| select_of(vec![on(name, vec![reshape(dimensions)])]);
+    assert_eq!(counted_of(&shape("a", &[3, 1])), Some(Count::Exactly(3)));
+    assert_eq!(counted_of(&shape("a", &[0, 4])), Some(Count::Exactly(0)));
+    for dimensions in [&[-1][..], &[-2], &[-1, 1]] {
+        let walk = shape("a", dimensions);
+        assert_eq!(walk.refusal(), None, "{dimensions:?}");
+        assert_eq!(counted_of(&walk), None, "{dimensions:?}");
+    }
+    for (name, dimensions) in [("a", &[-1, 2][..]), ("l", &[-1]), ("arr", &[-1, 1])] {
+        let walk = shape(name, dimensions);
+        assert_eq!(
+            counted_of(&walk),
+            Some(Count::NotKnown),
+            "{name} {dimensions:?}"
+        );
+    }
+    // A value reshaped to one value is a count of one, which a column beside it refuses.
+    let of_a_scalar = select_of(vec![on(
+        "a",
+        vec![call("Expr.sum", json!({})), reshape(&[-1])],
+    )]);
+    assert_eq!(counted_of(&of_a_scalar), Some(Count::Exactly(1)));
+    assert_eq!(
+        offered_result_length(&of_a_scalar, 0),
+        ResultLength::Counted
+    );
+}
+
+#[test]
+fn reshape_gives_the_inner_dtype_in_an_array_for_each_dimension_after_the_first() {
+    let dtype_of = |walk: &Walk| {
+        item(walk, 0)
+            .calls()
+            .last()
+            .and_then(|call| call.verdict()?.allowance()?.result()?.dtype().cloned())
+    };
+    let array = |inner: Dtype, width: usize| Dtype::Array(Box::new(inner), width);
+    let walk = select_of(vec![on("arr", vec![reshape(&[-1, 3, 2])])]);
+    assert_eq!(walk.refusal(), None);
+    assert_eq!(dtype_of(&walk), Some(array(array(Dtype::Int64, 2), 3)));
+    let flat = select_of(vec![on("l", vec![reshape(&[-1])])]);
+    assert_eq!(dtype_of(&flat), Some(Dtype::Int64));
+}
+
+fn hist(arguments: Value) -> Value {
+    call("Expr.hist", arguments)
+}
+
+#[test]
+fn hist_gives_as_many_values_as_its_bins_say_or_as_the_data_decide() {
+    // Python Polars 2.2.0 on three rows: `hist()` gives ten values, `hist(bin_count=1)` one that
+    // is no scalar, `hist(bins=[0, 2, 4])` two, and `hist(bins=col("k"))` as many as the rows of
+    // `k` less one.
+    let of = |arguments: Value| select_of(vec![on("a", vec![hist(arguments)])]);
+    let counted_of = |walk: &Walk| item(walk, 0).count();
+    assert_eq!(counted_of(&of(json!({}))), Some(Count::Exactly(10)));
+    let one = of(json!({ "bin_count": { "integer": 1 } }));
+    assert_eq!(counted_of(&one), Some(Count::Exactly(1)));
+    assert_eq!(offered_result_length(&one, 0), ResultLength::Counted);
+    let edges =
+        json!({ "bins": { "list": [{ "integer": 0 }, { "integer": 2 }, { "integer": 4 }] } });
+    assert_eq!(counted_of(&of(edges)), Some(Count::Exactly(2)));
+    let column = of(json!({ "bins": column_argument("k") }));
+    assert_eq!(column.refusal(), None);
+    assert_eq!(counted_of(&column), Some(Count::NotKnown));
+    let of_a_scalar = select_of(vec![on(
+        "a",
+        vec![
+            call("Expr.sum", json!({})),
+            hist(json!({ "bin_count": { "integer": 1 } })),
+        ],
+    )]);
+    assert_eq!(counted_of(&of_a_scalar), Some(Count::Exactly(1)));
+}
+
+#[test]
+fn hist_gives_the_counts_or_the_struct_of_the_fields_its_options_ask_for() {
+    let dtype_of = |walk: &Walk| {
+        item(walk, 0)
+            .calls()
+            .last()
+            .and_then(|call| call.verdict()?.allowance()?.result()?.dtype().cloned())
+    };
+    let counts = select_of(vec![on("a", vec![hist(json!({}))])]);
+    assert_eq!(dtype_of(&counts), Some(Dtype::UInt32));
+    let fields = select_of(vec![on(
+        "a",
+        vec![hist(json!({ "include_breakpoint": { "boolean": true } }))],
+    )]);
+    assert_eq!(
+        dtype_of(&fields),
+        Some(Dtype::Struct(vec![
+            Field::new("breakpoint", Dtype::Float64),
+            Field::new("count", Dtype::UInt32),
+        ]))
+    );
+}
+
+#[test]
+fn bins_of_a_string_or_a_struct_are_refused_whatever_the_receiver() {
+    for bins in [column_argument("b"), column_argument("s1")] {
+        let walk = walk_over(
+            &schema([
+                ("a", Dtype::Int64),
+                ("b", Dtype::String),
+                ("s1", Dtype::Struct(vec![Field::new("x", Dtype::Int64)])),
+            ]),
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![on("a", vec![hist(json!({ "bins": bins }))])]) }),
+        );
+        let refusal = walk.refusal().expect("a refusal");
+        assert_eq!(
+            refusal.refusal().source(),
+            RefusalSource::Rule(Rule::HistBinsAreNoStringOrStruct)
+        );
+    }
+}
+
+#[test]
+fn a_hist_given_two_refused_arguments_is_refused_for_the_one_python_reads_first() {
+    // Python Polars 2.2.0: `hist([1, 2.5], bin_count=-1)` raises the `TypeError` of the list, which
+    // it types first, and `hist([None, 2], bin_count=-1)` the `OverflowError` of the count, which
+    // it reads before Polars reads the null.
+    for (bins, rule) in [
+        (
+            json!([{ "integer": 1 }, { "float": 2.5 }]),
+            Rule::HistBinsIncrease,
+        ),
+        (
+            json!([{ "boolean": null }, { "integer": 2 }]),
+            Rule::RangeIsValid,
+        ),
+    ] {
+        let arguments = json!({ "bins": { "list": bins }, "bin_count": { "integer": -1 } });
+        let walk = select_of(vec![on("a", vec![hist(arguments)])]);
+        let refusal = walk.refusal().expect("a refusal");
+        assert_eq!(refusal.refusal().source(), RefusalSource::Rule(rule));
+    }
+}

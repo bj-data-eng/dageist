@@ -335,12 +335,22 @@ pub enum Rule {
     /// A range or a repeat given as literals is one Polars can build and slice: a non-zero step, an
     /// interval of the time unit its bounds are in, bounds the dtype holds, a count `n >= 0` and,
     /// of it, no negative length to slice any value by; the `n` of `extend_constant`, an
-    /// integer `n >= 0`; and the `by` of `repeat_by`, a value that a `UInt32` holds or a null.
+    /// integer `n >= 0`; the `by` of `repeat_by`, a value that a `UInt32` holds or a null; and the
+    /// `bin_count` of `hist`, an integer that a `UInt32` holds.
     RangeIsValid,
     /// A replacement is given as many new values as old ones, or one, and a strict one a
     /// default of as many values as what it follows, or one. Polars refuses `new` of many values
     /// beside an `old` of one, and a `default` of many beside a value of one, at execution.
     ReplacementValuesMatchInNumber,
+    /// The `dimensions` of `reshape` hold at least one dimension, no negative one after the first,
+    /// and no leading part that multiplies past 4,294,967,295, the limit of a range and the most
+    /// values a column of Polars holds. Polars panics on no dimension as it resolves the schema and
+    /// refuses a negative one after the first there, and multiplies the dimensions unchecked, so
+    /// that a product past what its index holds wraps in a release build, where it can panic as
+    /// the arrays are made, and panics in a debug build. A negative first dimension is inferred,
+    /// `-2` as `-1`. Stricter than Polars on a column of no value, which it gives no rows in a
+    /// shape such as `(-1, 65536, 65536)` or `(-1, 4294967296)`.
+    ReshapeDimensionsAreValid,
     /// The `by` key of a rolling method over a time-based window is as long as the expression the
     /// method is applied to: where that holds values, Polars refuses a key of one value beside
     /// many values, of many beside one, and of zero beside any, in the in-memory and the
@@ -501,6 +511,18 @@ pub enum Rule {
     /// with "zip node received non-equal length inputs" at execution, except where the count is
     /// by chance the rows.
     ValuesMeetInCount,
+    /// `bins` of `hist` is no `String` or `Struct` expression: Polars panics at execution where
+    /// the bins hold a string that reads as no numeric value or any struct, or are a literal of
+    /// one. Stricter than Polars, which takes strings that read as numeric values and a column of
+    /// either dtype that holds no value.
+    HistBinsAreNoStringOrStruct,
+    /// `bins` of `hist` written as a list holds no null and increases as `Float64`, which Polars
+    /// refuses at execution whatever the rows, and its edges are of one dtype as Python's `Series`
+    /// takes them, which refuses a float where the first edge is an integer.
+    HistBinsIncrease,
+    /// `hist` is given `bins` or `bin_count` and not both, which Polars refuses at execution
+    /// whatever the rows.
+    HistTakesBinsOrABinCount,
     /// The `holidays` a business-day method is given are a `List` of `Date`: Polars refuses an
     /// expression of any other dtype, a numeric literal without an explicit dtype, a null, a
     /// `Date`, a `List` of another inner dtype or of lists, an `Array` and the others, at schema
@@ -749,7 +771,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 113] = [
+    pub const ALL: [Self; 117] = [
         Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
@@ -799,6 +821,9 @@ impl Rule {
         Self::GroupedNamesAreDistinct,
         Self::HavingCastsToBoolean,
         Self::HavingGivesOneValue,
+        Self::HistBinsAreNoStringOrStruct,
+        Self::HistBinsIncrease,
+        Self::HistTakesBinsOrABinCount,
         Self::HolidaysAreAListOfDates,
         Self::IntegerBaseFitsThirtyTwoBits,
         Self::IsInTakesAList,
@@ -829,6 +854,7 @@ impl Rule {
         Self::ReplacementListMeetsThePatterns,
         Self::ReplacementListsHoldNoNull,
         Self::ReplacementValuesMatchInNumber,
+        Self::ReshapeDimensionsAreValid,
         Self::RollingKeyMatchesTheValues,
         Self::RollingMinSamplesFitsTheWindow,
         Self::RollingValuesAreNotAStruct,
@@ -921,6 +947,9 @@ impl Rule {
             Self::GroupedNamesAreDistinct => "grouped-names-are-distinct",
             Self::HavingCastsToBoolean => "having-casts-to-boolean",
             Self::HavingGivesOneValue => "having-gives-one-value",
+            Self::HistBinsAreNoStringOrStruct => "hist-bins-are-no-string-or-struct",
+            Self::HistBinsIncrease => "hist-bins-increase",
+            Self::HistTakesBinsOrABinCount => "hist-takes-bins-or-a-bin-count",
             Self::HolidaysAreAListOfDates => "holidays-are-a-list-of-dates",
             Self::IntegerBaseFitsThirtyTwoBits => "integer-base-fits-thirty-two-bits",
             Self::JsonPathIsValid => "json-path-is-valid",
@@ -942,6 +971,7 @@ impl Rule {
             Self::ReplacementListMeetsThePatterns => "replacement-list-meets-the-patterns",
             Self::ReplacementListsHoldNoNull => "replacement-lists-hold-no-null",
             Self::ReplacementValuesMatchInNumber => "replacement-values-match-in-number",
+            Self::ReshapeDimensionsAreValid => "reshape-dimensions-are-valid",
             Self::RollingKeyMatchesTheValues => "rolling-key-matches-the-values",
             Self::RollingMinSamplesFitsTheWindow => "rolling-min-samples-fits-the-window",
             Self::RollingValuesAreNotAStruct => "rolling-values-are-not-a-struct",

@@ -52,8 +52,8 @@ use dageist_catalog::allowed::{
 };
 use dageist_catalog::call::{
     constants, datetime_parts, durations, floats, integers, json_paths, names, non_literal_every,
-    parsed_dtype, patterns, replacement_lists_refused, time_zones, week_mask_refused,
-    zfill_too_wide,
+    parsed_dtype, patterns, replacement_lists_refused, reshape_dimensions,
+    reshape_dimensions_refused, time_zones, week_mask_refused, zfill_too_wide,
 };
 use dageist_catalog::{Applies, Counting};
 use dageist_engine_contract::{
@@ -1120,7 +1120,8 @@ impl Walker<'_> {
             // a list back.
             for_lookup = match followed_for_lookup {
                 ForLookup::Dynamic
-                    if matches!(method.entry_id(), "Expr.implode" | "Expr.repeat_by") =>
+                    if matches!(method.entry_id(), "Expr.implode" | "Expr.repeat_by")
+                        || reshape_dimensions(method).is_some_and(|given| given.len() > 1) =>
                 {
                     ForLookup::Gathered
                 }
@@ -2156,6 +2157,37 @@ impl Walker<'_> {
             .iter()
             .map(|(name, fields)| (*name, fields))
             .collect();
+        // `reshape` gives the inner dtype of what it follows, in the arrays its dimensions make,
+        // which the tables, measured with one dimension, do not say. A literal without an explicit
+        // dtype stays dynamic through it, so that the walk gives what it makes of one no class.
+        let reshaped = match (&cur, reshape_dimensions(method)) {
+            (
+                Cur::Value {
+                    dtype: Some(class), ..
+                },
+                Some(dimensions),
+            ) if !dimensions.is_empty() && reshape_dimensions_refused(method).is_none() => {
+                let parts = Parts {
+                    unit,
+                    zone,
+                    decimal,
+                    width,
+                    fields,
+                };
+                let result = self.reshaped_result(*class, received, parts, &dimensions);
+                let into_arrays = dimensions.len() > 1;
+                let made = dimensions
+                    .get(1)
+                    .and_then(|width| usize::try_from(*width).ok());
+                let result = if follows_dynamic {
+                    result.without_class()
+                } else {
+                    result
+                };
+                Some((result, made, !into_arrays))
+            }
+            _ => None,
+        };
         let literals_without_dtype: Vec<&str> = resolved
             .iter()
             .filter(|(_, _, literal)| literal.is_some())
@@ -2189,7 +2221,8 @@ impl Walker<'_> {
             .with_constants(&constants)
             .named(output_name)
             .in_zone(zone_name.as_deref())
-            .with_zone_clash(clash_of_zones);
+            .with_zone_clash(clash_of_zones)
+            .shaped(reshaped.as_ref().map(|(result, _, _)| result));
         let chosen = match gives {
             Some(dtype) => chosen.giving(dtype),
             None => chosen,
@@ -2246,13 +2279,16 @@ impl Walker<'_> {
             }
             _ => None,
         };
-        let with_the_list = |verdict: Verdict| match (verdict, &repeated) {
-            (Verdict::Allowed(allowance), Some(list)) => {
+        let with_the_dtype = |verdict: Verdict| match (verdict, &repeated, &reshaped) {
+            (Verdict::Allowed(allowance), Some(list), _) => {
                 Verdict::Allowed(allowance.with_result_dtype(list.clone()))
             }
-            (other, _) => other,
+            (Verdict::Allowed(allowance), None, Some((_, width, keeps_the_fields))) => {
+                Verdict::Allowed(allowance.reshaped(*width, *keeps_the_fields))
+            }
+            (other, _, _) => other,
         };
-        let verdict = with_the_list(verdict);
+        let verdict = with_the_dtype(verdict);
         if matches!(
             &verdict,
             Verdict::Allowed(found) if matches!(found.can_end(), Ending::NotKnown(Unknown::AnUnnestAsAKey))
@@ -2507,7 +2543,7 @@ impl Walker<'_> {
                     if let Verdict::Allowed(refreshed) = &again {
                         *last_end = Some(refreshed.can_end().clone());
                     }
-                    walked_call.verdict = Some(with_the_list(again));
+                    walked_call.verdict = Some(with_the_dtype(again));
                 }
                 Cur::Value {
                     dtype: allowance.result().and_then(ResultDtype::class),

@@ -17,7 +17,8 @@ use dageist_catalog::allowed::{
     Context, ContextPosition as Slot, Inner, Representative, ResultLength,
 };
 use dageist_catalog::{
-    Applies, Counting, Decay, Entry, Kind, ParameterDefault, Shape as ParamShape, ValueType,
+    Applies, Counting, Decay, Entry, Kind, ListItems, ParameterDefault, Shape as ParamShape,
+    ValueType,
 };
 use dageist_editor::allowed::{
     self, After, Chosen, ConditionState, Fields, InsertionPoint, StructArgument,
@@ -2931,6 +2932,21 @@ impl Gen<'_> {
             if !given_it {
                 continue;
             }
+            // The edges of `hist` written as a list, which increase or not, hold a null or not and
+            // type as one dtype or not.
+            if parameter.list_items() == Some(ListItems::Numeric) && self.draw.chance(40) {
+                let edges: &[Value] = self.draw.pick(&[
+                    &[],
+                    &[Value::Integer(0), Value::Integer(2), Value::Integer(4)],
+                    &[Value::Float(0.5), Value::Float(2.5)],
+                    &[Value::Float(0.5), Value::Integer(3)],
+                    &[Value::Integer(0), Value::Float(2.5)],
+                    &[Value::Integer(2), Value::Integer(1)],
+                    &[Value::Integer(1), Value::Boolean(None)],
+                ]);
+                given.push((name, Value::List(edges.to_vec())));
+                continue;
+            }
             let position = Slot::of_parameter(id, name);
             slots.extend(position);
             let built: Vec<Built> = match (id, name) {
@@ -3285,6 +3301,25 @@ impl Gen<'_> {
                 // The width of the arrays `to_array` makes of lists: zero, some, and more than a
                 // list holds, which Polars refuses where a list has another number of values.
                 "width" => Value::Integer(self.draw.pick(&[0, 1, 2, 2, 3, 5])),
+                // The shapes of `reshape`: inferred and fixed dimensions that the three rows fill
+                // or not, a zero, and none, which the rule refuses.
+                "dimensions" => {
+                    let shape: &[i64] = self.draw.pick(&[
+                        &[-1],
+                        &[3],
+                        &[1],
+                        &[-1, 1],
+                        &[-1, 3],
+                        &[3, 1],
+                        &[-1, 0],
+                        &[3, 0],
+                        &[],
+                    ]);
+                    Value::List(shape.iter().copied().map(Value::Integer).collect())
+                }
+                // The bins `hist` counts into: none, some, and a negative count, which the rule
+                // refuses.
+                "bin_count" => Value::Integer(self.draw.pick(&[-1, 0, 1, 3, 3, 10])),
                 // The seed of a random rank: Polars takes any unsigned integer.
                 "seed" => Value::Integer(self.draw.pick(&[0, 1, 7, 12345])),
                 "abs_tol" | "rel_tol" => Value::Float(self.draw.pick(&[0.0, 0.5, 1e-9, 1.0])),

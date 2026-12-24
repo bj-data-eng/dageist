@@ -320,8 +320,8 @@ pub fn claimed_classes(
 }
 
 /// Why Polars is not asked of `step` on `source`, where it is not: it holds a sample with
-/// replacement, a range for each row or a `repeat_by` of more than the grids and the campaigns
-/// count.
+/// replacement, a range for each row, a `repeat_by`, a `reshape` or a `hist` of more than the grids
+/// and the campaigns count.
 fn not_asked(step: &Step, source: &DataFrame, tables: Tables) -> Option<&'static str> {
     if crate::sample::past_what_is_asked_of_step(step, source, tables) {
         Some(crate::doc::SAMPLE_NOT_ASKED)
@@ -329,6 +329,8 @@ fn not_asked(step: &Step, source: &DataFrame, tables: Tables) -> Option<&'static
         Some(crate::doc::RANGE_NOT_ASKED)
     } else if crate::repeat_size::past_what_is_asked_of_step(step, source, tables) {
         Some(crate::doc::REPEAT_NOT_ASKED)
+    } else if crate::shape_size::past_what_is_asked_of_step(step, source, tables) {
+        Some(crate::doc::SHAPE_NOT_ASKED)
     } else {
         None
     }
@@ -468,6 +470,10 @@ pub fn plan_of(steps: &[Step], source: LazyFrame, tables: Tables) -> Result<Lazy
         // Nor is any size of the lists of `repeat_by`.
         if crate::repeat_size::names_a_repeat(step) {
             return Err(crate::doc::REPEAT_NOT_ASKED.to_owned());
+        }
+        // Nor how often a `reshape` or a `hist` makes its values.
+        if crate::shape_size::makes_a_shape(step) {
+            return Err(crate::doc::SHAPE_NOT_ASKED.to_owned());
         }
         let mut asking = Asking::new(step, index, &source, tables, true);
         frame = match asking.step(step, frame) {

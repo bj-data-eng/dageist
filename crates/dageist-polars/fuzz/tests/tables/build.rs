@@ -33,6 +33,12 @@ pub(super) fn required_values(entry: &Entry) -> Vec<(&'static str, Argument)> {
         .filter(|parameter| parameter.is_needed())
         .filter_map(|parameter| {
             let one = match parameter.kind() {
+                // The one dimension that every column has: each of its values, inferred.
+                Kind::Value(dageist_catalog::ValueType::Integer)
+                    if parameter.name() == "dimensions" =>
+                {
+                    Argument::Integer(-1)
+                }
                 Kind::Value(dageist_catalog::ValueType::Integer) => Argument::Integer(2),
                 // The share of a rolling quantile: the middle.
                 Kind::Value(dageist_catalog::ValueType::Float) => Argument::Float(0.5),

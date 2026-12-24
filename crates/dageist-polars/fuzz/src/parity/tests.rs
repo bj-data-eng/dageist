@@ -1088,3 +1088,37 @@ fn the_worker_is_not_asked_of_a_repeat_by_past_what_is_asked() {
     assert_eq!(second.words, crate::doc::REPEAT_NOT_ASKED);
     assert!(second.differs.is_none());
 }
+
+#[test]
+fn the_worker_is_not_asked_of_a_shape_past_what_is_asked() {
+    use dageist_editor::document::Document;
+    use polars::prelude::{NamedFrom, Series};
+
+    // As for a range: the guard stands here as a net. 3,334 rows of a zero dimension, which three
+    // rows make 10,002 values, are just past what the guard holds, and few enough to make if it
+    // were not wired.
+    let working =
+        DataFrame::new(3, vec![Series::new("a".into(), [1_i64, 2, 3]).into()]).expect("a table");
+    let dimensions = json!({ "list": [{ "integer": 3_334 }, { "integer": 0 }] });
+    for method in [
+        call("Expr.reshape", json!({ "dimensions": dimensions })),
+        call("Expr.hist", json!({ "bin_count": { "integer": 3_334 } })),
+    ] {
+        let text = crate::doc::document(vec![crate::doc::step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![crate::doc::expression_from(
+                crate::doc::column_call("a"),
+                vec![method],
+            )]) }),
+        )]);
+        let case = Case {
+            document: Document::read(&text, crate::asked_policy()).expect("a document"),
+            working: working.clone(),
+            connections: Connections::new(),
+        };
+        let second = second_judge(&case, Depth::Execution, false);
+        assert_eq!(second.words, crate::doc::SHAPE_NOT_ASKED);
+        assert!(second.differs.is_none());
+    }
+}

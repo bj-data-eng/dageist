@@ -534,3 +534,28 @@ fn a_boolean_literal_has_the_class_boolean_and_a_list_has_the_class_python_types
     assert_eq!(boolean.dtype(), Representative::Boolean);
     assert!(boolean.verdict().is_allowed(), "{boolean:?}");
 }
+
+#[test]
+fn a_list_literal_that_a_parameter_holds_itself_fits_as_the_values_it_holds() {
+    let list = |items: Vec<Literal>| Candidate::Literal(Literal::List(items));
+    let integers = vec![Literal::Integer(1), Literal::Integer(3)];
+    let floats = vec![Literal::Float(1.5), Literal::Float(2.5)];
+    let mixed = vec![Literal::Float(2.5), Literal::Integer(9)];
+    let text = vec![Literal::String("a".to_owned())];
+    // The edges of a histogram, the one list of numeric values that a method takes: a numeric list,
+    // which Polars casts to `Float64`, the empty one among them. A list of strings is a literal
+    // of a list, which no edges are.
+    let bins = argument("Expr.hist", "bins", Representative::Int64);
+    for items in [integers.clone(), floats.clone(), mixed, Vec::new()] {
+        let found = fit(&list(items.clone()), &bins).expect("a class");
+        assert!(found.verdict().is_allowed(), "{items:?}: {found:?}");
+    }
+    let found = fit(&list(text), &bins).expect("a class");
+    assert!(!found.verdict().is_allowed(), "{found:?}");
+    // A float where the first item is an integer is a list Python types no dtype, which has no
+    // class to judge.
+    assert_eq!(
+        fit(&list(vec![Literal::Integer(9), Literal::Float(2.5)]), &bins),
+        None
+    );
+}

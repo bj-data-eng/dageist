@@ -551,6 +551,10 @@ pub(super) fn judge(
     {
         result_length = kept;
     }
+    // What the walk works out a call gives the values in another shape.
+    if let Some(shaped) = chosen.shaped {
+        result = Some(shaped.clone());
+    }
     // What the call says of what it gives, where the tables do not.
     if result.is_none() && !is_method(entry) {
         result = chosen.gives.map(ResultDtype::of_class);

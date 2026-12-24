@@ -56,8 +56,9 @@ use serde_json::Value;
 use crate::ask::Connected;
 use crate::doc::MOST_REPEATED_VALUES;
 use crate::judge::{Case, Connections};
-use crate::range_size::{self, JOINS, MANY_EVALUATIONS, RANGES, SUBSETS, Tables};
+use crate::range_size::{self, EVALUATES_ELEMENTS, MANY_EVALUATIONS, RANGES, SUBSETS, Tables};
 use crate::sample::{fragments, is_one_step, reads_one_column};
+use crate::shape_size;
 
 /// The entry that repeats a value by a count.
 const REPEAT: &str = "Expr.repeat_by";
@@ -71,20 +72,9 @@ const READ_COUNTS: [&str; 5] = [
     "polars.time",
 ];
 
-/// The calls under which an expression is evaluated more than once for an element of its table,
-/// besides those of the guard of the ranges.
-const EVALUATES_ELEMENTS: [&str; 6] = [
-    "Expr.arr.agg",
-    "Expr.arr.eval",
-    "Expr.list.agg",
-    "Expr.list.eval",
-    "Expr.list.filter",
-    "LazyFrame.group_by_dynamic",
-];
-
 /// The calls that can make a value longer than what they are given, besides the ranges for each
 /// row and `repeat_by` itself, whose counts are multiplied.
-const MAKES_LONGER: [&str; 19] = [
+pub(crate) const MAKES_LONGER: [&str; 19] = [
     "Expr.extend_constant",
     "Expr.gather",
     "Expr.list.gather",
@@ -298,23 +288,14 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     if calls.len() != named {
         return true;
     }
-    let tables = Tables::of(tables, lists);
-    let mut evaluations = tables.elements;
-    if found
-        .iter()
-        .any(|(entry, _)| MANY_EVALUATIONS.contains(entry) || EVALUATES_ELEMENTS.contains(entry))
-    {
-        evaluations = evaluations.saturating_mul(tables.elements);
-    }
-    if found.iter().any(|(entry, arguments)| {
-        matches!(*entry, "polars.nth" | "Expr.struct.field")
-            || (*entry == "polars.col" && !reads_one_column(arguments))
-    }) {
-        evaluations = evaluations.saturating_mul(tables.columns);
-    }
-    if found.iter().any(|(entry, _)| JOINS.contains(entry)) {
-        evaluations = evaluations.saturating_mul(2);
-    }
+    // A reshape or a histogram can give more rows, and more elements in one value, than the tables
+    // hold.
+    let Some(rows) = shape_size::rows_made(&found) else {
+        return true;
+    };
+    let tables = Tables::of(tables, lists).widened(rows);
+    let evaluations =
+        range_size::evaluations(&found, &tables, &[&MANY_EVALUATIONS, &EVALUATES_ELEMENTS]);
     let cell = tables
         .frames
         .iter()

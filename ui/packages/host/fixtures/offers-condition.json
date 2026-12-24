@@ -2855,6 +2855,24 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.hist",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.hist` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.implode",
       "verdict": {
         "kind": "refused",
@@ -4771,6 +4789,24 @@
             "by": "structure"
           },
           "reason": "`Expr.replace_strict` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.reshape",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.reshape` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null

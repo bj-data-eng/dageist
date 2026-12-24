@@ -19,8 +19,8 @@ methods the tables judge such a call by no class. Four items decide this.
 | What a line of a table says, written for the class that was asked | `restored` in [table.rs](../../../../crates/dageist-catalog/src/allowed/table.rs) |
 
 - The tables measure these methods on every class: each method of the `list` or the `arr`
-  namespace, `Expr.explode` and `Expr.is_in`. Their result depends on the inner dtype. The functions
-  `is_of_nested_dtypes` and `measured_classes` name them.
+  namespace, `Expr.explode`, `Expr.reshape` and `Expr.is_in`. Their result depends on the inner
+  dtype. The functions `is_of_nested_dtypes` and `measured_classes` name them.
 - A method depends on the inner dtype, and no measured class covers a given list. The rule
   `element-dtype-is-measured` refuses the call. The engine asks Polars only about the classes
   that the tables measure, because Polars panics on some of the others.

@@ -212,6 +212,25 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::HavingCastsToBoolean => {
             "A `having` predicate must be `Boolean`, or an integer, a float, a `Decimal` or null when it is the only predicate. Cast it to `Boolean`, or compare it with a value."
         }
+        // Polars reads `bins` as a `Float64` column and unwraps a cast of a string that reads as no
+        // numeric value and of a `Struct`, so that it panics at execution in the in-memory and the
+        // streaming engine where the bins hold such a value or are a literal of one. It takes a
+        // column of bins that holds no value, as on a table with no rows, so that the rule is
+        // stricter than Polars there, as it is for strings that read as numeric values.
+        Rule::HistBinsAreNoStringOrStruct => {
+            "`bins` of `hist` takes no `String` or `Struct` expression. Cast `bins` to a numeric dtype, or give a list of edges."
+        }
+        // Python types a list as its `Series` does, which refuses a float in a list whose first
+        // element is an integer, and Polars refuses a null and edges that do not increase as
+        // `Float64` at execution, whatever the rows, in the in-memory and the streaming engine.
+        Rule::HistBinsIncrease => {
+            "`bins` of `hist` written as a list must hold no null, increase as `Float64`, and hold no float where the first edge is an integer. Correct `bins`."
+        }
+        // Polars refuses both at execution, whatever the rows, in the in-memory and the streaming
+        // engine.
+        Rule::HistTakesBinsOrABinCount => {
+            "`hist` takes `bins` or `bin_count`, and not both. Remove one of them."
+        }
         // Polars refuses another dtype at schema resolution, whether the table has rows or not and
         // whatever the receiver is, in the in-memory and the streaming engine: a literal without an
         // explicit dtype, a null and an empty list literal, a List(Null), among them. A null among
@@ -272,6 +291,17 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // set, so signed=None beside a dtype is a call of the dtype alone.
         Rule::ReinterpretTakesSignedOrADtype => {
             "`reinterpret` takes exactly one of `signed` and `dtype`. Set one and remove the other."
+        }
+        // Polars 2.2.0 panics on no dimension at schema resolution and refuses a negative one after
+        // the first there, in the in-memory and the streaming engine, whether the table has rows or
+        // not. It multiplies the dimensions unchecked: a product past what its index holds wraps in
+        // a release build, where making the arrays panics or refuses it, and panics in a debug
+        // build. With no values it makes as many rows and sub-arrays as the dimensions before a
+        // zero multiply to, so that the dimensions alone size the column. The bound on a product is
+        // the limit of a range, and stricter than Polars on a column of no value, which it gives no
+        // rows in a shape such as `(-1, 65536, 65536)`.
+        Rule::ReshapeDimensionsAreValid => {
+            "`dimensions` of `reshape` must hold at least one dimension, no negative one after the first, and no leading part whose product is `> 4294967295`. Correct `dimensions`."
         }
         // Polars keeps such a literal in a dynamic dtype, and refuses it at schema resolution with
         // dtype and at execution with signed, in the in-memory and the streaming engine.
@@ -693,9 +723,10 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // string of such an integer, and no null; it refuses another in the in-memory engine and
         // panics on it in the streaming engine, whatever the values. It casts the by of repeat_by
         // strictly to UInt32 and refuses a value that does not cast, whatever the rows; a null
-        // gives a null list.
+        // gives a null list. It takes the bin_count of hist as an unsigned integer and makes that
+        // many bins, so that a negative one and one past what a column holds make no histogram.
         Rule::RangeIsValid => {
-            "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`. Correct the argument."
+            "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`; `hist` `0 <= bin_count <= 4294967295`. Correct the argument."
         }
         // Polars refuses the rows of a replacement given another length at execution.
         Rule::ReplacementValuesMatchInNumber => {
@@ -764,6 +795,8 @@ const CLAUSES_QUOTING_POLARS: &[Rule] = &[
     Rule::UniqueKeysAreNotEmpty,
     Rule::UniqueKeyIsNotABareValue,
     Rule::SampleTakesNOrAFraction,
+    Rule::HistBinsIncrease,
+    Rule::HistTakesBinsOrABinCount,
 ];
 
 /// Whether the clause of a refusal by `rule`, the words that follow its statement, is Polars' or
@@ -872,9 +905,13 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::PatternIsValid
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
+        | Rule::ReshapeDimensionsAreValid
         | Rule::DecimalScaleIsInRange
         | Rule::EwmDecayIsValid
         | Rule::EwmKeyMatchesTheValues
+        | Rule::HistBinsAreNoStringOrStruct
+        | Rule::HistBinsIncrease
+        | Rule::HistTakesBinsOrABinCount
         | Rule::HolidaysAreAListOfDates
         | Rule::IntegerBaseFitsThirtyTwoBits
         | Rule::RollingKeyMatchesTheValues
@@ -2255,6 +2292,17 @@ fn forbids_argument_naming(
             format!("`{given}` `{}`", named(struct_)),
         ));
     }
+    // Polars reads `bins` as a column of floats and panics on a string it cannot read and on a
+    // `Struct`.
+    if entry == "Expr.hist"
+        && parameter == "bins"
+        && matches!(argument, Dtype::String | Dtype::Struct(_))
+    {
+        return Some((
+            Rule::HistBinsAreNoStringOrStruct,
+            format!("`bins` `{}`", named(argument)),
+        ));
+    }
     // Each bound of `time_ranges` stands alone, so the value it is given is the argument.
     if entry == "polars.time_ranges"
         && matches!(parameter, "start" | "end")
@@ -2583,9 +2631,13 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::PatternIsValid
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
+        | Rule::ReshapeDimensionsAreValid
         | Rule::DecimalScaleIsInRange
         | Rule::EwmDecayIsValid
         | Rule::EwmKeyMatchesTheValues
+        | Rule::HistBinsAreNoStringOrStruct
+        | Rule::HistBinsIncrease
+        | Rule::HistTakesBinsOrABinCount
         | Rule::HolidaysAreAListOfDates
         | Rule::IntegerBaseFitsThirtyTwoBits
         | Rule::RollingKeyMatchesTheValues

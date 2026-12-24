@@ -57,6 +57,7 @@ use crate::asked_policy;
 use crate::doc::MOST_RANGE_VALUES;
 use crate::judge::{Case, Connections};
 use crate::sample::{connected_names, fragments, is_one_step, reads_one_column};
+use crate::shape_size;
 
 /// The entries that give a range for each row.
 pub(crate) const RANGES: [&str; 5] = [
@@ -89,6 +90,45 @@ pub(crate) const MANY_EVALUATIONS: [&str; 4] = [
     "LazyFrame.pivot",
     "LazyFrame.rolling",
 ];
+
+/// The calls that evaluate an expression on the elements of lists and arrays, or on the rows of
+/// each dynamic group, besides [`MANY_EVALUATIONS`]: the guards of `repeat_by` and of the shapes
+/// count an expression under one once for each pair of elements too.
+pub(crate) const EVALUATES_ELEMENTS: [&str; 6] = [
+    "Expr.arr.agg",
+    "Expr.arr.eval",
+    "Expr.list.agg",
+    "Expr.list.eval",
+    "Expr.list.filter",
+    "LazyFrame.group_by_dynamic",
+];
+
+/// The most times an expression of a document whose calls are `found` is evaluated on `tables`:
+/// once for each element of the tables and lists, once for each pair of them where `found` holds
+/// one of `more`, once more for each column where it holds a root that reads several columns, which
+/// Polars expands the calls over, and twice where it holds a join, which evaluates the expression
+/// of a key on both its tables.
+pub(crate) fn evaluations(found: &[(&str, &Value)], tables: &Tables<'_>, more: &[&[&str]]) -> u128 {
+    let mut evaluations = tables.elements;
+    if found
+        .iter()
+        .any(|(entry, _)| more.iter().any(|calls| calls.contains(entry)))
+    {
+        evaluations = evaluations.saturating_mul(tables.elements);
+    }
+    if found.iter().any(|(entry, arguments)| {
+        matches!(
+            *entry,
+            "polars.nth" | "polars.all" | "polars.exclude" | "Expr.exclude" | "Expr.struct.field"
+        ) || (*entry == "polars.col" && !reads_one_column(arguments))
+    }) {
+        evaluations = evaluations.saturating_mul(tables.columns);
+    }
+    if found.iter().any(|(entry, _)| JOINS.contains(entry)) {
+        evaluations = evaluations.saturating_mul(2);
+    }
+    evaluations
+}
 
 const SECOND: i128 = 1_000_000_000;
 const HOUR: i128 = 3_600 * SECOND;
@@ -477,6 +517,12 @@ impl<'a> Tables<'a> {
         }
     }
 
+    /// The same tables, of which a call of a document can make `rows` rows.
+    pub(crate) fn widened(mut self, rows: u128) -> Self {
+        self.elements = self.elements.max(rows);
+        self
+    }
+
     /// What the columns of the name `name` hold.
     fn column(&self, name: &str) -> Operand {
         let mut read = Operand::default();
@@ -782,23 +828,12 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     if !is_one_step(text) {
         return true;
     }
-    let tables = Tables::of(tables, lists);
-    let mut evaluations = tables.elements;
-    if found
-        .iter()
-        .any(|(entry, _)| MANY_EVALUATIONS.contains(entry))
-    {
-        evaluations = evaluations.saturating_mul(tables.elements);
-    }
-    if found.iter().any(|(entry, arguments)| {
-        matches!(*entry, "polars.nth" | "Expr.struct.field")
-            || (*entry == "polars.col" && !reads_one_column(arguments))
-    }) {
-        evaluations = evaluations.saturating_mul(tables.columns);
-    }
-    if found.iter().any(|(entry, _)| JOINS.contains(entry)) {
-        evaluations = evaluations.saturating_mul(2);
-    }
+    // A reshape or a histogram can give more rows than the tables hold.
+    let Some(rows) = shape_size::rows_made(&found) else {
+        return true;
+    };
+    let tables = Tables::of(tables, lists).widened(rows);
+    let evaluations = evaluations(&found, &tables, &[&MANY_EVALUATIONS]);
     let mut total = 0_u128;
     for (entry, arguments) in found {
         let of_a_row = match entry {

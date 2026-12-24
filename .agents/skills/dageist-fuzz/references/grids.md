@@ -205,6 +205,8 @@ the fuzz skill. The module doc of each guard of the harness holds its bounds:
   each row, which make every list they are told to.
 - [`repeat_size.rs`](../../../../crates/dageist-polars/fuzz/src/repeat_size.rs) bounds
   `repeat_by`, which makes a list as long as each row's count.
+- [`shape_size.rs`](../../../../crates/dageist-polars/fuzz/src/shape_size.rs) bounds `reshape` and
+  `hist`, which make the rows of a zero dimension and the bins before Polars refuses anything.
 - [`extension.rs`](../../../../crates/dageist-polars/fuzz/src/extension.rs) bounds the count of
   `extend_constant`, which builds its column at once.
 - [`zfill_width.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/zfill_width.rs) bounds the

@@ -516,7 +516,11 @@ fn counted_case(point: &Counted) -> Result<Case, String> {
     let mut arguments = Map::new();
     for parameter in param.entry.parameters() {
         if parameter.name() == param.name() {
-            arguments.insert(parameter.name().to_owned(), integer.json());
+            let given = match parameter.shape() {
+                dageist_catalog::Shape::Many => many(vec![integer.json()]),
+                _ => integer.json(),
+            };
+            arguments.insert(parameter.name().to_owned(), given);
         } else if parameter.is_needed() {
             arguments.insert(
                 parameter.name().to_owned(),
@@ -715,6 +719,24 @@ fn known_integers() -> Vec<Known<Kind>> {
              value (#259)",
         )
         .saying("takes an integer `"),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().is("parameter", "Expr.hist(bin_count)"),
+            "a `bin_count` past what the guard of `reshape` and `hist` asks, 10,000 values in all, \
+             which Polars makes before it refuses anything; the walk allows one of up to \
+             4,294,967,295",
+        )
+        .saying("the bins of a `hist`"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("parameter", "Expr.reshape(dimensions)"),
+            "`reshape` takes a dimension that the values fill, which the data decide: the column \
+             of the world holds three values",
+        )
+        .saying_one_of(&[
+            "cannot reshape array of size",
+            "cannot reshape non-empty array",
+        ]),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("parameter", "Expr.round_sig_figs(digits)"),

@@ -1,11 +1,12 @@
 //! Builders of the methods that fill, cast and replace the values of an expression.
 
-use super::super::{Arguments, BuildError};
+use super::super::{Argument, Arguments, BuildError};
+use super::functions::series_of;
 use super::reading::{integer, optional_boolean, optional_dtype, optional_unsigned, refused};
 use dageist_catalog::KindName;
 use dageist_catalog::choices::FILL_STRATEGY;
 use polars::chunked_array::cast::CastOptions;
-use polars::prelude::{Expr, FillNullStrategy};
+use polars::prelude::{Expr, FillNullStrategy, lit};
 
 /// As Python's `fill_null` takes its arguments: a value or a strategy, and not both, and a limit
 /// only with the strategy `forward` or `backward`; each refusal is Python's own.
@@ -94,6 +95,46 @@ pub(super) fn cast(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError
 /// Each value in a list as many times as `by` says for its row.
 pub(super) fn repeat_by(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.repeat_by(arguments.required_expression("by")?))
+}
+
+/// The values in the shape `dimensions` says, as the binding gives Polars the integers, a negative
+/// one an inferred dimension.
+pub(super) fn reshape(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let Some(Argument::Many(items)) = arguments.get("dimensions") else {
+        return Err(BuildError::Missing {
+            parameter: "dimensions".into(),
+        });
+    };
+    let dimensions = items
+        .iter()
+        .map(|item| match item {
+            Argument::Integer(dimension) => Ok(*dimension),
+            other => Err(Arguments::wrong(
+                "dimensions",
+                KindName::Integer.name(),
+                other,
+            )),
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(expr.reshape(&dimensions))
+}
+
+/// The counts of the values in bins, as Python builds it: a list of edges is a `Series` of them,
+/// and any other `bins` an expression.
+pub(super) fn hist(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let bins = match arguments.get("bins") {
+        None => None,
+        Some(Argument::Many(items)) => Some(lit(series_of(items)?)),
+        Some(_) => Some(arguments.required_expression("bins")?),
+    };
+    let bin_count = optional_unsigned(arguments, "bin_count")?
+        .map(|count| usize::try_from(count).unwrap_or(usize::MAX));
+    Ok(expr.hist(
+        bins,
+        bin_count,
+        arguments.boolean("include_category", false)?,
+        arguments.boolean("include_breakpoint", false)?,
+    ))
 }
 
 /// As the binding does, from the expressions the step gives: Python's mapping and its sequences

@@ -156,6 +156,17 @@ impl Allowance {
         self
     }
 
+    /// The same allowance whose result is an array of `width`, or is no array where `width` is
+    /// `None`, and holds no fields of a struct: a call that gives the values another shape.
+    #[must_use]
+    pub(crate) fn reshaped(mut self, width: Option<usize>, keeps_the_fields: bool) -> Self {
+        self.width = width;
+        if !keeps_the_fields {
+            self.fields = None;
+        }
+        self
+    }
+
     /// The same allowance whose result is `result`, with the result length it had. This is for a
     /// dtype of which the walk knows more than the table, or less. The table measured a class on
     /// one dtype of it.

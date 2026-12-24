@@ -746,6 +746,13 @@ pub(super) fn repeat_is_past_what_is_asked(case: &Case) -> bool {
     past_on_every_table(case, dageist_polars_fuzz::repeat_size::past_what_is_asked)
 }
 
+/// Whether a `reshape` or a `hist` in the case can make more values than the grids and the
+/// campaigns ask of Polars, on the rows of any of the tables the case is run on. Polars makes them
+/// before it refuses anything.
+pub(super) fn shape_is_past_what_is_asked(case: &Case) -> bool {
+    past_on_every_table(case, dageist_polars_fuzz::shape_size::past_what_is_asked)
+}
+
 /// Whether `past` says so of the case on any of the tables it is run on: the sample, its rows
 /// again, with a null in each and tied.
 fn past_on_every_table(case: &Case, past: fn(&str, &[&DataFrame], &[&Series]) -> bool) -> bool {
@@ -834,6 +841,13 @@ impl CaseTarget for AllowedTarget {
                 dageist_polars_fuzz::doc::REPEAT_NOT_ASKED,
             )?));
         }
+        // And a `reshape` or a `hist` makes its values before Polars refuses anything.
+        if shape_is_past_what_is_asked(&case) {
+            tally("drawn again: a reshape or a hist that is no cell to run");
+            return Ok(Generation::Rejected(GenerationRejection::new(
+                dageist_polars_fuzz::doc::SHAPE_NOT_ASKED,
+            )?));
+        }
         // The engine ends the whole run for an input over the ceiling the descriptor declares,
         // so a case that long is drawn again, as one that holds no method in focus is.
         if case.encode().len() as u64 > self.descriptor.limits().bytes() {
@@ -859,6 +873,10 @@ impl CaseTarget for AllowedTarget {
         if repeat_is_past_what_is_asked(case) {
             tally("a repeat_by that is no cell to run");
             return CaseOutcome::unsupported(dageist_polars_fuzz::doc::REPEAT_NOT_ASKED);
+        }
+        if shape_is_past_what_is_asked(case) {
+            tally("a reshape or a hist that is no cell to run");
+            return CaseOutcome::unsupported(dageist_polars_fuzz::doc::SHAPE_NOT_ASKED);
         }
         let prediction = predict(case);
         let observed = observe_checked(case);
@@ -1475,6 +1493,53 @@ mod tests {
         let case = Case::decode(repeat_case(PAST_REPEATS[1]).as_bytes()).expect("a case");
         let _ = observe_checked(&case);
     }
+
+    /// The text of a case of `a` as an `Int64`, which selects `a` followed by `method`.
+    fn shape_case(method: &str) -> &'static str {
+        let text = format!(
+            r#"{{"a":"Int64","b":"Int8","revision":5}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"list":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{method}]}}}}]}}}}}}}}]}}"#
+        );
+        Box::leak(text.into_boxed_str())
+    }
+
+    #[test]
+    fn a_shape_past_what_is_asked_is_no_case_the_campaign_evaluates() {
+        for method in PAST_SHAPES {
+            let (outcome, tally) = evaluated_and_tallied(shape_case(method));
+            assert_eq!(
+                outcome.kind(),
+                dageist_fuzz::OutcomeKind::Unsupported,
+                "{method}"
+            );
+            assert_eq!(
+                counted(&tally, "a reshape or a hist that is no cell to run"),
+                Some(1),
+                "{method}: {tally:?}"
+            );
+            assert_eq!(
+                outcome.detail(),
+                Some(dageist_polars_fuzz::doc::SHAPE_NOT_ASKED),
+                "{method}"
+            );
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "makes the rows of a `reshape`")]
+    fn a_shape_past_what_is_asked_is_never_observed() {
+        // As for a range: what `evaluate` accepts is all that is observed.
+        let case = Case::decode(shape_case(PAST_SHAPES[0]).as_bytes()).expect("a case");
+        let _ = observe_checked(&case);
+    }
+
+    /// 3,334 rows of a zero dimension, and as many bins, which the three rows of the campaign's
+    /// tables make 10,002 values, just past what the guard holds: were it not wired, Polars would
+    /// refuse the values, or make a few thousand bins.
+    const PAST_SHAPES: [&str; 2] = [
+        r#"{"entry":"Expr.reshape","arguments":{"dimensions":{"list":[{"integer":3334},{"integer":0}]}}}"#,
+        r#"{"entry":"Expr.hist","arguments":{"bin_count":{"integer":3334}}}"#,
+    ];
 
     /// `a` times 1, which the guard cannot read, and 400,000 values a row, just past what it
     /// holds on the three rows of the campaign's tables: were the guard not wired, Polars would

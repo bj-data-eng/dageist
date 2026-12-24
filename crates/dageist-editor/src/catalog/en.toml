@@ -3179,6 +3179,26 @@ hint = "maximum value"
 name = "min"
 hint = "minimum value"
 
+[entries."Expr.hist"]
+name = "hist"
+hint = "count of the values in each bin"
+
+[entries."Expr.hist".parameters.bins]
+name = "bins"
+hint = "edges of the bins, as an expression or a list"
+
+[entries."Expr.hist".parameters.bin_count]
+name = "bin_count"
+hint = "count of bins of equal width, from the minimum to the maximum"
+
+[entries."Expr.hist".parameters.include_category]
+name = "include_category"
+hint = "each bin's interval in a category field"
+
+[entries."Expr.hist".parameters.include_breakpoint]
+name = "include_breakpoint"
+hint = "each bin's upper edge in a breakpoint field"
+
 [entries."Expr.implode"]
 name = "implode"
 hint = "values aggregated into a List"
@@ -3381,6 +3401,14 @@ hint = "each value repeated in a List as many times as by says for its row"
 [entries."Expr.repeat_by".parameters.by]
 name = "by"
 hint = "count of repeats for each row, cast to UInt32"
+
+[entries."Expr.reshape"]
+name = "reshape"
+hint = "values in another shape, as a column or as an Array column"
+
+[entries."Expr.reshape".parameters.dimensions]
+name = "dimensions"
+hint = "size of each dimension; a first dimension of -1 is inferred"
 
 [entries."Expr.replace"]
 name = "replace"

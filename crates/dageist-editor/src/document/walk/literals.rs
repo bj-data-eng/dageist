@@ -198,6 +198,10 @@ pub(super) fn dynamic_after(
     if !follows_dynamic {
         return Ok(false);
     }
+    // A literal stays dynamic through a `reshape`, in a column as in an array.
+    if entry.id().as_str() == "Expr.reshape" {
+        return Ok(true);
+    }
     let result = allowance
         .and_then(allowed::Allowance::result)
         .and_then(ResultDtype::class);

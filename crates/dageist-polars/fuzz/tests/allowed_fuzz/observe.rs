@@ -250,6 +250,15 @@ fn run_on(document: &Document, frames: &Frames, check: bool) -> Observed {
         "{}",
         dageist_polars_fuzz::doc::REPEAT_NOT_ASKED
     );
+    assert!(
+        !dageist_polars_fuzz::shape_size::past_what_is_asked(
+            &document.write(),
+            &frames.held(),
+            &[]
+        ),
+        "{}",
+        dageist_polars_fuzz::doc::SHAPE_NOT_ASKED
+    );
     let walked = asked::walked(document, frames);
     if walked == Walked::AskPolars
         && let Some(mut observed) = asked::ask(document, frames)
