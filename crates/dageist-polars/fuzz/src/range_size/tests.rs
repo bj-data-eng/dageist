@@ -933,3 +933,44 @@ fn a_case_of_a_range_past_what_is_asked_is_unbuildable_with_the_reason_of_the_gu
         );
     }
 }
+
+/// The document of a `join_where` of the second table `other` whose predicate is `predicate`.
+fn joining_where(predicate: Value) -> String {
+    document(vec![step(
+        "s",
+        "LazyFrame.join_where",
+        json!({ "other": { "table": "other" }, "predicates": many(vec![predicate]) }),
+    )])
+}
+
+#[test]
+fn a_predicate_of_join_where_is_counted_on_every_pair_of_rows() {
+    // Polars evaluates a predicate on the rows that it crosses the two tables into: three rows
+    // and five make 15, so 6,666 values a row are 99,990 and one more a row is 100,005.
+    let five = df!("b" => [1_i64, 2, 3, 4, 5]).expect("a table");
+    let listed = |end: i64| joining_where(range("polars.int_ranges", ints(0, end)));
+    assert!(!past_what_is_asked(&listed(6_666), &[&three(), &five], &[]));
+    assert!(past_what_is_asked(&listed(6_667), &[&three(), &five], &[]));
+    // `len()` reads the rows of the pairs too: 20 rows beside 20 are 400, which 400 rows of
+    // pairs make 160,000 values of.
+    let twenty = df!("a" => (0_i64..20).collect::<Vec<_>>()).expect("a table");
+    let to_length = joining_where(range(
+        "polars.int_ranges",
+        json!({ "start": integer_literal(0), "end": expression_from(call("polars.len", json!({})), Vec::new()) }),
+    ));
+    assert!(past_what_is_asked(&to_length, &[&twenty, &twenty], &[]));
+    // Under a window each pair of rows can be evaluated once for each of them: three rows beside
+    // three are nine, and 81 evaluations of 1,235 values are 100,035.
+    let windowed = |end: i64| {
+        joining_where(then(
+            range("polars.int_ranges", ints(0, end)),
+            [call(
+                "Expr.over",
+                json!({ "partition_by": many(vec![column("a")]) }),
+            )],
+        ))
+    };
+    let tables = [&three(), &three()];
+    assert!(!past_what_is_asked(&windowed(1_234), &tables, &[]));
+    assert!(past_what_is_asked(&windowed(1_235), &tables, &[]));
+}

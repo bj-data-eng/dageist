@@ -499,6 +499,36 @@ mod tests {
     }
 
     #[test]
+    fn the_length_in_a_predicate_of_join_where_is_read_as_the_pairs_of_rows() {
+        // Polars evaluates a predicate on the rows that it crosses the two tables into, so `len()`
+        // there is the product of the rows: three beside five are 15, and four beside five are 20,
+        // which is past the growth that a sample is asked of. A select reads the four rows.
+        let joining = |first: &DataFrame, second: &DataFrame| {
+            let predicate = expression_from(
+                column_call("a"),
+                vec![call("Expr.sample", replacing(json!({ "n": length() })))],
+            );
+            let text = document(vec![step(
+                "s",
+                "LazyFrame.join_where",
+                json!({ "other": { "table": "other" }, "predicates": many(vec![predicate]) }),
+            )]);
+            past_what_is_asked(&text, &[first, second], &[])
+        };
+        let rows = |height: i64| df!("a" => (0..height).collect::<Vec<_>>()).expect("a table");
+        assert!(!joining(&rows(3), &rows(5)));
+        assert!(joining(&rows(4), &rows(5)));
+        assert!(!asked_with_replacement(
+            "Expr.sample",
+            json!({ "n": length() })
+        ));
+        assert!(!held(
+            &sampled("Expr.sample", replacing(json!({ "n": length() }))),
+            &rows(4)
+        ));
+    }
+
+    #[test]
     fn a_sample_without_replacement_is_never_held() {
         for entry in SAMPLES {
             for arguments in [

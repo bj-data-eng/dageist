@@ -404,6 +404,33 @@ mod tests {
     }
 
     #[test]
+    fn a_count_in_a_predicate_of_join_where_is_read_over_neither_table_alone() {
+        // A predicate is evaluated on the pairs of rows of two tables, so a count that reads a
+        // column, of either table, or sums one is not what a `select` of the first table gives.
+        let joining = |count: Value| {
+            doc::document(vec![doc::step(
+                "s",
+                "LazyFrame.join_where",
+                json!({
+                    "other": { "table": "other" },
+                    "predicates": many(vec![expression_from(column_call("a"), vec![extended(one(), count)])]),
+                }),
+            )])
+        };
+        assert_eq!(
+            asked(&joining(sum_of_the_difference(300))),
+            Some(Held::InAContext)
+        );
+        assert_eq!(asked(&joining(column("b"))), Some(Held::InAContext));
+        // A count of literals alone is worth what it writes wherever it stands.
+        assert_eq!(asked(&joining(integer_literal(60_000))), None);
+        assert_eq!(
+            asked(&joining(integer_literal(70_001))),
+            Some(Held::Past(70_001.0))
+        );
+    }
+
+    #[test]
     fn what_changes_what_a_count_reads_is_a_group_a_pivot_a_window_or_an_element() {
         assert!(changes_what_a_count_reads(&grouping(extended(
             one(),
