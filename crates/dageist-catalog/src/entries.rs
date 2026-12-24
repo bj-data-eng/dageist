@@ -3490,6 +3490,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.str.json_decode"),
+        family: Family::Conversion,
+        accepts: STRING,
+        parameters: &[required("dtype", Kind::Dtype, Shape::One)],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.str.json_path_match"),
         family: Family::Substrings,
         accepts: STRING,

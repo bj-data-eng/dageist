@@ -67,7 +67,7 @@ describe('the methods the engine offers after a timestamp', () => {
     // The methods of each family, by its key: `window` one, `cumulative` and `rounding` five,
     // `structs` eight, `maths`, `search` and `nulls` nine, `logic` and `names` ten, `order`,
     // `arithmetic` and `checks` twelve, `substrings` thirteen, `trigonometry` fifteen, `strings`
-    // seventeen, `conversion` eighteen, `compare` twenty-three, `rolling` twenty-six, `temporal`
+    // seventeen, `conversion` nineteen, `compare` twenty-three, `rolling` twenty-six, `temporal`
     // forty-five, `rows` fifty-four, and `aggregate` sixty.
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
       ['window', 1],
@@ -85,7 +85,7 @@ describe('the methods the engine offers after a timestamp', () => {
       ['substrings', 13],
       ['trigonometry', 15],
       ['strings', 17],
-      ['conversion', 18],
+      ['conversion', 19],
       ['compare', 23],
       ['rolling', 26],
       ['temporal', 45],

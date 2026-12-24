@@ -567,13 +567,19 @@ fn methods() -> Vec<&'static Entry> {
 /// false, so that some calls panic where a build asserts the claim and a key of a rolling method
 /// slices past its window; the grids of `set_sorted` cross each such call on rows the claim is true
 /// of and false of. `exclude` is one as well: it follows a selection of columns alone, which the
-/// grids of the selections cross.
+/// grids of the selections cross. `json_decode` is one too: the strings of a campaign's rows hold
+/// no JSON value of most dtypes, so that the rows refuse nearly every case, and Polars joins the
+/// strings before it reads them; the grids of `json_decode` cross it on strings of their own.
 fn is_held_back(entry: &Entry) -> bool {
     dageist_catalog::Counting::of(entry, &[]).is_some()
         || is_a_range_for_each_row(entry.id().as_str())
         || matches!(
             entry.id().as_str(),
-            "Expr.is_in" | "Expr.implode" | "Expr.set_sorted" | "Expr.exclude"
+            "Expr.is_in"
+                | "Expr.implode"
+                | "Expr.set_sorted"
+                | "Expr.exclude"
+                | "Expr.str.json_decode"
         )
         || is_of_nested_dtypes(entry.id().as_str())
         || makes_or_reads_structs(entry)
@@ -2759,13 +2765,14 @@ impl Gen<'_> {
         held: (Option<&Fields>, Option<&str>),
     ) -> Option<(Call, Next)> {
         let (fields, output_name) = held;
-        // The methods of lists and arrays are drawn only where a focus names them, and are not in
-        // the pool otherwise, so that the cases of a campaign without one are what they
-        // were.
+        // The methods of lists and arrays, and `json_decode`, are drawn only where a focus names
+        // them, and are not in the pool otherwise, so that they take no draw from the cases of a
+        // campaign without one.
         let methods: Vec<&Entry> = methods()
             .into_iter()
             .filter(|entry| {
-                !is_of_nested_dtypes(entry.id().as_str())
+                let id = entry.id().as_str();
+                !(is_of_nested_dtypes(id) || id == "Expr.str.json_decode")
                     || self.focus.is_some_and(|focus| focus.holds(entry))
             })
             .collect();

@@ -742,6 +742,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.str.head", Build::Expression(strings::str_head)),
     ("Expr.str.join", Build::Expression(strings::str_join)),
     (
+        "Expr.str.json_decode",
+        Build::Expression(parsing::str_json_decode),
+    ),
+    (
         "Expr.str.json_path_match",
         Build::Expression(strings::str_json_path_match),
     ),

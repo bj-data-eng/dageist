@@ -251,10 +251,14 @@ fn known_cast_target_the_document_cannot_write(axis: &'static str) -> Known<Kind
     });
     Known::new(
         Kind::Unbuildable,
-        methods(axis, &["Expr.cast", "Expr.str.strptime"]).one_of("class", unwritable),
+        methods(
+            axis,
+            &["Expr.cast", "Expr.str.json_decode", "Expr.str.strptime"],
+        )
+        .one_of("class", unwritable),
         "the grid uses the companion column's dtype as the cast target, and as the dtype \
-         `strptime` is given; this dtype cannot be written in a document, although a column can \
-         have it",
+         `json_decode` and `strptime` are given; this dtype cannot be written in a document, \
+         although a column can have it",
     )
     .saying("is not a dtype of a document")
 }
@@ -1464,6 +1468,16 @@ fn predicates_verdicts() -> Verdicts<Outcome> {
 fn predicates_known() -> Vec<Known<Kind>> {
     let one = Pattern::new().is("predicates", "one");
     let mut known = vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods("predicate", &["Expr.str.json_decode"])
+                .starts("predicate", "a literal of String")
+                .one_of("class", ["Boolean", "Null"]),
+            "the literal string holds a JSON integer, which Polars refuses at execution as a \
+             `Boolean` or a `Null`, the dtype `json_decode` is given here: the walk reads no value, \
+             so the data decide it",
+        )
+        .saying("error deserializing JSON: error deserializing value"),
         known_a_literal_without_dtype_beside_a_nested_dtype("class"),
         known_elements_not_measured(),
         known_cast_target_the_document_cannot_write("predicate"),

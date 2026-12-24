@@ -35,7 +35,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 264084 combinations: 57158 allowed; 136763 refused when Polars resolved the schema, 70163 when it ran the rows, 0 when it ran the empty table.
+# 264110 combinations: 57159 allowed; 136763 refused when Polars resolved the schema, 70188 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.abs | - | Array(Int64, 2) | - | refused rows: `abs` operation not supported for dtype `array[i64, 2]`
 Expr.abs | - | Boolean | - | refused rows: `abs` operation not supported for dtype `bool`
@@ -221178,6 +221178,32 @@ Expr.str.join | - | UInt16 | - | allowed String one
 Expr.str.join | - | UInt32 | - | allowed String one
 Expr.str.join | - | UInt64 | - | allowed String one
 Expr.str.join | - | UInt8 | - | allowed String one
+Expr.str.json_decode | - | Array(Int64, 2) | - | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.json_decode | - | Boolean | - | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.json_decode | - | Date | - | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.json_decode | - | Datetime(us) | - | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.json_decode | - | Datetime(us, UTC) | - | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.json_decode | - | Decimal(10, 2) | - | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.json_decode | - | Duration(us) | - | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.json_decode | - | Float16 | - | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.json_decode | - | Float32 | - | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.json_decode | - | Float64 | - | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.json_decode | - | Int128 | - | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.json_decode | - | Int16 | - | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.json_decode | - | Int32 | - | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.json_decode | - | Int64 | - | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.json_decode | - | Int8 | - | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.json_decode | - | List(Int64) | - | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.json_decode | - | List(String) | - | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.json_decode | - | Null | - | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.json_decode | - | String | - | allowed String many
+Expr.str.json_decode | - | Struct(x: Int64, y: String) | - | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.json_decode | - | Time | - | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.json_decode | - | UInt128 | - | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.json_decode | - | UInt16 | - | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.json_decode | - | UInt32 | - | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.json_decode | - | UInt64 | - | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.json_decode | - | UInt8 | - | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
 Expr.str.json_path_match | - | Array(Int64, 2) | - | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
 Expr.str.json_path_match | - | Boolean | - | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
 Expr.str.json_path_match | - | Date | - | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`

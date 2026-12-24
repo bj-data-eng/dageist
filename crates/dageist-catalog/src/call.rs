@@ -1062,12 +1062,15 @@ pub fn time_zones<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, Optio
 /// The dtype a call that parses a string makes, as the call decides it where the tables, which
 /// were measured with the format and the dtype of no call, cannot: a `Date`, a `Time`, or a
 /// `Datetime` in the time unit and the time zone it is given or its format sets, or the dtype
-/// `to_integer` is given, which Polars gives at schema resolution whether or not it parses the
-/// string as one. `strptime` is that of the method its dtype chooses, which is `None` where the
-/// dtype is none of the three.
+/// `to_integer` or `json_decode` is given, which Polars gives at schema resolution whether or not
+/// it parses the string as one. `strptime` is that of the method its dtype chooses, which is
+/// `None` where the dtype is none of the three.
 #[must_use]
 pub fn parsed_dtype(call: &Call, entry: &Entry) -> Option<Dtype> {
-    if entry.id().as_str() == "Expr.str.to_integer" {
+    if matches!(
+        entry.id().as_str(),
+        "Expr.str.to_integer" | "Expr.str.json_decode"
+    ) {
         return match call.argument("dtype")? {
             Value::Dtype(dtype) => Some(dtype.as_dtype().clone()),
             _ => None,

@@ -39,7 +39,7 @@ This table lists the families in the order that the step editor offers them. A s
 | [`Checks`](#checks) | Checks · is_nan, is_infinite, is_duplicated, is_unique | 12 |
 | [`Logic`](#logic) | Logic · and, or, not | 10 |
 | [`Nulls`](#nulls) | Nulls · fill_null, drop_nulls, null_count | 9 |
-| [`Conversion`](#conversion) | Conversion · cast, replace, str.strptime, to_physical | 18 |
+| [`Conversion`](#conversion) | Conversion · cast, replace, str.strptime, to_physical | 19 |
 | [`Names`](#names) | Names · alias, prefix, suffix | 10 |
 | [`Functions`](#functions) | Functions · col, lit, int_range, sum_horizontal | 51 |
 | [`Condition`](#condition) | Condition · when, then, otherwise | 7 |
@@ -664,6 +664,7 @@ The step editor shows this family as "Conversion · cast, replace, str.strptime,
 | [`Expr.replace_strict`](../../crates/dageist-catalog/src/entries.rs) | `replace_strict(old: expr, new: expr = NO_DEFAULT, *, default: expr = NO_DEFAULT, return_dtype: dtype = None)` | `numeric`, `temporal`, `String`, `Boolean`, `List`, `Array`, `Struct` | all values replaced by different values |
 | [`Expr.str.encode`](../../crates/dageist-catalog/src/entries.rs) | `str.encode(encoding: Literal['hex', 'base64'])` | `String` | each string encoded as hex or base64 |
 | [`Expr.str.from_code_point`](../../crates/dageist-catalog/src/entries.rs) | `str.from_code_point()` | `integer` | string of one character for each integer Unicode code point |
+| [`Expr.str.json_decode`](../../crates/dageist-catalog/src/entries.rs) | `str.json_decode(dtype: dtype)` | `String` | value of each JSON string as dtype; each string must hold one JSON value |
 | [`Expr.str.strptime`](../../crates/dageist-catalog/src/entries.rs) | `str.strptime(dtype: dtype, format: str = None, *, strict: bool = True, exact: bool = True, cache: bool = True, ambiguous: Literal['earliest', 'latest', 'raise', 'null'] = 'raise')` | `String` | String parsed into a Date, Datetime or Time by format |
 | [`Expr.str.to_date`](../../crates/dageist-catalog/src/entries.rs) | `str.to_date(format: str = None, *, strict: bool = True, exact: bool = True, cache: bool = True)` | `String` | String parsed into a Date |
 | [`Expr.str.to_datetime`](../../crates/dageist-catalog/src/entries.rs) | `str.to_datetime(format: str = None, *, time_unit: Literal['ns', 'us', 'ms'] = None, time_zone: time_zone = None, strict: bool = True, exact: bool = True, cache: bool = True, ambiguous: Literal['earliest', 'latest', 'raise', 'null'] = 'raise')` | `String` | String parsed into a Datetime |
@@ -774,7 +775,7 @@ What an entry is applied to.
 | Applies to | Entries | Description |
 | --- | --- | --- |
 | [`Condition`](../../crates/dageist-catalog/src/lib.rs) | 7 | A call of a `when-then-otherwise` expression: `when`, `then` or `otherwise`. The call begins, continues or ends the condition. Of these calls, `otherwise` alone gives an expression. |
-| [`Expression`](../../crates/dageist-catalog/src/lib.rs) | 373 | A method of an expression, such as `shift`. The methods of the namespaces of an expression are included, such as `dt.offset_by`. |
+| [`Expression`](../../crates/dageist-catalog/src/lib.rs) | 374 | A method of an expression, such as `shift`. The methods of the namespaces of an expression are included, such as `dt.offset_by`. |
 | [`Frame`](../../crates/dageist-catalog/src/lib.rs) | 50 | A method of a `LazyFrame`, which begins a step. It gives a `LazyFrame`, or a `LazyGroupBy` as `group_by` does. A `Grouped` call finishes the `LazyGroupBy`. |
 | [`Function`](../../crates/dageist-catalog/src/lib.rs) | 51 | A function that makes an expression from its arguments, such as `col`. |
 | [`Grouped`](../../crates/dageist-catalog/src/lib.rs) | 15 | A method of the `LazyGroupBy` that `group_by` gives. `having` filters the groups. `agg`, its shortcuts, `head` and `tail` finish the `LazyGroupBy`. The call comes after the `group_by` that begins its step. |
@@ -841,7 +842,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | --- | --- | --- |
 | [`Deprecated`](../../crates/dageist-catalog/src/left_out.rs) | 2 | Polars marks the item deprecated. |
 | [`NeverOffered`](../../crates/dageist-catalog/src/left_out.rs) | 109 | The item is not an operation that a step can use. It always raises an error, is Python's syntax for an operation with its own entry, returns its input, sets state of the Python process, gives several tables, or runs, reads or shows a query or an expression. The host runs, reads and shows queries and expressions itself. The comment before `LEFT_OUT` gives the reason for each item. |
-| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 67 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
+| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 66 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
 | [`PythonObject`](../../crates/dageist-catalog/src/left_out.rs) | 10 | The item needs an object that exists in Python alone, such as a pyarrow dataset or a Delta table. |
 | [`TakesPythonFunction`](../../crates/dageist-catalog/src/left_out.rs) | 20 | A parameter takes a Python function. The item belongs to the custom expression language, and not to an entry. |
 
@@ -955,7 +956,6 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`Expr.rolling`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.rolling_map`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
 | [`Expr.str.decode`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`Expr.str.json_decode`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.struct.eval`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.struct.with_fields`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`LazyFrame.__contains__`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |

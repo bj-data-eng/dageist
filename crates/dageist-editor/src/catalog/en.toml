@@ -1182,6 +1182,14 @@ hint = "delimiter to insert between consecutive string values"
 name = "ignore_nulls"
 hint = "ignore null values instead of propagating them"
 
+[entries."Expr.str.json_decode"]
+name = "str.json_decode"
+hint = "value of each JSON string as dtype; each string must hold one JSON value"
+
+[entries."Expr.str.json_decode".parameters.dtype]
+name = "dtype"
+hint = "dtype of the value that each string holds"
+
 [entries."Expr.str.len_bytes"]
 name = "str.len_bytes"
 hint = "length of each string in bytes"

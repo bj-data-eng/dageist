@@ -5390,6 +5390,25 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.str.json_decode",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "execution"
+          },
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.str.json_path_match",
       "verdict": {
         "kind": "refused",

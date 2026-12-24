@@ -1303,6 +1303,31 @@ fn merge_sorted_and_update_are_written_and_read_back_as_the_calls_python_makes()
     );
 }
 
+/// `str.json_decode` is written and read as Python takes it, with its one `dtype`, by position
+/// or by name. Python's removed `infer_schema_length` is not read.
+#[test]
+fn json_decode_is_written_and_read_back_as_the_call_python_makes() {
+    for text in [
+        "lf.select(pl.col(\"a\").str.json_decode(pl.Int64))\n",
+        "lf.select(pl.col(\"a\").str.json_decode(pl.List(pl.String)))\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+    }
+    let by_name = read(
+        "lf.select(pl.col(\"a\").str.json_decode(dtype=pl.Int64))\n",
+        TimeZonePolicy::Validate,
+    )
+    .expect("the name is read");
+    assert_eq!(
+        write(&by_name).expect("written"),
+        "lf.select(pl.col(\"a\").str.json_decode(pl.Int64))\n"
+    );
+    let removed = "lf.select(pl.col(\"a\").str.json_decode(infer_schema_length=1))\n";
+    assert!(read(removed, TimeZonePolicy::Validate).is_err());
+}
+
 /// `match_to_schema` is written and read as Python takes it: the schema as a dict of dtypes by
 /// column, and each policy as a keyword. A policy for one column, given as a dict, is not read.
 #[test]

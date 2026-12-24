@@ -10,8 +10,8 @@
 //! `rk` and `key`, so that an expression evaluated against the wrong table finds no column.
 //!
 //! An entry that Polars would refuse on the values of these rows, whatever the dtypes are, names
-//! rows of its own for the column under test in [`OWN_ROWS`], and every line of the entry is
-//! measured on them.
+//! rows of its own for the column under test, `a` and `ra`, in [`OWN_ROWS`], and every line of the
+//! entry is measured on them.
 
 use dageist_polars::polars_types::polars_example_dtype;
 
@@ -105,7 +105,13 @@ type OwnRows = (&'static str, Representative, fn() -> Series);
 /// The one place where an entry names the rows that it is measured on, where the sample's own
 /// would be refused by their values alone: the tables say what Polars takes of the dtypes, and
 /// what it refuses of a value is for the grids.
-const OWN_ROWS: &[OwnRows] = &[];
+const OWN_ROWS: &[OwnRows] = &[
+    // Polars refuses a value of the wrong JSON kind at execution, and the sample's strings are no
+    // JSON. Every dtype that `json_decode` takes accepts the JSON `null`.
+    ("Expr.str.json_decode", Representative::String, || {
+        Series::new("a".into(), [Some("null"), None, Some("null")])
+    }),
+];
 
 /// A column of lists of the dtype `inner`: of the two values that its own sample holds in the
 /// first row, a null, and of the second value in the last, which is joined by the first where the
@@ -181,8 +187,9 @@ impl Frames {
         }
     }
 
-    /// These tables with the column `a` of the rows that the entry `entry` is measured on after a
-    /// receiver of the class `receiver`, where it names rows of its own in [`OWN_ROWS`].
+    /// These tables with the column `a`, and `ra` of the other table, which a join's right key
+    /// reads for it, of the rows that the entry `entry` is measured on after a receiver of the
+    /// class `receiver`, where it names rows of its own in [`OWN_ROWS`].
     ///
     /// # Panics
     ///
@@ -192,10 +199,13 @@ impl Frames {
             .iter()
             .find(|(held, class, _)| *held == entry && *class == receiver);
         if let Some((_, _, rows)) = own {
-            self.rows
-                .with_column(rows().with_name("a".into()).into())
-                .expect("a column of as many rows as the sample's");
+            for (table, name) in [(&mut self.rows, "a"), (&mut self.other_rows, "ra")] {
+                table
+                    .with_column(rows().with_name(name.into()).into())
+                    .expect("a column of as many rows as the sample's");
+            }
             self.empty = self.rows.clear();
+            self.other_empty = self.other_rows.clear();
         }
         self
     }

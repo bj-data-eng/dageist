@@ -466,6 +466,9 @@ fn companions(
             ("strict", Argument::Boolean(Some(false))),
         ],
         ("Expr.str.to_integer", _) => vec![("strict", Argument::Boolean(Some(false)))],
+        // The dtype of the values is a word of the option table: a `String`, which the JSON `null`
+        // of the rows the method is measured on reads as.
+        ("Expr.str.json_decode", _) => vec![("dtype", Argument::Dtype(DataType::String))],
         // A time zone every `Datetime` is given, or cast to: one that has no gap or repeat.
         ("Expr.dt.replace_time_zone" | "Expr.dt.convert_time_zone", _) => {
             vec![("time_zone", Argument::TimeZone(Some("UTC".to_owned())))]
@@ -1697,10 +1700,19 @@ fn context_line(
                 };
             };
             let for_subject = chosen.clone();
-            let given: Vec<(&'static str, Argument)> = form
+            let mut given: Vec<(&'static str, Argument)> = form
                 .into_iter()
                 .map(|(name, word)| (name, Argument::Choice(word.to_owned())))
                 .collect();
+            // `json_decode` gives the dtype it is given, whatever it follows: where the
+            // expression ends and the context needs a `Boolean`, it is given that dtype, as no
+            // receiver of the dtype table gives it one.
+            if id == "Expr.str.json_decode"
+                && expression_end == ExpressionEnd::Ends
+                && needs_boolean(context)
+            {
+                given.push(("dtype", Argument::Dtype(DataType::Boolean)));
+            }
             (
                 Some(chosen),
                 Box::new(move |scope| {

@@ -185,7 +185,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 39240 combinations: 27103 allowed; 5216 refused when Polars resolved the schema, 6921 when it ran the rows, 0 when it ran the empty table.
+# 39330 combinations: 27176 allowed; 5224 refused when Polars resolved the schema, 6930 when it ran the rows, 0 when it ran the empty table.
 #
 ChainedThen.otherwise | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed -
 ChainedThen.otherwise | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
@@ -29707,6 +29707,96 @@ Expr.str.join | sort > over.partition_by | continues | Int64 | - | - | allowed S
 Expr.str.join | sort > over.partition_by | ends | Int64 | - | - | allowed String one
 Expr.str.join | sort | continues | Int64 | - | - | allowed String one
 Expr.str.join | sort | ends | Int64 | - | - | allowed String one
+Expr.str.json_decode | aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed String many
+Expr.str.json_decode | aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | allowed String many
+Expr.str.json_decode | aggregate > condition.value | continues | String | - | - | allowed String many
+Expr.str.json_decode | aggregate > condition.value | ends | String | - | - | allowed String many
+Expr.str.json_decode | aggregate > over.order_by | continues | String | - | key-is-elementwise | allowed String many
+Expr.str.json_decode | aggregate > over.order_by | ends | String | - | key-is-elementwise | allowed String many
+Expr.str.json_decode | aggregate > over.partition_by | continues | String | - | key-is-elementwise | allowed String many
+Expr.str.json_decode | aggregate > over.partition_by | ends | String | - | key-is-elementwise | allowed String many
+Expr.str.json_decode | aggregate | continues | String | - | - | allowed String many
+Expr.str.json_decode | aggregate | ends | String | - | - | allowed String many
+Expr.str.json_decode | filter > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed String many
+Expr.str.json_decode | filter > condition.predicate | ends | String | - | condition-predicate-is-boolean | allowed String many
+Expr.str.json_decode | filter > condition.value | continues | String | - | filter-predicate-is-boolean | allowed String many
+Expr.str.json_decode | filter > condition.value | ends | String | - | filter-predicate-is-boolean | allowed String many
+Expr.str.json_decode | filter > over.order_by | continues | String | - | - | allowed String many
+Expr.str.json_decode | filter > over.order_by | ends | String | - | - | allowed String many
+Expr.str.json_decode | filter > over.partition_by | continues | String | - | - | allowed String many
+Expr.str.json_decode | filter > over.partition_by | ends | String | - | - | allowed String many
+Expr.str.json_decode | filter | continues | String | - | filter-predicate-is-boolean | allowed String many
+Expr.str.json_decode | filter | ends | String | - | filter-predicate-is-boolean | allowed String many
+Expr.str.json_decode | group_key > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed String many
+Expr.str.json_decode | group_key > condition.predicate | ends | String | - | condition-predicate-is-boolean | allowed String many
+Expr.str.json_decode | group_key > condition.value | continues | String | - | - | allowed String many
+Expr.str.json_decode | group_key > condition.value | ends | String | - | - | allowed String many
+Expr.str.json_decode | group_key > over.order_by | continues | String | - | - | allowed String many
+Expr.str.json_decode | group_key > over.order_by | ends | String | - | - | allowed String many
+Expr.str.json_decode | group_key > over.partition_by | continues | String | - | - | allowed String many
+Expr.str.json_decode | group_key > over.partition_by | ends | String | - | - | allowed String many
+Expr.str.json_decode | group_key | continues | String | - | - | allowed String many
+Expr.str.json_decode | group_key | ends | String | - | - | allowed String many
+Expr.str.json_decode | having > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed String many
+Expr.str.json_decode | having > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.json_decode | having > condition.value | continues | String | - | having-casts-to-boolean | allowed String many
+Expr.str.json_decode | having > condition.value | ends | String | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.json_decode | having > over.order_by | continues | String | - | key-is-elementwise | allowed String many
+Expr.str.json_decode | having > over.order_by | ends | String | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.json_decode | having > over.partition_by | continues | String | - | key-is-elementwise | allowed String many
+Expr.str.json_decode | having > over.partition_by | ends | String | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.json_decode | having | continues | String | - | having-casts-to-boolean,having-gives-one-value | allowed String many
+Expr.str.json_decode | having | ends | String | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.json_decode | join_left > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed String many
+Expr.str.json_decode | join_left > condition.predicate | ends | String | - | condition-predicate-is-boolean | allowed String many
+Expr.str.json_decode | join_left > condition.value | continues | String | - | - | allowed String many
+Expr.str.json_decode | join_left > condition.value | ends | String | - | - | allowed String many
+Expr.str.json_decode | join_left > over.order_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.json_decode | join_left > over.order_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.json_decode | join_left > over.partition_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.json_decode | join_left > over.partition_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.json_decode | join_left | continues | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed String many
+Expr.str.json_decode | join_left | ends | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed String many
+Expr.str.json_decode | join_right > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed String many
+Expr.str.json_decode | join_right > condition.predicate | ends | String | - | condition-predicate-is-boolean | allowed String many
+Expr.str.json_decode | join_right > condition.value | continues | String | - | - | allowed String many
+Expr.str.json_decode | join_right > condition.value | ends | String | - | - | allowed String many
+Expr.str.json_decode | join_right > over.order_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.json_decode | join_right > over.order_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.json_decode | join_right > over.partition_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.json_decode | join_right > over.partition_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.json_decode | join_right | continues | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed String many
+Expr.str.json_decode | join_right | ends | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed String many
+Expr.str.json_decode | pivot_aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed String many
+Expr.str.json_decode | pivot_aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | allowed String many
+Expr.str.json_decode | pivot_aggregate > condition.value | continues | String | - | - | allowed String many
+Expr.str.json_decode | pivot_aggregate > condition.value | ends | String | - | - | allowed String many
+Expr.str.json_decode | pivot_aggregate > over.order_by | continues | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.json_decode | pivot_aggregate > over.order_by | ends | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.json_decode | pivot_aggregate > over.partition_by | continues | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.json_decode | pivot_aggregate > over.partition_by | ends | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.json_decode | pivot_aggregate | continues | String | - | pivot-aggregate-gives-one-value | allowed String many
+Expr.str.json_decode | pivot_aggregate | ends | String | - | pivot-aggregate-gives-one-value | allowed String many
+Expr.str.json_decode | select > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed String many
+Expr.str.json_decode | select > condition.predicate | ends | String | - | condition-predicate-is-boolean | allowed String many
+Expr.str.json_decode | select > condition.value | continues | String | - | - | allowed String many
+Expr.str.json_decode | select > condition.value | ends | String | - | - | allowed String many
+Expr.str.json_decode | select > over.order_by | continues | String | - | - | allowed String many
+Expr.str.json_decode | select > over.order_by | ends | String | - | - | allowed String many
+Expr.str.json_decode | select > over.partition_by | continues | String | - | - | allowed String many
+Expr.str.json_decode | select > over.partition_by | ends | String | - | - | allowed String many
+Expr.str.json_decode | select | continues | String | - | - | allowed String many
+Expr.str.json_decode | select | ends | String | - | - | allowed String many
+Expr.str.json_decode | sort > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed String many
+Expr.str.json_decode | sort > condition.predicate | ends | String | - | condition-predicate-is-boolean | allowed String many
+Expr.str.json_decode | sort > condition.value | continues | String | - | - | allowed String many
+Expr.str.json_decode | sort > condition.value | ends | String | - | - | allowed String many
+Expr.str.json_decode | sort > over.order_by | continues | String | - | - | allowed String many
+Expr.str.json_decode | sort > over.order_by | ends | String | - | - | allowed String many
+Expr.str.json_decode | sort > over.partition_by | continues | String | - | - | allowed String many
+Expr.str.json_decode | sort > over.partition_by | ends | String | - | - | allowed String many
+Expr.str.json_decode | sort | continues | String | - | - | allowed String many
+Expr.str.json_decode | sort | ends | String | - | - | allowed String many
 Expr.str.json_path_match | aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed String many
 Expr.str.json_path_match | aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
 Expr.str.json_path_match | aggregate > condition.value | continues | String | - | - | allowed String many
