@@ -870,7 +870,8 @@ pub(super) fn dtype_line(job: &DtypeJob) -> DtypeLine {
     // beside an integer column.
     let receiver = job.receiver.unwrap_or(Representative::Int64);
     let argument = job.argument.unwrap_or(receiver);
-    let frames = Frames::new(receiver, argument, &DataType::Int64);
+    let frames = Frames::new(receiver, argument, &DataType::Int64)
+        .measuring(job.entry.id().as_str(), receiver);
     let plan = |frames: &Frames, empty: bool| -> Result<LazyFrame, BuildError> {
         let mut given = companions(
             job.entry.id().as_str(),
@@ -1948,7 +1949,8 @@ fn context_line(
         receiver.unwrap_or(Representative::Int64),
         argument.unwrap_or_else(|| receiver.unwrap_or(Representative::Int64)),
     );
-    let probe = Frames::new(receiver_dtype, argument_dtype, &DataType::Int64);
+    let probe =
+        Frames::new(receiver_dtype, argument_dtype, &DataType::Int64).measuring(id, receiver_dtype);
     // Where the expression ends in a join key, the other table's key has the dtype the key has.
     // Where it goes on, the key is cast to the dtype of the other, which a list, an array or a
     // struct cannot be: such a key is no integer, and the call is measured as the end of the
@@ -1969,7 +1971,7 @@ fn context_line(
         Some(dtype) if measured == ExpressionEnd::Ends => dtype.clone(),
         _ => KEY,
     };
-    let frames = Frames::new(receiver_dtype, argument_dtype, &key);
+    let frames = Frames::new(receiver_dtype, argument_dtype, &key).measuring(id, receiver_dtype);
     let plan = |frames: &Frames, empty: bool| {
         context_plan(context, measured, &*subject, counted, frames, empty)
     };
@@ -2474,7 +2476,8 @@ pub(super) fn option_line(
     let argument = candidate
         .and_then(|candidate| candidate.arguments.first().map(|(_, dtype)| *dtype))
         .unwrap_or(receiver_dtype);
-    let frames = Frames::new(receiver_dtype, argument, &DataType::Int64);
+    let frames =
+        Frames::new(receiver_dtype, argument, &DataType::Int64).measuring(id, receiver_dtype);
     let chosen: Vec<(&'static str, Argument)> = set
         .iter()
         .map(|(name, _, argument)| (*name, argument.clone()))
