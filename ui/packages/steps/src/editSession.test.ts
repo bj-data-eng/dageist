@@ -4,6 +4,7 @@ import type { DocumentStateView, EditAnswerView, EditRequest } from '@dageist/ho
 import { decodeDocumentState, HostError } from '@dageist/host';
 
 import documentFixture from '../../host/fixtures/node-document.json';
+import { deferred } from '../test-support/deferred';
 import type { SessionListener, SessionPort } from './editSession';
 import { createSession } from './editSession';
 import type { FailureView } from './model/failure';
@@ -29,31 +30,6 @@ const MOVE: EditRequest = {
   step: { stepIndex: 1, stepId: 'step_index', path: [] },
   to: 0,
 };
-
-/** A promise settled from outside, so that a test decides in what order answers arrive. */
-interface Deferred<T> {
-  readonly promise: Promise<T>;
-  readonly resolve: (value: T) => void;
-  readonly reject: (error: Error) => void;
-}
-
-function deferred<T>(): Deferred<T> {
-  const settle: Array<(value: T) => void> = [];
-  const fail: Array<(error: Error) => void> = [];
-  const promise = new Promise<T>((done, failed) => {
-    settle.push(done);
-    fail.push(failed);
-  });
-  return {
-    promise,
-    resolve: (value) => {
-      settle[0]?.(value);
-    },
-    reject: (error) => {
-      fail[0]?.(error);
-    },
-  };
-}
 
 /** What a session told its window, and what it asked the host. */
 interface Seen {
