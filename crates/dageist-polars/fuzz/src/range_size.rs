@@ -20,6 +20,14 @@
 //! twice as many. The sum of these products over the calls of the document is held to
 //! [`doc::MOST_RANGE_VALUES`].
 //!
+//! Where `datetime_ranges` is given a `time_zone` or a time-zone-aware bound, Polars casts both
+//! bounds to that time zone, so the span is widened by a day at each end. `date_ranges` casts its
+//! bounds to `Date`, which gives a time-zone-aware one its UTC day. Its span beside such a bound is
+//! widened in the same way, which covers a `polars.datetime` bound with a `time_zone`, read in
+//! local time. `time_ranges` reads such a bound in UTC and is not widened. `linear_spaces` reads a
+//! `polars.datetime` with a `time_zone` in UTC too, and that value is taken as up to a day after
+//! the local time.
+//!
 //! An operand is read only as one of these forms, and every other expression is one the guard
 //! cannot read, as is a column that no table holds and a value of a dtype that the guard does not
 //! know:
@@ -165,8 +173,6 @@ pub(crate) struct Operand {
     /// The physical values, as `linear_spaces` reads a `num_samples`, and as `repeat_by` reads a
     /// count.
     pub(crate) physical: Span,
-    /// Whether a value is made by a constructor, whose time zone is applied when it runs.
-    made: bool,
     /// Whether a value has a time zone.
     zoned: bool,
     /// Whether it holds a value that the guard cannot read, which holds the case.
@@ -447,7 +453,6 @@ fn read_made(entry: &str, arguments: &Value) -> Option<Operand> {
         .get("time_zone")
         .is_some_and(|zone| zone.get("time_zone").is_some_and(Value::is_string));
     let mut read = Operand {
-        made: true,
         zoned,
         ..Operand::default()
     };
@@ -468,7 +473,10 @@ fn read_made(entry: &str, arguments: &Value) -> Option<Operand> {
         } else {
             (nanoseconds.rem_euclid(DAY), nanoseconds.rem_euclid(DAY))
         });
-        read.physical = Some((nanoseconds, nanoseconds));
+        // `linear_spaces` reads the value in UTC, which the offset of a zone moves from the local
+        // time by less than a day.
+        let offset = if zoned { DAY } else { 0 };
+        read.physical = Some((nanoseconds, nanoseconds.saturating_add(offset)));
     }
     Some(read)
 }
@@ -724,15 +732,16 @@ fn temporal(entry: &str, arguments: &Value, tables: &Tables<'_>) -> Option<u128>
     }
     let (start, end) = (read("start")??, read("end")??);
     let zoned = zone_given || start.zoned || end.zoned;
-    // A constructor's local time is moved by the offset of the zone, which is less than a day.
-    let margin = |held: Operand| if zoned && held.made { DAY } else { 0 };
+    // `datetime_ranges` casts both bounds to the time zone, which moves a `Date` or a naive
+    // `Datetime`, read here in UTC, by the offset of the zone. `date_ranges` casts them to `Date`,
+    // which gives a time-zone-aware one its UTC day: there the margin covers a `polars.datetime`
+    // bound with a `time_zone`, which is read here in local time. An offset is less than a day, so
+    // each bound is widened by one.
+    let margin = if zoned { DAY } else { 0 };
     let (Some((low, _)), Some((_, high))) = (start.datetimes, end.datetimes) else {
         return Some(0);
     };
-    let span = high
-        .saturating_sub(low)
-        .saturating_add(margin(start))
-        .saturating_add(margin(end));
+    let span = high.saturating_sub(low).saturating_add(2 * margin);
     Some(steps(span, step))
 }
 
