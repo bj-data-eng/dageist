@@ -1,6 +1,6 @@
 //! Writing a step document in the text form, which reads back as the same document.
 
-use dageist_catalog::{Entry, Parameter, Shape, Variadic};
+use dageist_catalog::{Entry, Kind, Parameter, Shape, ValueType, Variadic};
 use dageist_editor::document::{Document, Step};
 use dageist_engine_contract::{Call, Expression, Location, Root, Segment, Value};
 use dageist_syntax::{Argument, ArgumentKind, Comment, Expr, ExprKind, KEYWORDS, Trailer, print};
@@ -302,10 +302,12 @@ fn is_name(name: &str) -> bool {
 }
 
 /// The argument for `parameter`: a list of one for a parameter of many is its item, where the
-/// item is not written as a list itself.
+/// item is not written as a list itself and Python takes the item alone, which it does not take of
+/// integers, as `reshape`'s `dimensions`.
 fn value_of(parameter: &Parameter, given: &Value, location: &Location) -> Result<Expr, WriteError> {
     if parameter.shape() == Shape::Many
         && parameter.variadic().is_none()
+        && parameter.kind() != Kind::Value(ValueType::Integer)
         && let Value::List(items) = given
         && let [item] = items.as_slice()
         && !is_list(item)

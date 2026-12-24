@@ -604,6 +604,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "Expr.replace_strict",
         Build::Expression(values::replace_strict),
     ),
+    ("Expr.reshape", Build::Expression(values::reshape)),
     ("Expr.reverse", Build::Expression(unary::reverse)),
     ("Expr.rle", Build::Expression(unary::rle)),
     ("Expr.rle_id", Build::Expression(unary::rle_id)),

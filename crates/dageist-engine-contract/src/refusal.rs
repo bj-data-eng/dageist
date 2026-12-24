@@ -341,6 +341,15 @@ pub enum Rule {
     /// default of as many values as what it follows, or one. Polars refuses `new` of many values
     /// beside an `old` of one, and a `default` of many beside a value of one, at execution.
     ReplacementValuesMatchInNumber,
+    /// The `dimensions` of `reshape` hold at least one dimension, no negative one after the first,
+    /// and no leading part that multiplies past 4,294,967,295, the limit of a range and the most
+    /// values a column of Polars holds. Polars panics on no dimension as it resolves the schema and
+    /// refuses a negative one after the first there, and multiplies the dimensions unchecked, so
+    /// that a product past what its index holds wraps in a release build, where it can panic as
+    /// the arrays are made, and panics in a debug build. A negative first dimension is inferred,
+    /// `-2` as `-1`. Stricter than Polars on a column of no value, which it gives no rows in a
+    /// shape such as `(-1, 65536, 65536)` or `(-1, 4294967296)`.
+    ReshapeDimensionsAreValid,
     /// The `by` key of a rolling method over a time-based window is as long as the expression the
     /// method is applied to: where that holds values, Polars refuses a key of one value beside
     /// many values, of many beside one, and of zero beside any, in the in-memory and the
@@ -749,7 +758,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 113] = [
+    pub const ALL: [Self; 114] = [
         Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
@@ -829,6 +838,7 @@ impl Rule {
         Self::ReplacementListMeetsThePatterns,
         Self::ReplacementListsHoldNoNull,
         Self::ReplacementValuesMatchInNumber,
+        Self::ReshapeDimensionsAreValid,
         Self::RollingKeyMatchesTheValues,
         Self::RollingMinSamplesFitsTheWindow,
         Self::RollingValuesAreNotAStruct,
@@ -942,6 +952,7 @@ impl Rule {
             Self::ReplacementListMeetsThePatterns => "replacement-list-meets-the-patterns",
             Self::ReplacementListsHoldNoNull => "replacement-lists-hold-no-null",
             Self::ReplacementValuesMatchInNumber => "replacement-values-match-in-number",
+            Self::ReshapeDimensionsAreValid => "reshape-dimensions-are-valid",
             Self::RollingKeyMatchesTheValues => "rolling-key-matches-the-values",
             Self::RollingMinSamplesFitsTheWindow => "rolling-min-samples-fits-the-window",
             Self::RollingValuesAreNotAStruct => "rolling-values-are-not-a-struct",

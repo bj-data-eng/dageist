@@ -787,6 +787,7 @@ export const RULE_NAMES = [
   'overlapping-is-not-leftmost',
   'replacement-list-meets-the-patterns',
   'replacement-lists-hold-no-null',
+  'reshape-dimensions-are-valid',
   'alias-is-no-join-key',
   'name-keep-needs-a-column',
   'column-place-is-in-the-table',

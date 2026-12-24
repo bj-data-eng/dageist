@@ -42,6 +42,7 @@ for a cell that differs. Read these before you judge a cell of the method.
 | `min_by`, `max_by`, `top_k_by`, `bottom_k_by`, `dot`, `index_of`, `is_empty`, `lower_bound` and `upper_bound` | [by_and_bounds.rs](../../../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) |
 | `is_sorted`, `get`, `rle`, `to_physical` and `arr.reverse` | [value_reads.rs](../../../../crates/dageist-polars/fuzz/tests/grids/value_reads.rs) |
 | `explode`, `list.explode` and `arr.explode` | [explode_elements.rs](../../../../crates/dageist-polars/fuzz/tests/grids/explode_elements.rs) |
+| `reshape` | [shapes.rs](../../../../crates/dageist-polars/fuzz/tests/grids/shapes.rs) |
 | `is_in` and `implode` | [membership.rs](../../../../crates/dageist-polars/fuzz/tests/grids/membership.rs) and [join_keys.rs](../../../../crates/dageist-polars/fuzz/tests/grids/join_keys.rs) |
 | `append`, `extend_constant` and `arg_true` | [lengths.rs](../../../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) |
 | The ranges and `repeat` | [ranges.rs](../../../../crates/dageist-polars/fuzz/tests/grids/ranges.rs), [range_counts.rs](../../../../crates/dageist-polars/fuzz/tests/grids/range_counts.rs) and [repeat_count.rs](../../../../crates/dageist-polars/fuzz/tests/grids/repeat_count.rs) |

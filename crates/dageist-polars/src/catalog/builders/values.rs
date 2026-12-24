@@ -1,6 +1,6 @@
 //! Builders of the methods that fill, cast and replace the values of an expression.
 
-use super::super::{Arguments, BuildError};
+use super::super::{Argument, Arguments, BuildError};
 use super::reading::{integer, optional_boolean, optional_dtype, optional_unsigned, refused};
 use dageist_catalog::KindName;
 use dageist_catalog::choices::FILL_STRATEGY;
@@ -94,6 +94,28 @@ pub(super) fn cast(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError
 /// Each value in a list as many times as `by` says for its row.
 pub(super) fn repeat_by(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.repeat_by(arguments.required_expression("by")?))
+}
+
+/// The values in the shape `dimensions` says, as the binding gives Polars the integers, a negative
+/// one an inferred dimension.
+pub(super) fn reshape(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let Some(Argument::Many(items)) = arguments.get("dimensions") else {
+        return Err(BuildError::Missing {
+            parameter: "dimensions".into(),
+        });
+    };
+    let dimensions = items
+        .iter()
+        .map(|item| match item {
+            Argument::Integer(dimension) => Ok(*dimension),
+            other => Err(Arguments::wrong(
+                "dimensions",
+                KindName::Integer.name(),
+                other,
+            )),
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(expr.reshape(&dimensions))
 }
 
 /// As the binding does, from the expressions the step gives: Python's mapping and its sequences

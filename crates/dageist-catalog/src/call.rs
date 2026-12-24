@@ -423,6 +423,64 @@ pub fn week_mask_refused(call: &Call, entry: &Entry) -> Option<(Rule, String)> {
     crate::allowed::forbids_week_mask(Some(&mask))
 }
 
+/// The most values a column of Polars holds in the build of the engine, which is the limit of a
+/// range too: no leading part of the dimensions of `reshape` may multiply past it.
+const MOST_VALUES: u64 = u32::MAX as u64;
+
+/// The dimensions `call` gives `reshape`, or `None` where the call is no `reshape` or is given
+/// none that are integers.
+#[must_use]
+pub fn reshape_dimensions(call: &Call) -> Option<Vec<i64>> {
+    if call.entry_id() != "Expr.reshape" {
+        return None;
+    }
+    let Value::List(items) = call.argument("dimensions")? else {
+        return None;
+    };
+    items
+        .iter()
+        .map(|item| match item {
+            Value::Integer(dimension) => Some(*dimension),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Whether `reshape` given `dimensions` gives a column that is no `List` or `Array` as many values
+/// as it has: `(-1,)`, and `(-1, 1)`, which gives an array of one value for each. A first dimension
+/// below zero is inferred, `-2` as `-1`.
+#[must_use]
+pub fn reshape_keeps_the_count(dimensions: &[i64]) -> bool {
+    matches!(dimensions, [first] | [first, 1] if *first < 0)
+}
+
+/// What the dimensions of `reshape` are refused for: the parameter, and the rule and words that
+/// refuse them. `None` for any other entry, and where the dimensions are not given.
+#[must_use]
+pub fn reshape_dimensions_refused(call: &Call) -> Option<(&'static str, Rule, String)> {
+    let dimensions = reshape_dimensions(call)?;
+    let refused = |said: String| Some(("dimensions", Rule::ReshapeDimensionsAreValid, said));
+    let Some((first, after)) = dimensions.split_first() else {
+        return refused("`dimensions` holds no dimension".to_owned());
+    };
+    if let Some(negative) = after.iter().find(|dimension| **dimension < 0) {
+        return refused(format!(
+            "the dimension `{negative}` after the first is negative"
+        ));
+    }
+    // The first dimension that is inferred is no part of the product.
+    let mut product = u64::try_from(*first).unwrap_or(1);
+    for dimension in std::iter::once(&1).chain(after) {
+        product = product.saturating_mul(u64::try_from(*dimension).unwrap_or(1));
+        if product > MOST_VALUES {
+            return refused(format!(
+                "a leading part of `dimensions` has a product `> {MOST_VALUES}`"
+            ));
+        }
+    }
+    None
+}
+
 /// What the keys of the step `unique` are refused for, where they are an empty list literal: the
 /// parameter, and the rule and words that refuse it. `None` for any other entry, and for a call
 /// given no list, which compares the rows by every column.

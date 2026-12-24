@@ -1669,3 +1669,94 @@ fn native_worker_refuses_an_unpivot_of_a_binary_and_an_integer_by_its_rule_and_k
         .shutdown()
         .expect("close the pipes and reap the worker");
 }
+
+#[test]
+fn native_worker_refuses_a_reshape_that_polars_panics_on_and_keeps_answering() {
+    use dageist_test_support::document_json::{
+        call, col_then, document, expression_from, grouping, many, step,
+    };
+    use serde_json::json;
+
+    let running = Running::over("reshape", df!("n" => [1_i64, 2, 3]).unwrap());
+    let reshape = |dimensions: &[i64]| {
+        let list: Vec<_> = dimensions
+            .iter()
+            .map(|dimension| json!({ "integer": dimension }))
+            .collect();
+        call("Expr.reshape", json!({ "dimensions": { "list": list } }))
+    };
+    let selecting = |dimensions: &[i64]| {
+        document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![col_then("n", vec![reshape(dimensions)])]) }),
+        )])
+    };
+
+    // Polars panics on no dimension as it resolves the schema, and on dimensions whose product
+    // wraps to 1 in the 64 bits of its index as it makes the arrays.
+    for (name, dimensions) in [
+        ("no dimension", &[][..]),
+        ("a product that wraps", &[274_177, 67_280_421_310_721]),
+    ] {
+        let report = run_document(&running, &selecting(dimensions));
+        let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
+            panic!(
+                "{name}: the step was not refused: {:?}",
+                report.steps()[0].outcome()
+            );
+        };
+        let RunCause::NotAllowed(refused) = refusal.cause() else {
+            panic!("{name}: refused for another cause: {:?}", refusal.cause());
+        };
+        let RefusalSource::Rule(rule) = refused.source() else {
+            panic!("{name}: refused by no rule: {refused:?}");
+        };
+        assert_eq!(rule.name(), "reshape-dimensions-are-valid", "{name}");
+        running.still_runs(name);
+    }
+
+    // A literal given another shape reads no column, so a count of its groups is refused before
+    // Polars' streaming engine plans it, which panics on it.
+    let name = "a count of the groups of a reshaped literal";
+    let key = expression_from(
+        call("polars.lit", json!({ "value": { "integer": 1 } })),
+        vec![reshape(&[-1])],
+    );
+    let report = run_document(
+        &running,
+        &document(vec![grouping(
+            "g",
+            json!({ "by": many(vec![key]) }),
+            vec![call("LazyGroupBy.len", json!({}))],
+        )]),
+    );
+    let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
+        panic!(
+            "{name}: the group by was not refused: {:?}",
+            report.steps()[0].outcome()
+        );
+    };
+    let RunCause::NotAllowed(refused) = refusal.cause() else {
+        panic!("{name}: refused for another cause: {:?}", refusal.cause());
+    };
+    let RefusalSource::Rule(rule) = refused.source() else {
+        panic!("{name}: refused by no rule: {refused:?}");
+    };
+    assert_eq!(rule.name(), "group-keys-depend-on-the-table", "{name}");
+    running.still_runs(name);
+
+    // Dimensions that Polars takes are made.
+    let name = "a reshape that Polars takes";
+    let report = run_document(&running, &selecting(&[3, 1]));
+    assert!(
+        matches!(report.steps()[0].rows(), StepRows::Counted(counted) if counted.kept() == ROWS),
+        "{name}: {:?}",
+        report.steps()[0].rows()
+    );
+    running.still_runs(name);
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}

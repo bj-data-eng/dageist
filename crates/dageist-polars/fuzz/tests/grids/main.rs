@@ -70,6 +70,7 @@ mod samples;
 mod seeds;
 mod selections;
 mod set_sorted;
+mod shapes;
 mod shift_contexts;
 mod shift_fill;
 mod sorted_and_shuffled;

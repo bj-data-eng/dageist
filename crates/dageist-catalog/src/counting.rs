@@ -52,6 +52,11 @@ pub enum Counting {
     /// array of width 0 gives one null that `empty_as_null` asks for: `explode`, `list.explode`
     /// and `arr.explode`.
     TheElements,
+    /// The values in another shape, as the dimensions the named parameter holds say: as many as
+    /// the first dimension where that is not negative, those of a column that is no list or array
+    /// for the dimensions that keep them, and otherwise as many as the data decide, which no count
+    /// of the walk says. One value is a count of exactly one and not a scalar: `reshape`.
+    Reshaped(&'static str),
     /// As many values as `n` says, or one where neither `n` nor a `fraction` is given, exactly,
     /// from an expression of at least one value, with replacement or without it (without it,
     /// Polars refuses a count above what it follows, and with it an empty expression gives no
@@ -85,6 +90,7 @@ impl Counting {
             "Expr.append" => Self::Followed("other"),
             "Expr.extend_constant" => Self::Extended("n"),
             "Expr.sample" => Self::Sampled,
+            "Expr.reshape" => Self::Reshaped("dimensions"),
             "Expr.gather" => Self::TheArgument("indices"),
             "Expr.search_sorted" => Self::TheArgument("element"),
             "Expr.diff"

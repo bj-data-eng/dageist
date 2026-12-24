@@ -135,6 +135,7 @@
 #   replacement-list-meets-the-patterns: Where `patterns` and `replace_with` of `str.replace_many` are list literals, `replace_with` must be one string or as long as `patterns`. Give one replacement, or one per pattern.
 #   replacement-lists-hold-no-null: Where `patterns` and `replace_with` of `str.replace_many` are list literals, they must hold no null. Remove the null, or replace it with a string.
 #   replacement-values-match-in-number: `new` of `replace` and `replace_strict` must be a scalar or as long as `old`, and `default` a scalar or as long as the expression. Give a scalar, or as many values as `old` for `new` and as the expression for `default`.
+#   reshape-dimensions-are-valid: `dimensions` of `reshape` must hold at least one dimension, no negative one after the first, and no leading part whose product is `> 4294967295`. Correct `dimensions`.
 #   rolling-key-matches-the-values: `by` of a `rolling_*_by` method must be as long as the expression it follows. Use a column of the same table, or an expression of the same length.
 #   rolling-min-samples-fits-the-window: `min_samples` of `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`, `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile`, `rolling_rank`, `rolling_corr` and `rolling_cov` must be `<= window_size`. Decrease `min_samples`, or increase `window_size`.
 #   rolling-values-are-not-a-struct: `rolling_mean`, `rolling_median`, `rolling_quantile`, `rolling_std` and `rolling_var`, and their `_by` forms, do not take a `Struct`. Apply it to a field, as `struct.field("<name>")` does, or to another column.
@@ -178,7 +179,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 39060 combinations: 27005 allowed; 5188 refused when Polars resolved the schema, 6867 when it ran the rows, 0 when it ran the empty table.
+# 39150 combinations: 27054 allowed; 5202 refused when Polars resolved the schema, 6894 when it ran the rows, 0 when it ran the empty table.
 #
 ChainedThen.otherwise | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed -
 ChainedThen.otherwise | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
@@ -24660,6 +24661,96 @@ Expr.replace_strict | sort > over.partition_by | continues | Int64 | Int64 | - |
 Expr.replace_strict | sort > over.partition_by | ends | Int64 | Int64 | - | allowed Int64 many
 Expr.replace_strict | sort | continues | Int64 | Int64 | - | allowed Int64 many
 Expr.replace_strict | sort | ends | Int64 | Int64 | - | allowed Int64 many
+Expr.reshape | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.reshape | aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean counted
+Expr.reshape | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | aggregate > condition.value | ends | Int64 | - | - | allowed Int64 counted
+Expr.reshape | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 counted
+Expr.reshape | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.reshape | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.reshape | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.reshape | aggregate | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | aggregate | ends | Int64 | - | - | allowed Int64 counted
+Expr.reshape | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.reshape | filter > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.reshape | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 counted
+Expr.reshape | filter > condition.value | ends | Boolean | - | filter-predicate-is-boolean | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.reshape | filter > over.order_by | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | filter > over.order_by | ends | Int64 | - | - | refused rows: lengths don't match: the order by expression evaluated to a length: 2 that doesn't match the input DataFrame: 3
+Expr.reshape | filter > over.partition_by | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | filter > over.partition_by | ends | Int64 | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.reshape | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 counted
+Expr.reshape | filter | ends | Boolean | - | filter-predicate-is-boolean | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.reshape | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.reshape | group_key > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean counted
+Expr.reshape | group_key > condition.value | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | group_key > condition.value | ends | Int64 | - | - | allowed Int64 counted
+Expr.reshape | group_key > over.order_by | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | group_key > over.order_by | ends | Int64 | - | - | refused rows: lengths don't match: the order by expression evaluated to a length: 2 that doesn't match the input DataFrame: 3
+Expr.reshape | group_key > over.partition_by | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | group_key > over.partition_by | ends | Int64 | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.reshape | group_key | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | group_key | ends | Int64 | - | - | allowed Int64 counted
+Expr.reshape | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.reshape | having > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.reshape | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Int64 counted
+Expr.reshape | having > condition.value | ends | Boolean | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.reshape | having > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 counted
+Expr.reshape | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.reshape | having > over.partition_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.reshape | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.reshape | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Int64 counted
+Expr.reshape | having | ends | Boolean | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.reshape | join_left > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.reshape | join_left > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.reshape | join_left > condition.value | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | join_left > condition.value | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reshape | join_left > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reshape | join_left > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reshape | join_left > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reshape | join_left > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reshape | join_left | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 counted
+Expr.reshape | join_left | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.reshape | join_right > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.reshape | join_right > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.reshape | join_right > condition.value | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | join_right > condition.value | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reshape | join_right > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reshape | join_right > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reshape | join_right > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reshape | join_right > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reshape | join_right | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 counted
+Expr.reshape | join_right | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.reshape | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.reshape | pivot_aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean counted
+Expr.reshape | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Int64 counted
+Expr.reshape | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: lengths don't match: the length of the window expression did not match that of the group
+Expr.reshape | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.reshape | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.reshape | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.reshape | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 counted
+Expr.reshape | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 counted
+Expr.reshape | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.reshape | select > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean counted
+Expr.reshape | select > condition.value | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | select > condition.value | ends | Int64 | - | - | allowed Int64 counted
+Expr.reshape | select > over.order_by | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | select > over.order_by | ends | Int64 | - | - | refused rows: lengths don't match: the order by expression evaluated to a length: 2 that doesn't match the input DataFrame: 3
+Expr.reshape | select > over.partition_by | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | select > over.partition_by | ends | Int64 | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.reshape | select | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | select | ends | Int64 | - | - | allowed Int64 counted
+Expr.reshape | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.reshape | sort > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.reshape | sort > condition.value | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | sort > condition.value | ends | Int64 | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.reshape | sort > over.order_by | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | sort > over.order_by | ends | Int64 | - | - | refused rows: lengths don't match: the order by expression evaluated to a length: 2 that doesn't match the input DataFrame: 3
+Expr.reshape | sort > over.partition_by | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | sort > over.partition_by | ends | Int64 | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.reshape | sort | continues | Int64 | - | - | allowed Int64 counted
+Expr.reshape | sort | ends | Int64 | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
 Expr.reverse | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
 Expr.reverse | aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
 Expr.reverse | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many

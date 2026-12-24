@@ -309,3 +309,95 @@ fn a_plan_of_several_steps_holds_every_repeat_by() {
     let rows = ask::collect(&given, 0, &table, connected, 10).expect("rows");
     assert_eq!(rows.height(), 3);
 }
+
+/// The step that selects `a` followed by `method`.
+fn shaping_step(method: Value) -> dageist_editor::document::Step {
+    let text = document(vec![step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![expression_from(column_call("a"), vec![method])]) }),
+    )]);
+    Document::read(&text, TimeZonePolicy::Validate)
+        .expect("a document")
+        .steps()[0]
+        .clone()
+}
+
+/// `reshape` given `dimensions`.
+fn reshape_to(dimensions: [i64; 2]) -> Value {
+    call(
+        "Expr.reshape",
+        json!({ "dimensions": { "list": dimensions.map(integer_literal_of_a_list) } }),
+    )
+}
+
+/// An item of a list of integers.
+fn integer_literal_of_a_list(integer: i64) -> Value {
+    json!({ "integer": integer })
+}
+
+/// Calls that the guard holds on a table of three rows: 3,334 rows of a zero dimension, which the
+/// three rows that evaluate them make 10,002 values, just past the 10,000 of a case. Were the
+/// guard not wired, Polars would refuse the three values or make a few thousand empty arrays.
+fn shapes_past_what_is_asked() -> [Value; 1] {
+    [reshape_to([3_334, 0])]
+}
+
+#[test]
+fn a_shape_past_what_is_asked_is_no_plan_no_schema_and_no_rows() {
+    for method in shapes_past_what_is_asked() {
+        let given = shaping_step(method.clone());
+        let table = table_for("Expr.reshape");
+        let connected = Connected::tables(&|_| None);
+        let resolved =
+            ask::resolve_schema(&given, 0, &table, connected).expect("a schema resolution");
+        let refused = resolved.schema.expect_err("a refusal");
+        assert_eq!(refused.reason, doc::SHAPE_NOT_ASKED, "{method}");
+        assert!(refused.at_build, "{method}");
+        assert!(resolved.traces.is_empty(), "{method}");
+        let schema = ask::schema_of(&given, 0, &table, connected).expect("a schema");
+        assert_eq!(
+            schema.expect_err("a refusal").reason,
+            doc::SHAPE_NOT_ASKED,
+            "{method}"
+        );
+        for engine in [Engine::Auto, Engine::InMemory, Engine::Streaming] {
+            assert_eq!(
+                ask::collect_on(engine, &given, 0, &table, connected, 10)
+                    .err()
+                    .as_deref(),
+                Some(doc::SHAPE_NOT_ASKED),
+                "{method}"
+            );
+        }
+        assert_eq!(
+            ask::refusal_of(&given, 0, &table, connected).as_deref(),
+            Some(doc::SHAPE_NOT_ASKED),
+            "{method}"
+        );
+    }
+}
+
+#[test]
+fn a_plan_of_several_steps_holds_every_shape() {
+    // The rows that a step leaves are not known to the guard, so even a small shape is held. One
+    // row of a zero dimension is made of a column of no value.
+    let given = shaping_step(reshape_to([1, 0]));
+    let table = table_for("Expr.reshape").clear();
+    let connected = Connected::tables(&|_| None);
+    assert_eq!(
+        ask::collect_plan_on(
+            Engine::Auto,
+            std::slice::from_ref(&given),
+            &table,
+            connected,
+            10
+        )
+        .err()
+        .as_deref(),
+        Some(doc::SHAPE_NOT_ASKED)
+    );
+    // Alone it is asked.
+    let rows = ask::collect(&given, 0, &table, connected, 10).expect("rows");
+    assert_eq!(rows.height(), 1);
+}

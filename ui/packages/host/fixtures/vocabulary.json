@@ -91,6 +91,7 @@
     "replacement-list-meets-the-patterns",
     "replacement-lists-hold-no-null",
     "replacement-values-match-in-number",
+    "reshape-dimensions-are-valid",
     "rolling-key-matches-the-values",
     "rolling-min-samples-fits-the-window",
     "rolling-values-are-not-a-struct",

@@ -32,6 +32,7 @@ mod refusal_words;
 mod registry;
 mod reinterpret;
 mod sample;
+mod shapes;
 mod sorted_and_shuffled;
 mod statistics;
 mod strings;

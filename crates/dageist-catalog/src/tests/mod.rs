@@ -19,6 +19,7 @@ mod per_key_booleans;
 mod reinterpret;
 mod roles;
 mod sample;
+mod shapes;
 mod timezones;
 mod week_mask;
 mod writes;

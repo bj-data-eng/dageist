@@ -3285,6 +3285,22 @@ impl Gen<'_> {
                 // The width of the arrays `to_array` makes of lists: zero, some, and more than a
                 // list holds, which Polars refuses where a list has another number of values.
                 "width" => Value::Integer(self.draw.pick(&[0, 1, 2, 2, 3, 5])),
+                // The shapes of `reshape`: inferred and fixed dimensions that the three rows fill
+                // or not, a zero, and none, which the rule refuses.
+                "dimensions" => {
+                    let shape: &[i64] = self.draw.pick(&[
+                        &[-1],
+                        &[3],
+                        &[1],
+                        &[-1, 1],
+                        &[-1, 3],
+                        &[3, 1],
+                        &[-1, 0],
+                        &[3, 0],
+                        &[],
+                    ]);
+                    Value::List(shape.iter().copied().map(Value::Integer).collect())
+                }
                 // The seed of a random rank: Polars takes any unsigned integer.
                 "seed" => Value::Integer(self.draw.pick(&[0, 1, 7, 12345])),
                 "abs_tol" | "rel_tol" => Value::Float(self.draw.pick(&[0.0, 0.5, 1e-9, 1.0])),

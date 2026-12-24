@@ -508,6 +508,16 @@ fn read_bound(
         (Shape::Many | Shape::PerItem(_), ExprKind::List(list)) => {
             read_list(parameter.kind(), list, written.span, policy)?
         }
+        // Python takes `reshape`'s dimensions as a sequence, and refuses a single integer.
+        (Shape::Many, _) if parameter.kind() == Kind::Value(ValueType::Integer) => {
+            return Err(ReadError::new(
+                written.span,
+                Problem::Form {
+                    expects: "a list of integers",
+                    found: found(written),
+                },
+            ));
+        }
         (Shape::Many, _) => {
             let (value, spans) = read_kind(parameter.kind(), written, policy)?;
             (

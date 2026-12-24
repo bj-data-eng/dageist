@@ -1407,3 +1407,38 @@ fn a_field_by_its_index_is_written_as_a_method_call_and_read_back() {
         assert_eq!(write(&document).expect("written"), text, "{text}");
     }
 }
+
+#[test]
+fn reshape_is_written_as_python_calls_it_and_read_back() {
+    for text in [
+        "lf.select(pl.col(\"a\").reshape([2, 3]))\n",
+        "lf.select(pl.col(\"a\").reshape([-1]))\n",
+        "lf.select(pl.col(\"a\").reshape([]))\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate).expect("read");
+        assert_eq!(write(&document).expect("written"), text);
+    }
+}
+
+#[test]
+fn a_single_integer_for_the_dimensions_of_reshape_is_refused_as_python_refuses_it() {
+    for (text, at) in [
+        ("lf.select(pl.col(\"a\").reshape(-1))", (1, 31, 33)),
+        ("lf.select(pl.col(\"a\").reshape(3))", (1, 31, 32)),
+    ] {
+        refused(
+            text,
+            at,
+            |problem| {
+                matches!(
+                    problem,
+                    Problem::Form {
+                        expects: "a list of integers",
+                        found: "an integer"
+                    }
+                )
+            },
+            "a list of integers",
+        );
+    }
+}

@@ -978,13 +978,16 @@ pub fn measured_as(entry: &str, class: Representative) -> Option<Representative>
     }
 }
 
-/// Whether the entry is a method of the `list` or the `arr` namespace, or `Expr.explode`, which the
-/// tables measure on every class: what each does depends on the inner dtype. `Expr.explode` is
-/// the native call that `Expr.list.explode` is, which gives the elements of a list or an array and
-/// a column that is neither as it is, so a class that stands for another inner dtype would give
-/// the wrong one.
+/// Whether the entry is a method of the `list` or the `arr` namespace, `Expr.explode` or
+/// `Expr.reshape`, which the tables measure on every class: what each does depends on the inner
+/// dtype. `Expr.explode` is the native call that `Expr.list.explode` is, which gives the elements
+/// of a list or an array and a column that is neither as it is, and `Expr.reshape` gives the values
+/// inside every list and array, so a class that stands for another inner dtype would give the
+/// wrong one.
 pub fn is_of_nested_dtypes(entry: &str) -> bool {
-    entry.starts_with("Expr.list.") || entry.starts_with("Expr.arr.") || entry == "Expr.explode"
+    entry.starts_with("Expr.list.")
+        || entry.starts_with("Expr.arr.")
+        || matches!(entry, "Expr.explode" | "Expr.reshape")
 }
 
 /// What a line of a table says, written for the class that was read in place of the one asked.

@@ -1883,3 +1883,62 @@ fn explode_and_list_explode_after_a_column_of_no_class_goes_blind_and_keeps_the_
         list_explode_after_a_column_of_no_class_goes_blind_and_keeps_the_column_as_it_is(id);
     }
 }
+
+fn reshape(dimensions: &[i64]) -> Value {
+    let list: Vec<Value> = dimensions
+        .iter()
+        .map(|dimension| json!({ "integer": dimension }))
+        .collect();
+    call("Expr.reshape", json!({ "dimensions": { "list": list } }))
+}
+
+#[test]
+fn reshape_gives_as_many_values_as_its_first_dimension_says_or_as_the_data_decide() {
+    // Python Polars 2.2.0 on three rows: `reshape((3, 1))` gives three arrays, `reshape((-1,))`
+    // and `reshape((-1, 1))` of a column give the column, `reshape((-1,))` of a column of lists
+    // gives their elements, and `reshape((1,))` of a value gives one row that is no scalar.
+    let counted_of = |walk: &Walk| item(walk, 0).count();
+    let shape =
+        |name: &str, dimensions: &[i64]| select_of(vec![on(name, vec![reshape(dimensions)])]);
+    assert_eq!(counted_of(&shape("a", &[3, 1])), Some(Count::Exactly(3)));
+    assert_eq!(counted_of(&shape("a", &[0, 4])), Some(Count::Exactly(0)));
+    for dimensions in [&[-1][..], &[-2], &[-1, 1]] {
+        let walk = shape("a", dimensions);
+        assert_eq!(walk.refusal(), None, "{dimensions:?}");
+        assert_eq!(counted_of(&walk), None, "{dimensions:?}");
+    }
+    for (name, dimensions) in [("a", &[-1, 2][..]), ("l", &[-1]), ("arr", &[-1, 1])] {
+        let walk = shape(name, dimensions);
+        assert_eq!(
+            counted_of(&walk),
+            Some(Count::NotKnown),
+            "{name} {dimensions:?}"
+        );
+    }
+    // A value reshaped to one value is a count of one, which a column beside it refuses.
+    let of_a_scalar = select_of(vec![on(
+        "a",
+        vec![call("Expr.sum", json!({})), reshape(&[-1])],
+    )]);
+    assert_eq!(counted_of(&of_a_scalar), Some(Count::Exactly(1)));
+    assert_eq!(
+        offered_result_length(&of_a_scalar, 0),
+        ResultLength::Counted
+    );
+}
+
+#[test]
+fn reshape_gives_the_inner_dtype_in_an_array_for_each_dimension_after_the_first() {
+    let dtype_of = |walk: &Walk| {
+        item(walk, 0)
+            .calls()
+            .last()
+            .and_then(|call| call.verdict()?.allowance()?.result()?.dtype().cloned())
+    };
+    let array = |inner: Dtype, width: usize| Dtype::Array(Box::new(inner), width);
+    let walk = select_of(vec![on("arr", vec![reshape(&[-1, 3, 2])])]);
+    assert_eq!(walk.refusal(), None);
+    assert_eq!(dtype_of(&walk), Some(array(array(Dtype::Int64, 2), 3)));
+    let flat = select_of(vec![on("l", vec![reshape(&[-1])])]);
+    assert_eq!(dtype_of(&flat), Some(Dtype::Int64));
+}

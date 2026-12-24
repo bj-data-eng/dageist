@@ -874,6 +874,9 @@ pub(super) fn unit_after(
     // A call that is given a unit, or that parses a string as a `Datetime`, counts it in a unit of
     // its own.
     if parses_strings_to_temporal(entry.id().as_str())
+        // A `reshape` gives the inner dtype of a list or an array, whose unit the class of what
+        // it follows does not say.
+        || entry.id().as_str() == "Expr.reshape"
         || entry
             .parameters()
             .iter()
@@ -1049,6 +1052,7 @@ impl Walker<'_> {
             Some(Representative::Datetime) => Some(Zone::Naive),
             Some(Representative::DatetimeZoned) => {
                 if parses_strings_to_temporal(entry.id().as_str())
+                    || entry.id().as_str() == "Expr.reshape"
                     || entry
                         .parameters()
                         .iter()

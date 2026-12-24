@@ -273,6 +273,17 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ReinterpretTakesSignedOrADtype => {
             "`reinterpret` takes exactly one of `signed` and `dtype`. Set one and remove the other."
         }
+        // Polars 2.2.0 panics on no dimension at schema resolution and refuses a negative one after
+        // the first there, in the in-memory and the streaming engine, whether the table has rows or
+        // not. It multiplies the dimensions unchecked: a product past what its index holds wraps in
+        // a release build, where making the arrays panics or refuses it, and panics in a debug
+        // build. With no values it makes as many rows and sub-arrays as the dimensions before a
+        // zero multiply to, so that the dimensions alone size the column. The bound on a product is
+        // the limit of a range, and stricter than Polars on a column of no value, which it gives no
+        // rows in a shape such as `(-1, 65536, 65536)`.
+        Rule::ReshapeDimensionsAreValid => {
+            "`dimensions` of `reshape` must hold at least one dimension, no negative one after the first, and no leading part whose product is `> 4294967295`. Correct `dimensions`."
+        }
         // Polars keeps such a literal in a dynamic dtype, and refuses it at schema resolution with
         // dtype and at execution with signed, in the in-memory and the streaming engine.
         Rule::OpenNumberIsNotReinterpreted => {
@@ -872,6 +883,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::PatternIsValid
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
+        | Rule::ReshapeDimensionsAreValid
         | Rule::DecimalScaleIsInRange
         | Rule::EwmDecayIsValid
         | Rule::EwmKeyMatchesTheValues
@@ -2583,6 +2595,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::PatternIsValid
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
+        | Rule::ReshapeDimensionsAreValid
         | Rule::DecimalScaleIsInRange
         | Rule::EwmDecayIsValid
         | Rule::EwmKeyMatchesTheValues

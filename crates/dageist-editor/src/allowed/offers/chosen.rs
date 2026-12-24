@@ -2,8 +2,8 @@
 //! what the expression knows of the value it follows.
 
 use super::super::fields::{Fields, StructArgument};
-use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::ResultLength;
+use dageist_catalog::allowed::{Representative, ResultDtype};
 use dageist_catalog::call::Constant;
 use dageist_catalog::datetime::Parts as DatetimeParts;
 use dageist_engine_contract::limits::LimitExceeded;
@@ -45,6 +45,9 @@ pub struct Chosen<'a> {
     pub(in crate::allowed) zone: Option<&'a str>,
     pub(super) zone_clash: Option<(&'a str, &'a str)>,
     pub(super) gives: Option<Representative>,
+    /// The dtype a call that gives the values another shape gives, which the walk works out of the
+    /// dimensions it is given and the dtype it follows.
+    pub(super) shaped: Option<&'a ResultDtype>,
     pub(super) result_length: Option<ResultLength>,
     /// The fields of the struct the call follows, where the expression knows them.
     pub(in crate::allowed) fields: Option<&'a Fields>,
@@ -199,6 +202,15 @@ impl<'a> Chosen<'a> {
     #[must_use]
     pub const fn with_zone_clash(mut self, clash: Option<(&'a str, &'a str)>) -> Self {
         self.zone_clash = clash;
+        self
+    }
+
+    /// The dtype that a call that gives the values another shape gives, where the walk works it
+    /// out: the tables, measured with one dimension, do not say it. What may end the expression
+    /// there is asked of it.
+    #[must_use]
+    pub(crate) const fn shaped(mut self, result: Option<&'a ResultDtype>) -> Self {
+        self.shaped = result;
         self
     }
 

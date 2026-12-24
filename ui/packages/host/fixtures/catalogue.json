@@ -8742,6 +8742,37 @@
       ]
     },
     {
+      "id": "Expr.reshape",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "reshape",
+      "hint": "values in another shape, as a column or as an Array column",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "dimensions",
+          "shown": "dimensions",
+          "hint": "size of each dimension; a first dimension of -1 is inferred",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.reverse",
       "applies": "expression",
       "grouped": null,

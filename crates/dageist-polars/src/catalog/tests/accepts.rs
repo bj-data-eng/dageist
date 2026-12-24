@@ -243,6 +243,10 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 Kind::Value(ValueType::Integer) if parameter.name() == "item" => {
                     Argument::Integer(0)
                 }
+                // The one dimension that every column has: each of its values, inferred.
+                Kind::Value(ValueType::Integer) if parameter.name() == "dimensions" => {
+                    Argument::Integer(-1)
+                }
                 // `round_sig_figs`'s `digits`: any integer it takes will do.
                 Kind::Value(ValueType::Integer) => Argument::Integer(2),
                 // The name of a field of the struct of the sample: its first.

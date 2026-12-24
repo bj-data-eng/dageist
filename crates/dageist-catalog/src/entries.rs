@@ -2868,6 +2868,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.reshape"),
+        family: Family::Rows,
+        accepts: ANY,
+        parameters: &[required(
+            "dimensions",
+            Kind::Value(ValueType::Integer),
+            Shape::Many,
+        )],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.reverse"),
         family: Family::Order,
         accepts: ANY,

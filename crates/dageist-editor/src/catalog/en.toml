@@ -3382,6 +3382,14 @@ hint = "each value repeated in a List as many times as by says for its row"
 name = "by"
 hint = "count of repeats for each row, cast to UInt32"
 
+[entries."Expr.reshape"]
+name = "reshape"
+hint = "values in another shape, as a column or as an Array column"
+
+[entries."Expr.reshape".parameters.dimensions]
+name = "dimensions"
+hint = "size of each dimension; a first dimension of -1 is inferred"
+
 [entries."Expr.replace"]
 name = "replace"
 hint = "values replaced by others of the same dtype"

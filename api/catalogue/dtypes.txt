@@ -35,7 +35,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 263315 combinations: 56805 allowed; 136763 refused when Polars resolved the schema, 69747 when it ran the rows, 0 when it ran the empty table.
+# 263382 combinations: 56872 allowed; 136763 refused when Polars resolved the schema, 69747 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.abs | - | Array(Int64, 2) | - | refused rows: `abs` operation not supported for dtype `array[i64, 2]`
 Expr.abs | - | Boolean | - | refused rows: `abs` operation not supported for dtype `bool`
@@ -202225,6 +202225,73 @@ Expr.replace_strict | old | UInt8 | UInt16 | allowed UInt8 many
 Expr.replace_strict | old | UInt8 | UInt32 | allowed UInt8 many
 Expr.replace_strict | old | UInt8 | UInt64 | allowed UInt8 many
 Expr.replace_strict | old | UInt8 | UInt8 | allowed UInt8 many
+Expr.reshape | - | Array(Boolean, 2) | - | allowed Boolean counted
+Expr.reshape | - | Array(Date, 2) | - | allowed Date counted
+Expr.reshape | - | Array(Datetime(us), 2) | - | allowed Datetime(us) counted
+Expr.reshape | - | Array(Datetime(us, UTC), 2) | - | allowed Datetime(us, UTC) counted
+Expr.reshape | - | Array(Decimal(10, 2), 2) | - | allowed Decimal(10, 2) counted
+Expr.reshape | - | Array(Duration(us), 2) | - | allowed Duration(us) counted
+Expr.reshape | - | Array(Float16, 2) | - | allowed Float16 counted
+Expr.reshape | - | Array(Float32, 2) | - | allowed Float32 counted
+Expr.reshape | - | Array(Float64, 2) | - | allowed Float64 counted
+Expr.reshape | - | Array(Int128, 2) | - | allowed Int128 counted
+Expr.reshape | - | Array(Int16, 2) | - | allowed Int16 counted
+Expr.reshape | - | Array(Int32, 2) | - | allowed Int32 counted
+Expr.reshape | - | Array(Int64, 2) | - | allowed Int64 counted
+Expr.reshape | - | Array(Int8, 2) | - | allowed Int8 counted
+Expr.reshape | - | Array(Null, 2) | - | allowed Null counted
+Expr.reshape | - | Array(String, 2) | - | allowed String counted
+Expr.reshape | - | Array(Time, 2) | - | allowed Time counted
+Expr.reshape | - | Array(UInt128, 2) | - | allowed UInt128 counted
+Expr.reshape | - | Array(UInt16, 2) | - | allowed UInt16 counted
+Expr.reshape | - | Array(UInt32, 2) | - | allowed UInt32 counted
+Expr.reshape | - | Array(UInt64, 2) | - | allowed UInt64 counted
+Expr.reshape | - | Array(UInt8, 2) | - | allowed UInt8 counted
+Expr.reshape | - | Boolean | - | allowed Boolean counted
+Expr.reshape | - | Date | - | allowed Date counted
+Expr.reshape | - | Datetime(us) | - | allowed Datetime(us) counted
+Expr.reshape | - | Datetime(us, UTC) | - | allowed Datetime(us, UTC) counted
+Expr.reshape | - | Decimal(10, 2) | - | allowed Decimal(10, 2) counted
+Expr.reshape | - | Duration(us) | - | allowed Duration(us) counted
+Expr.reshape | - | Float16 | - | allowed Float16 counted
+Expr.reshape | - | Float32 | - | allowed Float32 counted
+Expr.reshape | - | Float64 | - | allowed Float64 counted
+Expr.reshape | - | Int128 | - | allowed Int128 counted
+Expr.reshape | - | Int16 | - | allowed Int16 counted
+Expr.reshape | - | Int32 | - | allowed Int32 counted
+Expr.reshape | - | Int64 | - | allowed Int64 counted
+Expr.reshape | - | Int8 | - | allowed Int8 counted
+Expr.reshape | - | List(Boolean) | - | allowed Boolean counted
+Expr.reshape | - | List(Date) | - | allowed Date counted
+Expr.reshape | - | List(Datetime(us)) | - | allowed Datetime(us) counted
+Expr.reshape | - | List(Datetime(us, UTC)) | - | allowed Datetime(us, UTC) counted
+Expr.reshape | - | List(Decimal(10, 2)) | - | allowed Decimal(10, 2) counted
+Expr.reshape | - | List(Duration(us)) | - | allowed Duration(us) counted
+Expr.reshape | - | List(Float16) | - | allowed Float16 counted
+Expr.reshape | - | List(Float32) | - | allowed Float32 counted
+Expr.reshape | - | List(Float64) | - | allowed Float64 counted
+Expr.reshape | - | List(Int128) | - | allowed Int128 counted
+Expr.reshape | - | List(Int16) | - | allowed Int16 counted
+Expr.reshape | - | List(Int32) | - | allowed Int32 counted
+Expr.reshape | - | List(Int64) | - | allowed Int64 counted
+Expr.reshape | - | List(Int8) | - | allowed Int8 counted
+Expr.reshape | - | List(Null) | - | allowed Null counted
+Expr.reshape | - | List(String) | - | allowed String counted
+Expr.reshape | - | List(Time) | - | allowed Time counted
+Expr.reshape | - | List(UInt128) | - | allowed UInt128 counted
+Expr.reshape | - | List(UInt16) | - | allowed UInt16 counted
+Expr.reshape | - | List(UInt32) | - | allowed UInt32 counted
+Expr.reshape | - | List(UInt64) | - | allowed UInt64 counted
+Expr.reshape | - | List(UInt8) | - | allowed UInt8 counted
+Expr.reshape | - | Null | - | allowed Null counted
+Expr.reshape | - | String | - | allowed String counted
+Expr.reshape | - | Struct(x: Int64, y: String) | - | allowed Struct(x: Int64, y: String) counted
+Expr.reshape | - | Time | - | allowed Time counted
+Expr.reshape | - | UInt128 | - | allowed UInt128 counted
+Expr.reshape | - | UInt16 | - | allowed UInt16 counted
+Expr.reshape | - | UInt32 | - | allowed UInt32 counted
+Expr.reshape | - | UInt64 | - | allowed UInt64 counted
+Expr.reshape | - | UInt8 | - | allowed UInt8 counted
 Expr.reverse | - | Array(Boolean, 2) | - | refused rows: element-dtype-is-implemented
 Expr.reverse | - | Array(Date, 2) | - | refused rows: element-dtype-is-implemented
 Expr.reverse | - | Array(Datetime(us), 2) | - | refused rows: element-dtype-is-implemented

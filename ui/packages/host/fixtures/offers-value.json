@@ -4449,6 +4449,20 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.reshape",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "resultLength": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": ["dimensions"]
+    },
+    {
       "entry": "Expr.reverse",
       "verdict": {
         "kind": "allowed",

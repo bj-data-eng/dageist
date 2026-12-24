@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 69 grid files with 448 grids. The engine worker judges the cells of 418 of them.
+The folder has 70 grid files with 455 grids. The engine worker judges the cells of 425 of them.
 
 ## Grid files
 
@@ -66,6 +66,7 @@ The folder has 69 grid files with 448 grids. The engine worker judges the cells 
 | [`seeds.rs`](../../crates/dageist-polars/fuzz/tests/grids/seeds.rs) | 1 | Yes | The grid of this file holds to Python and Polars the seed of each method of the catalogue that takes one. It checks that the walk and Polars, asked through its Python API, both allow or both refuse the step of each cell. |
 | [`selections.rs`](../../crates/dageist-polars/fuzz/tests/grids/selections.rs) | 5 | Yes | The grids of this file hold the columns that a selection takes, and their order, to Polars: the names of `polars.col`, a `^...$` pattern, `*`, the indices of `nth`, `first` and `last`, `polars.all`, `polars.exclude` and `Expr.exclude`. They check that the walk and Polars both allow or both refuse the step of each cell, and compare the names and the dtypes that the walk gives after each call with those that Polars resolves. |
 | [`set_sorted.rs`](../../crates/dageist-polars/fuzz/tests/grids/set_sorted.rs) | 4 | Partly | The grids of this file hold to Polars the step `LazyFrame.set_sorted` and the catalogued steps that follow it. They check that the walk and Polars both allow or both refuse the steps of each cell. |
+| [`shapes.rs`](../../crates/dageist-polars/fuzz/tests/grids/shapes.rs) | 7 | Yes | The grids of this file hold `Expr.reshape` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell, and that the walk gives the dtype that Polars gives at the end of the expression. |
 | [`shift_contexts.rs`](../../crates/dageist-polars/fuzz/tests/grids/shift_contexts.rs) | 1 | Yes | The grid of this file asks about a shift of a column, filled with a numeric literal without an explicit dtype. The shift stands in every context, and methods that read the shifted values follow it. |
 | [`shift_fill.rs`](../../crates/dageist-polars/fuzz/tests/grids/shift_fill.rs) | 1 | Yes | The grid of this file asks about a shift of a column, filled with a value of a dtype other than that of the column. The fills are a numeric literal without an explicit dtype, whose dtype Polars keeps dynamic, and every other fill beside it. |
 | [`sorted_and_shuffled.rs`](../../crates/dageist-polars/fuzz/tests/grids/sorted_and_shuffled.rs) | 5 | Yes | The grids of this file hold `Expr.set_sorted` and `Expr.shuffle` to Polars. The first method marks the values of an expression as sorted, and the second puts them in another order. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
@@ -440,6 +441,13 @@ The folder has 69 grid files with 448 grids. The engine worker judges the cells 
 | `replace-strict-literals` | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | Yes |
 | `replace-strict-return-dtypes` | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | Yes |
 | `replace-strict-shapes` | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | Yes |
+| `reshape-columns` | [`shapes.rs`](../../crates/dageist-polars/fuzz/tests/grids/shapes.rs) | Yes |
+| `reshape-contexts` | [`shapes.rs`](../../crates/dageist-polars/fuzz/tests/grids/shapes.rs) | Yes |
+| `reshape-counts` | [`shapes.rs`](../../crates/dageist-polars/fuzz/tests/grids/shapes.rs) | Yes |
+| `reshape-followed` | [`shapes.rs`](../../crates/dageist-polars/fuzz/tests/grids/shapes.rs) | Yes |
+| `reshape-forms` | [`shapes.rs`](../../crates/dageist-polars/fuzz/tests/grids/shapes.rs) | Yes |
+| `reshape-nested` | [`shapes.rs`](../../crates/dageist-polars/fuzz/tests/grids/shapes.rs) | Yes |
+| `reshape-of-a-literal-without-a-dtype` | [`shapes.rs`](../../crates/dageist-polars/fuzz/tests/grids/shapes.rs) | Yes |
 | `rolling-by-contexts` | [`rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/rolling.rs) | Yes |
 | `rolling-by-settings` | [`rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/rolling.rs) | Yes |
 | `rolling-contexts` | [`rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/rolling.rs) | Yes |

@@ -516,6 +516,9 @@ pub fn dageist_catalog::call::patterns<'a>(call: &'a dageist_engine_contract::ca
 pub fn dageist_catalog::call::per_key_booleans_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(&'static str, dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::call::reinterpret_given_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(core::option::Option<&'static str>, dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::call::replacement_lists_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::call::reshape_dimensions(call: &dageist_engine_contract::call::Call) -> core::option::Option<alloc::vec::Vec<i64>>
+pub fn dageist_catalog::call::reshape_dimensions_refused(call: &dageist_engine_contract::call::Call) -> core::option::Option<(&'static str, dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::call::reshape_keeps_the_count(dimensions: &[i64]) -> bool
 pub fn dageist_catalog::call::sample_given_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(core::option::Option<&'static str>, dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::call::starred_after(entry: &dageist_catalog::Entry, of: &str) -> core::option::Option<&'static str>
 pub fn dageist_catalog::call::time_zones<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, core::option::Option<&'a str>)>
@@ -644,6 +647,7 @@ pub dageist_catalog::Counting::EveryNth
 pub dageist_catalog::Counting::Extended(&'static str)
 pub dageist_catalog::Counting::Followed(&'static str)
 pub dageist_catalog::Counting::FromAnOffset
+pub dageist_catalog::Counting::Reshaped(&'static str)
 pub dageist_catalog::Counting::Sampled
 pub dageist_catalog::Counting::TheArgument(&'static str)
 pub dageist_catalog::Counting::TheArguments

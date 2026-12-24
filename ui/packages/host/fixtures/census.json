@@ -1080,6 +1080,10 @@
       "statement": "`new` of `replace` and `replace_strict` must be a scalar or as long as `old`, and `default` a scalar or as long as the expression. Give a scalar, or as many values as `old` for `new` and as the expression for `default`."
     },
     {
+      "name": "reshape-dimensions-are-valid",
+      "statement": "`dimensions` of `reshape` must hold at least one dimension, no negative one after the first, and no leading part whose product is `> 4294967295`. Correct `dimensions`."
+    },
+    {
       "name": "rolling-key-matches-the-values",
       "statement": "`by` of a `rolling_*_by` method must be as long as the expression it follows. Use a column of the same table, or an expression of the same length."
     },
