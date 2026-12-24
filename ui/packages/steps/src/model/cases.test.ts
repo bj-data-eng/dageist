@@ -59,18 +59,21 @@ describe('what the cases of a when hold', () => {
   it.each([
     ['no method follows', []],
     ['a method follows', [bare('Expr.abs')]],
-  ])('is the call of each test and each value as the document gives them, where %s', (_, after) => {
-    const layout = whenOf(
-      expressionFrom(calls(when), [first, furtherWhen, second, last, ...after]),
-    );
-    if (layout === null) throw new Error('not a when');
+  ])(
+    'is the call of the predicates and of the value of each case as the document gives them, where %s',
+    (_, after) => {
+      const layout = whenOf(
+        expressionFrom(calls(when), [first, furtherWhen, second, last, ...after]),
+      );
+      if (layout === null) throw new Error('not a when');
 
-    expect(casesOf(layout)).toMatchObject([
-      { whenCall: when, thenCall: first },
-      { whenCall: furtherWhen, thenCall: second },
-    ]);
-    expect(layout).toMatchObject({ otherwiseCall: last });
-  });
+      expect(casesOf(layout)).toMatchObject([
+        { whenCall: when, thenCall: first },
+        { whenCall: furtherWhen, thenCall: second },
+      ]);
+      expect(layout).toMatchObject({ otherwiseCall: last });
+    },
+  );
 });
 
 describe('where the tests of a case are held', () => {

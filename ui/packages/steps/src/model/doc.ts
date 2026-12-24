@@ -289,14 +289,14 @@ export const FURTHER_WHENS: ReadonlySet<string> = new Set(['Then.when', 'Chained
 /** The methods that end a condition with the value of every case that did not hold. */
 export const OTHERWISES: ReadonlySet<string> = new Set(['Then.otherwise', 'ChainedThen.otherwise']);
 
-/** One case of a condition: the calls that hold its test and its value, and where they are. */
+/** One case of a condition: the calls that hold its predicates and its value, and where they are. */
 export interface WhenCase {
   /**
    * The index among the methods of the one that holds the test, or `null` for the first case, whose
    * test the `when` call holds.
    */
   readonly whenIndex: number | null;
-  /** The call that holds the test: the `when` call for the first case. */
+  /** The call that holds the predicates: the `when` call for the first case. */
   readonly whenCall: CallView;
   /** The index among the methods of the one that holds the value. */
   readonly value: number;

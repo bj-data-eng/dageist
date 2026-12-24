@@ -1,9 +1,9 @@
 /**
  * @file How the cases of a `when` are drawn, decided from the layout of the expression: the calls
- * that hold each case's test and value and where they are among the methods, which of the cases can
- * be taken away, and where a case that is added lands. A `when` draws each case as its test and its
- * value on lines of their own, one case after another, and the `otherwise` last, with a faint word
- * before it that adds a case.
+ * that hold each case's predicates and value and where they are among the methods, which of the
+ * cases can be taken away, and where a case that is added lands. A `when` draws each case as its
+ * predicates and its value on lines of their own, one case after another, and the `otherwise` last,
+ * with a faint word before it that adds a case.
  */
 
 import type { CallView } from '@dageist/host';
@@ -19,7 +19,7 @@ export interface CaseDrawing {
    * test the `when` call holds.
    */
   readonly whenIndex: number | null;
-  /** The call that holds the test: the `when` call for the first case. */
+  /** The call that holds the predicates: the `when` call for the first case. */
   readonly whenCall: CallView;
   /** The index among the methods of the one that holds the value. */
   readonly thenIndex: number;
