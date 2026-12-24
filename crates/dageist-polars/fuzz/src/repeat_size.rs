@@ -14,12 +14,13 @@
 //! connected lists, their sub-lists and sub-arrays included, once for each pair of them where the
 //! document holds a window, a pivot, a rolling or dynamic group or an evaluation of the elements of
 //! lists, and once more for each column where the document holds a root that reads several columns,
-//! which Polars expands the call over. A join evaluates the expression of a key on both its tables,
-//! so that a document that holds one counts twice as many. A count of one call can be the values
-//! that another repeated,
-//! so the greatest counts of the calls of a document are multiplied, and the product of the
-//! evaluations, those counts and the largest size of one value is held to
-//! [`doc::MOST_REPEATED_VALUES`].
+//! which Polars expands the call over, or a step that runs an argument on each column, such as the
+//! value of `fill_null`. A join evaluates its keys on both its tables, and a document
+//! that holds one counts twice as many, also where `left_on` and `right_on` give the keys: the
+//! counts of the calls are multiplied here and not added. A count of one call can be the values
+//! that another repeated, so the greatest counts of the calls of a document
+//! are multiplied, and the product of the evaluations, those counts and the largest size of one
+//! value is held to [`doc::MOST_REPEATED_VALUES`].
 //!
 //! A count is read only as one of these forms, and every other expression is one the guard cannot
 //! read, as is a column that no table holds:
@@ -56,7 +57,9 @@ use serde_json::Value;
 use crate::ask::Connected;
 use crate::doc::MOST_REPEATED_VALUES;
 use crate::judge::{Case, Connections};
-use crate::range_size::{self, EVALUATES_ELEMENTS, MANY_EVALUATIONS, RANGES, SUBSETS, Tables};
+use crate::range_size::{
+    self, EVALUATES_ELEMENTS, JOINS, MANY_EVALUATIONS, RANGES, SUBSETS, Tables,
+};
 use crate::sample::{fragments, is_one_step, reads_one_column};
 use crate::shape_size;
 
@@ -294,8 +297,16 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
         return true;
     };
     let tables = Tables::of(tables, lists).widened(rows);
-    let evaluations =
+    let mut evaluations =
         range_size::evaluations(&found, &tables, &[&MANY_EVALUATIONS, &EVALUATES_ELEMENTS]);
+    // `evaluations` doubles a join given `on`. A join by `left_on` and `right_on` has calls of its
+    // own for each table, whose counts are multiplied below, so it is doubled here.
+    if found
+        .iter()
+        .any(|(entry, arguments)| JOINS.contains(entry) && arguments.get("on").is_none())
+    {
+        evaluations = evaluations.saturating_mul(2);
+    }
     let cell = tables
         .frames
         .iter()

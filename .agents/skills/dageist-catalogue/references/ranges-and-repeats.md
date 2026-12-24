@@ -246,9 +246,11 @@ It is not a function of `Counting::TheArguments`, and the walk asks for no count
   Polars panics on it.
 - With `as_array`, `num_samples` is an integer literal (`array-width-is-a-literal`) of any integer
   dtype but `UInt128`, which is the width of the `Array`.
-- A negative `num_samples` literal without a dtype is refused as a negative count. The walk reads no
-  value of one with a dtype ([#129](https://github.com/bj-data-eng/dageist/issues/129)): with
-  `as_array` it refuses it by `array-width-is-a-literal`, and without `as_array` it allows it.
+- A negative `num_samples` literal without a dtype is refused as a negative count. The range
+  question gets no value of a literal with a dtype
+  ([#129](https://github.com/bj-data-eng/dageist/issues/129)), so it refuses no negative count for
+  it: without `as_array` the walk allows it. With `as_array` the width rule reads the value and
+  refuses a negative one by `array-width-is-a-literal`.
 - `int_ranges` gives a null for a value that its `dtype` does not hold, and the walk allows it.
 - The walk gives the dtype of the lists in full where it follows the time unit, the time zone and
   the width, and the class alone otherwise.

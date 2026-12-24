@@ -11,14 +11,30 @@
 //!
 //! A call makes at most as many values for one row as its operands say: for `int_ranges` the
 //! distance from `start` to `end` over `step`, for a temporal range the span from `start` to `end`
-//! over the shortest step of its `interval`, for `linear_spaces` its `num_samples`. A `Time` is in
-//! one day, so a range of `Time` values is bounded by the day whatever its bounds are. The call
+//! over the shortest step of its `interval`, for `linear_spaces` its `num_samples`. Polars
+//! truncates each bound of `date_ranges` to its day, and each bound and the interval of
+//! `datetime_ranges` to the time unit of the range, so the span and the step are taken after that
+//! truncation. Where the range takes its time unit from its bounds, and the tables hold a column's
+//! name in different time units, the start and the interval are truncated to the coarsest unit and
+//! the end to the finest, which can only raise the count. `polars.datetime` truncates what it makes
+//! to its time unit, and a bound of one is read after that. A `Time` is in one day, so a range of
+//! `Time` values is bounded by the day whatever its bounds are. The call
 //! evaluates at most once for each element of the tables and connected lists, once for each pair of
 //! them where the document holds a window or a pivot, and once more for each column where the
-//! document holds a root that reads several columns, which Polars expands the call over. A join
-//! evaluates the expression of a key on both its tables, so that a document that holds one counts
-//! twice as many. The sum of these products over the calls of the document is held to
+//! document holds a root that reads several columns, which Polars expands the call over, or a step
+//! that runs an argument on each column, such as the value of `fill_null` ([`EACH_COLUMN`]). A join
+//! evaluates the expression of a key given by `on` on both its tables, so that a document whose
+//! join gives `on` counts twice as many; a key of `left_on` and `right_on` is a call of its own for
+//! each table. The sum of these products over the calls of the document is held to
 //! [`doc::MOST_RANGE_VALUES`].
+//!
+//! Where `datetime_ranges` is given a `time_zone` or a time-zone-aware bound, Polars casts both
+//! bounds to that time zone, so the span is widened by a day at each end. `date_ranges` casts its
+//! bounds to `Date`, which gives a time-zone-aware one its UTC day. Its span beside such a bound is
+//! widened in the same way, which covers a `polars.datetime` bound with a `time_zone`, read in
+//! local time. `time_ranges` reads such a bound in UTC and is not widened. `linear_spaces` reads a
+//! `polars.datetime` with a `time_zone` in UTC too, and that value is taken as up to a day after
+//! the local time.
 //!
 //! An operand is read only as one of these forms, and every other expression is one the guard
 //! cannot read, as is a column that no table holds and a value of a dtype that the guard does not
@@ -68,8 +84,19 @@ pub(crate) const RANGES: [&str; 5] = [
     "polars.time_ranges",
 ];
 
-/// The steps that evaluate the expression of a key on each of two tables.
+/// The steps that evaluate the expression of a key given by `on` on each of two tables.
 pub(crate) const JOINS: [&str; 2] = ["LazyFrame.join", "LazyFrame.join_asof"];
+
+/// The steps that run an argument on each column of their table, and that argument: `fill_null` and
+/// `shift` over every column, `quantile` over each column it takes a quantile of, and `pivot` over
+/// each column of values.
+const EACH_COLUMN: [(&str, &str); 5] = [
+    ("LazyFrame.fill_null", "value"),
+    ("LazyFrame.pivot", "aggregate_function"),
+    ("LazyFrame.quantile", "quantile"),
+    ("LazyFrame.shift", "fill_value"),
+    ("LazyFrame.shift", "n"),
+];
 
 /// The calls after a column that keep a subset of its values.
 pub(crate) const SUBSETS: [&str; 8] = [
@@ -106,8 +133,11 @@ pub(crate) const EVALUATES_ELEMENTS: [&str; 6] = [
 /// The most times an expression of a document whose calls are `found` is evaluated on `tables`:
 /// once for each element of the tables and lists, once for each pair of them where `found` holds
 /// one of `more`, once more for each column where it holds a root that reads several columns, which
-/// Polars expands the calls over, and twice where it holds a join, which evaluates the expression
-/// of a key on both its tables.
+/// Polars expands the calls over, or a step of [`EACH_COLUMN`], and twice where it holds a join
+/// given `on`, which evaluates the
+/// expression of that key on both its tables. A key of `left_on` and `right_on` is a call of its
+/// own in `found` for each table, which a guard that adds its calls counts by that. The guard of
+/// `repeat_by` multiplies the counts of its calls, and doubles such a join itself.
 pub(crate) fn evaluations(found: &[(&str, &Value)], tables: &Tables<'_>, more: &[&[&str]]) -> u128 {
     let mut evaluations = tables.elements;
     if found
@@ -121,10 +151,16 @@ pub(crate) fn evaluations(found: &[(&str, &Value)], tables: &Tables<'_>, more: &
             *entry,
             "polars.nth" | "polars.all" | "polars.exclude" | "Expr.exclude" | "Expr.struct.field"
         ) || (*entry == "polars.col" && !reads_one_column(arguments))
+            || EACH_COLUMN
+                .iter()
+                .any(|(step, argument)| step == entry && arguments.get(argument).is_some())
     }) {
         evaluations = evaluations.saturating_mul(tables.columns);
     }
-    if found.iter().any(|(entry, _)| JOINS.contains(entry)) {
+    if found
+        .iter()
+        .any(|(entry, arguments)| JOINS.contains(entry) && arguments.get("on").is_some())
+    {
         evaluations = evaluations.saturating_mul(2);
     }
     evaluations
@@ -160,13 +196,17 @@ pub(crate) struct Operand {
     numbers: Span,
     /// The nanoseconds since the Unix epoch of a `Date` or a `Datetime`.
     datetimes: Span,
+    /// The nanoseconds in a tick of the coarsest time unit of its `Datetime` values, or 0 where it
+    /// holds none.
+    tick: i128,
+    /// The same of the finest time unit of its `Date` and `Datetime` values, where a `Date` has 0,
+    /// or `None` where it holds neither.
+    finest: Option<i128>,
     /// The nanoseconds since midnight, as `time_ranges` reads the operand.
     of_day: Span,
     /// The physical values, as `linear_spaces` reads a `num_samples`, and as `repeat_by` reads a
     /// count.
     pub(crate) physical: Span,
-    /// Whether a value is made by a constructor, whose time zone is applied when it runs.
-    made: bool,
     /// Whether a value has a time zone.
     zoned: bool,
     /// Whether it holds a value that the guard cannot read, which holds the case.
@@ -196,6 +236,8 @@ impl Operand {
     fn add(&mut self, other: Self) {
         self.numbers = joined(self.numbers, other.numbers);
         self.datetimes = joined(self.datetimes, other.datetimes);
+        self.tick = self.tick.max(other.tick);
+        self.finest = self.finest.into_iter().chain(other.finest).min();
         self.of_day = joined(self.of_day, other.of_day);
         self.physical = joined(self.physical, other.physical);
         self.zoned |= other.zoned;
@@ -210,6 +252,16 @@ const fn tick(unit: TimeUnit) -> i128 {
         TimeUnit::Microseconds => 1_000,
         TimeUnit::Milliseconds => 1_000_000,
     }
+}
+
+/// The nanoseconds in a tick of the time unit that a document writes as `word`: a word it cannot
+/// read is taken as the coarsest, which truncates the most.
+fn tick_of(word: Option<&str>) -> i128 {
+    tick(match word {
+        Some("ns") => TimeUnit::Nanoseconds,
+        Some("us") => TimeUnit::Microseconds,
+        _ => TimeUnit::Milliseconds,
+    })
 }
 
 /// What the values of `series` are, as an operand. A dtype that Polars refuses in one of the ways
@@ -296,11 +348,14 @@ fn read_series(series: &Series) -> Operand {
                 match dtype {
                     DataType::Date => {
                         widen(&mut read.datetimes, value.saturating_mul(DAY));
+                        read.finest = Some(0);
                         widen(&mut read.physical, value);
                     }
                     DataType::Datetime(unit, zone) => {
                         let nanoseconds = value.saturating_mul(tick(*unit));
                         widen(&mut read.datetimes, nanoseconds);
+                        read.tick = read.tick.max(tick(*unit));
+                        read.finest = Some(tick(*unit));
                         widen(&mut read.of_day, nanoseconds.rem_euclid(DAY));
                         widen(&mut read.physical, value);
                         read.zoned |= zone.is_some();
@@ -447,7 +502,6 @@ fn read_made(entry: &str, arguments: &Value) -> Option<Operand> {
         .get("time_zone")
         .is_some_and(|zone| zone.get("time_zone").is_some_and(Value::is_string));
     let mut read = Operand {
-        made: true,
         zoned,
         ..Operand::default()
     };
@@ -457,19 +511,32 @@ fn read_made(entry: &str, arguments: &Value) -> Option<Operand> {
         return Some(read);
     }
     let days = days_from_civil(part("year")??, part("month")??, part("day")??);
-    let nanoseconds = days.saturating_mul(DAY).saturating_add(time);
-    read.datetimes = Some((nanoseconds, nanoseconds));
+    let written = days.saturating_mul(DAY).saturating_add(time);
     if entry == "polars.date" {
+        read.datetimes = Some((written, written));
+        read.finest = Some(0);
         read.physical = Some((days, days));
-    } else {
-        // `time_ranges` reads a time in a zone in UTC, which can be any time of the day.
-        read.of_day = Some(if zoned {
-            (0, DAY - 1)
-        } else {
-            (nanoseconds.rem_euclid(DAY), nanoseconds.rem_euclid(DAY))
-        });
-        read.physical = Some((nanoseconds, nanoseconds));
+        return Some(read);
     }
+    // `polars.datetime` counts in microseconds where it is given no time unit, and truncates what
+    // it makes to its unit.
+    read.tick = map.get("time_unit").map_or_else(
+        || tick(TimeUnit::Microseconds),
+        |unit| tick_of(unit.get("choice").and_then(Value::as_str)),
+    );
+    read.finest = Some(read.tick);
+    let truncated = written.div_euclid(read.tick).saturating_mul(read.tick);
+    read.datetimes = Some((truncated, truncated));
+    // `time_ranges` reads a time in a zone in UTC, which can be any time of the day.
+    read.of_day = Some(if zoned {
+        (0, DAY - 1)
+    } else {
+        (truncated.rem_euclid(DAY), truncated.rem_euclid(DAY))
+    });
+    // `linear_spaces` reads the value in UTC, which the offset of a zone moves from the local time
+    // by less than a day.
+    let offset = if zoned { DAY } else { 0 };
+    read.physical = Some((written, written.saturating_add(offset)));
     Some(read)
 }
 
@@ -694,7 +761,8 @@ fn temporal(entry: &str, arguments: &Value, tables: &Tables<'_>) -> Option<u128>
         None => Some(if of_time { "1h" } else { "1d" }),
         Some(interval) => interval.get("duration").and_then(Value::as_str),
     };
-    let step = match interval_of(text?) {
+    let text = text?;
+    let step = match interval_of(text) {
         // Polars refuses an interval of `date_ranges` that is not of whole days where the call is
         // built.
         Interval::Step {
@@ -724,15 +792,47 @@ fn temporal(entry: &str, arguments: &Value, tables: &Tables<'_>) -> Option<u128>
     }
     let (start, end) = (read("start")??, read("end")??);
     let zoned = zone_given || start.zoned || end.zoned;
-    // A constructor's local time is moved by the offset of the zone, which is less than a day.
-    let margin = |held: Operand| if zoned && held.made { DAY } else { 0 };
+    // Polars truncates each bound to what the range counts in: a day for `date_ranges`, and for
+    // `datetime_ranges` the time unit of the range, to which it truncates the interval too. A step
+    // shorter than the time unit, which Polars refuses, is kept as it is.
+    let (unit, end_unit, step) = if entry == "polars.date_ranges" {
+        (DAY, DAY, step)
+    } else {
+        // The `time_unit` given, else nanoseconds where the interval says them, as Python picks,
+        // else the coarsest time unit of the bounds. Tables that hold a column's name in different
+        // time units leave that unit between the coarsest, which makes the start the earliest and
+        // the step the shortest, and the finest, which makes the end the latest.
+        let (unit, end_unit) = match arguments.get("time_unit") {
+            Some(given) => {
+                let given = tick_of(given.get("choice").and_then(Value::as_str));
+                (given, given)
+            }
+            None if text.replace(' ', "").to_lowercase().contains("ns") => (1, 1),
+            None => (
+                start.tick.max(end.tick).max(1),
+                start.finest.max(end.finest).unwrap_or(0).max(1),
+            ),
+        };
+        let truncated = if step < unit {
+            step
+        } else {
+            step / unit * unit
+        };
+        (unit, end_unit, truncated)
+    };
+    let truncate = |datetime: i128, unit: i128| datetime.div_euclid(unit).saturating_mul(unit);
+    // `datetime_ranges` casts both bounds to the time zone, which moves a `Date` or a naive
+    // `Datetime`, read here in UTC, by the offset of the zone. `date_ranges` casts them to `Date`,
+    // which gives a time-zone-aware one its UTC day: there the margin covers a `polars.datetime`
+    // bound with a `time_zone`, which is read here in local time. An offset is less than a day, so
+    // each bound is widened by one.
+    let margin = if zoned { DAY } else { 0 };
     let (Some((low, _)), Some((_, high))) = (start.datetimes, end.datetimes) else {
         return Some(0);
     };
-    let span = high
-        .saturating_sub(low)
-        .saturating_add(margin(start))
-        .saturating_add(margin(end));
+    let span = truncate(high, end_unit)
+        .saturating_sub(truncate(low, unit))
+        .saturating_add(2 * margin);
     Some(steps(span, step))
 }
 
@@ -942,3 +1042,7 @@ pub(crate) fn on_step(
 #[cfg(test)]
 #[path = "range_size/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "range_size/polars_counts.rs"]
+mod polars_counts;
