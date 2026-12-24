@@ -1012,6 +1012,10 @@
       "statement": "A list of integer or float literals without an explicit dtype given to `is_in` must have one where the expression is a literal or an integer other than `Int32`. Give the list a dtype, or cast the column to `Int32`."
     },
     {
+      "name": "matched-column-casts-to-its-dtype",
+      "statement": "`match_to_schema` casts a column to the dtype of `schema` only from `Null`, between a naive and a `UTC` `Datetime` of one time unit, or under `upcast`: to an integer that holds every value of the column's dtype (`integer_cast`), or to a wider float (`float_cast`). It casts a `List` column by its inner dtype in the same cases. Give the column's dtype in `schema`, set `integer_cast` or `float_cast` to `upcast`, or cast the column in a step before."
+    },
+    {
       "name": "moment-is-not-shifted-in-an-open-number",
       "statement": "An integer or float literal, or an expression of such literals, given as `fill_value` of `shift` on a `Date`, `Datetime`, `Duration` or `Time` expression must have an explicit dtype. Give it one, or remove `fill_value`."
     },
@@ -1112,6 +1116,10 @@
       "statement": "`sample` and `list.sample` take not both `n` and `fraction`. Set one and remove the other."
     },
     {
+      "name": "schema-columns-are-in-the-table",
+      "statement": "`match_to_schema` refuses a column of `schema` that the table lacks. Set `missing_columns` to `insert`, or remove the column from `schema`."
+    },
+    {
       "name": "seed-is-unsigned",
       "statement": "`seed` must be an integer `>= 0`. Set `seed` to such an integer, or remove it."
     },
@@ -1138,6 +1146,10 @@
     {
       "name": "struct-key-is-not-filled-with-a-number",
       "statement": "An integer or float literal without an explicit dtype, or an expression of such literals, given as `value` of `fill_null` on a `Struct` `group_by` key must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does."
+    },
+    {
+      "name": "table-columns-are-in-the-schema",
+      "statement": "`match_to_schema` refuses a column of the table that `schema` lacks. Set `extra_columns` to `ignore`, or add the column to `schema`."
     },
     {
       "name": "time-format-is-readable",

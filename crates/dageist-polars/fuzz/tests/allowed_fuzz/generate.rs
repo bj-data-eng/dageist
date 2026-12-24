@@ -173,10 +173,11 @@ enum Plain {
     SetSorted,
     MergeSorted,
     Update,
+    MatchToSchema,
 }
 
 impl Plain {
-    const ALL: [Self; 35] = [
+    const ALL: [Self; 36] = [
         Self::Reverse,
         Self::Head,
         Self::Limit,
@@ -212,6 +213,7 @@ impl Plain {
         Self::SetSorted,
         Self::MergeSorted,
         Self::Update,
+        Self::MatchToSchema,
     ];
 
     const fn id(self) -> &'static str {
@@ -251,6 +253,7 @@ impl Plain {
             Self::SetSorted => "LazyFrame.set_sorted",
             Self::MergeSorted => "LazyFrame.merge_sorted",
             Self::Update => "LazyFrame.update",
+            Self::MatchToSchema => "LazyFrame.match_to_schema",
         }
     }
 }
@@ -265,7 +268,7 @@ impl DrawnContext {
     /// focus finds disagreements that the grids and the limits of the grouping do not settle. The
     /// step `set_sorted` is drawn only where a focus names it, as `Expr.set_sorted` is: a
     /// campaign's random rows make its claim false.
-    const ALL: [(usize, Self); 45] = [
+    const ALL: [(usize, Self); 46] = [
         (22, Self::Select),
         (8, Self::WithColumns),
         (16, Self::Filter),
@@ -308,6 +311,7 @@ impl DrawnContext {
         (PLAIN_WEIGHT, Self::Plain(Plain::Gather)),
         (PLAIN_WEIGHT, Self::Plain(Plain::MergeSorted)),
         (PLAIN_WEIGHT, Self::Plain(Plain::Update)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::MatchToSchema)),
         (PLAIN_WEIGHT, Self::Remove),
         (PLAIN_WEIGHT, Self::SelectSeq),
         (PLAIN_WEIGHT, Self::WithColumnsSeq),
@@ -563,13 +567,19 @@ fn methods() -> Vec<&'static Entry> {
 /// false, so that some calls panic where a build asserts the claim and a key of a rolling method
 /// slices past its window; the grids of `set_sorted` cross each such call on rows the claim is true
 /// of and false of. `exclude` is one as well: it follows a selection of columns alone, which the
-/// grids of the selections cross.
+/// grids of the selections cross. `json_decode` is one too: the strings of a campaign's rows hold
+/// no JSON value of most dtypes, so that the rows refuse nearly every case, and Polars joins the
+/// strings before it reads them; the grids of `json_decode` cross it on strings of their own.
 fn is_held_back(entry: &Entry) -> bool {
     dageist_catalog::Counting::of(entry, &[]).is_some()
         || is_a_range_for_each_row(entry.id().as_str())
         || matches!(
             entry.id().as_str(),
-            "Expr.is_in" | "Expr.implode" | "Expr.set_sorted" | "Expr.exclude"
+            "Expr.is_in"
+                | "Expr.implode"
+                | "Expr.set_sorted"
+                | "Expr.exclude"
+                | "Expr.str.json_decode"
         )
         || is_of_nested_dtypes(entry.id().as_str())
         || makes_or_reads_structs(entry)
@@ -1244,7 +1254,7 @@ impl Gen<'_> {
     /// Polars' to refuse, and no table says it.
     fn plain_document(&mut self, plain: Plain) -> Document {
         let id = plain.id();
-        let options = self.options(entry(id));
+        let mut options = self.options(entry(id));
         let strict = options
             .iter()
             .find(|(name, _)| *name == "strict")
@@ -1386,6 +1396,37 @@ impl Gen<'_> {
                         given.push(("right_on", named("rk")));
                     }
                 }
+            }
+            Plain::MatchToSchema => {
+                // Some of the columns whose dtype every case holds, each at its own dtype, and
+                // a column the table lacks only where Polars is told to insert it. The columns of
+                // the case are left out, so Polars is told to leave them: a column of another
+                // dtype, and a column left out where `extra_columns` raises, are the grids'.
+                options.retain(|(name, _)| *name != "extra_columns");
+                options.push(("extra_columns", Value::Choice("ignore".to_owned())));
+                let inserts = options.iter().any(|(name, value)| {
+                    *name == "missing_columns"
+                        && matches!(value, Value::Choice(word) if word == "insert")
+                });
+                let dtype = |word: &str| {
+                    Value::Dtype(
+                        DocumentDtype::parse(word, TimeZonePolicy::Validate).expect("a dtype"),
+                    )
+                };
+                let mut pairs: Vec<(Value, Value)> = [
+                    ("u", "Int64"),
+                    ("k", "Int64"),
+                    ("g", "String"),
+                    ("f", "Boolean"),
+                ]
+                .into_iter()
+                .filter(|_| self.draw.chance(50))
+                .map(|(name, word)| (Value::Columns(vec![name.to_owned()]), dtype(word)))
+                .collect();
+                if inserts && self.draw.chance(50) {
+                    pairs.push((Value::Columns(vec!["zz".to_owned()]), dtype("Date")));
+                }
+                given.push(("schema", Value::Pairs(pairs)));
             }
             Plain::Unnest => {
                 if self.draw.chance(70) {
@@ -2724,13 +2765,14 @@ impl Gen<'_> {
         held: (Option<&Fields>, Option<&str>),
     ) -> Option<(Call, Next)> {
         let (fields, output_name) = held;
-        // The methods of lists and arrays are drawn only where a focus names them, and are not in
-        // the pool otherwise, so that the cases of a campaign without one are what they
-        // were.
+        // The methods of lists and arrays, and `json_decode`, are drawn only where a focus names
+        // them, and are not in the pool otherwise, so that they take no draw from the cases of a
+        // campaign without one.
         let methods: Vec<&Entry> = methods()
             .into_iter()
             .filter(|entry| {
-                !is_of_nested_dtypes(entry.id().as_str())
+                let id = entry.id().as_str();
+                !(is_of_nested_dtypes(id) || id == "Expr.str.json_decode")
                     || self.focus.is_some_and(|focus| focus.holds(entry))
             })
             .collect();
@@ -4601,7 +4643,7 @@ mod tests {
     }
 
     /// The identifiers of the steps drawn for themselves, as the generator knows them.
-    const ALL_STEPS: [&str; 35] = [
+    const ALL_STEPS: [&str; 36] = [
         "LazyFrame.reverse",
         "LazyFrame.head",
         "LazyFrame.limit",
@@ -4637,6 +4679,7 @@ mod tests {
         "LazyFrame.set_sorted",
         "LazyFrame.merge_sorted",
         "LazyFrame.update",
+        "LazyFrame.match_to_schema",
     ];
 
     /// The steps of [`ALL_STEPS`] that the catalogue holds, which the generator draws.

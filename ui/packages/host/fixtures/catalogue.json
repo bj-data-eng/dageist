@@ -12812,6 +12812,36 @@
       ]
     },
     {
+      "id": "Expr.str.json_decode",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "str.json_decode",
+      "hint": "value of each JSON string as dtype; each string must hold one JSON value",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "dtype",
+          "shown": "dtype",
+          "hint": "dtype of the value that each string holds",
+          "kind": {
+            "kind": "dtype"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.str.json_path_match",
       "applies": "expression",
       "grouped": null,
@@ -16818,6 +16848,235 @@
             "kind": "integer",
             "value": 5,
             "shown": "5"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "LazyFrame.match_to_schema",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "match_to_schema",
+      "hint": "columns matched to a given schema, in its order",
+      "head": "Match schema",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "schema",
+          "shown": "schema",
+          "hint": "columns and dtypes of the table it gives; a column of a dtype that a step has no word for, such as Struct or Decimal, can only be left out, with extra_columns='ignore'",
+          "kind": {
+            "kind": "pairs",
+            "key": {
+              "kind": "column"
+            },
+            "value": {
+              "kind": "dtype"
+            },
+            "orOne": null
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "missing_columns",
+          "shown": "missing_columns",
+          "hint": "a column of schema that the table lacks: insert it as nulls, or raise an error",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "insert",
+                "shown": "insert"
+              },
+              {
+                "word": "raise",
+                "shown": "raise"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "raise"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "raise"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "missing_struct_fields",
+          "shown": "missing_struct_fields",
+          "hint": "a struct field of schema that the table lacks: insert it as null, or raise an error",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "insert",
+                "shown": "insert"
+              },
+              {
+                "word": "raise",
+                "shown": "raise"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "raise"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "raise"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": false
+        },
+        {
+          "name": "extra_columns",
+          "shown": "extra_columns",
+          "hint": "a column of the table that schema lacks: leave it out, or raise an error",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "ignore",
+                "shown": "ignore"
+              },
+              {
+                "word": "raise",
+                "shown": "raise"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "raise"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "raise"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "extra_struct_fields",
+          "shown": "extra_struct_fields",
+          "hint": "a struct field of the table that schema lacks: leave it out, or raise an error",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "ignore",
+                "shown": "ignore"
+              },
+              {
+                "word": "raise",
+                "shown": "raise"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "raise"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "raise"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": false
+        },
+        {
+          "name": "integer_cast",
+          "shown": "integer_cast",
+          "hint": "an integer column of a narrower dtype than schema gives: upcast it, or raise an error",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "upcast",
+                "shown": "upcast"
+              },
+              {
+                "word": "forbid",
+                "shown": "forbid"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "forbid"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "forbid"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "float_cast",
+          "shown": "float_cast",
+          "hint": "a float column of a narrower dtype than schema gives: upcast it, or raise an error",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "upcast",
+                "shown": "upcast"
+              },
+              {
+                "word": "forbid",
+                "shown": "forbid"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "forbid"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "forbid"
           },
           "contextPosition": null,
           "columnsOf": null,

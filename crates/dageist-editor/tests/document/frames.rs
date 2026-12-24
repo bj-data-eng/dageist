@@ -1623,3 +1623,185 @@ fn a_refusal_of_update_shows_its_clause_as_its_detail_and_quotes_no_error_of_pol
         shared("failed to determine supertype of struct[1] and struct[1]")
     );
 }
+
+/// The walk of a `match_to_schema` of `source` given `arguments`, as the rule it is refused by and
+/// where, or `None` where it is not refused.
+fn matched(source: &dageist_engine_contract::Schema, arguments: Value) -> Option<(String, String)> {
+    rule_over(&one("LazyFrame.match_to_schema", arguments), source)
+}
+
+fn refused_at(rule: &str, location: &str) -> Option<(String, String)> {
+    Some((rule.to_owned(), format!("step \"s\", {location}")))
+}
+
+/// Python Polars 2.2.0 refuses `match_to_schema` of a column whose dtype it does not cast, at
+/// once, then the columns the table lacks where `missing_columns` raises them, and then those of
+/// the table that the schema lacks where `extra_columns` raises them. A table that is as the schema
+/// says is given back.
+#[test]
+fn a_match_to_schema_is_refused_as_polars_orders_its_checks() {
+    let table = schema([("a", Dtype::Int32), ("b", Dtype::String)]);
+    let dtypes = |given: &[(&str, &str)]| json!({ "schema": pairs_of(given) });
+    let casts = "matched-column-casts-to-its-dtype";
+    let missing = "schema-columns-are-in-the-table";
+    let extra = "table-columns-are-in-the-schema";
+    assert_eq!(
+        matched(&table, dtypes(&[("a", "Int32"), ("b", "String")])),
+        None
+    );
+    assert_eq!(
+        matched(&table, dtypes(&[("b", "String"), ("a", "Int32")])),
+        None
+    );
+    assert_eq!(
+        matched(&table, dtypes(&[("a", "String"), ("b", "String")])),
+        refused_at(casts, "schema entry 1 value")
+    );
+    // A column the table lacks before one whose dtype is refused: the dtype is refused first.
+    assert_eq!(
+        matched(&table, dtypes(&[("c", "Int64"), ("a", "String")])),
+        refused_at(casts, "schema entry 2 value")
+    );
+    assert_eq!(
+        matched(&table, dtypes(&[("a", "Int32"), ("c", "Int64")])),
+        refused_at(missing, "schema entry 2 key")
+    );
+    assert_eq!(
+        matched(&table, dtypes(&[("a", "Int32")])),
+        refused_at(extra, "schema")
+    );
+    assert_eq!(matched(&table, dtypes(&[])), refused_at(extra, "schema"));
+    assert_eq!(matched(&schema::<0>([]), dtypes(&[])), None);
+    let policies = |missing_columns: &str, extra_columns: &str| {
+        json!({
+            "schema": pairs_of(&[("a", "Int32"), ("c", "Int64")]),
+            "missing_columns": { "choice": missing_columns },
+            "extra_columns": { "choice": extra_columns },
+        })
+    };
+    assert_eq!(matched(&table, policies("insert", "ignore")), None);
+    assert_eq!(
+        matched(&table, policies("insert", "raise")),
+        refused_at(extra, "schema")
+    );
+    assert_eq!(
+        matched(&table, policies("raise", "ignore")),
+        refused_at(missing, "schema entry 2 key")
+    );
+    // A name given twice stands where it is first given and has the last dtype.
+    assert_eq!(
+        matched(
+            &table,
+            dtypes(&[("a", "String"), ("b", "String"), ("a", "Int32")])
+        ),
+        None
+    );
+    assert_eq!(
+        matched(
+            &table,
+            dtypes(&[("a", "Int32"), ("b", "String"), ("a", "String")])
+        ),
+        refused_at(casts, "schema entry 3 value")
+    );
+    let walk = walked_over(
+        &one(
+            "LazyFrame.match_to_schema",
+            json!({ "schema": pairs_of(&[("c", "Int64"), ("d", "Int64")]) }),
+        ),
+        &table,
+    );
+    let reason = walk
+        .refusal()
+        .expect("refused")
+        .refusal()
+        .reason()
+        .to_owned();
+    assert!(
+        reason.ends_with("the table has no column \"c\", \"d\""),
+        "{reason}"
+    );
+    let walk = walked_over(
+        &one(
+            "LazyFrame.match_to_schema",
+            json!({ "schema": pairs_of(&[]) }),
+        ),
+        &table,
+    );
+    let refusal = walk.refusal().expect("refused");
+    assert_eq!(refusal.column(), Some("a"));
+    assert!(
+        refusal
+            .refusal()
+            .reason()
+            .ends_with("`schema` has no column \"a\", \"b\""),
+        "{:?}",
+        refusal.refusal().reason()
+    );
+}
+
+/// The dtypes Python Polars 2.2.0 casts a column of `match_to_schema` between, each derived by
+/// calling it: from `Null`; between a naive `Datetime` and one in `UTC` of one time unit; to a
+/// wider integer that holds every value under `integer_cast="upcast"`, and to a wider float under
+/// `float_cast="upcast"`; and a `List` by its inner dtype.
+#[test]
+fn a_match_to_schema_casts_the_dtypes_polars_casts() {
+    let datetime =
+        |unit: TimeUnit, zone: Option<&str>| Dtype::Datetime(unit, zone.map(str::to_owned));
+    let micros = TimeUnit::Microseconds;
+    let list = |inner: Dtype| Dtype::List(Box::new(inner));
+    let naive = "Datetime(time_unit='us', time_zone=None)";
+    let utc = "Datetime(time_unit='us', time_zone='UTC')";
+    // Each the column's dtype, the dtype of the schema, and whether it is cast with no option,
+    // with `integer_cast="upcast"` alone and with `float_cast="upcast"` alone.
+    let cases: [(Dtype, &str, [bool; 3]); 22] = [
+        (Dtype::Int32, "Int32", [true, true, true]),
+        (Dtype::Null, "Int32", [true, true, true]),
+        (Dtype::Null, "List(Int64)", [true, true, true]),
+        (Dtype::Int8, "Int64", [false, true, false]),
+        (Dtype::Int64, "Int32", [false, false, false]),
+        (Dtype::UInt32, "Int64", [false, true, false]),
+        (Dtype::UInt64, "Int64", [false, false, false]),
+        (Dtype::UInt64, "Int128", [false, true, false]),
+        (Dtype::UInt128, "Int128", [false, false, false]),
+        (Dtype::Int8, "UInt64", [false, false, false]),
+        (Dtype::UInt8, "UInt16", [false, true, false]),
+        (Dtype::Int32, "Float64", [false, false, false]),
+        (Dtype::Float32, "Float64", [false, false, true]),
+        (Dtype::Float64, "Float32", [false, false, false]),
+        (datetime(micros, None), utc, [true, true, true]),
+        (datetime(micros, Some("UTC")), naive, [true, true, true]),
+        (
+            datetime(micros, Some("Etc/UTC")),
+            naive,
+            [false, false, false],
+        ),
+        (
+            datetime(TimeUnit::Milliseconds, None),
+            naive,
+            [false, false, false],
+        ),
+        (list(Dtype::Int8), "List(Int64)", [false, true, false]),
+        (list(Dtype::Null), "List(Int64)", [true, true, true]),
+        (Dtype::Int64, "List(Int64)", [false, false, false]),
+        (Dtype::Date, naive, [false, false, false]),
+    ];
+    for (incoming, target, cast) in cases {
+        let table = schema([("v", incoming.clone())]);
+        let under = |option: Option<&str>| {
+            let mut arguments = json!({ "schema": pairs_of(&[("v", target)]) });
+            if let Some(option) = option {
+                arguments[option] = json!({ "choice": "upcast" });
+            }
+            matched(&table, arguments).is_none()
+        };
+        assert_eq!(
+            [
+                under(None),
+                under(Some("integer_cast")),
+                under(Some("float_cast")),
+            ],
+            cast,
+            "{incoming} to {target}"
+        );
+    }
+}

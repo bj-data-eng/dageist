@@ -8,6 +8,7 @@
 //! `Kind` of the parameter that holds it.
 
 use dageist_catalog::{Applies, Comparison, DefaultValue, Entry, Kind, Parameter, Shape};
+use dageist_engine_contract::{DocumentDtype, Schema, TimeZonePolicy};
 
 /// What a parameter holds, in the one shape a parameter of every `Kind` is
 /// drawn from.
@@ -23,7 +24,7 @@ pub enum Setting {
     Float(f64),
     /// A string entered as written: a string value, a duration or a path.
     String(String),
-    /// A name picked from a list: the word of a choice, a column or a table.
+    /// A name picked from a list: the word of a choice, a column, a table or a dtype.
     Word(String),
     /// An expression that reads the column of this name.
     Column(String),
@@ -122,6 +123,9 @@ pub(crate) fn start_setting(parameter: &Parameter) -> Setting {
 pub struct StepFrame<'a> {
     /// The names of the columns of the table, in its order.
     pub columns: &'a [String],
+    /// The columns of the table with their dtypes, where the caller has them: a step that
+    /// [`starts_from_the_schema`] is added with them.
+    pub schema: Option<&'a Schema>,
     /// The names of the connected tables, in the order the first is taken from.
     pub tables: &'a [String],
 }
@@ -181,6 +185,36 @@ impl StepEntry {
             .find(|(parameter, _)| *parameter == name)
             .map(|(_, setting)| setting)
     }
+}
+
+/// Whether a new step of `entry` is added with the columns and the dtypes of its table, which the
+/// caller then gives as [`StepFrame::schema`].
+#[must_use]
+pub fn starts_from_the_schema(entry: &str) -> bool {
+    entry == "LazyFrame.match_to_schema"
+}
+
+/// The pairs a new `match_to_schema` is added with: each column of the table and its dtype, in the
+/// order of the table, which gives the table as it is. A column of a dtype that a step document has
+/// no word for, such as `Struct` or `Decimal`, is left out, which the step refuses until
+/// `extra_columns` is `ignore`.
+fn matched_columns(schema: Option<&Schema>) -> Setting {
+    Setting::Pairs(
+        schema
+            .into_iter()
+            .flat_map(Schema::iter)
+            .filter_map(|field| {
+                // A zone that the engine reports for a column is one that Polars holds, which is
+                // read as it is.
+                let word =
+                    DocumentDtype::new(field.dtype().clone(), TimeZonePolicy::Bypass).ok()?;
+                Some((
+                    Setting::Word(field.name().to_owned()),
+                    Setting::Word(word.to_string()),
+                ))
+            })
+            .collect(),
+    )
 }
 
 /// The method an aggregate of a pivot is added with: each cell of a pivot holds
@@ -292,6 +326,7 @@ pub fn step_entry(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepEntry> {
         "LazyFrame.drop" | "LazyFrame.explode" => vec![setting_of("columns")?],
         "LazyFrame.set_sorted" => vec![setting_of("column")?],
         "LazyFrame.cast" => vec![setting_of("dtypes")?],
+        "LazyFrame.match_to_schema" => vec![("schema", matched_columns(frame.schema))],
         "LazyFrame.fill_nan" => vec![setting_of("value")?],
         "LazyFrame.quantile" => vec![setting_of("quantile")?],
         "LazyFrame.fill_null" => vec![("strategy", Setting::Word(FILL_BY.to_owned()))],

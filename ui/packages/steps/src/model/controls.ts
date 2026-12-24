@@ -8,6 +8,7 @@
  */
 
 import type {
+  CallView,
   ChoiceView,
   EntryView,
   ParameterKindView,
@@ -16,6 +17,9 @@ import type {
 } from '@dageist/host';
 
 import { CONDITION_PREDICATES, argumentOf } from './catalogue';
+import { namedArgumentOf } from './doc';
+import { findColumn } from './schema';
+import type { Schema } from './schema';
 
 /**
  * What is typed into a literal: an integer or a float of a stated dtype, a string, a duration, a
@@ -229,4 +233,45 @@ export function defaultWordOf(parameter: ParameterView): string {
   const held = parameter.defaultSetting;
   if (held?.kind === 'boolean') return String(held.value);
   return held?.kind === 'word' ? held.value : '';
+}
+
+/** A key that may name a column the table lacks. */
+export interface NewColumnKey {
+  /** Whether the step adds that column to the table it gives. */
+  readonly added: boolean;
+}
+
+/**
+ * Returns what a key of the parameter `parameter` of `call` may name besides the columns of the
+ * table, or `null` where it names one of them. The `schema` of `match_to_schema` names the columns
+ * of the table the step gives, which may hold one the table lacks: `missing_columns` `insert` adds
+ * it, and `raise` refuses it.
+ */
+export function newColumnKey(call: CallView, parameter: string): NewColumnKey | null {
+  if (call.entry !== 'LazyFrame.match_to_schema' || parameter !== 'schema') return null;
+  const missing = namedArgumentOf(call, 'missing_columns');
+  return { added: missing?.kind === 'choice' && missing.word === 'insert' };
+}
+
+/**
+ * Returns what was typed as the name of a column the table of `schema` lacks, which the list of a
+ * key offers beside the columns, or `null` where it offers none.
+ */
+export function typedNewColumn(
+  schema: Schema,
+  typed: string,
+  key: NewColumnKey | null,
+): string | null {
+  if (key === null || typed.trim() === '' || findColumn(schema, typed) !== null) return null;
+  return typed;
+}
+
+/** Returns whether a column drawn as `value` is wrong: none, or one the table lacks and keeps lacking. */
+export function isWrongColumn(
+  schema: Schema,
+  value: string | null,
+  key: NewColumnKey | null,
+): boolean {
+  if (value === null || value === '') return true;
+  return findColumn(schema, value) === null && key?.added !== true;
 }

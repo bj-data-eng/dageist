@@ -19,6 +19,7 @@ pub fn added(document: &Document, at: usize, entry: &str) -> Document {
             at,
             entry,
             &StepFrame {
+                schema: None,
                 columns: &columns,
                 tables: &[],
             },

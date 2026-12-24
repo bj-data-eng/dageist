@@ -11,6 +11,7 @@ use crate::catalog::{
     self, Setting, StepFrame, default_setting, start_setting, starts_left_out, step_entry,
 };
 use dageist_catalog::Entry;
+use dageist_engine_contract::{Dtype, Field, Schema, TimeUnit};
 
 fn entry(id: &str) -> &'static Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has {id}"))
@@ -149,6 +150,7 @@ fn started(id: &str, columns: &[&str], tables: &[&str]) -> Vec<(&'static str, Se
     step_entry(
         entry(id),
         &StepFrame {
+            schema: None,
             columns: &columns,
             tables: &tables,
         },
@@ -346,6 +348,7 @@ fn every_step_of_the_catalogue_can_be_added() {
     let columns = names(&["a"]);
     let tables = names(&["t"]);
     let frame = StepFrame {
+        schema: None,
         columns: &columns,
         tables: &tables,
     };
@@ -362,6 +365,7 @@ fn every_step_of_the_catalogue_can_be_added() {
         "LazyFrame.join",
         "LazyFrame.last",
         "LazyFrame.limit",
+        "LazyFrame.match_to_schema",
         "LazyFrame.merge_sorted",
         "LazyFrame.pivot",
         "LazyFrame.remove",
@@ -385,6 +389,7 @@ fn every_step_of_the_catalogue_can_be_added() {
 #[test]
 fn what_is_not_a_step_cannot_be_added_as_one() {
     let frame = StepFrame {
+        schema: None,
         columns: &[],
         tables: &[],
     };
@@ -397,6 +402,7 @@ fn what_is_not_a_step_cannot_be_added_as_one() {
 fn a_new_group_by_is_added_with_the_call_that_finishes_it_and_every_group_by_call_can_be_added() {
     let columns = names(&["a", "b"]);
     let frame = StepFrame {
+        schema: None,
         columns: &columns,
         tables: &[],
     };
@@ -462,6 +468,7 @@ fn every_argument_a_new_step_is_added_with_is_a_parameter_of_its_entry() {
     let columns = names(&["a", "b"]);
     let tables = names(&["t"]);
     let frame = StepFrame {
+        schema: None,
         columns: &columns,
         tables: &tables,
     };
@@ -469,8 +476,8 @@ fn every_argument_a_new_step_is_added_with_is_a_parameter_of_its_entry() {
         .iter()
         .filter_map(|entry| step_entry(entry, &frame).map(|added| (entry, added)))
         .collect();
-    // The forty-nine steps of the catalogue.
-    assert_eq!(steps.len(), 49);
+    // The fifty steps of the catalogue.
+    assert_eq!(steps.len(), 50);
     for (entry, added) in steps {
         for (name, _) in added.arguments() {
             assert!(
@@ -552,4 +559,53 @@ fn the_first_parameter_a_method_is_added_without_is_named_by_the_allowed_module(
         start_setting(parameter("Expr.str.contains", "pattern")),
         Setting::ToGive
     );
+}
+
+#[test]
+fn a_new_match_to_schema_is_added_with_the_columns_and_dtypes_of_its_table() {
+    let columns = names(&["a", "b", "c"]);
+    let table = Schema::try_from_columns(vec![
+        Field::new("a", Dtype::Int64),
+        Field::new("b", Dtype::Struct(vec![Field::new("x", Dtype::Int64)])),
+        Field::new(
+            "c",
+            Dtype::Datetime(TimeUnit::Milliseconds, Some("Europe/Berlin".to_owned())),
+        ),
+    ])
+    .expect("names that differ");
+    let entry = entry("LazyFrame.match_to_schema");
+    let added = |schema: Option<&Schema>| {
+        step_entry(
+            entry,
+            &StepFrame {
+                columns: &columns,
+                schema,
+                tables: &[],
+            },
+        )
+        .expect("a step that starts")
+    };
+    let pair = |name: &str, dtype: &str| {
+        (
+            Setting::Word(name.to_owned()),
+            Setting::Word(dtype.to_owned()),
+        )
+    };
+    // A column of a `Struct`, which a step document has no word for, is left out.
+    assert_eq!(
+        added(Some(&table)).arguments(),
+        [(
+            "schema",
+            Setting::Pairs(vec![
+                pair("a", "Int64"),
+                pair("c", "Datetime(time_unit='ms', time_zone='Europe/Berlin')"),
+            ])
+        )]
+    );
+    assert_eq!(
+        added(None).arguments(),
+        [("schema", Setting::Pairs(Vec::new()))]
+    );
+    assert!(catalog::starts_from_the_schema("LazyFrame.match_to_schema"));
+    assert!(!catalog::starts_from_the_schema("LazyFrame.cast"));
 }

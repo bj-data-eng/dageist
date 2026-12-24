@@ -232,6 +232,7 @@ fn a_position_out_of_bounds_is_refused_for_the_list_it_was_asked_in() {
         },
     );
     let frame = StepFrame {
+        schema: None,
         columns: &[],
         tables: &[],
     };
@@ -272,6 +273,7 @@ fn an_entry_the_catalogue_lacks_is_refused_where_the_edit_names_it() {
         |problem| matches!(problem, EditProblem::UnknownEntry(_)),
     );
     let frame = StepFrame {
+        schema: None,
         columns: &[],
         tables: &[],
     };
@@ -554,6 +556,7 @@ fn a_location_made_for_a_step_that_was_taken_away_names_a_new_step_that_has_its_
     // document to tell the two documents apart.
     let columns = vec!["a".to_owned()];
     let frame = StepFrame {
+        schema: None,
         columns: &columns,
         tables: &[],
     };

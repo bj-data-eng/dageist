@@ -116,6 +116,17 @@ pub(super) fn str_to_decimal(expr: Expr, arguments: &Arguments) -> Result<Expr, 
     Ok(expr.str().to_decimal(index(arguments, "scale", 0)?))
 }
 
+/// The value of each string that holds JSON, as the dtype given, as Python builds `json_decode`.
+/// Polars joins the strings of a column into one JSON array before it reads them, so that a string
+/// that does not hold exactly one JSON value can change the count of the values, or move values to
+/// other rows.
+pub(super) fn str_json_decode(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let dtype = optional_dtype(arguments, "dtype")?.ok_or_else(|| BuildError::Missing {
+        parameter: "dtype".into(),
+    })?;
+    Ok(expr.str().json_decode(dtype))
+}
+
 /// An integer parsed in a base, which is 10 where none is given, as the dtype given, which is an
 /// `Int64` where none is.
 pub(super) fn str_to_integer(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {

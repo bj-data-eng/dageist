@@ -323,6 +323,7 @@ pub fn dageist_editor::catalog::StepEntry::arguments(&self) -> &[(&'static str, 
 pub fn dageist_editor::catalog::StepEntry::methods(&self) -> &[dageist_editor::catalog::MethodStart]
 pub struct dageist_editor::catalog::StepFrame<'a>
 pub dageist_editor::catalog::StepFrame::columns: &'a [alloc::string::String]
+pub dageist_editor::catalog::StepFrame::schema: core::option::Option<&'a dageist_engine_contract::types::Schema>
 pub dageist_editor::catalog::StepFrame::tables: &'a [alloc::string::String]
 pub struct dageist_editor::catalog::Words
 impl dageist_editor::catalog::Words
@@ -343,6 +344,7 @@ pub fn dageist_editor::catalog::Words::sign(&self, comparison: dageist_catalog::
 pub fn dageist_editor::catalog::default_setting(parameter: &dageist_catalog::Parameter) -> core::option::Option<dageist_editor::catalog::Setting>
 pub fn dageist_editor::catalog::english() -> &'static dageist_editor::catalog::Words
 pub fn dageist_editor::catalog::start_method(entry: &dageist_catalog::Entry) -> core::option::Option<dageist_editor::catalog::MethodStart>
+pub fn dageist_editor::catalog::starts_from_the_schema(entry: &str) -> bool
 pub fn dageist_editor::catalog::step_entry(entry: &dageist_catalog::Entry, frame: &dageist_editor::catalog::StepFrame<'_>) -> core::option::Option<dageist_editor::catalog::StepEntry>
 pub mod dageist_editor::document
 pub enum dageist_editor::document::Cause

@@ -484,6 +484,22 @@ pub enum Rule {
     /// is not `full` and the second table has exactly as many columns as right keys are written,
     /// Python gives the first table back before it joins them, whatever the two lengths are.
     UpdateKeysArePaired,
+    /// A column of `match_to_schema` that the table holds in another dtype than `schema` gives is
+    /// cast to it from `Null`, from a naive `Datetime` to one in `UTC` or the reverse in the same
+    /// time unit, by `integer_cast` to an integer dtype that holds every value of the column's, and
+    /// by `float_cast` to a wider float, a `List` by its inner dtype. Polars refuses every other
+    /// pair at schema resolution, `data type mismatch for column`, whatever the rows, in the
+    /// in-memory and the streaming engine.
+    MatchedColumnCastsToItsDtype,
+    /// Each column of the `schema` of `match_to_schema` is a column of the table, or
+    /// `missing_columns` inserts it: under `raise` Polars refuses the rest at schema resolution,
+    /// `missing columns in`, whatever the rows, in the in-memory and the streaming engine.
+    SchemaColumnsAreInTheTable,
+    /// Each column of the table is a column of the `schema` of `match_to_schema`, or
+    /// `extra_columns` leaves it out: under `raise` Polars refuses the rest at schema resolution,
+    /// `extra columns in`, whatever the rows, in the in-memory and the streaming engine. A table
+    /// that matches `schema` as a whole is given back before either check.
+    TableColumnsAreInTheSchema,
     /// `update` takes each key name once in `on`, `left_on` and `right_on`: Polars refuses a name
     /// that `on` or `right_on` writes twice, `projections contained duplicate output name`, at
     /// schema resolution. A name that `left_on` alone writes twice Polars accepts. Where `how`
@@ -771,7 +787,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 117] = [
+    pub const ALL: [Self; 120] = [
         Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
@@ -834,6 +850,7 @@ impl Rule {
         Self::KeyIsElementwise,
         Self::LiteralBesideValuesInAGroup,
         Self::LookupListIsTyped,
+        Self::MatchedColumnCastsToItsDtype,
         Self::MomentIsNotShiftedInAnOpenNumber,
         Self::MomentsShareAZone,
         Self::NameKeepNeedsAColumn,
@@ -859,6 +876,7 @@ impl Rule {
         Self::RollingMinSamplesFitsTheWindow,
         Self::RollingValuesAreNotAStruct,
         Self::SampleTakesNOrAFraction,
+        Self::SchemaColumnsAreInTheTable,
         Self::SeedIsUnsigned,
         Self::ShiftFillMeetsTheShiftedDtype,
         Self::StrptimeDtypeIsATime,
@@ -866,6 +884,7 @@ impl Rule {
         Self::StructIsFilledForwardOrBackward,
         Self::StructIsNoBoundOfALiteral,
         Self::StructKeyIsNotFilledWithANumber,
+        Self::TableColumnsAreInTheSchema,
         Self::TimeFormatIsReadable,
         Self::TimeRangeBoundIsNoStruct,
         Self::TimeZoneIsValid,
@@ -960,6 +979,7 @@ impl Rule {
             Self::KeyIsElementwise => "key-is-elementwise",
             Self::LiteralBesideValuesInAGroup => "literal-beside-values-in-a-group",
             Self::LookupListIsTyped => "lookup-list-is-typed",
+            Self::MatchedColumnCastsToItsDtype => "matched-column-casts-to-its-dtype",
             Self::MomentsShareAZone => "moments-share-a-zone",
             Self::NanosecondMomentIsHeld => "nanosecond-moment-is-held",
             Self::NanosecondMomentHasAYear => "nanosecond-moment-has-a-year",
@@ -976,11 +996,13 @@ impl Rule {
             Self::RollingMinSamplesFitsTheWindow => "rolling-min-samples-fits-the-window",
             Self::RollingValuesAreNotAStruct => "rolling-values-are-not-a-struct",
             Self::SampleTakesNOrAFraction => "sample-takes-n-or-a-fraction",
+            Self::SchemaColumnsAreInTheTable => "schema-columns-are-in-the-table",
             Self::SeedIsUnsigned => "seed-is-unsigned",
             Self::ShiftFillMeetsTheShiftedDtype => "shift-fill-meets-the-shifted-dtype",
             Self::StrptimeDtypeIsATime => "strptime-dtype-is-a-time",
             Self::StructArithmeticNeedsNumbers => "struct-arithmetic-needs-numbers",
             Self::StructIsFilledForwardOrBackward => "struct-is-filled-forward-or-backward",
+            Self::TableColumnsAreInTheSchema => "table-columns-are-in-the-schema",
             Self::TimeFormatIsReadable => "time-format-is-readable",
             Self::TimeZoneIsValid => "time-zone-is-valid",
             Self::ToStructNamesAreDistinct => "to-struct-names-are-distinct",

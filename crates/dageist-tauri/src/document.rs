@@ -21,7 +21,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use dageist::{CheckedSeed, DocumentError, Request, Seed, Stale, WorkedCacheStage};
 use dageist_editor::allowed::{InsertionPoint, Literal};
-use dageist_editor::catalog::StepFrame;
+use dageist_editor::catalog::{StepFrame, starts_from_the_schema};
 use dageist_editor::document::RunError;
 use dageist_editor::document::{
     Document, EditError, EditProblem, Thing, ValueKind, Wanted, column_expression, column_root,
@@ -29,8 +29,8 @@ use dageist_editor::document::{
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Call, DocumentDtype, EngineContext, Expression, GraphEngine, Inputs, Root, TimeZonePolicy,
-    Value,
+    Call, DocumentDtype, EngineContext, Expression, GraphEngine, Inputs, Root, Schema,
+    TimeZonePolicy, Value,
 };
 use serde::{Deserialize, Serialize};
 
@@ -532,13 +532,31 @@ fn bad_location(error: impl std::fmt::Display) -> ErrorView {
 type Made = Result<Document, EditError>;
 
 impl EditRequest {
-    /// Makes the edit on `document`.
+    /// The position of the step this edit adds with the columns and dtypes of its table, which
+    /// [`make`](Self::make) then needs: see [`starts_from_the_schema`].
+    fn starts_from_the_schema_at(&self) -> Option<usize> {
+        match self {
+            Self::AddStep { at, entry, .. } if starts_from_the_schema(entry) => Some(*at),
+            Self::SwapStep { step, entry, .. } if starts_from_the_schema(entry) => {
+                Some(step.location().ok()?.step_index()?)
+            }
+            _ => None,
+        }
+    }
+
+    /// Makes the edit on `document`, whose table before the step it adds is `schema`, where the
+    /// step starts from it.
     ///
     /// # Errors
     ///
     /// When the request names a location, a dtype or a position the engine has no word for: that is
     /// no edit of the engine's to refuse.
-    fn make(&self, document: &Document, questions: QuestionContext<'_>) -> Result<Made, ErrorView> {
+    fn make(
+        &self,
+        document: &Document,
+        schema: Option<&Schema>,
+        questions: QuestionContext<'_>,
+    ) -> Result<Made, ErrorView> {
         let policy = questions.time_zone_policy();
         let location = |view: &EditLocation| view.location().map_err(bad_location);
         let insertion_point_of =
@@ -554,6 +572,7 @@ impl EditRequest {
                 entry,
                 &StepFrame {
                     columns: &frame.columns,
+                    schema,
                     tables: &frame.tables,
                 },
             ),
@@ -562,6 +581,7 @@ impl EditRequest {
                 entry,
                 &StepFrame {
                     columns: &frame.columns,
+                    schema,
                     tables: &frame.tables,
                 },
             ),
@@ -1166,8 +1186,13 @@ pub fn edit_view(
     }
     let mut edited = document.clone();
     for (index, request) in requests.iter().enumerate() {
+        let schema = match request.starts_from_the_schema_at() {
+            Some(at) => schema_before(&snapshot, &node, &edited, at, engine)?,
+            None => None,
+        };
         match request.make(
             &edited,
+            schema.as_ref(),
             QuestionContext::new(workspace.engine(), engine.request),
         )? {
             Ok(made) => edited = made,
@@ -1194,6 +1219,26 @@ pub fn edit_view(
     )?;
     commit_edit(workspace, &node, revision, &snapshot, edited, publication)?;
     Ok(EditAnswerView::Edited(state))
+}
+
+/// The columns and dtypes of the table that the step at `at` of `document` begins with, or `None`
+/// where the steps before it do not give one.
+fn schema_before(
+    snapshot: &WorkedSnapshot,
+    node: &dageist_graph::NodeId,
+    document: &Document,
+    at: usize,
+    engine: EngineContext<'_, dyn GraphEngine>,
+) -> Result<Option<Schema>, ErrorView> {
+    let (bindings, _) = crate::node::bindings_cached(snapshot, node, engine)?;
+    let report = document.run_frame(&bindings.inputs, &bindings.table, engine)?;
+    Ok(match at.checked_sub(1) {
+        None => Some(report.source().clone()),
+        Some(before) => report
+            .steps()
+            .get(before)
+            .and_then(|step| step.schema().cloned()),
+    })
 }
 
 fn commit_edit(

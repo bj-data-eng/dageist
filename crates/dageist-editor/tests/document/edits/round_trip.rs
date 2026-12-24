@@ -35,6 +35,7 @@ fn assert_reads_back(document: &Document, after: &str) {
 fn a_new_step_of_every_entry_that_can_be_added_reads_back_as_itself() {
     let (columns, tables) = (columns(), tables());
     let frame = StepFrame {
+        schema: None,
         columns: &columns,
         tables: &tables,
     };
@@ -493,6 +494,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
     let questions = QuestionContext::new(fixture_engine(), &request);
     let (columns, tables) = (columns(), tables());
     let frame = StepFrame {
+        schema: None,
         columns: &columns,
         tables: &tables,
     };
@@ -890,6 +892,7 @@ fn every_document_a_run_of_chosen_edits_gives_reads_back_as_itself_and_is_what_t
                 // No part to edit yet: begin with a step.
                 let (columns, tables) = (columns(), tables());
                 let frame = StepFrame {
+                    schema: None,
                     columns: &columns,
                     tables: &tables,
                 };

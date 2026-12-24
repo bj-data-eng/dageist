@@ -742,6 +742,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.str.head", Build::Expression(strings::str_head)),
     ("Expr.str.join", Build::Expression(strings::str_join)),
     (
+        "Expr.str.json_decode",
+        Build::Expression(parsing::str_json_decode),
+    ),
+    (
         "Expr.str.json_path_match",
         Build::Expression(strings::str_json_path_match),
     ),
@@ -909,6 +913,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ),
     ("LazyFrame.last", Build::Frame(frames::frame_last)),
     ("LazyFrame.limit", Build::Frame(frames::frame_head)),
+    (
+        "LazyFrame.match_to_schema",
+        Build::Frame(frames::frame_match_to_schema),
+    ),
     ("LazyFrame.max", Build::Frame(frames::frame_max)),
     ("LazyFrame.mean", Build::Frame(frames::frame_mean)),
     ("LazyFrame.median", Build::Frame(frames::frame_median)),

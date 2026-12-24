@@ -2,7 +2,8 @@
 
 A frame step is a method of a `LazyFrame` that a step document offers under the name Polars gives
 it. This reference covers the frame steps that keep, number, fill, shift, clear, reshape or reduce
-the rows of a table, and `set_sorted`, which claims their order. [The catalogue reference](../../../../docs/reference/catalogue.md#steps) lists
+the rows of a table, `set_sorted`, which claims their order, and `match_to_schema`, which gives a
+table a schema. [The catalogue reference](../../../../docs/reference/catalogue.md#steps) lists
 each step with its parameters. Each step is built as the Python wrapper of the pinned Polars release
 builds it.
 
@@ -16,8 +17,8 @@ builds it.
 | Checks of a step in the walk | [`walk/steps.rs`](../../../../crates/dageist-editor/src/document/walk/steps.rs), and `sliced_by_an_integer` in [`walk/counts.rs`](../../../../crates/dageist-editor/src/document/walk/counts.rs) for `slice` and `gather_every` |
 | Rules, with their evidence in the doc comment of each | `Rule` in [`refusal.rs`](../../../../crates/dageist-engine-contract/src/refusal.rs), and the words in [`rules.rs`](../../../../crates/dageist-catalog/src/allowed/rules.rs) |
 | The rows and the counts of a step that the engine reports | `StepRows` and `Counted` in [`observations.rs`](../../../../crates/dageist-engine-contract/src/observations.rs) |
-| Value tests of each builder | [`catalog/tests/`](../../../../crates/dageist-polars/src/catalog/tests/mod.rs): `frame_aggregates.rs`, `frame_fills.rs`, `frame_reshape.rs` and `frame_rows.rs` |
-| Grids, with the axes and the leave-outs in the module comment of each file | [`frame_aggregates.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs), [`frame_fills.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs), [`frame_reshape.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs), [`frame_rows.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) and [`set_sorted.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/set_sorted.rs) |
+| Value tests of each builder | [`catalog/tests/`](../../../../crates/dageist-polars/src/catalog/tests/mod.rs): `frame_aggregates.rs`, `frame_fills.rs`, `frame_reshape.rs`, `frame_rows.rs` and `match_to_schema.rs` |
+| Grids, with the axes and the leave-outs in the module comment of each file | [`frame_aggregates.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs), [`frame_fills.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs), [`frame_reshape.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs), [`frame_rows.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs), [`match_to_schema.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/match_to_schema.rs) and [`set_sorted.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/set_sorted.rs) |
 
 [Add entries](add-entries.md) gives the procedure for a new step. The rest of this reference holds
 the facts that span several steps and the facts of single steps that no rule or doc comment holds.
@@ -181,6 +182,7 @@ Polars' own method, and the module comment of each file names the tables and the
 | `fill_null` of a Boolean literal without an explicit dtype | A `Null` column becomes `Boolean`. |
 | `with_row_index` | A `UInt32` column first, then the columns of the table. |
 | `cast` of pairs, `cast` of one dtype | The column of each pair, or every column, in the dtype asked. |
+| `match_to_schema` | The columns of `schema`, in its order and dtypes. |
 | `explode` | A `List` column or an `Array` column takes its inner dtype. |
 | `unnest` | A column for each field of each `Struct`, in the dtype of the field and at the position of the `Struct`. |
 | `unpivot` | The `index` columns as they are, `variable` as a `String` and `value` as the supertype of the `on` columns. |
@@ -233,6 +235,23 @@ index that is out of bounds is an error, or a row of nulls where `null_on_oob` i
 decide whether an index is out of bounds, so the walk allows it and a `Known` line names the cells.
 The step does not offer a `LazyFrame` of indices. The rule `gather-indices-are-whole-numbers`
 refuses indices of a dtype that is no integer.
+
+### Match A Schema
+
+`match_to_schema` takes `schema` as pairs of a column and a dtype, and the four policies
+`missing_columns`, `extra_columns`, `integer_cast` and `float_cast` as one word for every column.
+Python takes a policy for one column too, an expression for a missing column and two policies on
+the fields of a struct; the document holds the words alone. A new step starts with the columns and
+dtypes of its table, which `starts_from_the_schema` in
+[`starting.rs`](../../../../crates/dageist-editor/src/catalog/starting.rs) says of an entry, so
+that the host gives them. A column of a dtype that a document has no word for, such as `Struct`,
+is left out of the start, and the step refuses it until `extra_columns` is `ignore`.
+
+`match_columns` in [`walk/steps.rs`](../../../../crates/dageist-editor/src/document/walk/steps.rs)
+checks in the order of Polars: a dtype that Polars does not cast, then the missing columns, then
+the extra columns. `matches_by_cast` in `rules.rs` is the cast policy. A table that has the columns,
+their order and their dtypes as `schema` says is given back. A schema that keeps no column of the
+table and inserts one gives one row, whatever the table holds.
 
 ### Claim An Order
 

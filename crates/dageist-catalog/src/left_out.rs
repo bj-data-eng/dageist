@@ -201,6 +201,14 @@ pub fn left_out() -> &'static [LeftOut] {
 //   dtype, and not both. The catalogue takes the names. A dtype, where a class such as
 //   `pl.Datetime` stands for every time unit and time zone, waits for a parameter that holds names
 //   or dtypes.
+// - `missing_columns`, `missing_struct_fields`, `extra_struct_fields`, `integer_cast` and
+//   `float_cast` of `LazyFrame.match_to_schema` take in Python a word or a mapping of a column to a
+//   word, and `missing_columns` also an expression, for one column or for all. The catalogue takes
+//   the word. The mapping waits for a parameter that holds one word, or a word for each column, and
+//   the expression for a form of the parameter that holds an expression.
+// - `dtype` of `Expr.str.json_decode` takes in Python a `Struct`, which a JSON object is read as,
+//   and a dtype expression such as `pl.dtype_of("a")`. The catalogue takes a dtype that a step
+//   document writes. A `Struct` waits for a word for it, and the expression for dtype expressions.
 // - `ambiguous` of `Expr.str.strptime` and `to_datetime`, as of `Expr.dt.replace`,
 //   `replace_time_zone` and `polars.datetime`, takes in Python one of its words or an expression,
 //   which reads a word for each row. The catalogue takes the word, a choice, and the expression
@@ -314,7 +322,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.rolling", Reason::NotYetCatalogued),
     LeftOut::new("Expr.rolling_map", Reason::TakesPythonFunction),
     LeftOut::new("Expr.str.decode", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.str.json_decode", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.with_fields", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.__contains__", Reason::NeverOffered),
@@ -344,7 +351,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.join_where", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.lazy", Reason::NeverOffered),
     LeftOut::new("LazyFrame.map_batches", Reason::TakesPythonFunction),
-    LeftOut::new("LazyFrame.match_to_schema", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.pipe", Reason::TakesPythonFunction),
     LeftOut::new("LazyFrame.pipe_with_schema", Reason::TakesPythonFunction),
     LeftOut::new("LazyFrame.remote", Reason::NeverOffered),

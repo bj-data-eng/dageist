@@ -856,6 +856,14 @@ pub(super) const fn unit_of(dtype: &Dtype) -> Option<TimeUnit> {
     }
 }
 
+/// Whether the time unit and the time zone of what `entry` gives are those of the dtype the call
+/// makes: a method that parses a string as a temporal value, and `json_decode`, which is given the
+/// dtype it decodes.
+fn sets_its_temporal_dtype(entry: &Entry) -> bool {
+    let id = entry.id().as_str();
+    parses_strings_to_temporal(id) || id == "Expr.str.json_decode"
+}
+
 /// The unit the expression is counted in after `entry`, which follows a value counted in `before`:
 /// what a method that is given a unit says it gives, and the unit it follows for the others, where
 /// they give a `Datetime` or a `Duration`.
@@ -871,9 +879,9 @@ pub(super) fn unit_after(
     ) {
         return None;
     }
-    // A call that is given a unit, or that parses a string as a `Datetime`, counts it in a unit of
-    // its own.
-    if parses_strings_to_temporal(entry.id().as_str())
+    // A call that is given a unit, that parses a string as a `Datetime` or that decodes one, counts
+    // it in a unit of its own.
+    if sets_its_temporal_dtype(entry)
         // A `reshape` gives the inner dtype of a list or an array, whose unit the class of what
         // it follows does not say.
         || entry.id().as_str() == "Expr.reshape"
@@ -1051,7 +1059,7 @@ impl Walker<'_> {
         match result.class() {
             Some(Representative::Datetime) => Some(Zone::Naive),
             Some(Representative::DatetimeZoned) => {
-                if parses_strings_to_temporal(entry.id().as_str())
+                if sets_its_temporal_dtype(entry)
                     || entry.id().as_str() == "Expr.reshape"
                     || entry
                         .parameters()

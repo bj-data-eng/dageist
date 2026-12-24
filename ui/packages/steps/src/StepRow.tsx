@@ -68,6 +68,7 @@ import {
   stepOptionParameters,
   verbOf,
 } from './model/catalogue';
+import { newColumnKey } from './model/controls';
 import type { Path } from './model/doc';
 import {
   NO_PATH,
@@ -215,6 +216,7 @@ function StepParameter({
         around={{
           schema: columnsReadBy(parameter, call, node, schema),
           items: (of) => keyLabels(call, of),
+          newColumnKey: newColumnKey(call, name),
         }}
       />
     </ReadTableContext.Provider>

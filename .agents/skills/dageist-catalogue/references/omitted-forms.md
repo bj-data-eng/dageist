@@ -88,3 +88,14 @@ cells names the outcome in a `Known` line.
   [`literal.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/literal.rs),
   in `known_polars_panics_on_a_value` and
   `known_datetime_out_of_range_in_string_fill`.
+
+## Panics Of A Debug Build Alone
+
+The application's worker is a release build, so it answers these with no panic.
+
+- `str.json_decode` of a column of strings of no value that Polars holds as a constant, such as
+  in a key of a window, in the streaming engine. A debug build asserts that the call gives one
+  value. A release build does not check it. It gives the step with every row, the decoded values
+  null, and no error, where the in-memory engine refuses these strings
+  ([#292](https://github.com/bj-data-eng/dageist/issues/292)). The `Known` line is in
+  [`json_decode.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/json_decode.rs).

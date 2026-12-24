@@ -13,16 +13,19 @@ use crate::polars_types::try_to_polars_dtype;
 use dageist_catalog::KindName;
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::choices::{
-    BUILD_SIDE, COLUMN_NAMING, HOW, MAINTAIN_ORDER, UNIQUE_KEEP, VALIDATE,
+    BUILD_SIDE, COLUMN_NAMING, EXTRA_COLUMNS, HOW, MAINTAIN_ORDER, MISSING_COLUMNS, UNIQUE_KEEP,
+    UPCAST, VALIDATE,
 };
 use dageist_catalog::fill;
 use polars::error::PolarsError;
 use polars::frame::PivotColumnNaming;
 use polars::prelude::{
-    AnyValue, Column, DataFrame, DataType, DataTypeSelector, ExplodeOptions, Expr, IntoLazy,
-    JoinBuildSide, JoinCoalesce, JoinType, JoinValidation, LazyFrame, MaintainOrderJoin, NamedFrom,
-    PlHashMap, Scalar, Selector, Series, Slice, SortMultipleOptions, UniqueKeepStrategy,
-    UnpivotArgsDSL, all, all_horizontal, by_name, col, cols, element, lit,
+    AnyValue, Column, DataFrame, DataType, DataTypeSelector, ExplodeOptions, Expr,
+    ExtraColumnsPolicy, IntoLazy, JoinBuildSide, JoinCoalesce, JoinType, JoinValidation, LazyFrame,
+    MaintainOrderJoin, MatchToSchemaPerColumn, MissingColumnsPolicy, MissingColumnsPolicyOrExpr,
+    NamedFrom, PlHashMap, Scalar, Schema, Selector, Series, Slice, SortMultipleOptions,
+    UniqueKeepStrategy, UnpivotArgsDSL, UpcastOrForbid, all, all_horizontal, by_name, col, cols,
+    element, lit,
 };
 use polars_plan::plans::{HintIR, Sorted};
 use std::sync::Arc;
@@ -390,6 +393,62 @@ pub(super) fn frame_cast(frame: LazyFrame, arguments: &Arguments) -> Result<Lazy
             parameter: "dtypes".into(),
         }),
     }
+}
+
+/// The table matched to `schema`, as Python builds `match_to_schema`: the pairs are one mapping,
+/// so that a name given twice keeps its first position and the last dtype, and each policy is given
+/// for every column of the schema, as a word given alone is. A policy for one column and an
+/// expression for a missing column are not offered, nor are the dtypes of a `Struct`, which the
+/// policies on struct fields are for.
+pub(super) fn frame_match_to_schema(
+    frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    if arguments.get("schema").is_none() {
+        return Err(BuildError::Missing {
+            parameter: "schema".into(),
+        });
+    }
+    let mut schema = Schema::default();
+    for (key, value) in arguments.pairs("schema")? {
+        let Argument::Dtype(dtype) = value else {
+            return Err(Arguments::wrong("schema", KindName::Dtype.name(), &value));
+        };
+        schema.insert(name_of("schema", &key)?.into(), dtype.clone());
+    }
+    let inserted = |parameter| -> Result<bool, BuildError> {
+        Ok(arguments.choice(parameter, MISSING_COLUMNS, "raise")? == "insert")
+    };
+    let extra = |parameter| -> Result<ExtraColumnsPolicy, BuildError> {
+        Ok(match arguments.choice(parameter, EXTRA_COLUMNS, "raise")? {
+            "ignore" => ExtraColumnsPolicy::Ignore,
+            _ => ExtraColumnsPolicy::Raise,
+        })
+    };
+    let cast = |parameter| -> Result<UpcastOrForbid, BuildError> {
+        Ok(match arguments.choice(parameter, UPCAST, "forbid")? {
+            "upcast" => UpcastOrForbid::Upcast,
+            _ => UpcastOrForbid::Forbid,
+        })
+    };
+    let per_column = MatchToSchemaPerColumn {
+        missing_columns: if inserted("missing_columns")? {
+            MissingColumnsPolicyOrExpr::Insert
+        } else {
+            MissingColumnsPolicyOrExpr::Raise
+        },
+        missing_struct_fields: if inserted("missing_struct_fields")? {
+            MissingColumnsPolicy::Insert
+        } else {
+            MissingColumnsPolicy::Raise
+        },
+        extra_struct_fields: extra("extra_struct_fields")?,
+        integer_cast: cast("integer_cast")?,
+        float_cast: cast("float_cast")?,
+    };
+    let extra_columns = extra("extra_columns")?;
+    let per_column = vec![per_column; schema.len()];
+    Ok(frame.match_to_schema(Arc::new(schema), per_column.into(), extra_columns))
 }
 
 /// Python's `set_sorted`: the names of `column`, one or a list, followed by `more_columns`, each a

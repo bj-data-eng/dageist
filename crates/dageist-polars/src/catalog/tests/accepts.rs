@@ -50,6 +50,10 @@ fn sample_with_more_dtypes() -> LazyFrame {
             .to_array(2)
             .alias("as"),
         as_struct(vec![col("i").alias("x"), col("s").alias("y")]).alias("st"),
+        col("s")
+            .str()
+            .replace_all(lit("^.*$"), lit("null"), false)
+            .alias("js"),
         col("ts").dt().time().alias("tm"),
         col("ts")
             .dt()
@@ -345,6 +349,9 @@ fn built(entry: &Entry, column: &str, operand: &str) -> Expr {
     let receiver = match column {
         "l" if JOIN_STRINGS_OF.contains(&entry.id().as_str()) => "ls",
         "ar" if JOIN_STRINGS_OF.contains(&entry.id().as_str()) => "as",
+        // The strings of `s` hold no JSON, which the rows of a table decide: `json_decode` reads
+        // a column of the JSON `null`, which every dtype takes.
+        "s" if entry.id().as_str() == "Expr.str.json_decode" => "js",
         other => other,
     };
     build(col(receiver), &arguments_for(entry, column, operand)).expect("the method builds")

@@ -11,8 +11,8 @@
 use crate::allowed::{self, InsertionPoint};
 use crate::catalog::{self, Setting, StepEntry, StepFrame};
 use dageist_catalog::{Entry, Kind, KindName, Parameter, ParameterDefault, Shape};
-use dageist_engine_contract::BuildError;
 use dageist_engine_contract::polars::QuestionContext;
+use dageist_engine_contract::{BuildError, DocumentDtype, TimeZonePolicy};
 
 use super::super::error::{Cause, DocumentRefusal, Segment};
 use super::super::model::{
@@ -61,6 +61,10 @@ fn value_of(
             Kind::Table => Value::Table(word.clone()),
             Kind::Choice(_) => Value::Choice(word.clone()),
             Kind::TimeZone => Value::TimeZone(None),
+            Kind::Dtype => Value::Dtype(
+                DocumentDtype::parse(word, TimeZonePolicy::Bypass)
+                    .map_err(|_| wrong_kind(parameter, KindName::Dtype.name()))?,
+            ),
             _ => Value::String(word.clone()),
         },
         Setting::Column(name) => Value::Expression(column_expression(name)?),
