@@ -957,3 +957,7 @@ pub(crate) fn on_step(
 #[cfg(test)]
 #[path = "range_size/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "range_size/polars_counts.rs"]
+mod polars_counts;

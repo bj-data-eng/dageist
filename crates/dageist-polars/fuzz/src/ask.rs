@@ -430,6 +430,19 @@ pub fn collect_on(
     if let Some(reason) = not_asked(step, working, tables) {
         return Err(reason.to_owned());
     }
+    collect_unguarded(engine, step, index, working, tables, limit)
+}
+
+/// [`collect_on`] without the guards of a size. The caller bounds what `step` makes by itself, as a
+/// test of a guard does.
+pub(crate) fn collect_unguarded(
+    engine: Engine,
+    step: &Step,
+    index: usize,
+    working: &DataFrame,
+    tables: Tables,
+    limit: usize,
+) -> Result<DataFrame, String> {
     let mut asking = Asking::new(step, index, working, tables, true);
     let frame = match asking.step(step, working.clone().lazy()) {
         Ok(frame) => frame,

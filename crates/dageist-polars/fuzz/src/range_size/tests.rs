@@ -333,6 +333,196 @@ fn naive_bounds_in_a_time_zone_given_are_counted_across_its_transitions() {
     }
 }
 
+/// A table of one column `a` of `height` rows.
+fn rows(height: usize) -> DataFrame {
+    df!("a" => vec![0_i64; height]).expect("a table")
+}
+
+/// A `Datetime` of `ticks` of `unit` since the Unix epoch, without a time zone.
+fn datetime_literal(ticks: i64, unit: &str) -> Value {
+    literal(
+        json!({ "integer": ticks }),
+        &format!("Datetime(time_unit='{unit}', time_zone=None)"),
+    )
+}
+
+#[test]
+fn a_date_range_of_datetime_bounds_is_counted_between_their_days() {
+    // Polars casts both bounds to `Date`: from 2024-01-01 23:00 to 2024-01-02 00:00 are two days,
+    // though an hour apart, so 60,000 rows make 120,000 values.
+    let arguments = json!({
+        "start": datetime_literal(1_704_150_000_000_000, "us"),
+        "end": datetime_literal(1_704_153_600_000_000, "us"),
+    });
+    assert!(held_on(
+        &rows(60_000),
+        "polars.date_ranges",
+        arguments.clone()
+    ));
+    assert!(!held_on(&rows(40_000), "polars.date_ranges", arguments));
+}
+
+#[test]
+fn an_interval_is_truncated_to_the_time_unit_of_the_range() {
+    // Bounds 20 ms apart by `1ms999us` in milliseconds are 21 values, by steps of 1 ms: 8,000
+    // rows make 168,000.
+    let table = rows(8_000);
+    let held = |start: Value, end: Value, every: &str, time_unit: Option<&str>| {
+        let mut arguments = json!({ "start": start, "end": end, "interval": interval(every) });
+        if let Some(unit) = time_unit {
+            arguments["time_unit"] = doc::choice(unit);
+        }
+        held_on(&table, "polars.datetime_ranges", arguments)
+    };
+    let millisecond = 1_704_067_200_000_i64;
+    let ms = |after: i64| datetime_literal(millisecond + after, "ms");
+    let us = |after: i64| datetime_literal(millisecond * 1_000 + after, "us");
+    assert!(held(ms(0), ms(20), "1ms999us", None));
+    assert!(held(us(0), us(20_000), "1ms999us", Some("ms")));
+    // A bound in milliseconds beside one in microseconds gives a range in milliseconds.
+    assert!(held(us(0), ms(20), "1ms999us", None));
+    assert!(held(ms(0), us(20_000), "1MS 999us", None));
+    // So does a `polars.datetime` in milliseconds.
+    let constructed = |microsecond: i64| {
+        range(
+            "polars.datetime",
+            json!({
+                "year": integer_literal(2024),
+                "month": integer_literal(1),
+                "day": integer_literal(1),
+                "microsecond": integer_literal(microsecond),
+                "time_unit": doc::choice("ms"),
+            }),
+        )
+    };
+    assert!(held(constructed(0), constructed(20_000), "1ms999us", None));
+    // In microseconds, `1us999ns` is 1 us: 21 values over 20 us.
+    assert!(held(us(0), us(20), "1us999ns", Some("us")));
+    // Where the range counts in microseconds or nanoseconds, the interval is kept: 11 values.
+    assert!(!held(us(0), us(20_000), "1ms999us", None));
+    assert!(!held(ms(0), ms(20), "1ms999999ns", None));
+    assert!(!held(us(0), us(20), "1us999ns", None));
+}
+
+#[test]
+fn a_bound_is_truncated_to_the_time_unit_of_the_range() {
+    // 999 us and 1,000 us after a second are 0 ms and 1 ms in milliseconds, so two values by
+    // `1ms`: 60,000 rows make 120,000.
+    let second = 1_704_067_200_000_000_i64;
+    let arguments = |time_unit: &str| {
+        json!({
+            "start": datetime_literal(second + 999, "us"),
+            "end": datetime_literal(second + 1_000, "us"),
+            "interval": interval("1ms"),
+            "time_unit": doc::choice(time_unit),
+        })
+    };
+    let table = rows(60_000);
+    assert!(held_on(&table, "polars.datetime_ranges", arguments("ms")));
+    assert!(!held_on(&table, "polars.datetime_ranges", arguments("us")));
+}
+
+#[test]
+fn a_datetime_that_polars_datetime_makes_is_truncated_to_its_time_unit() {
+    // `polars.datetime` in ms makes 00:00 of a `microsecond` of 999, from which 00:00 and 999 us
+    // are 999,001 values by `1ns`.
+    let made_in = |time_unit: &str| {
+        range(
+            "polars.datetime",
+            json!({
+                "year": integer_literal(2024),
+                "month": integer_literal(1),
+                "day": integer_literal(1),
+                "microsecond": integer_literal(999),
+                "time_unit": doc::choice(time_unit),
+            }),
+        )
+    };
+    let time = literal(json!({ "integer": 999_000 }), "Time");
+    for (entry, end) in [
+        ("polars.datetime_ranges", made_in("us")),
+        ("polars.time_ranges", time),
+    ] {
+        let arguments = json!({ "start": made_in("ms"), "end": end, "interval": interval("1ns") });
+        assert!(held(entry, arguments), "{entry}");
+    }
+}
+
+/// A table of the columns `a` and `b`, each `height` rows of one value of its dtype.
+fn bounds_table(height: usize, a: (i64, &DataType), b: (i64, &DataType)) -> DataFrame {
+    let bound = |name: &str, (value, dtype): (i64, &DataType)| {
+        Series::new(name.into(), vec![value; height])
+            .cast(dtype)
+            .expect("a temporal column")
+            .into_column()
+    };
+    DataFrame::new(height, vec![bound("a", a), bound("b", b)]).expect("a table")
+}
+
+#[test]
+fn a_column_name_that_tables_hold_in_two_time_units_counts_as_each_of_them() {
+    let held = |working: &DataFrame, connected: &DataFrame, every: &str| {
+        let arguments =
+            json!({ "start": column("a"), "end": column("b"), "interval": interval(every) });
+        let selected = selecting(vec![range("polars.datetime_ranges", arguments)]);
+        past_what_is_asked(&selected, &[working, connected], &[])
+    };
+    let [ns, ms] =
+        [TimeUnit::Nanoseconds, TimeUnit::Milliseconds].map(|unit| DataType::Datetime(unit, None));
+    let in_ms = bounds_table(1, (0, &ms), (0, &ms));
+    let in_ns = bounds_table(1, (0, &ns), (0, &ns));
+    // From 0 to 999,999 ns by `1us` in nanoseconds are 1,000 values: 200 rows make 200,000,
+    // though the connected table holds the names in ms.
+    let working = bounds_table(200, (0, &ns), (999_999, &ns));
+    assert!(held(&working, &in_ms, "1us"));
+    // So do they where the working column of the start is a `Date`, which gives no time unit.
+    let working = bounds_table(200, (0, &DataType::Date), (999_999, &ns));
+    assert!(held(&working, &in_ms, "1us"));
+    // Bounds 20 ms apart in ms by `1ms999us` are 21 values, by steps of 1 ms: 8,000 rows make
+    // 168,000, though the connected table holds the names in ns, which truncates no interval.
+    let working = bounds_table(8_000, (0, &ms), (20, &ms));
+    assert!(held(&working, &in_ns, "1ms999us"));
+}
+
+/// Three rows of the three columns `i`, `v` and `w`.
+fn three_columns() -> DataFrame {
+    df!("i" => [1_i64, 2, 3], "v" => [4_i64, 5, 6], "w" => [7_i64, 8, 9]).expect("a table")
+}
+
+#[test]
+fn an_argument_that_a_frame_step_runs_on_each_column_is_counted_for_each() {
+    // 12,000 values a row are 36,000 on three rows, and 108,000 on three columns of them.
+    let many_values = || range("polars.int_ranges", ints(0, 12_000));
+    let held = |entry: &str, arguments: Value| {
+        past_what_is_asked(
+            &document(vec![step("s", entry, arguments)]),
+            &[&three_columns()],
+            &[],
+        )
+    };
+    assert!(!held(
+        "LazyFrame.with_columns",
+        json!({ "exprs": many(vec![many_values()]) })
+    ));
+    for (entry, parameter) in [
+        ("LazyFrame.fill_null", "value"),
+        ("LazyFrame.shift", "fill_value"),
+        ("LazyFrame.shift", "n"),
+        ("LazyFrame.quantile", "quantile"),
+    ] {
+        assert!(
+            held(entry, json!({ parameter: many_values() })),
+            "{entry} {parameter}"
+        );
+    }
+    // A `pivot` runs its aggregate on each column of values, for each pair of rows: 5,000 values
+    // a row are 45,000 for the pairs, and 135,000 for three columns.
+    assert!(held(
+        "LazyFrame.pivot",
+        json!({ "aggregate_function": range("polars.int_ranges", ints(0, 5_000)) })
+    ));
+}
+
 #[test]
 fn a_range_of_time_values_is_bounded_by_the_day() {
     let entry = "polars.time_ranges";

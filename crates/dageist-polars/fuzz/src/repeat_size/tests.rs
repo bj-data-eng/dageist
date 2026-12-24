@@ -204,6 +204,21 @@ fn a_key_of_left_on_and_right_on_is_counted_on_both_tables_at_a_count_of_one() {
 }
 
 #[test]
+fn a_fill_of_a_frame_step_is_counted_for_each_column() {
+    // 20,000 copies of a value of the column `a` on three rows are 60,000 values, and of its three
+    // columns 180,000; of the column `s`, of 10 characters, 600,000 and 1,800,000.
+    for (entry, parameter) in [
+        ("LazyFrame.fill_null", "value"),
+        ("LazyFrame.shift", "fill_value"),
+    ] {
+        let fill = repeated(column_call("s"), integer_literal(20_000), Vec::new());
+        let document = document(vec![step("s", entry, json!({ parameter: fill }))]);
+        assert!(past_what_is_asked(&document, &[&three()], &[]), "{entry}");
+    }
+    assert!(!held(column_call("s"), integer_literal(20_000)));
+}
+
+#[test]
 fn the_size_of_a_value_multiplies_the_count() {
     // 40,000 copies of a string of 10 characters on three rows are 1,200,000 characters.
     assert!(held(column_call("s"), integer_literal(40_000)));
