@@ -10,8 +10,9 @@
 //! one that Polars gives. The first values are at most a day apart, so a range is at most two
 //! values.
 //!
-//! What it leaves out: a table with no rows, where the first value of a column is a null, which
-//! Polars refuses at execution as a bound, whatever its dtype.
+//! What both leave out: a table with no rows, where the first value of a column is a null and
+//! Polars refuses every such range, and `closed`. The grid of `linear_space` also leaves out other
+//! numbers of samples, and that of `datetime_range` other intervals, `time_unit` and `time_zone`.
 
 use dageist_fuzz::grid::{Choices, Grid, Judged};
 use dageist_polars_fuzz::axes;
@@ -34,6 +35,20 @@ fn pair_axis(name: &'static str) -> Choices<&'static str> {
     )
 }
 
+/// The columns of the first bound, with what both grids leave out.
+fn starts() -> Choices<&'static str> {
+    pair_axis("start")
+        .leave_out(
+            "a table with no rows",
+            "the first value of each column is a null there, and Polars refuses every range of \
+             these calls from such a bound: the rows decide it, which the walk does not read",
+        )
+        .leave_out(
+            "`closed`",
+            "it decides which ends of the range are values, not their dtype",
+        )
+}
+
 /// The first value of the column `name`.
 fn first(name: &str) -> Value {
     then(column(name), [call("Expr.first", json!({}))])
@@ -50,7 +65,13 @@ fn question(engine: Engine) -> Question {
 #[test]
 fn linear_space_takes_the_bounds_of_the_dtypes_polars_takes() {
     Grid::<(&'static str, &'static str, Option<Engine>)>::new("range-bounds-linear-space")
-        .axis(pair_axis("start"), |point, name| point.0 = name)
+        .axis(
+            starts().leave_out(
+                "other numbers of samples than three",
+                "the number decides how many values the range has, not their dtype",
+            ),
+            |point, name| point.0 = name,
+        )
         .axis(pair_axis("end"), |point, name| point.1 = name)
         .axis(axes::engines(), |point, engine| point.2 = Some(*engine))
         .judge(|(start, end, engine)| {
@@ -78,7 +99,21 @@ fn linear_space_takes_the_bounds_of_the_dtypes_polars_takes() {
 #[test]
 fn datetime_range_claims_the_dtype_that_polars_gives_of_the_bounds_of_each_dtype() {
     Grid::<(&'static str, &'static str, Option<Engine>)>::new("range-bounds-datetime-range")
-        .axis(pair_axis("start"), |point, name| point.0 = name)
+        .axis(
+            starts()
+                .leave_out(
+                    "other intervals than the day",
+                    "the grid holds the dtype that the bounds give; an interval that says `ns` \
+                     gives the time unit too, which the editor test \
+                     `a_datetime_range_claims_the_time_unit_and_the_time_zone_of_its_bounds` holds",
+                )
+                .leave_out(
+                    "`time_unit` and `time_zone`",
+                    "each gives the range its time unit or time zone in place of the bounds, and \
+                     the grid holds what the bounds give",
+                ),
+            |point, name| point.0 = name,
+        )
         .axis(pair_axis("end"), |point, name| point.1 = name)
         .axis(axes::engines(), |point, engine| point.2 = Some(*engine))
         .judge(|(start, end, engine)| {

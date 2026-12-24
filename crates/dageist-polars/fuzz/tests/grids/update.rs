@@ -464,8 +464,12 @@ fn key_forms() -> Choices<Keys> {
     .leave_out(
         "a key that both tables name `*` or `^v$`",
         "Polars reads the name of a key as `pl.col` does, `*` as every column and `^v$` as a \
-         regular expression, so it refuses the join, and the walk does not read the names of the \
-         keys: a Polars bug candidate (#292)",
+         regular expression, so it refuses some of these joins; where `how` is not `full` and \
+         the second table holds its keys alone, Python gives the first table back before the \
+         join; in another step, where the only key is `*`, the tables share no other column, \
+         `include_nulls` is not true, `*` takes as many columns of each table and the dtypes of \
+         each pair match, Polars joins by all of the columns, paired by position; the walk does \
+         not read the names of the keys: a Polars bug candidate (#292)",
     )
 }
 
@@ -858,9 +862,11 @@ fn known_of_the_names() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new().is("other", EVERY_COLUMN),
             "before it joins, Python selects from the second table its keys and the columns that \
-             both tables hold, by their names, where `*` takes every column, so a key is selected \
-             twice and Polars refuses the step; the walk does not read the names: a Polars bug \
-             candidate (#292)",
+             both tables hold, by their names, where `*` takes every column, so Polars refuses the \
+             step for a name selected twice: that of a key, which is the row index of Python where \
+             no key is given, or, where the keys are empty lists and `include_nulls` is true, that \
+             of the column by which Python marks a matched row; the walk does not read the names: \
+             a Polars bug candidate (#292)",
         )
         .saying("duplicate output name"),
         Known::new(

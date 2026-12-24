@@ -1406,11 +1406,14 @@ fn known_of_the_sorted_by(dtypes: &'static str, two: &'static [&'static str]) ->
         Known::new(
             Kind::WalkRefusesOnly,
             sorted(),
-            "where Polars' streaming engine knows both tables as sorted by one nested `by` column, \
-             it takes it where both tables have no rows, where both hold nulls alone and where one \
-             has no rows and the other holds values, refuses it where one holds nulls alone and the \
-             other no rows or values, and panics where both hold values; the walk refuses it \
-             whatever the rows: stricter by design",
+            "where the sorted flag of each `DataFrame` alone, ascending with nulls first, marks \
+             both tables as sorted by one nested `by` column, which a step can name twice, \
+             Polars' streaming engine takes it where both tables have no rows, where both hold \
+             nulls alone and where one has no rows and the other holds values, refuses it where \
+             one holds nulls alone and the other no rows or values, and panics where both hold \
+             values; where `sort` or `set_sorted` of the plan marks both tables as sorted alike, \
+             it takes the calls it refuses here; the walk refuses the column whatever the rows \
+             and the mark: stricter by design",
         )
         .saying("rule asof-by-column-is-not-nested-alone"),
         Known::new(

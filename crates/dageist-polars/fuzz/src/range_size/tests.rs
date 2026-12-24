@@ -684,7 +684,7 @@ fn a_literal_with_a_dtype_is_read_as_the_value_its_cast_gives() {
         "polars.date_ranges",
         from("Datetime(time_unit='ms', time_zone=None)")
     ));
-    // Polars casts no `String` to a temporal dtype, so the cast gives no value.
+    // Polars casts no `String` to a `Date`, a `Datetime` or a `Time`, so the cast gives no value.
     assert!(!held(
         "polars.date_ranges",
         json!({ "start": literal(json!({ "string": "0001-01-01" }), "Date"), "end": date(2024, 1, 1) })

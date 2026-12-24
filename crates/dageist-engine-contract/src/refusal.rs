@@ -768,11 +768,14 @@ pub enum Rule {
     /// Where `join_asof` is given one `by` column, it is no `List`, `Array` or `Struct`: Polars
     /// refuses it at execution, `not yet implemented`, whether the table has rows or not, in the
     /// in-memory engine, and in the streaming engine where it does not know both tables as sorted
-    /// by it. Where it does, the streaming engine panics where the column holds values in both
-    /// tables, refuses it where it holds nulls alone in one table and the other has no rows or
-    /// holds values, and takes it otherwise. Two or more `by` columns may hold such a column. On
-    /// tables that Polars knows as sorted by them, the streaming engine panics where it compares
-    /// two values of that column, which takes values in both tables.
+    /// alike by it. Where `sort` or `set_sorted` of the plan makes both known so, the streaming
+    /// engine panics where the column holds values in both tables, and takes every other call.
+    /// Where the sorted flag of each `DataFrame` is the only mark of the order, Polars reads the
+    /// place of the nulls from the last row, and can refuse the call instead, such as one whose
+    /// column holds nulls alone in one table, where the other has no rows or values sorted with
+    /// nulls first. Two or more `by` columns may hold such a column. On tables that Polars knows
+    /// as sorted by them, the streaming engine panics where it compares two values of that column,
+    /// which takes values in both tables.
     AsofByColumnIsNotNestedAlone,
     /// A name that `by_left` writes twice is paired with the same name of `by_right` each time,
     /// and the other way round: Polars refuses two pairs that share one name and not the other at
