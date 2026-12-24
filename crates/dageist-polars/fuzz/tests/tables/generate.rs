@@ -299,6 +299,17 @@ fn argument_expression(
             column(scope.argument),
             Vec::new(),
         )
+    } else if (entry, parameter) == ("Expr.hist", "bins") {
+        // Polars takes no null among the edges, which a column of the sample holds, and edges that
+        // increase, so the edges are the values of the column that are no null, each once and in
+        // order.
+        let values = method(
+            super::build::entry("Expr.drop_nulls"),
+            column(scope.argument),
+            Vec::new(),
+        )?;
+        let once = method(super::build::entry("Expr.unique"), values, Vec::new())?;
+        method(super::build::entry("Expr.sort"), once, Vec::new())
     } else if (entry, parameter) == ("Expr.str.to_integer", "base") {
         // The base 10, which is a scalar of a base, where a column of the sample holds 1, which is
         // no base, and Polars refuses it where it parses a string.

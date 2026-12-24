@@ -2662,6 +2662,25 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.hist",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "execution"
+          },
+          "reason": "`hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)",
+          "statement": null,
+          "detail": null,
+          "polars": "`hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.implode",
       "verdict": {
         "kind": "allowed",

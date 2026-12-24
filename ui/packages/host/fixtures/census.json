@@ -960,6 +960,18 @@
       "statement": "A `having` predicate must be one value per group. Use an aggregation such as `sum`, `first` or `all`."
     },
     {
+      "name": "hist-bins-are-no-string-or-struct",
+      "statement": "`bins` of `hist` takes no `String` or `Struct` expression. Cast `bins` to a numeric dtype, or give a list of edges."
+    },
+    {
+      "name": "hist-bins-increase",
+      "statement": "`bins` of `hist` written as a list must hold no null, increase as `Float64`, and hold no float where the first edge is an integer. Correct `bins`."
+    },
+    {
+      "name": "hist-takes-bins-or-a-bin-count",
+      "statement": "`hist` takes `bins` or `bin_count`, and not both. Remove one of them."
+    },
+    {
       "name": "holidays-are-a-list-of-dates",
       "statement": "`holidays` must be of dtype `List(Date)`. Cast it to `List(Date)`, or give a list literal of dates."
     },
@@ -1061,7 +1073,7 @@
     },
     {
       "name": "range-is-valid",
-      "statement": "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`. Correct the argument."
+      "statement": "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`; `hist` `0 <= bin_count <= 4294967295`. Correct the argument."
     },
     {
       "name": "reinterpret-takes-signed-or-a-dtype",

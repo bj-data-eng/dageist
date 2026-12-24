@@ -6,7 +6,7 @@ use dageist_engine_contract::{
     Call, Dtype, Expression, NamedArgument, Root, Rule, Segment, TimeUnit, Value,
 };
 
-use crate::allowed::StringListLiteral;
+use crate::allowed::{ListElement, StringListLiteral, list_literal_dtype};
 use crate::arguments::validate_argument_sequence;
 use crate::datetime::{Part, Parts};
 use crate::parsing::TemporalParse;
@@ -287,6 +287,10 @@ impl ArgumentValue for Value {
             Self::List(items) => ArgumentView::Many(items),
         }
     }
+
+    fn is_null(&self) -> bool {
+        matches!(self, Self::Boolean(None))
+    }
 }
 
 /// The patterns the call was given that are regular expressions, each by its parameter's name and
@@ -479,6 +483,111 @@ pub fn reshape_dimensions_refused(call: &Call) -> Option<(&'static str, Rule, St
         }
     }
     None
+}
+
+/// The elements of the list literal that `call` gives `hist` as its `bins`, or `None` where the
+/// call is no `hist` or is given no list.
+fn hist_list(call: &Call) -> Option<&[Value]> {
+    if call.entry_id() != "Expr.hist" {
+        return None;
+    }
+    match call.argument("bins")? {
+        Value::List(items) => Some(items),
+        _ => None,
+    }
+}
+
+/// The rule that refuses the `bin_count` of `hist`, where it is one that makes no histogram: a
+/// negative integer, which Python refuses before it asks Polars, and one past what a column holds.
+#[must_use]
+pub fn hist_bin_count_refused(call: &Call) -> Option<(Rule, String)> {
+    if call.entry_id() != "Expr.hist" {
+        return None;
+    }
+    let Value::Integer(count) = call.argument("bin_count")? else {
+        return None;
+    };
+    u64::try_from(*count)
+        .ok()
+        .filter(|count| *count <= MOST_VALUES)
+        .is_none()
+        .then(|| {
+            (
+                Rule::RangeIsValid,
+                format!("`bin_count={count}` is not in `0 <= bin_count <= {MOST_VALUES}`"),
+            )
+        })
+}
+
+/// The elements of the list of edges that `call` gives `hist`, as Python's `Series` reads them, or
+/// `None` where it is given no list of integers, floats and nulls.
+fn hist_elements(call: &Call) -> Option<Vec<ListElement>> {
+    hist_list(call)?
+        .iter()
+        .map(|item| match item {
+            Value::Integer(_) => Some(ListElement::Integer),
+            Value::Float(_) => Some(ListElement::Float),
+            Value::Boolean(None) => Some(ListElement::Null),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The rule that refuses the list of edges of `hist` that Python's `Series` takes as no one dtype,
+/// in Python's words.
+#[must_use]
+pub fn hist_list_type_refused(call: &Call) -> Option<(Rule, String)> {
+    list_literal_dtype(&hist_elements(call)?, None)
+        .err()
+        .map(|(_, said)| (Rule::HistBinsIncrease, said))
+}
+
+/// The rule that refuses the list of edges of `hist` that holds a null, in Polars' words.
+#[must_use]
+pub fn hist_list_null_refused(call: &Call) -> Option<(Rule, String)> {
+    hist_elements(call)?.contains(&ListElement::Null).then(|| {
+        (
+            Rule::HistBinsIncrease,
+            "nulls not supported in 'bins' argument".to_owned(),
+        )
+    })
+}
+
+/// The rule that refuses `hist` what it is given beside its `bins`, in Polars' words: a
+/// `bin_count` beside `bins`, and a list of edges that does not increase as `Float64`.
+#[must_use]
+pub fn hist_given_refused(call: &Call) -> Option<(Rule, String)> {
+    if call.entry_id() != "Expr.hist" {
+        return None;
+    }
+    if call.argument("bins").is_some() && call.argument("bin_count").is_some() {
+        return Some((
+            Rule::HistTakesBinsOrABinCount,
+            "can only provide one of `bin_count` or `bins`".to_owned(),
+        ));
+    }
+    let edges: Vec<f64> = hist_list(call)?
+        .iter()
+        .map(|item| match item {
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "Polars compares the edges as `Float64` values"
+            )]
+            Value::Integer(edge) => Some(*edge as f64),
+            Value::Float(edge) => Some(*edge),
+            _ => None,
+        })
+        .collect::<Option<_>>()?;
+    // Polars refuses an edge that is not above the one before it, which a NaN is not held to.
+    edges
+        .windows(2)
+        .any(|pair| pair[1] - pair[0] <= 0.0)
+        .then(|| {
+            (
+                Rule::HistBinsIncrease,
+                "bins must increase monotonically".to_owned(),
+            )
+        })
 }
 
 /// What the keys of the step `unique` are refused for, where they are an empty list literal: the

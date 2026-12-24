@@ -35,7 +35,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 263382 combinations: 56872 allowed; 136763 refused when Polars resolved the schema, 69747 when it ran the rows, 0 when it ran the empty table.
+# 264084 combinations: 57158 allowed; 136763 refused when Polars resolved the schema, 70163 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.abs | - | Array(Int64, 2) | - | refused rows: `abs` operation not supported for dtype `array[i64, 2]`
 Expr.abs | - | Boolean | - | refused rows: `abs` operation not supported for dtype `bool`
@@ -84496,6 +84496,708 @@ Expr.head | n | UInt8 | UInt16 | allowed UInt8 counted
 Expr.head | n | UInt8 | UInt32 | allowed UInt8 counted
 Expr.head | n | UInt8 | UInt64 | allowed UInt8 counted
 Expr.head | n | UInt8 | UInt8 | allowed UInt8 counted
+Expr.hist | - | Array(Int64, 2) | - | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | - | Boolean | - | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | - | Date | - | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | - | Datetime(us) | - | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | - | Datetime(us, UTC) | - | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | - | Decimal(10, 2) | - | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | - | Duration(us) | - | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | - | Float16 | - | allowed UInt32 counted
+Expr.hist | - | Float32 | - | allowed UInt32 counted
+Expr.hist | - | Float64 | - | allowed UInt32 counted
+Expr.hist | - | Int128 | - | allowed UInt32 counted
+Expr.hist | - | Int16 | - | allowed UInt32 counted
+Expr.hist | - | Int32 | - | allowed UInt32 counted
+Expr.hist | - | Int64 | - | allowed UInt32 counted
+Expr.hist | - | Int8 | - | allowed UInt32 counted
+Expr.hist | - | List(Int64) | - | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | - | List(String) | - | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | - | Null | - | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | - | String | - | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | - | Struct(x: Int64, y: String) | - | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | - | Time | - | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | - | UInt128 | - | allowed UInt32 counted
+Expr.hist | - | UInt16 | - | allowed UInt32 counted
+Expr.hist | - | UInt32 | - | allowed UInt32 counted
+Expr.hist | - | UInt64 | - | allowed UInt32 counted
+Expr.hist | - | UInt8 | - | allowed UInt32 counted
+Expr.hist | bins | Array(Int64, 2) | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Array(Int64, 2) | Boolean | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | Date | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | Datetime(us) | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | Datetime(us, UTC) | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | Decimal(10, 2) | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | Duration(us) | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | Float16 | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | Float32 | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | Float64 | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | Int128 | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | Int16 | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | Int32 | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | Int64 | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | Int8 | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Array(Int64, 2) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Array(Int64, 2) | Null | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Array(Int64, 2) | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Array(Int64, 2) | Time | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | UInt128 | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | UInt16 | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | UInt32 | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | UInt64 | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Array(Int64, 2) | UInt8 | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | bins | Boolean | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Boolean | Boolean | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | Date | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | Datetime(us) | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | Datetime(us, UTC) | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | Decimal(10, 2) | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | Duration(us) | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | Float16 | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | Float32 | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | Float64 | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | Int128 | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | Int16 | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | Int32 | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | Int64 | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | Int8 | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Boolean | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Boolean | Null | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Boolean | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Boolean | Time | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | UInt128 | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | UInt16 | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | UInt32 | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | UInt64 | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Boolean | UInt8 | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | bins | Date | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Date | Boolean | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | Date | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | Datetime(us) | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | Datetime(us, UTC) | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | Decimal(10, 2) | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | Duration(us) | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | Float16 | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | Float32 | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | Float64 | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | Int128 | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | Int16 | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | Int32 | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | Int64 | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | Int8 | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Date | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Date | Null | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Date | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Date | Time | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | UInt128 | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | UInt16 | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | UInt32 | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | UInt64 | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Date | UInt8 | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Datetime(us) | Boolean | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | Date | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | Datetime(us) | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | Datetime(us, UTC) | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | Decimal(10, 2) | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | Duration(us) | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | Float16 | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | Float32 | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | Float64 | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | Int128 | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | Int16 | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | Int32 | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | Int64 | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | Int8 | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Datetime(us) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Datetime(us) | Null | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Datetime(us) | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Datetime(us) | Time | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | UInt128 | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | UInt16 | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | UInt32 | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | UInt64 | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us) | UInt8 | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Datetime(us, UTC) | Boolean | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | Date | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | Datetime(us) | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | Datetime(us, UTC) | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | Decimal(10, 2) | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | Duration(us) | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | Float16 | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | Float32 | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | Float64 | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | Int128 | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | Int16 | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | Int32 | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | Int64 | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | Int8 | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Datetime(us, UTC) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Datetime(us, UTC) | Null | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Datetime(us, UTC) | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Datetime(us, UTC) | Time | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | UInt128 | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | UInt16 | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | UInt32 | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | UInt64 | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Datetime(us, UTC) | UInt8 | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Decimal(10, 2) | Boolean | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | Date | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | Datetime(us) | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | Datetime(us, UTC) | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | Decimal(10, 2) | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | Duration(us) | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | Float16 | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | Float32 | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | Float64 | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | Int128 | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | Int16 | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | Int32 | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | Int64 | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | Int8 | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Decimal(10, 2) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Decimal(10, 2) | Null | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Decimal(10, 2) | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Decimal(10, 2) | Time | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | UInt128 | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | UInt16 | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | UInt32 | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | UInt64 | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Decimal(10, 2) | UInt8 | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Duration(us) | Boolean | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | Date | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | Datetime(us) | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | Datetime(us, UTC) | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | Decimal(10, 2) | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | Duration(us) | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | Float16 | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | Float32 | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | Float64 | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | Int128 | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | Int16 | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | Int32 | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | Int64 | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | Int8 | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Duration(us) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Duration(us) | Null | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Duration(us) | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Duration(us) | Time | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | UInt128 | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | UInt16 | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | UInt32 | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | UInt64 | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Duration(us) | UInt8 | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | bins | Float16 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Float16 | Boolean | allowed UInt32 counted
+Expr.hist | bins | Float16 | Date | allowed UInt32 counted
+Expr.hist | bins | Float16 | Datetime(us) | allowed UInt32 counted
+Expr.hist | bins | Float16 | Datetime(us, UTC) | allowed UInt32 counted
+Expr.hist | bins | Float16 | Decimal(10, 2) | allowed UInt32 counted
+Expr.hist | bins | Float16 | Duration(us) | allowed UInt32 counted
+Expr.hist | bins | Float16 | Float16 | allowed UInt32 counted
+Expr.hist | bins | Float16 | Float32 | allowed UInt32 counted
+Expr.hist | bins | Float16 | Float64 | allowed UInt32 counted
+Expr.hist | bins | Float16 | Int128 | allowed UInt32 counted
+Expr.hist | bins | Float16 | Int16 | allowed UInt32 counted
+Expr.hist | bins | Float16 | Int32 | allowed UInt32 counted
+Expr.hist | bins | Float16 | Int64 | allowed UInt32 counted
+Expr.hist | bins | Float16 | Int8 | allowed UInt32 counted
+Expr.hist | bins | Float16 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Float16 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Float16 | Null | allowed UInt32 counted
+Expr.hist | bins | Float16 | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Float16 | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Float16 | Time | allowed UInt32 counted
+Expr.hist | bins | Float16 | UInt128 | allowed UInt32 counted
+Expr.hist | bins | Float16 | UInt16 | allowed UInt32 counted
+Expr.hist | bins | Float16 | UInt32 | allowed UInt32 counted
+Expr.hist | bins | Float16 | UInt64 | allowed UInt32 counted
+Expr.hist | bins | Float16 | UInt8 | allowed UInt32 counted
+Expr.hist | bins | Float32 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Float32 | Boolean | allowed UInt32 counted
+Expr.hist | bins | Float32 | Date | allowed UInt32 counted
+Expr.hist | bins | Float32 | Datetime(us) | allowed UInt32 counted
+Expr.hist | bins | Float32 | Datetime(us, UTC) | allowed UInt32 counted
+Expr.hist | bins | Float32 | Decimal(10, 2) | allowed UInt32 counted
+Expr.hist | bins | Float32 | Duration(us) | allowed UInt32 counted
+Expr.hist | bins | Float32 | Float16 | allowed UInt32 counted
+Expr.hist | bins | Float32 | Float32 | allowed UInt32 counted
+Expr.hist | bins | Float32 | Float64 | allowed UInt32 counted
+Expr.hist | bins | Float32 | Int128 | allowed UInt32 counted
+Expr.hist | bins | Float32 | Int16 | allowed UInt32 counted
+Expr.hist | bins | Float32 | Int32 | allowed UInt32 counted
+Expr.hist | bins | Float32 | Int64 | allowed UInt32 counted
+Expr.hist | bins | Float32 | Int8 | allowed UInt32 counted
+Expr.hist | bins | Float32 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Float32 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Float32 | Null | allowed UInt32 counted
+Expr.hist | bins | Float32 | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Float32 | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Float32 | Time | allowed UInt32 counted
+Expr.hist | bins | Float32 | UInt128 | allowed UInt32 counted
+Expr.hist | bins | Float32 | UInt16 | allowed UInt32 counted
+Expr.hist | bins | Float32 | UInt32 | allowed UInt32 counted
+Expr.hist | bins | Float32 | UInt64 | allowed UInt32 counted
+Expr.hist | bins | Float32 | UInt8 | allowed UInt32 counted
+Expr.hist | bins | Float64 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Float64 | Boolean | allowed UInt32 counted
+Expr.hist | bins | Float64 | Date | allowed UInt32 counted
+Expr.hist | bins | Float64 | Datetime(us) | allowed UInt32 counted
+Expr.hist | bins | Float64 | Datetime(us, UTC) | allowed UInt32 counted
+Expr.hist | bins | Float64 | Decimal(10, 2) | allowed UInt32 counted
+Expr.hist | bins | Float64 | Duration(us) | allowed UInt32 counted
+Expr.hist | bins | Float64 | Float16 | allowed UInt32 counted
+Expr.hist | bins | Float64 | Float32 | allowed UInt32 counted
+Expr.hist | bins | Float64 | Float64 | allowed UInt32 counted
+Expr.hist | bins | Float64 | Int128 | allowed UInt32 counted
+Expr.hist | bins | Float64 | Int16 | allowed UInt32 counted
+Expr.hist | bins | Float64 | Int32 | allowed UInt32 counted
+Expr.hist | bins | Float64 | Int64 | allowed UInt32 counted
+Expr.hist | bins | Float64 | Int8 | allowed UInt32 counted
+Expr.hist | bins | Float64 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Float64 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Float64 | Null | allowed UInt32 counted
+Expr.hist | bins | Float64 | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Float64 | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Float64 | Time | allowed UInt32 counted
+Expr.hist | bins | Float64 | UInt128 | allowed UInt32 counted
+Expr.hist | bins | Float64 | UInt16 | allowed UInt32 counted
+Expr.hist | bins | Float64 | UInt32 | allowed UInt32 counted
+Expr.hist | bins | Float64 | UInt64 | allowed UInt32 counted
+Expr.hist | bins | Float64 | UInt8 | allowed UInt32 counted
+Expr.hist | bins | Int128 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Int128 | Boolean | allowed UInt32 counted
+Expr.hist | bins | Int128 | Date | allowed UInt32 counted
+Expr.hist | bins | Int128 | Datetime(us) | allowed UInt32 counted
+Expr.hist | bins | Int128 | Datetime(us, UTC) | allowed UInt32 counted
+Expr.hist | bins | Int128 | Decimal(10, 2) | allowed UInt32 counted
+Expr.hist | bins | Int128 | Duration(us) | allowed UInt32 counted
+Expr.hist | bins | Int128 | Float16 | allowed UInt32 counted
+Expr.hist | bins | Int128 | Float32 | allowed UInt32 counted
+Expr.hist | bins | Int128 | Float64 | allowed UInt32 counted
+Expr.hist | bins | Int128 | Int128 | allowed UInt32 counted
+Expr.hist | bins | Int128 | Int16 | allowed UInt32 counted
+Expr.hist | bins | Int128 | Int32 | allowed UInt32 counted
+Expr.hist | bins | Int128 | Int64 | allowed UInt32 counted
+Expr.hist | bins | Int128 | Int8 | allowed UInt32 counted
+Expr.hist | bins | Int128 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Int128 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Int128 | Null | allowed UInt32 counted
+Expr.hist | bins | Int128 | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Int128 | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Int128 | Time | allowed UInt32 counted
+Expr.hist | bins | Int128 | UInt128 | allowed UInt32 counted
+Expr.hist | bins | Int128 | UInt16 | allowed UInt32 counted
+Expr.hist | bins | Int128 | UInt32 | allowed UInt32 counted
+Expr.hist | bins | Int128 | UInt64 | allowed UInt32 counted
+Expr.hist | bins | Int128 | UInt8 | allowed UInt32 counted
+Expr.hist | bins | Int16 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Int16 | Boolean | allowed UInt32 counted
+Expr.hist | bins | Int16 | Date | allowed UInt32 counted
+Expr.hist | bins | Int16 | Datetime(us) | allowed UInt32 counted
+Expr.hist | bins | Int16 | Datetime(us, UTC) | allowed UInt32 counted
+Expr.hist | bins | Int16 | Decimal(10, 2) | allowed UInt32 counted
+Expr.hist | bins | Int16 | Duration(us) | allowed UInt32 counted
+Expr.hist | bins | Int16 | Float16 | allowed UInt32 counted
+Expr.hist | bins | Int16 | Float32 | allowed UInt32 counted
+Expr.hist | bins | Int16 | Float64 | allowed UInt32 counted
+Expr.hist | bins | Int16 | Int128 | allowed UInt32 counted
+Expr.hist | bins | Int16 | Int16 | allowed UInt32 counted
+Expr.hist | bins | Int16 | Int32 | allowed UInt32 counted
+Expr.hist | bins | Int16 | Int64 | allowed UInt32 counted
+Expr.hist | bins | Int16 | Int8 | allowed UInt32 counted
+Expr.hist | bins | Int16 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Int16 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Int16 | Null | allowed UInt32 counted
+Expr.hist | bins | Int16 | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Int16 | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Int16 | Time | allowed UInt32 counted
+Expr.hist | bins | Int16 | UInt128 | allowed UInt32 counted
+Expr.hist | bins | Int16 | UInt16 | allowed UInt32 counted
+Expr.hist | bins | Int16 | UInt32 | allowed UInt32 counted
+Expr.hist | bins | Int16 | UInt64 | allowed UInt32 counted
+Expr.hist | bins | Int16 | UInt8 | allowed UInt32 counted
+Expr.hist | bins | Int32 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Int32 | Boolean | allowed UInt32 counted
+Expr.hist | bins | Int32 | Date | allowed UInt32 counted
+Expr.hist | bins | Int32 | Datetime(us) | allowed UInt32 counted
+Expr.hist | bins | Int32 | Datetime(us, UTC) | allowed UInt32 counted
+Expr.hist | bins | Int32 | Decimal(10, 2) | allowed UInt32 counted
+Expr.hist | bins | Int32 | Duration(us) | allowed UInt32 counted
+Expr.hist | bins | Int32 | Float16 | allowed UInt32 counted
+Expr.hist | bins | Int32 | Float32 | allowed UInt32 counted
+Expr.hist | bins | Int32 | Float64 | allowed UInt32 counted
+Expr.hist | bins | Int32 | Int128 | allowed UInt32 counted
+Expr.hist | bins | Int32 | Int16 | allowed UInt32 counted
+Expr.hist | bins | Int32 | Int32 | allowed UInt32 counted
+Expr.hist | bins | Int32 | Int64 | allowed UInt32 counted
+Expr.hist | bins | Int32 | Int8 | allowed UInt32 counted
+Expr.hist | bins | Int32 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Int32 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Int32 | Null | allowed UInt32 counted
+Expr.hist | bins | Int32 | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Int32 | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Int32 | Time | allowed UInt32 counted
+Expr.hist | bins | Int32 | UInt128 | allowed UInt32 counted
+Expr.hist | bins | Int32 | UInt16 | allowed UInt32 counted
+Expr.hist | bins | Int32 | UInt32 | allowed UInt32 counted
+Expr.hist | bins | Int32 | UInt64 | allowed UInt32 counted
+Expr.hist | bins | Int32 | UInt8 | allowed UInt32 counted
+Expr.hist | bins | Int64 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Int64 | Boolean | allowed UInt32 counted
+Expr.hist | bins | Int64 | Date | allowed UInt32 counted
+Expr.hist | bins | Int64 | Datetime(us) | allowed UInt32 counted
+Expr.hist | bins | Int64 | Datetime(us, UTC) | allowed UInt32 counted
+Expr.hist | bins | Int64 | Decimal(10, 2) | allowed UInt32 counted
+Expr.hist | bins | Int64 | Duration(us) | allowed UInt32 counted
+Expr.hist | bins | Int64 | Float16 | allowed UInt32 counted
+Expr.hist | bins | Int64 | Float32 | allowed UInt32 counted
+Expr.hist | bins | Int64 | Float64 | allowed UInt32 counted
+Expr.hist | bins | Int64 | Int128 | allowed UInt32 counted
+Expr.hist | bins | Int64 | Int16 | allowed UInt32 counted
+Expr.hist | bins | Int64 | Int32 | allowed UInt32 counted
+Expr.hist | bins | Int64 | Int64 | allowed UInt32 counted
+Expr.hist | bins | Int64 | Int8 | allowed UInt32 counted
+Expr.hist | bins | Int64 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Int64 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Int64 | Null | allowed UInt32 counted
+Expr.hist | bins | Int64 | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Int64 | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Int64 | Time | allowed UInt32 counted
+Expr.hist | bins | Int64 | UInt128 | allowed UInt32 counted
+Expr.hist | bins | Int64 | UInt16 | allowed UInt32 counted
+Expr.hist | bins | Int64 | UInt32 | allowed UInt32 counted
+Expr.hist | bins | Int64 | UInt64 | allowed UInt32 counted
+Expr.hist | bins | Int64 | UInt8 | allowed UInt32 counted
+Expr.hist | bins | Int8 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Int8 | Boolean | allowed UInt32 counted
+Expr.hist | bins | Int8 | Date | allowed UInt32 counted
+Expr.hist | bins | Int8 | Datetime(us) | allowed UInt32 counted
+Expr.hist | bins | Int8 | Datetime(us, UTC) | allowed UInt32 counted
+Expr.hist | bins | Int8 | Decimal(10, 2) | allowed UInt32 counted
+Expr.hist | bins | Int8 | Duration(us) | allowed UInt32 counted
+Expr.hist | bins | Int8 | Float16 | allowed UInt32 counted
+Expr.hist | bins | Int8 | Float32 | allowed UInt32 counted
+Expr.hist | bins | Int8 | Float64 | allowed UInt32 counted
+Expr.hist | bins | Int8 | Int128 | allowed UInt32 counted
+Expr.hist | bins | Int8 | Int16 | allowed UInt32 counted
+Expr.hist | bins | Int8 | Int32 | allowed UInt32 counted
+Expr.hist | bins | Int8 | Int64 | allowed UInt32 counted
+Expr.hist | bins | Int8 | Int8 | allowed UInt32 counted
+Expr.hist | bins | Int8 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Int8 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Int8 | Null | allowed UInt32 counted
+Expr.hist | bins | Int8 | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Int8 | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Int8 | Time | allowed UInt32 counted
+Expr.hist | bins | Int8 | UInt128 | allowed UInt32 counted
+Expr.hist | bins | Int8 | UInt16 | allowed UInt32 counted
+Expr.hist | bins | Int8 | UInt32 | allowed UInt32 counted
+Expr.hist | bins | Int8 | UInt64 | allowed UInt32 counted
+Expr.hist | bins | Int8 | UInt8 | allowed UInt32 counted
+Expr.hist | bins | List(Int64) | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | List(Int64) | Boolean | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | Date | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | Datetime(us) | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | Datetime(us, UTC) | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | Decimal(10, 2) | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | Duration(us) | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | Float16 | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | Float32 | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | Float64 | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | Int128 | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | Int16 | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | Int32 | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | Int64 | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | Int8 | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | List(Int64) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | List(Int64) | Null | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | List(Int64) | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | List(Int64) | Time | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | UInt128 | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | UInt16 | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | UInt32 | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | UInt64 | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(Int64) | UInt8 | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | bins | List(String) | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | List(String) | Boolean | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | Date | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | Datetime(us) | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | Datetime(us, UTC) | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | Decimal(10, 2) | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | Duration(us) | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | Float16 | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | Float32 | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | Float64 | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | Int128 | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | Int16 | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | Int32 | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | Int64 | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | Int8 | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | List(String) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | List(String) | Null | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | List(String) | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | List(String) | Time | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | UInt128 | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | UInt16 | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | UInt32 | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | UInt64 | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | List(String) | UInt8 | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | bins | Null | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Null | Boolean | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | Date | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | Datetime(us) | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | Datetime(us, UTC) | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | Decimal(10, 2) | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | Duration(us) | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | Float16 | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | Float32 | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | Float64 | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | Int128 | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | Int16 | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | Int32 | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | Int64 | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | Int8 | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Null | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Null | Null | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Null | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Null | Time | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | UInt128 | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | UInt16 | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | UInt32 | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | UInt64 | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | Null | UInt8 | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | bins | String | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | String | Boolean | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | Date | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | Datetime(us) | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | Datetime(us, UTC) | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | Decimal(10, 2) | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | Duration(us) | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | Float16 | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | Float32 | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | Float64 | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | Int128 | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | Int16 | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | Int32 | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | Int64 | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | Int8 | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | String | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | String | Null | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | String | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | String | Time | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | UInt128 | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | UInt16 | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | UInt32 | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | UInt64 | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | String | UInt8 | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Struct(x: Int64, y: String) | Boolean | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | Date | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | Datetime(us) | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | Datetime(us, UTC) | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | Decimal(10, 2) | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | Duration(us) | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | Float16 | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | Float32 | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | Float64 | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | Int128 | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | Int16 | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | Int32 | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | Int64 | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | Int8 | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Struct(x: Int64, y: String) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Struct(x: Int64, y: String) | Null | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Struct(x: Int64, y: String) | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Struct(x: Int64, y: String) | Time | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | UInt128 | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | UInt16 | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | UInt32 | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | UInt64 | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Struct(x: Int64, y: String) | UInt8 | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | bins | Time | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Time | Boolean | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | Date | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | Datetime(us) | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | Datetime(us, UTC) | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | Decimal(10, 2) | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | Duration(us) | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | Float16 | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | Float32 | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | Float64 | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | Int128 | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | Int16 | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | Int32 | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | Int64 | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | Int8 | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | Time | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | Time | Null | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | Time | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | Time | Time | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | UInt128 | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | UInt16 | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | UInt32 | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | UInt64 | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | Time | UInt8 | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | bins | UInt128 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | UInt128 | Boolean | allowed UInt32 counted
+Expr.hist | bins | UInt128 | Date | allowed UInt32 counted
+Expr.hist | bins | UInt128 | Datetime(us) | allowed UInt32 counted
+Expr.hist | bins | UInt128 | Datetime(us, UTC) | allowed UInt32 counted
+Expr.hist | bins | UInt128 | Decimal(10, 2) | allowed UInt32 counted
+Expr.hist | bins | UInt128 | Duration(us) | allowed UInt32 counted
+Expr.hist | bins | UInt128 | Float16 | allowed UInt32 counted
+Expr.hist | bins | UInt128 | Float32 | allowed UInt32 counted
+Expr.hist | bins | UInt128 | Float64 | allowed UInt32 counted
+Expr.hist | bins | UInt128 | Int128 | allowed UInt32 counted
+Expr.hist | bins | UInt128 | Int16 | allowed UInt32 counted
+Expr.hist | bins | UInt128 | Int32 | allowed UInt32 counted
+Expr.hist | bins | UInt128 | Int64 | allowed UInt32 counted
+Expr.hist | bins | UInt128 | Int8 | allowed UInt32 counted
+Expr.hist | bins | UInt128 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | UInt128 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | UInt128 | Null | allowed UInt32 counted
+Expr.hist | bins | UInt128 | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | UInt128 | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | UInt128 | Time | allowed UInt32 counted
+Expr.hist | bins | UInt128 | UInt128 | allowed UInt32 counted
+Expr.hist | bins | UInt128 | UInt16 | allowed UInt32 counted
+Expr.hist | bins | UInt128 | UInt32 | allowed UInt32 counted
+Expr.hist | bins | UInt128 | UInt64 | allowed UInt32 counted
+Expr.hist | bins | UInt128 | UInt8 | allowed UInt32 counted
+Expr.hist | bins | UInt16 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | UInt16 | Boolean | allowed UInt32 counted
+Expr.hist | bins | UInt16 | Date | allowed UInt32 counted
+Expr.hist | bins | UInt16 | Datetime(us) | allowed UInt32 counted
+Expr.hist | bins | UInt16 | Datetime(us, UTC) | allowed UInt32 counted
+Expr.hist | bins | UInt16 | Decimal(10, 2) | allowed UInt32 counted
+Expr.hist | bins | UInt16 | Duration(us) | allowed UInt32 counted
+Expr.hist | bins | UInt16 | Float16 | allowed UInt32 counted
+Expr.hist | bins | UInt16 | Float32 | allowed UInt32 counted
+Expr.hist | bins | UInt16 | Float64 | allowed UInt32 counted
+Expr.hist | bins | UInt16 | Int128 | allowed UInt32 counted
+Expr.hist | bins | UInt16 | Int16 | allowed UInt32 counted
+Expr.hist | bins | UInt16 | Int32 | allowed UInt32 counted
+Expr.hist | bins | UInt16 | Int64 | allowed UInt32 counted
+Expr.hist | bins | UInt16 | Int8 | allowed UInt32 counted
+Expr.hist | bins | UInt16 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | UInt16 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | UInt16 | Null | allowed UInt32 counted
+Expr.hist | bins | UInt16 | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | UInt16 | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | UInt16 | Time | allowed UInt32 counted
+Expr.hist | bins | UInt16 | UInt128 | allowed UInt32 counted
+Expr.hist | bins | UInt16 | UInt16 | allowed UInt32 counted
+Expr.hist | bins | UInt16 | UInt32 | allowed UInt32 counted
+Expr.hist | bins | UInt16 | UInt64 | allowed UInt32 counted
+Expr.hist | bins | UInt16 | UInt8 | allowed UInt32 counted
+Expr.hist | bins | UInt32 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | UInt32 | Boolean | allowed UInt32 counted
+Expr.hist | bins | UInt32 | Date | allowed UInt32 counted
+Expr.hist | bins | UInt32 | Datetime(us) | allowed UInt32 counted
+Expr.hist | bins | UInt32 | Datetime(us, UTC) | allowed UInt32 counted
+Expr.hist | bins | UInt32 | Decimal(10, 2) | allowed UInt32 counted
+Expr.hist | bins | UInt32 | Duration(us) | allowed UInt32 counted
+Expr.hist | bins | UInt32 | Float16 | allowed UInt32 counted
+Expr.hist | bins | UInt32 | Float32 | allowed UInt32 counted
+Expr.hist | bins | UInt32 | Float64 | allowed UInt32 counted
+Expr.hist | bins | UInt32 | Int128 | allowed UInt32 counted
+Expr.hist | bins | UInt32 | Int16 | allowed UInt32 counted
+Expr.hist | bins | UInt32 | Int32 | allowed UInt32 counted
+Expr.hist | bins | UInt32 | Int64 | allowed UInt32 counted
+Expr.hist | bins | UInt32 | Int8 | allowed UInt32 counted
+Expr.hist | bins | UInt32 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | UInt32 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | UInt32 | Null | allowed UInt32 counted
+Expr.hist | bins | UInt32 | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | UInt32 | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | UInt32 | Time | allowed UInt32 counted
+Expr.hist | bins | UInt32 | UInt128 | allowed UInt32 counted
+Expr.hist | bins | UInt32 | UInt16 | allowed UInt32 counted
+Expr.hist | bins | UInt32 | UInt32 | allowed UInt32 counted
+Expr.hist | bins | UInt32 | UInt64 | allowed UInt32 counted
+Expr.hist | bins | UInt32 | UInt8 | allowed UInt32 counted
+Expr.hist | bins | UInt64 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | UInt64 | Boolean | allowed UInt32 counted
+Expr.hist | bins | UInt64 | Date | allowed UInt32 counted
+Expr.hist | bins | UInt64 | Datetime(us) | allowed UInt32 counted
+Expr.hist | bins | UInt64 | Datetime(us, UTC) | allowed UInt32 counted
+Expr.hist | bins | UInt64 | Decimal(10, 2) | allowed UInt32 counted
+Expr.hist | bins | UInt64 | Duration(us) | allowed UInt32 counted
+Expr.hist | bins | UInt64 | Float16 | allowed UInt32 counted
+Expr.hist | bins | UInt64 | Float32 | allowed UInt32 counted
+Expr.hist | bins | UInt64 | Float64 | allowed UInt32 counted
+Expr.hist | bins | UInt64 | Int128 | allowed UInt32 counted
+Expr.hist | bins | UInt64 | Int16 | allowed UInt32 counted
+Expr.hist | bins | UInt64 | Int32 | allowed UInt32 counted
+Expr.hist | bins | UInt64 | Int64 | allowed UInt32 counted
+Expr.hist | bins | UInt64 | Int8 | allowed UInt32 counted
+Expr.hist | bins | UInt64 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | UInt64 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | UInt64 | Null | allowed UInt32 counted
+Expr.hist | bins | UInt64 | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | UInt64 | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | UInt64 | Time | allowed UInt32 counted
+Expr.hist | bins | UInt64 | UInt128 | allowed UInt32 counted
+Expr.hist | bins | UInt64 | UInt16 | allowed UInt32 counted
+Expr.hist | bins | UInt64 | UInt32 | allowed UInt32 counted
+Expr.hist | bins | UInt64 | UInt64 | allowed UInt32 counted
+Expr.hist | bins | UInt64 | UInt8 | allowed UInt32 counted
+Expr.hist | bins | UInt8 | Array(Int64, 2) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | UInt8 | Boolean | allowed UInt32 counted
+Expr.hist | bins | UInt8 | Date | allowed UInt32 counted
+Expr.hist | bins | UInt8 | Datetime(us) | allowed UInt32 counted
+Expr.hist | bins | UInt8 | Datetime(us, UTC) | allowed UInt32 counted
+Expr.hist | bins | UInt8 | Decimal(10, 2) | allowed UInt32 counted
+Expr.hist | bins | UInt8 | Duration(us) | allowed UInt32 counted
+Expr.hist | bins | UInt8 | Float16 | allowed UInt32 counted
+Expr.hist | bins | UInt8 | Float32 | allowed UInt32 counted
+Expr.hist | bins | UInt8 | Float64 | allowed UInt32 counted
+Expr.hist | bins | UInt8 | Int128 | allowed UInt32 counted
+Expr.hist | bins | UInt8 | Int16 | allowed UInt32 counted
+Expr.hist | bins | UInt8 | Int32 | allowed UInt32 counted
+Expr.hist | bins | UInt8 | Int64 | allowed UInt32 counted
+Expr.hist | bins | UInt8 | Int8 | allowed UInt32 counted
+Expr.hist | bins | UInt8 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.hist | bins | UInt8 | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.hist | bins | UInt8 | Null | allowed UInt32 counted
+Expr.hist | bins | UInt8 | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `String`
+Expr.hist | bins | UInt8 | Struct(x: Int64, y: String) | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Expr.hist | bins | UInt8 | Time | allowed UInt32 counted
+Expr.hist | bins | UInt8 | UInt128 | allowed UInt32 counted
+Expr.hist | bins | UInt8 | UInt16 | allowed UInt32 counted
+Expr.hist | bins | UInt8 | UInt32 | allowed UInt32 counted
+Expr.hist | bins | UInt8 | UInt64 | allowed UInt32 counted
+Expr.hist | bins | UInt8 | UInt8 | allowed UInt32 counted
 Expr.implode | - | Array(Int64, 2) | - | allowed List(Array(Int64, 2)) one
 Expr.implode | - | Boolean | - | allowed List(Boolean) one
 Expr.implode | - | Date | - | allowed List(Date) one

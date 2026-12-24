@@ -1318,3 +1318,74 @@ fn an_integer_list_literal_is_held_as_the_list_by_a_parameter_that_takes_one() {
         kept.write()
     );
 }
+
+fn binned(bins: Json) -> Json {
+    step(
+        "binned",
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![col_then("a", vec![call("Expr.hist", json!({ "bins": bins }))])]) }),
+    )
+}
+
+#[test]
+fn a_numeric_list_literal_is_held_as_the_list_by_the_edges_of_a_histogram() {
+    let document = read(vec![binned(integer_literal(0))]);
+    let list = |items: Vec<Literal>| {
+        Value::Expression(literal_expression(&Literal::List(items)).expect("a list"))
+    };
+    let location = inside(
+        0,
+        "binned",
+        vec![
+            parameter("exprs"),
+            Segment::Item(0),
+            Segment::Method(0),
+            parameter("bins"),
+        ],
+    );
+    for (items, held) in [
+        (
+            vec![Literal::Integer(1), Literal::Integer(3)],
+            vec![json!({ "integer": 1 }), json!({ "integer": 3 })],
+        ),
+        (
+            vec![Literal::Float(1.5), Literal::Float(2.5)],
+            vec![json!({ "float": 1.5 }), json!({ "float": 2.5 })],
+        ),
+        (
+            vec![Literal::Float(2.5), Literal::Integer(9)],
+            vec![json!({ "float": 2.5 }), json!({ "integer": 9 })],
+        ),
+        (Vec::new(), Vec::new()),
+    ] {
+        let edited = document.set_argument(&location, list(items)).expect("set");
+        assert_steps(&edited, vec![binned(many(held))]);
+    }
+    // A list that holds more than numeric values stays the literal, which the walk refuses there.
+    let kept = document
+        .set_argument(
+            &location,
+            list(vec![Literal::Integer(1), Literal::String("a".to_owned())]),
+        )
+        .expect("set");
+    assert!(
+        kept.write().contains("polars.lit"),
+        "the literal stays: {}",
+        kept.write()
+    );
+}
+
+#[test]
+fn a_list_with_a_float_is_no_list_of_the_indices_of_a_gather() {
+    let document = read(vec![gather(integer_literal(0))]);
+    let location = inside(0, "gathered", vec![parameter("indices")]);
+    let floats = literal_expression(&Literal::List(vec![Literal::Float(1.5)])).expect("a list");
+    let kept = document
+        .set_argument(&location, Value::Expression(floats))
+        .expect("set");
+    assert!(
+        kept.write().contains("polars.lit"),
+        "the literal stays: {}",
+        kept.write()
+    );
+}

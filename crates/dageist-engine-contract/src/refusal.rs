@@ -335,7 +335,8 @@ pub enum Rule {
     /// A range or a repeat given as literals is one Polars can build and slice: a non-zero step, an
     /// interval of the time unit its bounds are in, bounds the dtype holds, a count `n >= 0` and,
     /// of it, no negative length to slice any value by; the `n` of `extend_constant`, an
-    /// integer `n >= 0`; and the `by` of `repeat_by`, a value that a `UInt32` holds or a null.
+    /// integer `n >= 0`; the `by` of `repeat_by`, a value that a `UInt32` holds or a null; and the
+    /// `bin_count` of `hist`, an integer that a `UInt32` holds.
     RangeIsValid,
     /// A replacement is given as many new values as old ones, or one, and a strict one a
     /// default of as many values as what it follows, or one. Polars refuses `new` of many values
@@ -510,6 +511,18 @@ pub enum Rule {
     /// with "zip node received non-equal length inputs" at execution, except where the count is
     /// by chance the rows.
     ValuesMeetInCount,
+    /// `bins` of `hist` is no `String` or `Struct` expression: Polars panics at execution where
+    /// the bins hold a string that reads as no numeric value or any struct, or are a literal of
+    /// one. Stricter than Polars, which takes strings that read as numeric values and a column of
+    /// either dtype that holds no value.
+    HistBinsAreNoStringOrStruct,
+    /// `bins` of `hist` written as a list holds no null and increases as `Float64`, which Polars
+    /// refuses at execution whatever the rows, and its edges are of one dtype as Python's `Series`
+    /// takes them, which refuses a float where the first edge is an integer.
+    HistBinsIncrease,
+    /// `hist` is given `bins` or `bin_count` and not both, which Polars refuses at execution
+    /// whatever the rows.
+    HistTakesBinsOrABinCount,
     /// The `holidays` a business-day method is given are a `List` of `Date`: Polars refuses an
     /// expression of any other dtype, a numeric literal without an explicit dtype, a null, a
     /// `Date`, a `List` of another inner dtype or of lists, an `Array` and the others, at schema
@@ -758,7 +771,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 114] = [
+    pub const ALL: [Self; 117] = [
         Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
@@ -808,6 +821,9 @@ impl Rule {
         Self::GroupedNamesAreDistinct,
         Self::HavingCastsToBoolean,
         Self::HavingGivesOneValue,
+        Self::HistBinsAreNoStringOrStruct,
+        Self::HistBinsIncrease,
+        Self::HistTakesBinsOrABinCount,
         Self::HolidaysAreAListOfDates,
         Self::IntegerBaseFitsThirtyTwoBits,
         Self::IsInTakesAList,
@@ -931,6 +947,9 @@ impl Rule {
             Self::GroupedNamesAreDistinct => "grouped-names-are-distinct",
             Self::HavingCastsToBoolean => "having-casts-to-boolean",
             Self::HavingGivesOneValue => "having-gives-one-value",
+            Self::HistBinsAreNoStringOrStruct => "hist-bins-are-no-string-or-struct",
+            Self::HistBinsIncrease => "hist-bins-increase",
+            Self::HistTakesBinsOrABinCount => "hist-takes-bins-or-a-bin-count",
             Self::HolidaysAreAListOfDates => "holidays-are-a-list-of-dates",
             Self::IntegerBaseFitsThirtyTwoBits => "integer-base-fits-thirty-two-bits",
             Self::JsonPathIsValid => "json-path-is-valid",

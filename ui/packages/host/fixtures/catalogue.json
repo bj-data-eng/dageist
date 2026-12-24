@@ -5416,6 +5416,99 @@
       ]
     },
     {
+      "id": "Expr.hist",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "hist",
+      "hint": "count of the values in each bin",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "bins",
+          "shown": "bins",
+          "hint": "edges of the bins, as an expression or a list",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "bin_count",
+          "shown": "bin_count",
+          "hint": "count of bins of equal width, from the minimum to the maximum",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "include_category",
+          "shown": "include_category",
+          "hint": "each bin's interval in a category field",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "include_breakpoint",
+          "shown": "include_breakpoint",
+          "hint": "each bin's upper edge in a breakpoint field",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.implode",
       "applies": "expression",
       "grouped": null,

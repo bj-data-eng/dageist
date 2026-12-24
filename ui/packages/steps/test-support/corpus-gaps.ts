@@ -40,6 +40,7 @@ import {
   under,
   valueSegment,
   whenOf,
+  listedOf,
 } from '../src/model/doc';
 import type { Cover, Gap, RootKind } from '../src/model/limits';
 import { FOUND_BY, coverKey } from '../src/model/limits';
@@ -73,6 +74,8 @@ export interface CorpusFound {
 
 /** Returns whether `value` is one value of the kind `control` draws, or why it is not. */
 function oneFits(control: OneControl, value: ArgumentView): string | null {
+  // A list that a parameter of an expression holds itself is drawn as a literal of that list.
+  if (control.control === 'expression' && listedOf(value) !== null) return null;
   const expected = ((): ReadonlyArray<ArgumentView['kind']> => {
     switch (control.control) {
       case 'expression':

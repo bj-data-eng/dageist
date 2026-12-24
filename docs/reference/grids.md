@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 70 grid files with 455 grids. The engine worker judges the cells of 425 of them.
+The folder has 71 grid files with 462 grids. The engine worker judges the cells of 432 of them.
 
 ## Grid files
 
@@ -30,6 +30,7 @@ The folder has 70 grid files with 455 grids. The engine worker judges the cells 
 | [`group.rs`](../../crates/dageist-polars/fuzz/tests/grids/group.rs) | 8 | Yes | The grids of this file hold a group by of a table, and the aggregation of each group, to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`group_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/group_keys.rs) | 1 | Yes | The grid of this file asks about the keys of a group by. Each key stands with every finish that reads a column, a literal or no column. The table has zero rows or three rows. |
 | [`group_window.rs`](../../crates/dageist-polars/fuzz/tests/grids/group_window.rs) | 2 | No | The grids of this file ask about a window in the aggregates of a group by, or in the condition of its `having`. The keys make as many groups as the table has rows, or fewer, or more. |
+| [`histograms.rs`](../../crates/dageist-polars/fuzz/tests/grids/histograms.rs) | 7 | Yes | The grids of this file hold `Expr.hist` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell, and that the walk gives the dtype that Polars gives at the end of the expression, the fields of the `Struct` included. |
 | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | 12 | Yes | The grids of this file hold to Polars nine functions that combine several expressions. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`join_asof.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) | 9 | Yes | The grids of this file hold to Polars the step `LazyFrame.join_asof`. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`join_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_keys.rs) | 1 | No | The grid of this file asks Polars alone about each join-key case, at schema resolution. The engine tests of the same join keys check the walk's refusal paths, rules and contexts. |
@@ -240,6 +241,13 @@ The folder has 70 grid files with 455 grids. The engine worker judges the cells 
 | `group-shortcuts` | [`group.rs`](../../crates/dageist-polars/fuzz/tests/grids/group.rs) | Yes |
 | `group-window` | [`group_window.rs`](../../crates/dageist-polars/fuzz/tests/grids/group_window.rs) | No |
 | `group-window-having` | [`group_window.rs`](../../crates/dageist-polars/fuzz/tests/grids/group_window.rs) | No |
+| `hist-bin-counts` | [`histograms.rs`](../../crates/dageist-polars/fuzz/tests/grids/histograms.rs) | Yes |
+| `hist-bins` | [`histograms.rs`](../../crates/dageist-polars/fuzz/tests/grids/histograms.rs) | Yes |
+| `hist-columns` | [`histograms.rs`](../../crates/dageist-polars/fuzz/tests/grids/histograms.rs) | Yes |
+| `hist-contexts` | [`histograms.rs`](../../crates/dageist-polars/fuzz/tests/grids/histograms.rs) | Yes |
+| `hist-counts` | [`histograms.rs`](../../crates/dageist-polars/fuzz/tests/grids/histograms.rs) | Yes |
+| `hist-fields` | [`histograms.rs`](../../crates/dageist-polars/fuzz/tests/grids/histograms.rs) | Yes |
+| `hist-forms` | [`histograms.rs`](../../crates/dageist-polars/fuzz/tests/grids/histograms.rs) | Yes |
 | `horizontal-boolean-parameters` | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | Yes |
 | `horizontal-contexts` | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | Yes |
 | `horizontal-forms` | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | Yes |

@@ -1533,10 +1533,12 @@ mod tests {
         let _ = observe_checked(&case);
     }
 
-    /// 3,334 rows of a zero dimension, which the three rows of the campaign's tables make 10,002
-    /// values, just past what the guard holds: were it not wired, Polars would refuse the values.
-    const PAST_SHAPES: [&str; 1] = [
+    /// 3,334 rows of a zero dimension, and as many bins, which the three rows of the campaign's
+    /// tables make 10,002 values, just past what the guard holds: were it not wired, Polars would
+    /// refuse the values, or make a few thousand bins.
+    const PAST_SHAPES: [&str; 2] = [
         r#"{"entry":"Expr.reshape","arguments":{"dimensions":{"list":[{"integer":3334},{"integer":0}]}}}"#,
+        r#"{"entry":"Expr.hist","arguments":{"bin_count":{"integer":3334}}}"#,
     ];
 
     /// `a` times 1, which the guard cannot read, and 400,000 values a row, just past what it

@@ -2,7 +2,7 @@
 
 use dageist_engine_contract::BuildError;
 
-use crate::{Entry, Kind, KindName, Parameter, Shape, ValueType};
+use crate::{Entry, Kind, KindName, ListItems, Parameter, Shape, ValueType};
 
 /// The parts of an argument the parameter metadata can inspect.
 #[derive(Debug)]
@@ -55,6 +55,11 @@ impl<A> ArgumentView<'_, A> {
 pub trait ArgumentValue: Sized {
     /// Borrows the parts that participate in structural validation.
     fn view(&self) -> ArgumentView<'_, Self>;
+
+    /// Whether the argument is a null, as a list of integers or floats may hold.
+    fn is_null(&self) -> bool {
+        false
+    }
 }
 
 const fn expects(kind: Kind) -> &'static str {
@@ -246,11 +251,25 @@ fn check<A: ArgumentValue>(
         (Shape::Many, other) if purpose == CheckPurpose::Admission => {
             Err(ArgumentError::wrong(name, KindName::List.name(), &other))
         }
-        // A list literal of integers, where the parameter is an expression that takes one.
-        (Shape::One, ArgumentView::Many(items)) if parameter.takes_a_list_of_integers() => {
+        // A list literal of integers, or of integers, floats and nulls, where the parameter is an
+        // expression that takes one.
+        (Shape::One, ArgumentView::Many(items)) if let Some(held) = parameter.list_items() => {
             for (at, item) in items.iter().enumerate() {
-                check_kind(name, Kind::Value(ValueType::Integer), item.view(), purpose)
-                    .map_err(|error| error.under(ArgumentPart::Item(at)))?;
+                let checked = match held {
+                    ListItems::Integers => {
+                        check_kind(name, Kind::Value(ValueType::Integer), item.view(), purpose)
+                    }
+                    ListItems::Numeric => match item.view() {
+                        ArgumentView::Integer | ArgumentView::Float => Ok(()),
+                        _ if item.is_null() => Ok(()),
+                        other => Err(ArgumentError::wrong(
+                            name,
+                            KindName::IntegerOrFloat.name(),
+                            &other,
+                        )),
+                    },
+                };
+                checked.map_err(|error| error.under(ArgumentPart::Item(at)))?;
             }
             Ok(())
         }

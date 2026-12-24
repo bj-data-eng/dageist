@@ -244,9 +244,9 @@ export function literalShapeOf(call: CallView): LiteralShape | null {
 }
 
 /**
- * Returns the list of integers an argument is where a parameter that takes an expression holds
- * the list itself, as the indices of a gather do, in the words it is shown by, or `null` where the
- * argument is no list the editor shows a word for.
+ * Returns the list of numeric values an argument is where a parameter that takes an expression
+ * holds the list itself, as the indices of a gather and the edges of a histogram do, in the words
+ * it is shown by, or `null` where the argument is no list the editor shows a word for.
  */
 export function listedOf(argument: ArgumentView | undefined): LiteralShape | null {
   if (argument?.kind !== 'list') return null;

@@ -1837,6 +1837,27 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.hist"),
+        family: Family::Rows,
+        accepts: NUMERIC,
+        parameters: &[
+            optional("bins", Kind::Expression(NUMERIC), Shape::One, "None")
+                .or_numeric_list()
+                .not_broadcasting(),
+            optional(
+                "bin_count",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            boolean("include_category", "False").keyword_only(),
+            boolean("include_breakpoint", "False").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.implode"),
         family: Family::Aggregate,
         accepts: ANY,

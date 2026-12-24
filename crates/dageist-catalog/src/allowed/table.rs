@@ -1432,6 +1432,9 @@ enum Words {
     Named,
 }
 
+/// The name of Polars' `Categorical`, which no class stands for.
+const CATEGORICAL: &str = "Categorical";
+
 /// The dtype the tables write as `text`, as [`dtype_name`] writes it, if there is one, and the
 /// walk's words are the catalogue's.
 ///
@@ -1519,6 +1522,22 @@ impl<'a> Reader<'a> {
         None
     }
 
+    /// Takes the dtype of a field of a struct, which may be the one dtype without a class that
+    /// Polars' results hold as a field, the `Categorical` of the bins of `hist`.
+    fn field_dtype(&mut self) -> Option<Dtype> {
+        if self.words == Words::Measured
+            && let Some(rest) = self.rest.strip_prefix(CATEGORICAL)
+            && rest.starts_with([',', ')'])
+        {
+            self.rest = rest;
+            return Some(Dtype::Unclassified {
+                name: CATEGORICAL.to_owned(),
+                display: "cat".to_owned(),
+            });
+        }
+        self.dtype()
+    }
+
     fn dtype(&mut self) -> Option<Dtype> {
         if self.eat(UNKNOWN_DTYPE).is_some() {
             return Some(unknown_dtype());
@@ -1567,7 +1586,7 @@ impl<'a> Reader<'a> {
                     }
                     let name = self.field_name()?;
                     self.eat(FIELD_END)?;
-                    fields.push(Field::new(name, self.dtype()?));
+                    fields.push(Field::new(name, self.field_dtype()?));
                 }
                 return Some(Dtype::Struct(fields));
             }
@@ -1787,6 +1806,22 @@ mod tests {
         // The tables' results are of the words the catalogue knows alone.
         assert_eq!(read_dtype("Categorical"), None);
         assert_eq!(read_dtype("Struct(a: Binary)"), None);
+        // A field may be a `Categorical`, which the bins of `hist` are written as, with the display
+        // that Polars gives it.
+        let binned = read_dtype("Struct(category: Categorical, count: UInt32)");
+        assert_eq!(
+            binned,
+            Some(Dtype::Struct(vec![
+                Field::new(
+                    "category",
+                    Dtype::Unclassified {
+                        name: "Categorical".to_owned(),
+                        display: "cat".to_owned(),
+                    }
+                ),
+                Field::new("count", Dtype::UInt32),
+            ]))
+        );
     }
 
     #[test]

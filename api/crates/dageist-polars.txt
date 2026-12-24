@@ -21,6 +21,7 @@ pub dageist_polars::catalog::Argument::String(alloc::string::String)
 pub dageist_polars::catalog::Argument::Table(polars_lazy::frame::LazyFrame)
 pub dageist_polars::catalog::Argument::TimeZone(core::option::Option<alloc::string::String>)
 impl dageist_catalog::arguments::ArgumentValue for dageist_polars::catalog::Argument
+pub fn dageist_polars::catalog::Argument::is_null(&self) -> bool
 pub fn dageist_polars::catalog::Argument::view(&self) -> dageist_catalog::arguments::ArgumentView<'_, Self>
 pub enum dageist_polars::catalog::Build
 pub dageist_polars::catalog::Build::Condition(fn(&dageist_polars::catalog::Arguments) -> core::result::Result<dageist_polars::catalog::Conditional, dageist_engine_contract::build_error::BuildError>)

@@ -336,11 +336,15 @@ fn integer_literal_of_a_list(integer: i64) -> Value {
     json!({ "integer": integer })
 }
 
-/// Calls that the guard holds on a table of three rows: 3,334 rows of a zero dimension, which the
-/// three rows that evaluate them make 10,002 values, just past the 10,000 of a case. Were the
-/// guard not wired, Polars would refuse the three values or make a few thousand empty arrays.
-fn shapes_past_what_is_asked() -> [Value; 1] {
-    [reshape_to([3_334, 0])]
+/// Calls that the guard holds on a table of three rows: 3,334 rows of a zero dimension, and as
+/// many bins, which the three rows that evaluate them make 10,002 values, just past the 10,000 of
+/// a case. Were the guard not wired, Polars would refuse the three values, or make a few thousand
+/// bins.
+fn shapes_past_what_is_asked() -> [Value; 2] {
+    [
+        reshape_to([3_334, 0]),
+        call("Expr.hist", json!({ "bin_count": { "integer": 3_334 } })),
+    ]
 }
 
 #[test]

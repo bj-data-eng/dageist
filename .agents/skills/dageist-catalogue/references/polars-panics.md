@@ -29,6 +29,8 @@ width or a count works. The doc comment of each rule holds the reason for it.
 - **`reshape` of no dimension, or of dimensions whose product wraps.** The rule is
   `reshape-dimensions-are-valid`. It refuses no dimension and a leading part of the dimensions
   that multiplies past 4,294,967,295, which the walk reads of the call alone.
+- **`hist` of `String` bins that hold no numeric value, or of `Struct` bins.** The rule is
+  `hist-bins-are-no-string-or-struct`. It refuses each expression of `bins` of these two dtypes.
 - **A group by that counts its groups, where no key depends on the table.** The rule is
   `group-keys-depend-on-the-table`.
 - **A window in a group by that reads no column of the table.** The rule is
@@ -65,6 +67,7 @@ cell that Polars accepts. The [grids reference](../../dageist-fuzz/references/gr
 | The width of `str.zfill` | [`zfill_width.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/zfill_width.rs) |
 | The count of `repeat`, `ones` and `zeros` | [`repeat_count.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/repeat_count.rs) |
 | The dimensions of `reshape` | [`shapes.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/shapes.rs) |
+| The dtype of the `bins` of `hist` | [`histograms.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/histograms.rs) |
 | The keys of a group by, beside every finish | [`group_keys.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/group_keys.rs) |
 | A window in an aggregate or in `having` | [`group_window.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/group_window.rs) |
 | A key that is a window | [`window_keys.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/window_keys.rs) |

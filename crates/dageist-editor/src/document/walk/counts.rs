@@ -14,8 +14,8 @@
 //! give no value.
 //!
 //! A count of 0 values differs from a scalar, so a select refuses it beside a column. `rle` of a
-//! scalar gives one run, and `reshape` of a scalar to one value gives one value. Polars takes each
-//! as a column of one row, so the walk counts exactly 1.
+//! scalar gives one run, `reshape` of a scalar to one value gives one value, and `hist` of one bin
+//! one count. Polars takes each as a column of one row, so the walk counts exactly 1.
 //!
 //! # A taken value
 //!
@@ -342,12 +342,15 @@ impl Walker<'_> {
             let count = counted_by(method, counting, held);
             // What is taken of a scalar is a scalar where it leaves it. It is a count where it
             // leaves no value or does not say. The runs of a scalar are one run, a count of exactly
-            // one, and so is a reshape of a scalar to one value. Polars takes each for a column of
-            // one row, which it does not take for a scalar.
+            // one, and so are a reshape of a scalar to one value and a histogram of one bin. Polars
+            // takes each for a column of one row, which it does not take for a scalar.
             return Ok(
                 if receiver.0 == ResultLength::Scalar
                     && count == Count::Exactly(1)
-                    && !matches!(counting, Counting::TheRuns | Counting::Reshaped(_))
+                    && !matches!(
+                        counting,
+                        Counting::TheRuns | Counting::Reshaped(_) | Counting::Binned
+                    )
                 {
                     (ResultLength::Scalar, Count::NotKnown)
                 } else {
@@ -916,6 +919,17 @@ fn counted_by(method: &Call, counting: Counting, held: Option<Count>) -> Count {
         Counting::Reshaped(_) => reshape_dimensions(method)
             .and_then(|dimensions| u64::try_from(*dimensions.first()?).ok())
             .map_or(Count::NotKnown, Count::Exactly),
+        Counting::Binned => match (method.argument("bin_count"), method.argument("bins")) {
+            (Some(Value::Integer(count)), _) => {
+                u64::try_from(*count).map_or(Count::NotKnown, Count::Exactly)
+            }
+            (Some(_), _) | (None, Some(Value::Expression(_))) => Count::NotKnown,
+            (None, Some(Value::List(edges))) => {
+                Count::Exactly(edges.len().saturating_sub(1) as u64)
+            }
+            // Python's default where neither is given.
+            (None, _) => Count::Exactly(10),
+        },
         Counting::TheRowsLess(parameter) => {
             // Python drops one value where it is not told how many.
             let dropped = if method.argument(parameter).is_none() {

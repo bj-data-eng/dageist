@@ -12,8 +12,8 @@ use super::super::error::{DocumentRefusal, Location, Segment};
 use super::super::model::{admitted_entry, checked_call, checked_expression};
 use super::error::{EditError, EditProblem, Thing, Wanted};
 use super::starting::default_value;
-use dageist_catalog::Shape;
 use dageist_catalog::call::one_boolean_applies_to_every_key;
+use dageist_catalog::{ListItems, Parameter, Shape};
 use dageist_engine_contract::{Call, Root, Value};
 
 /// An edit that could not be made, before it is given the `Location` it was made
@@ -101,9 +101,9 @@ pub(super) enum Leaf<'a> {
 /// that is `None`, as [`with_named_argument_alone`] does, and the values that a parameter holds
 /// for each key kept with their keys when this changes how many keys `parameter` holds.
 ///
-/// An integer list literal as `polars.lit` alone, given to a parameter that takes
-/// such a list itself, as the indices of a gather do, is held as that list: the parameter
-/// takes the list and refuses the literal, which is a list as a value is.
+/// A list literal as `polars.lit` alone, given to a parameter that takes a list of such values
+/// itself, as the indices of a gather and the edges of a histogram do, is held as that list: the
+/// parameter takes the list and refuses the literal, which is a list as a value is.
 ///
 /// The values lie in the order of the keys, which are those of the parameter the values
 /// are for and then those of the starred parameter after it. Where `parameter` is one of
@@ -304,24 +304,34 @@ pub(super) fn rebuild_value(
     }
 }
 
-/// `value` as `parameter` of `call` holds it: the list of integers itself where `value` is
-/// `polars.lit` of one alone and the parameter takes such a list, and `value` otherwise.
+/// `value` as `parameter` of `call` holds it: the list of values itself where `value` is
+/// `polars.lit` of one alone and the parameter takes such a list, and `value` otherwise. A list
+/// of integers is taken where it holds a value, and a numeric list, of integers, floats and nulls,
+/// also where it is empty.
 fn held_as_the_list(call: &Call, parameter: &str, value: Value) -> Value {
-    let takes_the_list = admitted_entry(call)
+    let Some(held) = admitted_entry(call)
         .parameters()
         .iter()
-        .any(|known| known.name() == parameter && known.takes_a_list_of_integers());
-    if !takes_the_list {
+        .find(|known| known.name() == parameter)
+        .and_then(Parameter::list_items)
+    else {
         return value;
-    }
+    };
+    let takes = |item: &Value| match held {
+        ListItems::Integers => matches!(item, Value::Integer(_)),
+        ListItems::Numeric => matches!(
+            item,
+            Value::Integer(_) | Value::Float(_) | Value::Boolean(None)
+        ),
+    };
     if let Value::Expression(expression) = &value
         && expression.methods().is_empty()
         && let Root::Call(root) = expression.root()
         && root.entry_id() == "polars.lit"
         && root.argument("dtype").is_none()
         && let Some(Value::List(items)) = root.argument("value")
-        && !items.is_empty()
-        && items.iter().all(|item| matches!(item, Value::Integer(_)))
+        && (!items.is_empty() || held == ListItems::Numeric)
+        && items.iter().all(takes)
     {
         return Value::List(items.clone());
     }

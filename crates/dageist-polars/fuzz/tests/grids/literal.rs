@@ -720,6 +720,14 @@ fn known_integers() -> Vec<Known<Kind>> {
         )
         .saying("takes an integer `"),
         Known::new(
+            Kind::Unbuildable,
+            Pattern::new().is("parameter", "Expr.hist(bin_count)"),
+            "a `bin_count` past what the guard of `reshape` and `hist` asks, 10,000 values in all, \
+             which Polars makes before it refuses anything; the walk allows one of up to \
+             4,294,967,295",
+        )
+        .saying("the bins of a `hist`"),
+        Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("parameter", "Expr.reshape(dimensions)"),
             "`reshape` takes a dimension that the values fill, which the data decide: the column \

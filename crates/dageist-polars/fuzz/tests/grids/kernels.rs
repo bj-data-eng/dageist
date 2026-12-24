@@ -655,6 +655,16 @@ fn given_known() -> Vec<Known<Kind>> {
         .saying("gather indices are out of bounds")
         .shared(),
         Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.hist(bins)")
+                .is("argument", "null"),
+            "Polars refuses a null literal as the edges of `hist` as it reads them, where the \
+             walk judges it by its dtype, which the tables measured on values with no null \
+             (#228)",
+        )
+        .saying("nulls not supported in 'bins' argument"),
+        Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .is("method", "Expr.list.concat(other)")

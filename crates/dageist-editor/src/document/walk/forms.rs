@@ -2,11 +2,15 @@
 //! refuses by a rule of its own before it asks the tables.
 
 use dageist_catalog::allowed::{
-    Context, Outer, Representative, ResultLength, ShiftFill, Shifted, forbids_shift_fill,
-    rule_forbids_a_literal_beside_values_in_a_group, rule_forbids_a_name_kept_of_no_column,
-    rule_forbids_a_range_that_cannot_be_made, rule_refusal, rule_refusal_because,
+    Context, Outer, Representative, ResultLength, ShiftFill, Shifted, forbids_argument_of_classes,
+    forbids_shift_fill, rule_forbids_a_literal_beside_values_in_a_group,
+    rule_forbids_a_name_kept_of_no_column, rule_forbids_a_range_that_cannot_be_made, rule_refusal,
+    rule_refusal_because,
 };
-use dageist_catalog::call::week_mask_refused;
+use dageist_catalog::call::{
+    hist_bin_count_refused, hist_given_refused, hist_list_null_refused, hist_list_type_refused,
+    week_mask_refused,
+};
 use dageist_engine_contract::{Call, EngineError, Refusal, Rule, Value};
 
 use super::counts::{
@@ -85,6 +89,26 @@ impl Walker<'_> {
             && let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(&said)
         {
             return Ok(Some(refusal));
+        }
+        // `hist` refuses what it is given in the order Python reads it: the list of edges as a
+        // `Series`, the count of bins as an unsigned integer, then, in Polars, a null in the list,
+        // the dtype of edges that are an expression and what stands beside the edges.
+        if let Some((rule, said)) = hist_list_type_refused(method)
+            .or_else(|| hist_bin_count_refused(method))
+            .or_else(|| hist_list_null_refused(method))
+            .or_else(|| {
+                let (_, bins) = arguments.iter().find(|(name, _)| name == "bins")?;
+                let class = bins.dtype.filter(|_| bins.known)?;
+                forbids_argument_of_classes(
+                    entry.id().as_str(),
+                    "bins",
+                    Representative::Null,
+                    class,
+                )
+            })
+            .or_else(|| hist_given_refused(method))
+        {
+            return Ok(Some(rule_refusal_because(rule, &said)));
         }
         // The number of values `extend_constant` adds is cast to an unsigned integer, which
         // Polars refuses a numeric literal that is no such integer for, and panics on where it

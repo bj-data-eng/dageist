@@ -33,6 +33,7 @@ mod gathering;
 mod group;
 mod group_keys;
 mod group_window;
+mod histograms;
 mod horizontal;
 mod join_asof;
 mod join_keys;

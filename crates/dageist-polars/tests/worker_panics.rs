@@ -1760,3 +1760,71 @@ fn native_worker_refuses_a_reshape_that_polars_panics_on_and_keeps_answering() {
         .shutdown()
         .expect("close the pipes and reap the worker");
 }
+
+#[test]
+fn native_worker_refuses_the_bins_of_a_hist_that_polars_panics_on_and_keeps_answering() {
+    use dageist_test_support::document_json::{
+        call, col_then, document, expression_from, many, step,
+    };
+    use serde_json::json;
+
+    let running = Running::over(
+        "hist",
+        df!("n" => [1_i64, 2, 3], "s" => ["a", "b", "c"]).unwrap(),
+    );
+    let binned = |bins: serde_json::Value| {
+        document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![col_then(
+                "n",
+                vec![call("Expr.hist", json!({ "bins": bins }))],
+            )]) }),
+        )])
+    };
+
+    // Polars panics as it reads edges from a string that holds no numeric value and from a struct.
+    for (name, bins) in [
+        ("string bins", col_then("s", Vec::new())),
+        (
+            "struct bins",
+            expression_from(
+                call(
+                    "polars.struct",
+                    json!({ "exprs": many(vec![col_then("n", Vec::new())]) }),
+                ),
+                Vec::new(),
+            ),
+        ),
+    ] {
+        let report = run_document(&running, &binned(bins));
+        let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
+            panic!(
+                "{name}: the step was not refused: {:?}",
+                report.steps()[0].outcome()
+            );
+        };
+        let RunCause::NotAllowed(refused) = refusal.cause() else {
+            panic!("{name}: refused for another cause: {:?}", refusal.cause());
+        };
+        let RefusalSource::Rule(rule) = refused.source() else {
+            panic!("{name}: refused by no rule: {refused:?}");
+        };
+        assert_eq!(rule.name(), "hist-bins-are-no-string-or-struct", "{name}");
+        running.still_runs(name);
+    }
+
+    // Edges that Polars takes give the counts.
+    let name = "bins that Polars takes";
+    let report = run_document(&running, &binned(col_then("n", Vec::new())));
+    assert!(
+        matches!(report.steps()[0].rows(), StepRows::Counted(counted) if counted.kept() == 2),
+        "{name}: {:?}",
+        report.steps()[0].rows()
+    );
+    running.still_runs(name);
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}

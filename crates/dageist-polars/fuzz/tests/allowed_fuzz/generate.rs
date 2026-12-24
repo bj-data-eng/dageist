@@ -17,7 +17,8 @@ use dageist_catalog::allowed::{
     Context, ContextPosition as Slot, Inner, Representative, ResultLength,
 };
 use dageist_catalog::{
-    Applies, Counting, Decay, Entry, Kind, ParameterDefault, Shape as ParamShape, ValueType,
+    Applies, Counting, Decay, Entry, Kind, ListItems, ParameterDefault, Shape as ParamShape,
+    ValueType,
 };
 use dageist_editor::allowed::{
     self, After, Chosen, ConditionState, Fields, InsertionPoint, StructArgument,
@@ -2931,6 +2932,21 @@ impl Gen<'_> {
             if !given_it {
                 continue;
             }
+            // The edges of `hist` written as a list, which increase or not, hold a null or not and
+            // type as one dtype or not.
+            if parameter.list_items() == Some(ListItems::Numeric) && self.draw.chance(40) {
+                let edges: &[Value] = self.draw.pick(&[
+                    &[],
+                    &[Value::Integer(0), Value::Integer(2), Value::Integer(4)],
+                    &[Value::Float(0.5), Value::Float(2.5)],
+                    &[Value::Float(0.5), Value::Integer(3)],
+                    &[Value::Integer(0), Value::Float(2.5)],
+                    &[Value::Integer(2), Value::Integer(1)],
+                    &[Value::Integer(1), Value::Boolean(None)],
+                ]);
+                given.push((name, Value::List(edges.to_vec())));
+                continue;
+            }
             let position = Slot::of_parameter(id, name);
             slots.extend(position);
             let built: Vec<Built> = match (id, name) {
@@ -3301,6 +3317,9 @@ impl Gen<'_> {
                     ]);
                     Value::List(shape.iter().copied().map(Value::Integer).collect())
                 }
+                // The bins `hist` counts into: none, some, and a negative count, which the rule
+                // refuses.
+                "bin_count" => Value::Integer(self.draw.pick(&[-1, 0, 1, 3, 3, 10])),
                 // The seed of a random rank: Polars takes any unsigned integer.
                 "seed" => Value::Integer(self.draw.pick(&[0, 1, 7, 12345])),
                 "abs_tol" | "rel_tol" => Value::Float(self.draw.pick(&[0.0, 0.5, 1e-9, 1.0])),

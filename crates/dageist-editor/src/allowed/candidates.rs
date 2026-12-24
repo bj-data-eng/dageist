@@ -9,9 +9,9 @@
 //! float literal is a float.
 
 use crate::catalog::starts_left_out;
-use dageist_catalog::{DefaultValue, Entry, Kind, ParameterDefault};
-use dageist_engine_contract::EngineError;
+use dageist_catalog::{DefaultValue, Entry, Kind, ListItems, ParameterDefault};
 use dageist_engine_contract::polars::QuestionContext;
+use dageist_engine_contract::{Dtype, EngineError};
 
 use super::literal::Literal;
 use super::offers::chosen::Chosen;
@@ -174,18 +174,16 @@ pub fn fit(
             }
             _ => None,
         };
-        // A list literal of integers is the list a parameter that takes one holds itself, so the
-        // tables are asked of it as the integers it holds.
-        let own_list = matches!(candidate, Candidate::Literal(Literal::List(items))
-            if !items.is_empty() && items.iter().all(|item| matches!(item, Literal::Integer(_))))
-            && argument.entry.parameters().iter().any(|known| {
-                known.name() == argument.parameter && known.takes_a_list_of_integers()
-            });
-        let asked = if own_list {
-            Representative::Int64
-        } else {
-            adapted.unwrap_or(dtype)
-        };
+        // A list literal of integers, or of integers and floats, that a parameter takes as its own
+        // list is held as that list, so the tables are asked of it as the values it holds.
+        let own_list = argument
+            .entry
+            .parameters()
+            .iter()
+            .find(|known| known.name() == argument.parameter)
+            .and_then(dageist_catalog::Parameter::list_items)
+            .and_then(|held| own_list_of(candidate, held));
+        let asked = own_list.unwrap_or_else(|| adapted.unwrap_or(dtype));
         let given = [(argument.parameter, asked)];
         let found = offer(
             argument.entry,
@@ -489,6 +487,28 @@ pub fn option_offers(entry: &Entry, chosen: &[(&str, &str)]) -> Vec<OptionOffer>
             })
         })
         .collect()
+}
+
+/// The class of the values of `candidate` where it is a list literal that a parameter which holds
+/// `held` takes as its own: of integers, or, for a numeric list, of the integers or floats that
+/// Python types it as. An empty numeric list is of floats, which Polars casts such a list to.
+fn own_list_of(candidate: &Candidate, held: ListItems) -> Option<Representative> {
+    let Candidate::Literal(literal @ Literal::List(items)) = candidate else {
+        return None;
+    };
+    let numeric = held == ListItems::Numeric;
+    if !items.iter().all(|item| {
+        matches!(item, Literal::Integer(_)) || (numeric && matches!(item, Literal::Float(_)))
+    }) {
+        return None;
+    }
+    if items.is_empty() {
+        return numeric.then_some(Representative::Float64);
+    }
+    match literal.list_dtype()? {
+        Ok(Dtype::List(element)) => Representative::of(&element),
+        _ => None,
+    }
 }
 
 #[cfg(test)]

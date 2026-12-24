@@ -404,6 +404,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.has_nulls", Build::Expression(unary::has_nulls)),
     ("Expr.hash", Build::Expression(values::hash)),
     ("Expr.head", Build::Expression(ordering::head)),
+    ("Expr.hist", Build::Expression(values::hist)),
     ("Expr.implode", Build::Expression(ordering::implode)),
     ("Expr.index_of", Build::Expression(ordering::index_of)),
     ("Expr.is_between", Build::Expression(arithmetic::is_between)),

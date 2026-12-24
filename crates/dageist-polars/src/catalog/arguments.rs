@@ -83,6 +83,10 @@ impl ArgumentValue for Argument {
             Self::Many(items) => ArgumentView::Many(items),
         }
     }
+
+    fn is_null(&self) -> bool {
+        matches!(self, Self::Boolean(None))
+    }
 }
 
 /// The filled-in arguments of one use of an entry, by Python parameter name.

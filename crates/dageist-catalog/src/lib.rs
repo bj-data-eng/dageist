@@ -417,6 +417,16 @@ pub enum Kind {
     ColumnDtypes,
 }
 
+/// What a list literal that an expression parameter also takes holds, which Python makes a
+/// `Series` of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListItems {
+    /// Integers.
+    Integers,
+    /// Integers, floats and nulls.
+    Numeric,
+}
+
 /// How many of its kind a parameter holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shape {
@@ -582,7 +592,7 @@ pub struct Parameter {
     offered: bool,
     duration_string: Option<DurationUse>,
     takes_no_time_zone: bool,
-    takes_a_list_of_integers: bool,
+    list_items: Option<ListItems>,
     json_path: bool,
     broadcasts_in_a_window: bool,
     scalar_form: Option<ScalarForm>,
@@ -614,7 +624,7 @@ impl Parameter {
             offered: true,
             duration_string: None,
             takes_no_time_zone: false,
-            takes_a_list_of_integers: false,
+            list_items: None,
             json_path: false,
             broadcasts_in_a_window: true,
             scalar_form: None,
@@ -803,7 +813,20 @@ impl Parameter {
             matches!(self.kind, Kind::Expression(_)) && matches!(self.shape, Shape::One),
             "only an expression given once may be a list of integers"
         );
-        self.takes_a_list_of_integers = true;
+        self.list_items = Some(ListItems::Integers);
+        self
+    }
+
+    /// The same parameter, an expression that may also be a list literal of integers, floats and
+    /// nulls, as `hist` takes its `bins`: Python makes the list a `Series` of the dtype of its
+    /// first element that is no null. As for a list of integers, the list is the parameter's own
+    /// value and no expression.
+    const fn or_numeric_list(mut self) -> Self {
+        assert!(
+            matches!(self.kind, Kind::Expression(_)) && matches!(self.shape, Shape::One),
+            "only an expression given once may be a list of integers or floats"
+        );
+        self.list_items = Some(ListItems::Numeric);
         self
     }
 
@@ -1012,11 +1035,11 @@ impl Parameter {
         self.takes_no_time_zone
     }
 
-    /// Whether the parameter, an expression, may also be a list literal of integers, which
-    /// Python makes a `Series` of `Int64`, as `gather`'s `indices` is.
+    /// What a list literal that the parameter, an expression, also takes holds, as `gather`'s
+    /// `indices` and `hist`'s `bins` do; `None` where it takes none.
     #[must_use]
-    pub const fn takes_a_list_of_integers(&self) -> bool {
-        self.takes_a_list_of_integers
+    pub const fn list_items(&self) -> Option<ListItems> {
+        self.list_items
     }
 
     /// The method that parses the expression the parameter holds as a duration string where it is

@@ -163,6 +163,19 @@ fn dtype_inferred_from_elements(
     Ok(first)
 }
 
+/// The `Series` that Python's constructor makes of a list of values that is given no dtype, as
+/// `hist` makes of a list of edges.
+pub(super) fn series_of(items: &[Argument]) -> Result<Series, BuildError> {
+    let values = items
+        .iter()
+        .map(element_value)
+        .collect::<Result<Vec<_>, _>>()?;
+    let kinds = ElementDtypes::of(&values);
+    dtype_inferred_from_elements(&values, kinds)
+        .and_then(|element| list_elements("".into(), &values, &element, kinds))
+        .map_err(backend_error)
+}
+
 /// The scalar that `polars.lit` makes of a list literal: Python makes a `Series` of one row of it,
 /// as the constructor of a `Series` makes one, strictly, and takes the row as a scalar. Without a
 /// dtype the first element that is not null sets the inner dtype; given a `List` dtype, the

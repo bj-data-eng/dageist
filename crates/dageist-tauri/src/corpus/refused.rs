@@ -866,6 +866,30 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         },
     ];
 
+    // Edges of a histogram that are strings, which Polars panics on where they read as no numeric
+    // value, and a list of edges that does not increase.
+    for (name, bins) in [
+        (
+            "a histogram of edges that are strings",
+            column(&column_of(Representative::String)),
+        ),
+        (
+            "a histogram of edges that do not increase",
+            Value::List(vec![Value::Float(2.5), Value::Integer(1)]),
+        ),
+    ] {
+        cases.push(Case {
+            name: name.to_owned(),
+            document: method_given(
+                planner,
+                Representative::Int64,
+                ResultLength::FrameLength,
+                "Expr.hist",
+                vec![("bins", bins)],
+            ),
+        });
+    }
+
     // A column looked up in a column of its own dtype, which Polars deprecates: the values that
     // `is_in` looks up in are a list, or a collection imploded.
     cases.push(Case {

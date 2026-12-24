@@ -37,7 +37,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 34804 combinations: 13050 allowed; 13938 refused when Polars resolved the schema, 7816 when it ran the rows, 0 when it ran the empty table.
+# 34908 combinations: 13102 allowed; 13938 refused when Polars resolved the schema, 7868 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.all | Array(Int64, 2) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got array[i64, 2])
 Expr.all | Array(Int64, 2) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
@@ -7375,6 +7375,110 @@ Expr.first | UInt64 | ignore_nulls=false | allowed UInt64 one
 Expr.first | UInt64 | ignore_nulls=true | allowed UInt64 one
 Expr.first | UInt8 | ignore_nulls=false | allowed UInt8 one
 Expr.first | UInt8 | ignore_nulls=true | allowed UInt8 one
+Expr.hist | Array(Int64, 2) | include_category=false, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | Array(Int64, 2) | include_category=false, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | Array(Int64, 2) | include_category=true, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | Array(Int64, 2) | include_category=true, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `array[i64, 2]` (expected: integer or float)
+Expr.hist | Boolean | include_category=false, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | Boolean | include_category=false, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | Boolean | include_category=true, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | Boolean | include_category=true, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `bool` (expected: integer or float)
+Expr.hist | Date | include_category=false, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | Date | include_category=false, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | Date | include_category=true, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | Date | include_category=true, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `date` (expected: integer or float)
+Expr.hist | Datetime(us) | include_category=false, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | Datetime(us) | include_category=false, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | Datetime(us) | include_category=true, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | Datetime(us) | include_category=true, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `datetime[μs]` (expected: integer or float)
+Expr.hist | Datetime(us, UTC) | include_category=false, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | Datetime(us, UTC) | include_category=false, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | Datetime(us, UTC) | include_category=true, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | Datetime(us, UTC) | include_category=true, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `datetime[μs, UTC]` (expected: integer or float)
+Expr.hist | Decimal(10, 2) | include_category=false, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | Decimal(10, 2) | include_category=false, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | Decimal(10, 2) | include_category=true, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | Decimal(10, 2) | include_category=true, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `decimal[10,2]` (expected: integer or float)
+Expr.hist | Duration(us) | include_category=false, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | Duration(us) | include_category=false, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | Duration(us) | include_category=true, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | Duration(us) | include_category=true, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `duration[μs]` (expected: integer or float)
+Expr.hist | Float16 | include_category=false, include_breakpoint=false | allowed UInt32 counted
+Expr.hist | Float16 | include_category=false, include_breakpoint=true | allowed Struct(breakpoint: Float64, count: UInt32) counted
+Expr.hist | Float16 | include_category=true, include_breakpoint=false | allowed Struct(category: Categorical, count: UInt32) counted
+Expr.hist | Float16 | include_category=true, include_breakpoint=true | allowed Struct(breakpoint: Float64, category: Categorical, count: UInt32) counted
+Expr.hist | Float32 | include_category=false, include_breakpoint=false | allowed UInt32 counted
+Expr.hist | Float32 | include_category=false, include_breakpoint=true | allowed Struct(breakpoint: Float64, count: UInt32) counted
+Expr.hist | Float32 | include_category=true, include_breakpoint=false | allowed Struct(category: Categorical, count: UInt32) counted
+Expr.hist | Float32 | include_category=true, include_breakpoint=true | allowed Struct(breakpoint: Float64, category: Categorical, count: UInt32) counted
+Expr.hist | Float64 | include_category=false, include_breakpoint=false | allowed UInt32 counted
+Expr.hist | Float64 | include_category=false, include_breakpoint=true | allowed Struct(breakpoint: Float64, count: UInt32) counted
+Expr.hist | Float64 | include_category=true, include_breakpoint=false | allowed Struct(category: Categorical, count: UInt32) counted
+Expr.hist | Float64 | include_category=true, include_breakpoint=true | allowed Struct(breakpoint: Float64, category: Categorical, count: UInt32) counted
+Expr.hist | Int128 | include_category=false, include_breakpoint=false | allowed UInt32 counted
+Expr.hist | Int128 | include_category=false, include_breakpoint=true | allowed Struct(breakpoint: Float64, count: UInt32) counted
+Expr.hist | Int128 | include_category=true, include_breakpoint=false | allowed Struct(category: Categorical, count: UInt32) counted
+Expr.hist | Int128 | include_category=true, include_breakpoint=true | allowed Struct(breakpoint: Float64, category: Categorical, count: UInt32) counted
+Expr.hist | Int16 | include_category=false, include_breakpoint=false | allowed UInt32 counted
+Expr.hist | Int16 | include_category=false, include_breakpoint=true | allowed Struct(breakpoint: Float64, count: UInt32) counted
+Expr.hist | Int16 | include_category=true, include_breakpoint=false | allowed Struct(category: Categorical, count: UInt32) counted
+Expr.hist | Int16 | include_category=true, include_breakpoint=true | allowed Struct(breakpoint: Float64, category: Categorical, count: UInt32) counted
+Expr.hist | Int32 | include_category=false, include_breakpoint=false | allowed UInt32 counted
+Expr.hist | Int32 | include_category=false, include_breakpoint=true | allowed Struct(breakpoint: Float64, count: UInt32) counted
+Expr.hist | Int32 | include_category=true, include_breakpoint=false | allowed Struct(category: Categorical, count: UInt32) counted
+Expr.hist | Int32 | include_category=true, include_breakpoint=true | allowed Struct(breakpoint: Float64, category: Categorical, count: UInt32) counted
+Expr.hist | Int64 | include_category=false, include_breakpoint=false | allowed UInt32 counted
+Expr.hist | Int64 | include_category=false, include_breakpoint=true | allowed Struct(breakpoint: Float64, count: UInt32) counted
+Expr.hist | Int64 | include_category=true, include_breakpoint=false | allowed Struct(category: Categorical, count: UInt32) counted
+Expr.hist | Int64 | include_category=true, include_breakpoint=true | allowed Struct(breakpoint: Float64, category: Categorical, count: UInt32) counted
+Expr.hist | Int8 | include_category=false, include_breakpoint=false | allowed UInt32 counted
+Expr.hist | Int8 | include_category=false, include_breakpoint=true | allowed Struct(breakpoint: Float64, count: UInt32) counted
+Expr.hist | Int8 | include_category=true, include_breakpoint=false | allowed Struct(category: Categorical, count: UInt32) counted
+Expr.hist | Int8 | include_category=true, include_breakpoint=true | allowed Struct(breakpoint: Float64, category: Categorical, count: UInt32) counted
+Expr.hist | List(Int64) | include_category=false, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | List(Int64) | include_category=false, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | List(Int64) | include_category=true, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | List(Int64) | include_category=true, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `list[i64]` (expected: integer or float)
+Expr.hist | List(String) | include_category=false, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | List(String) | include_category=false, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | List(String) | include_category=true, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | List(String) | include_category=true, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `list[str]` (expected: integer or float)
+Expr.hist | Null | include_category=false, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | Null | include_category=false, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | Null | include_category=true, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | Null | include_category=true, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `null` (expected: integer or float)
+Expr.hist | String | include_category=false, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | String | include_category=false, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | String | include_category=true, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | String | include_category=true, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `str` (expected: integer or float)
+Expr.hist | Struct(x: Int64, y: String) | include_category=false, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | Struct(x: Int64, y: String) | include_category=false, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | Struct(x: Int64, y: String) | include_category=true, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | Struct(x: Int64, y: String) | include_category=true, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `struct[2]` (expected: integer or float)
+Expr.hist | Time | include_category=false, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | Time | include_category=false, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | Time | include_category=true, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | Time | include_category=true, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `time` (expected: integer or float)
+Expr.hist | UInt128 | include_category=false, include_breakpoint=false | allowed UInt32 counted
+Expr.hist | UInt128 | include_category=false, include_breakpoint=true | allowed Struct(breakpoint: Float64, count: UInt32) counted
+Expr.hist | UInt128 | include_category=true, include_breakpoint=false | allowed Struct(category: Categorical, count: UInt32) counted
+Expr.hist | UInt128 | include_category=true, include_breakpoint=true | allowed Struct(breakpoint: Float64, category: Categorical, count: UInt32) counted
+Expr.hist | UInt16 | include_category=false, include_breakpoint=false | allowed UInt32 counted
+Expr.hist | UInt16 | include_category=false, include_breakpoint=true | allowed Struct(breakpoint: Float64, count: UInt32) counted
+Expr.hist | UInt16 | include_category=true, include_breakpoint=false | allowed Struct(category: Categorical, count: UInt32) counted
+Expr.hist | UInt16 | include_category=true, include_breakpoint=true | allowed Struct(breakpoint: Float64, category: Categorical, count: UInt32) counted
+Expr.hist | UInt32 | include_category=false, include_breakpoint=false | allowed UInt32 counted
+Expr.hist | UInt32 | include_category=false, include_breakpoint=true | allowed Struct(breakpoint: Float64, count: UInt32) counted
+Expr.hist | UInt32 | include_category=true, include_breakpoint=false | allowed Struct(category: Categorical, count: UInt32) counted
+Expr.hist | UInt32 | include_category=true, include_breakpoint=true | allowed Struct(breakpoint: Float64, category: Categorical, count: UInt32) counted
+Expr.hist | UInt64 | include_category=false, include_breakpoint=false | allowed UInt32 counted
+Expr.hist | UInt64 | include_category=false, include_breakpoint=true | allowed Struct(breakpoint: Float64, count: UInt32) counted
+Expr.hist | UInt64 | include_category=true, include_breakpoint=false | allowed Struct(category: Categorical, count: UInt32) counted
+Expr.hist | UInt64 | include_category=true, include_breakpoint=true | allowed Struct(breakpoint: Float64, category: Categorical, count: UInt32) counted
+Expr.hist | UInt8 | include_category=false, include_breakpoint=false | allowed UInt32 counted
+Expr.hist | UInt8 | include_category=false, include_breakpoint=true | allowed Struct(breakpoint: Float64, count: UInt32) counted
+Expr.hist | UInt8 | include_category=true, include_breakpoint=false | allowed Struct(category: Categorical, count: UInt32) counted
+Expr.hist | UInt8 | include_category=true, include_breakpoint=true | allowed Struct(breakpoint: Float64, category: Categorical, count: UInt32) counted
 Expr.implode | Array(Int64, 2) | maintain_order=false | allowed List(Array(Int64, 2)) one
 Expr.implode | Array(Int64, 2) | maintain_order=true | allowed List(Array(Int64, 2)) one
 Expr.implode | Boolean | maintain_order=false | allowed List(Boolean) one
