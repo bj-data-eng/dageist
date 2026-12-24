@@ -34,7 +34,7 @@ export type { PanelProps } from './Panel';
 export { Peek } from './Peek';
 export type { PeekProps } from './Peek';
 export { SyntaxUnit } from './SyntaxUnit';
-export type { SyntaxUnitActions, SyntaxUnitProps, SideAction } from './SyntaxUnit';
+export type { SyntaxUnitProps, SideAction } from './SyntaxUnit';
 export { Popover } from './Popover';
 export type { PopoverProps } from './Popover';
 export { MultiPicker, Picker, entriesInView } from './Picker';

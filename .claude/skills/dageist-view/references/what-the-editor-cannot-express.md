@@ -16,10 +16,12 @@ on a line and the look of a word. Each file of the folder starts with a comment
 that says what it decides:
 
 - [words.ts](../../../../ui/packages/steps/src/model/words.ts): the groups that
-  the list of a word holds, the actions of a part and how a value is drawn.
-  `listedGroups` in
-  [engineLists.ts](../../../../ui/packages/steps/src/engineLists.ts), `actionsOf`
-  and `noAddition` make a component that ignores the model fail to compile.
+  the list of a word holds and how a value is drawn. `listedGroups` in
+  [engineLists.ts](../../../../ui/packages/steps/src/engineLists.ts) makes a
+  component that ignores the groups fail to compile.
+- [parts.ts](../../../../ui/packages/steps/src/model/parts.ts): the table of the
+  parts and of what a person can do to each, as
+  [the next section](#the-table-of-parts) describes.
 - [controls.ts](../../../../ui/packages/steps/src/model/controls.ts): the control
   of each parameter.
 - [catalogue.ts](../../../../ui/packages/steps/src/model/catalogue.ts): the
@@ -33,16 +35,75 @@ that says what it decides:
 - [report.ts](../../../../ui/packages/steps/src/model/report.ts): a run's report,
   prepared for display beside the rows and at the end of a step.
 
+## The Table Of Parts
+
+`PARTS` in [parts.ts](../../../../ui/packages/steps/src/model/parts.ts) has a row
+for each part that the editor draws, such as a method, an entry of pairs or a line
+of a condition. A part has a form, a place or both. Its form gives the actions on
+what it holds, such as choosing another thing. Its place gives the actions on the
+part where it stands, such as moving it among others. TypeScript refuses a row that
+leaves out one of these actions.
+
+Each cell says one of these things of its action:
+
+- The editor offers it, always or with the time that it does not.
+- The editor offers it by other means than the list of the part's own word.
+- The editor does not offer it yet, or offers it to a pointer alone, with the reason.
+  `limits.ts` takes each such cell as a declared gap.
+- There is nothing to offer, with the reason.
+
+A component draws the words of a part that has side actions in a
+[`PartUnit`](../../../../ui/packages/steps/src/PartUnit.tsx). It names the part and
+gives the side actions, which are those that a list ends with. These facts do not
+compile:
+
+- A side action that the row of the named part does not offer.
+- A side action that the row offers and the component leaves out.
+- A part that says what a word holds, with no part that says where it stands.
+
+A word can name several parts, such as a column that is the root of an expression
+and a line of a condition. Its list ends with the actions of all of them. In the
+package of the step editor, the linter lets only `PartUnit.tsx` import the design
+package's `SyntaxUnit`.
+
+[parts.test.ts](../../../../ui/packages/steps/src/model/parts.test.ts) holds a second
+copy of the state of every cell, written from what a person finds in the editor. The
+state of a cell therefore changes only together with that copy.
+
+The table states some facts by hand. No compiler or test holds them to the
+components:
+
+- The cells of a part that is drawn in no `PartUnit`, such as a named expression, but
+  for those that the item on `choose` and `set` names.
+- The cells for `fill` and `append`, which no component gives.
+- Which part a component names for the words that it draws.
+- The rows of a list for `choose`, `set` and `wrap`. A test compares `choose` and `set`
+  with the groups that `words.ts` gives the word, where the row names one. It compares
+  `wrap` with `extend`, whose list holds the functions.
+- That an action that is offered only sometimes is ever given, and that a move has an
+  index to go to.
+- That an action is offered by the means that its cell names, such as the number that
+  moves a step.
+- The words of a cell, which say why or by what means.
+
+To add an action to a part, change its cell, give the action in its component, change
+the copy in `parts.test.ts` and remove its key from
+[limits.test.ts](../../../../ui/packages/steps/src/model/limits.test.ts). For `choose`
+or `set` on a part whose row names a word, also give that word the group in
+`words.ts`. If other parts name the same word and lack the action, give the part a
+word of its own first.
+
 ## The Four Tests
 
 Four tests in `ui/packages/steps/src/model/` hold the editor to what the engine
 and the host allow. The host writes their input as fixtures in
 [ui/packages/host/fixtures/](../../../../ui/packages/host/fixtures/catalogue.json).
 
-`FOUND_BY` in `limits.ts` says which of the grid, census and corpus tests finds
-each kind of gap. Each of these three fails in two cases. One case is a gap that
-it finds and the list lacks. The other is a gap that the list holds and it no
-longer finds. The change that draws a part will therefore remove its gap.
+`FOUND_BY` in `limits.ts` says what finds each kind of gap: the grid, census or
+corpus test, or the table of parts. Each of these three tests fails in two cases.
+One case is a gap that it finds and the list lacks. The other is a gap that the
+list holds and it no longer finds. The change that draws a part will therefore
+remove its gap.
 
 - [grid.test.ts](../../../../ui/packages/steps/src/model/grid.test.ts) reads
   `offers-grid.json`, the grid of every call that the engine allows at every
@@ -145,7 +206,8 @@ proves:
 2. Read the failure. It names the variant, the part or the gap that the editor
    lacks or no longer lacks.
 3. Draw the part in the model and the components, or declare the gap in
-   `limits.ts` with its reason. Remove the gap that the change draws.
+   `limits.ts` with its reason. The gap of an action is declared by its cell in
+   `parts.ts`. Remove the gap that the change draws.
 4. Write the reason without an issue number. A list shows the reason beside a
    disabled entry, and
    [limits.test.ts](../../../../ui/packages/steps/src/model/limits.test.ts) holds

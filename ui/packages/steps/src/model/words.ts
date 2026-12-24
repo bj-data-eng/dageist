@@ -2,10 +2,10 @@
  * @file What the editor can do with a part of an expression, decided here and drawn by the
  * components. A word of the editor opens a list, and which groups of offers that list holds is
  * written here, and the components make each group the model lists and no other. How a value is
- * drawn, as a word, as an expression, or as the lines of a condition, and which actions a part has,
- * are decided here as well. Which words stand at which position of the engine's grid, and which
- * group an entry is picked from, is the grid test's own statement of the editor and is kept with
- * it, in the package's test support.
+ * drawn, as a word, as an expression, or as the lines of a condition, is decided here as well.
+ * Which actions a part has is the table in `parts.ts`. Which words stand at which position of the
+ * engine's grid, and which group an entry is picked from, is the grid test's own statement of the
+ * editor and is kept with it, in the package's test support.
  */
 
 import type { ConditionGroup } from './conditions';
@@ -243,12 +243,11 @@ export interface ColumnInsertion {
 
 /**
  * Returns what the column word of a comparison line offers for adding a method after it, which the
- * root word of an expression offers too, worded as its own is, or `null` where a method cannot
- * follow it. The method is added at index 0 among the methods, so that the comparison stays last,
- * and the line is then drawn as the expression it is.
+ * root word of an expression offers too, worded as its own is. The method is added at index 0 among
+ * the methods, so that the comparison stays last, and the line is then drawn as the expression it
+ * is.
  */
-export function columnInsertion(comparisonLine: ComparisonLine): ColumnInsertion | null {
-  if (!actionsOf('root').add) return null;
+export function columnInsertion(comparisonLine: ComparisonLine): ColumnInsertion {
   return {
     label:
       comparisonLine.column === null
@@ -256,72 +255,4 @@ export function columnInsertion(comparisonLine: ComparisonLine): ColumnInsertion
         : `Add a method after ${comparisonLine.column}`,
     at: 0,
   };
-}
-
-/** A part the editor draws with actions of its own. */
-export type ActionTarget =
-  /** The root word of an expression, which takes the whole expression away. */
-  | 'root'
-  /** The name of a method of an expression. */
-  | 'method'
-  /** A value drawn as one word. */
-  | 'word'
-  /** A connected input or a numeric or string literal, alone in the document, drawn as one word. */
-  | 'rootWord'
-  /** The name of a step. */
-  | 'step'
-  /** The word `all of` or `any of`, which heads a condition or a group of lines. */
-  | 'conditionHead'
-  /** A line of a condition. */
-  | 'conditionLine'
-  /** An entry of pairs. */
-  | 'entry';
-
-/** What can be done to a part from the list its word opens. */
-export interface Actions<Add extends boolean = boolean> {
-  /**
-   * Whether a part can be added after it: a method after a part of an expression, a step after a
-   * step, a line after a line.
-   */
-  readonly add: Add;
-  /** Whether it can be taken away. */
-  readonly remove: boolean;
-}
-
-/**
- * Whether something can be added after each kind of part. Nothing can be added after a word that
- * holds no value in the document yet, or after an entry of pairs. A method can be added after a
- * connected input or a numeric or string literal that stands in the document. The type of each
- * entry is its value, so that a component that draws no adding for a kind fails to compile when
- * this table says it has one.
- */
-const ADDS = {
-  root: true,
-  method: true,
-  step: true,
-  conditionHead: true,
-  conditionLine: true,
-  rootWord: true,
-  word: false,
-  entry: false,
-} as const satisfies Readonly<Record<ActionTarget, boolean>>;
-
-/**
- * Returns what can be done to a part of `kind`. A word that is one of several, with or without
- * a method to follow it, can be taken away where `removable`, and otherwise only be unset.
- */
-export function actionsOf<Kind extends ActionTarget>(
-  kind: Kind,
-  removable = true,
-): Actions<(typeof ADDS)[Kind]> {
-  return { add: ADDS[kind], remove: kind === 'word' || kind === 'rootWord' ? removable : true };
-}
-
-/**
- * Returns the adding a part has where the model says nothing can be added after it, which is no
- * adding. It compiles only for a part whose kind has none, so a component that draws none stops
- * compiling when the model gives that kind one.
- */
-export function noAddition(_actions: Actions<false>): null {
-  return null;
 }

@@ -42,11 +42,11 @@ import {
   MultiPicker,
   ParameterName,
   ArgumentCell,
-  SyntaxUnit,
   Picker,
   Word,
 } from '@dageist/design';
 
+import { PartUnit } from './PartUnit';
 import type { Asked } from './ask';
 import { useReadLiteral } from './ask';
 import { useDrafts, draftKey } from './drafts';
@@ -61,6 +61,7 @@ import {
   sendReordering,
 } from './Ordered';
 import { useCatalogue, useNode } from './EngineProvider';
+import type { ItemPlace } from './Values';
 import { ValueSlot } from './Values';
 import { readingRows } from './engineLists';
 import { anyColumn, counted, columnOffers, matches, offer, titled } from './offers';
@@ -106,7 +107,6 @@ import type { PreparedOption, PreparedReading } from './model/offers';
 import { insertionPointRequest, within } from './model/insertionPoint';
 import type { Shown } from './model/values';
 import { shownOf } from './model/values';
-import { actionsOf, noAddition } from './model/words';
 import {
   HOLE,
   canBeLeftUnpicked,
@@ -768,10 +768,38 @@ interface OneProps {
   readonly around: Surroundings;
   readonly names?: boolean | undefined;
   readonly openId?: string | undefined;
-  /** Takes it away from where it stands, for an argument that is one of several. */
-  readonly onRemove?: (() => void) | undefined;
+  /** What an expression is one of, where it is one of several, and what takes it from there. */
+  readonly item?: ItemPlace | undefined;
   /** Says what the person picked for it. */
   readonly onSet: (request: ValueRequest) => void;
+}
+
+/** What drawing an argument that is an item of a list needs to know besides. */
+interface ItemProps {
+  /** Takes the item out of the list. */
+  readonly onRemove: () => void;
+}
+
+/** Draws an item of a list, whose word offers what can be done to the item. */
+function ItemDrawing({ onRemove, ...one }: OneProps & ItemProps): React.JSX.Element {
+  // An expression says itself what can be done to it, in the words of what it is.
+  if (oneControlOf(one.kind).control === 'expression') {
+    return <OneDrawing {...one} item={{ part: 'item', onRemove }} />;
+  }
+  return (
+    <PartUnit
+      parts={[
+        {
+          part: 'kindItem',
+          made: {
+            remove: { label: `Remove the item of ${one.parameter.shown}`, onPress: onRemove },
+          },
+        },
+      ]}
+    >
+      <OneDrawing {...one} names />
+    </PartUnit>
+  );
 }
 
 /** Draws one argument of one kind, as the model says the kind is drawn. `pairs` and the shapes are drawn around these. */
@@ -785,7 +813,7 @@ function OneDrawing({
   names,
   openId,
   newColumnKey,
-  onRemove,
+  item,
   onSet,
 }: OneProps): React.JSX.Element {
   const common = { describedAs, names, openId };
@@ -816,7 +844,7 @@ function OneDrawing({
           }
           argument={asked}
           openId={openId}
-          onRemove={onRemove}
+          item={item}
           onSet={onSet}
         />
       );
@@ -970,14 +998,13 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
         // The entries keep their indices: only the last can be added and any can be taken away.
         <DraggableThing key={at} index={at}>
           {at > 0 && <Word>,</Word>}
-          <OneDrawing
+          <ItemDrawing
             kind={kind}
             parameter={parameter}
             argument={item}
             path={under(path, itemSegment(at))}
             describedAs={describe(parameter)}
             around={around}
-            names
             openId={open(at)}
             onRemove={() => {
               void edits.removeItem(under(path, itemSegment(at)));
@@ -992,14 +1019,13 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
         // An item that has no value yet is not in the document: it waits here until it has one.
         <span>
           {items.length > 0 && <Word>,</Word>}
-          <OneDrawing
+          <ItemDrawing
             kind={kind}
             parameter={parameter}
             argument={undefined}
             path={null}
             describedAs={describe(parameter)}
             around={around}
-            names
             openId={open(items.length)}
             onRemove={() => {
               drafts.clear(draftAt);
@@ -1163,8 +1189,6 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
   // Keyword arguments are named; a dictionary maps one thing to another.
   const between = pairsJoiner(parameter);
   const described = describe(parameter);
-  // An entry of pairs is taken away; no entry is added after it, a faint word adds one at the end.
-  const entryActions = actionsOf('entry');
   /** Picks `request` for `side` of the entry numbered `id`. */
   const pick = (id: number, side: Side, request: ValueRequest): void => {
     change((before) => pickSide(before, id, side, request));
@@ -1185,18 +1209,20 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
         const valuePath = under(path, valueSegment(at));
         return (
           <DraggableThing key={at} index={at}>
-            <SyntaxUnit
-              remove={
-                entryActions.remove
-                  ? {
+            <PartUnit
+              parts={[
+                {
+                  part: 'entry',
+                  made: {
+                    remove: {
                       label: `Remove entry ${String(at + 1)} of ${parameter.shown}`,
                       onPress: () => {
                         void edits.removePair(keyPath);
                       },
-                    }
-                  : null
-              }
-              add={noAddition(entryActions)}
+                    },
+                  },
+                },
+              ]}
             >
               <OneDrawing
                 kind={kind.key}
@@ -1224,27 +1250,32 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
                   void edits.setArgument(valuePath, request);
                 }}
               />
-            </SyntaxUnit>
+            </PartUnit>
           </DraggableThing>
         );
       })}
       {waiting.map((entry, at) => (
         // An entry with a side still to be picked is not in the document: it waits here, and
         // shows what has been picked on it.
-        <SyntaxUnit
+        <PartUnit
           key={`waiting-${entry.id}`}
-          remove={
-            // One sent stays until the engine answers, since the document may yet take it.
-            entryActions.remove && entry.state !== 'sending'
-              ? {
-                  label: `Remove entry ${String(entries.length + at + 1)} of ${parameter.shown}`,
-                  onPress: () => {
-                    change((before) => dropEntry(before, entry.id));
-                  },
-                }
-              : null
-          }
-          add={noAddition(entryActions)}
+          parts={[
+            {
+              part: 'entry',
+              made: {
+                // One sent stays until the engine answers, since the document may yet take it.
+                remove:
+                  entry.state === 'sending'
+                    ? null
+                    : {
+                        label: `Remove entry ${String(entries.length + at + 1)} of ${parameter.shown}`,
+                        onPress: () => {
+                          change((before) => dropEntry(before, entry.id));
+                        },
+                      },
+              },
+            },
+          ]}
         >
           <OneDrawing
             kind={kind.key}
@@ -1272,7 +1303,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
               pick(entry.id, 'value', request);
             }}
           />
-        </SyntaxUnit>
+        </PartUnit>
       ))}
       <Token
         label="+"

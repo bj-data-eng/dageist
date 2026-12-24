@@ -46,8 +46,10 @@ The top of the list says what is known about the word:
 - For a method, what it does and the dtypes that it turns into each other.
 - For a step, its Polars text.
 
-The foot of the list holds what can be done to the thing that the word names. These actions are
-adding after the thing and taking it away. The name of a step stands for the step, and the name of
+The foot of the list holds what can be done to the thing that the word names, such as adding after
+the thing and taking it away.
+[The table of parts](what-the-editor-cannot-express.md#the-table-of-parts) says which actions each
+thing has. The name of a step stands for the step, and the name of
 a method stands for the method. The sign of a comparison stands for its line, and the root of an
 expression stands for the expression. A faint `step` after the last step adds a step there.
 

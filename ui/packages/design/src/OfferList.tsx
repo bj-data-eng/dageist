@@ -4,8 +4,8 @@
  * the word it would become and a few words on what it is. A row that cannot
  * be picked says why. What is typed narrows the offer, and the caller may
  * offer the typed string itself as a value. At its foot the list holds what
- * can be done to the thing the word names: adding after it and taking it
- * away.
+ * can be done to the thing the word names, such as adding after it and taking
+ * it away.
  */
 
 import { useEffect, useRef, useState } from 'react';

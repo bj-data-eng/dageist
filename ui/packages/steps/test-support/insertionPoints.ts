@@ -29,8 +29,10 @@ import {
   THEN,
 } from '../src/model/doc';
 import { AT_ROOT } from '../src/model/insertionPoint';
-import type { Actions, Group, ListedWord, ValueDrawing } from '../src/model/words';
-import { actionsOf, listsOf } from '../src/model/words';
+import type { ExpressionView } from '../src/model/doc';
+import type { Group, ListedWord } from '../src/model/words';
+import type { Part } from '../src/model/parts';
+import { expressionBodyOf, listsOf, valueDrawing } from '../src/model/words';
 
 /** Returns whether every argument a parameter holds has a drawing: none of its controls is `none`. */
 export function isDrawn(control: ParameterControl): boolean {
@@ -235,20 +237,20 @@ export function canPick(
 }
 
 /**
- * Returns what can be done to the part a value slot draws for `drawing`: a value drawn as an
- * expression is drawn by the expression, whose part is its root word, and one drawn as
- * one word by the slot, whose part is a word, which a method can follow where it is a connected
- * input or a literal.
+ * Returns the part that a value slot draws for `expression`, which is in the document: a value that
+ * is drawn as an expression is the root the expression is laid out by, and one that is drawn as one
+ * word is a single value, or an unset one where nothing can follow it.
  */
-export function actionsOfSlot(drawing: ValueDrawing, removable = true): Actions {
-  switch (drawing.drawn) {
+export function partOfSlot(expression: ExpressionView): Part {
+  const { drawn } = valueDrawing(expression, true);
+  switch (drawn) {
     case 'expression':
-      return actionsOf('root');
+      return expressionBodyOf(expression).body;
     case 'root':
-      return actionsOf('rootWord', removable);
+      return 'single';
     case 'word':
-      return actionsOf('word', removable);
+      return 'unset';
     default:
-      return drawing satisfies never;
+      return drawn satisfies never;
   }
 }

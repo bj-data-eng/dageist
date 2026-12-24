@@ -9,17 +9,8 @@
 
 import { useCallback, useContext, useState } from 'react';
 
-import type { Look, Offer, OfferGroup, SideAction, Tone } from '@dageist/design';
-import {
-  FreshContext,
-  Hint,
-  Line,
-  Lines,
-  OfferList,
-  SyntaxUnit,
-  Popover,
-  Picker,
-} from '@dageist/design';
+import type { Look, OfferGroup, Tone } from '@dageist/design';
+import { FreshContext, Hint, Line, Lines, OfferList, Popover, Picker } from '@dageist/design';
 import type {
   ArgumentRequest,
   ArgumentView,
@@ -28,6 +19,8 @@ import type {
   ValueRequest,
 } from '@dageist/host';
 
+import type { PlaceActions } from './PartUnit';
+import { PartUnit } from './PartUnit';
 import type { FitSlot } from './ask';
 import { useCandidateFits, useOffers, useReadLiteral } from './ask';
 import type { ExpressionBlocksProps, MethodInsertionProps } from './expressionDrawing';
@@ -87,11 +80,9 @@ import {
 import type { ValueDrawing, WordShape } from './model/words';
 import {
   OFFERED_INPUTS,
-  actionsOf,
   columnInsertion,
   lineDrawing,
   listsExpressionRow,
-  noAddition,
   valueDrawing,
 } from './model/words';
 
@@ -114,6 +105,13 @@ function MethodInsertion(props: MethodInsertionProps): React.JSX.Element {
 export function useIsWrongAt(): (path: Path) => boolean {
   const at = usePreparedStep()?.problemAt ?? null;
   return (path) => at !== null && isWithin(at, path);
+}
+
+/** The place of a value that is one of several. */
+export interface ItemPlace {
+  /** What the values are several of: the items of a list, or the values of a function. */
+  readonly part: 'item' | 'functionItem';
+  readonly onRemove: () => void;
 }
 
 /** What a value slot shows and reports. */
@@ -139,8 +137,8 @@ export interface ValueSlotProps {
   readonly argument: ArgumentRequest | null;
   /** The id that, when it is what was just added, opens the slot's list as soon as it is shown. */
   readonly openId?: string | undefined;
-  /** Takes the value away from where it stands, when it is one of several; otherwise it can only be unset. */
-  readonly onRemove?: (() => void) | undefined;
+  /** What the value is one of, and what takes it away from there, where it is one of several. */
+  readonly item?: ItemPlace | undefined;
   /** Says what the person picked for it. */
   readonly onSet: (request: ValueRequest) => void;
 }
@@ -168,7 +166,7 @@ export function ValueSlot({
   contextPositions,
   argument,
   openId,
-  onRemove,
+  item,
   onSet,
 }: ValueSlotProps): React.JSX.Element {
   const catalogue = useCatalogue();
@@ -251,19 +249,24 @@ export function ValueSlot({
 
   if (drawing.drawn === 'expression' && expression !== null && path !== null) {
     // An expression is written where it stands. Its root takes the whole expression away.
+    const remove = 'Remove the expression';
+    const place: PlaceActions =
+      item === undefined
+        ? {
+            part: 'expressionSlot',
+            made: {
+              remove: {
+                label: remove,
+                onPress: () => {
+                  onSet(HOLE);
+                },
+              },
+            },
+          }
+        : { part: item.part, made: { remove: { label: remove, onPress: item.onRemove } } };
     return (
       <ContextPositionsContext.Provider value={contextPositions ?? NO_CONTEXT_POSITIONS}>
-        <ExpressionBlocks
-          expression={expression}
-          path={path}
-          schema={schema}
-          onRemove={
-            onRemove ??
-            (() => {
-              onSet(HOLE);
-            })
-          }
-        />
+        <ExpressionBlocks expression={expression} path={path} schema={schema} place={place} />
       </ContextPositionsContext.Provider>
     );
   }
@@ -271,12 +274,6 @@ export function ValueSlot({
   // An expression that is not in the document cannot be written where it stands, so it says no
   // value is picked.
   const shape: WordShape = drawing.drawn === 'expression' ? { kind: 'unset' } : drawing.shape;
-  const removable = onRemove !== undefined;
-  // A method can follow a connected input or a literal that stands in the document.
-  const adding =
-    drawing.drawn === 'root' && path !== null ? actionsOf('rootWord', removable) : null;
-  const word = actionsOf('word', removable);
-  const actions = adding ?? word;
   let shown: { label: string; tone: Tone; look: Look; wrong: boolean; lines: string[] };
   if (shape.kind === 'input') {
     const input = findInput(node, shape.name);
@@ -309,20 +306,24 @@ export function ValueSlot({
   }
   return (
     <>
-      <SyntaxUnit
-        remove={
-          actions.remove && onRemove !== undefined
+      <PartUnit
+        parts={[
+          // A method can follow a connected input or a literal that stands in the document.
+          drawing.drawn === 'root' && path !== null
             ? {
-                label: `Remove ${shown.label}`,
-                onPress: onRemove,
+                part: 'single',
+                made: {
+                  extend: { label: `Add a method after ${shown.label}`, onPress: setInserting },
+                },
               }
-            : null
-        }
-        add={
-          adding === null
-            ? noAddition(word)
-            : { label: `Add a method after ${shown.label}`, onPress: setInserting }
-        }
+            : { part: 'unset', made: {} },
+          item === undefined
+            ? { part: 'valueSlot', made: {} }
+            : {
+                part: item.part,
+                made: { remove: { label: `Remove ${shown.label}`, onPress: item.onRemove } },
+              },
+        ]}
       >
         <Hint lines={shown.lines} code={false}>
           <Picker
@@ -339,7 +340,7 @@ export function ValueSlot({
             onType={list.onType}
           />
         </Hint>
-      </SyntaxUnit>
+      </PartUnit>
       {inserting !== null && path !== null && (
         <MethodInsertion
           path={path}
@@ -360,10 +361,8 @@ interface ComparisonLineBlocksProps {
   /** The way to the expression that is the comparison line. */
   readonly path: Path;
   readonly schema: Schema;
-  /** Takes the line away, which each of the three words offers. */
-  readonly remove: SideAction | null;
-  /** Adds a line after this one, which the comparison and the value offer. */
-  readonly add: SideAction | null;
+  /** The line the comparison is, whose actions the column and the comparison both offer. */
+  readonly line: PlaceActions;
 }
 
 /**
@@ -374,8 +373,7 @@ function ComparisonLineBlocks({
   comparisonLine,
   path,
   schema,
-  remove,
-  add,
+  line,
 }: ComparisonLineBlocksProps): React.JSX.Element {
   const fresh = useContext(FreshContext);
   const catalogue = useCatalogue();
@@ -409,9 +407,14 @@ function ComparisonLineBlocks({
   const held = comparisonOption(catalogue, comparisonLine.comparison.entry);
   return (
     <>
-      <SyntaxUnit
-        remove={remove}
-        add={insertion === null ? null : { label: insertion.label, onPress: setInserting }}
+      <PartUnit
+        parts={[
+          {
+            part: 'comparedColumn',
+            made: { extend: { label: insertion.label, onPress: setInserting } },
+          },
+          line,
+        ]}
       >
         <Hint lines={columnHint(column)} code={false}>
           <Picker
@@ -441,8 +444,8 @@ function ComparisonLineBlocks({
             ]}
           />
         </Hint>
-      </SyntaxUnit>
-      {inserting !== null && insertion !== null && (
+      </PartUnit>
+      {inserting !== null && (
         <MethodInsertion
           path={path}
           at={insertion.at}
@@ -452,7 +455,7 @@ function ComparisonLineBlocks({
           }}
         />
       )}
-      <SyntaxUnit remove={remove} add={add}>
+      <PartUnit parts={[line]}>
         <Picker
           label={held.sign}
           tone="compare"
@@ -499,7 +502,7 @@ function ComparisonLineBlocks({
             void edits.setArgument(valuePath, request);
           }}
         />
-      </SyntaxUnit>
+      </PartUnit>
     </>
   );
 }
@@ -623,12 +626,10 @@ interface GroupWordProps {
   readonly tone: Tone;
   /** Says what the person picked for the word. */
   readonly onPick: (picked: GroupWord) => void;
-  /** What the list ends with besides the two words: things to do to the group. */
-  readonly more: readonly Offer[];
 }
 
 /** Draws `all of` or `any of`, the word over the lines of a group, which opens the list that changes it. */
-function GroupWordSlot({ word, tone, onPick, more }: GroupWordProps): React.JSX.Element {
+function GroupWordSlot({ word, tone, onPick }: GroupWordProps): React.JSX.Element {
   const wording = groupWording(word);
   return (
     <Picker
@@ -655,7 +656,6 @@ function GroupWordSlot({ word, tone, onPick, more }: GroupWordProps): React.JSX.
               ),
             ),
         ),
-        ...(more.length === 0 || typed !== '' ? [] : [titled(null, more)]),
       ]}
     />
   );
@@ -702,33 +702,32 @@ function LineItems({
         const expression = expressionOf(item);
         if (expression === null) return null;
         const drawing = lineDrawing(expression, catalogue.comparisons);
-        const lineActions = actionsOf('conditionLine');
         const removeLine = (): void => {
           if (removalOf(items.length, inGroup) === 'group') removeOwner();
           else void edits.removeItem(itemPath);
         };
-        const remove = lineActions.remove
-          ? { label: `Remove predicate ${String(at + 1)}`, onPress: removeLine }
-          : null;
         const addAfter = (anchor: HTMLElement): void => {
           adding.open(at + 1, anchor);
         };
-        const add = lineActions.add
-          ? {
-              label: `Add a predicate after predicate ${String(at + 1)}, joined by ${joiner}`,
-              onPress: addAfter,
-            }
-          : null;
+        const number = String(at + 1);
+        // The actions of a line that is no group, whose own word has words of its own for them.
+        const made = {
+          add: {
+            label: `Add a predicate after predicate ${number}, joined by ${joiner}`,
+            onPress: addAfter,
+          },
+          remove: { label: `Remove predicate ${number}`, onPress: removeLine },
+        };
         switch (drawing.drawn) {
           case 'expression':
-            // An expression is a line of its own, and its root takes the line away.
+            // An expression is a line of its own, and its root word offers what the line does.
             return (
               <Line key={at}>
                 <ExpressionBlocks
                   expression={expression}
                   path={itemPath}
                   schema={schema}
-                  onRemove={removeLine}
+                  place={{ part: 'expressionLine', made }}
                 />
               </Line>
             );
@@ -752,8 +751,7 @@ function LineItems({
                   comparisonLine={drawing.comparisonLine}
                   path={itemPath}
                   schema={schema}
-                  remove={remove}
-                  add={add}
+                  line={{ part: 'comparisonLine', made }}
                 />
               </Line>
             );
@@ -792,58 +790,43 @@ function GroupLine({
   onAddAfter,
 }: GroupLineProps): React.JSX.Element {
   const edits = useStepEdits();
-  const headActions = actionsOf('conditionHead');
   const listPath = linesPath(path);
   const adding = useLineAdding(listPath, group.lines);
   const wording = groupWording(group.word);
-  // The group's word, which the list that adds a line at the top of its lines opens beside.
-  const [head, setHead] = useState<HTMLSpanElement | null>(null);
   const pick = (picked: GroupWord): void => {
     const change = groupChange(group.word, picked);
     if (change.change === 'swap') void edits.swapGroup(path, change.entry);
   };
   return (
     <>
-      <SyntaxUnit
-        remove={
-          headActions.remove
-            ? { label: `Remove the ${wording.text} group`, onPress: onRemove }
-            : null
-        }
-        add={
-          headActions.add
-            ? { label: `Add a predicate after the ${wording.text} group`, onPress: onAddAfter }
-            : null
-        }
-      >
-        <span ref={setHead}>
-          <GroupWordSlot
-            word={group.word}
-            tone={tone}
-            onPick={pick}
-            more={[
-              offer(
-                `Add a predicate to ${wording.text}`,
-                'ink',
-                'as its first predicate',
-                () => {
-                  if (head !== null) adding.open(0, head);
+      <PartUnit
+        parts={[
+          {
+            part: 'group',
+            made: {
+              extend: {
+                label: `Add a predicate to ${wording.text}`,
+                onPress: (anchor) => {
+                  adding.open(0, anchor);
                 },
-                { id: 'add-first', act: true },
-              ),
-              offer(
-                'Take the group apart',
-                'ink',
-                'its predicates join the predicates around the group',
-                () => {
+              },
+              unwrap: {
+                label: 'Take the group apart',
+                onPress: () => {
                   void edits.ungroupItem(path);
                 },
-                { id: 'apart', act: true },
-              ),
-            ]}
-          />
-        </span>
-      </SyntaxUnit>
+              },
+              add: {
+                label: `Add a predicate after the ${wording.text} group`,
+                onPress: onAddAfter,
+              },
+              remove: { label: `Remove the ${wording.text} group`, onPress: onRemove },
+            },
+          },
+        ]}
+      >
+        <GroupWordSlot word={group.word} tone={tone} onPick={pick} />
+      </PartUnit>
       <LineItems
         listPath={listPath}
         items={itemsOf(group.lines)}
@@ -878,7 +861,6 @@ export function ConditionBlocks({
   // The lines are the list's own, or those of the one group it holds, which is its head.
   const listPath = under(path, ...layout.within);
   const adding = useLineAdding(listPath, layout.lines);
-  const headActions = actionsOf('conditionHead');
   const items = itemsOf(layout.lines);
   // A condition with no line at all offers how to begin one; a group with none shows its word
   // alone.
@@ -950,21 +932,24 @@ export function ConditionBlocks({
     />
   ) : (
     <>
-      <SyntaxUnit
-        remove={headActions.remove ? { label: 'Remove the condition', onPress: clear } : null}
-        add={
-          headActions.add
-            ? {
+      <PartUnit
+        parts={[
+          {
+            part: 'condition',
+            made: {
+              extend: {
                 label: `Add a predicate to ${wording.text}`,
-                onPress: (anchor: HTMLElement) => {
+                onPress: (anchor) => {
                   adding.open(0, anchor);
                 },
-              }
-            : null
-        }
+              },
+              remove: { label: 'Remove the condition', onPress: clear },
+            },
+          },
+        ]}
       >
-        <GroupWordSlot word={layout.word} tone={tone} onPick={pick} more={[]} />
-      </SyntaxUnit>
+        <GroupWordSlot word={layout.word} tone={tone} onPick={pick} />
+      </PartUnit>
       <LineItems
         listPath={listPath}
         items={items}

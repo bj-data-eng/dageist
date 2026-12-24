@@ -85,6 +85,10 @@ refusals and errors, documentation, comments, test names and identifiers.
 | receiver | The expression a method is called on. |
 | step entry | A catalogue entry a step can begin with. |
 | syntax unit | One drawn element of an expression in the step editor. |
+| part (of a step) | What the step editor draws and a person can act on, such as a method, an entry of pairs or a line of a condition. |
+| form (of a part) | What a part holds, which gives the actions on its contents: a word, an expression, a call or a group. |
+| place (of a part) | Where a part stands, which gives the actions on the part there: alone in a slot, or an item among others. It is no index and no context. |
+| side action | An action on a part that stands at the end of the list of the word that names the part. |
 | cast literal | A literal given an explicit dtype, which the engine is asked to cast and check. |
 | literal target | What a literal entered in an argument is read into: its dtype or its form. |
 | dynamic | Polars' `dyn int` and `dyn float`: the dtype a literal without an explicit dtype keeps through calls until a supertype settles it. |

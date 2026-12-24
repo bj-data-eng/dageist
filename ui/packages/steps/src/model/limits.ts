@@ -2,9 +2,10 @@
  * @file The one list of what the step editor does not yet express of what the engine allows. Each
  * declared gap names what it covers, an entry, a position, the root of an expression, a
  * parameter, a step, a parameter of a step, an expression the walk gives no context, a kind of
- * literal, or something a document or a report holds that the editor does not show, and says why.
- * Three tests find the gaps, each of the kinds that `FOUND_BY` names for it, and fail on a gap that
- * is found and not declared, and on a gap that is declared and not found. The grid test runs the
+ * literal, something a document or a report holds that the editor does not show, or an action on a
+ * part, and says why. The gaps of the actions are those that the table in `parts.ts` states. Three
+ * tests find the others, each of the kinds that `FOUND_BY` names for it, and fail on a gap that is
+ * found and not declared, and on a gap that is declared and not found. The grid test runs the
  * model's functions for every position the engine was asked about; the census test holds every
  * variant the host lists against what the editor can draw; and the corpus test rebuilds every part
  * of every document the engine made, and finds the steps, the parameters of steps and the
@@ -18,6 +19,9 @@
  */
 
 import type { EntryView } from '@dageist/host';
+
+import type { Action, Part } from './parts';
+import { missingActions } from './parts';
 
 /** The kinds of the root of an expression, for a gap in what can follow it. */
 export type RootKind =
@@ -67,11 +71,13 @@ export type Cover =
    */
   | { readonly kind: 'literal'; readonly literal: string }
   /** What a document or a report holds that the editor does not show, by what it is. */
-  | { readonly kind: 'shown'; readonly what: string };
+  | { readonly kind: 'shown'; readonly what: string }
+  /** An action on a part that the editor draws and does not offer it on. */
+  | { readonly kind: 'action'; readonly part: Part; readonly action: Action };
 
 /**
- * What finds the gaps of each kind of cover: the grid test, the census test, or
- * the corpus test.
+ * What finds the gaps of each kind of cover: the grid test, the census test, the corpus test, or
+ * the table of parts, which states them itself.
  */
 export const FOUND_BY = {
   entry: 'grid',
@@ -84,7 +90,8 @@ export const FOUND_BY = {
   stepParameter: 'corpus',
   literal: 'census',
   shown: 'census',
-} as const satisfies Readonly<Record<Cover['kind'], 'grid' | 'census' | 'corpus'>>;
+  action: 'parts',
+} as const satisfies Readonly<Record<Cover['kind'], 'grid' | 'census' | 'corpus' | 'parts'>>;
 
 /** One declared gap: what it covers and why. */
 export interface Gap {
@@ -115,6 +122,8 @@ export function coverKey(cover: Cover): string {
       return `literal ${cover.literal}`;
     case 'shown':
       return `shown ${cover.what}`;
+    case 'action':
+      return `action ${cover.part} ${cover.action}`;
     default:
       return cover satisfies never;
   }
@@ -187,6 +196,11 @@ export const GAPS: readonly Gap[] = [
     'the condition of a further `when` is its predicates; keyword constraints are not drawn',
   ),
   { cover: { kind: 'shown', what: 'resolution several' }, reason: SEVERAL_NOT_SHOWN },
+  // The actions on the parts, which the table of parts declares where it lacks them.
+  ...missingActions().map(({ part, action, reason }): Gap => ({
+    cover: { kind: 'action', part, action },
+    reason,
+  })),
 ];
 
 /**

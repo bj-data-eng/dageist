@@ -29,6 +29,7 @@ import literalIntegerFixture from '../../host/fixtures/literal-integer.json';
 import { decodeCensus } from '../../host/test-support/census';
 import { allowedAt, decodeGrid } from '../../host/test-support/grid';
 import type { Grid } from '../../host/test-support/grid';
+import { isOffered } from '../src/model/parts';
 import { indexCatalogue } from '../src/model/catalogue';
 import type { Catalogue } from '../src/model/catalogue';
 import { offersFields, settingOf } from '../src/model/controls';
@@ -36,9 +37,8 @@ import type { ExpressionView } from '../src/model/doc';
 import type { Cover, Gap, RootKind } from '../src/model/limits';
 import { FOUND_BY, coverKey } from '../src/model/limits';
 import { methodFamilies, rootOffers } from '../src/model/offers';
-import { valueDrawing } from '../src/model/words';
 import { bare, calls, expressionFrom, col, input, lit } from './expressions';
-import { actionsOfSlot, canPick, isDrawn, routeOf, wordsAt } from './insertionPoints';
+import { canPick, isDrawn, partOfSlot, routeOf, wordsAt } from './insertionPoints';
 import { sorted } from './sorted';
 
 export const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
@@ -316,7 +316,7 @@ export function findGaps(
       // Each root that leads here must have a way to add what the engine allows after it.
       const leading = after.kind === 'root' ? [] : roots.filter((root) => root.leads(after));
       for (const root of leading) {
-        if (!actionsOfSlot(valueDrawing(root.expression, true), false).add) {
+        if (!isOffered(partOfSlot(root.expression), 'extend')) {
           note({ kind: 'root', root: root.kind });
         }
       }

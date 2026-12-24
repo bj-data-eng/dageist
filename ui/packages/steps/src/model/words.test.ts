@@ -16,26 +16,17 @@ import {
 } from '../../test-support/expressions';
 import { indexCatalogue } from './catalogue';
 import type { ExpressionView, ComparisonLine } from './doc';
-import type { Group, ListedWord, ActionTarget } from './words';
+import type { Group, ListedWord } from './words';
 import {
   GROUPS_OF_WORD,
-  actionsOf,
   expressionBodyOf,
   columnInsertion,
   lineDrawing,
   listsExpressionRow,
   listsOf,
-  noAddition,
   rootWordOf,
   valueDrawing,
 } from './words';
-
-/**
- * `true` for a kind of part the model says nothing can be added after, so that `noAddition` takes
- * its actions.
- */
-type TakesNoAddition<Kind extends ActionTarget> =
-  ReturnType<typeof actionsOf<Kind>> extends Parameters<typeof noAddition>[0] ? true : false;
 
 // What the editor does with each part, written from what the editor draws: no earlier version of
 // these functions existed to fail first, because the components decided all of this inline.
@@ -178,31 +169,6 @@ describe('the groups a kind of word may list', () => {
         expect(may, `${word.word} ${group}`).toContain(group);
       }
     }
-  });
-});
-
-describe('the adding of a part that has none', () => {
-  it('is none for a word and an entry of pairs, which nothing can be added after', () => {
-    expect(noAddition(actionsOf('word'))).toBeNull();
-    expect(noAddition(actionsOf('entry'))).toBeNull();
-  });
-
-  it('is accepted by the type of its actions for those kinds and refused for a part that has some', () => {
-    // The assignments below do not compile where the model says otherwise.
-    const word: TakesNoAddition<'word'> = true;
-    const entry: TakesNoAddition<'entry'> = true;
-    const method: TakesNoAddition<'method'> = false;
-    const root: TakesNoAddition<'root'> = false;
-    const rootWord: TakesNoAddition<'rootWord'> = false;
-    const step: TakesNoAddition<'step'> = false;
-    expect([word, entry, method, root, rootWord, step]).toEqual([
-      true,
-      true,
-      false,
-      false,
-      false,
-      false,
-    ]);
   });
 });
 
@@ -440,27 +406,5 @@ describe('adding a method after the column of a comparison line', () => {
       drawn: 'condition',
       comparisonLine: { column: 'document_id' },
     });
-  });
-});
-
-describe('what can be done to a part', () => {
-  it('is adding after it and taking it away for a root, a method, a step and a line', () => {
-    for (const kind of ['root', 'method', 'step', 'conditionHead', 'conditionLine'] as const) {
-      expect(actionsOf(kind), kind).toEqual({ add: true, remove: true });
-    }
-  });
-
-  it('is taking it away only, where the word is one of several, for a value drawn as one word', () => {
-    expect(actionsOf('word', true)).toEqual({ add: false, remove: true });
-    expect(actionsOf('word', false)).toEqual({ add: false, remove: false });
-  });
-
-  it('is adding a method after it, and taking it away where the word is one of several, for a connected input or a literal in the document', () => {
-    expect(actionsOf('rootWord', true)).toEqual({ add: true, remove: true });
-    expect(actionsOf('rootWord', false)).toEqual({ add: true, remove: false });
-  });
-
-  it('is taking it away only for an entry of pairs', () => {
-    expect(actionsOf('entry')).toEqual({ add: false, remove: true });
   });
 });

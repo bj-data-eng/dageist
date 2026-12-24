@@ -95,7 +95,7 @@ export function Picker({
   }, [open]);
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
   const note = useContext(HintContext);
-  const syntaxUnit = useContext(SyntaxUnitContext);
+  const sideActions = useContext(SyntaxUnitContext);
   const keepButton = useCallback(
     (element: HTMLButtonElement | null) => {
       setButton(element);
@@ -108,8 +108,7 @@ export function Picker({
   }, []);
   const actions: ListAction[] = [];
   if (names && button !== null) {
-    for (const action of [syntaxUnit.add, ...syntaxUnit.moves, syntaxUnit.remove]) {
-      if (action === null) continue;
+    for (const action of sideActions) {
       actions.push({
         label: action.label,
         onPress: () => {
