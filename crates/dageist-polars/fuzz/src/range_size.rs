@@ -21,7 +21,8 @@
 //! `Time` values is bounded by the day whatever its bounds are. The call
 //! evaluates at most once for each element of the tables and connected lists, once for each pair of
 //! them where the document holds a window or a pivot, and once more for each column where the
-//! document holds a root that reads several columns, which Polars expands the call over. A join
+//! document holds a root that reads several columns, which Polars expands the call over, or a step
+//! that runs an argument on each column, such as the value of `fill_null` ([`EACH_COLUMN`]). A join
 //! evaluates the expression of a key given by `on` on both its tables, so that a document whose
 //! join gives `on` counts twice as many; a key of `left_on` and `right_on` is a call of its own for
 //! each table. The sum of these products over the calls of the document is held to
@@ -86,6 +87,17 @@ pub(crate) const RANGES: [&str; 5] = [
 /// The steps that evaluate the expression of a key given by `on` on each of two tables.
 pub(crate) const JOINS: [&str; 2] = ["LazyFrame.join", "LazyFrame.join_asof"];
 
+/// The steps that run an argument on each column of their table, and that argument: `fill_null` and
+/// `shift` over every column, `quantile` over each column it takes a quantile of, and `pivot` over
+/// each column of values.
+const EACH_COLUMN: [(&str, &str); 5] = [
+    ("LazyFrame.fill_null", "value"),
+    ("LazyFrame.pivot", "aggregate_function"),
+    ("LazyFrame.quantile", "quantile"),
+    ("LazyFrame.shift", "fill_value"),
+    ("LazyFrame.shift", "n"),
+];
+
 /// The calls after a column that keep a subset of its values.
 pub(crate) const SUBSETS: [&str; 8] = [
     "Expr.first",
@@ -121,7 +133,8 @@ pub(crate) const EVALUATES_ELEMENTS: [&str; 6] = [
 /// The most times an expression of a document whose calls are `found` is evaluated on `tables`:
 /// once for each element of the tables and lists, once for each pair of them where `found` holds
 /// one of `more`, once more for each column where it holds a root that reads several columns, which
-/// Polars expands the calls over, and twice where it holds a join given `on`, which evaluates the
+/// Polars expands the calls over, or a step of [`EACH_COLUMN`], and twice where it holds a join
+/// given `on`, which evaluates the
 /// expression of that key on both its tables. A key of `left_on` and `right_on` is a call of its
 /// own in `found` for each table, which a guard that adds its calls counts by that. The guard of
 /// `repeat_by` multiplies the counts of its calls, and doubles such a join itself.
@@ -138,6 +151,9 @@ pub(crate) fn evaluations(found: &[(&str, &Value)], tables: &Tables<'_>, more: &
             *entry,
             "polars.nth" | "polars.all" | "polars.exclude" | "Expr.exclude" | "Expr.struct.field"
         ) || (*entry == "polars.col" && !reads_one_column(arguments))
+            || EACH_COLUMN
+                .iter()
+                .any(|(step, argument)| step == entry && arguments.get(argument).is_some())
     }) {
         evaluations = evaluations.saturating_mul(tables.columns);
     }

@@ -14,7 +14,8 @@
 //! connected lists, their sub-lists and sub-arrays included, once for each pair of them where the
 //! document holds a window, a pivot, a rolling or dynamic group or an evaluation of the elements of
 //! lists, and once more for each column where the document holds a root that reads several columns,
-//! which Polars expands the call over. A join evaluates its keys on both its tables, and a document
+//! which Polars expands the call over, or a step that runs an argument on each column, such as the
+//! value of `fill_null`. A join evaluates its keys on both its tables, and a document
 //! that holds one counts twice as many, also where `left_on` and `right_on` give the keys: the
 //! counts of the calls are multiplied here and not added. A count of one call can be the values
 //! that another repeated, so the greatest counts of the calls of a document
