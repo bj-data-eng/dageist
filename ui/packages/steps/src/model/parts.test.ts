@@ -55,7 +55,6 @@ const FOUND_IN_THE_EDITOR: Readonly<Record<Part, string>> = {
   unset: 'choose offered',
   kindValue: 'choose sometimes, fill elsewhere, remove none',
   valueForItem: 'choose offered',
-  valueForMethodItem: 'choose missing',
   expressionName: 'choose elsewhere',
   dtypesForm: 'choose offered',
   step: 'choose offered, set offered, append elsewhere, add offered, remove offered, move elsewhere',

@@ -81,6 +81,7 @@ import {
 } from './model/catalogue';
 import { addedCase, casesOf, predicatesPathOf } from './model/cases';
 import { methodOptionParameters } from './model/controls';
+import { keyLabels } from './model/items';
 import type { ExpressionView } from './model/doc';
 import {
   ROOT_SEGMENT,
@@ -521,7 +522,7 @@ function MethodToken({
           parameters={parameters}
           around={{
             schema,
-            items: () => [],
+            items: (of) => keyLabels(call, of),
             method:
               entry === null
                 ? undefined

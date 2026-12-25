@@ -41,9 +41,6 @@ import { expressionBodyOf, lineDrawing, valueDrawing } from './words';
 /** What a value is one of, where it is one of several, or the slot it is alone in. */
 type ValuePlace = 'item' | 'functionItem' | 'slot';
 
-/** What takes one value for each item of another parameter: a step or a function, or a method. */
-type EachPart = 'valueForItem' | 'valueForMethodItem';
-
 /** Walks a step and collects the parts it draws. */
 class Walk {
   readonly found = new Set<Part>();
@@ -97,7 +94,7 @@ class Walk {
   private rootFunction(call: CallView): void {
     const layout = rootFunctionLayoutOf(this.entryOf(call));
     for (const parameter of layout.required) {
-      this.parameter(parameter, namedArgumentOf(call, parameter.name), 'valueForItem');
+      this.parameter(parameter, namedArgumentOf(call, parameter.name));
     }
     for (const list of layout.lists) {
       for (const { parameter, item } of valuesOf(list, call)) {
@@ -106,7 +103,7 @@ class Walk {
         else this.value(given?.kind === 'list' ? given.items[item] : undefined, 'functionItem');
       }
     }
-    this.options(layout.options, call, 'valueForItem');
+    this.options(layout.options, call);
   }
 
   /** Walks a method: its first argument, which is one word, and its options. */
@@ -121,16 +118,16 @@ class Walk {
         if (given.items.length > 0) this.add('argumentItem');
       }
     }
-    this.options(methodOptionParameters(entry), call, 'valueForMethodItem');
+    this.options(methodOptionParameters(entry), call);
   }
 
   /** Walks the options among `parameters` that `call` gives. */
-  private options(parameters: readonly ParameterView[], call: CallView, each: EachPart): void {
+  private options(parameters: readonly ParameterView[], call: CallView): void {
     for (const parameter of parameters) {
       const given = namedArgumentOf(call, parameter.name);
       if (given === undefined) continue;
       this.add('option');
-      this.parameter(parameter, given, each);
+      this.parameter(parameter, given);
     }
   }
 
@@ -145,15 +142,11 @@ class Walk {
   }
 
   /** Walks `parameter`, which holds `argument`, by its shape and kind. */
-  private parameter(
-    parameter: ParameterView,
-    argument: ArgumentView | undefined,
-    each: EachPart,
-  ): void {
+  private parameter(parameter: ParameterView, argument: ArgumentView | undefined): void {
     const control = controlOf(parameter);
     switch (control.shape) {
       case 'perItem':
-        this.add(each);
+        this.add('valueForItem');
         return;
       case 'pairs': {
         if (takesBothForms(parameter)) this.add('dtypesForm');
@@ -228,7 +221,7 @@ class Walk {
   private head(call: CallView, name: string): void {
     const parameter = this.entryOf(call)?.parameters.find((held) => held.name === name);
     if (parameter !== undefined) {
-      this.parameter(parameter, namedArgumentOf(call, name), 'valueForItem');
+      this.parameter(parameter, namedArgumentOf(call, name));
     }
   }
 
@@ -300,7 +293,7 @@ class Walk {
     }
     const names = new Set(drawn.map(({ name }) => name));
     const others = entry.parameters.filter(({ name, offered }) => offered && !names.has(name));
-    this.options(others, call, 'valueForItem');
+    this.options(others, call);
   }
 
   step(step: DocumentStepView): void {
@@ -309,7 +302,7 @@ class Walk {
     const entry = this.entryOf(step.call);
     if (entry === null) return;
     const options = stepOptionParameters(this.catalogue, step.call.entry);
-    this.options(optionRowsOf(options, entry, step.call), step.call, 'valueForItem');
+    this.options(optionRowsOf(options, entry, step.call), step.call);
   }
 }
 

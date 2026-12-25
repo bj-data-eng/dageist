@@ -429,19 +429,6 @@ export const PARTS = {
   },
   /** The value a parameter holds for one item of another, such as `descending` for a sort key. */
   valueForItem: { form: 'word', place: null, word: null, actions: { choose: OFFERED } },
-  /** Such a value where the parameter is an option of a method, as `descending` of `sort_by` is. */
-  valueForMethodItem: {
-    form: 'word',
-    place: null,
-    word: null,
-    actions: {
-      choose: {
-        state: 'missing',
-        reason:
-          'the list of such an option of a method sets one value for every item, and none for one',
-      },
-    },
-  },
   /** The name of a named expression. */
   expressionName: {
     form: 'word',
