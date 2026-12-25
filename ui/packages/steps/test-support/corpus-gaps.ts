@@ -81,6 +81,10 @@ export interface CorpusFound {
 function oneFits(control: OneControl, value: ArgumentView): string | null {
   // A list that a parameter of an expression holds itself is drawn as a literal of that list.
   if (control.control === 'expression' && listedOf(value) !== null) return null;
+  // Such an argument can name several columns, of which a control for one column shows the first.
+  if (control.control === 'column' && value.kind === 'columns' && value.names.length > 1) {
+    return `${String(value.names.length)} columns, where one column is drawn`;
+  }
   const expected = ((): ReadonlyArray<ArgumentView['kind']> => {
     switch (control.control) {
       case 'expression':
