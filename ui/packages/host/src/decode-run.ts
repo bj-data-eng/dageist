@@ -89,6 +89,7 @@ const readSegment: Decode<SegmentView> = readTagged<SegmentView>('kind', {
     }),
   },
   root: { properties: [], read: () => ({ kind: 'root' }) },
+  start: { properties: [], read: () => ({ kind: 'start' }) },
   method: {
     properties: ['index'],
     read: (properties, path) => ({

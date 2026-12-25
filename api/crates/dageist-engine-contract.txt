@@ -1542,6 +1542,7 @@ pub dageist_engine_contract::Segment::Key(usize)
 pub dageist_engine_contract::Segment::Method(usize)
 pub dageist_engine_contract::Segment::Parameter(alloc::string::String)
 pub dageist_engine_contract::Segment::Root
+pub dageist_engine_contract::Segment::Start
 pub dageist_engine_contract::Segment::Value(usize)
 pub enum dageist_engine_contract::SettingError
 pub dageist_engine_contract::SettingError::NoMegabytes
@@ -1834,6 +1835,8 @@ pub fn dageist_engine_contract::Inputs::fmt(&self, formatter: &mut core::fmt::Fo
 pub struct dageist_engine_contract::Location
 impl dageist_engine_contract::Location
 pub fn dageist_engine_contract::Location::in_step(self, index: usize, step: core::option::Option<dageist_engine_contract::StepId>) -> Self
+pub fn dageist_engine_contract::Location::is_of_start(&self) -> bool
+pub fn dageist_engine_contract::Location::of_start() -> Self
 pub const fn dageist_engine_contract::Location::of_step(index: usize, step: core::option::Option<dageist_engine_contract::StepId>) -> Self
 pub fn dageist_engine_contract::Location::path(&self) -> &[dageist_engine_contract::Segment]
 pub const fn dageist_engine_contract::Location::step_id(&self) -> core::option::Option<&dageist_engine_contract::StepId>

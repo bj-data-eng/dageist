@@ -17,6 +17,7 @@ fn words(location: &Location) -> String {
         .path()
         .iter()
         .map(|segment| match segment {
+            Segment::Start => "the start".to_owned(),
             Segment::Parameter(name) => name.clone(),
             Segment::Item(at) => format!("item {at}"),
             Segment::Key(at) => format!("key {at}"),

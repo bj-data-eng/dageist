@@ -47,9 +47,12 @@ impl fmt::Display for StepId {
     }
 }
 
-/// One step of the way from a step to the thing inside it.
+/// One step of the way from a step to the thing inside it, or from the document to its start.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Segment {
+    /// The start of the query, which gives the table of the first step. A way that begins with
+    /// it stands in no step.
+    Start,
     /// The argument for a parameter, by Python's name for it.
     Parameter(String),
     /// An item of a list.
@@ -67,7 +70,8 @@ pub enum Segment {
     Method(usize),
 }
 
-/// A location in a document: a step, then the way down through its arguments.
+/// A location in a document: a step, then the way down through its arguments, or the start of
+/// the query.
 ///
 /// The way is as long as it needs to be: `named_exprs`, the value of its
 /// first pair, the third method of that expression, the argument `other` of that
@@ -89,6 +93,18 @@ impl Location {
             step,
             path: Vec::new(),
         }
+    }
+
+    /// The location of the start of the query.
+    #[must_use]
+    pub fn of_start() -> Self {
+        Self::default().then(Segment::Start)
+    }
+
+    /// Whether the location is the start of the query or a thing inside it.
+    #[must_use]
+    pub fn is_of_start(&self) -> bool {
+        self.index.is_none() && self.path.first() == Some(&Segment::Start)
     }
 
     /// Where the step is in the document, counted from zero. `None` for a
@@ -146,10 +162,17 @@ impl fmt::Display for Location {
         match (&self.step, self.index) {
             (Some(id), _) => write!(formatter, "step {:?}", id.as_str())?,
             (None, Some(index)) => write!(formatter, "step number {}", index.saturating_add(1))?,
+            (None, None) if self.is_of_start() => {}
             (None, None) => formatter.write_str("the document")?,
         }
-        for segment in &self.path {
+        for (at, segment) in self.path.iter().enumerate() {
             match segment {
+                Segment::Start => {
+                    if self.step.is_some() || self.index.is_some() || at > 0 {
+                        formatter.write_str(", ")?;
+                    }
+                    formatter.write_str("the start")?;
+                }
                 Segment::Parameter(name) => write!(formatter, ", {name}")?,
                 Segment::Item(item) => write!(formatter, " item {}", item.saturating_add(1))?,
                 Segment::Key(entry) => write!(formatter, " entry {} key", entry.saturating_add(1))?,

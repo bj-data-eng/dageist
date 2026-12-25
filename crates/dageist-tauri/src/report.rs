@@ -157,6 +157,8 @@ fn count_view(rows: &StepRows) -> CountView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) enum SegmentView {
+    /// The start of the query. A location whose way begins with it stands in no step.
+    Start,
     /// The argument for a parameter, by Python's name for it.
     Parameter { name: String },
     /// An item of a list.
@@ -173,6 +175,7 @@ pub(crate) enum SegmentView {
 
 fn segment_view(segment: &Segment) -> SegmentView {
     match segment {
+        Segment::Start => SegmentView::Start,
         Segment::Parameter(name) => SegmentView::Parameter { name: name.clone() },
         Segment::Item(index) => SegmentView::Item { index: *index },
         Segment::Key(index) => SegmentView::Key { index: *index },
@@ -183,7 +186,8 @@ fn segment_view(segment: &Segment) -> SegmentView {
 }
 
 /// A location in a document: a step, then the way down through its arguments.
-/// Both are absent for a location in the document outside its steps.
+/// Both are absent for a location in the document outside its steps, such as the start of the
+/// query.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LocationView {
@@ -214,6 +218,7 @@ impl EditLocation {
         let location = Location::of_step(self.step_index, Some(id));
         Ok(self.path.iter().fold(location, |location, segment| {
             location.then(match segment {
+                SegmentView::Start => Segment::Start,
                 SegmentView::Parameter { name } => Segment::Parameter(name.clone()),
                 SegmentView::Item { index } => Segment::Item(*index),
                 SegmentView::Key { index } => Segment::Key(*index),

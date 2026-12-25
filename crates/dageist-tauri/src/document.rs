@@ -744,6 +744,7 @@ impl ValueKindView {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum ThingView {
     Step,
+    Start,
     Call,
     Parameter,
     Item,
@@ -762,6 +763,7 @@ pub(crate) enum ThingView {
 const fn thing_view(thing: Thing) -> ThingView {
     match thing {
         Thing::Step => ThingView::Step,
+        Thing::Start => ThingView::Start,
         Thing::Call => ThingView::Call,
         Thing::Parameter => ThingView::Parameter,
         Thing::Item => ThingView::Item,
@@ -779,8 +781,9 @@ const fn thing_view(thing: Thing) -> ThingView {
 #[cfg(test)]
 impl ThingView {
     /// Every word that is not a kind of value, in the order the contract lists them.
-    pub(crate) const KINDS: [&'static str; 10] = [
+    pub(crate) const KINDS: [&'static str; 11] = [
         "step",
+        "start",
         "call",
         "parameter",
         "item",

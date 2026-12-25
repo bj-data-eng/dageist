@@ -46,16 +46,22 @@ impl std::error::Error for ReadError {}
 pub enum Problem {
     /// The source text is not in the notation: see [`dageist_syntax::parse`].
     Syntax(SyntaxProblem),
-    /// The steps do not start from `lf`, the table they run on.
+    /// The steps do not start from `lf`, the connected table, or from `pl.LazyFrame()`, an
+    /// empty table.
     NotOnTheFrame,
-    /// A function of tables, such as `pl.concat`, not given a list whose first item is `lf`, or
-    /// steps on it.
+    /// A function of tables, such as `pl.concat`, not given a list whose first item is `lf` or
+    /// `pl.LazyFrame()`, or steps on one of them.
     NotTheFirstTable,
+    /// `pl.LazyFrame` given arguments: a step document holds no data.
+    FrameWithArguments,
+    /// `pl.select` not given `eager=False`, without which Python gives a `DataFrame`.
+    EagerSelect,
     /// A step or a method named and not called, such as `lf.sort` or `.str` at the end.
     NotCalled,
     /// A call with no name before it, such as `abs(x)` or `f()()`.
     CallWithoutName,
     /// A name the catalogue has no entry for, as written: `lf.sorted`, `pl.colum`, `.str.lenght`.
+    /// A method of a table that no name stands for is after its class: `LazyFrame.sorted`.
     UnknownName(String),
     /// A Python Polars item the catalogue leaves out, by its qualified name, with why.
     LeftOut {
@@ -96,7 +102,7 @@ pub enum Problem {
         found: &'static str,
     },
     /// A `# step:` comment where it names no step: anywhere but on the line before a step's dot,
-    /// or before the `pl` of a function of tables.
+    /// or before the `pl` of a function of tables or of `pl.select`.
     MisplacedStepName,
     /// Two `# step:` comments for one step.
     TwoStepNames,
@@ -116,12 +122,19 @@ impl fmt::Display for Problem {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Syntax(problem) => write!(formatter, "{problem}"),
-            Self::NotOnTheFrame => {
-                formatter.write_str("the steps start from `lf`, the table they run on")
-            }
+            Self::NotOnTheFrame => formatter.write_str(
+                "the steps start from `lf`, the connected table, or from `pl.LazyFrame()`, an \
+                 empty table",
+            ),
             Self::NotTheFirstTable => formatter.write_str(
-                "a function of tables takes a list whose first item is `lf`, the table of the \
-                 step, or steps on it",
+                "a function of tables takes a list whose first item is `lf` or `pl.LazyFrame()`, \
+                 or steps on one of them",
+            ),
+            Self::FrameWithArguments => formatter
+                .write_str("a step document holds no data: write `pl.LazyFrame()`, an empty table"),
+            Self::EagerSelect => formatter.write_str(
+                "`pl.select` gives a `DataFrame` unless it is given `eager=False`, and a step \
+                 works on a `LazyFrame`. Write `pl.LazyFrame().select(...)`",
             ),
             Self::NotCalled => formatter.write_str("a step or a method is called, with brackets"),
             Self::CallWithoutName => formatter
@@ -166,8 +179,8 @@ impl fmt::Display for Problem {
                 write!(formatter, "{expects} goes here, not {found}")
             }
             Self::MisplacedStepName => formatter.write_str(
-                "a `# step:` comment stands on the line before a step's dot or the `pl` of a \
-                 function of tables",
+                "a `# step:` comment stands on the line before a step's dot, or before the `pl` \
+                 of a function of tables or of `pl.select`",
             ),
             Self::TwoStepNames => formatter.write_str("the step is named twice"),
             Self::EmptyStepName => formatter.write_str("a `# step:` comment names no step"),

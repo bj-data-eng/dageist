@@ -557,8 +557,13 @@ export interface RowsView {
   readonly rows: ReadonlyArray<ReadonlyArray<string | null>>;
 }
 
-/** One step of the way from a step of a document to the thing inside it. */
+/**
+ * One step of the way from a step of a document to the thing inside it, or from the document to
+ * the start of its query.
+ */
 export type SegmentView =
+  /** The start of the query. A way that begins with it stands in no step. */
+  | { readonly kind: 'start' }
   /** The argument for a parameter, by Python's name for it. */
   | { readonly kind: 'parameter'; readonly name: string }
   /** An item of a list. */
@@ -1155,6 +1160,7 @@ export type ValueKindView = (typeof VALUE_KINDS)[number];
  */
 export const THING_KINDS = [
   'step',
+  'start',
   'call',
   'parameter',
   'item',

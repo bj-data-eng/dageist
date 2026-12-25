@@ -91,7 +91,7 @@ impl Document {
                     }),
                 )
             }
-            Segment::Root | Segment::Method(_) => Err(wrong_location(
+            Segment::Start | Segment::Root | Segment::Method(_) => Err(wrong_location(
                 location,
                 Wanted::Argument,
                 Thing::of_segment(&last),

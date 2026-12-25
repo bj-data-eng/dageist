@@ -335,6 +335,8 @@ impl ValueKind {
 pub enum Thing {
     /// A step: the `Location` has no way into it.
     Step,
+    /// The start of the query, which no edit of the steps reaches.
+    Start,
     /// A call: the step's own, or the root or a method of an expression.
     Call,
     /// The argument of a parameter.
@@ -360,6 +362,7 @@ impl Thing {
     #[must_use]
     pub const fn of_segment(segment: &Segment) -> Self {
         match segment {
+            Segment::Start => Self::Start,
             Segment::Parameter(_) => Self::Parameter,
             Segment::Item(_) => Self::Item,
             Segment::Key(_) => Self::Key,
@@ -379,6 +382,7 @@ impl fmt::Display for Thing {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::Step => "a step",
+            Self::Start => "the start of the query",
             Self::Call => "a function or method",
             Self::Parameter => "a parameter",
             Self::Item => "an item of a list",

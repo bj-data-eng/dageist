@@ -74,8 +74,11 @@ refusals and errors, documentation, comments, test names and identifiers.
 | node | One source, transform, output or Parameters node in the graph. |
 | canvas position; node bounds | Where a node is on the canvas; its position with the width and height it was given. |
 | step | One operation on a table inside a transform, such as `join` or `filter`. |
-| step document | The ordered steps of one transform, as stored. |
-| location | The path to a step, or to an expression, argument or element inside one, in a step document. |
+| step document | The stored form of a query: its ordered steps, and its start where that is not the connected table. |
+| query | A start and the steps on it, as a step document holds them. It names no kind of node. |
+| start of a query | What gives the table of the first step: the connected table, or an empty table. A step document writes it under `start` where it is not the connected table. It is no expression or method, and no node. |
+| empty table | A table of zero columns and zero rows, as `pl.LazyFrame()` gives. |
+| location | The path to a step or to the start of a query, or to an expression, argument or element inside one, in a step document. |
 | table | The tabular data a source, a transform or a step gives: a Polars `DataFrame` or `LazyFrame`. |
 | catalogue | The Polars operations dageist offers, with their parameters. |
 | parameter kind | What a parameter of the catalogue holds, such as an expression, a dtype or a pattern. The argument of the parameter has the same kind. |

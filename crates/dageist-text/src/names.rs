@@ -1,11 +1,11 @@
 //! How the text form names what the catalogue names: entries, inputs and steps.
 //!
 //! An entry's identifier is Python Polars' qualified name. A step `LazyFrame.sort` is written
-//! `.sort(...)` on `lf`; a function `polars.col` is `pl.col(...)`; a method `Expr.str.contains` is
-//! `.str.contains(...)`, and a method of a `pl.when` expression, `When.then`, is `.then(...)`. A
-//! step that is a function of tables, `polars.concat` or `polars.union`, is `pl.concat([...])` or
-//! `pl.union([...])`, whose first item is the steps before it.
-//! dageist's own functions are named as a Polars plugin names its own: `dageist.<name>` is
+//! `.sort(...)` on `lf` or on `pl.LazyFrame()`; a function `polars.col` is `pl.col(...)`; a method
+//! `Expr.str.contains` is `.str.contains(...)`, and a method of a `pl.when` expression,
+//! `When.then`, is `.then(...)`. A step that is a function of tables, `polars.concat` or
+//! `polars.union`, is `pl.concat([...])` or `pl.union([...])`, whose first item is the steps before
+//! it. dageist's own functions are named as a Polars plugin names its own: `dageist.<name>` is
 //! written `dg.<name>(...)`, and a method in their namespace, `Expr.dg.<name>`, `.dg.<name>(...)`.
 
 use std::collections::{HashMap, HashSet};
@@ -18,8 +18,14 @@ pub(crate) fn entry_of(call: &Call) -> &'static Entry {
     entry(call.entry_id()).expect("a validated document call has a catalogue entry")
 }
 
-/// The table the steps run on, which the text form begins with.
+/// The connected table, which the text form of a query on it begins with.
 pub(crate) const FRAME: &str = "lf";
+
+/// The class of the frame that `pl.LazyFrame()` makes: the table of an empty start.
+pub(crate) const LAZY_FRAME: &str = "LazyFrame";
+
+/// The function of `polars` that selects from an empty table.
+pub(crate) const SELECT: &str = "select";
 
 /// What the text form writes before Polars' functions.
 pub(crate) const POLARS: &str = "pl";
@@ -43,8 +49,8 @@ pub(crate) fn is_free(name: &str) -> bool {
 /// Where a name is looked up: what the text form puts before it.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Owner<'a> {
-    /// A step, after `lf`.
-    Frame,
+    /// A step, after what stands for the table it is a method of, such as `lf`.
+    Frame(&'static str),
     /// A function, after `pl` or `dg`, which is `polars` or `dageist` in the catalogue.
     Function(&'static str),
     /// A method, after what gives the Python class: `Expr`, or a class of `pl.when` such as `Then`.
@@ -57,7 +63,7 @@ pub(crate) enum Owner<'a> {
 /// catalogue has it elsewhere, so that the engine refuses it in its context, with its reason.
 fn candidates(owner: Owner<'_>, path: &str) -> Vec<String> {
     let first = match owner {
-        Owner::Frame => format!("LazyFrame.{path}"),
+        Owner::Frame(_) => format!("LazyFrame.{path}"),
         Owner::Function(module) => format!("{module}.{path}"),
         Owner::Method(class) => format!("{class}.{path}"),
         Owner::Grouped => format!("LazyGroupBy.{path}"),

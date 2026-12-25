@@ -1,14 +1,15 @@
 //! Writing a step document in the text form, which reads back as the same document.
 
 use dageist_catalog::{Entry, Kind, Parameter, Shape, ValueType, Variadic};
-use dageist_editor::document::{Document, Step};
+use dageist_editor::document::{Document, Start, Step};
 use dageist_engine_contract::{Call, Expression, Location, Root, Segment, Value};
 use dageist_syntax::{Argument, ArgumentKind, Comment, Expr, ExprKind, KEYWORDS, Trailer, print};
 
 use crate::error::{WriteError, WriteProblem};
 use crate::names::{self, FRAME};
 
-/// The document in the text form: method calls on `lf` with a step to a line, laid out by
+/// The document in the text form: method calls on the table of the start, `lf` or
+/// `pl.LazyFrame()`, with a step to a line, laid out by
 /// [`dageist_syntax::print`]. A step that is a function of tables, such as `concat`, stands around
 /// the steps before it: `pl.concat([lf, other])`, whose first item holds them.
 ///
@@ -33,7 +34,10 @@ use crate::names::{self, FRAME};
 pub fn write(document: &Document) -> Result<String, WriteError> {
     let steps = document.steps();
     let named = named_steps(steps);
-    let mut written = Expr::name(FRAME);
+    let mut written = match document.start() {
+        Start::ConnectedTable => Expr::name(FRAME),
+        Start::Empty => empty_frame(),
+    };
     for (at, (step, named)) in steps.iter().zip(named).enumerate() {
         let location = Location::of_step(at, Some(step.id().clone()));
         let entry = names::entry_of(step.call());
@@ -76,6 +80,17 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
         written = Expr::trailed(written, methods);
     }
     Ok(print(&written))
+}
+
+/// `pl.LazyFrame()`, the table of an empty start.
+fn empty_frame() -> Expr {
+    Expr::trailed(
+        Expr::name(names::POLARS),
+        vec![
+            attribute(names::LAZY_FRAME, Vec::new()),
+            Trailer::call(Vec::new()),
+        ],
+    )
 }
 
 fn attribute(name: &str, comments: Vec<Comment>) -> Trailer {

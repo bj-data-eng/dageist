@@ -265,7 +265,18 @@ fn locations_keep_relative_and_indexed_anchors_and_every_path_segment() {
             {"method":{"index":4}}
         ]})
     );
+    // The start of a query is in no step. A segment after `start` names a part of it.
+    let start = Location::of_start().then(Segment::Parameter("empty".to_owned()));
+    assert_eq!(
+        serde_json::to_value(WireLocation::from_model(&start).expect("the start's location"))
+            .expect("location JSON"),
+        json!({"step_index":null,"step_id":null,"path":[
+            {"start":{}},
+            {"parameter":{"name":"empty"}}
+        ]})
+    );
     for location in [
+        start,
         Location::default(),
         relative.clone(),
         relative.clone().in_step(0, None),
