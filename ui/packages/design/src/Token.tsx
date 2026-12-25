@@ -121,17 +121,25 @@ export function ArgumentName({ children }: { readonly children: string }): React
   return <i className="dg-quiet dg-argument">{`${children}=`}</i>;
 }
 
-/** The brackets that things stand in: square ones for a list, curly ones for a dictionary. */
-export type BracketKind = 'list' | 'dictionary';
+/** The brackets that things stand in: square ones for a list, curly ones for a dictionary, round ones for a call. */
+export type BracketKind = 'list' | 'dictionary' | 'call';
 
-/** The bracket before the things of a list or a dictionary. */
+const BRACKETS = {
+  list: ['[', ']'],
+  dictionary: ['{', '}'],
+  call: ['(', ')'],
+} as const satisfies Readonly<Record<BracketKind, readonly [string, string]>>;
+
+/** The bracket before the things. That of a call stands directly after its name. */
 export function OpenBracket({ kind }: { readonly kind: BracketKind }): React.JSX.Element {
-  return <i className="dg-quiet dg-open">{kind === 'list' ? '[' : '{'}</i>;
+  return (
+    <i className={cx('dg-quiet dg-open', kind === 'call' && 'dg-call')}>{BRACKETS[kind][0]}</i>
+  );
 }
 
-/** The bracket after the things of a list or a dictionary. */
+/** The bracket after the things. */
 export function CloseBracket({ kind }: { readonly kind: BracketKind }): React.JSX.Element {
-  return <i className="dg-quiet dg-close">{kind === 'list' ? ']' : '}'}</i>;
+  return <i className="dg-quiet dg-close">{BRACKETS[kind][1]}</i>;
 }
 
 /** The equals sign between the name a step makes and what it holds. */

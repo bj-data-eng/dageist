@@ -186,6 +186,12 @@ string. A value can also be picked from the connected inputs and the columns. A 
 between quotation marks that are drawn and not typed. A numeric value is shown as the engine writes
 it.
 
+A dtype is picked by its name. The parameters of a `Datetime`, a `Duration` and a `List` stand
+between round brackets after it, and each is a word of its own: `Datetime("ms", "UTC")`. A pick of
+`List` makes a list of the dtype that is held, unless that is a `List` already, which stays as it
+is. The host sends and takes a dtype by its parts, so the view reads no spelling of one.
+[`dtypes.ts`](../../../../ui/packages/steps/src/model/dtypes.ts) holds these rules.
+
 The list does not offer the values of a column, because a column can hold millions of them. The
 engine formats each value that the view shows.
 

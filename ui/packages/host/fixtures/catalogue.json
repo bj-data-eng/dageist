@@ -102,24 +102,94 @@
     }
   ],
   "listedDtypes": [
-    "Boolean",
-    "Date",
-    "Time",
-    "Null",
-    "String",
-    "Float16",
-    "Float32",
-    "Float64",
-    "Int8",
-    "Int16",
-    "Int32",
-    "Int64",
-    "Int128",
-    "UInt8",
-    "UInt16",
-    "UInt32",
-    "UInt64",
-    "UInt128"
+    {
+      "kind": "simple",
+      "name": "Boolean"
+    },
+    {
+      "kind": "simple",
+      "name": "Date"
+    },
+    {
+      "kind": "simple",
+      "name": "Time"
+    },
+    {
+      "kind": "datetime",
+      "timeUnit": "us",
+      "timeZone": null
+    },
+    {
+      "kind": "duration",
+      "timeUnit": "us"
+    },
+    {
+      "kind": "simple",
+      "name": "Null"
+    },
+    {
+      "kind": "simple",
+      "name": "String"
+    },
+    {
+      "kind": "simple",
+      "name": "Float16"
+    },
+    {
+      "kind": "simple",
+      "name": "Float32"
+    },
+    {
+      "kind": "simple",
+      "name": "Float64"
+    },
+    {
+      "kind": "simple",
+      "name": "Int8"
+    },
+    {
+      "kind": "simple",
+      "name": "Int16"
+    },
+    {
+      "kind": "simple",
+      "name": "Int32"
+    },
+    {
+      "kind": "simple",
+      "name": "Int64"
+    },
+    {
+      "kind": "simple",
+      "name": "Int128"
+    },
+    {
+      "kind": "simple",
+      "name": "UInt8"
+    },
+    {
+      "kind": "simple",
+      "name": "UInt16"
+    },
+    {
+      "kind": "simple",
+      "name": "UInt32"
+    },
+    {
+      "kind": "simple",
+      "name": "UInt64"
+    },
+    {
+      "kind": "simple",
+      "name": "UInt128"
+    },
+    {
+      "kind": "list",
+      "inner": {
+        "kind": "simple",
+        "name": "String"
+      }
+    }
   ],
   "comparisons": [
     {

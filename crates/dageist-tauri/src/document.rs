@@ -29,12 +29,12 @@ use dageist_editor::document::{
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Call, DocumentDtype, EngineContext, Expression, GraphEngine, Inputs, Root, Schema,
-    TimeZonePolicy, Value,
+    Call, EngineContext, Expression, GraphEngine, Inputs, Root, Schema, TimeZonePolicy, Value,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::budget::Work;
+use crate::dtype::DtypeView;
 use crate::failure::{ErrorKind, ErrorView};
 use crate::graph::known_id;
 use crate::graph::workspace::{WorkedSnapshot, Workspace};
@@ -99,8 +99,8 @@ pub enum ArgumentView {
     Boolean { value: Option<bool> },
     /// One word of a closed set.
     Choice { word: String },
-    /// A dtype, as the document spells it.
-    Dtype { name: String },
+    /// A dtype, by its parts.
+    Dtype { dtype: DtypeView },
     /// A duration string.
     Duration { value: String },
     /// A regular expression, as typed.
@@ -191,7 +191,7 @@ fn argument_view(value: &Value) -> ArgumentView {
         Value::Boolean(value) => ArgumentView::Boolean { value: *value },
         Value::Choice(word) => ArgumentView::Choice { word: word.clone() },
         Value::Dtype(dtype) => ArgumentView::Dtype {
-            name: dtype.to_string(),
+            dtype: dtype.into(),
         },
         Value::Duration(duration) => ArgumentView::Duration {
             value: duration.clone(),
@@ -359,7 +359,7 @@ pub(crate) enum ValueRequest {
     String { value: String },
     Boolean { value: Option<bool> },
     Choice { word: String },
-    Dtype { name: String },
+    Dtype { dtype: DtypeView },
     Duration { value: String },
     Pattern { value: String },
     TimeZone { zone: Option<String> },
@@ -380,14 +380,7 @@ impl ValueRequest {
             Self::String { value } => Value::String(value.clone()),
             Self::Boolean { value } => Value::Boolean(*value),
             Self::Choice { word } => Value::Choice(word.clone()),
-            Self::Dtype { name } => {
-                Value::Dtype(DocumentDtype::parse(name, policy).map_err(|error| {
-                    ErrorView::of(
-                        ErrorKind::UnknownName,
-                        format!("{name:?} is not a dtype: {error}"),
-                    )
-                })?)
-            }
+            Self::Dtype { dtype } => Value::Dtype(dtype.dtype(policy)?),
             Self::Duration { value: duration } => Value::Duration(duration.clone()),
             Self::Pattern { value: pattern } => Value::Pattern(pattern.clone()),
             Self::TimeZone { zone } => Value::TimeZone(zone.clone()),

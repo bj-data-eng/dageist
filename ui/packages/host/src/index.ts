@@ -11,6 +11,7 @@ export type {
   ArgumentView,
   CallView,
   DocumentStateView,
+  DtypeView,
   DocumentStepView,
   DocumentView,
   EditAnswerView,
@@ -25,6 +26,7 @@ export type {
   RootRequest,
   RootView,
   ThingView,
+  TimeUnitView,
   ValueKindView,
   ValueRequest,
   WantedView,
@@ -131,7 +133,7 @@ export type {
   WordsView,
 } from './contract';
 export { BRIDGE_START_COMMAND, BridgeUnavailableError, bridgeHost } from './bridge';
-export { ERROR_KINDS, SETTING_KINDS } from './contract';
+export { ERROR_KINDS, SETTING_KINDS, TIME_UNITS } from './contract';
 export { DecodeError } from './decode';
 export { decodeCatalogue } from './decode-catalogue';
 export { decodeNode, decodeRows } from './decode-node';

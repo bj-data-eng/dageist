@@ -12,6 +12,7 @@ import type {
   LiteralView,
   RootRequest,
   ValueRequest,
+  DtypeView,
 } from '@dageist/host';
 
 /** An expression with no value picked yet, as an argument. */
@@ -155,15 +156,13 @@ export function literalArgument(
 }
 
 /**
- * Returns the word `word` as the argument of a parameter of `kind`: a choice's word, a dtype, a
- * column or a table by its name, or, for a time zone that may be `None`, `None`.
+ * Returns the word `word` as the argument of a parameter of `kind`: a choice's word, a column, a
+ * field or a table by its name, or, for a time zone that may be `None`, `None`.
  */
 export function wordArgument(kind: ParameterKindView, word: string): ValueRequest {
   switch (kind.kind) {
     case 'choice':
       return { kind: 'choice', word };
-    case 'dtype':
-      return { kind: 'dtype', name: word };
     case 'column':
       return { kind: 'columns', names: [word] };
     case 'field':
@@ -175,6 +174,11 @@ export function wordArgument(kind: ParameterKindView, word: string): ValueReques
     default:
       return { kind: 'string', value: word };
   }
+}
+
+/** Returns `dtype` as an argument. */
+export function dtypeArgument(dtype: DtypeView): ValueRequest {
+  return { kind: 'dtype', dtype };
 }
 
 /** Returns the Boolean `value` as an argument. */

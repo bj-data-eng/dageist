@@ -6,9 +6,10 @@
  * argument, which the engine makes and checks like any other.
  */
 
-import type { ArgumentView, ParameterView, ValueRequest } from '@dageist/host';
+import type { ArgumentView, DtypeView, ParameterView, ValueRequest } from '@dageist/host';
 
-import { wordArgument } from './requests';
+import { dtypeName } from './dtypes';
+import { dtypeArgument } from './requests';
 
 /** Which form the parameter holds: pairs, or one argument for every entry. */
 export type Form = 'pairs' | 'one';
@@ -80,11 +81,11 @@ export function formName(form: Form): string {
  * Returns the dtype the argument is, or the dtype of its first entry that holds one, which a cast
  * of every column is first given.
  */
-function firstDtype(argument: ArgumentView | undefined): string | null {
-  if (argument?.kind === 'dtype') return argument.name;
+function firstDtype(argument: ArgumentView | undefined): DtypeView | null {
+  if (argument?.kind === 'dtype') return argument.dtype;
   if (argument?.kind !== 'pairs') return null;
   for (const entry of argument.pairs) {
-    if (entry.value.kind === 'dtype') return entry.value.name;
+    if (entry.value.kind === 'dtype') return entry.value.dtype;
   }
   return null;
 }
@@ -93,8 +94,8 @@ function firstDtype(argument: ArgumentView | undefined): string | null {
  * Returns the dtype a cast of every column is first given where none is held: `String`, or else the
  * first dtype the engine lists.
  */
-function fallbackDtype(listed: readonly string[]): string | null {
-  return listed.includes(STRING_DTYPE) ? STRING_DTYPE : (listed[0] ?? null);
+function fallbackDtype(listed: readonly DtypeView[]): DtypeView | null {
+  return listed.find((dtype) => dtypeName(dtype) === STRING_DTYPE) ?? listed[0] ?? null;
 }
 
 /**
@@ -105,11 +106,11 @@ function fallbackDtype(listed: readonly string[]): string | null {
  */
 export function formChoices(
   argument: ArgumentView | undefined,
-  listedDtypes: readonly string[],
+  listedDtypes: readonly DtypeView[],
 ): readonly FormChoice[] {
   const now = formOf(argument);
   const start = firstDtype(argument) ?? fallbackDtype(listedDtypes);
-  const dtype: ValueRequest | null = start === null ? null : wordArgument({ kind: 'dtype' }, start);
+  const dtype: ValueRequest | null = start === null ? null : dtypeArgument(start);
   const pairs: ValueRequest = { kind: 'pairs', pairs: [] };
   return [
     {

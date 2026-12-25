@@ -39,6 +39,7 @@ mod commands;
 mod corpus;
 mod dialog;
 mod document;
+mod dtype;
 mod failure;
 mod figures;
 mod folders;

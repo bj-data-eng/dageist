@@ -384,7 +384,7 @@ describe('the corpus step that casts every column to one dtype', () => {
 
   it('holds the dtypes as one dtype, which the decoder reads as a dtype and the editor draws as one form', () => {
     expect(call?.entry).toBe('LazyFrame.cast');
-    expect(dtypes).toEqual({ kind: 'dtype', name: 'Int64' });
+    expect(dtypes).toEqual({ kind: 'dtype', dtype: { kind: 'simple', name: 'Int64' } });
     expect(formOf(dtypes)).toBe('one');
   });
 });

@@ -20,6 +20,7 @@ import type {
   ArgumentView,
   CallView,
   ChoiceView,
+  DtypeView,
   EntryView,
   NamedDtypeView,
   ParameterKindView,
@@ -28,8 +29,10 @@ import type {
   InsertionPointView,
   ParameterView,
   LiteralTargetKind,
+  TimeUnitView,
   ValueRequest,
 } from '@dageist/host';
+import { TIME_UNITS } from '@dageist/host';
 import type { BracketKind, Entry, Offer, OfferGroup } from '@dageist/design';
 import {
   ArgumentName,
@@ -102,6 +105,7 @@ import {
   valueSegment,
 } from './model/doc';
 import { parameterSegment } from './model/doc';
+import { TIME_UNIT_NOTES, dtypeName, dtypeText, pickedDtype } from './model/dtypes';
 import { handlingOf } from './model/edits';
 import { formChoices, formName, formOf, takesBothForms } from './model/forms';
 import { findColumn } from './model/schema';
@@ -125,6 +129,7 @@ import {
   HOLE,
   canBeLeftUnpicked,
   booleanArgument,
+  dtypeArgument,
   listArgument,
   literalArgument,
   wordArgument,
@@ -176,20 +181,23 @@ export function freshKey(stepId: string, path: Path): string {
   return `${stepId}:${pathKey(path)}`;
 }
 
-/** Returns the one word a column, choice, dtype or table argument holds, or `null`. */
+/** Returns the one word a column, choice or table argument holds, or `null`. */
 function wordOf(argument: ArgumentView | undefined): string | null {
   switch (argument?.kind) {
     case 'columns':
       return argument.names[0] ?? null;
     case 'choice':
       return argument.word;
-    case 'dtype':
-      return argument.name;
     case 'table':
       return argument.name;
     default:
       return null;
   }
+}
+
+/** Returns the dtype an argument is, or `null`. */
+function dtypeOf(argument: ArgumentView | undefined): DtypeView | null {
+  return argument?.kind === 'dtype' ? argument.dtype : null;
 }
 
 interface DrawingProps<V> {
@@ -570,19 +578,120 @@ export function TableDrawing({
   );
 }
 
-/** Draws a Polars dtype, from the dtypes the document names. */
+/** What the word `None` says in the place of a time zone. */
+const NO_TIME_ZONE: NoneView = { shown: 'None', hint: 'naive Datetime' };
+
+/** Draws the unit of a datetime or a duration, among those Polars has. */
+function TimeUnitDrawing({
+  describedAs,
+  value,
+  onChange,
+}: {
+  readonly describedAs: string;
+  readonly value: TimeUnitView;
+  readonly onChange: (unit: TimeUnitView) => void;
+}): React.JSX.Element {
+  return (
+    <Picker
+      label={value}
+      tone="value"
+      look="quoted"
+      describedAs={`${describedAs}, the time unit`}
+      placeholder="Search the time units"
+      offers={(typed) => [
+        titled(
+          null,
+          TIME_UNITS.filter((unit) => matches(typed, unit, TIME_UNIT_NOTES[unit])).map((unit) =>
+            offer(
+              unit,
+              'value',
+              TIME_UNIT_NOTES[unit],
+              () => {
+                onChange(unit);
+              },
+              { look: 'quoted' },
+            ),
+          ),
+        ),
+      ]}
+    />
+  );
+}
+
+/** Draws the parameters of `dtype`, each a word that is changed on its own; one without has none. */
+function DtypeParameters({
+  describedAs,
+  dtype,
+  onChange,
+}: {
+  readonly describedAs: string;
+  readonly dtype: DtypeView;
+  readonly onChange: (dtype: DtypeView) => void;
+}): React.JSX.Element | null {
+  switch (dtype.kind) {
+    case 'simple':
+      return null;
+    case 'datetime':
+      return (
+        <>
+          <TimeUnitDrawing
+            describedAs={describedAs}
+            value={dtype.timeUnit}
+            onChange={(timeUnit) => {
+              onChange({ ...dtype, timeUnit });
+            }}
+          />
+          <Comma />
+          <TimeZoneDrawing
+            describedAs={`${describedAs}, the time zone`}
+            argument={{ kind: 'timeZone', zone: dtype.timeZone }}
+            none={NO_TIME_ZONE}
+            onPick={(request) => {
+              if (request.kind === 'timeZone') onChange({ ...dtype, timeZone: request.zone });
+            }}
+          />
+        </>
+      );
+    case 'duration':
+      return (
+        <TimeUnitDrawing
+          describedAs={describedAs}
+          value={dtype.timeUnit}
+          onChange={(timeUnit) => {
+            onChange({ ...dtype, timeUnit });
+          }}
+        />
+      );
+    case 'list':
+      return (
+        <DtypeDrawing
+          describedAs={`${describedAs}, the inner dtype`}
+          value={dtype.inner}
+          onChange={(inner) => {
+            onChange({ ...dtype, inner });
+          }}
+        />
+      );
+    default:
+      return dtype satisfies never;
+  }
+}
+
+/**
+ * Draws a Polars dtype, from the dtypes a document can name: its name, and its parameters between
+ * round brackets, as Python writes them.
+ */
 export function DtypeDrawing({
   describedAs,
   names,
   openId,
   value,
   onChange,
-}: DrawingProps<string | null>): React.JSX.Element {
-  // The dtypes a document names by one word, which the engine lists.
+}: DrawingProps<DtypeView | null>): React.JSX.Element {
   const { listedDtypes } = useCatalogue().view;
-  return (
+  const name = (
     <Picker
-      label={value ?? 'dtype'}
+      label={value === null ? 'dtype' : dtypeName(value)}
       tone="value"
       look={value === null ? 'none' : 'plain'}
       wrong={value === null}
@@ -594,15 +703,38 @@ export function DtypeDrawing({
         counted(
           'Dtypes',
           listedDtypes
-            .filter((dtype) => matches(typed, dtype))
-            .map((dtype) =>
-              offer(dtype, 'value', '', () => {
-                onChange(dtype);
-              }),
-            ),
+            .filter((listed) => matches(typed, dtypeName(listed)))
+            .map((listed) => {
+              const picked = pickedDtype(listed, value);
+              return offer(
+                dtypeName(listed),
+                'value',
+                listed.kind === 'simple' ? '' : dtypeText(picked),
+                () => {
+                  onChange(picked);
+                },
+              );
+            }),
         ),
       ]}
     />
+  );
+  const parameters = value === null || value.kind === 'simple' ? null : value;
+  // The name stands in the same element with parameters and without, so that the button that was
+  // pressed stays, and focus with it, where a pick gives or takes the parameters.
+  return (
+    <>
+      <span className="whitespace-nowrap">
+        {name}
+        {parameters !== null && <OpenBracket kind="call" />}
+      </span>
+      {parameters !== null && (
+        <>
+          <DtypeParameters describedAs={describedAs} dtype={parameters} onChange={onChange} />
+          <CloseBracket kind="call" />
+        </>
+      )}
+    </>
   );
 }
 
@@ -936,9 +1068,9 @@ function OneDrawing({
       return (
         <DtypeDrawing
           {...common}
-          value={wordOf(argument)}
-          onChange={(word) => {
-            onSet(wordArgument(kind, word));
+          value={dtypeOf(argument)}
+          onChange={(dtype) => {
+            onSet(dtypeArgument(dtype));
           }}
         />
       );
@@ -1167,9 +1299,9 @@ function EveryDrawing({
       <DtypeDrawing
         describedAs={`${describe(parameter)}, the dtype of every column`}
         openId={freshKey(step.id, path)}
-        value={wordOf(argument)}
-        onChange={(word) => {
-          void edits.setArgument(path, wordArgument({ kind: 'dtype' }, word));
+        value={dtypeOf(argument)}
+        onChange={(dtype) => {
+          void edits.setArgument(path, dtypeArgument(dtype));
         }}
       />
     </>

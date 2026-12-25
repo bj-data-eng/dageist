@@ -902,6 +902,36 @@ fn a_dtype_is_sent_and_read_by_its_parts() {
 }
 
 #[test]
+fn a_dtype_of_an_unknown_unit_or_with_too_many_lists_is_refused_with_the_reason() {
+    let set = |dtype: Value| {
+        edit(
+            documents_of(&small_text()),
+            1,
+            json!({ "kind": "setArgument",
+                "location": location(0, "sort", json!([{ "kind": "parameter", "name": "by" }])),
+                "value": { "kind": "dtype", "dtype": dtype } }),
+        )
+        .expect_err("a rejection")
+    };
+    // A unit that Polars lacks is refused as the request is read.
+    let unit = set(json!({ "kind": "duration", "timeUnit": "s" })).to_string();
+    assert!(unit.contains("unknown variant `s`"), "{unit}");
+    // A document nests up to thirty-two lists.
+    let nested = (0..33).fold(
+        json!({ "kind": "simple", "name": "Int64" }),
+        |inner, _| json!({ "kind": "list", "inner": inner }),
+    );
+    let lists = set(nested);
+    assert_eq!(lists["kind"], "unknownName");
+    assert!(
+        lists["message"]
+            .as_str()
+            .is_some_and(|words| words.contains("is not a dtype of a document")),
+        "{lists}"
+    );
+}
+
+#[test]
 fn a_dtype_with_parameters_is_not_read_from_the_name_of_a_simple_one() {
     for name in [
         "List(Int64)",
@@ -942,7 +972,7 @@ fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_policy_the_engine_wa
                 assert!(
                     json(&failed)["message"]
                         .as_str()
-                        .is_some_and(|words| words.contains("Not/AZone")),
+                        .is_some_and(|words| words.contains("\"Not/AZone\" is not a time zone")),
                     "{failed:?}"
                 );
             }
@@ -1259,7 +1289,7 @@ fn matched_at(answer: &Value, at: usize) -> Vec<(Value, Value)> {
         .map(|pair| {
             (
                 pair["key"]["names"][0].clone(),
-                pair["value"]["name"].clone(),
+                pair["value"]["dtype"].clone(),
             )
         })
         .collect()
@@ -1278,14 +1308,18 @@ fn a_step_swapped_to_match_to_schema_starts_from_the_table_before_it() {
     )
     .expect("an answer");
     assert_eq!(answer["status"], "edited", "{answer}");
+    let simple = |name: &str| json!({ "kind": "simple", "name": name });
     let source = [
-        ("document_id", "String"),
-        ("timestamp", "Datetime(time_unit='us', time_zone=None)"),
-        ("step_to", "String"),
-        ("owner", "String"),
-        ("row_days", "Int64"),
+        ("document_id", simple("String")),
+        (
+            "timestamp",
+            json!({ "kind": "datetime", "timeUnit": "us", "timeZone": null }),
+        ),
+        ("step_to", simple("String")),
+        ("owner", simple("String")),
+        ("row_days", simple("Int64")),
     ]
-    .map(|(name, dtype)| (json!(name), json!(dtype)));
+    .map(|(name, dtype)| (json!(name), dtype));
     assert_eq!(matched_at(&answer, 1), source);
     assert_eq!(
         answer["run"]["results"][1]["refusal"],

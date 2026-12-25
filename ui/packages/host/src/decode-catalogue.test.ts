@@ -47,6 +47,16 @@ function refusal(value: unknown): DecodeError {
   throw new Error('the value was not refused');
 }
 
+/** The dtype with no parameters called `name`, as the host sends it. */
+function simple(name: string): unknown {
+  return { kind: 'simple', name };
+}
+
+/** The catalogue with `dtype` as the only dtype it lists. */
+function withDtype(dtype: unknown): unknown {
+  return { ...catalogueFixture, listedDtypes: [dtype] };
+}
+
 describe('the catalogue the host sends', () => {
   it('is read with its families in the order they are offered', () => {
     const decoded = decodeCatalogue(catalogue);
@@ -218,27 +228,23 @@ describe('the catalogue the host sends', () => {
     expect(contextPosition('LazyFrame.join', 'how')).toBeNull();
   });
 
-  it('is read with the dtypes a document names by one word', () => {
+  it('is read with each dtype a document can name, by its parts', () => {
     expect(decodeCatalogue(catalogue).listedDtypes).toEqual([
-      'Boolean',
-      'Date',
-      'Time',
-      'Null',
-      'String',
-      'Float16',
-      'Float32',
-      'Float64',
-      'Int8',
-      'Int16',
-      'Int32',
-      'Int64',
-      'Int128',
-      'UInt8',
-      'UInt16',
-      'UInt32',
-      'UInt64',
-      'UInt128',
+      ...['Boolean', 'Date', 'Time'].map(simple),
+      { kind: 'datetime', timeUnit: 'us', timeZone: null },
+      { kind: 'duration', timeUnit: 'us' },
+      ...['Null', 'String', 'Float16', 'Float32', 'Float64'].map(simple),
+      ...['Int8', 'Int16', 'Int32', 'Int64', 'Int128'].map(simple),
+      ...['UInt8', 'UInt16', 'UInt32', 'UInt64', 'UInt128'].map(simple),
+      { kind: 'list', inner: simple('String') },
     ]);
+  });
+
+  it('is refused where a dtype has a unit or a kind the contract lacks', () => {
+    expect(refusal(withDtype({ kind: 'duration', timeUnit: 's' })).message).toContain('timeUnit');
+    expect(refusal(withDtype({ kind: 'list', inner: { kind: 'decimal' } })).message).toContain(
+      'inner',
+    );
   });
 
   it('is read with a choice, a per-item shape and the kinds of a pair', () => {

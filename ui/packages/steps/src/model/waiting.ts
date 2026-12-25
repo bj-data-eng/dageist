@@ -129,7 +129,7 @@ export function waitingArgument(request: ValueRequest | null): ArgumentView | un
     case 'choice':
       return { kind: 'choice', word: request.word };
     case 'dtype':
-      return { kind: 'dtype', name: request.name };
+      return { kind: 'dtype', dtype: request.dtype };
     case 'duration':
       return { kind: 'duration', value: request.value };
     case 'pattern':

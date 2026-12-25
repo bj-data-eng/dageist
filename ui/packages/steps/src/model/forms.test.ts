@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ArgumentView, ParameterView } from '@dageist/host';
+import type { ArgumentView, DtypeView, ParameterView } from '@dageist/host';
 import { decodeCatalogue } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
@@ -17,7 +17,8 @@ function parameterOf(id: string, name: string): ParameterView {
   return found;
 }
 
-const dtype = (name: string): ArgumentView => ({ kind: 'dtype', name });
+const simple = (name: string): DtypeView => ({ kind: 'simple', name });
+const dtype = (name: string): ArgumentView => ({ kind: 'dtype', dtype: simple(name) });
 const column = (name: string): ArgumentView => ({ kind: 'columns', names: [name] });
 const pairs = (...entries: Array<[string, string]>): ArgumentView => ({
   kind: 'pairs',
@@ -48,7 +49,7 @@ describe('which form a document holds', () => {
 });
 
 describe('what turns one form into the other', () => {
-  const listed = ['String', 'Int64', 'Float64'];
+  const listed = ['String', 'Int64', 'Float64'].map(simple);
 
   it('makes one dtype for every column from the dtype of the first entry', () => {
     const [toOne, toPairs] = formChoices(pairs(['id', 'Int64'], ['amount', 'Float64']), listed);
@@ -56,7 +57,7 @@ describe('what turns one form into the other', () => {
       form: 'one',
       label: 'every column, one dtype',
       held: false,
-      request: { kind: 'dtype', name: 'Int64' },
+      request: { kind: 'dtype', dtype: simple('Int64') },
       reason: null,
     });
     expect(toPairs).toMatchObject({
@@ -67,18 +68,21 @@ describe('what turns one form into the other', () => {
   });
 
   it('makes one dtype for every column of String when no entry holds one, wherever the engine lists it', () => {
-    const first = ['Boolean', 'Int64', 'String'];
+    const first = ['Boolean', 'Int64', 'String'].map(simple);
     expect(formChoices({ kind: 'pairs', pairs: [] }, first)[0]?.request).toEqual({
       kind: 'dtype',
-      name: 'String',
+      dtype: simple('String'),
     });
-    expect(formChoices(undefined, listed)[0]?.request).toEqual({ kind: 'dtype', name: 'String' });
+    expect(formChoices(undefined, listed)[0]?.request).toEqual({
+      kind: 'dtype',
+      dtype: simple('String'),
+    });
   });
 
   it('makes one dtype of the first the engine lists where it does not list String', () => {
-    expect(formChoices(undefined, ['Boolean', 'Int64'])[0]?.request).toEqual({
+    expect(formChoices(undefined, ['Boolean', 'Int64'].map(simple))[0]?.request).toEqual({
       kind: 'dtype',
-      name: 'Boolean',
+      dtype: simple('Boolean'),
     });
   });
 
@@ -91,7 +95,10 @@ describe('what turns one form into the other', () => {
 
   it('makes pairs from one dtype with no entries, and holds the dtype as the form now', () => {
     const [toOne, toPairs] = formChoices(dtype('Float64'), listed);
-    expect(toOne).toMatchObject({ held: true, request: { kind: 'dtype', name: 'Float64' } });
+    expect(toOne).toMatchObject({
+      held: true,
+      request: { kind: 'dtype', dtype: simple('Float64') },
+    });
     expect(toPairs).toMatchObject({ held: false, request: { kind: 'pairs', pairs: [] } });
   });
 });

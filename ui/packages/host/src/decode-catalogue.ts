@@ -26,6 +26,7 @@ import {
   VALUE_TYPES,
 } from './contract';
 import type { Decode } from './decode';
+import { readDtype } from './decode-dtype';
 import {
   ROOT,
   readBoolean,
@@ -333,7 +334,7 @@ const readCatalogue: Decode<CatalogueView> = readRecord(
   ['families', 'listedDtypes', 'comparisons', 'entries'],
   (properties, path) => ({
     families: readProperty(properties, path, 'families', readList(readWords)),
-    listedDtypes: readProperty(properties, path, 'listedDtypes', readList(readString)),
+    listedDtypes: readProperty(properties, path, 'listedDtypes', readList(readDtype)),
     comparisons: readProperty(properties, path, 'comparisons', readList(readComparison)),
     entries: readProperty(properties, path, 'entries', readList(readEntry)),
   }),

@@ -235,7 +235,6 @@ describe('a picked word as the argument of a parameter', () => {
       kind: 'choice',
       word: 'left',
     });
-    expect(wordArgument({ kind: 'dtype' }, 'Int8')).toEqual({ kind: 'dtype', name: 'Int8' });
     expect(wordArgument({ kind: 'column' }, 'document_id')).toEqual({
       kind: 'columns',
       names: ['document_id'],

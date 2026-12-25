@@ -93,20 +93,36 @@ impl DocumentDtype {
     /// When the document cannot hold it, or when it would not read back as
     /// itself under `policy`.
     pub fn new(dtype: Dtype, policy: TimeZonePolicy) -> Result<Self, DtypeError> {
-        match string(&dtype, 0).and_then(|written| Self::parse(&written, policy).ok()) {
-            Some(read) if read.dtype == dtype => Ok(Self { dtype, ..read }),
-            _ => Err(DtypeError::Unsupported(dtype)),
+        let Some(written) = string(&dtype, 0) else {
+            return Err(DtypeError::Unsupported(dtype));
+        };
+        let read = Self::parse(&written, policy)?;
+        if read.dtype == dtype {
+            Ok(read)
+        } else {
+            Err(DtypeError::Unsupported(dtype))
         }
     }
 
-    /// The dtypes a document names by one word, for a list that offers them:
-    /// those with no parameters, in the order a list gives them. `Datetime`,
-    /// `Duration` and `List` have parameters to be set, and are not among them.
+    /// Each dtype a document can name, for a list that offers them, in the order a list gives
+    /// them. One with parameters is as a list sets it when it is picked: `Datetime` and `Duration`
+    /// as Python makes them with no argument, and `List` with `String` as its inner dtype, which
+    /// is a choice of dageist.
     #[must_use]
     pub fn listed() -> Vec<Self> {
-        SIMPLE
-            .iter()
-            .map(|(_, dtype)| Self::without_unchecked_time_zone(dtype.clone()))
+        let mut listed = Vec::with_capacity(SIMPLE.len() + 3);
+        for (_, dtype) in &SIMPLE {
+            listed.push(dtype.clone());
+            // The two that count time stand after the other dtypes of time.
+            if *dtype == Dtype::Time {
+                listed.push(Dtype::Datetime(TimeUnit::Microseconds, None));
+                listed.push(Dtype::Duration(TimeUnit::Microseconds));
+            }
+        }
+        listed.push(Dtype::List(Box::new(Dtype::String)));
+        listed
+            .into_iter()
+            .map(Self::without_unchecked_time_zone)
             .collect()
     }
 

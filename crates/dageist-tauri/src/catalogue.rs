@@ -22,6 +22,7 @@ use dageist_editor::catalog::{Setting, Words, english};
 use dageist_engine_contract::DocumentDtype;
 use serde::Serialize;
 
+use crate::dtype::DtypeView;
 use crate::failure::ErrorView;
 
 /// How many of its kind a parameter holds.
@@ -345,8 +346,9 @@ struct ComparisonView {
 #[serde(rename_all = "camelCase")]
 pub struct CatalogueView {
     families: Vec<WordsView>,
-    /// The dtypes a document names by one word, in the order a list gives them.
-    listed_dtypes: Vec<String>,
+    /// The dtypes a document can name, in the order a list gives them, each as a list sets it when
+    /// it is picked.
+    listed_dtypes: Vec<DtypeView>,
     /// The comparisons a test makes, in the order they are offered, each by the entry that makes
     /// it and the sign the language file gives it.
     comparisons: Vec<ComparisonView>,
@@ -588,7 +590,7 @@ fn catalogue_view(words: &Words) -> Result<CatalogueView, MissingWord> {
             .collect::<Result<_, MissingWord>>()?,
         listed_dtypes: DocumentDtype::listed()
             .iter()
-            .map(ToString::to_string)
+            .map(DtypeView::from)
             .collect(),
         comparisons: Comparison::ALL
             .iter()
