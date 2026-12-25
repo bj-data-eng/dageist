@@ -148,7 +148,7 @@ const FAINT_WHEN = {
 const FIRST_ITEM_ONLY = {
   state: 'missing',
   reason:
-    'where the first argument of a method is a list, only its first item is drawn: the others do not show and none can be added',
+    'where the first argument of a method is a list of expressions, only its first item is drawn: the others do not show and none can be added',
 } as const satisfies Cell;
 
 /** Why nothing can be taken from around a part. */

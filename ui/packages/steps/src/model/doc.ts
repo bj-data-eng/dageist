@@ -275,6 +275,15 @@ export function shapeOf(expression: ExpressionView): Shape {
   }
 }
 
+/**
+ * Returns what the argument of a method is, which is drawn as one word: what its expression is, or
+ * the list of numeric values it holds itself; `null` where it is not given or is another kind.
+ */
+export function argumentShapeOf(argument: ArgumentView | undefined): Shape | null {
+  const expression = expressionOf(argument);
+  return expression === null ? listedOf(argument) : shapeOf(expression);
+}
+
 /** Returns the call that is the root of an expression, or `null` for a root that is no call. */
 export function rootCall(root: RootView): CallView | null {
   return root.kind === 'call' ? root.call : null;
