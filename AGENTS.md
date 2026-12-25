@@ -124,6 +124,7 @@ and current source establishes behavior.
 | The sample workspace the application opens on, the build step that embeds it and its unpacking into the application's data folder | [samples/orders/](samples/orders/workspace.json), [build.rs](crates/dageist-tauri/build.rs), [sample_workspace.rs](crates/dageist-tauri/src/sample_workspace.rs), [folders.rs](crates/dageist-tauri/src/folders.rs); its test [tests/sample.rs](tests/sample.rs) |
 | The session (graph, layout, each transform's document and their revisions), working the graph out, and the session saved to a workspace with each edit's commit message | [src/](src/lib.rs), [session.rs](src/session.rs), [walk.rs](src/walk.rs), [messages.rs](src/messages.rs); its tests' files in [tests/corpus/](tests/corpus/) |
 | Whether a source file is still the file observed, the worked-result cache and the prepared working rows with their scheduler | [source_stamp.rs](src/source_stamp.rs), [worked_cache.rs](src/worked_cache.rs), [preparations.rs](src/preparations.rs), [queue.rs](src/preparations/queue.rs), [input.rs](src/preparations/input.rs) |
+| The sample workspace of the step editor's examples, which the gallery page draws, the script that writes its data and the test that every part has an example | [samples/gallery/](samples/gallery/workspace.json), [write_gallery_data.py](samples/write_gallery_data.py), [gallery.ts](ui/packages/steps/src/model/gallery.ts), [gallery.test.ts](ui/packages/steps/src/model/gallery.test.ts) |
 | IPC commands and their serialized views; the graph view and its edits, the workspace state they run on, the file dialog, the error vocabulary and the commands on a transform's document by its id | [crates/dageist-tauri/src/](crates/dageist-tauri/src/main.rs), [graph.rs](crates/dageist-tauri/src/graph.rs), [workspace.rs](crates/dageist-tauri/src/graph/workspace.rs), [failure.rs](crates/dageist-tauri/src/failure.rs), [document.rs](crates/dageist-tauri/src/document.rs), [block.rs](crates/dageist-tauri/src/block.rs) (the frame of a table block) |
 | The command line and the bridge that serves the commands to a browser | [cli.rs](crates/dageist-tauri/src/cli.rs), [bridge.rs](crates/dageist-tauri/src/bridge.rs) |
 | The view's IPC calls, their shapes and the decoders that read what the host sends | [ui/packages/host/src/](ui/packages/host/src/contract.ts) |
@@ -171,7 +172,7 @@ no data: no sample values, expected results or cached rows. A short list literal
 in a step, such as the values of an `is_in`, is configuration; a reference
 table is a node connected to the step. Sample data stays out of code as well:
 code added to a crate or the view holds no sample's names, rows or steps, which
-belong in a sample workspace such as `samples/orders/` or in a test's corpus;
+belong in a sample workspace such as `samples/orders/` or `samples/gallery/`, or in a test's corpus;
 [#194](https://github.com/bj-data-eng/dageist/issues/194) moves out what
 remains.
 

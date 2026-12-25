@@ -70,6 +70,12 @@ package's `SyntaxUnit`.
 copy of the state of every cell, written from what a person finds in the editor. The
 state of a cell therefore changes only together with that copy.
 
+[shown.ts](../../../../ui/packages/steps/src/model/shown.ts) says which parts a document draws. It
+follows the document as the components do, with the functions of the model that they call. The
+gallery names the parts of each example with it, and
+[gallery.test.ts](../../../../ui/packages/steps/src/model/gallery.test.ts) fails for a part that no
+example draws. A component that draws a part in another place changes `shown.ts` too.
+
 The table states some facts by hand. No compiler or test holds them to the
 components:
 

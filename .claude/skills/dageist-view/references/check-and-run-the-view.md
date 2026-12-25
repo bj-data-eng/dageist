@@ -93,6 +93,32 @@ The bridge listens on `127.0.0.1`. It serves a page that reaches it through that
 no console on Windows, because [`main.rs`](../../../../crates/dageist-tauri/src/main.rs) sets
 `windows_subsystem = "windows"` for it.
 
+## Open The Gallery
+
+The bridge can serve the files of another workspace in place of the sample. It copies the folder
+into a temporary folder and serves the copy. The files in the repository therefore stay as they
+are, and each start of the bridge begins from them again.
+
+1. Stop a bridge that uses the same port.
+2. Start the bridge on the folder of the gallery.
+
+   ```sh
+   cargo run --offline --locked -p dageist-tauri -- bridge --from samples/gallery
+   ```
+
+3. Start the development server, and open `http://localhost:5173/#gallery`.
+
+The group of an example is the part of its name before the first colon and space, as in
+`Windows: two keys`. To change the examples:
+
+1. Edit an example on the page, or add a transform in the graph.
+2. Copy each folder in `nodes/` that you changed from the temporary folder to
+   `samples/gallery/nodes/`. The bridge names the temporary folder when it starts. A new connected
+   value also changes the folder of its node. For a new transform, copy `layout.json` too.
+3. Refresh the snapshot `gallery.json` as
+   [the page of host snapshots](../../../../docs/reference/host-snapshots.md) says.
+4. Run `npm --prefix ui run test`.
+
 ## Work In The Application Window
 
 Some parts exist in the application window. These are the title bar, the position of the window

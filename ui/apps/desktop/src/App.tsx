@@ -10,7 +10,7 @@ import { FlowCanvas } from '@dageist/canvas';
 import { Panel, SidebarProvider, cx } from '@dageist/design';
 import type { GraphView, Host } from '@dageist/host';
 import { bridgeHost, tauriHost } from '@dageist/host';
-import { StepsWindow, StepsWorkspace } from '@dageist/steps';
+import { StepsGallery, StepsWindow, StepsWorkspace } from '@dageist/steps';
 import { TableViewer } from '@dageist/table';
 
 import { MemoryStatus } from './MemoryStatus';
@@ -18,7 +18,7 @@ import { behaveLikeAnApplication, windowChrome } from './native-feel';
 import { AppSidebar, SidebarToggle, TOP_ROW } from './Sidebar';
 
 /** A feature the shell can put on screen. */
-type Workspace = 'steps' | 'flow' | 'table' | 'pieces';
+type Workspace = 'steps' | 'flow' | 'table' | 'pieces' | 'gallery';
 
 /** A workspace, what the side panel calls it and the glyph beside its name. */
 interface WorkspaceTab {
@@ -32,6 +32,10 @@ const WORKSPACES: readonly WorkspaceTab[] = [
   { id: 'steps', label: 'Transform', mark: 'ƒx' },
   { id: 'table', label: 'Sample table', mark: '▦' },
   { id: 'pieces', label: 'Step editor prototypes', mark: '◇' },
+  // The gallery checks the editor and says what it lacks, so the built application has none.
+  ...(import.meta.env.DEV
+    ? [{ id: 'gallery', label: 'Step editor gallery', mark: '▤' } as const]
+    : []),
 ];
 
 /**
@@ -163,6 +167,10 @@ export function App(): React.JSX.Element {
     [shownNode, shownName, shownGraph],
   );
   const editing = IS_STEPS_WINDOW ? heard : shown;
+  const examples = useMemo(
+    () => graphView?.nodes.filter((node) => node.kind === 'transform') ?? [],
+    [graphView],
+  );
 
   useEffect(() => {
     if (IS_STEPS_WINDOW) document.title = 'dageist · steps';
@@ -391,6 +399,24 @@ export function App(): React.JSX.Element {
                 </Panel>
               ) : (
                 <TableViewer host={host} />
+              )}
+            </div>
+          )}
+          {/* The gallery holds many editors, so it is there only while it is on screen. */}
+          {import.meta.env.DEV && workspace === 'gallery' && (
+            <div className={frame('gallery')}>
+              {host === null || graphView === null ? (
+                <Panel mark="▤" title="No workspace is open yet" details={[status.message]}>
+                  {null}
+                </Panel>
+              ) : (
+                <StepsGallery
+                  key={opened}
+                  host={host}
+                  examples={examples}
+                  graph={graphView.revision}
+                  styleNonce={STYLE_NONCE}
+                />
               )}
             </div>
           )}
