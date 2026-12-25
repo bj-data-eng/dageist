@@ -9,7 +9,7 @@ use dageist::{Problem, Session};
 use dageist_engine_contract::{
     EngineContext, FrameColumns, Previews, RefusalSource, RequestContext, Rule,
 };
-use dageist_graph::{Edit, Gap, Kind, NodeId, Slot};
+use dageist_graph::{Edit, Gap, Kind, NodeId, Reference, Slot};
 
 use super::{
     InsideTheDocument, columns, corpus, edit, engine, problems, set_steps, source, working_rows,
@@ -379,4 +379,57 @@ fn a_file_that_a_reader_cannot_read_is_a_problem_of_the_node_that_names_it() {
             "{path}: {words}"
         );
     }
+}
+
+/// A query that starts from a reader of `orders.parquet` whose `schema` gives `order_id` as
+/// `String`, which the file holds as `Int64`, and has `steps`. Its columns are given, and no row
+/// of it is read.
+fn of_another_dtype(steps: &str) -> String {
+    let schema = r#""schema":{"pairs":[
+      [{"columns":["order_id"]},{"dtype":"String"}],
+      [{"columns":["customer"]},{"dtype":"String"}],
+      [{"columns":["amount"]},{"dtype":"Int64"}]]}"#;
+    from_reader("orders.parquet", steps).replace(r#""source""#, &format!(r#"{schema},"source""#))
+}
+
+/// Why a node cannot read the column `order_id` that it connects from a transform whose query is
+/// `query`.
+fn unreadable_column(query: &str) -> String {
+    let mut session = Session::new(1).in_folder(corpus_folder());
+    let made = transform(&mut session, None);
+    set_steps(&mut session, &made, query);
+    assert_eq!(problems(&session, &made), []);
+    let reading = transform(&mut session, None);
+    edit(
+        &mut session,
+        Edit::ConnectNew {
+            node: reading.clone(),
+            from: Reference::Column {
+                node: made,
+                column: "order_id".to_owned(),
+            },
+        },
+    );
+    problems(&session, &reading)
+        .into_iter()
+        .find_map(|problem| match problem {
+            Problem::InputUnreadable { reason, .. } => Some(reason),
+            _ => None,
+        })
+        .expect("the column cannot be read")
+}
+
+#[test]
+fn a_column_connected_from_a_reader_names_the_file_in_its_error() {
+    let reason = unreadable_column(&of_another_dtype(""));
+    let file = corpus_folder().join("orders.parquet");
+    let named = format!("reading the column: `{}`: ", file.display());
+    assert!(reason.starts_with(&named), "{reason}");
+}
+
+#[test]
+fn a_column_connected_from_a_step_after_a_reader_names_no_file() {
+    let reason = unreadable_column(&of_another_dtype(HEAD_TWO));
+    assert!(reason.starts_with("reading the column: "), "{reason}");
+    assert!(!reason.contains("orders.parquet"), "{reason}");
 }
