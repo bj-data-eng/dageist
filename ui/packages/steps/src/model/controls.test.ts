@@ -9,7 +9,7 @@ import {
   defaultWordOf,
   isWrongColumn,
   methodOptionParameters,
-  newColumnKey,
+  newColumnKeyOf,
   oneControlOf,
   pairsJoiner,
   settingOf,
@@ -260,7 +260,7 @@ describe('a key that names what its expression gives', () => {
       ['LazyFrame.with_columns_seq', 'named_exprs'],
       ['polars.struct', 'named_exprs'],
     ] as const) {
-      expect(newColumnKey({ entry, arguments: [] }, parameter), entry).toEqual({ added: true });
+      expect(newColumnKeyOf({ entry, arguments: [] }, parameter), entry).toEqual({ added: true });
     }
   });
 });
@@ -277,15 +277,15 @@ const matched = (missing: string | null) => ({
 describe('a key of the schema of match_to_schema', () => {
   const schema = [{ name: 'region', dtype: 'String' }];
   it('may name a column the table lacks, which missing_columns insert adds', () => {
-    expect(newColumnKey(matched('insert'), 'schema')).toEqual({ added: true });
-    expect(newColumnKey(matched('raise'), 'schema')).toEqual({ added: false });
-    expect(newColumnKey(matched(null), 'schema')).toEqual({ added: false });
+    expect(newColumnKeyOf(matched('insert'), 'schema')).toEqual({ added: true });
+    expect(newColumnKeyOf(matched('raise'), 'schema')).toEqual({ added: false });
+    expect(newColumnKeyOf(matched(null), 'schema')).toEqual({ added: false });
   });
 
-  it('is not one of the keys that name a column of the table', () => {
-    expect(newColumnKey(matched('insert'), 'extra_columns')).toBeNull();
-    expect(newColumnKey({ entry: 'LazyFrame.cast', arguments: [] }, 'dtypes')).toBeNull();
-    expect(newColumnKey({ entry: 'LazyFrame.filter', arguments: [] }, 'constraints')).toBeNull();
+  it('is the only key of a step that may, beside the names of what expressions give', () => {
+    expect(newColumnKeyOf(matched('insert'), 'extra_columns')).toBeNull();
+    expect(newColumnKeyOf({ entry: 'LazyFrame.cast', arguments: [] }, 'dtypes')).toBeNull();
+    expect(newColumnKeyOf({ entry: 'LazyFrame.filter', arguments: [] }, 'constraints')).toBeNull();
   });
 
   it('offers what was typed where it names no column of the table', () => {

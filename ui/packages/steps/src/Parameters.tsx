@@ -73,6 +73,7 @@ import {
   controlOf,
   defaultWordOf,
   isWrongColumn,
+  newColumnKeyOf,
   oneControlOf,
   pairsJoiner,
   startsWithEngineWord,
@@ -1720,6 +1721,7 @@ export function OptionRows({
   const surroundingsOf = (parameter: ParameterView): Surroundings => ({
     ...around,
     schema: columnsReadBy(parameter, call, node, around.schema),
+    newColumnKey: newColumnKeyOf(call, parameter.name),
   });
   const row = (
     parameter: ParameterView,
