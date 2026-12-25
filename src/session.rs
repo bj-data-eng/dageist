@@ -1,11 +1,10 @@
 //! The session: the graph being edited, its layout, and each transform's step
 //! document, each at a revision of its own.
 //!
-//! An edit names the revision it was made against and is refused as stale
-//! when what it edits has moved on, so that an edit made on an old view is
-//! never made on a newer state. The graph, the layout and each document count
-//! their revisions apart: moving a node does not make an open step edit stale,
-//! and editing one transform's steps does not make an edit of the graph stale.
+//! An edit names a revision and is refused as stale when what it edits is at
+//! another one, so that an edit is only made on the state it names. The graph,
+//! the layout and each document count their revisions apart: moving a node does not make an open
+//! step edit stale, and editing one transform's steps does not make an edit of the graph stale.
 
 use std::collections::BTreeMap;
 use std::fmt;

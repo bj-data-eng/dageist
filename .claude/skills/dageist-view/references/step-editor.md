@@ -96,8 +96,8 @@ until the engine answers the edit of the drop. The lists that are dragged, the s
 of an expression therefore keep to two rules:
 
 - A drag does not start in a list that waits for the answer to its last move.
-- A drop edits the document that was drawn when its drag started. If that document has changed, the
-  host refuses the edit as stale.
+- A drop edits the document that was drawn when its drag started. If anything but a rename in this
+  window has changed that document, the host refuses the edit as stale.
 
 The list is drawn again in the order of the document in these cases:
 
@@ -186,7 +186,7 @@ owner:
 
 | Part | Owner |
 | --- | --- |
-| One request for an action, against the revision drawn, that the host makes whole or refuses with the index of the edit | [editor.tsx](../../../../ui/packages/steps/src/editor.tsx), [editSession.ts](../../../../ui/packages/steps/src/editSession.ts), [document.rs](../../../../crates/dageist-tauri/src/document.rs) |
+| One request for an action, against the revision drawn or the one that renames of this window alone made of it, that the host makes whole or refuses with the index of the edit | [editor.tsx](../../../../ui/packages/steps/src/editor.tsx), [editSession.ts](../../../../ui/packages/steps/src/editSession.ts), [document.rs](../../../../crates/dageist-tauri/src/document.rs) |
 | The revision of a host, which starts at the milliseconds since the Unix epoch, and the reload after a restart | `first_revision` in [document.rs](../../../../crates/dageist-tauri/src/document.rs), [editSession.ts](../../../../ui/packages/steps/src/editSession.ts) |
 | The graph revision that a report was made at | [graphRevisions.ts](../../../../ui/packages/steps/src/model/graphRevisions.ts) |
 | The newest request only, and the retry of a failure that may pass | [latest.ts](../../../../ui/packages/steps/src/model/latest.ts) |

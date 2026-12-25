@@ -4,10 +4,12 @@
  * engine has answered the move, so two things are held to here. A drag does not begin while a move
  * of the list has no answer, because it would count its indices in that order. And a drop is made
  * on the document that was drawn when the drag began, whatever has been drawn since, so that the
- * host refuses it as stale where the document has changed under it.
+ * host refuses it as stale where the document has changed under it. A rename changes no index: the
+ * drop is made where renames of this window alone have changed the document, as `editSession.ts`
+ * says.
  *
  * A drag that puts nothing down leaves the things at the indices they had when it began. Where the
- * document has changed since, those are not the indices it holds, and the list is drawn again.
+ * document has changed since, those may not be the indices it holds, and the list is drawn again.
  */
 
 /**

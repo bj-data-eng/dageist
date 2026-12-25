@@ -271,10 +271,7 @@ function NamedExpression({
         focusNow={fresh}
         accepts={(typed) => typed.trim() !== ''}
         onCommit={(typed) => {
-          void edits.setArgument(under(namedPath, keySegment(at)), {
-            kind: 'columns',
-            names: [typed.trim()],
-          });
+          void edits.rename(under(namedPath, keySegment(at)), typed.trim());
         }}
       />
       <PartUnit parts={[{ part: 'namedExpression', made }]}>
