@@ -714,6 +714,26 @@ fn known_bounds_of_a_condition() -> Known<Kind> {
     .saying("cannot determine lower bound")
 }
 
+/// What the walk refuses of `item` in an input that Polars does not evaluate.
+fn known_bounds_of_an_item() -> Known<Kind> {
+    Known::new(
+        Kind::WalkRefusesOnly,
+        Pattern::new()
+            .is("context", "both keys with an explicit dtype")
+            .one_of(
+                "expression",
+                [
+                    "repeat of the literal, Expr.item, Expr.lower_bound",
+                    "repeat of the literal, Expr.item, Expr.upper_bound",
+                ],
+            ),
+        "`lower_bound` and `upper_bound` give a bound of the dtype of what they follow and do not \
+         evaluate it, so Polars skips the count of `item` there; the walk holds every part of an \
+         expression to its count, stricter by design",
+    )
+    .saying("rule item-takes-one-value")
+}
+
 /// What the grid of the keys leaves, with the reason. A key the walk cannot tell for another reason
 /// than the unresolved literal it holds is one it neither refuses nor says is unresolved: the grid
 /// counts it as allowed, and names it where Polars refuses it.
@@ -723,6 +743,7 @@ fn known_keys() -> Vec<Known<Kind>> {
     };
     vec![
         known_bounds_of_a_condition(),
+        known_bounds_of_an_item(),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().has_one_of("expression", not_elementwise()),

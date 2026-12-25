@@ -85,8 +85,8 @@ fn a_sample_of_the_dtype_table_is_what_polars_does_when_the_call_is_made_by_hand
         let Some(call) = by_hand(line.entry, line.parameter, argument) else {
             continue;
         };
-        let frames =
-            Frames::new(receiver, argument, &DataType::Int64).measuring(line.entry, receiver);
+        let frames = Frames::new(receiver, argument, &DataType::Int64)
+            .measuring(line.entry, receiver, argument);
         let seen = match &call {
             Ok(call) => see(&frames.rows, &frames.empty, |frame| {
                 frame.select([call.clone()])

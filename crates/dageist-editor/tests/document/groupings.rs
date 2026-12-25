@@ -6,8 +6,8 @@ use dageist_engine_contract::{Dtype, Location, Segment, StepId, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, col_then, column_argument, document, engine_context, grouping, many,
-    schema,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
+    grouping, many, schema,
 };
 
 fn parameter(name: &str) -> Segment {
@@ -232,4 +232,23 @@ fn the_refusal_of_an_integer_literal_in_a_having_says_how_many_predicates_stand_
         clause(vec![integer(), integer(), integer()]).as_deref(),
         Some("beside 2 other predicates")
     );
+}
+
+#[test]
+fn item_of_a_null_literal_of_a_dtype_stands_alone_in_a_having_as_the_literal_does() {
+    // A null literal alone is cast to a `Boolean` by a `having`, also one of a dtype such as
+    // `String`, and `item` of it is that null.
+    let null = || {
+        call(
+            "polars.lit",
+            json!({ "value": { "boolean": null }, "dtype": { "dtype": "String" } }),
+        )
+    };
+    let held = expression_from(null(), vec![call("Expr.item", json!({}))]);
+    let having = finish(
+        "LazyGroupBy.having",
+        json!({ "predicates": many(vec![held]) }),
+    );
+    let walk = walk_of(vec![having, len()]);
+    assert!(walk.refusal().is_none(), "{:?}", walk.refusal());
 }

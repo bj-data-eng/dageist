@@ -196,6 +196,19 @@ fn a_shift_fill_clause_says_a_literal_without_an_explicit_dtype_and_the_dtypes_o
 }
 
 #[test]
+fn a_shift_fill_clause_names_the_dtype_of_no_class_that_item_keeps() {
+    let clause = clause_of(
+        Rule::ShiftFillMeetsTheShiftedDtype,
+        method(
+            "a",
+            "Expr.shift",
+            json!({ "fill_value": col_then("bin", vec![call("Expr.item", json!({}))]) }),
+        ),
+    );
+    assert_eq!(clause.as_deref(), Some("`fill_value` is `Binary`"));
+}
+
+#[test]
 fn a_clause_names_the_class_alone_where_the_dtype_given_is_not_known() {
     // `round` of a decimal gives a decimal of a precision the walk does not follow.
     let clause = clause_of(

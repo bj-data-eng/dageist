@@ -7,10 +7,10 @@
 use crate::choices::{
     AMBIGUOUS, APPROX_QUANTILE_METHOD, ASOF_STRATEGY, BUILD_SIDE, BUSINESS_ROLL, CLOSED,
     COLUMN_NAMING, CORRELATION_METHOD, DATE_DIFF_UNIT, EPOCH_UNIT, ERROR_TIGHTNESS, EXTRA_COLUMNS,
-    FILL_STRATEGY, HOW, JOIN_WHERE_HOW, MAINTAIN_ORDER, MAPPING_STRATEGY, MISSING_COLUMNS,
-    NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE,
-    SEARCH_SIDE, STRING_ENCODING, TIME_UNIT, UNICODE_FORM, UNIQUE_KEEP, UPCAST, UPDATE_HOW,
-    VALIDATE,
+    FILL_STRATEGY, HOW, INTERPOLATION, JOIN_WHERE_HOW, MAINTAIN_ORDER, MAPPING_STRATEGY,
+    MISSING_COLUMNS, NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD,
+    ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, STRING_ENCODING, TIME_UNIT, UNICODE_FORM,
+    UNIQUE_KEEP, UPCAST, UPDATE_HOW, VALIDATE,
 };
 
 use super::{
@@ -211,6 +211,17 @@ const ROLLING_KEY: Parameter = required("by", Kind::Expression(WINDOW_KEY), Shap
     .not_broadcasting()
     .given_exactly_as_many_as_the_receiver();
 
+/// What Polars takes as the key of `interpolate_by`: the integer and float dtypes of 32 and 64
+/// bits, `Date` and `Datetime`. The tables say which.
+const INTERPOLATION_DTYPES: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Date, Dtypes::Datetime];
+
+/// `by` of `interpolate_by`: the key the nulls are filled by. Polars refuses a key of other numbers
+/// of values than the values it follows, one value beside many included.
+const INTERPOLATION_KEY: Parameter =
+    required("by", Kind::Expression(INTERPOLATION_DTYPES), Shape::One)
+        .not_broadcasting()
+        .given_exactly_as_many_as_the_receiver();
+
 /// `window_size` of a time-based rolling method: a duration string, which counts rows where the
 /// key is an integer and is a `Duration` where it is a `Date` or a `Datetime`.
 const WINDOW_LENGTH: Parameter = required("window_size", Kind::Duration, Shape::One)
@@ -253,6 +264,17 @@ const EWM_IGNORE_NULLS: Parameter = boolean("ignore_nulls", "False").keyword_onl
 const EWM_HALF_LIFE: Parameter = required("half_life", Kind::Duration, Shape::One)
     .keyword_only()
     .holding_a_duration_string(DurationUse::HalfLife);
+
+/// `allow_empty` of `item`: whether no value gives a null and not an error.
+const ALLOW_EMPTY: Parameter = boolean("allow_empty", "False").keyword_only();
+
+/// `method` of `interpolate`.
+const INTERPOLATION_METHOD: Parameter = optional(
+    "method",
+    Kind::Choice(INTERPOLATION),
+    Shape::One,
+    "'linear'",
+);
 
 /// `ddof` of a rolling standard deviation and variance: Python takes it by its name only there.
 const ROLLING_DDOF: Parameter = DDOF.keyword_only();
@@ -1878,6 +1900,22 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.interpolate"),
+        family: Family::Nulls,
+        accepts: ANY,
+        parameters: &[INTERPOLATION_METHOD],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.interpolate_by"),
+        family: Family::Nulls,
+        accepts: NUMERIC,
+        parameters: &[INTERPOLATION_KEY],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.is_between"),
         family: Family::Compare,
         accepts: CUM_MAX,
@@ -2011,6 +2049,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Checks,
         accepts: ANY,
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.item"),
+        family: Family::Rows,
+        accepts: ANY,
+        parameters: &[ALLOW_EMPTY],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -2198,6 +2244,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             optional("n", Kind::Expression(INTEGER), Shape::One, "5").with_role(Role::Count)
         ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.item"),
+        family: Family::Rows,
+        accepts: LIST,
+        parameters: &[ALLOW_EMPTY],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -4196,6 +4250,14 @@ pub(super) const ENTRIES: &[Entry] = &[
             Shape::One,
             "5",
         )],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.interpolate"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
     },

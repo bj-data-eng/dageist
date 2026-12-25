@@ -70,6 +70,9 @@ pub const FILL_STRATEGY: &[&str] = &["forward", "backward", "min", "max", "mean"
 /// The words Python's `unique` takes for `keep`, which of the rows that repeat it keeps: the first
 /// or the last, any one, or none of them.
 pub const UNIQUE_KEEP: &[&str] = &["first", "last", "any", "none"];
+/// The words Python's `interpolate` takes for `method`, which the binding reads: the value
+/// between two values at equal steps, or the nearer of the two.
+pub const INTERPOLATION: &[&str] = &["linear", "nearest"];
 /// The words Python's `rank` takes for `method`, which the binding reads.
 pub const RANK_METHOD: &[&str] = &["average", "min", "max", "dense", "ordinal", "random"];
 /// The words Python's `corr` takes for `method`, which Python checks: the correlation of the values

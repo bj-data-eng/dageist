@@ -35,12 +35,14 @@ reads a duration string, the walk also asks Polars whether that string is a
 duration. The question uses the dtype that the method follows.
 
 The tables are measured on a few rows, the same for every entry. Where Polars
-refuses every dtype of an entry on the values of these rows, name rows of its
-own in `OWN_ROWS` of
-[`sample.rs`](../../../../crates/dageist-polars/fuzz/tests/tables/sample.rs),
-for the class of the receiver that needs them. Every dtype, option and context
-line of the entry is then measured on these rows. The rows that the data make
-fail are for the grids of the entry.
+refuses a dtype of an entry on the values of these rows, name the rows of the
+entry in `OWN_ROWS` of
+[`sample.rs`](../../../../crates/dageist-polars/fuzz/tests/tables/sample.rs).
+There, an entry names rows for a class of the receiver, a receiver or a key
+with no null, lists of one value, or the first value of the receiver, which is
+one value on each table. Every dtype, option and context line of the entry is
+then measured on these rows. The rows that the data make fail are for the grids
+of the entry.
 
 Some methods take part of the values that they follow, so the data or the
 arguments decide how many they give. Name each such method in `Counting::of` in

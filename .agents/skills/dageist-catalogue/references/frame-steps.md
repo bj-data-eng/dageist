@@ -17,8 +17,8 @@ builds it.
 | Checks of a step in the walk | [`walk/steps.rs`](../../../../crates/dageist-editor/src/document/walk/steps.rs), and `sliced_by_an_integer` in [`walk/counts.rs`](../../../../crates/dageist-editor/src/document/walk/counts.rs) for `slice` and `gather_every` |
 | Rules, with their evidence in the doc comment of each | `Rule` in [`refusal.rs`](../../../../crates/dageist-engine-contract/src/refusal.rs), and the words in [`rules.rs`](../../../../crates/dageist-catalog/src/allowed/rules.rs) |
 | The rows and the counts of a step that the engine reports | `StepRows` and `Counted` in [`observations.rs`](../../../../crates/dageist-engine-contract/src/observations.rs) |
-| Value tests of each builder | [`catalog/tests/`](../../../../crates/dageist-polars/src/catalog/tests/mod.rs): `frame_aggregates.rs`, `frame_fills.rs`, `frame_reshape.rs`, `frame_rows.rs` and `match_to_schema.rs` |
-| Grids, with the axes and the leave-outs in the module comment of each file | [`frame_aggregates.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs), [`frame_fills.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs), [`frame_reshape.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs), [`frame_rows.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs), [`match_to_schema.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/match_to_schema.rs) and [`set_sorted.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/set_sorted.rs) |
+| Value tests of each builder | [`catalog/tests/`](../../../../crates/dageist-polars/src/catalog/tests/mod.rs): `frame_aggregates.rs`, `frame_fills.rs`, `frame_reshape.rs`, `frame_rows.rs`, `interpolation.rs` and `match_to_schema.rs` |
+| Grids, with the axes and the leave-outs in the module comment of each file | [`frame_aggregates.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs), [`frame_fills.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs), [`frame_reshape.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs), [`frame_rows.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs), [`interpolate.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs), [`match_to_schema.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/match_to_schema.rs) and [`set_sorted.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/set_sorted.rs) |
 
 [Add entries](add-entries.md) gives the procedure for a new step. The rest of this reference holds
 the facts that span several steps and the facts of single steps that no rule or doc comment holds.
@@ -57,8 +57,8 @@ gives a name. Polars refuses a name that a column of the table has, with `duplic
 
 ### A Table With No Columns Keeps Its Height
 
-Python runs `reverse`, `gather_every`, `shift`, `fill_null` where it fills every column, and the ten
-frame aggregates beside a column of its own. This column holds an empty struct for each row, and
+Python runs `reverse`, `gather_every`, `shift`, `fill_null` where it fills every column,
+`interpolate` and the ten frame aggregates beside a column of its own. This column holds an empty struct for each row, and
 Python drops it after the step. `height_preserving` and `height_preserving_select` in
 [`frames.rs`](../../../../crates/dageist-polars/src/catalog/builders/frames.rs) do the same.
 
@@ -128,6 +128,7 @@ column, as a `select` of the method would. A refusal of a column is the refusal 
 | --- | --- | --- |
 | `cast` | `Expr.cast` | Each pair of a column and a dtype, or each column for one dtype. A column with two pairs is cast by the last pair, and the walk judges that pair. |
 | `shift`, `fill_null` | `Expr.shift`, `Expr.fill_null` | A select of the method over each column that the step picks, with the arguments of the step. |
+| `interpolate` | `Expr.interpolate` | A select of the linear method over every column. |
 | `drop_nans` with a `subset` | `Expr.is_nan` | Each column that the `subset` names. A `String` column is refused. An integer column holds no NaN, so it is no reason to drop a row. |
 | `quantile` | `Expr.quantile` | Each column for which Polars computes a quantile, with the share and the interpolation. |
 | `unpivot` | `polars.coalesce` of two columns | The supertype of the dtype found so far and the dtype of the next column, in the order of `on`. |
@@ -177,6 +178,7 @@ Polars' own method, and the module comment of each file names the tables and the
 | `clear`, `unique`, `remove`, `gather`, `drop_nulls`, `drop_nans`, `top_k`, `bottom_k` | The dtype of the table's own column. |
 | `shift` | The dtype of the table's own column where there is no fill. With a fill, the supertype of the column's dtype and the dtype of the fill. |
 | `fill_null` of a strategy | The dtype of the table's own column. |
+| `interpolate` | `Float64` for integers and `Boolean`. Every other dtype as itself. |
 | `fill_null` of an integer literal without an explicit dtype | A column that is filled keeps its dtype. A decimal becomes a decimal of 38 digits with its scale, and a `Null` column becomes `Int32`. |
 | `fill_null` of a float literal without an explicit dtype | An integer, a decimal or a `Null` column becomes `Float64`. A float column keeps its dtype. |
 | `fill_null` of a Boolean literal without an explicit dtype | A `Null` column becomes `Boolean`. |

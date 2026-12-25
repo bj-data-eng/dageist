@@ -21,7 +21,7 @@ use dageist_catalog::allowed::{
     Context, Nested, Outer, forbids_argument_of_classes, forbids_conversion, forbids_receiver,
     governing, rule_needs_boolean_end,
 };
-use dageist_catalog::allowed::{Inner, Representative};
+use dageist_catalog::allowed::{Inner, Representative, ResultDtype};
 use dageist_catalog::{
     Applies, Counting, Entry, Kind, Parameter, ParameterDefault, Shape as ParamShape,
 };
@@ -36,7 +36,7 @@ use super::build::{
     required_values, step, string_list,
 };
 use super::probe::{Plan, measure, outcome};
-use super::sample::Frames;
+use super::sample::{Frames, followed};
 
 /// Everything the tables are made of.
 pub(super) struct Generated {
@@ -247,6 +247,12 @@ fn argument_expression(
             // a key of a scalar beside the values of a group is a count Polars refuses for one
             // group and not for another, and names whichever it finds first.
             Ok(element().cast(polars_example_dtype(dtype)))
+        } else if (entry, parameter) == ("Expr.interpolate_by", "by") {
+            // The key of `interpolate_by` is as long as the values of the group and holds no null,
+            // which Polars refuses where the values hold one: the running count of the values,
+            // cast to the dtype of the argument.
+            method(super::build::entry("Expr.cum_count"), element(), Vec::new())
+                .map(|count| count.cast(polars_example_dtype(dtype)))
         } else if NOT_NULL_FOR_A_GROUP.contains(&(entry, parameter)) {
             one_of(&polars_example_dtype(dtype)).or_else(|_| null_of(&polars_example_dtype(dtype)))
         } else {
@@ -873,8 +879,11 @@ pub(super) fn dtype_line(job: &DtypeJob) -> DtypeLine {
     // beside an integer column.
     let receiver = job.receiver.unwrap_or(Representative::Int64);
     let argument = job.argument.unwrap_or(receiver);
-    let frames = Frames::new(receiver, argument, &DataType::Int64)
-        .measuring(job.entry.id().as_str(), receiver);
+    let frames = Frames::new(receiver, argument, &DataType::Int64).measuring(
+        job.entry.id().as_str(),
+        receiver,
+        argument,
+    );
     let plan = |frames: &Frames, empty: bool| -> Result<LazyFrame, BuildError> {
         let mut given = companions(
             job.entry.id().as_str(),
@@ -892,7 +901,11 @@ pub(super) fn dtype_line(job: &DtypeJob) -> DtypeLine {
         } else if job.entry.applies() == Applies::Function {
             function(job.entry.id().as_str(), given)?
         } else {
-            method(job.entry, column("a"), given)?
+            method(
+                job.entry,
+                followed(job.entry.id().as_str(), column("a")),
+                given,
+            )?
         };
         step(
             "LazyFrame.select",
@@ -1172,7 +1185,7 @@ fn method_on(
         let value = argument_expression(id, parameter, *dtype, scope)?;
         given.push((parameter, argument_for(entry, parameter, value)));
     }
-    method(entry, scope.root(), given)
+    method(entry, followed(id, scope.root()), given)
 }
 
 /// The function `entry` with its subject a column of the dtype of the receiver, and `extra`.
@@ -1643,6 +1656,22 @@ fn context_lines(
     })
 }
 
+/// The candidate of `interpolate` where the expression ends and the context needs a `Boolean`: a
+/// `Boolean` receiver by the method `nearest`, which keeps it. The method that the dtype table
+/// measures, `linear`, gives no `Boolean`: its schema says `Float64` of a `Boolean` and of an
+/// integer, and every other dtype keeps itself.
+fn nearest_boolean(id: &str, context: Context, expression_end: ExpressionEnd) -> Option<Candidate> {
+    (id == "Expr.interpolate" && expression_end == ExpressionEnd::Ends && needs_boolean(context))
+        .then_some(Candidate {
+            receiver: Representative::Boolean,
+            arguments: Vec::new(),
+            produces: Some(Produces {
+                result: ResultDtype::of_class(Representative::Boolean),
+                result_length: ResultLength::FrameLength,
+            }),
+        })
+}
+
 fn context_line(
     entry: &'static Entry,
     form: Option<Form>,
@@ -1673,7 +1702,10 @@ fn context_line(
             // Where the expression ends, a context that needs a `Boolean` is given a method that
             // gives one. Where it goes on, a test for a value follows, so the method that fits best
             // is measured.
-            let chosen = if expression_end == ExpressionEnd::Ends && needs_boolean(context) {
+            let nearest = nearest_boolean(id, context, expression_end);
+            let chosen = if let Some(candidate) = &nearest {
+                Some(candidate)
+            } else if expression_end == ExpressionEnd::Ends && needs_boolean(context) {
                 all.iter()
                     .find(|candidate| {
                         candidate.produces.as_ref().is_some_and(|produces| {
@@ -1704,6 +1736,9 @@ fn context_line(
                 .into_iter()
                 .map(|(name, word)| (name, Argument::Choice(word.to_owned())))
                 .collect();
+            if nearest.is_some() {
+                given.push(("method", Argument::Choice("nearest".to_owned())));
+            }
             // `json_decode` gives the dtype it is given, whatever it follows: where the
             // expression ends and the context needs a `Boolean`, it is given that dtype, as no
             // receiver of the dtype table gives it one.
@@ -1961,8 +1996,11 @@ fn context_line(
         receiver.unwrap_or(Representative::Int64),
         argument.unwrap_or_else(|| receiver.unwrap_or(Representative::Int64)),
     );
-    let probe =
-        Frames::new(receiver_dtype, argument_dtype, &DataType::Int64).measuring(id, receiver_dtype);
+    let probe = Frames::new(receiver_dtype, argument_dtype, &DataType::Int64).measuring(
+        id,
+        receiver_dtype,
+        argument_dtype,
+    );
     // Where the expression ends in a join key, the other table's key has the dtype the key has.
     // Where it goes on, the key is cast to the dtype of the other, which a list, an array or a
     // struct cannot be: such a key is no integer, and the call is measured as the end of the
@@ -1983,7 +2021,11 @@ fn context_line(
         Some(dtype) if measured == ExpressionEnd::Ends => dtype.clone(),
         _ => KEY,
     };
-    let frames = Frames::new(receiver_dtype, argument_dtype, &key).measuring(id, receiver_dtype);
+    let frames = Frames::new(receiver_dtype, argument_dtype, &key).measuring(
+        id,
+        receiver_dtype,
+        argument_dtype,
+    );
     let plan = |frames: &Frames, empty: bool| {
         context_plan(context, measured, &*subject, counted, frames, empty)
     };
@@ -2497,8 +2539,11 @@ pub(super) fn option_line(
     let argument = candidate
         .and_then(|candidate| candidate.arguments.first().map(|(_, dtype)| *dtype))
         .unwrap_or(receiver_dtype);
-    let frames =
-        Frames::new(receiver_dtype, argument, &DataType::Int64).measuring(id, receiver_dtype);
+    let frames = Frames::new(receiver_dtype, argument, &DataType::Int64).measuring(
+        id,
+        receiver_dtype,
+        argument,
+    );
     let chosen: Vec<(&'static str, Argument)> = set
         .iter()
         .map(|(name, _, argument)| (*name, argument.clone()))

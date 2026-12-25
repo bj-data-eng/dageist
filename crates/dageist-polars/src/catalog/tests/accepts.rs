@@ -354,7 +354,14 @@ fn built(entry: &Entry, column: &str, operand: &str) -> Expr {
         "s" if entry.id().as_str() == "Expr.str.json_decode" => "js",
         other => other,
     };
-    build(col(receiver), &arguments_for(entry, column, operand)).expect("the method builds")
+    // `item` takes one value, which the rows of a table decide, so it follows the first value of
+    // a column, and `list.item` a list of one element.
+    let followed = match (entry.id().as_str(), receiver) {
+        ("Expr.item", _) => col(receiver).first(),
+        ("Expr.list.item", "l") => col(receiver).list().head(lit(1)),
+        _ => col(receiver),
+    };
+    build(followed, &arguments_for(entry, column, operand)).expect("the method builds")
 }
 
 /// The columns that are tried as the operand of `entry` beside a receiver `column`: all of them

@@ -678,7 +678,8 @@ impl Parameter {
     }
 
     /// The same parameter, which gives exactly as many values as the value the method follows:
-    /// Polars refuses a rolling window's key of one value beside many values, and many beside one.
+    /// Polars refuses one value beside many values, and many beside one, of the key of a rolling
+    /// window, of `ewm_mean_by`, of `ewm_sum_by` and of `interpolate_by`.
     const fn given_exactly_as_many_as_the_receiver(mut self) -> Self {
         self.as_many_as = Some(AsManyAs::ExactlyTheReceiver);
         self

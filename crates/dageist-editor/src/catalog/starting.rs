@@ -345,6 +345,7 @@ pub fn step_entry(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepEntry> {
         // spread; a shift of one row, a table with no row, and each row that differs once.
         "LazyFrame.drop_nans"
         | "LazyFrame.drop_nulls"
+        | "LazyFrame.interpolate"
         | "LazyFrame.first"
         | "LazyFrame.head"
         | "LazyFrame.last"

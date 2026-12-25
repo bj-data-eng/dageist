@@ -407,6 +407,11 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.hist", Build::Expression(values::hist)),
     ("Expr.implode", Build::Expression(ordering::implode)),
     ("Expr.index_of", Build::Expression(ordering::index_of)),
+    ("Expr.interpolate", Build::Expression(values::interpolate)),
+    (
+        "Expr.interpolate_by",
+        Build::Expression(values::interpolate_by),
+    ),
     ("Expr.is_between", Build::Expression(arithmetic::is_between)),
     ("Expr.is_close", Build::Expression(arithmetic::is_close)),
     (
@@ -434,6 +439,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.is_null", Build::Expression(arithmetic::is_null)),
     ("Expr.is_sorted", Build::Expression(unary::is_sorted)),
     ("Expr.is_unique", Build::Expression(unary::is_unique)),
+    ("Expr.item", Build::Expression(aggregates::item)),
     ("Expr.kurtosis", Build::Expression(aggregates::kurtosis)),
     ("Expr.last", Build::Expression(aggregates::last)),
     ("Expr.le", Build::Expression(arithmetic::le)),
@@ -478,6 +484,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "Expr.list.head",
         Build::Expression(nested_values::list_head),
     ),
+    ("Expr.list.item", Build::Expression(nested::list_item)),
     (
         "Expr.list.join",
         Build::Expression(nested_values::list_join),
@@ -906,6 +913,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ),
     ("LazyFrame.group_by", Build::Grouping(groups::group_by)),
     ("LazyFrame.head", Build::Frame(frames::frame_head)),
+    (
+        "LazyFrame.interpolate",
+        Build::Frame(frames::frame_interpolate),
+    ),
     ("LazyFrame.join", Build::Frame(frames::join)),
     (
         "LazyFrame.join_asof",

@@ -96,7 +96,8 @@ use crate::allowed;
 use crate::document::model::admitted_entry;
 use dageist_catalog::allowed::{
     Count, Inner, Outer, Representative, ResultLength, broadcasts, refusal_of_a_connected_list,
-    rule_forbids_a_range_that_cannot_be_made, rule_refusal, rule_refusal_because,
+    rule_forbids_a_range_that_cannot_be_made, rule_forbids_an_item_of_another_count, rule_refusal,
+    rule_refusal_because,
 };
 use dageist_catalog::call::{reshape_dimensions, reshape_keeps_the_count};
 use dageist_catalog::{Applies, AsManyAs, Counting, Entry, Kind};
@@ -357,6 +358,15 @@ impl Walker<'_> {
                     (ResultLength::Counted, count)
                 },
             );
+        }
+        // `item` gives the one value it follows, and Polars refuses another number of values, or
+        // none unless `allow_empty` is set.
+        if entry.id().as_str() == "Expr.item" {
+            let allow_empty = matches!(
+                method.argument("allow_empty"),
+                Some(Value::Boolean(Some(true)))
+            );
+            rule_forbids_an_item_of_another_count(receiver.0, receiver.1, allow_empty)?;
         }
         // A window gives each row of its group the value it gives the group: a count is not as
         // long as the group, unless the window joins the values of a group or explodes them.
@@ -1181,7 +1191,7 @@ pub(super) fn operands(call: &Call) -> Vec<&Expression> {
 /// `polars.cov` and `polars.len`. A join's key may hold one of these alone and not beside a column.
 /// Tests hold the methods to the tables in both directions. Each member gives a scalar there, and
 /// each method that gives a scalar for every receiver is a member.
-pub(in crate::document) const AGGREGATIONS: [&str; 44] = [
+pub(in crate::document) const AGGREGATIONS: [&str; 45] = [
     "Expr.sum",
     "Expr.min",
     "Expr.max",
@@ -1221,6 +1231,7 @@ pub(in crate::document) const AGGREGATIONS: [&str; 44] = [
     "Expr.is_empty",
     "Expr.is_sorted",
     "Expr.get",
+    "Expr.item",
     "Expr.lower_bound",
     "Expr.upper_bound",
     // The root functions that give a scalar: of two expressions, and of the rows of the table.

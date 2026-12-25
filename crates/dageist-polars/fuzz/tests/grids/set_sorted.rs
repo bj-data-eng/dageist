@@ -469,6 +469,7 @@ fn afters() -> Vec<After> {
         after("fill_null forward", |_| filled("forward")),
         after("fill_null backward", |_| filled("backward")),
         after("fill_null max", |_| filled("max")),
+        after("interpolate", |_| then("LazyFrame.interpolate", json!({}))),
         after("drop_nulls of the column", |claim| {
             then(
                 "LazyFrame.drop_nulls",
@@ -1139,6 +1140,22 @@ fn each_step_after_a_claim_of_a_column_the_table_lacks_is_what_polars_says() {
     );
 }
 
+/// The columns of the world of a float, a temporal value or a `Decimal`, each of which a full run
+/// of the grid holds.
+fn columns_of_floats_temporals_and_decimals() -> Vec<String> {
+    World::get()
+        .columns("column")
+        .labels()
+        .filter(|label| {
+            ["Float", "Date", "Duration(", "Decimal("]
+                .iter()
+                .any(|start| label.starts_with(start))
+                || *label == "Time"
+        })
+        .map(str::to_owned)
+        .collect()
+}
+
 /// What the steps after a claim say of the step itself, whatever the claim, and what a claim that
 /// is false of the rows breaks in Polars. Each line is held by both grids of the steps.
 fn known_of_the_steps() -> Vec<Known<Kind>> {
@@ -1184,6 +1201,7 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
                     "the greatest over the column",
                     "with_columns_seq, the greatest over the column",
                     "pivot the greatest of the column",
+                    "interpolate",
                 ])
                 .chain(JOIN_WHERE_STEPS),
             ),
@@ -1198,7 +1216,20 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
             "before `Expr.max`",
             "before `Expr.cast`",
             "before `Expr.lt`",
+            "before `Expr.interpolate`",
         ]),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("step", "interpolate")
+                .one_of("engine", ["streaming", "the one Polars picks"]),
+            "the linear `interpolate` of a table gives the `Boolean` column `f`, and a column of an \
+             `Array` of temporal values or of decimals, as its `Boolean` or physical values under \
+             the schema's dtypes, and the streaming engine, which the one Polars picks may be, \
+             can panic where it reads them, such as beside a null that stands before a value that \
+             is not null; whether it does depends on the count of threads and the rows (#292)",
+        )
+        .saying("SchemaMismatch"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
@@ -1311,6 +1342,37 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
         })
         .map(str::to_owned)
         .collect();
+    if cfg!(debug_assertions) {
+        known.push(
+            Known::new(
+                Kind::PolarsPanicked,
+                Pattern::new()
+                    .is("data", "a null between two values")
+                    .is("step", "interpolate"),
+                "a column that is claimed as sorted and holds a null between two values is not \
+                 sorted, so that the claim is false; a debug build of Polars asserts, where \
+                 `interpolate` reads by the claim where the nulls stand, that the claim is true \
+                 there (#292)",
+            )
+            .saying("incorrect sorted flag"),
+        );
+    } else {
+        known.push(
+            Known::new(
+                Kind::PolarsPanicked,
+                Pattern::new()
+                    .is("data", "a null between two values")
+                    .is("step", "interpolate")
+                    .one_of("column", columns_of_floats_temporals_and_decimals()),
+                "a column that is claimed as sorted and holds a null between two values is not \
+                 sorted, so that the claim is false; a release build can panic where \
+                 `interpolate` reads such a column by the claim, such as in the in-memory engine; \
+                 whether it does depends on the engine and the count of threads; a debug build \
+                 asserts the claim there (#292)",
+            )
+            .saying("validity mask length must match the number of values"),
+        );
+    }
     if cfg!(debug_assertions) {
         // `unpivot` repeats the index column by appending it to itself, a `Boolean` one too.
         let appended: Vec<String> = unordered

@@ -2461,8 +2461,8 @@ impl Walker<'_> {
                 },
             ));
         }
-        // A rolling window's key is as long as the values it follows, which Polars does not
-        // broadcast either way.
+        // The key of a rolling window, of `ewm_mean_by`, of `ewm_sum_by` and of `interpolate_by`
+        // is as long as the values it follows, which Polars does not broadcast either way.
         if matches!(cur, Cur::Value { .. })
             && !branches_are_one
             && differs_from_the_receiver_in_number(entry, arguments, receiver)

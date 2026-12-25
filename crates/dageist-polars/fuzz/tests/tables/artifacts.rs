@@ -101,7 +101,13 @@ impl Counts {
     }
 }
 
-fn header(title: &str, release: &Release, counts: &Counts, format: &[String]) -> String {
+fn header(
+    title: &str,
+    release: &Release,
+    counts: &Counts,
+    format: &[String],
+    rows: RowsSaid,
+) -> String {
     let mut lines = vec![
         format!("# {title}"),
         "#".to_owned(),
@@ -133,11 +139,22 @@ fn header(title: &str, release: &Release, counts: &Counts, format: &[String]) ->
     );
     lines.extend([
         "#".to_owned(),
-        "# An outcome is `allowed <dtype of the result> <one|many>` (`-` for a step), or".to_owned(),
+        "# An outcome is `allowed <dtype of the result> <one|many>` (`-` for a step), or"
+            .to_owned(),
         "# `refused <stage>: <Polars' reason>`. A combination is allowed only when Polars resolved"
             .to_owned(),
-        "# its schema, ran it on three rows that include a null, and ran it on a table with no rows."
-            .to_owned(),
+    ]);
+    let ran_on: &[&str] = match rows {
+        RowsSaid::Sample => &[
+            "# its schema, ran it on three rows that include a null, and ran it on a table with no rows.",
+        ],
+        RowsSaid::Own => &[
+            "# its schema, ran it on three rows that include a null, or on the rows of its own that the",
+            "# format above names, and ran it on a table with no rows.",
+        ],
+    };
+    lines.extend(ran_on.iter().map(|line| (*line).to_owned()));
+    lines.extend([
         "# The stage is where Polars refused it: `schema`; `rows`, when the schema resolved and"
             .to_owned(),
         "# the rows were refused; or `empty`, when only the table with no rows was. `one` is a"
@@ -151,6 +168,24 @@ fn header(title: &str, release: &Release, counts: &Counts, format: &[String]) ->
     ]);
     lines.join("\n")
 }
+
+/// The rows that the header of a table says a combination was run on.
+#[derive(Clone, Copy)]
+enum RowsSaid {
+    /// The rows of the sample alone.
+    Sample,
+    /// The rows of the sample, or those that an entry names of its own, which the header's format
+    /// lists as [`OWN_ROWS_SAID`].
+    Own,
+}
+
+/// The entries that are measured on rows of their own, as the headers of the tables name them.
+const OWN_ROWS_SAID: [&str; 4] = [
+    "Where Polars refuses a dtype of an entry on the three rows, the entry is measured on rows of",
+    "its own: `str.json_decode` on the JSON `null`, `interpolate` on a column with no null,",
+    "`item` on the first value of the column, which is one value on each table, the empty one too,",
+    "`list.item` on lists of one value, and `interpolate_by` by a key with no null.",
+];
 
 fn file(header: &str, mut lines: Vec<String>) -> String {
     lines.sort();
@@ -182,7 +217,12 @@ pub(super) fn files(generated: &Generated, release: &Release) -> [(&'static str,
             "it does not list is not refused; an interval is given `a` for the bound that is not",
             "tested. The columns hold three rows: a value, a null and a value. String is a duration in",
             "days, such as `1d`.",
-        ]),
+            "",
+        ])
+        .into_iter()
+        .chain(text(&OWN_ROWS_SAID))
+        .collect::<Vec<_>>(),
+        RowsSaid::Own,
     );
     let mut contexts_format = text(&[
         "Each line is: entry | context | expression_end | receiver | argument | rules | outcome.",
@@ -219,7 +259,8 @@ pub(super) fn files(generated: &Generated, release: &Release) -> [(&'static str,
         "how many values a column that holds one gives is for the rows to say. The result of an allowed",
         "method is what it gives on its own. `col` and `lit` are measured, where the expression ends and",
         "a `Boolean` is needed, on a `Boolean` column and literal, and on a column of integers",
-        "and the literal `1` otherwise. Where the expression ends in a join key, the other table's key",
+        "and the literal `1` otherwise. `interpolate` is measured there on a `Boolean` column by",
+        "`method=nearest`, which keeps it. Where the expression ends in a join key, the other table's key",
         "has the dtype the key has. `join_right` is evaluated against the other table, whose",
         "columns are named differently from the left table's; `pivot_aggregate` starts from",
         "`element()`, and a method's arguments there are nulls of their dtype. `group_key`,",
@@ -231,6 +272,12 @@ pub(super) fn files(generated: &Generated, release: &Release) -> [(&'static str,
         "The rules column names the rules that govern the line, which dageist holds and Polars",
         "does not. The outcome is Polars' alone, whatever the rules say. The rules are:",
     ]);
+    // The rules are listed last, so the entries of rows of their own stand before them.
+    let at = contexts_format.len() - 2;
+    contexts_format.splice(
+        at..at,
+        text(&OWN_ROWS_SAID).into_iter().chain([String::new()]),
+    );
     contexts_format.extend(Rule::ALL.iter().map(|rule| {
         format!(
             "  {}: {}",
@@ -243,6 +290,7 @@ pub(super) fn files(generated: &Generated, release: &Release) -> [(&'static str,
         release,
         &Counts::of(generated.contexts.iter().map(|line| &line.outcome)),
         &contexts_format,
+        RowsSaid::Own,
     );
     let options = header(
         "Allowed combinations of options",
@@ -266,7 +314,12 @@ pub(super) fn files(generated: &Generated, release: &Release) -> [(&'static str,
             "of its `signed`, is a line of its own for each value and is not paired with it.",
             "A step is run on the sample table, with what it needs: a join on `u`, a pivot of `a` by",
             "`g`, a rename of `a`, a sort by `a`.",
-        ]),
+            "",
+        ])
+        .into_iter()
+        .chain(text(&OWN_ROWS_SAID))
+        .collect::<Vec<_>>(),
+        RowsSaid::Own,
     );
     let counts = header(
         "Allowed counts by context",
@@ -286,6 +339,7 @@ pub(super) fn files(generated: &Generated, release: &Release) -> [(&'static str,
             "",
             "The outcome is `allowed -`, or `refused <stage>: <Polars' reason>`.",
         ]),
+        RowsSaid::Sample,
     );
     [
         (

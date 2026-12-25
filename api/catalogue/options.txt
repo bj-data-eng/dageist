@@ -29,15 +29,21 @@
 # A step is run on the sample table, with what it needs: a join on `u`, a pivot of `a` by
 # `g`, a rename of `a`, a sort by `a`.
 #
+# Where Polars refuses a dtype of an entry on the three rows, the entry is measured on rows of
+# its own: `str.json_decode` on the JSON `null`, `interpolate` on a column with no null,
+# `item` on the first value of the column, which is one value on each table, the empty one too,
+# `list.item` on lists of one value, and `interpolate_by` by a key with no null.
+#
 # An outcome is `allowed <dtype of the result> <one|many>` (`-` for a step), or
 # `refused <stage>: <Polars' reason>`. A combination is allowed only when Polars resolved
-# its schema, ran it on three rows that include a null, and ran it on a table with no rows.
+# its schema, ran it on three rows that include a null, or on the rows of its own that the
+# format above names, and ran it on a table with no rows.
 # The stage is where Polars refused it: `schema`; `rows`, when the schema resolved and
 # the rows were refused; or `empty`, when only the table with no rows was. `one` is a
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 35570 combinations: 13189 allowed; 13938 refused when Polars resolved the schema, 8443 when it ran the rows, 0 when it ran the empty table.
+# 35808 combinations: 13337 allowed; 14028 refused when Polars resolved the schema, 8443 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.all | Array(Int64, 2) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got array[i64, 2])
 Expr.all | Array(Int64, 2) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
@@ -7531,6 +7537,58 @@ Expr.implode | UInt64 | maintain_order=false | allowed List(UInt64) one
 Expr.implode | UInt64 | maintain_order=true | allowed List(UInt64) one
 Expr.implode | UInt8 | maintain_order=false | allowed List(UInt8) one
 Expr.implode | UInt8 | maintain_order=true | allowed List(UInt8) one
+Expr.interpolate | Array(Int64, 2) | method=linear | allowed Array(Int64, 2) many
+Expr.interpolate | Array(Int64, 2) | method=nearest | allowed Array(Int64, 2) many
+Expr.interpolate | Boolean | method=linear | allowed Float64 many
+Expr.interpolate | Boolean | method=nearest | allowed Boolean many
+Expr.interpolate | Date | method=linear | allowed Date many
+Expr.interpolate | Date | method=nearest | allowed Date many
+Expr.interpolate | Datetime(us) | method=linear | allowed Datetime(us) many
+Expr.interpolate | Datetime(us) | method=nearest | allowed Datetime(us) many
+Expr.interpolate | Datetime(us, UTC) | method=linear | allowed Datetime(us, UTC) many
+Expr.interpolate | Datetime(us, UTC) | method=nearest | allowed Datetime(us, UTC) many
+Expr.interpolate | Decimal(10, 2) | method=linear | allowed Decimal(10, 2) many
+Expr.interpolate | Decimal(10, 2) | method=nearest | allowed Decimal(10, 2) many
+Expr.interpolate | Duration(us) | method=linear | allowed Duration(us) many
+Expr.interpolate | Duration(us) | method=nearest | allowed Duration(us) many
+Expr.interpolate | Float16 | method=linear | allowed Float16 many
+Expr.interpolate | Float16 | method=nearest | allowed Float16 many
+Expr.interpolate | Float32 | method=linear | allowed Float32 many
+Expr.interpolate | Float32 | method=nearest | allowed Float32 many
+Expr.interpolate | Float64 | method=linear | allowed Float64 many
+Expr.interpolate | Float64 | method=nearest | allowed Float64 many
+Expr.interpolate | Int128 | method=linear | allowed Float64 many
+Expr.interpolate | Int128 | method=nearest | allowed Int128 many
+Expr.interpolate | Int16 | method=linear | allowed Float64 many
+Expr.interpolate | Int16 | method=nearest | allowed Int16 many
+Expr.interpolate | Int32 | method=linear | allowed Float64 many
+Expr.interpolate | Int32 | method=nearest | allowed Int32 many
+Expr.interpolate | Int64 | method=linear | allowed Float64 many
+Expr.interpolate | Int64 | method=nearest | allowed Int64 many
+Expr.interpolate | Int8 | method=linear | allowed Float64 many
+Expr.interpolate | Int8 | method=nearest | allowed Int8 many
+Expr.interpolate | List(Int64) | method=linear | allowed List(Int64) many
+Expr.interpolate | List(Int64) | method=nearest | allowed List(Int64) many
+Expr.interpolate | List(String) | method=linear | allowed List(String) many
+Expr.interpolate | List(String) | method=nearest | allowed List(String) many
+Expr.interpolate | Null | method=linear | allowed Null many
+Expr.interpolate | Null | method=nearest | allowed Null many
+Expr.interpolate | String | method=linear | allowed String many
+Expr.interpolate | String | method=nearest | allowed String many
+Expr.interpolate | Struct(x: Int64, y: String) | method=linear | allowed Struct(x: Int64, y: String) many
+Expr.interpolate | Struct(x: Int64, y: String) | method=nearest | allowed Struct(x: Int64, y: String) many
+Expr.interpolate | Time | method=linear | allowed Time many
+Expr.interpolate | Time | method=nearest | allowed Time many
+Expr.interpolate | UInt128 | method=linear | allowed Float64 many
+Expr.interpolate | UInt128 | method=nearest | allowed UInt128 many
+Expr.interpolate | UInt16 | method=linear | allowed Float64 many
+Expr.interpolate | UInt16 | method=nearest | allowed UInt16 many
+Expr.interpolate | UInt32 | method=linear | allowed Float64 many
+Expr.interpolate | UInt32 | method=nearest | allowed UInt32 many
+Expr.interpolate | UInt64 | method=linear | allowed Float64 many
+Expr.interpolate | UInt64 | method=nearest | allowed UInt64 many
+Expr.interpolate | UInt8 | method=linear | allowed Float64 many
+Expr.interpolate | UInt8 | method=nearest | allowed UInt8 many
 Expr.is_between | Array(Int64, 2) | closed=both | refused rows: cannot perform '>=' comparison between series 'a' of dtype: array[i64, 2] and series 'b' of dtype: array[i64, 2]
 Expr.is_between | Array(Int64, 2) | closed=left | refused rows: cannot perform '>=' comparison between series 'a' of dtype: array[i64, 2] and series 'b' of dtype: array[i64, 2]
 Expr.is_between | Array(Int64, 2) | closed=none | refused rows: cannot perform '>' comparison between series 'a' of dtype: array[i64, 2] and series 'b' of dtype: array[i64, 2]
@@ -7995,6 +8053,58 @@ Expr.is_sorted | UInt8 | descending=false, nulls_last=false | allowed Boolean on
 Expr.is_sorted | UInt8 | descending=false, nulls_last=true | allowed Boolean one
 Expr.is_sorted | UInt8 | descending=true, nulls_last=false | allowed Boolean one
 Expr.is_sorted | UInt8 | descending=true, nulls_last=true | allowed Boolean one
+Expr.item | Array(Int64, 2) | allow_empty=false | allowed Array(Int64, 2) one
+Expr.item | Array(Int64, 2) | allow_empty=true | allowed Array(Int64, 2) one
+Expr.item | Boolean | allow_empty=false | allowed Boolean one
+Expr.item | Boolean | allow_empty=true | allowed Boolean one
+Expr.item | Date | allow_empty=false | allowed Date one
+Expr.item | Date | allow_empty=true | allowed Date one
+Expr.item | Datetime(us) | allow_empty=false | allowed Datetime(us) one
+Expr.item | Datetime(us) | allow_empty=true | allowed Datetime(us) one
+Expr.item | Datetime(us, UTC) | allow_empty=false | allowed Datetime(us, UTC) one
+Expr.item | Datetime(us, UTC) | allow_empty=true | allowed Datetime(us, UTC) one
+Expr.item | Decimal(10, 2) | allow_empty=false | allowed Decimal(10, 2) one
+Expr.item | Decimal(10, 2) | allow_empty=true | allowed Decimal(10, 2) one
+Expr.item | Duration(us) | allow_empty=false | allowed Duration(us) one
+Expr.item | Duration(us) | allow_empty=true | allowed Duration(us) one
+Expr.item | Float16 | allow_empty=false | allowed Float16 one
+Expr.item | Float16 | allow_empty=true | allowed Float16 one
+Expr.item | Float32 | allow_empty=false | allowed Float32 one
+Expr.item | Float32 | allow_empty=true | allowed Float32 one
+Expr.item | Float64 | allow_empty=false | allowed Float64 one
+Expr.item | Float64 | allow_empty=true | allowed Float64 one
+Expr.item | Int128 | allow_empty=false | allowed Int128 one
+Expr.item | Int128 | allow_empty=true | allowed Int128 one
+Expr.item | Int16 | allow_empty=false | allowed Int16 one
+Expr.item | Int16 | allow_empty=true | allowed Int16 one
+Expr.item | Int32 | allow_empty=false | allowed Int32 one
+Expr.item | Int32 | allow_empty=true | allowed Int32 one
+Expr.item | Int64 | allow_empty=false | allowed Int64 one
+Expr.item | Int64 | allow_empty=true | allowed Int64 one
+Expr.item | Int8 | allow_empty=false | allowed Int8 one
+Expr.item | Int8 | allow_empty=true | allowed Int8 one
+Expr.item | List(Int64) | allow_empty=false | allowed List(Int64) one
+Expr.item | List(Int64) | allow_empty=true | allowed List(Int64) one
+Expr.item | List(String) | allow_empty=false | allowed List(String) one
+Expr.item | List(String) | allow_empty=true | allowed List(String) one
+Expr.item | Null | allow_empty=false | allowed Null one
+Expr.item | Null | allow_empty=true | allowed Null one
+Expr.item | String | allow_empty=false | allowed String one
+Expr.item | String | allow_empty=true | allowed String one
+Expr.item | Struct(x: Int64, y: String) | allow_empty=false | allowed Struct(x: Int64, y: String) one
+Expr.item | Struct(x: Int64, y: String) | allow_empty=true | allowed Struct(x: Int64, y: String) one
+Expr.item | Time | allow_empty=false | allowed Time one
+Expr.item | Time | allow_empty=true | allowed Time one
+Expr.item | UInt128 | allow_empty=false | allowed UInt128 one
+Expr.item | UInt128 | allow_empty=true | allowed UInt128 one
+Expr.item | UInt16 | allow_empty=false | allowed UInt16 one
+Expr.item | UInt16 | allow_empty=true | allowed UInt16 one
+Expr.item | UInt32 | allow_empty=false | allowed UInt32 one
+Expr.item | UInt32 | allow_empty=true | allowed UInt32 one
+Expr.item | UInt64 | allow_empty=false | allowed UInt64 one
+Expr.item | UInt64 | allow_empty=true | allowed UInt64 one
+Expr.item | UInt8 | allow_empty=false | allowed UInt8 one
+Expr.item | UInt8 | allow_empty=true | allowed UInt8 one
 Expr.kurtosis | Array(Int64, 2) | fisher=false, bias=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
 Expr.kurtosis | Array(Int64, 2) | fisher=false, bias=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
 Expr.kurtosis | Array(Int64, 2) | fisher=true, bias=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
@@ -8955,6 +9065,140 @@ Expr.list.explode | UInt8 | empty_as_null=false, keep_nulls=false | allowed UInt
 Expr.list.explode | UInt8 | empty_as_null=false, keep_nulls=true | allowed UInt8 counted
 Expr.list.explode | UInt8 | empty_as_null=true, keep_nulls=false | allowed UInt8 counted
 Expr.list.explode | UInt8 | empty_as_null=true, keep_nulls=true | allowed UInt8 counted
+Expr.list.item | Array(Boolean, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[bool, 2]`
+Expr.list.item | Array(Boolean, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[bool, 2]`
+Expr.list.item | Array(Date, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[date, 2]`
+Expr.list.item | Array(Date, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[date, 2]`
+Expr.list.item | Array(Datetime(us), 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[datetime[μs], 2]`
+Expr.list.item | Array(Datetime(us), 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[datetime[μs], 2]`
+Expr.list.item | Array(Datetime(us, UTC), 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[datetime[μs, UTC], 2]`
+Expr.list.item | Array(Datetime(us, UTC), 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[datetime[μs, UTC], 2]`
+Expr.list.item | Array(Decimal(10, 2), 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[decimal[10,2], 2]`
+Expr.list.item | Array(Decimal(10, 2), 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[decimal[10,2], 2]`
+Expr.list.item | Array(Duration(us), 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[duration[μs], 2]`
+Expr.list.item | Array(Duration(us), 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[duration[μs], 2]`
+Expr.list.item | Array(Float16, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[f16, 2]`
+Expr.list.item | Array(Float16, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[f16, 2]`
+Expr.list.item | Array(Float32, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[f32, 2]`
+Expr.list.item | Array(Float32, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[f32, 2]`
+Expr.list.item | Array(Float64, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[f64, 2]`
+Expr.list.item | Array(Float64, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[f64, 2]`
+Expr.list.item | Array(Int128, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[i128, 2]`
+Expr.list.item | Array(Int128, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[i128, 2]`
+Expr.list.item | Array(Int16, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[i16, 2]`
+Expr.list.item | Array(Int16, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[i16, 2]`
+Expr.list.item | Array(Int32, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[i32, 2]`
+Expr.list.item | Array(Int32, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[i32, 2]`
+Expr.list.item | Array(Int64, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[i64, 2]`
+Expr.list.item | Array(Int64, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[i64, 2]`
+Expr.list.item | Array(Int8, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[i8, 2]`
+Expr.list.item | Array(Int8, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[i8, 2]`
+Expr.list.item | Array(Null, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[null, 2]`
+Expr.list.item | Array(Null, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[null, 2]`
+Expr.list.item | Array(String, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[str, 2]`
+Expr.list.item | Array(String, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[str, 2]`
+Expr.list.item | Array(Time, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[time, 2]`
+Expr.list.item | Array(Time, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[time, 2]`
+Expr.list.item | Array(UInt128, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[u128, 2]`
+Expr.list.item | Array(UInt128, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[u128, 2]`
+Expr.list.item | Array(UInt16, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[u16, 2]`
+Expr.list.item | Array(UInt16, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[u16, 2]`
+Expr.list.item | Array(UInt32, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[u32, 2]`
+Expr.list.item | Array(UInt32, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[u32, 2]`
+Expr.list.item | Array(UInt64, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[u64, 2]`
+Expr.list.item | Array(UInt64, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[u64, 2]`
+Expr.list.item | Array(UInt8, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `array[u8, 2]`
+Expr.list.item | Array(UInt8, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `array[u8, 2]`
+Expr.list.item | Boolean | allow_empty=false | refused schema: list.agg operation not supported for dtype `bool`
+Expr.list.item | Boolean | allow_empty=true | refused schema: list.agg operation not supported for dtype `bool`
+Expr.list.item | Date | allow_empty=false | refused schema: list.agg operation not supported for dtype `date`
+Expr.list.item | Date | allow_empty=true | refused schema: list.agg operation not supported for dtype `date`
+Expr.list.item | Datetime(us) | allow_empty=false | refused schema: list.agg operation not supported for dtype `datetime[μs]`
+Expr.list.item | Datetime(us) | allow_empty=true | refused schema: list.agg operation not supported for dtype `datetime[μs]`
+Expr.list.item | Datetime(us, UTC) | allow_empty=false | refused schema: list.agg operation not supported for dtype `datetime[μs, UTC]`
+Expr.list.item | Datetime(us, UTC) | allow_empty=true | refused schema: list.agg operation not supported for dtype `datetime[μs, UTC]`
+Expr.list.item | Decimal(10, 2) | allow_empty=false | refused schema: list.agg operation not supported for dtype `decimal[10,2]`
+Expr.list.item | Decimal(10, 2) | allow_empty=true | refused schema: list.agg operation not supported for dtype `decimal[10,2]`
+Expr.list.item | Duration(us) | allow_empty=false | refused schema: list.agg operation not supported for dtype `duration[μs]`
+Expr.list.item | Duration(us) | allow_empty=true | refused schema: list.agg operation not supported for dtype `duration[μs]`
+Expr.list.item | Float16 | allow_empty=false | refused schema: list.agg operation not supported for dtype `f16`
+Expr.list.item | Float16 | allow_empty=true | refused schema: list.agg operation not supported for dtype `f16`
+Expr.list.item | Float32 | allow_empty=false | refused schema: list.agg operation not supported for dtype `f32`
+Expr.list.item | Float32 | allow_empty=true | refused schema: list.agg operation not supported for dtype `f32`
+Expr.list.item | Float64 | allow_empty=false | refused schema: list.agg operation not supported for dtype `f64`
+Expr.list.item | Float64 | allow_empty=true | refused schema: list.agg operation not supported for dtype `f64`
+Expr.list.item | Int128 | allow_empty=false | refused schema: list.agg operation not supported for dtype `i128`
+Expr.list.item | Int128 | allow_empty=true | refused schema: list.agg operation not supported for dtype `i128`
+Expr.list.item | Int16 | allow_empty=false | refused schema: list.agg operation not supported for dtype `i16`
+Expr.list.item | Int16 | allow_empty=true | refused schema: list.agg operation not supported for dtype `i16`
+Expr.list.item | Int32 | allow_empty=false | refused schema: list.agg operation not supported for dtype `i32`
+Expr.list.item | Int32 | allow_empty=true | refused schema: list.agg operation not supported for dtype `i32`
+Expr.list.item | Int64 | allow_empty=false | refused schema: list.agg operation not supported for dtype `i64`
+Expr.list.item | Int64 | allow_empty=true | refused schema: list.agg operation not supported for dtype `i64`
+Expr.list.item | Int8 | allow_empty=false | refused schema: list.agg operation not supported for dtype `i8`
+Expr.list.item | Int8 | allow_empty=true | refused schema: list.agg operation not supported for dtype `i8`
+Expr.list.item | List(Boolean) | allow_empty=false | allowed Boolean many
+Expr.list.item | List(Boolean) | allow_empty=true | allowed Boolean many
+Expr.list.item | List(Date) | allow_empty=false | allowed Date many
+Expr.list.item | List(Date) | allow_empty=true | allowed Date many
+Expr.list.item | List(Datetime(us)) | allow_empty=false | allowed Datetime(us) many
+Expr.list.item | List(Datetime(us)) | allow_empty=true | allowed Datetime(us) many
+Expr.list.item | List(Datetime(us, UTC)) | allow_empty=false | allowed Datetime(us, UTC) many
+Expr.list.item | List(Datetime(us, UTC)) | allow_empty=true | allowed Datetime(us, UTC) many
+Expr.list.item | List(Decimal(10, 2)) | allow_empty=false | allowed Decimal(10, 2) many
+Expr.list.item | List(Decimal(10, 2)) | allow_empty=true | allowed Decimal(10, 2) many
+Expr.list.item | List(Duration(us)) | allow_empty=false | allowed Duration(us) many
+Expr.list.item | List(Duration(us)) | allow_empty=true | allowed Duration(us) many
+Expr.list.item | List(Float16) | allow_empty=false | allowed Float16 many
+Expr.list.item | List(Float16) | allow_empty=true | allowed Float16 many
+Expr.list.item | List(Float32) | allow_empty=false | allowed Float32 many
+Expr.list.item | List(Float32) | allow_empty=true | allowed Float32 many
+Expr.list.item | List(Float64) | allow_empty=false | allowed Float64 many
+Expr.list.item | List(Float64) | allow_empty=true | allowed Float64 many
+Expr.list.item | List(Int128) | allow_empty=false | allowed Int128 many
+Expr.list.item | List(Int128) | allow_empty=true | allowed Int128 many
+Expr.list.item | List(Int16) | allow_empty=false | allowed Int16 many
+Expr.list.item | List(Int16) | allow_empty=true | allowed Int16 many
+Expr.list.item | List(Int32) | allow_empty=false | allowed Int32 many
+Expr.list.item | List(Int32) | allow_empty=true | allowed Int32 many
+Expr.list.item | List(Int64) | allow_empty=false | allowed Int64 many
+Expr.list.item | List(Int64) | allow_empty=true | allowed Int64 many
+Expr.list.item | List(Int8) | allow_empty=false | allowed Int8 many
+Expr.list.item | List(Int8) | allow_empty=true | allowed Int8 many
+Expr.list.item | List(Null) | allow_empty=false | allowed Null many
+Expr.list.item | List(Null) | allow_empty=true | allowed Null many
+Expr.list.item | List(String) | allow_empty=false | allowed String many
+Expr.list.item | List(String) | allow_empty=true | allowed String many
+Expr.list.item | List(Time) | allow_empty=false | allowed Time many
+Expr.list.item | List(Time) | allow_empty=true | allowed Time many
+Expr.list.item | List(UInt128) | allow_empty=false | allowed UInt128 many
+Expr.list.item | List(UInt128) | allow_empty=true | allowed UInt128 many
+Expr.list.item | List(UInt16) | allow_empty=false | allowed UInt16 many
+Expr.list.item | List(UInt16) | allow_empty=true | allowed UInt16 many
+Expr.list.item | List(UInt32) | allow_empty=false | allowed UInt32 many
+Expr.list.item | List(UInt32) | allow_empty=true | allowed UInt32 many
+Expr.list.item | List(UInt64) | allow_empty=false | allowed UInt64 many
+Expr.list.item | List(UInt64) | allow_empty=true | allowed UInt64 many
+Expr.list.item | List(UInt8) | allow_empty=false | allowed UInt8 many
+Expr.list.item | List(UInt8) | allow_empty=true | allowed UInt8 many
+Expr.list.item | Null | allow_empty=false | refused schema: list.agg operation not supported for dtype `null`
+Expr.list.item | Null | allow_empty=true | refused schema: list.agg operation not supported for dtype `null`
+Expr.list.item | String | allow_empty=false | refused schema: list.agg operation not supported for dtype `str`
+Expr.list.item | String | allow_empty=true | refused schema: list.agg operation not supported for dtype `str`
+Expr.list.item | Struct(x: Int64, y: String) | allow_empty=false | refused schema: list.agg operation not supported for dtype `struct[2]`
+Expr.list.item | Struct(x: Int64, y: String) | allow_empty=true | refused schema: list.agg operation not supported for dtype `struct[2]`
+Expr.list.item | Time | allow_empty=false | refused schema: list.agg operation not supported for dtype `time`
+Expr.list.item | Time | allow_empty=true | refused schema: list.agg operation not supported for dtype `time`
+Expr.list.item | UInt128 | allow_empty=false | refused schema: list.agg operation not supported for dtype `u128`
+Expr.list.item | UInt128 | allow_empty=true | refused schema: list.agg operation not supported for dtype `u128`
+Expr.list.item | UInt16 | allow_empty=false | refused schema: list.agg operation not supported for dtype `u16`
+Expr.list.item | UInt16 | allow_empty=true | refused schema: list.agg operation not supported for dtype `u16`
+Expr.list.item | UInt32 | allow_empty=false | refused schema: list.agg operation not supported for dtype `u32`
+Expr.list.item | UInt32 | allow_empty=true | refused schema: list.agg operation not supported for dtype `u32`
+Expr.list.item | UInt64 | allow_empty=false | refused schema: list.agg operation not supported for dtype `u64`
+Expr.list.item | UInt64 | allow_empty=true | refused schema: list.agg operation not supported for dtype `u64`
+Expr.list.item | UInt8 | allow_empty=false | refused schema: list.agg operation not supported for dtype `u8`
+Expr.list.item | UInt8 | allow_empty=true | refused schema: list.agg operation not supported for dtype `u8`
 Expr.list.join | Array(Boolean, 2) | ignore_nulls=false | refused schema: attempted list to_struct on non-list dtype: array[bool, 2]
 Expr.list.join | Array(Boolean, 2) | ignore_nulls=true | refused schema: attempted list to_struct on non-list dtype: array[bool, 2]
 Expr.list.join | Array(Date, 2) | ignore_nulls=false | refused schema: attempted list to_struct on non-list dtype: array[date, 2]

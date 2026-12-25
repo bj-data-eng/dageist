@@ -5573,6 +5573,80 @@
       ]
     },
     {
+      "id": "Expr.interpolate",
+      "applies": "expression",
+      "grouped": null,
+      "family": "nulls",
+      "name": "interpolate",
+      "hint": "nulls between two values filled by interpolation",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "method",
+          "shown": "method",
+          "hint": "linear values, or the nearest value",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "linear",
+                "shown": "linear"
+              },
+              {
+                "word": "nearest",
+                "shown": "nearest"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "linear"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "linear"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.interpolate_by",
+      "applies": "expression",
+      "grouped": null,
+      "family": "nulls",
+      "name": "interpolate_by",
+      "hint": "nulls filled by linear interpolation in a key column",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "by",
+          "shown": "by",
+          "hint": "column that the values are interpolated along",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.is_between",
       "applies": "expression",
       "grouped": null,
@@ -6011,6 +6085,40 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.item",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "item",
+      "hint": "single value",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "allow_empty",
+          "shown": "allow_empty",
+          "hint": "give null where there is no value",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.kurtosis",
@@ -6711,6 +6819,40 @@
             "kind": "integer",
             "value": 5,
             "shown": "5"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.list.item",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "list.item",
+      "hint": "single value of each sub-list",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "allow_empty",
+          "shown": "allow_empty",
+          "hint": "give null for an empty sub-list",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
           },
           "contextPosition": null,
           "columnsOf": null,
@@ -16094,6 +16236,17 @@
           "offered": true
         }
       ]
+    },
+    {
+      "id": "LazyFrame.interpolate",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "interpolate",
+      "hint": "nulls between two values filled by linear interpolation",
+      "head": "Interpolate",
+      "lazy": true,
+      "parameters": []
     },
     {
       "id": "LazyFrame.join",

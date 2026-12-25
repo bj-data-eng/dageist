@@ -61,6 +61,26 @@ cells names the outcome in a `Known` line.
 - `floordiv` or `truncdiv` of a float literal by a column of `Boolean`. The
   kernel borrows the column as a `Series` of floats. The `Known` line is in
   [`literal.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/literal.rs).
+- `interpolate` with `method="nearest"` of a `Boolean`, a `String`, a `Null` or an `Array`.
+  `nearest` has no implementation for these dtypes, and Polars panics where it calls the kernel
+  on them, such as in the aggregates and the `having` of a group by, in a window and in a
+  `select` of the in-memory engine. Whether it does depends on the context, the engine, the count
+  of threads and the rows. The `Known` lines are in
+  [`interpolate.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs).
+- A linear `interpolate` of a `Boolean`, or of an `Array` of temporal values, of decimals, of
+  `Categorical` or of `Enum` values. The call gives the `Boolean` or physical values under the
+  dtype of the schema, and Polars panics where it reads them as that dtype, such as in the
+  aggregates and the `having` of a group by and in a window of the in-memory engine. Whether it
+  does depends on the context, the engine, the count of threads and the rows.
+  `LazyFrame.interpolate` does the same to the columns of these dtypes. The `Known` lines are in
+  [`interpolate.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs). No grid
+  holds an array of `Categorical` or of `Enum` values.
+- `interpolate` of a column that is claimed as sorted and holds a null between two values, so
+  that the claim is false. A release build can panic where `interpolate` reads such a column by
+  the claim, such as on a `Date` or a `Float64` column in the in-memory engine, and a debug build
+  asserts the claim
+  ([#292](https://github.com/bj-data-eng/dageist/issues/292)). The `Known` lines are in
+  [`set_sorted.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/set_sorted.rs).
 - `product` or `cum_prod` of a float literal without an explicit dtype. Polars
   resolves the schema as `Int64` and executes it as `Float64`. It panics where
   a kernel reads the resolved dtype. A floor division in a select is such a
@@ -108,3 +128,9 @@ The application's worker is a release build, so it answers these with no panic.
   null, and no error, where the in-memory engine refuses these strings
   ([#292](https://github.com/bj-data-eng/dageist/issues/292)). The `Known` line is in
   [`json_decode.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/json_decode.rs).
+- `interpolate_by` by a `by` of an unsigned dtype that is claimed as sorted and is not. A debug
+  build panics on a subtraction that overflows where Polars reads the claim, such as in the
+  in-memory engine; whether it does depends on the engine and the count of threads. A release
+  build gives wrong values
+  ([#292](https://github.com/bj-data-eng/dageist/issues/292)). The `Known` line is in
+  [`sorted_and_shuffled.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/sorted_and_shuffled.rs).

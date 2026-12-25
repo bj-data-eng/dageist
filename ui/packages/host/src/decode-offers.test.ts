@@ -120,7 +120,7 @@ describe('the offers at a context position', () => {
 
   it('offer every entry of the catalogue that is an expression, and no step', () => {
     const entries = decodeOffers(offersValue).entries;
-    expect(entries).toHaveLength(432);
+    expect(entries).toHaveLength(436);
     expect(entries.some((entry) => entry.entry.startsWith('LazyFrame.'))).toBe(false);
   });
 
@@ -471,6 +471,7 @@ describe('which steps can be added', () => {
       'LazyFrame.gather_every',
       'LazyFrame.group_by',
       'LazyFrame.head',
+      'LazyFrame.interpolate',
       'LazyFrame.join',
       'LazyFrame.join_asof',
       'LazyFrame.join_where',

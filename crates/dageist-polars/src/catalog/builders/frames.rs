@@ -21,11 +21,11 @@ use polars::error::PolarsError;
 use polars::frame::PivotColumnNaming;
 use polars::prelude::{
     AnyValue, Column, DataFrame, DataType, DataTypeSelector, ExplodeOptions, Expr,
-    ExtraColumnsPolicy, IntoLazy, JoinBuildSide, JoinCoalesce, JoinType, JoinValidation, LazyFrame,
-    MaintainOrderJoin, MatchToSchemaPerColumn, MissingColumnsPolicy, MissingColumnsPolicyOrExpr,
-    NamedFrom, PlHashMap, Scalar, Schema, Selector, Series, Slice, SortMultipleOptions,
-    UniqueKeepStrategy, UnpivotArgsDSL, UpcastOrForbid, all, all_horizontal, by_name, col, cols,
-    element, lit,
+    ExtraColumnsPolicy, InterpolationMethod, IntoLazy, JoinBuildSide, JoinCoalesce, JoinType,
+    JoinValidation, LazyFrame, MaintainOrderJoin, MatchToSchemaPerColumn, MissingColumnsPolicy,
+    MissingColumnsPolicyOrExpr, NamedFrom, PlHashMap, Scalar, Schema, Selector, Series, Slice,
+    SortMultipleOptions, UniqueKeepStrategy, UnpivotArgsDSL, UpcastOrForbid, all, all_horizontal,
+    by_name, col, cols, element, lit,
 };
 use polars_plan::plans::{HintIR, Sorted};
 use std::sync::Arc;
@@ -237,6 +237,13 @@ fn height_preserving_select(
     Ok(height_preserving(frame, |frame| {
         frame.select([col(HEIGHT_COLUMN), expr])
     }))
+}
+
+/// `interpolate` is the linear method of an expression over every column.
+pub(super) fn frame_interpolate(frame: LazyFrame, _: &Arguments) -> Result<LazyFrame, BuildError> {
+    height_preserving_select(frame, |columns| {
+        Ok(columns.interpolate(InterpolationMethod::Linear))
+    })
 }
 
 /// `shift` executes the method of an expression over every column, with the count and the fill

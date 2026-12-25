@@ -448,6 +448,7 @@ pub fn dageist_catalog::allowed::rule_forbids_a_parameter_given_more_than_one_va
 pub fn dageist_catalog::allowed::rule_forbids_a_range_that_cannot_be_made(said: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_receiver(entry: &dageist_catalog::Entry, receiver: &dageist_engine_contract::types::Dtype) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_repeated_pair_of_key_names(context: dageist_catalog::allowed::Context) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
+pub fn dageist_catalog::allowed::rule_forbids_an_item_of_another_count(result_length: dageist_catalog::allowed::table::ResultLength, count: dageist_catalog::allowed::Count, allow_empty: bool) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_governs(rule: dageist_engine_contract::refusal::Rule, entry: &str, context: dageist_catalog::allowed::Context) -> bool
 pub fn dageist_catalog::allowed::rule_needs_boolean_end(rule: dageist_engine_contract::refusal::Rule, context: dageist_catalog::allowed::Context) -> bool
 pub fn dageist_catalog::allowed::rule_refusal(rule: dageist_engine_contract::refusal::Rule) -> dageist_engine_contract::refusal::Refusal
@@ -552,6 +553,7 @@ pub const dageist_catalog::choices::ERROR_TIGHTNESS: &[&str]
 pub const dageist_catalog::choices::EXTRA_COLUMNS: &[&str]
 pub const dageist_catalog::choices::FILL_STRATEGY: &[&str]
 pub const dageist_catalog::choices::HOW: &[&str]
+pub const dageist_catalog::choices::INTERPOLATION: &[&str]
 pub const dageist_catalog::choices::JOIN_WHERE_HOW: &[&str]
 pub const dageist_catalog::choices::MAINTAIN_ORDER: &[&str]
 pub const dageist_catalog::choices::MAPPING_STRATEGY: &[&str]

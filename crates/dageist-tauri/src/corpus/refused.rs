@@ -126,6 +126,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
     cases.extend(unique_cases());
     cases.extend(reshape_cases());
     cases.extend(claim_cases());
+    cases.extend(item_cases());
     cases.extend(update_cases());
     cases.extend(join_where_cases());
     cases.extend(match_cases());
@@ -450,6 +451,23 @@ fn claim_cases() -> Vec<Case> {
             "LazyFrame.set_sorted",
             vec![("column", Value::Columns(vec!["missing".to_owned()]))],
         ),
+    }]
+}
+
+/// The document of `item` after the first 0 values of a column, a count that the walk knows is not
+/// one, which no call gives at its insertion point: the tables measure `item` on one value.
+fn item_cases() -> Vec<Case> {
+    let integer = column_of(Representative::Int64);
+    let zero = checked_expression(
+        Root::Call(call("polars.lit", vec![("value", Value::Integer(0))])),
+        vec![],
+    )
+    .expect("a literal");
+    let none = call("Expr.head", vec![("n", Value::Expression(zero))]);
+    let root = call("polars.col", vec![("name", Value::Columns(vec![integer]))]);
+    vec![Case {
+        name: "an item of the first 0 values of a column".to_owned(),
+        document: selected(root, vec![none, call("Expr.item", vec![])]),
     }]
 }
 

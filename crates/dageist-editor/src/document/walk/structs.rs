@@ -247,7 +247,7 @@ impl Walker<'_> {
             .all(|method| {
                 matches!(
                     method.entry_id(),
-                    "Expr.first" | "Expr.last" | "Expr.head" | "Expr.tail"
+                    "Expr.first" | "Expr.item" | "Expr.last" | "Expr.head" | "Expr.tail"
                 )
             })
             .then(|| self.root_opaque(root))

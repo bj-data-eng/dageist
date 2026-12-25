@@ -1,9 +1,9 @@
 //! The methods of the `list` and the `arr` namespaces that take no expression argument, built as
 //! Python Polars 2.2.0 builds them: the ones that Python gives to Rust directly are the namespace's
 //! own, and the rest are an evaluation of a method of one list's elements, over `element()`:
-//! `n_unique`, `any`, `all`, `reverse` of a list and `unique`; `first` and `last` are the value at
-//! the first and the last index, which is a null where a list is empty. `explode` of each namespace
-//! is the native explode, with the two Booleans Python passes on.
+//! `item`, `n_unique`, `any`, `all`, `reverse` of a list and `unique`; `first` and `last` are the
+//! value at the first and the last index, which is a null where a list is empty. `explode` of each
+//! namespace is the native explode, with the two Booleans Python passes on.
 
 use polars::prelude::{ExplodeOptions, Expr, SortOptions, element, lit};
 
@@ -80,6 +80,13 @@ pub(super) fn list_first(expr: Expr, _arguments: &Arguments) -> Built {
 
 pub(super) fn list_last(expr: Expr, _arguments: &Arguments) -> Built {
     Ok(expr.list().last())
+}
+
+/// Python's `Expr.list.item` is the evaluation of `element().item()` over each sub-list.
+pub(super) fn list_item(expr: Expr, arguments: &Arguments) -> Built {
+    Ok(expr
+        .list()
+        .agg(element().item(arguments.boolean("allow_empty", false)?)))
 }
 
 pub(super) fn list_n_unique(expr: Expr, _arguments: &Arguments) -> Built {

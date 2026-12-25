@@ -7,6 +7,7 @@ use dageist_engine_contract::{Dtype, Refusal, RefusalSource, Rule, Stage};
 use crate::{self as catalog, DefaultValue, Entry, Kind};
 
 use super::context::Context;
+use super::count::Count;
 use super::dtype::{Representative, ResultDtype};
 use super::measuring_frame::without_the_measuring_frame;
 use super::rules;
@@ -420,6 +421,35 @@ pub fn rule_forbids_a_parameter_given_more_than_one_value(
     ))
 }
 
+/// The refusal of `item` after an expression whose count of values is known not to be one, or,
+/// with `allow_empty`, none or one: a count that the arguments fix, or one that is at most none.
+/// A scalar, a value for each row and a count that the data decide are Polars' to judge.
+///
+/// # Errors
+///
+/// The rule, as a refusal that says it in its words and the count.
+pub fn rule_forbids_an_item_of_another_count(
+    result_length: ResultLength,
+    count: Count,
+    allow_empty: bool,
+) -> Result<(), Refusal> {
+    if result_length != ResultLength::Counted {
+        return Ok(());
+    }
+    let refused = match count {
+        Count::Exactly(values) => values > 1 || (values == 0 && !allow_empty),
+        Count::AtMost(most) => most == 0 && !allow_empty,
+        Count::NotKnown => false,
+    };
+    if !refused {
+        return Ok(());
+    }
+    Err(rule_refusal_because(
+        Rule::ItemTakesOneValue,
+        &format!("the expression gives {count} values"),
+    ))
+}
+
 /// The refusal of a range or a repeat that no literal arguments make, which the caller has found:
 /// `said` is why, in Polars' words where Polars says it.
 ///
@@ -519,9 +549,10 @@ fn is_about_counts(refusal: &Refusal) -> bool {
             rule,
             Rule::ValuesMeetInCount
                 | Rule::RollingKeyMatchesTheValues
-                | Rule::EwmKeyMatchesTheValues
+                | Rule::KeyMatchesTheValues
                 | Rule::PivotAggregateGivesOneValue
                 | Rule::WindowInputIsNotCounted
+                | Rule::ItemTakesOneValue
         ),
         RefusalSource::Polars(_) => refusal.reason().starts_with(COUNT_WORDS),
         RefusalSource::Structure => false,

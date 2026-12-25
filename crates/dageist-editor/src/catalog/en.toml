@@ -817,6 +817,14 @@ hint = "first value"
 name = "ignore_nulls"
 hint = "return the first non-null value"
 
+[entries."Expr.item"]
+name = "item"
+hint = "single value"
+
+[entries."Expr.item".parameters.allow_empty]
+name = "allow_empty"
+hint = "give null where there is no value"
+
 [entries."Expr.floor"]
 name = "floor"
 hint = "rounded down to the nearest integer value"
@@ -2157,6 +2165,11 @@ hint = "pairs that map an old column name to a new name"
 name = "strict"
 hint = "raise an error if a column name is not in the schema"
 
+[entries."LazyFrame.interpolate"]
+name = "interpolate"
+hint = "nulls between two values filled by linear interpolation"
+head = "Interpolate"
+
 [entries."LazyFrame.reverse"]
 name = "reverse"
 hint = "rows in reverse order"
@@ -3388,6 +3401,26 @@ hint = "number of consecutive nulls to forward fill"
 name = "has_nulls"
 hint = "true if the column contains a null"
 
+[entries."Expr.interpolate"]
+name = "interpolate"
+hint = "nulls between two values filled by interpolation"
+
+[entries."Expr.interpolate".parameters.method]
+name = "method"
+hint = "linear values, or the nearest value"
+
+[entries."Expr.interpolate".parameters.method.choices]
+linear = "linear"
+nearest = "nearest"
+
+[entries."Expr.interpolate_by"]
+name = "interpolate_by"
+hint = "nulls filled by linear interpolation in a key column"
+
+[entries."Expr.interpolate_by".parameters.by]
+name = "by"
+hint = "column that the values are interpolated along"
+
 [entries."Expr.is_between"]
 name = "is_between"
 hint = "true where the value is between lower_bound and upper_bound"
@@ -4389,6 +4422,14 @@ hint = "explode a null List into a null"
 [entries."Expr.list.first"]
 name = "list.first"
 hint = "first value of each sub-list"
+
+[entries."Expr.list.item"]
+name = "list.item"
+hint = "single value of each sub-list"
+
+[entries."Expr.list.item".parameters.allow_empty]
+name = "allow_empty"
+hint = "give null for an empty sub-list"
 
 [entries."Expr.list.gather"]
 name = "list.gather"

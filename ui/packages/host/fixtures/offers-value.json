@@ -2709,6 +2709,39 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.interpolate",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "resultLength": "frameLength",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.interpolate_by",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "execution"
+          },
+          "reason": "expected series to be Float64, Float32, Int64, Int32, UInt64, UInt32, and `by` to be Date, Datetime, Int64, Int32, UInt64, UInt32, Float32 or Float64 (got series of type datetime[μs] and `by` of type i8)",
+          "statement": null,
+          "detail": null,
+          "polars": "expected series to be Float64, Float32, Int64, Int32, UInt64, UInt32, and `by` to be Date, Datetime, Int64, Int32, UInt64, UInt32, Float32 or Float64 (got series of type datetime[μs] and `by` of type i8)"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.is_between",
       "verdict": {
         "kind": "allowed",
@@ -2930,6 +2963,20 @@
         "kind": "allowed",
         "result": "Boolean",
         "resultLength": "frameLength",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.item",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
@@ -3284,6 +3331,25 @@
           "statement": null,
           "detail": null,
           "polars": "expected List data type for list operation, got: Datetime('μs')"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.list.item",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schemaResolution"
+          },
+          "reason": "list.agg operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "list.agg operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,

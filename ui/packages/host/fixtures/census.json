@@ -880,10 +880,6 @@
       "statement": "`ewm_mean`, `ewm_std`, `ewm_sum` and `ewm_var` take exactly one of `com >= 0`, `span >= 1`, `half_life > 0` and `0 < alpha <= 1`. Set one and remove the others."
     },
     {
-      "name": "ewm-key-matches-the-values",
-      "statement": "`by` of `ewm_mean_by` and `ewm_sum_by` must be as long as the expression it follows. Use a column of the same table, or an expression of the same length."
-    },
-    {
       "name": "exclude-follows-a-selection",
       "statement": "`exclude` must follow a selection of columns: `col`, `all`, `exclude`, `nth`, or `first` or `last` without names. Exclude the columns from the selection, before any other method."
     },
@@ -984,6 +980,10 @@
       "statement": "`other` of `is_in` must be a `List` or `Array` one level deeper than the expression. Implode it, or give a list literal."
     },
     {
+      "name": "item-takes-one-value",
+      "statement": "`item` takes exactly one value, or none with `allow_empty=True`. Reduce the expression to one value, as `first` does."
+    },
+    {
       "name": "join-key-names-are-not-repeated",
       "statement": "A join must not pair the same two key names twice. Remove the repeated pair, or add a renamed column with `with_columns` in a step before the join."
     },
@@ -1014,6 +1014,10 @@
     {
       "name": "key-is-elementwise",
       "statement": "A join key, or the key of `over` in `agg` or `having`, must be elementwise, compare no column with null or a literal its dtype cannot hold, and `replace` with no column. Add the column with `with_columns` in a step before."
+    },
+    {
+      "name": "key-matches-the-values",
+      "statement": "`by` of `ewm_mean_by`, `ewm_sum_by` and `interpolate_by` must be as long as the expression it follows. Use a column of the same table, or an expression of the same length."
     },
     {
       "name": "literal-beside-values-in-a-group",

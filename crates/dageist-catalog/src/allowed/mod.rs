@@ -34,7 +34,8 @@ pub use eligibility::{
     rule_forbids_a_literal_beside_values_in_a_group, rule_forbids_a_name_kept_of_no_column,
     rule_forbids_a_name_written_twice, rule_forbids_a_parameter_given_more_than_one_value,
     rule_forbids_a_range_that_cannot_be_made, rule_forbids_a_receiver,
-    rule_forbids_a_repeated_pair_of_key_names, rule_refusal, rule_refusal_because,
+    rule_forbids_a_repeated_pair_of_key_names, rule_forbids_an_item_of_another_count, rule_refusal,
+    rule_refusal_because,
 };
 pub use list_literal::{ListElement, list_literal_dtype};
 pub use measuring_frame::without_the_measuring_frame;
