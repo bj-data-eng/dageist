@@ -20277,7 +20277,7 @@
         {
           "name": "how",
           "shown": "how",
-          "hint": "vertical forms put the rows below one another, horizontal forms the columns side by side, align forms join the tables by the columns every table has; relaxed forms cast to a supertype, diagonal forms fill missing columns with null",
+          "hint": "vertical forms put the rows below one another, horizontal forms the columns side by side, align forms join the tables by the columns every table has and sort the rows by them; relaxed forms cast to a supertype, with null for a value it cannot hold, or an error for one that a Decimal supertype cannot hold; diagonal forms fill missing columns with null, and drop a table with no columns, with its rows, beside a table that has columns; horizontal refuses tables with columns of different heights, and horizontal_extend pads the shorter ones with nulls",
           "kind": {
             "kind": "choice",
             "words": [
@@ -24059,7 +24059,7 @@
         {
           "name": "how",
           "shown": "how",
-          "hint": "vertical forms put the rows below one another, horizontal forms the columns side by side, align forms join the tables by the columns every table has; relaxed forms cast to a supertype, diagonal forms fill missing columns with null",
+          "hint": "vertical forms put the rows below one another, horizontal forms the columns side by side, align forms join the tables by the columns every table has and sort the rows by them; relaxed forms cast to a supertype, with null for a value it cannot hold, or an error for one that a Decimal supertype cannot hold; diagonal forms fill missing columns with null, and drop a table with no columns, with its rows, beside a table that has columns; horizontal refuses tables with columns of different heights, and horizontal_extend pads the shorter ones with nulls",
           "kind": {
             "kind": "choice",
             "words": [
