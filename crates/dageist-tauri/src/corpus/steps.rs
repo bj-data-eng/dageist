@@ -4,7 +4,7 @@
 use dageist_catalog::allowed::{Outer, Representative};
 use dageist_catalog::{Applies, EntryKind, Kind};
 use dageist_editor::catalog::StepFrame;
-use dageist_editor::document::{Document, checked_expression};
+use dageist_editor::document::{Document, Start, checked_expression};
 use dageist_engine_contract::{Field, Location, Root, Schema, Segment, Value};
 
 use super::Case;
@@ -122,6 +122,7 @@ pub(super) fn step_cases() -> Vec<Case> {
         }
     }
     cases.push(joined_on_both_tables());
+    cases.push(selected_from_an_empty_table());
     cases.extend(group_call_cases());
     cases
 }
@@ -154,6 +155,37 @@ fn joined_on_both_tables() -> Case {
                 ),
             ],
         ),
+    }
+}
+
+/// The document of a query that starts empty, whose `select` makes its rows: no document of one
+/// step on the node's table starts from another table.
+fn selected_from_an_empty_table() -> Case {
+    let id = "LazyFrame.select";
+    let bound = |value: i64| {
+        Value::Expression(
+            checked_expression(
+                Root::Call(call("polars.lit", vec![("value", Value::Integer(value))])),
+                Vec::new(),
+            )
+            .expect("a literal"),
+        )
+    };
+    let range = checked_expression(
+        Root::Call(call(
+            "polars.int_range",
+            vec![("start", bound(1)), ("end", bound(4))],
+        )),
+        Vec::new(),
+    )
+    .expect("a range of two literals");
+    Case {
+        name: format!("{id} from an empty table"),
+        document: one_step(
+            id,
+            vec![("exprs", Value::List(vec![Value::Expression(range)]))],
+        )
+        .with_start(Start::Empty),
     }
 }
 

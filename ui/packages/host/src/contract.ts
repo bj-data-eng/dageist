@@ -1114,8 +1114,16 @@ export interface DocumentStepView {
   readonly methods: readonly CallView[];
 }
 
-/** The steps of a document, in the order they run. */
+/** What a query starts from where it is not the connected table. Mirrors `StartView` in the host. */
+export interface StartView {
+  /** An empty table. */
+  readonly kind: 'empty';
+}
+
+/** The start of a query and its steps, in the order they run. */
 export interface DocumentView {
+  /** The start of the query, or `null` where it starts from the connected table. */
+  readonly start: StartView | null;
   readonly steps: readonly DocumentStepView[];
 }
 

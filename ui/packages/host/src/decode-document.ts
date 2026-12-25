@@ -10,6 +10,7 @@ import type {
   DocumentStateView,
   DocumentStepView,
   DocumentView,
+  StartView,
   EditAnswerView,
   NamedArgumentView,
   ArgumentPairView,
@@ -208,9 +209,17 @@ const readDocumentStep: Decode<DocumentStepView> = readRecord(
   }),
 );
 
-export const readDocument: Decode<DocumentView> = readRecord(['steps'], (properties, path) => ({
-  steps: readProperty(properties, path, 'steps', readList(readDocumentStep)),
-}));
+const readStart: Decode<StartView> = readTagged<StartView>('kind', {
+  empty: { properties: [], read: () => ({ kind: 'empty' }) },
+});
+
+export const readDocument: Decode<DocumentView> = readRecord(
+  ['start', 'steps'],
+  (properties, path) => ({
+    start: readProperty(properties, path, 'start', readNullable(readStart)),
+    steps: readProperty(properties, path, 'steps', readList(readDocumentStep)),
+  }),
+);
 
 const readThing: Decode<ThingView> = (value, path) =>
   readTagged<ThingView>(

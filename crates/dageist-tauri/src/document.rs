@@ -24,8 +24,8 @@ use dageist_editor::allowed::{InsertionPoint, Literal};
 use dageist_editor::catalog::{StepFrame, starts_from_the_schema};
 use dageist_editor::document::RunError;
 use dageist_editor::document::{
-    Document, EditError, EditProblem, Thing, ValueKind, Wanted, column_expression, column_root,
-    literal_expression,
+    Document, EditError, EditProblem, Start, Thing, ValueKind, Wanted, column_expression,
+    column_root, literal_expression,
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
@@ -127,9 +127,19 @@ pub struct StepView {
     methods: Vec<CallView>,
 }
 
-/// The steps of a document, in the order they run.
+/// What a query starts from where it is not the connected table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum StartView {
+    /// An empty table.
+    Empty,
+}
+
+/// The start of a query and its steps, in the order they run.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DocumentView {
+    /// `None` where the query starts from the connected table.
+    start: Option<StartView>,
     steps: Vec<StepView>,
 }
 
@@ -210,6 +220,10 @@ fn argument_view(value: &Value) -> ArgumentView {
 /// The view of `document`.
 pub fn document_view(document: &Document) -> DocumentView {
     DocumentView {
+        start: match document.start() {
+            Start::ConnectedTable => None,
+            Start::Empty => Some(StartView::Empty),
+        },
         steps: document
             .steps()
             .iter()

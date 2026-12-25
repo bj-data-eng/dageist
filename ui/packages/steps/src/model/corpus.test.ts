@@ -207,6 +207,7 @@ function withArgument(entry: string, parameter: string, value: ArgumentView): Co
   return {
     ...held,
     document: {
+      start: held.document.start,
       steps: held.document.steps.map((step) => ({
         ...step,
         call: replacedIn(step.call, entry, parameter, value),
