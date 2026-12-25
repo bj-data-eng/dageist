@@ -18,6 +18,7 @@ pub dageist_text::Problem::MisplacedStepName
 pub dageist_text::Problem::NoneForAnExpression
 pub dageist_text::Problem::NotCalled
 pub dageist_text::Problem::NotOnTheFrame
+pub dageist_text::Problem::NotTheFirstTable
 pub dageist_text::Problem::Refused(dageist_editor::document::error::DocumentRefusal)
 pub dageist_text::Problem::ReservedName(alloc::string::String)
 pub dageist_text::Problem::Spread
@@ -30,6 +31,9 @@ pub dageist_text::Problem::TwoStepNames
 pub dageist_text::Problem::UnknownName(alloc::string::String)
 impl core::fmt::Display for dageist_text::Problem
 pub fn dageist_text::Problem::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum dageist_text::WriteProblem
+pub dageist_text::WriteProblem::Name(alloc::string::String)
+pub dageist_text::WriteProblem::NoItems
 pub struct dageist_text::ReadError
 impl dageist_text::ReadError
 pub const fn dageist_text::ReadError::problem(&self) -> &dageist_text::Problem
@@ -40,7 +44,7 @@ pub fn dageist_text::ReadError::fmt(&self, formatter: &mut core::fmt::Formatter<
 pub struct dageist_text::WriteError
 impl dageist_text::WriteError
 pub const fn dageist_text::WriteError::location(&self) -> &dageist_engine_contract::location::Location
-pub fn dageist_text::WriteError::name(&self) -> &str
+pub const fn dageist_text::WriteError::problem(&self) -> &dageist_text::WriteProblem
 impl core::error::Error for dageist_text::WriteError
 impl core::fmt::Display for dageist_text::WriteError
 pub fn dageist_text::WriteError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result

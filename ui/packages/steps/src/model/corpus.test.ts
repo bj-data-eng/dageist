@@ -123,7 +123,11 @@ describe('the corpus, rebuilt through the functions the components call', () => 
     const parameters = [...found.gaps.values()].flatMap((gap) =>
       gap.cover.kind === 'stepParameter' ? [`${gap.cover.entry} ${gap.cover.parameter}`] : [],
     );
-    expect(sorted(parameters)).toEqual(['LazyFrame.join on', 'LazyFrame.sort more_by']);
+    expect(sorted(parameters)).toEqual([
+      'LazyFrame.join on',
+      'LazyFrame.sort more_by',
+      'polars.concat strict',
+    ]);
   });
 
   it('finds that a method can follow each root of an expression, now that a connected value, a connected list and a literal can have one added', () => {

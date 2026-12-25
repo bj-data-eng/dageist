@@ -53,6 +53,10 @@ const RULES: &[(&str, &[u8])] = &[
         "allowed/list_literal.rs",
         include_bytes!("allowed/list_literal.rs"),
     ),
+    (
+        "allowed/several_tables.rs",
+        include_bytes!("allowed/several_tables.rs"),
+    ),
 ];
 
 /// The four measured tables, whose raw text is hashed.

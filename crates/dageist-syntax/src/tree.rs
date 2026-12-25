@@ -97,6 +97,10 @@ pub struct Trailed {
     pub head: Box<Expr>,
     /// What follows the head, in order. There is at least one.
     pub trailers: Vec<Trailer>,
+    /// The comments that [`print()`](crate::print()) writes on lines of their own before the head,
+    /// in a tree made in code. A parsed tree holds them in [`SyntaxTree::comments`], so this is
+    /// empty there.
+    pub comments: Vec<Comment>,
 }
 
 /// One attribute or call of a [`Trailed`].
@@ -215,6 +219,7 @@ impl Expr {
             kind => Self::new(ExprKind::Trailed(Trailed {
                 head: Box::new(Self::new(kind)),
                 trailers,
+                comments: Vec::new(),
             })),
         }
     }

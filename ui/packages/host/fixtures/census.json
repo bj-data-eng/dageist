@@ -512,6 +512,12 @@
     {
       "shape": "many",
       "kind": {
+        "kind": "table"
+      }
+    },
+    {
+      "shape": "many",
+      "kind": {
         "kind": "value",
         "type": "integer"
       }
@@ -768,6 +774,14 @@
       "statement": "A join key or a `join_where` predicate must not hold `alias`, nor what adds one: `pl.row_index`, `pl.ones`, `pl.zeros`, `pl.date`, `pl.time`, `pl.cum_sum_horizontal`, `pl.arg_sort_by` or a field of `pl.struct` given by name. Add the column with `with_columns` in a step before the join, rename it with a `name` method, or remove the alias from a predicate."
     },
     {
+      "name": "align-shared-columns-are-keys",
+      "statement": "An `align` word of `how` takes a column of two tables or more only where every table has it, as a key of the alignment. Rename or remove the column in a step before, or add it to the tables that lack it."
+    },
+    {
+      "name": "align-takes-a-common-column",
+      "statement": "An `align` word of `how` takes tables that have a column in common, which it aligns their rows by. Give each table that column, or use another `how`."
+    },
+    {
       "name": "angle-is-not-of-a-struct",
       "statement": "`arctan2` does not take a `Struct` as `y` or `x`. Apply it to a field, as `struct.field(\"a\")` does, or to another column."
     },
@@ -846,6 +860,18 @@
     {
       "name": "concat-arr-meets-one-dtype",
       "statement": "The expressions of `concat_arr` must have one inner dtype, time unit and `Decimal` precision, and a literal without an explicit dtype stands only beside such literals, all integers or all floats. Cast them to one dtype."
+    },
+    {
+      "name": "concat-casts-to-the-supertype",
+      "statement": "Each column must cast to its supertype in all the tables, which `how=\"vertical_relaxed\"` and `how=\"diagonal_relaxed\"` cast it to. Cast the column to a dtype of the other tables in a step before."
+    },
+    {
+      "name": "concat-decimals-are-one-dtype",
+      "statement": "A `Decimal` column must have one precision and scale in every table for `how=\"vertical\"` and `how=\"diagonal\"`, which cast it to those of the first table that has it and can round a value or give a null. Use `vertical_relaxed` or `diagonal_relaxed`, or cast the column in a step before."
+    },
+    {
+      "name": "concat-takes-no-strict",
+      "statement": "`concat` and `union` take no `strict`, which Polars deprecates (pola-rs/polars#27965). `how=\"horizontal\"` takes tables of one height; use `how=\"horizontal_extend\"` to pad a shorter table with nulls."
     },
     {
       "name": "condition-predicate-is-boolean",
@@ -1234,6 +1260,10 @@
     {
       "name": "values-meet-in-count",
       "statement": "Operands must be scalars or as long as one another, and `new` and `default` of `replace` and `replace_strict` a scalar where the expression is one. Use an aggregation such as `first`."
+    },
+    {
+      "name": "vertical-concat-columns-match",
+      "statement": "`how=\"vertical\"` takes tables with the same column names in the same order. Select the columns in one order in a step before, or use `diagonal`, which matches columns by their names."
     },
     {
       "name": "week-mask-has-a-business-day",

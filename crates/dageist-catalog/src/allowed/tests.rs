@@ -694,7 +694,7 @@ fn a_context_line_of_a_form_names_the_option_given_in_place_of_a_parameter_after
 /// with `None`.
 fn chain<T: Copy>(first: T, next: impl Fn(T) -> Option<T>) -> Vec<T> {
     /// More than any list here has, so a chain that loops fails and does not hang.
-    const MOST: usize = 128;
+    const MOST: usize = 256;
     let mut walked = vec![first];
     while let Some(following) = next(walked[walked.len() - 1]) {
         assert!(walked.len() < MOST, "the chain does not end");
@@ -728,7 +728,9 @@ const fn next_nested(nested: Nested) -> Option<Nested> {
 
 const fn next_rule(rule: Rule) -> Option<Rule> {
     match rule {
-        Rule::AliasIsNoJoinKey => Some(Rule::AngleIsNotOfAStruct),
+        Rule::AliasIsNoJoinKey => Some(Rule::AlignSharedColumnsAreKeys),
+        Rule::AlignSharedColumnsAreKeys => Some(Rule::AlignTakesACommonColumn),
+        Rule::AlignTakesACommonColumn => Some(Rule::AngleIsNotOfAStruct),
         Rule::AngleIsNotOfAStruct => Some(Rule::AppendWithoutUpcastMeetsOneDtype),
         Rule::AppendWithoutUpcastMeetsOneDtype => Some(Rule::ArrayCutIsOfAConstant),
         Rule::ArrayCutIsOfAConstant => Some(Rule::ArrayPlaceIsInTheWidth),
@@ -748,7 +750,10 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::AsofToleranceIsNotScaled => Some(Rule::BoundNeedsADtype),
         Rule::BoundNeedsADtype => Some(Rule::ColumnPlaceIsInTheTable),
         Rule::ColumnPlaceIsInTheTable => Some(Rule::ConcatArrMeetsOneDtype),
-        Rule::ConcatArrMeetsOneDtype => Some(Rule::ConditionPredicateIsBoolean),
+        Rule::ConcatArrMeetsOneDtype => Some(Rule::ConcatCastsToTheSupertype),
+        Rule::ConcatCastsToTheSupertype => Some(Rule::ConcatDecimalsAreOneDtype),
+        Rule::ConcatDecimalsAreOneDtype => Some(Rule::ConcatTakesNoStrict),
+        Rule::ConcatTakesNoStrict => Some(Rule::ConditionPredicateIsBoolean),
         Rule::ConditionPredicateIsBoolean => Some(Rule::DateDiffTakesDatesOrTimes),
         Rule::DateDiffTakesDatesOrTimes => Some(Rule::DecimalScaleIsInRange),
         Rule::DecimalScaleIsInRange => Some(Rule::DurationIsValid),
@@ -845,7 +850,8 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::UpdateColumnsShareADtype => Some(Rule::UpdateKeyNamesAreNotRepeated),
         Rule::UpdateKeyNamesAreNotRepeated => Some(Rule::UpdateKeysArePaired),
         Rule::UpdateKeysArePaired => Some(Rule::ValuesMeetInCount),
-        Rule::ValuesMeetInCount => Some(Rule::WeekMaskHasABusinessDay),
+        Rule::ValuesMeetInCount => Some(Rule::VerticalConcatColumnsMatch),
+        Rule::VerticalConcatColumnsMatch => Some(Rule::WeekMaskHasABusinessDay),
         Rule::WeekMaskHasABusinessDay => Some(Rule::WeekMaskIsSevenFlags),
         Rule::WeekMaskIsSevenFlags => Some(Rule::WindowInputIsNotCounted),
         Rule::WindowInputIsNotCounted => Some(Rule::WindowInputIsNotWidened),

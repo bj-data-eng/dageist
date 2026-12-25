@@ -23,11 +23,12 @@ use crate::spans::{self, CallSpans, ExpressionSpans, Parts, ValueSpans};
 /// Reads `text` as a step document, strictly.
 ///
 /// The source text is a sequence of method calls on `lf`, the table the steps run on: each call
-/// after it is a step, a method of `LazyFrame`. Every name resolves to an entry of the catalogue,
-/// every argument to a parameter of it, as Python binds them, and every value is read as its
-/// parameter's `Kind` takes it; the document is then made with the constructors an edit in the
-/// step editor uses, so that what they refuse, the source text is refused for. See the crate's
-/// documentation for the text form.
+/// after it is a step, a method of `LazyFrame`. A step that puts `lf` together with other tables,
+/// `pl.concat([lf, other])`, stands around the steps before it, which its first item holds. Every
+/// name resolves to an entry of the catalogue, every argument to a parameter of it, as Python binds
+/// them, and every value is read as its parameter's `Kind` takes it; the document is then made with
+/// the constructors an edit in the step editor uses, so that what they refuse, the source text is
+/// refused for. See the crate's documentation for the text form.
 ///
 /// The time zones of dtypes are read under `policy`, which is the one the engine that runs the
 /// document resolves them under.
@@ -40,79 +41,25 @@ use crate::spans::{self, CallSpans, ExpressionSpans, Parts, ValueSpans};
 pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
     let source = dageist_syntax::parse(text)
         .map_err(|error| ReadError::new(error.span(), Problem::Syntax(error.problem().clone())))?;
-    if let Some(comment) = source
-        .comments
-        .iter()
-        .find(|comment| names::step_comment(&comment.text).is_some())
-    {
-        return Err(ReadError::new(comment.span, Problem::MisplacedStepName));
-    }
-    let (head, trailers): (&Expr, &[Trailer]) = match &source.expression.kind {
-        ExprKind::Trailed(trailed) => (&trailed.head, &trailed.trailers),
-        _ => (&source.expression, &[]),
-    };
-    if !matches!(&head.kind, ExprKind::Name(name) if name == FRAME) {
-        return Err(ReadError::new(head.span, Problem::NotOnTheFrame));
-    }
-    let groups = groups(trailers)?;
-    let mut made = Vec::with_capacity(groups.len());
-    let mut at = 0;
-    while at < groups.len() {
-        let group = &groups[at];
-        let first = at;
-        let (arguments, _) = group.called()?;
-        let given = step_name(group)?;
-        let entry = resolve(Owner::Frame, group)?;
-        let (call, _) = bind(entry, arguments, group.name_span(), policy)?;
-        // A step is checked in its context as it is read; its name is known once every
-        // step's entry and given name are.
-        let placeholder = StepId::new(names::stem(entry))
-            .map_err(|_| ReadError::new(group.name_span(), Problem::EmptyStepName))?;
-        // The calls on a group by that follow a step that groups are the step's, as far as the
-        // call that finishes the grouping: Python gives a table again there, and what follows is
-        // a step. What follows and is no call on a group by leaves the grouping unfinished.
-        let mut methods = Vec::new();
-        if matches!(entry.kind(), EntryKind::Grouping) {
-            while let Some(next) = groups.get(at + 1) {
-                let Some(called) = grouped_call(next) else {
-                    break;
-                };
-                next.no_step_name()?;
-                let (arguments, _) = next.called()?;
-                let (method, _) = bind(called, arguments, next.name_span(), policy)?;
-                methods.push(method);
-                at += 1;
-                if matches!(called.kind(), EntryKind::GroupedEnd) {
-                    break;
-                }
-            }
-        }
-        let step = Step::with_methods(placeholder, call, methods).map_err(|refusal| {
-            let span = match refusal.location().path().first() {
-                Some(Segment::Method(method)) => groups
-                    .get(first + 1 + method)
-                    .map_or_else(|| group.name_span(), Group::name_span),
-                _ => group.name_span(),
-            };
-            refused(span, refusal)
-        })?;
-        made.push((step, given, first));
-        at += 1;
-    }
+    let mut comments = StepComments::new(&source.comments);
+    let chain = Chain::of(&source.expression, 0, &mut comments)?;
+    comments.all_claimed()?;
+    let mut made = Vec::new();
+    chain.steps(&mut made, policy)?;
     let stems: Vec<&str> = made
         .iter()
-        .map(|(step, _, _)| names::stem(names::entry_of(step.call())))
+        .map(|made: &Made| names::stem(names::entry_of(made.step.call())))
         .collect();
     let given: Vec<Option<&str>> = made
         .iter()
-        .map(|(_, given, _)| given.as_ref().map(|(name, _)| name.as_str()))
+        .map(|made| made.given.as_ref().map(|(name, _)| name.as_str()))
         .collect();
     let chosen = names::default_names(&stems, &given);
     let mut steps = Vec::with_capacity(made.len());
-    for ((step, _, _), name) in made.iter().zip(chosen) {
+    for (made, name) in made.iter().zip(chosen) {
         let id = StepId::new(name)
             .map_err(|_| ReadError::new(Span::default(), Problem::EmptyStepName))?;
-        let step = Step::with_methods(id, step.call().clone(), step.methods().to_vec())
+        let step = Step::with_methods(id, made.step.call().clone(), made.step.methods().to_vec())
             .map_err(|refusal| refused(Span::default(), refusal))?;
         steps.push(step);
     }
@@ -121,15 +68,246 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
             .location()
             .step_index()
             .and_then(|at| {
-                made.get(at).map(|(_, given, first)| {
-                    given
-                        .as_ref()
-                        .map_or_else(|| groups[*first].name_span(), |(_, span)| *span)
-                })
+                made.get(at)
+                    .map(|made| made.given.as_ref().map_or(made.named_at, |(_, span)| *span))
             })
             .unwrap_or_default();
         refused(span, refusal)
     })
+}
+
+/// A step as it is read, with the name a `# step:` comment gives it and where its own name
+/// stands.
+struct Made {
+    step: Step,
+    given: Option<(String, Span)>,
+    named_at: Span,
+}
+
+/// Steps on a table: what they start from, and the calls after it.
+struct Chain<'a> {
+    /// The function of tables the chain starts from, where it does not start from `lf`.
+    of_tables: Option<Box<OfTables<'a>>>,
+    groups: Vec<Group<'a>>,
+}
+
+/// A function of tables, such as `pl.concat([lf.sort(...), other])`: the chain that is its first
+/// table, and the call with its other arguments.
+struct OfTables<'a> {
+    first: Chain<'a>,
+    function: Group<'a>,
+    /// The arguments of the call, with the first table left out of its list.
+    arguments: Vec<Argument>,
+    /// The name a `# step:` comment before `pl` gives the step, with the comment's span.
+    given: Option<(String, Span)>,
+}
+
+impl<'a> Chain<'a> {
+    /// The chain that `written` is. A `# step:` comment before the head of a function of tables
+    /// stands after `start`, the offset of what holds `written`, and names that step.
+    fn of(
+        written: &'a Expr,
+        start: usize,
+        comments: &mut StepComments<'a>,
+    ) -> Result<Self, ReadError> {
+        let (head, trailers): (&Expr, &[Trailer]) = match &written.kind {
+            ExprKind::Trailed(trailed) => (&trailed.head, &trailed.trailers),
+            _ => (written, &[]),
+        };
+        let off_the_frame = || ReadError::new(head.span, Problem::NotOnTheFrame);
+        match &head.kind {
+            ExprKind::Name(name) if name == FRAME => Ok(Self {
+                of_tables: None,
+                groups: groups(trailers)?,
+            }),
+            ExprKind::Name(name) if name == POLARS => {
+                let mut groups = groups(trailers)?;
+                let is_of_tables = groups.first().is_some_and(|group| {
+                    names::resolve(Owner::Function("polars"), &group.path())
+                        .is_ok_and(names::is_of_tables)
+                });
+                if !is_of_tables {
+                    return Err(off_the_frame());
+                }
+                let function = groups.remove(0);
+                let given = comments.claim(start, head.span.start().offset())?;
+                function.no_step_name()?;
+                let (written_arguments, call) = function.called()?;
+                let (at, items) = written_arguments
+                    .iter()
+                    .enumerate()
+                    .find_map(|(at, argument)| match &argument.kind {
+                        ArgumentKind::Positional(value) if at == 0 => Some((at, value)),
+                        ArgumentKind::Keyword { name, value, .. } if name == "items" => {
+                            Some((at, value))
+                        }
+                        _ => None,
+                    })
+                    .ok_or_else(|| ReadError::new(call, Problem::NotTheFirstTable))?;
+                let no_first = || ReadError::new(items.span, Problem::NotTheFirstTable);
+                let ExprKind::List(list) = &items.kind else {
+                    return Err(no_first());
+                };
+                let (first, others) = list.split_first().ok_or_else(no_first)?;
+                // The call is bound with the tables after the first, which its list holds alone.
+                let mut arguments = written_arguments.to_vec();
+                if let ArgumentKind::Positional(value) | ArgumentKind::Keyword { value, .. } =
+                    &mut arguments[at].kind
+                {
+                    value.kind = ExprKind::List(others.to_vec());
+                }
+                let opened = items.span.start().offset();
+                let first = Self::of(first, opened, comments).map_err(|error| {
+                    if matches!(error.problem(), Problem::NotOnTheFrame) {
+                        ReadError::new(first.span, Problem::NotTheFirstTable)
+                    } else {
+                        error
+                    }
+                })?;
+                Ok(Self {
+                    of_tables: Some(Box::new(OfTables {
+                        first,
+                        function,
+                        arguments,
+                        given,
+                    })),
+                    groups,
+                })
+            }
+            _ => Err(off_the_frame()),
+        }
+    }
+
+    /// Adds the steps of the chain to `made`, in the order they run.
+    fn steps(&self, made: &mut Vec<Made>, policy: TimeZonePolicy) -> Result<(), ReadError> {
+        if let Some(of_tables) = &self.of_tables {
+            of_tables.first.steps(made, policy)?;
+            let group = &of_tables.function;
+            let entry = resolve(Owner::Function("polars"), group)?;
+            let (call, _) = bind(entry, &of_tables.arguments, group.name_span(), policy)?;
+            made.push(step_of(
+                entry,
+                call,
+                Vec::new(),
+                of_tables.given.clone(),
+                group,
+                &[],
+            )?);
+        }
+        let groups = &self.groups;
+        let mut at = 0;
+        while at < groups.len() {
+            let group = &groups[at];
+            let first = at;
+            let (arguments, _) = group.called()?;
+            let given = step_name(group)?;
+            let entry = resolve(Owner::Frame, group)?;
+            // `lf.concat(...)` is no Python: a function of tables is written after `pl`.
+            if names::is_of_tables(entry) {
+                return Err(ReadError::new(
+                    group.name_span(),
+                    Problem::UnknownName(format!("{FRAME}.{}", group.path())),
+                ));
+            }
+            let (call, _) = bind(entry, arguments, group.name_span(), policy)?;
+            // The calls on a group by that follow a step that groups are the step's, as far as the
+            // call that finishes the grouping: Python gives a table again there, and what follows
+            // is a step. What follows and is no call on a group by leaves the grouping unfinished.
+            let mut methods = Vec::new();
+            if matches!(entry.kind(), EntryKind::Grouping) {
+                while let Some(next) = groups.get(at + 1) {
+                    let Some(called) = grouped_call(next) else {
+                        break;
+                    };
+                    next.no_step_name()?;
+                    let (arguments, _) = next.called()?;
+                    let (method, _) = bind(called, arguments, next.name_span(), policy)?;
+                    methods.push(method);
+                    at += 1;
+                    if matches!(called.kind(), EntryKind::GroupedEnd) {
+                        break;
+                    }
+                }
+            }
+            made.push(step_of(
+                entry,
+                call,
+                methods,
+                given,
+                group,
+                &groups[first + 1..=at],
+            )?);
+            at += 1;
+        }
+        Ok(())
+    }
+}
+
+/// The step of `call` and `methods`, the calls of `followed` after it, checked in its context as
+/// it is read. Its name is known once every step's entry and given name are.
+fn step_of(
+    entry: &'static Entry,
+    call: Call,
+    methods: Vec<Call>,
+    given: Option<(String, Span)>,
+    group: &Group<'_>,
+    followed: &[Group<'_>],
+) -> Result<Made, ReadError> {
+    let placeholder = StepId::new(names::stem(entry))
+        .map_err(|_| ReadError::new(group.name_span(), Problem::EmptyStepName))?;
+    let step = Step::with_methods(placeholder, call, methods).map_err(|refusal| {
+        let span = match refusal.location().path().first() {
+            Some(Segment::Method(method)) => followed
+                .get(*method)
+                .map_or_else(|| group.name_span(), Group::name_span),
+            _ => group.name_span(),
+        };
+        refused(span, refusal)
+    })?;
+    Ok(Made {
+        step,
+        given,
+        named_at: group.name_span(),
+    })
+}
+
+/// The `# step:` comments that stand before no attribute's dot: each names the function of tables
+/// whose `pl` it stands before, or it is misplaced.
+struct StepComments<'a> {
+    unclaimed: Vec<&'a Comment>,
+}
+
+impl<'a> StepComments<'a> {
+    fn new(comments: &'a [Comment]) -> Self {
+        Self {
+            unclaimed: comments
+                .iter()
+                .filter(|comment| names::step_comment(&comment.text).is_some())
+                .collect(),
+        }
+    }
+
+    /// The name that the comment between the offsets `start` and `head` gives, with its span.
+    fn claim(&mut self, start: usize, head: usize) -> Result<Option<(String, Span)>, ReadError> {
+        let (claimed, unclaimed): (Vec<&Comment>, Vec<&Comment>) =
+            self.unclaimed.iter().partition(|comment| {
+                let at = comment.span.start().offset();
+                at >= start && at < head
+            });
+        self.unclaimed = unclaimed;
+        match claimed.as_slice() {
+            [] => Ok(None),
+            [comment] => given_name(comment).map(Some),
+            [_, second, ..] => Err(ReadError::new(second.span, Problem::TwoStepNames)),
+        }
+    }
+
+    fn all_claimed(&self) -> Result<(), ReadError> {
+        match self.unclaimed.first() {
+            Some(comment) => Err(ReadError::new(comment.span, Problem::MisplacedStepName)),
+            None => Ok(()),
+        }
+    }
 }
 
 const fn refused(span: Span, refusal: DocumentRefusal) -> ReadError {
@@ -224,43 +402,50 @@ fn grouped_call(group: &Group<'_>) -> Option<&'static Entry> {
 fn step_name(group: &Group<'_>) -> Result<Option<(String, Span)>, ReadError> {
     let mut found = None;
     for (at, comment) in &group.comments {
-        let Some(written) = names::step_comment(&comment.text) else {
+        if names::step_comment(&comment.text).is_none() {
             continue;
-        };
+        }
         if *at != 0 {
             return Err(ReadError::new(comment.span, Problem::MisplacedStepName));
         }
         if found.is_some() {
             return Err(ReadError::new(comment.span, Problem::TwoStepNames));
         }
-        let name = if written.starts_with(['"', '\'']) {
-            let quoted = dageist_syntax::parse(written).ok().and_then(|source| {
-                match source.expression.kind {
+        found = Some(given_name(comment)?);
+    }
+    Ok(found)
+}
+
+/// The name that `comment`, a `# step:` comment, gives, with the comment's span.
+fn given_name(comment: &Comment) -> Result<(String, Span), ReadError> {
+    let written = names::step_comment(&comment.text).unwrap_or_default();
+    let name = if written.starts_with(['"', '\'']) {
+        let quoted =
+            dageist_syntax::parse(written)
+                .ok()
+                .and_then(|source| match source.expression.kind {
                     ExprKind::Literal(literal) => match literal.value {
                         LiteralValue::String(string) => Some(string),
                         _ => None,
                     },
                     _ => None,
-                }
-            });
-            quoted.ok_or_else(|| {
-                ReadError::new(
-                    comment.span,
-                    Problem::Form {
-                        expects: "a step's name, bare or as one string",
-                        found: "other text",
-                    },
-                )
-            })?
-        } else {
-            written.to_owned()
-        };
-        if name.is_empty() {
-            return Err(ReadError::new(comment.span, Problem::EmptyStepName));
-        }
-        found = Some((name, comment.span));
+                });
+        quoted.ok_or_else(|| {
+            ReadError::new(
+                comment.span,
+                Problem::Form {
+                    expects: "a step's name, bare or as one string",
+                    found: "other text",
+                },
+            )
+        })?
+    } else {
+        written.to_owned()
+    };
+    if name.is_empty() {
+        return Err(ReadError::new(comment.span, Problem::EmptyStepName));
     }
-    Ok(found)
+    Ok((name, comment.span))
 }
 
 /// The entry the group names after `owner`.
@@ -646,6 +831,7 @@ fn list_literal(entry: &Entry, written: &Expr) -> Option<Expr> {
                 kind: ExprKind::Name(POLARS.to_owned()),
             }),
             trailers,
+            comments: Vec::new(),
         }),
     })
 }

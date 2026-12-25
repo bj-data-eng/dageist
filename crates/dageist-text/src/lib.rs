@@ -24,13 +24,24 @@
 //!
 //! It is the notation of [`dageist_syntax`], read against the catalogue.
 //!
+//! A step that puts `lf` together with other tables is a function of them, written around the
+//! steps before it, which are the first item of its list:
+//!
+//! ```text
+//! pl.concat([lf.head(5), other], how="diagonal").sort(pl.col("ordered_at"))
+//! ```
+//!
+//! That is Python too. The table of the step is always the first item, and Python has no
+//! `lf.concat`, which the reader refuses. A `# step:` comment names such a step where it stands
+//! before its `pl`.
+//!
 //! # Names
 //!
-//! A step is a method of `LazyFrame` after `lf`. `pl.<name>(…)` is a function of `polars`, and
-//! `dg.<name>(…)` is one of dageist's own functions, `dageist.<name>`. A method is one of the class
-//! that the expression so far gives, with its namespace. This class is `Expr` or a class of
-//! `pl.when` such as `Then`. `.str.contains(…)` is `Expr.str.contains`, and `.then(…)` after
-//! `pl.when(…)` is `When.then`.
+//! A step is a method of `LazyFrame` after `lf`, or a function of tables around it. `pl.<name>(…)`
+//! is a function of `polars`, and `dg.<name>(…)` is one of dageist's own functions,
+//! `dageist.<name>`. A method is one of the class that the expression so far gives, with its
+//! namespace. This class is `Expr` or a class of `pl.when` such as `Then`. `.str.contains(…)` is
+//! `Expr.str.contains`, and `.then(…)` after `pl.when(…)` is `When.then`.
 //!
 //! The identifier of an entry is the qualified name that Python Polars gives it. The class of the
 //! expression decides which entry a method is. The catalogue can leave a name out. The refusal then
@@ -87,10 +98,11 @@
 //! # Step names
 //!
 //! A step that is read without a name has the name of its entry, then `_2`, `_3` and on. The step
-//! editor names a step that it adds in the same way. A comment `# step: <name>` on the line before
-//! the dot of a step gives another name. The step then keeps its name, and its history, when the
-//! text is read back. The name is the identifier of the step, which the locations of edits name.
-//! Writing leaves out each name that reading gives back.
+//! editor names a step that it adds in the same way. A comment `# step: <name>` gives another
+//! name. It stands on the line before the dot of a step, or before the `pl` of a function of
+//! tables. The step then keeps its name, and its history, when the text is read back. The name is
+//! the identifier of the step, which the locations of edits name. Writing leaves out each name that
+//! reading gives back.
 //!
 //! A name that is no bare word is written as one string. For a step that groups, the comment is
 //! before `.group_by`. A comment before a call on the group by is refused.
@@ -122,6 +134,6 @@ mod read;
 mod spans;
 mod write;
 
-pub use error::{Problem, ReadError, WriteError};
+pub use error::{Problem, ReadError, WriteError, WriteProblem};
 pub use read::read;
 pub use write::{write, write_expression};

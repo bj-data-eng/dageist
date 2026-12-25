@@ -317,6 +317,7 @@ fn one_phrase_of_each() -> Vec<SummaryPhrase<'static>> {
     vec![
         SummaryPhrase::NoColumns,
         SummaryPhrase::Columns { count: 4 },
+        SummaryPhrase::Tables { count: 4 },
         SummaryPhrase::SortedBy { columns: "a" },
         SummaryPhrase::GroupedBy { columns: "a" },
         SummaryPhrase::JoinedOn {

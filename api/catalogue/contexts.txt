@@ -63,6 +63,8 @@
 # The rules column names the rules that govern the line, which dageist holds and Polars
 # does not. The outcome is Polars' alone, whatever the rules say. The rules are:
 #   alias-is-no-join-key: A join key or a `join_where` predicate must not hold `alias`, nor what adds one: `pl.row_index`, `pl.ones`, `pl.zeros`, `pl.date`, `pl.time`, `pl.cum_sum_horizontal`, `pl.arg_sort_by` or a field of `pl.struct` given by name. Add the column with `with_columns` in a step before the join, rename it with a `name` method, or remove the alias from a predicate.
+#   align-shared-columns-are-keys: An `align` word of `how` takes a column of two tables or more only where every table has it, as a key of the alignment. Rename or remove the column in a step before, or add it to the tables that lack it.
+#   align-takes-a-common-column: An `align` word of `how` takes tables that have a column in common, which it aligns their rows by. Give each table that column, or use another `how`.
 #   angle-is-not-of-a-struct: `arctan2` does not take a `Struct` as `y` or `x`. Apply it to a field, as `struct.field("a")` does, or to another column.
 #   append-without-upcast-meets-one-dtype: The expression and `other` of `append` with `upcast=False` must have one dtype. Cast them to one dtype, or set `upcast=True`.
 #   array-cut-is-of-a-constant: `n`, `offset` and `length` of `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` must be integer constants: an integer literal, a literal with an integer dtype, a cast of one to an integer dtype, or a difference of them. Write an integer literal, or set `as_array=False`.
@@ -83,6 +85,9 @@
 #   bound-needs-a-dtype: An integer or float literal, or an expression of such literals, followed by `lower_bound` or `upper_bound` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column.
 #   column-place-is-in-the-table: `nth` takes indices `-n <= i < n` for a table of `n` columns, and `first` and `last` need a column. Use an index the table holds, or set `strict=False`.
 #   concat-arr-meets-one-dtype: The expressions of `concat_arr` must have one inner dtype, time unit and `Decimal` precision, and a literal without an explicit dtype stands only beside such literals, all integers or all floats. Cast them to one dtype.
+#   concat-casts-to-the-supertype: Each column must cast to its supertype in all the tables, which `how="vertical_relaxed"` and `how="diagonal_relaxed"` cast it to. Cast the column to a dtype of the other tables in a step before.
+#   concat-decimals-are-one-dtype: A `Decimal` column must have one precision and scale in every table for `how="vertical"` and `how="diagonal"`, which cast it to those of the first table that has it and can round a value or give a null. Use `vertical_relaxed` or `diagonal_relaxed`, or cast the column in a step before.
+#   concat-takes-no-strict: `concat` and `union` take no `strict`, which Polars deprecates (pola-rs/polars#27965). `how="horizontal"` takes tables of one height; use `how="horizontal_extend"` to pad a shorter table with nulls.
 #   condition-predicate-is-boolean: The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.
 #   date-diff-takes-dates-or-times: `date_diff` takes two `Time` values, or two values that are each a `Date` or a `Datetime`, and counts `Time` values only in units shorter than a day. Cast one value, or count in `hour` or a shorter unit.
 #   decimal-scale-is-in-range: `scale` of `str.to_decimal` must be `0 <= scale <= 38`. Set `scale` to an integer in that range.
@@ -180,6 +185,7 @@
 #   update-key-names-are-not-repeated: `update` takes each key name once in `on`, `left_on` and `right_on`. Remove the name written twice.
 #   update-keys-are-paired: `update` takes its keys in `on`, or in `left_on` and `right_on` with as many names in one as in the other. Give `on` alone, or both `left_on` and `right_on`, or no key to match the rows by row index.
 #   values-meet-in-count: Operands must be scalars or as long as one another, and `new` and `default` of `replace` and `replace_strict` a scalar where the expression is one. Use an aggregation such as `first`.
+#   vertical-concat-columns-match: `how="vertical"` takes tables with the same column names in the same order. Select the columns in one order in a step before, or use `diagonal`, which matches columns by their names.
 #   week-mask-has-a-business-day: `week_mask` must hold at least one `True`. Set at least one day to `True`.
 #   week-mask-is-seven-flags: `week_mask` must be seven Booleans, Monday first, with no null. Give one Boolean for each day of the week.
 #   window-input-is-not-counted: The expression before `over` must be as long as its group. Use an elementwise expression, or set `mapping_strategy` to `join` or `explode`.

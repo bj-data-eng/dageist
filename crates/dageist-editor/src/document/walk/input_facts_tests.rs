@@ -78,5 +78,17 @@ fn a_walk_asks_only_for_its_named_other_table_and_propagates_engine_failure() {
         .walk(0, &schema, &facts, questions)
         .expect_err("the requested table schema needs the engine");
     assert!(error.is_cancelled());
-    assert_eq!(facts.requested.into_inner(), ["paired"]);
+    assert_eq!(facts.requested.replace(Vec::new()), ["paired"]);
+
+    let concat = checked_call(
+        dageist_catalog::entry("polars.concat").expect("concat"),
+        [("items", Value::List(vec![Value::Table("first".to_owned())]))],
+    )
+    .expect("a concat call");
+    let step = Step::new(StepId::new("concat").expect("a name"), concat).expect("a concat step");
+    let error = step
+        .walk(0, &schema, &facts, questions)
+        .expect_err("the requested table schema needs the engine");
+    assert!(error.is_cancelled());
+    assert_eq!(facts.requested.into_inner(), ["first"]);
 }

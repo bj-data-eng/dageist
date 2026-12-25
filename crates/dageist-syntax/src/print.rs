@@ -17,8 +17,10 @@ const INDENT: usize = 4;
 ///
 /// Parsing it gives the same tree, apart from spans, brackets that only grouped, and comments
 /// that stood before no attribute, which a parsed tree holds apart and printing leaves out. A
-/// comment of an attribute is written on a line of its own before the attribute's dot. Printing
-/// the tree parsed from printed source text gives the same source text.
+/// comment of an attribute is written on a line of its own before the attribute's dot, and a
+/// comment of a [`Trailed`], made in code, on a line of its own before its head. Parsing the
+/// text then holds such a comment apart. Printing the tree parsed from printed source text gives
+/// the same source text, but for the comments before a head.
 #[must_use]
 pub fn print(expression: &Expr) -> String {
     let mut text = match &expression.kind {
@@ -40,8 +42,9 @@ pub fn print_line(expression: &Expr) -> Option<String> {
 }
 
 /// Whether the outermost [`Trailed`] is written broken at its [`Trailer`]s, which Python parses
-/// across lines only in brackets: where it has more than one call or a comment, or does not fit on
-/// a line and has more than one segment to break at.
+/// across lines only in brackets: where it has more than one call or a comment of an attribute, or
+/// does not fit on a line and has more than one segment to break at. A comment before the head
+/// takes a line of its own with no brackets.
 fn top_broken(expression: &Expr, trailed: &Trailed) -> bool {
     if calls(trailed) > 1 || has_comments(trailed) {
         return true;
@@ -91,6 +94,9 @@ fn flat(expression: &Expr) -> Option<String> {
                 .join(", ")
         ),
         ExprKind::Trailed(trailed) => {
+            if !trailed.comments.is_empty() {
+                return None;
+            }
             let mut text = head(&trailed.head)?;
             for trailer in &trailed.trailers {
                 text.push_str(&flat_trailer(trailer)?);
@@ -256,9 +262,30 @@ fn render_trailed(trailed: &Trailed, indent: usize, room: usize) -> String {
     if parts.len() == 1 && !first_commented {
         let head_text = render_head(&trailed.head, indent, room);
         let left = room.saturating_sub(width(last_line(&head_text)));
-        return format!("{head_text}{}", segment(parts[0], indent, left));
+        return format!(
+            "{}{head_text}{}",
+            head_comments(trailed, indent),
+            segment(parts[0], indent, left)
+        );
     }
     broken_trailed(trailed, indent, false)
+}
+
+/// The comments before the head of `trailed`, each on a line of its own, and the indent of the
+/// line that follows them.
+fn head_comments(trailed: &Trailed, indent: usize) -> String {
+    let pad = " ".repeat(indent);
+    trailed
+        .comments
+        .iter()
+        .map(|comment| format!("#{}\n{pad}", comment.text))
+        .collect()
+}
+
+/// Whether `head` is the name of a module, `pl` or `dg`, which its first attribute stays on the
+/// line of.
+fn is_module(head: &Expr) -> bool {
+    matches!(&head.kind, ExprKind::Name(name) if name == "pl" || name == "dg")
 }
 
 fn render_head(expression: &Expr, indent: usize, room: usize) -> String {
@@ -269,11 +296,13 @@ fn render_head(expression: &Expr, indent: usize, room: usize) -> String {
 }
 
 /// The [`Trailed`] with each segment on a line of its own, starting `indent` spaces in. The first
-/// segment stays on the head's line unless `head_alone` or it has a comment.
+/// segment stays on the head's line unless it has a comment, or `head_alone` and the head is no
+/// module.
 fn broken_trailed(trailed: &Trailed, indent: usize, head_alone: bool) -> String {
     let pad = " ".repeat(indent);
     let room = WIDTH.saturating_sub(indent);
-    let mut text = render_head(&trailed.head, indent, room);
+    let head_alone = head_alone && !is_module(&trailed.head);
+    let mut text = head_comments(trailed, indent) + &render_head(&trailed.head, indent, room);
     for (at, part) in segments(trailed).into_iter().enumerate() {
         let comments = match part.first() {
             Some(Trailer::Attribute { comments, .. }) => comments.as_slice(),

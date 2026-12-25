@@ -1366,6 +1366,8 @@ pub dageist_engine_contract::Root::Hole
 pub dageist_engine_contract::Root::Input(alloc::string::String)
 pub enum dageist_engine_contract::Rule
 pub dageist_engine_contract::Rule::AliasIsNoJoinKey
+pub dageist_engine_contract::Rule::AlignSharedColumnsAreKeys
+pub dageist_engine_contract::Rule::AlignTakesACommonColumn
 pub dageist_engine_contract::Rule::AngleIsNotOfAStruct
 pub dageist_engine_contract::Rule::AppendWithoutUpcastMeetsOneDtype
 pub dageist_engine_contract::Rule::ArrayCutIsOfAConstant
@@ -1386,6 +1388,9 @@ pub dageist_engine_contract::Rule::AsofToleranceIsNotScaled
 pub dageist_engine_contract::Rule::BoundNeedsADtype
 pub dageist_engine_contract::Rule::ColumnPlaceIsInTheTable
 pub dageist_engine_contract::Rule::ConcatArrMeetsOneDtype
+pub dageist_engine_contract::Rule::ConcatCastsToTheSupertype
+pub dageist_engine_contract::Rule::ConcatDecimalsAreOneDtype
+pub dageist_engine_contract::Rule::ConcatTakesNoStrict
 pub dageist_engine_contract::Rule::ConditionPredicateIsBoolean
 pub dageist_engine_contract::Rule::DateDiffTakesDatesOrTimes
 pub dageist_engine_contract::Rule::DecimalScaleIsInRange
@@ -1483,6 +1488,7 @@ pub dageist_engine_contract::Rule::UpdateColumnsShareADtype
 pub dageist_engine_contract::Rule::UpdateKeyNamesAreNotRepeated
 pub dageist_engine_contract::Rule::UpdateKeysArePaired
 pub dageist_engine_contract::Rule::ValuesMeetInCount
+pub dageist_engine_contract::Rule::VerticalConcatColumnsMatch
 pub dageist_engine_contract::Rule::WeekMaskHasABusinessDay
 pub dageist_engine_contract::Rule::WeekMaskIsSevenFlags
 pub dageist_engine_contract::Rule::WindowInputIsNotCounted
@@ -1490,7 +1496,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 124]
+pub const dageist_engine_contract::Rule::ALL: [Self; 130]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

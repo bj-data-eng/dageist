@@ -510,6 +510,28 @@ impl Arguments {
         }
     }
 
+    /// The tables given for `parameter`, a list of them, in the order they are written.
+    ///
+    /// # Errors
+    ///
+    /// When no argument was given, another kind of argument was, or an item is no table.
+    pub fn tables(&self, parameter: &'static str) -> Result<Vec<LazyFrame>, BuildError> {
+        let wrong = |other| Self::wrong(parameter, KindName::Table.name(), other);
+        match self.get(parameter) {
+            None => Err(BuildError::Missing {
+                parameter: parameter.into(),
+            }),
+            Some(Argument::Many(items)) => items
+                .iter()
+                .map(|item| match item {
+                    Argument::Table(frame) => Ok(frame.clone()),
+                    other => Err(wrong(other)),
+                })
+                .collect(),
+            Some(other) => Err(wrong(other)),
+        }
+    }
+
     /// The pairs given for `parameter`.
     ///
     /// # Errors

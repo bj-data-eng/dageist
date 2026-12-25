@@ -6,9 +6,9 @@
 
 use crate::choices::{
     AMBIGUOUS, APPROX_QUANTILE_METHOD, ASOF_STRATEGY, BUILD_SIDE, BUSINESS_ROLL, CLOSED,
-    COLUMN_NAMING, CORRELATION_METHOD, DATE_DIFF_UNIT, EPOCH_UNIT, ERROR_TIGHTNESS, EXTRA_COLUMNS,
-    FILL_STRATEGY, HOW, INTERPOLATION, JOIN_WHERE_HOW, MAINTAIN_ORDER, MAPPING_STRATEGY,
-    MISSING_COLUMNS, NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD,
+    COLUMN_NAMING, CONCAT_HOW, CORRELATION_METHOD, DATE_DIFF_UNIT, EPOCH_UNIT, ERROR_TIGHTNESS,
+    EXTRA_COLUMNS, FILL_STRATEGY, HOW, INTERPOLATION, JOIN_WHERE_HOW, MAINTAIN_ORDER,
+    MAPPING_STRATEGY, MISSING_COLUMNS, NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD,
     ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, STRING_ENCODING, TIME_UNIT, UNICODE_FORM,
     UNIQUE_KEEP, UPCAST, UPDATE_HOW, VALIDATE,
 };
@@ -5091,6 +5091,22 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Function,
     },
     Entry {
+        id: EntryId("polars.concat"),
+        family: Family::Steps,
+        accepts: &[],
+        // The table of the step is the first of the tables, and `items` holds those after it.
+        parameters: &[
+            required("items", Kind::Table, Shape::Many),
+            optional("how", Kind::Choice(CONCAT_HOW), Shape::One, "'vertical'").keyword_only(),
+            boolean("rechunk", "False").keyword_only(),
+            boolean("parallel", "True").keyword_only(),
+            // Deprecated, so no step gives it: `omitted.rs` lists it.
+            boolean("strict", "None").keyword_only().not_offered(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
         id: EntryId("polars.concat_arr"),
         family: Family::Functions,
         accepts: &[],
@@ -5626,6 +5642,20 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
+    },
+    Entry {
+        id: EntryId("polars.union"),
+        family: Family::Steps,
+        accepts: &[],
+        // The table of the step is the first of the tables, and `items` holds those after it.
+        parameters: &[
+            required("items", Kind::Table, Shape::Many),
+            optional("how", Kind::Choice(CONCAT_HOW), Shape::One, "'vertical'").keyword_only(),
+            // Deprecated, so no step gives it: `omitted.rs` lists it.
+            boolean("strict", "None").keyword_only().not_offered(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
     },
     Entry {
         id: EntryId("polars.when"),

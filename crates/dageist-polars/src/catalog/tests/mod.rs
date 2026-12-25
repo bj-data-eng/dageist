@@ -35,6 +35,7 @@ mod refusal_words;
 mod registry;
 mod reinterpret;
 mod sample;
+mod several_tables;
 mod shapes;
 mod single_value;
 mod sorted_and_shuffled;

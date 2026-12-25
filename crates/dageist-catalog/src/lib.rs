@@ -89,8 +89,9 @@ pub enum Applies {
     /// A method of an expression, such as `shift`. The methods of the namespaces of an expression
     /// are included, such as `dt.offset_by`.
     Expression,
-    /// A method of a `LazyFrame`, which begins a step. It gives a `LazyFrame`, or a `LazyGroupBy`
-    /// as `group_by` does. A [`Grouped`](Self::Grouped) call finishes the `LazyGroupBy`.
+    /// A method of a `LazyFrame`, or a function of tables such as `polars.concat`, which begins a
+    /// step on a table. It gives a `LazyFrame`, or a `LazyGroupBy` as `group_by` does. A
+    /// [`Grouped`](Self::Grouped) call finishes the `LazyGroupBy`.
     Frame,
     /// A method of the `LazyGroupBy` that `group_by` gives. `having` filters the groups. `agg`, its
     /// shortcuts, `head` and `tail` finish the `LazyGroupBy`. The call comes after the `group_by`
@@ -106,8 +107,8 @@ pub enum Applies {
 
 impl Applies {
     /// Whether the entry is a call of a step of the list, as against what stands in an
-    /// expression: a method of a lazy frame, which begins a step, or of a lazy group by, which a
-    /// step that groups continues and finishes with.
+    /// expression: a method of a lazy frame or a function of tables, which begins a step, or a
+    /// method of a lazy group by, which a step that groups continues and finishes with.
     #[must_use]
     pub const fn is_of_a_step(self) -> bool {
         matches!(self, Self::Frame | Self::Grouped)

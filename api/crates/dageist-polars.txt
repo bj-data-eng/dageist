@@ -68,6 +68,7 @@ pub fn dageist_polars::catalog::Arguments::scalars_without_dtype_in(&self, param
 pub fn dageist_polars::catalog::Arguments::string(&self, parameter: &'static str) -> core::result::Result<core::option::Option<alloc::string::String>, dageist_engine_contract::build_error::BuildError>
 pub fn dageist_polars::catalog::Arguments::strings(&self, parameter: &'static str) -> core::result::Result<core::option::Option<alloc::vec::Vec<alloc::string::String>>, dageist_engine_contract::build_error::BuildError>
 pub fn dageist_polars::catalog::Arguments::table(&self, parameter: &'static str) -> core::result::Result<polars_lazy::frame::LazyFrame, dageist_engine_contract::build_error::BuildError>
+pub fn dageist_polars::catalog::Arguments::tables(&self, parameter: &'static str) -> core::result::Result<alloc::vec::Vec<polars_lazy::frame::LazyFrame>, dageist_engine_contract::build_error::BuildError>
 pub fn dageist_polars::catalog::Arguments::time_zone(&self, parameter: &'static str, takes_none: bool) -> core::result::Result<core::option::Option<polars_core::datatypes::temporal::time_zone::TimeZone>, dageist_engine_contract::build_error::BuildError>
 pub fn dageist_polars::catalog::Arguments::with_scalars_without_dtype(self, parameter: &str, scalars: impl core::iter::traits::collect::IntoIterator<Item = core::option::Option<dageist_catalog::fill::Scalar>>) -> Self
 pub const fn dageist_polars::catalog::any_datetime() -> polars_core::datatypes::dtype::DataType

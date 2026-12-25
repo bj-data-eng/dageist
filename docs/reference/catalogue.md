@@ -18,7 +18,7 @@ This table lists the families in the order that the step editor offers them. A s
 
 | Family | Title in the step editor | Entries |
 | --- | --- | --- |
-| [`Steps`](#steps) | Steps · select, filter, with_columns, join | 52 |
+| [`Steps`](#steps) | Steps · select, filter, with_columns, join | 54 |
 | [`Rows`](#rows) | Rows · filter, gather, slice, shift, diff | 56 |
 | [`Order`](#order) | Order · sort, reverse, rank | 12 |
 | [`Cumulative`](#cumulative) | Cumulative | 5 |
@@ -106,6 +106,8 @@ The step editor shows this family as "Steps · select, filter, with_columns, joi
 | [`LazyFrame.with_columns`](../../crates/dageist-catalog/src/entries.rs) | Add column | `with_columns(*exprs: expr, **named_exprs: expr)` | columns added, replacing existing columns of the same name |
 | [`LazyFrame.with_columns_seq`](../../crates/dageist-catalog/src/entries.rs) | Add column sequentially | `with_columns_seq(*exprs: expr, **named_exprs: expr)` | columns added, the expressions run sequentially |
 | [`LazyFrame.with_row_index`](../../crates/dageist-catalog/src/entries.rs) | Add row index | `with_row_index(name: str = 'index', offset: int = 0)` | row index added as the first column |
+| [`polars.concat`](../../crates/dageist-catalog/src/entries.rs) | Concatenate tables | `concat(items: list[table], *, how: Literal['vertical', 'vertical_relaxed', 'diagonal', 'diagonal_relaxed', 'horizontal', 'horizontal_extend', 'align', 'align_full', 'align_inner', 'align_left', 'align_right'] = 'vertical', rechunk: bool = False, parallel: bool = True, strict: bool = None)` | tables put together one below another or side by side, as how says |
+| [`polars.union`](../../crates/dageist-catalog/src/entries.rs) | Union tables | `union(items: list[table], *, how: Literal['vertical', 'vertical_relaxed', 'diagonal', 'diagonal_relaxed', 'horizontal', 'horizontal_extend', 'align', 'align_full', 'align_inner', 'align_left', 'align_right'] = 'vertical', strict: bool = None)` | tables put together as concat puts them, with no order of the rows kept |
 
 ### Rows
 
@@ -782,7 +784,7 @@ What an entry is applied to.
 | --- | --- | --- |
 | [`Condition`](../../crates/dageist-catalog/src/lib.rs) | 7 | A call of a `when-then-otherwise` expression: `when`, `then` or `otherwise`. The call begins, continues or ends the condition. Of these calls, `otherwise` alone gives an expression. |
 | [`Expression`](../../crates/dageist-catalog/src/lib.rs) | 378 | A method of an expression, such as `shift`. The methods of the namespaces of an expression are included, such as `dt.offset_by`. |
-| [`Frame`](../../crates/dageist-catalog/src/lib.rs) | 52 | A method of a `LazyFrame`, which begins a step. It gives a `LazyFrame`, or a `LazyGroupBy` as `group_by` does. A `Grouped` call finishes the `LazyGroupBy`. |
+| [`Frame`](../../crates/dageist-catalog/src/lib.rs) | 54 | A method of a `LazyFrame`, or a function of tables such as `polars.concat`, which begins a step on a table. It gives a `LazyFrame`, or a `LazyGroupBy` as `group_by` does. A `Grouped` call finishes the `LazyGroupBy`. |
 | [`Function`](../../crates/dageist-catalog/src/lib.rs) | 51 | A function that makes an expression from its arguments, such as `col`. |
 | [`Grouped`](../../crates/dageist-catalog/src/lib.rs) | 15 | A method of the `LazyGroupBy` that `group_by` gives. `having` filters the groups. `agg`, its shortcuts, `head` and `tail` finish the `LazyGroupBy`. The call comes after the `group_by` that begins its step. |
 
@@ -848,7 +850,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | --- | --- | --- |
 | [`Deprecated`](../../crates/dageist-catalog/src/left_out.rs) | 2 | Polars marks the item deprecated. |
 | [`NeverOffered`](../../crates/dageist-catalog/src/left_out.rs) | 109 | The item is not an operation that a step can use. It always raises an error, is Python's syntax for an operation with its own entry, returns its input, sets state of the Python process, gives several tables, or runs, reads or shows a query or an expression. The host runs, reads and shows queries and expressions itself. The comment before `LEFT_OUT` gives the reason for each item. |
-| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 60 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
+| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 58 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
 | [`PythonObject`](../../crates/dageist-catalog/src/left_out.rs) | 10 | The item needs an object that exists in Python alone, such as a pyarrow dataset or a Delta table. |
 | [`TakesPythonFunction`](../../crates/dageist-catalog/src/left_out.rs) | 20 | A parameter takes a Python function. The item belongs to the custom expression language, and not to an entry. |
 
@@ -1009,7 +1011,6 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`polars.arange`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.collect_all`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.collect_all_async`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
-| [`polars.concat`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`polars.count`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.cum_count`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.cum_fold`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
@@ -1053,7 +1054,6 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`polars.struct_with_fields`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`polars.sum`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.tail`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
-| [`polars.union`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`polars.var`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 
 ## Omitted forms
@@ -1063,3 +1063,5 @@ Each row is a form of a parameter that Polars deprecates. The entry is in the ca
 | Entry | Parameter | Form | Rule | Polars issue | Bug |
 | --- | --- | --- | --- | --- | --- |
 | [`Expr.is_in`](../../crates/dageist-catalog/src/omitted.rs) | `other` | a collection nested as deeply as the value it follows, such as a column of its own dtype | `is-in-takes-a-list` | [`pola-rs/polars#22149`](https://github.com/pola-rs/polars/issues/22149) | `pl.lit(5).is_in(pl.lit(1))` panics in Polars 2.2.0. Polars makes a `Series` of the unsupported dtype `Unknown(Int(1))` |
+| [`polars.concat`](../../crates/dageist-catalog/src/omitted.rs) | `strict` | `True` or `False` | `concat-takes-no-strict` | [`pola-rs/polars#27965`](https://github.com/pola-rs/polars/issues/27965) |  |
+| [`polars.union`](../../crates/dageist-catalog/src/omitted.rs) | `strict` | `True` or `False` | `concat-takes-no-strict` | [`pola-rs/polars#27965`](https://github.com/pola-rs/polars/issues/27965) |  |

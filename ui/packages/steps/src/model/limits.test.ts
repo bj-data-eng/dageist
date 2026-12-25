@@ -75,6 +75,7 @@ describe('the declared gaps', () => {
         'secondTable LazyFrame.join_where predicates',
         'stepParameter LazyFrame.join on',
         'stepParameter LazyFrame.sort more_by',
+        'stepParameter polars.concat strict',
       ]),
     );
   });

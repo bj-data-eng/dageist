@@ -12,6 +12,8 @@
 //! null. A join's keys are also asked whether they pair the same two output names twice, which
 //! Polars refuses, and `on` is walked against both tables, as Polars reads it. A predicate of
 //! `join_where` is walked against the columns of both tables, as `join_where` in this module says.
+//! The columns of the tables that `concat` and `union` put together are asked of
+//! [`forbids_concat`](dageist_catalog::allowed::forbids_concat).
 //! The options a step is given are asked of [`dageist_catalog::allowed::options`].
 //!
 //! The tables are measured, so what they cannot say is not guessed: an expression
@@ -40,6 +42,7 @@ mod literals;
 mod nulls;
 mod output_names;
 mod selection;
+mod several_tables;
 mod steps;
 mod structs;
 mod time;
@@ -291,10 +294,7 @@ impl Step {
         questions: QuestionContext<'_>,
     ) -> Result<Walk, EngineError> {
         questions.request.check()?;
-        let other = match self.call().argument("other") {
-            Some(Value::Table(name)) => inputs.table_schema(name)?,
-            _ => None,
-        };
+        let other = schema_of_the_table(self.call().argument("other"), inputs)?;
         let of_both = join_where::columns_of_the_predicates(self.call(), source, other.as_ref());
         let patterns = selection::Patterns::ask(
             std::iter::once(self.call()).chain(self.methods()),
@@ -348,6 +348,7 @@ impl Step {
         walker.selected_items_broadcast();
         walker.written_names_are_distinct();
         walker.step_options(self.call());
+        walker.tables_put_together()?;
         walker.nan_test_columns()?;
         walker.quantile_share(&given)?;
         walker.asof_join(&given)?;
@@ -364,6 +365,18 @@ impl Step {
             refusal: walker.refusal,
             not_known: walker.not_known,
         })
+    }
+}
+
+/// The schema of the connected table that `value` names, where it names one whose schema is
+/// known.
+fn schema_of_the_table(
+    value: Option<&Value>,
+    inputs: &dyn InputFacts,
+) -> Result<Option<Schema>, EngineError> {
+    match value {
+        Some(Value::Table(name)) => inputs.table_schema(name),
+        _ => Ok(None),
     }
 }
 

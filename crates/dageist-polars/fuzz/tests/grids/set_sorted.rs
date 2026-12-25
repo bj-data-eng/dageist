@@ -397,6 +397,17 @@ fn joined(claim: &Claim<'_>, how: &str) -> Value {
     )
 }
 
+/// The other table put together with the table of the cell by `entry`, a `concat` or a `union`.
+fn put_together(entry: &str, how: &str) -> Value {
+    then(
+        entry,
+        json!({
+            "items": many(vec![json!({ "table": "other" })]),
+            "how": doc::choice(how),
+        }),
+    )
+}
+
 fn filled(strategy: &str) -> Value {
     then(
         "LazyFrame.fill_null",
@@ -412,7 +423,9 @@ const JOIN_WHERE_STEPS: [&str; 2] = [
 
 /// The catalogued steps that follow a claim: every step of a table, a join of every `how`, and an
 /// asof join, a `join_where` by an inequality, a merge and an update by the column, the other
-/// table of each as it is and holding the claim too.
+/// table of each as it is and holding the claim too. A `concat` and a `union` put that table below
+/// the table of the cell, and align the two by `align` and by `align_right`, which join them on
+/// every column and sort the rows by those.
 fn afters() -> Vec<After> {
     let mut steps = vec![
         after("sort as claimed", |claim| {
@@ -686,6 +699,36 @@ fn afters() -> Vec<After> {
             },
         ),
         after_join(
+            "concat, vertical",
+            "concat, vertical, the other table marked",
+            |_| put_together("polars.concat", "vertical"),
+        ),
+        after_join(
+            "concat, align",
+            "concat, align, the other table marked",
+            |_| put_together("polars.concat", "align"),
+        ),
+        after_join(
+            "concat, align_right",
+            "concat, align_right, the other table marked",
+            |_| put_together("polars.concat", "align_right"),
+        ),
+        after_join(
+            "union, vertical",
+            "union, vertical, the other table marked",
+            |_| put_together("polars.union", "vertical"),
+        ),
+        after_join(
+            "union, align",
+            "union, align, the other table marked",
+            |_| put_together("polars.union", "align"),
+        ),
+        after_join(
+            "union, align_right",
+            "union, align_right, the other table marked",
+            |_| put_together("polars.union", "align_right"),
+        ),
+        after_join(
             "update on the column",
             "update on the column, the other table marked",
             |claim| {
@@ -718,6 +761,26 @@ fn after_axis() -> Choices<usize> {
          and `tail`",
         "the keys of the `group_by` read the claim and are crossed, and what a lacking column \
          does depends on which columns the finish reads",
+    )
+    .leave_out(
+        "`concat` and `union` with `vertical_relaxed`, `diagonal` or `diagonal_relaxed`",
+        "the two tables have the same columns and dtypes, so that Polars plans these as \
+         `vertical`",
+    )
+    .leave_out(
+        "`concat` and `union` with `horizontal` or `horizontal_extend`",
+        "every column name of one table is in the other, which Polars refuses side by side \
+         whatever the claim",
+    )
+    .leave_out(
+        "`concat` and `union` with `align_full`",
+        "it is built as `align` is, with a full join",
+    )
+    .leave_out(
+        "`concat` and `union` with `align_inner` or `align_left`",
+        "the plan of each differs from that of `align` in the type of its join alone, on tables \
+         with rows and with none. The join is on every column, more than a claim names, so that \
+         no engine of Polars joins by the order of the claim",
     )
 }
 
@@ -1374,12 +1437,35 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
         );
     }
     if cfg!(debug_assertions) {
-        // `unpivot` repeats the index column by appending it to itself, a `Boolean` one too.
+        // A vertical `concat` and `union` append the column of the other table, and `unpivot`
+        // repeats the index column by appending it to itself, a `Boolean` one too.
         let appended: Vec<String> = unordered
             .iter()
             .cloned()
             .chain(["Boolean".to_owned()])
             .collect();
+        known.push(
+            Known::new(
+                Kind::PolarsPanicked,
+                Pattern::new()
+                    .one_of("column", appended.clone())
+                    .is("data", "a null between two values")
+                    .one_of(
+                        "step",
+                        [
+                            "concat, vertical, the other table marked",
+                            "union, vertical, the other table marked",
+                        ],
+                    )
+                    .is("engine", "in memory"),
+                "a debug build of Polars asserts, where the in-memory engine appends a column that \
+                 is marked as sorted to another, that the row the mark takes for its last value \
+                 that is no null holds one; rows with a null between two values, which a claim of \
+                 an order is false of, break it; a release build does not check it, so that a claim \
+                 that is false of the rows is the data's",
+            )
+            .saying("incorrect sorted flag"),
+        );
         known.extend(by_in_memory_engine(
             move || {
                 Pattern::new()
@@ -1595,6 +1681,38 @@ fn known_of_a_lacking_column() -> Vec<Known<Kind>> {
             "`clear` takes no row of the plan, and Polars accepts it after a claim of a column the \
              table lacks, on a table with rows and on one with none: the walk refuses the claim, \
              which is wrong whatever the rows, stricter by design",
+        ),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            streaming().is("data", "no rows").one_of(
+                "step",
+                [
+                    "concat, align",
+                    "concat, align, the other table marked",
+                    "union, align",
+                    "union, align, the other table marked",
+                    "concat, align_right, the other table marked",
+                    "union, align_right",
+                    "union, align_right, the other table marked",
+                ],
+            ),
+            "on a table with no rows the streaming engine, which the one Polars picks may be, \
+             accepts a claim of a column the table lacks before an `align` of `concat` or \
+             `union`, before an `align_right` of `union` and before an `align_right` of \
+             `concat` whose other table is marked: the walk refuses the claim, which is wrong \
+             whatever the rows, stricter by design",
+        ),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            streaming()
+                .is("data", "no rows")
+                .is("column", "Null")
+                .is("step", "concat, align_right"),
+            "where the column that the claim names beside the missing one is of the `Null` dtype, \
+             the streaming engine, which the one Polars picks may be, also takes a table with no \
+             rows through an `align_right` of `concat` with the other table as it is, which it \
+             refuses for other dtypes: the walk refuses the claim, which is wrong whatever the \
+             rows, stricter by design",
         ),
         Known::new(
             Kind::WalkRefusesOnly,

@@ -4,6 +4,7 @@
 mod asof;
 mod business_day_count;
 mod clauses;
+mod concat;
 mod counted;
 mod dates;
 mod defaults;

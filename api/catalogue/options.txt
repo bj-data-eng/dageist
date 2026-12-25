@@ -43,7 +43,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 35808 combinations: 13337 allowed; 14028 refused when Polars resolved the schema, 8443 when it ran the rows, 0 when it ran the empty table.
+# 35934 combinations: 13411 allowed; 14080 refused when Polars resolved the schema, 8443 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.all | Array(Int64, 2) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got array[i64, 2])
 Expr.all | Array(Int64, 2) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
@@ -25771,6 +25771,99 @@ polars.coalesce | UInt64 | eager=false | allowed UInt64 many
 polars.coalesce | UInt64 | eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 polars.coalesce | UInt8 | eager=false | allowed UInt8 many
 polars.coalesce | UInt8 | eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+polars.concat | - | how=align, parallel=false | allowed -
+polars.concat | - | how=align, parallel=true | allowed -
+polars.concat | - | how=align, rechunk=false | allowed -
+polars.concat | - | how=align, rechunk=true | allowed -
+polars.concat | - | how=align, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align, strict=unset | allowed -
+polars.concat | - | how=align_full, parallel=false | allowed -
+polars.concat | - | how=align_full, parallel=true | allowed -
+polars.concat | - | how=align_full, rechunk=false | allowed -
+polars.concat | - | how=align_full, rechunk=true | allowed -
+polars.concat | - | how=align_full, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align_full, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align_full, strict=unset | allowed -
+polars.concat | - | how=align_inner, parallel=false | allowed -
+polars.concat | - | how=align_inner, parallel=true | allowed -
+polars.concat | - | how=align_inner, rechunk=false | allowed -
+polars.concat | - | how=align_inner, rechunk=true | allowed -
+polars.concat | - | how=align_inner, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align_inner, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align_inner, strict=unset | allowed -
+polars.concat | - | how=align_left, parallel=false | allowed -
+polars.concat | - | how=align_left, parallel=true | allowed -
+polars.concat | - | how=align_left, rechunk=false | allowed -
+polars.concat | - | how=align_left, rechunk=true | allowed -
+polars.concat | - | how=align_left, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align_left, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align_left, strict=unset | allowed -
+polars.concat | - | how=align_right, parallel=false | allowed -
+polars.concat | - | how=align_right, parallel=true | allowed -
+polars.concat | - | how=align_right, rechunk=false | allowed -
+polars.concat | - | how=align_right, rechunk=true | allowed -
+polars.concat | - | how=align_right, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align_right, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align_right, strict=unset | allowed -
+polars.concat | - | how=diagonal, parallel=false | allowed -
+polars.concat | - | how=diagonal, parallel=true | allowed -
+polars.concat | - | how=diagonal, rechunk=false | allowed -
+polars.concat | - | how=diagonal, rechunk=true | allowed -
+polars.concat | - | how=diagonal, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=diagonal, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=diagonal, strict=unset | allowed -
+polars.concat | - | how=diagonal_relaxed, parallel=false | allowed -
+polars.concat | - | how=diagonal_relaxed, parallel=true | allowed -
+polars.concat | - | how=diagonal_relaxed, rechunk=false | allowed -
+polars.concat | - | how=diagonal_relaxed, rechunk=true | allowed -
+polars.concat | - | how=diagonal_relaxed, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=diagonal_relaxed, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=diagonal_relaxed, strict=unset | allowed -
+polars.concat | - | how=horizontal, parallel=false | allowed -
+polars.concat | - | how=horizontal, parallel=true | allowed -
+polars.concat | - | how=horizontal, rechunk=false | allowed -
+polars.concat | - | how=horizontal, rechunk=true | allowed -
+polars.concat | - | how=horizontal, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=horizontal, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=horizontal, strict=unset | allowed -
+polars.concat | - | how=horizontal_extend, parallel=false | allowed -
+polars.concat | - | how=horizontal_extend, parallel=true | allowed -
+polars.concat | - | how=horizontal_extend, rechunk=false | allowed -
+polars.concat | - | how=horizontal_extend, rechunk=true | allowed -
+polars.concat | - | how=horizontal_extend, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=horizontal_extend, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=horizontal_extend, strict=unset | allowed -
+polars.concat | - | how=vertical, parallel=false | allowed -
+polars.concat | - | how=vertical, parallel=true | allowed -
+polars.concat | - | how=vertical, rechunk=false | allowed -
+polars.concat | - | how=vertical, rechunk=true | allowed -
+polars.concat | - | how=vertical, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=vertical, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=vertical, strict=unset | allowed -
+polars.concat | - | how=vertical_relaxed, parallel=false | allowed -
+polars.concat | - | how=vertical_relaxed, parallel=true | allowed -
+polars.concat | - | how=vertical_relaxed, rechunk=false | allowed -
+polars.concat | - | how=vertical_relaxed, rechunk=true | allowed -
+polars.concat | - | how=vertical_relaxed, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=vertical_relaxed, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=vertical_relaxed, strict=unset | allowed -
+polars.concat | - | parallel=false, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | parallel=false, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | parallel=false, strict=unset | allowed -
+polars.concat | - | parallel=true, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | parallel=true, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | parallel=true, strict=unset | allowed -
+polars.concat | - | rechunk=false, parallel=false | allowed -
+polars.concat | - | rechunk=false, parallel=true | allowed -
+polars.concat | - | rechunk=false, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | rechunk=false, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | rechunk=false, strict=unset | allowed -
+polars.concat | - | rechunk=true, parallel=false | allowed -
+polars.concat | - | rechunk=true, parallel=true | allowed -
+polars.concat | - | rechunk=true, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | rechunk=true, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | rechunk=true, strict=unset | allowed -
 polars.concat_str | Array(Int64, 2) | ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
 polars.concat_str | Array(Int64, 2) | ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
 polars.concat_str | Boolean | ignore_nulls=false | allowed String many
@@ -34657,6 +34750,39 @@ polars.time_ranges | UInt8 | closed=none, eager=false | allowed List(Time) many
 polars.time_ranges | UInt8 | closed=none, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 polars.time_ranges | UInt8 | closed=right, eager=false | allowed List(Time) many
 polars.time_ranges | UInt8 | closed=right, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+polars.union | - | how=align, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=align, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=align, strict=unset | allowed -
+polars.union | - | how=align_full, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=align_full, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=align_full, strict=unset | allowed -
+polars.union | - | how=align_inner, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=align_inner, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=align_inner, strict=unset | allowed -
+polars.union | - | how=align_left, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=align_left, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=align_left, strict=unset | allowed -
+polars.union | - | how=align_right, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=align_right, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=align_right, strict=unset | allowed -
+polars.union | - | how=diagonal, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=diagonal, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=diagonal, strict=unset | allowed -
+polars.union | - | how=diagonal_relaxed, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=diagonal_relaxed, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=diagonal_relaxed, strict=unset | allowed -
+polars.union | - | how=horizontal, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=horizontal, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=horizontal, strict=unset | allowed -
+polars.union | - | how=horizontal_extend, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=horizontal_extend, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=horizontal_extend, strict=unset | allowed -
+polars.union | - | how=vertical, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=vertical, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=vertical, strict=unset | allowed -
+polars.union | - | how=vertical_relaxed, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=vertical_relaxed, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.union | - | how=vertical_relaxed, strict=unset | allowed -
 polars.zeros | Array(Int64, 2) | dtype=Boolean, eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 polars.zeros | Array(Int64, 2) | dtype=Boolean, eager=true | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 polars.zeros | Array(Int64, 2) | dtype=Date, eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported

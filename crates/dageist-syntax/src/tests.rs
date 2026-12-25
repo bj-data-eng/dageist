@@ -1,6 +1,6 @@
 use crate::{
-    ArgumentKind, Comment, Expr, ExprKind, LiteralValue, Position, Span, SyntaxProblem, Trailer,
-    parse, print, print_line,
+    Argument, ArgumentKind, Comment, Expr, ExprKind, LiteralValue, Position, Span, SyntaxProblem,
+    Trailer, parse, print, print_line,
 };
 
 fn refused(text: &str) -> (SyntaxProblem, (usize, usize), (usize, usize)) {
@@ -414,6 +414,51 @@ fn an_attributes_comment_prints_on_its_own_line_before_the_dot() {
     assert_eq!(text, "(\n    lf\n    # step: sort_2\n    .sort()\n)\n");
     let again = parse(&text).expect("reads");
     assert_eq!(print(&again.expression), text);
+}
+
+#[test]
+fn a_comment_of_a_trailed_made_in_code_prints_before_its_head() {
+    let commented = |expression: Expr, comment: &str| {
+        let mut expression = expression;
+        let ExprKind::Trailed(trailed) = &mut expression.kind else {
+            panic!("an expression with trailers");
+        };
+        trailed.comments = vec![Comment::new(comment)];
+        expression
+    };
+    let call = |name: &str, argument: Expr| {
+        Expr::trailed(
+            Expr::name("pl"),
+            vec![
+                Trailer::attribute(name),
+                Trailer::call(vec![Argument::new(ArgumentKind::Positional(argument))]),
+            ],
+        )
+    };
+    let inner = commented(call("concat", Expr::name("lf")), " step: inner");
+    let outer = commented(
+        call("concat", Expr::new(ExprKind::List(vec![inner]))),
+        " step: outer",
+    );
+    assert_eq!(print_line(&outer), None);
+    let text = print(&outer);
+    assert_eq!(
+        text,
+        "# step: outer\npl.concat(\n    [\n        # step: inner\n        pl.concat(lf),\n    ],\n)\n"
+    );
+    // Read back, the comments are held apart, and the tree prints without them.
+    let read = parse(&text).expect("reads");
+    assert_eq!(read.comments.len(), 2);
+    assert_eq!(print(&read.expression), "pl.concat([pl.concat(lf)])\n");
+    // With a second call the first one stays on the line of `pl`.
+    let more = Expr::trailed(
+        commented(call("concat", Expr::name("lf")), " step: first"),
+        vec![Trailer::attribute("head"), Trailer::call(Vec::new())],
+    );
+    assert_eq!(
+        print(&more),
+        "(\n    # step: first\n    pl.concat(lf)\n    .head()\n)\n"
+    );
 }
 
 #[test]

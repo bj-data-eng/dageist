@@ -532,6 +532,45 @@ pub enum Rule {
     /// `coalesce` refuses at schema resolution too, and `include_nulls` merges. A `Struct` of no
     /// field takes the fields of the other.
     UpdateColumnsShareADtype,
+    /// `concat` and `union` with `how="vertical"` take tables of the same column names in the same
+    /// order. Polars resolves the schema of tables of one width whose dtypes stand at the same
+    /// positions under other names, and refuses them when it runs them; a later `head` or
+    /// `select` can hide it, as a `head` does in the in-memory engine where the tables that give
+    /// its rows have the same names, such as where one table alone has rows. Another number of
+    /// columns Polars refuses at schema resolution.
+    VerticalConcatColumnsMatch,
+    /// `concat` and `union` with `how="vertical"` or `"diagonal"` take a column that is a
+    /// `Decimal`, at any depth, at one precision and scale in every table that has it. Polars casts
+    /// each later table to the precision and scale of the first table that has the column, with no
+    /// error, in the in-memory and the streaming engine: where that dtype cannot hold a value, it
+    /// rounds it or gives a null.
+    ConcatDecimalsAreOneDtype,
+    /// `concat` and `union` with `how="vertical_relaxed"` or `"diagonal_relaxed"` take columns that
+    /// cast to their supertype. Polars finds the supertype of a column in all the tables, with the
+    /// union of the fields of a `Struct`, resolves the schema, and casts each table to it. It fails
+    /// when it runs on a value that does not cast, such as:
+    ///
+    /// - a `Duration`, a `List` or an `Array` cast to `String`;
+    /// - a `Duration` cast to a `Date` or a `Datetime`;
+    /// - a `Boolean` or a temporal value cast to a `Decimal`;
+    /// - a temporal or a `Decimal` value cast to a `Struct`;
+    /// - a number cast to a `Struct` of two fields or more, or of one field that is a `Struct`;
+    /// - a temporal, `Decimal`, `Categorical`, `Enum`, `List`, `Array` or `Struct` value cast to a
+    ///   `Binary`.
+    ///
+    /// A null and a table with no rows cast.
+    ConcatCastsToTheSupertype,
+    /// `concat` and `union` take no `strict`, which Polars deprecates.
+    ConcatTakesNoStrict,
+    /// `concat` and `union` with an `align` word, of two tables or more, take tables that have a
+    /// column in common: Python refuses them otherwise as it builds the call, with "'align'
+    /// strategy requires at least one common column".
+    AlignTakesACommonColumn,
+    /// `concat` and `union` with an `align` word take a column that two tables or more have in
+    /// every table, so that it is a key of the alignment: Python joins the tables on the columns
+    /// every table has, and Polars drops the values of a later table in a column that is no key,
+    /// with no error, or refuses the join for a duplicate column name.
+    AlignSharedColumnsAreKeys,
     /// The columns an `unpivot` turns into the one column of values have a supertype, as Polars
     /// finds it by taking each after the ones before: a `Binary`, a `Categorical` or an `Enum` has
     /// one with a `String`, the dtype `Null` and its own dtype, and with no other. Polars 2.2.0 and
@@ -820,8 +859,10 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 124] = [
+    pub const ALL: [Self; 130] = [
         Self::AliasIsNoJoinKey,
+        Self::AlignSharedColumnsAreKeys,
+        Self::AlignTakesACommonColumn,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
         Self::ArrayCutIsOfAConstant,
@@ -842,6 +883,9 @@ impl Rule {
         Self::BoundNeedsADtype,
         Self::ColumnPlaceIsInTheTable,
         Self::ConcatArrMeetsOneDtype,
+        Self::ConcatCastsToTheSupertype,
+        Self::ConcatDecimalsAreOneDtype,
+        Self::ConcatTakesNoStrict,
         Self::ConditionPredicateIsBoolean,
         Self::DateDiffTakesDatesOrTimes,
         Self::DecimalScaleIsInRange,
@@ -939,6 +983,7 @@ impl Rule {
         Self::UpdateKeyNamesAreNotRepeated,
         Self::UpdateKeysArePaired,
         Self::ValuesMeetInCount,
+        Self::VerticalConcatColumnsMatch,
         Self::WeekMaskHasABusinessDay,
         Self::WeekMaskIsSevenFlags,
         Self::WindowInputIsNotCounted,
@@ -964,10 +1009,16 @@ impl Rule {
             Self::ElementDtypeIsImplemented => "element-dtype-is-implemented",
             Self::ElementDtypeIsMeasured => "element-dtype-is-measured",
             Self::AliasIsNoJoinKey => "alias-is-no-join-key",
+            Self::AlignSharedColumnsAreKeys => "align-shared-columns-are-keys",
+            Self::AlignTakesACommonColumn => "align-takes-a-common-column",
             Self::NameKeepNeedsAColumn => "name-keep-needs-a-column",
             Self::AngleIsNotOfAStruct => "angle-is-not-of-a-struct",
             Self::AppendWithoutUpcastMeetsOneDtype => "append-without-upcast-meets-one-dtype",
             Self::ConcatArrMeetsOneDtype => "concat-arr-meets-one-dtype",
+            Self::ConcatCastsToTheSupertype => "concat-casts-to-the-supertype",
+            Self::ConcatDecimalsAreOneDtype => "concat-decimals-are-one-dtype",
+            Self::ConcatTakesNoStrict => "concat-takes-no-strict",
+            Self::VerticalConcatColumnsMatch => "vertical-concat-columns-match",
             Self::FormatPlacesAreTheArguments => "format-places-are-the-arguments",
             Self::ArrayCutIsOfAConstant => "array-cut-is-of-a-constant",
             Self::ArrayPlaceIsInTheWidth => "array-place-is-in-the-width",

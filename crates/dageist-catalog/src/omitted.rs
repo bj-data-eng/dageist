@@ -75,16 +75,38 @@ pub fn omitted_forms() -> &'static [OmittedForm] {
     OMITTED
 }
 
-const OMITTED: &[OmittedForm] = &[OmittedForm {
-    entry: "Expr.is_in",
-    parameter: "other",
-    form: "a collection nested as deeply as the value it follows, such as a column of its own dtype",
-    deprecation: "`is_in` with a collection of the same datatype is ambiguous and deprecated. \
+const OMITTED: &[OmittedForm] = &[
+    OmittedForm {
+        entry: "Expr.is_in",
+        parameter: "other",
+        form: "a collection nested as deeply as the value it follows, such as a column of its own dtype",
+        deprecation: "`is_in` with a collection of the same datatype is ambiguous and deprecated. \
         Please use `implode` to return to previous behavior.",
-    issue: "pola-rs/polars#22149",
-    bug: Some(
-        "`pl.lit(5).is_in(pl.lit(1))` panics in Polars 2.2.0. Polars makes a `Series` of the \
+        issue: "pola-rs/polars#22149",
+        bug: Some(
+            "`pl.lit(5).is_in(pl.lit(1))` panics in Polars 2.2.0. Polars makes a `Series` of the \
         unsupported dtype `Unknown(Int(1))`",
-    ),
-    rule: "is-in-takes-a-list",
-}];
+        ),
+        rule: "is-in-takes-a-list",
+    },
+    OmittedForm {
+        entry: "polars.concat",
+        parameter: "strict",
+        form: "`True` or `False`",
+        deprecation: "the `strict` parameter for `concat` is deprecated. `how='horizontal'` already \
+        requires equal heights; omit `strict`.",
+        issue: "pola-rs/polars#27965",
+        bug: None,
+        rule: "concat-takes-no-strict",
+    },
+    OmittedForm {
+        entry: "polars.union",
+        parameter: "strict",
+        form: "`True` or `False`",
+        deprecation: "the `strict` parameter for `union` is deprecated. `how='horizontal'` already \
+        requires equal heights; omit `strict`.",
+        issue: "pola-rs/polars#27965",
+        bug: None,
+        rule: "concat-takes-no-strict",
+    },
+];

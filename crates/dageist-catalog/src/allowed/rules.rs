@@ -608,6 +608,24 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ConcatArrMeetsOneDtype => {
             "The expressions of `concat_arr` must have one inner dtype, time unit and `Decimal` precision, and a literal without an explicit dtype stands only beside such literals, all integers or all floats. Cast them to one dtype."
         }
+        Rule::AlignSharedColumnsAreKeys => {
+            "An `align` word of `how` takes a column of two tables or more only where every table has it, as a key of the alignment. Rename or remove the column in a step before, or add it to the tables that lack it."
+        }
+        Rule::AlignTakesACommonColumn => {
+            "An `align` word of `how` takes tables that have a column in common, which it aligns their rows by. Give each table that column, or use another `how`."
+        }
+        Rule::ConcatCastsToTheSupertype => {
+            "Each column must cast to its supertype in all the tables, which `how=\"vertical_relaxed\"` and `how=\"diagonal_relaxed\"` cast it to. Cast the column to a dtype of the other tables in a step before."
+        }
+        Rule::ConcatDecimalsAreOneDtype => {
+            "A `Decimal` column must have one precision and scale in every table for `how=\"vertical\"` and `how=\"diagonal\"`, which cast it to those of the first table that has it and can round a value or give a null. Use `vertical_relaxed` or `diagonal_relaxed`, or cast the column in a step before."
+        }
+        Rule::ConcatTakesNoStrict => {
+            "`concat` and `union` take no `strict`, which Polars deprecates (pola-rs/polars#27965). `how=\"horizontal\"` takes tables of one height; use `how=\"horizontal_extend\"` to pad a shorter table with nulls."
+        }
+        Rule::VerticalConcatColumnsMatch => {
+            "`how=\"vertical\"` takes tables with the same column names in the same order. Select the columns in one order in a step before, or use `diagonal`, which matches columns by their names."
+        }
         // Polars refuses a placeholder with no expression, an expression with no placeholder and an
         // unmatched brace when it builds the call, whether the table has rows or not. It also reads
         // placeholders such as {0}, {name} and {:.2f}, which are not offered.
@@ -866,6 +884,11 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         Rule::AngleIsNotOfAStruct
         | Rule::AppendWithoutUpcastMeetsOneDtype
         | Rule::ConcatArrMeetsOneDtype
+        | Rule::ConcatCastsToTheSupertype
+        | Rule::ConcatDecimalsAreOneDtype
+        | Rule::ConcatTakesNoStrict
+        | Rule::AlignSharedColumnsAreKeys
+        | Rule::AlignTakesACommonColumn
         | Rule::DateDiffTakesDatesOrTimes
         | Rule::ArrayWidthIsALiteral
         | Rule::TimeRangeBoundIsNoStruct
@@ -971,6 +994,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::TypedListIsGivenAListDtype
         | Rule::TypedListMeetsOneDtype
         | Rule::ValuesMeetInCount
+        | Rule::VerticalConcatColumnsMatch
         | Rule::WeekMaskHasABusinessDay
         | Rule::WeekMaskIsSevenFlags
         | Rule::WindowInputIsNotCounted
@@ -1769,7 +1793,7 @@ pub fn forbids_update_fields(right: &Dtype, left: &Dtype) -> Option<(Rule, Strin
 
 /// The supertype of `held` and `next` where one of them is a dtype the tables have no class of,
 /// and `rule` where the two have none.
-fn opaque_supertype(
+pub(super) fn opaque_supertype(
     rule: Rule,
     held: &Dtype,
     next: &Dtype,
@@ -2234,6 +2258,10 @@ pub fn forbids_conversion(
             .map(|said| (Rule::NanosecondMomentHasAYear, said.to_owned()))
     };
     match entry {
+        // The form is one the catalogue omits as deprecated, whatever it is set to.
+        "polars.concat" | "polars.union" => word("strict")
+            .filter(|word| *word != "unset")
+            .map(|_| (Rule::ConcatTakesNoStrict, "`strict` is given".to_owned())),
         "Expr.str.to_date" => of_a_format(TemporalParse::Date),
         "Expr.str.to_datetime" => {
             let format = names
@@ -2774,6 +2802,11 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::AngleIsNotOfAStruct
         | Rule::AppendWithoutUpcastMeetsOneDtype
         | Rule::ConcatArrMeetsOneDtype
+        | Rule::ConcatCastsToTheSupertype
+        | Rule::ConcatDecimalsAreOneDtype
+        | Rule::ConcatTakesNoStrict
+        | Rule::AlignSharedColumnsAreKeys
+        | Rule::AlignTakesACommonColumn
         | Rule::DateDiffTakesDatesOrTimes
         | Rule::ArrayWidthIsALiteral
         | Rule::TimeRangeBoundIsNoStruct
@@ -2831,6 +2864,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::TypedListIsGivenAListDtype
         | Rule::TypedListMeetsOneDtype
         | Rule::ValuesMeetInCount
+        | Rule::VerticalConcatColumnsMatch
         | Rule::WeekMaskHasABusinessDay
         | Rule::WeekMaskIsSevenFlags
         | Rule::WindowInputIsNotCounted

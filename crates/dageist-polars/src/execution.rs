@@ -332,7 +332,7 @@ struct StepRun {
 }
 
 // Start with a fresh Polars cache, leaving any sibling LazyFrames with their own arenas.
-fn own_plan(frame: LazyFrame) -> LazyFrame {
+pub(crate) fn own_plan(frame: LazyFrame) -> LazyFrame {
     let optimizations = frame.get_current_optimizations();
     LazyFrame::from_logical_plan(frame.logical_plan, optimizations)
 }

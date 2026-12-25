@@ -17,6 +17,7 @@ mod ordering;
 mod parsing;
 pub(super) mod reading;
 mod rolling;
+mod several_tables;
 mod statistics;
 mod strings;
 mod two_tables;
@@ -1036,6 +1037,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Function(horizontal::polars_coalesce),
     ),
     ("polars.col", Build::Function(functions::polars_col)),
+    ("polars.concat", Build::Frame(several_tables::concat_tables)),
     (
         "polars.concat_arr",
         Build::Function(gathering::polars_concat_arr),
@@ -1164,6 +1166,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "polars.time_ranges",
         Build::Function(functions::polars_time_ranges),
     ),
+    ("polars.union", Build::Frame(several_tables::union_tables)),
     ("polars.when", Build::Condition(conditions::polars_when)),
     (
         "polars.zeros",

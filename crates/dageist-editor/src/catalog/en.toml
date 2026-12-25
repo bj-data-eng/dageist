@@ -3260,6 +3260,36 @@ hint = "raise an error for an out-of-bounds index instead of ignoring it"
 name = "element"
 hint = "element being evaluated in an eval or filter expression"
 
+[entries."polars.union"]
+name = "union"
+hint = "tables put together as concat puts them, with no order of the rows kept"
+head = "Union tables"
+
+[entries."polars.union".parameters.items]
+name = "items"
+hint = "tables after this table, in order"
+
+[entries."polars.union".parameters.how]
+name = "how"
+hint = "vertical forms put the rows below one another, horizontal forms the columns side by side, align forms join the tables by the columns every table has and sort the rows by them; relaxed forms cast to a supertype, with null for a value it cannot hold, or an error for one that a Decimal supertype cannot hold; diagonal forms fill missing columns with null, and drop a table with no columns, with its rows, beside a table that has columns; horizontal refuses tables with columns of different heights, and horizontal_extend pads the shorter ones with nulls"
+
+[entries."polars.union".parameters.how.choices]
+vertical = "vertical"
+vertical_relaxed = "vertical_relaxed"
+diagonal = "diagonal"
+diagonal_relaxed = "diagonal_relaxed"
+horizontal = "horizontal"
+horizontal_extend = "horizontal_extend"
+align = "align"
+align_full = "align_full"
+align_inner = "align_inner"
+align_left = "align_left"
+align_right = "align_right"
+
+[entries."polars.union".parameters.strict]
+name = "strict"
+hint = "deprecated: omit it, and use horizontal_extend to pad a shorter table"
+
 [entries."polars.when"]
 name = "when"
 hint = "start of a when-then-otherwise expression"
@@ -3573,6 +3603,7 @@ hint = "dtype of the resulting expression"
 [summary]
 no_columns = "no columns"
 columns = "{count} columns"
+tables = "{count} tables"
 sorted_by = "by {columns}"
 grouped_by = "by {columns}"
 joined_on = "{table} on {columns}"
@@ -5836,6 +5867,44 @@ hint = "columns to collect into a List column"
 [entries."polars.list".parameters.more_exprs]
 name = "more_exprs"
 hint = "more columns to collect"
+
+[entries."polars.concat"]
+name = "concat"
+hint = "tables put together one below another or side by side, as how says"
+head = "Concatenate tables"
+
+[entries."polars.concat".parameters.items]
+name = "items"
+hint = "tables after this table, in order"
+
+[entries."polars.concat".parameters.how]
+name = "how"
+hint = "vertical forms put the rows below one another, horizontal forms the columns side by side, align forms join the tables by the columns every table has and sort the rows by them; relaxed forms cast to a supertype, with null for a value it cannot hold, or an error for one that a Decimal supertype cannot hold; diagonal forms fill missing columns with null, and drop a table with no columns, with its rows, beside a table that has columns; horizontal refuses tables with columns of different heights, and horizontal_extend pads the shorter ones with nulls"
+
+[entries."polars.concat".parameters.how.choices]
+vertical = "vertical"
+vertical_relaxed = "vertical_relaxed"
+diagonal = "diagonal"
+diagonal_relaxed = "diagonal_relaxed"
+horizontal = "horizontal"
+horizontal_extend = "horizontal_extend"
+align = "align"
+align_full = "align_full"
+align_inner = "align_inner"
+align_left = "align_left"
+align_right = "align_right"
+
+[entries."polars.concat".parameters.rechunk]
+name = "rechunk"
+hint = "put the result in contiguous memory"
+
+[entries."polars.concat".parameters.parallel]
+name = "parallel"
+hint = "allow the tables to be computed in parallel"
+
+[entries."polars.concat".parameters.strict]
+name = "strict"
+hint = "deprecated: omit it, and use horizontal_extend to pad a shorter table"
 
 [entries."polars.concat_arr"]
 name = "concat_arr"

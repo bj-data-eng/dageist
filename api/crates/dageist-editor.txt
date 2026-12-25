@@ -265,6 +265,8 @@ pub dageist_editor::catalog::SummaryPhrase::Renamed::to: &'a str
 pub dageist_editor::catalog::SummaryPhrase::Separator
 pub dageist_editor::catalog::SummaryPhrase::SortedBy
 pub dageist_editor::catalog::SummaryPhrase::SortedBy::columns: &'a str
+pub dageist_editor::catalog::SummaryPhrase::Tables
+pub dageist_editor::catalog::SummaryPhrase::Tables::count: usize
 pub dageist_editor::catalog::SummaryPhrase::Value
 pub dageist_editor::catalog::SummaryPhrase::Worked
 impl dageist_editor::catalog::SummaryPhrase<'_>
@@ -291,10 +293,11 @@ pub dageist_editor::catalog::SummaryWord::PivotedOn
 pub dageist_editor::catalog::SummaryWord::Renamed
 pub dageist_editor::catalog::SummaryWord::Separator
 pub dageist_editor::catalog::SummaryWord::SortedBy
+pub dageist_editor::catalog::SummaryWord::Tables
 pub dageist_editor::catalog::SummaryWord::Value
 pub dageist_editor::catalog::SummaryWord::Worked
 impl dageist_editor::catalog::SummaryWord
-pub const dageist_editor::catalog::SummaryWord::ALL: [Self; 23]
+pub const dageist_editor::catalog::SummaryWord::ALL: [Self; 24]
 pub const fn dageist_editor::catalog::SummaryWord::key(self) -> &'static str
 pub const fn dageist_editor::catalog::SummaryWord::placeholders(self) -> &'static [&'static str]
 pub enum dageist_editor::catalog::WordsError

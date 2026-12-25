@@ -166,6 +166,10 @@ export const GAPS: readonly Gap[] = [
     reason:
       'the join keys of each table are given in `left_on` and `right_on`, so `on`, the keys both tables share, is not offered by design',
   },
+  {
+    cover: { kind: 'stepParameter', entry: 'polars.concat', parameter: 'strict' },
+    reason: 'Polars deprecates `strict`, so the catalogue omits it and it is not offered by design',
+  },
   // The columns of the second table of a step (#638).
   {
     cover: { kind: 'secondTable', entry: 'LazyFrame.join_where', parameter: 'predicates' },
