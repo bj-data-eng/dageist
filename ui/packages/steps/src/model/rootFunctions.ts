@@ -18,6 +18,7 @@ import type { CallView, EntryView, ParameterView } from '@dageist/host';
 
 import { CONDITION_PREDICATES, conditionId } from './catalogue';
 import { expressionOf, namedArgumentOf, shapeOf } from './doc';
+import type { LabelledItem } from './items';
 
 /**
  * The colour the name of a root function of an expression is written in, a call's own: the
@@ -153,28 +154,35 @@ export function valuesOf(list: ValueList, call: CallView): readonly ListedValue[
 }
 
 /**
- * Returns what the values of the list that `of` names are called in a parameter that holds one
- * value for each: a column by its name, any other value by its index in the list. A value with no
- * pick is left out.
+ * Returns the values of the list that `of` names, for a parameter that holds one value for each: a
+ * column by its name, any other value by its index in the list. A value with no pick is left out,
+ * and is counted where the document holds it.
  */
 export function valueLabels(
   entry: EntryView | null,
   call: CallView,
   of: string,
-): readonly string[] {
+): readonly LabelledItem[] {
   const list = rootFunctionLayoutOf(entry).lists.find(
     (held) => held.rest.name === of || held.head?.name === of,
   );
   if (list === undefined) return [];
-  return valuesOf(list, call).flatMap(({ parameter, item }, index) => {
-    const argument = namedArgumentOf(call, parameter.name);
-    const held =
-      item === null ? argument : argument?.kind === 'list' ? argument.items[item] : undefined;
-    const expression = expressionOf(held);
-    const shape = expression === null ? null : shapeOf(expression);
-    if (shape === null || shape.kind === 'unset') return [];
-    return [shape.kind === 'column' ? shape.name : `value ${String(index + 1)}`];
-  });
+  return valuesOf(list, call)
+    .map(({ parameter, item }, drawn) => {
+      const argument = namedArgumentOf(call, parameter.name);
+      const held =
+        item === null ? argument : argument?.kind === 'list' ? argument.items[item] : undefined;
+      return { held, drawn };
+    })
+    .filter(({ held }) => held !== undefined)
+    .flatMap(({ held, drawn }, index) => {
+      const expression = expressionOf(held);
+      const shape = expression === null ? null : shapeOf(expression);
+      if (shape === null || shape.kind === 'unset') return [];
+      return [
+        { label: shape.kind === 'column' ? shape.name : `value ${String(drawn + 1)}`, index },
+      ];
+    });
 }
 
 /** What opens as soon as a function is picked, so that the person goes on to the first thing it needs. */

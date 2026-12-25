@@ -77,7 +77,6 @@ import {
   keySegment,
   methodSegment,
   parameterSegment,
-  shapeOf,
   under,
   valueSegment,
 } from './model/doc';
@@ -85,6 +84,7 @@ import { groupLayoutOf } from './model/group';
 import type { Schema } from './model/schema';
 import { joinTableAction } from './model/actions';
 import { columnsReadBy, findTable, tableReadBy, tablesOf } from './model/inputs';
+import { keyLabels } from './model/items';
 import { ReadTableContext } from './origins';
 import { chosenOptions } from './model/offers';
 import type { PreparedStep, ProblemPart, ProblemSaid } from './model/report';
@@ -160,27 +160,6 @@ export function frameRequest(
     columns: schema.map((column) => column.name),
     tables: tables.map((table) => table.name),
   };
-}
-
-/**
- * Returns the items a parameter that follows the parameter `of` holds one value for each of: the
- * keys of a sort that are given, each by the name of its column or else its index in the list, and
- * the columns of `set_sorted`, which are the names of `column` and then those of `more_columns`.
- */
-function keyLabels(call: CallView, of: string): readonly string[] {
-  const keys = namedArgumentOf(call, of);
-  if (keys?.kind === 'columns') {
-    const more = namedArgumentOf(call, 'more_columns');
-    const items = more?.kind === 'list' ? more.items : [];
-    return [keys, ...items].flatMap((item) => (item.kind === 'columns' ? item.names : []));
-  }
-  if (keys?.kind !== 'list') return [];
-  return keys.items.flatMap((item, index) => {
-    const expression = expressionOf(item);
-    const shape = expression === null ? null : shapeOf(expression);
-    if (shape === null || shape.kind === 'unset') return [];
-    return [shape.kind === 'column' ? shape.name : `key ${String(index + 1)}`];
-  });
 }
 
 interface HeadProps {

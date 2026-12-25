@@ -294,8 +294,11 @@ describe('the values of a list', () => {
       { parameter: 'exprs', value: columnArgument('a') },
       { parameter: 'more_exprs', value: { kind: 'list', items: [chained] } },
     ]);
-    expect(valueLabels(entry, given, 'exprs')).toEqual(['a', 'value 2']);
-    // A value with no pick is not a key yet.
+    expect(valueLabels(entry, given, 'exprs')).toEqual([
+      { label: 'a', index: 0 },
+      { label: 'value 2', index: 1 },
+    ]);
+    // A value with no pick is not listed.
     expect(
       valueLabels(
         entry,
@@ -310,6 +313,25 @@ describe('the values of a list', () => {
     ).toEqual([]);
     expect(valueLabels(entry, given, 'no_such_parameter')).toEqual([]);
     expect(valueLabels(null, given, 'exprs')).toEqual([]);
+  });
+
+  it('are counted as the engine counts them: with a value that is not picked, and without a first value the document does not hold', () => {
+    const entry = entryOf('polars.arg_sort_by');
+    const more = {
+      parameter: 'more_exprs',
+      value: { kind: 'list', items: [columnArgument('b')] },
+    } as const;
+    const notPicked = {
+      parameter: 'exprs',
+      value: { kind: 'expression', root: { kind: 'hole' }, methods: [] },
+    } as const;
+
+    expect(valueLabels(entry, call('polars.arg_sort_by', [notPicked, more]), 'exprs')).toEqual([
+      { label: 'b', index: 1 },
+    ]);
+    expect(valueLabels(entry, call('polars.arg_sort_by', [more]), 'exprs')).toEqual([
+      { label: 'b', index: 0 },
+    ]);
   });
 });
 

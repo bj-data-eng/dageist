@@ -94,6 +94,7 @@ import { formChoices, formName, formOf, takesBothForms } from './model/forms';
 import { findColumn } from './model/schema';
 import type { Dtype, Schema } from './model/schema';
 import { columnsReadBy, findInput, tableReadBy } from './model/inputs';
+import type { LabelledItem } from './model/items';
 import type { Layout } from './model/ordering';
 import {
   dragInBlock,
@@ -138,7 +139,7 @@ export interface Surroundings {
   /** The rows the parameter's columns are picked from. */
   readonly schema: Schema;
   /** Returns the items of the parameter named `of`, for a parameter that holds one value for each. */
-  readonly items: (of: string) => readonly string[];
+  readonly items: (of: string) => readonly LabelledItem[];
   /** What a key of the pairs may name besides the columns of the table, where it may name more. */
   readonly newColumnKey?: NewColumnKey | null | undefined;
   /**
@@ -1409,14 +1410,14 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
       kind.kind === 'choice' ? kind.words.find((choice) => choice.word === word)?.shown : undefined;
     return { label: shown ?? word, quoted: false };
   };
-  const entries: Entry[] = items.map((item, index) => {
+  const entries: Entry[] = items.map(({ label, index }) => {
     const word = shownWord(valueFor(index));
     // A column can be named twice, so the index is part of the id.
     return {
-      id: `${String(index)}:${item}`,
+      id: `${String(index)}:${label}`,
       wrong: false,
       blocks: [
-        { label: item, tone: 'column', look: 'plain' },
+        { label, tone: 'column', look: 'plain' },
         { label: word.label, tone: 'value', look: word.quoted ? 'quoted' : 'plain' },
       ],
     };
@@ -1462,12 +1463,11 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
         counted(
           `${parameter.shown} for each item of ${of}`,
           items
-            .map((item, index) => ({ item, index }))
-            .filter(({ item }) => matches(typed, item))
-            .map(({ item, index }) => {
+            .filter(({ label }) => matches(typed, label))
+            .map(({ label, index }) => {
               const word = valueFor(index);
               return offer(
-                item,
+                label,
                 'column',
                 shownWord(word).label,
                 () => {
@@ -1483,12 +1483,12 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
                   }
                 },
                 {
-                  id: `each:${String(index)}:${item}`,
+                  id: `each:${String(index)}:${label}`,
                   act: true,
                   extra: (
                     <EachControl
                       parameter={parameter}
-                      item={item}
+                      item={label}
                       value={word}
                       onChange={(request) => {
                         void edits.setForItem(callPath, parameter.name, index, request);
