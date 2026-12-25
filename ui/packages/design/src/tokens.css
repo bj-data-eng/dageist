@@ -100,21 +100,50 @@
 
 /*
  * A word that can be pressed keeps room round its letters for the fill it
- * takes when pointed at, and that room is what stands between two words. In
- * a list the comma follows its word directly, tucked into that room.
+ * takes when pointed at, and that room is what stands between two words. A
+ * comma and a colon follow their word directly, tucked into that room, and
+ * so do the name of an argument before its value and the brackets round one.
  */
-.dg-many .dg-entry > .dg-quiet {
+/* It takes no room besides that, so it never goes to the next line without its word. */
+.dg-tight {
+  display: inline-block;
   margin-left: -6px;
+  width: 6px;
+  text-indent: 0;
 }
 
-/* The second word of an entry, such as a field's direction, sits close to the first. */
-.dg-many .dg-entry > span + span > .dg-token {
+.dg-lead:has(> .dg-argument),
+.dg-part-name:has(> .dg-argument) {
+  margin-right: -6px;
+}
+
+.dg-part-name > .dg-argument {
+  padding-right: 0;
+}
+
+/* A quiet word after a comma stands where a word that can be pressed would. */
+.dg-tight + .dg-quiet,
+.dg-paired + .dg-quiet:not(.dg-tight),
+.dg-tight + .dg-paired > .dg-lead > .dg-quiet:first-child,
+.dg-paired + .dg-paired > .dg-lead > .dg-quiet:first-child,
+.dg-line > .dg-paired:first-child > .dg-lead > .dg-quiet:first-child {
+  padding-left: 7px;
+}
+
+.dg-open {
+  margin-right: -6px;
+  padding-left: 7px;
+}
+
+.dg-close {
   margin-left: -6px;
+  padding-right: 7px;
 }
 
 /* A quiet word that starts a line stands where a word that can be pressed would. */
 .dg-line > .dg-quiet:first-child,
-.dg-line > .dg-link:first-child > .dg-quiet:first-child {
+.dg-line > .dg-chain:first-child > .dg-chain-start + .dg-link > .dg-quiet:first-child,
+.dg-line > .dg-chain[data-dg-broken]:first-child > .dg-link > .dg-quiet:first-child {
   padding-left: 7px;
 }
 
@@ -239,9 +268,9 @@
 }
 
 /*
- * A caret and the syntax unit after it are one unit, which goes to the next line whole, so an
- * expression breaks across lines before a caret. A unit that is wider than the line wraps within
- * itself, after its caret.
+ * A caret and the syntax unit after it are one unit. The units of an expression stand on one line
+ * where they fit on it, and each on a line of its own where they do not. A unit that is wider than
+ * the line wraps within itself, after its caret.
  */
 .dg-link {
   display: inline-flex;
@@ -260,15 +289,56 @@
   flex: none;
 }
 
-/* A unit that sets something out on lines of its own is a line itself, so what follows it comes after them. */
+/*
+ * A unit on a line of its own is a line itself. So is one that sets something out on lines of its
+ * own, so what follows it comes after them. What follows the last unit stands beside it.
+ */
+.dg-chain[data-dg-broken] > .dg-link:not(:last-child),
 .dg-link:has(.dg-lines, .dg-parts) {
   display: flex;
 }
 
-/* Such a unit that starts a line stands where any other start of a line does, not where a wrapped word does. */
-.dg-line > .dg-link:first-child:has(.dg-lines, .dg-parts) {
+/* A chain that starts a line stands where any other start of a line does, not where a wrapped word does. */
+.dg-line > .dg-chain[data-dg-broken]:first-child > .dg-link {
   margin-left: -3ch;
   max-width: calc(100% + 3ch);
+}
+
+/* A value and what says what it is, which stay on one line. */
+.dg-paired {
+  display: inline-flex;
+  max-width: 100%;
+  text-indent: 0;
+  vertical-align: top;
+}
+
+.dg-lead {
+  flex: none;
+}
+
+.dg-paired > :last-child {
+  min-width: 0;
+}
+
+.dg-paired[data-dg-under] {
+  flex-wrap: wrap;
+}
+
+.dg-paired[data-dg-under] > :last-child {
+  flex-basis: 100%;
+}
+
+/* A new name and its equals sign, which stay on one line. */
+.dg-name {
+  display: inline-block;
+  max-width: 100%;
+  text-indent: 0;
+}
+
+/* A name that a line would part from what it holds begins the next line. */
+.dg-assigned[data-dg-down]::before {
+  content: '\A';
+  white-space: pre;
 }
 
 /* ------------------------------------------------------------------ */

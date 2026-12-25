@@ -16,7 +16,6 @@ describe('the declared gaps', () => {
     expect(sorted(GAPS.map((gap) => coverKey(gap.cover)))).toEqual(
       sorted([
         'action argument extend',
-        'action argument remove',
         'action argument set',
         'action argument unwrap',
         'action argument wrap',

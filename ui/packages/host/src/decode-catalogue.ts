@@ -278,6 +278,7 @@ const readParameter: Decode<ParameterView> = readRecord(
     'defaultSetting',
     'contextPosition',
     'columnsOf',
+    'keywordOnly',
     'offered',
   ],
   (properties, path) => ({
@@ -295,6 +296,7 @@ const readParameter: Decode<ParameterView> = readRecord(
       readNullable(readContextPosition),
     ),
     columnsOf: readProperty(properties, path, 'columnsOf', readNullable(readString)),
+    keywordOnly: readProperty(properties, path, 'keywordOnly', readBoolean),
     offered: readProperty(properties, path, 'offered', readBoolean),
   }),
 );

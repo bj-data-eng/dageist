@@ -36,6 +36,11 @@ export interface Shown {
 /** The words a Boolean is shown as, as the engine writes one: Python's. */
 const BOOLEAN_WORDS = { true: 'True', false: 'False', none: 'None' } as const;
 
+/** Returns the word a Boolean is shown as. */
+export function booleanWord(value: boolean): string {
+  return value ? BOOLEAN_WORDS.true : BOOLEAN_WORDS.false;
+}
+
 /** How many items of a list are shown before the rest are counted. */
 export const LIST_ITEMS_SHOWN = 5;
 
@@ -56,11 +61,7 @@ function itemWord(item: ArgumentView): string | null {
       return `"${truncated}"`;
     }
     case 'boolean':
-      return item.value === null
-        ? BOOLEAN_WORDS.none
-        : item.value
-          ? BOOLEAN_WORDS.true
-          : BOOLEAN_WORDS.false;
+      return item.value === null ? BOOLEAN_WORDS.none : booleanWord(item.value);
     default:
       // A list holds numeric, string and Boolean literals, and no list or expression.
       return null;
@@ -102,7 +103,7 @@ export function shownOf(argument: ArgumentView | undefined): Shown | null {
     case 'boolean':
       return argument.value === null
         ? null
-        : { isString: false, shown: argument.value ? BOOLEAN_WORDS.true : BOOLEAN_WORDS.false };
+        : { isString: false, shown: booleanWord(argument.value) };
     case 'list': {
       const line = listLine(argument.items);
       return line === null ? null : { isString: false, shown: line };

@@ -261,6 +261,11 @@ export interface ParameterView {
    */
   readonly columnsOf: string | null;
   /**
+   * Whether Python takes the parameter only by its name. A starred or double-starred parameter is
+   * not one.
+   */
+  readonly keywordOnly: boolean;
+  /**
    * Whether the editor offers the parameter among a method's options. One that is not is in
    * Python's signature and changes nothing here.
    */

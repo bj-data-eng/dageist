@@ -8,11 +8,23 @@
  * drawn in the same tokens.
  */
 
-export { Token, Equals, Seam, Word } from './Token';
-export type { TokenProps, Look, Tone } from './Token';
+export {
+  ArgumentName,
+  CloseBracket,
+  Colon,
+  Comma,
+  Equals,
+  OpenBracket,
+  Seam,
+  Token,
+  Word,
+} from './Token';
+export type { BracketKind, Look, Tone, TokenProps } from './Token';
 export { FreshContext, Line, Lines, Note, Notes } from './Lists';
 export type { Fresh } from './Lists';
 export {
+  Assigned,
+  Chain,
   Dragged,
   Dtype,
   FixedWord,
@@ -21,6 +33,7 @@ export {
   GivenSelect,
   Ground,
   Method,
+  Paired,
   ParameterName,
   ArgumentCell,
   ParameterGrid,

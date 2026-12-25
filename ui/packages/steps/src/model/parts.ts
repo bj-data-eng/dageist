@@ -382,10 +382,13 @@ export const PARTS = {
       extend: ARGUMENT_IS_ONE_WORD,
       wrap: ARGUMENT_IS_ONE_WORD,
       unwrap: ARGUMENT_IS_ONE_WORD,
-      fill: WORD_WAITS,
+      fill: {
+        state: 'elsewhere',
+        by: 'the word that waits in it, or the name of the method, whose list adds it where the method can be called without it',
+      },
       remove: {
-        state: 'missing',
-        reason: 'the list of the first argument of a method replaces it and cannot leave it empty',
+        state: 'elsewhere',
+        by: 'the name of the method, whose list takes it away where the method can be called without it',
       },
     },
   },

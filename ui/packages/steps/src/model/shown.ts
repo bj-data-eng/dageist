@@ -13,6 +13,7 @@ import type {
   ParameterView,
 } from '@dageist/host';
 
+import { isArgumentDrawn } from './arguments';
 import { casesOf } from './cases';
 import type { Catalogue } from './catalogue';
 import {
@@ -111,9 +112,9 @@ class Walk {
     this.add('method');
     const entry = this.entryOf(call);
     const rule = argumentRule(entry);
-    if (rule !== null) {
+    const given = rule === null ? undefined : namedArgumentOf(call, rule.parameter.name);
+    if (rule !== null && isArgumentDrawn(rule.parameter, given, false)) {
       this.add('argument');
-      const given = namedArgumentOf(call, rule.parameter.name);
       if (rule.parameter.shape.shape === 'many' && given?.kind === 'list') {
         if (given.items.length > 0) this.add('argumentItem');
       }

@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest';
+
+import type { ArgumentView, CallView, EntryView, ParameterView } from '@dageist/host';
+import { decodeCatalogue } from '@dageist/host';
+
+import catalogueFixture from '../../../host/fixtures/catalogue.json';
+import { calls, col, expressionFrom } from '../../test-support/expressions';
+import { bracketsOf, isArgumentDrawn, isByPosition, isForEvery } from './arguments';
+
+const catalogue = decodeCatalogue(catalogueFixture);
+
+/** The entry of the catalogue called `id`. */
+function entryOf(id: string): EntryView {
+  const found = catalogue.entries.find((entry) => entry.id === id);
+  if (found === undefined) throw new Error(`no entry ${id}`);
+  return found;
+}
+
+/** The parameter `name` of the entry `id`. */
+function parameterOf(id: string, name: string): ParameterView {
+  const found = entryOf(id).parameters.find((parameter) => parameter.name === name);
+  if (found === undefined) throw new Error(`no parameter ${name} of ${id}`);
+  return found;
+}
+
+const REGION = expressionFrom(calls(col('region')));
+const QUANTITY = expressionFrom(calls(col('quantity')));
+
+/** The list of `items`. */
+function list(...items: ArgumentView[]): ArgumentView {
+  return { kind: 'list', items };
+}
+
+/** The Boolean `value`. */
+function boolean(value: boolean): ArgumentView {
+  return { kind: 'boolean', value };
+}
+
+/** Which arguments of a call of `id` that holds `given` are written without their names. */
+function unnamed(id: string, ...given: readonly string[]): readonly string[] {
+  const call: CallView = {
+    entry: id,
+    arguments: given.map((parameter) => ({ parameter, value: REGION })),
+  };
+  return given.filter((name) => isByPosition(entryOf(id), call, parameterOf(id, name)));
+}
+
+describe('an argument that is written without its name', () => {
+  // The signatures are those of the Python API.
+  it('is the first one, and none after it', () => {
+    // is_between(lower_bound, upper_bound, closed='both')
+    expect(unnamed('Expr.is_between', 'lower_bound', 'upper_bound', 'closed')).toEqual([
+      'lower_bound',
+    ]);
+    // rank(method='average', *, descending=False, seed=None)
+    expect(unnamed('Expr.rank', 'method', 'descending')).toEqual(['method']);
+  });
+
+  it('is not a first one that Python takes only by its name', () => {
+    // str.to_integer(*, base=10, ...) and cum_sum(*, reverse=False)
+    expect(unnamed('Expr.str.to_integer', 'base')).toEqual([]);
+    expect(unnamed('Expr.cum_sum', 'reverse')).toEqual([]);
+  });
+
+  it('is one of a starred parameter where every one before it is given without its name', () => {
+    // over(partition_by=None, *more_exprs, order_by=None, ...)
+    expect(unnamed('Expr.over', 'partition_by', 'more_exprs', 'order_by')).toEqual([
+      'partition_by',
+      'more_exprs',
+    ]);
+    expect(unnamed('Expr.over', 'more_exprs', 'order_by')).toEqual([]);
+  });
+
+  it('is no keyword argument, which has a name of its own', () => {
+    expect(unnamed('Expr.filter', 'predicates', 'constraints')).toEqual(['predicates']);
+  });
+});
+
+describe('the first argument of a method', () => {
+  const characters = parameterOf('Expr.str.strip_chars', 'characters');
+
+  it('is not drawn where it is not given and the method runs without it', () => {
+    expect(isArgumentDrawn(characters, undefined, false)).toBe(false);
+    expect(isArgumentDrawn(characters, REGION, false)).toBe(true);
+  });
+
+  it('is drawn as a slot that waits where the method needs it or the engine refuses the method', () => {
+    expect(isArgumentDrawn(parameterOf('Expr.sort_by', 'by'), undefined, false)).toBe(true);
+    expect(isArgumentDrawn(parameterOf('Expr.over', 'partition_by'), undefined, true)).toBe(true);
+  });
+});
+
+/** An argument after its name, with none after it. */
+const NAMED = { named: true, followed: false };
+
+describe('the brackets of an argument', () => {
+  it('are those of a list round more than one item, and none round one', () => {
+    const orderBy = parameterOf('Expr.over', 'order_by');
+    expect(bracketsOf(orderBy, list(REGION, QUANTITY), NAMED)).toBe('list');
+    expect(bracketsOf(orderBy, list(REGION), NAMED)).toBeNull();
+    expect(bracketsOf(orderBy, undefined, NAMED)).toBeNull();
+  });
+
+  it('are those of a list round more than one column, also in one argument', () => {
+    const on = parameterOf('LazyFrame.unpivot', 'on');
+    expect(bracketsOf(on, { kind: 'columns', names: ['region', 'quantity'] }, NAMED)).toBe('list');
+    expect(bracketsOf(on, { kind: 'columns', names: ['region'] }, NAMED)).toBeNull();
+  });
+
+  it('are those of a dictionary round a value for each item, and none round one for every item', () => {
+    const descending = parameterOf('LazyFrame.sort', 'descending');
+    expect(bracketsOf(descending, list(boolean(true), boolean(false)), NAMED)).toBe('dictionary');
+    expect(bracketsOf(descending, boolean(true), NAMED)).toBeNull();
+    expect(bracketsOf(descending, list(boolean(true)), NAMED)).toBeNull();
+  });
+
+  it('are those of a dictionary round pairs, and none round keyword arguments or one dtype', () => {
+    const pairs: ArgumentView = {
+      kind: 'pairs',
+      pairs: [
+        { key: { kind: 'columns', names: ['region'] }, value: { kind: 'dtype', name: 'String' } },
+      ],
+    };
+    const dtypes = parameterOf('LazyFrame.cast', 'dtypes');
+    expect(bracketsOf(dtypes, pairs, NAMED)).toBe('dictionary');
+    expect(bracketsOf(dtypes, { kind: 'dtype', name: 'String' }, NAMED)).toBeNull();
+    expect(bracketsOf(parameterOf('polars.struct', 'named_exprs'), pairs, NAMED)).toBeNull();
+  });
+
+  it('are those of a list without its name, where another argument follows it on its line', () => {
+    const on = parameterOf('LazyFrame.unpivot', 'on');
+    const columns: ArgumentView = { kind: 'columns', names: ['region', 'quantity'] };
+    expect(bracketsOf(on, columns, { named: false, followed: true })).toBe('list');
+    expect(bracketsOf(on, columns, { named: false, followed: false })).toBeNull();
+  });
+
+  it('are none round the arguments of a starred parameter without its name', () => {
+    const more = parameterOf('Expr.over', 'more_exprs');
+    expect(bracketsOf(more, list(REGION, QUANTITY), { named: false, followed: true })).toBeNull();
+    expect(bracketsOf(more, list(REGION, QUANTITY), NAMED)).toBe('list');
+  });
+
+  it('are none round one value', () => {
+    expect(bracketsOf(parameterOf('Expr.is_between', 'upper_bound'), REGION, NAMED)).toBeNull();
+  });
+});
+
+describe('one value for every item', () => {
+  it('is a value alone or a list of one', () => {
+    expect(isForEvery(boolean(true))).toBe(true);
+    expect(isForEvery(list(boolean(true)))).toBe(true);
+    expect(isForEvery(list(boolean(true), boolean(false)))).toBe(false);
+  });
+});

@@ -30,8 +30,15 @@ import type {
   LiteralTargetKind,
   ValueRequest,
 } from '@dageist/host';
-import type { Entry, Offer, OfferGroup } from '@dageist/design';
+import type { BracketKind, Entry, Offer, OfferGroup } from '@dageist/design';
 import {
+  ArgumentName,
+  Assigned,
+  CloseBracket,
+  Colon,
+  Comma,
+  OpenBracket,
+  Paired,
   Token,
   entriesInView,
   FreshContext,
@@ -68,6 +75,7 @@ import { anyColumn, counted, columnOffers, matches, offer, titled } from './offe
 import { ReadTableContext, useColumnHint } from './origins';
 import { useListState, useContextPositions } from './contextPositions';
 import { usePreparedStep } from './engine';
+import { bracketsOf, isByPosition, isForEvery } from './model/arguments';
 import type { ColumnFollower, ColumnsChange } from './model/columns';
 import { columnFollowers, columnsAction, columnsHeld } from './model/columns';
 import type { LiteralType, NewColumnKey } from './model/controls';
@@ -88,6 +96,7 @@ import {
   itemSegment,
   keySegment,
   listedOf,
+  namedArgumentOf,
   pathKey,
   under,
   valueSegment,
@@ -111,7 +120,7 @@ import {
 import type { PreparedOption, PreparedReading } from './model/offers';
 import { insertionPointRequest, within } from './model/insertionPoint';
 import type { Shown } from './model/values';
-import { shownOf } from './model/values';
+import { booleanWord, shownOf } from './model/values';
 import {
   HOLE,
   canBeLeftUnpicked,
@@ -203,7 +212,7 @@ function useIsFresh(id: string | undefined): boolean {
   return id !== undefined && fresh.id === id;
 }
 
-/** Draws a Boolean: true or false. */
+/** Draws a Boolean: True or False. */
 export function BooleanDrawing({
   describedAs,
   names,
@@ -218,20 +227,20 @@ export function BooleanDrawing({
   };
   return (
     <Picker
-      label={value === null ? 'Boolean' : String(value)}
+      label={value === null ? 'Boolean' : booleanWord(value)}
       tone="value"
       look={value === null ? 'none' : 'plain'}
       wrong={value === null}
       names={names ?? false}
       openNow={useIsFresh(openId)}
       describedAs={describedAs}
-      placeholder="Search true and false"
+      placeholder="Search True and False"
       offers={(typed) => [
         titled(
           null,
           [
-            offer('true', 'value', '', choose(true)),
-            offer('false', 'value', '', choose(false)),
+            offer(booleanWord(true), 'value', '', choose(true)),
+            offer(booleanWord(false), 'value', '', choose(false)),
           ].filter((row) => matches(typed, row.label)),
         ),
       ]}
@@ -400,6 +409,8 @@ interface ColumnsDrawingProps {
   readonly onMove: (from: number, to: number) => Promise<boolean>;
   /** Tells the list from every other, for the columns that are dragged within it. */
   readonly list: string;
+  /** The brackets the columns stand in, or `null` for none. */
+  readonly brackets: BracketKind | null;
 }
 
 function noReason(): null {
@@ -422,6 +433,7 @@ function ColumnsDrawing({
   onToggle,
   onMove,
   list,
+  brackets,
 }: ColumnsDrawingProps): React.JSX.Element {
   const entries: Entry[] = names.map((name) => ({
     id: name,
@@ -475,6 +487,7 @@ function ColumnsDrawing({
       <DraggableRowsContext.Provider value={draggableRows(layout, names)}>
         <MultiPicker
           entries={entries}
+          brackets={brackets}
           entryWrap={DraggableColumn}
           empty={empty}
           wrong={wrong}
@@ -956,10 +969,21 @@ interface ListProps {
   /** The way to the argument in the step. */
   readonly path: Path;
   readonly around: Surroundings;
+  /** The brackets that what it holds stands in, or `null` for none. */
+  readonly brackets: BracketKind | null;
+  /** Whether another argument follows on the line: the comma stands before the faint `+`. */
+  readonly comma: boolean;
 }
 
 /** Draws several of one kind, in order: each can be taken away, and a faint word adds another. */
-function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JSX.Element {
+function ManyDrawing({
+  parameter,
+  argument,
+  path,
+  around,
+  brackets,
+  comma,
+}: ListProps): React.JSX.Element {
   const fresh = useContext(FreshContext);
   const edits = useStepEdits();
   const step = useStepAt();
@@ -985,6 +1009,7 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
         describedAs={describe(parameter)}
         openId={freshKey(step.id, path)}
         list={`fields:${step.id}:${pathKey(path)}`}
+        brackets={brackets}
         wrong={parameter.shape.shape === 'one' && isRequired(parameter) && names.length === 0}
         onMove={async (from, to) => change({ change: 'move', from, to })}
         onToggle={(name, held) => {
@@ -1007,10 +1032,11 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
           : sendReordering(edits, reorderingOf('items', path, dropped.from, to));
       }}
     >
+      {brackets !== null && <OpenBracket kind={brackets} />}
       {items.map((item, at) => (
         // The entries keep their indices: only the last can be added and any can be taken away.
         <DraggableThing key={at} index={at}>
-          {at > 0 && <Word>,</Word>}
+          {at > 0 && <Comma />}
           <ItemDrawing
             kind={kind}
             parameter={parameter}
@@ -1031,7 +1057,7 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
       {drafting && (
         // An item that has no value yet is not in the document: it waits here until it has one.
         <span>
-          {items.length > 0 && <Word>,</Word>}
+          {items.length > 0 && <Comma />}
           <ItemDrawing
             kind={kind}
             parameter={parameter}
@@ -1051,6 +1077,8 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
           />
         </span>
       )}
+      {brackets !== null && <CloseBracket kind={brackets} />}
+      {comma && <Comma />}
       <Token
         label="+"
         tone="ink"
@@ -1135,7 +1163,7 @@ function EveryDrawing({
   return (
     <>
       <FormSlot parameter={parameter} argument={argument} path={path} />
-      <Word>{pairsJoiner(parameter)}</Word>
+      <Colon />
       <DtypeDrawing
         describedAs={`${describe(parameter)}, the dtype of every column`}
         openId={freshKey(step.id, path)}
@@ -1148,8 +1176,63 @@ function EveryDrawing({
   );
 }
 
+/** Draws the two sides of an entry of pairs, with what joins them and the comma before the next entry. */
+function EntrySides({
+  joiner,
+  comma,
+  keySide,
+  valueSide,
+}: {
+  readonly joiner: ReturnType<typeof pairsJoiner>;
+  /** Whether another entry follows. */
+  readonly comma: boolean;
+  readonly keySide: React.ReactNode;
+  readonly valueSide: React.ReactNode;
+}): React.JSX.Element {
+  const value = (
+    <>
+      {valueSide}
+      {comma && <Comma />}
+    </>
+  );
+  // A keyword argument is written as a new column is: a name, an equals sign and an expression.
+  if (joiner === '=') {
+    return (
+      <Assigned
+        name={
+          <>
+            {keySide}
+            <Word>=</Word>
+          </>
+        }
+      >
+        {value}
+      </Assigned>
+    );
+  }
+  return (
+    <Paired
+      lead={
+        <>
+          {keySide}
+          <Colon />
+        </>
+      }
+    >
+      {value}
+    </Paired>
+  );
+}
+
 /** Draws the entries of a `pairs` parameter: the key of each beside its value. */
-function PairsDrawing({ parameter, argument, path, around }: ListProps): React.JSX.Element {
+function PairsDrawing({
+  parameter,
+  argument,
+  path,
+  around,
+  brackets,
+  comma,
+}: ListProps): React.JSX.Element {
   const fresh = useContext(FreshContext);
   const edits = useStepEdits();
   const step = useStepAt();
@@ -1200,7 +1283,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
   });
   if (kind.kind !== 'pairs') return <></>;
   // Keyword arguments are named; a dictionary maps one thing to another.
-  const between = pairsJoiner(parameter);
+  const joiner = pairsJoiner(parameter);
   const described = describe(parameter);
   /** Picks `request` for `side` of the entry numbered `id`. */
   const pick = (id: number, side: Side, request: ValueRequest): void => {
@@ -1217,9 +1300,11 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
           : sendReordering(edits, reorderingOf('entries', path, dropped.from, to));
       }}
     >
+      {brackets !== null && <OpenBracket kind={brackets} />}
       {entries.map((entry, at) => {
         const keyPath = under(path, keySegment(at));
         const valuePath = under(path, valueSegment(at));
+        const number = String(at + 1);
         return (
           <DraggableThing key={at} index={at}>
             <PartUnit
@@ -1228,7 +1313,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
                   part: 'entry',
                   made: {
                     remove: {
-                      label: `Remove entry ${String(at + 1)} of ${parameter.shown}`,
+                      label: `Remove entry ${number} of ${parameter.shown}`,
                       onPress: () => {
                         void edits.removePair(keyPath);
                       },
@@ -1237,87 +1322,107 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
                 },
               ]}
             >
-              <OneDrawing
-                kind={kind.key}
-                parameter={parameter}
-                argument={entry.key}
-                newColumnKey={around.newColumnKey}
-                path={keyPath}
-                describedAs={`${described}, key of entry ${String(at + 1)}`}
-                around={around}
-                names
-                openId={freshKey(step.id, keyPath)}
-                onSet={(request) => {
-                  void edits.setArgument(keyPath, request);
-                }}
-              />
-              <Word>{between}</Word>
-              <OneDrawing
-                kind={kind.value}
-                parameter={parameter}
-                argument={entry.value}
-                path={valuePath}
-                describedAs={`${described}, value of entry ${String(at + 1)}`}
-                around={around}
-                onSet={(request) => {
-                  void edits.setArgument(valuePath, request);
-                }}
+              <EntrySides
+                joiner={joiner}
+                comma={at < entries.length + waiting.length - 1}
+                keySide={
+                  <OneDrawing
+                    kind={kind.key}
+                    parameter={parameter}
+                    argument={entry.key}
+                    newColumnKey={around.newColumnKey}
+                    path={keyPath}
+                    describedAs={`${described}, key of entry ${number}`}
+                    around={around}
+                    names
+                    openId={freshKey(step.id, keyPath)}
+                    onSet={(request) => {
+                      void edits.setArgument(keyPath, request);
+                    }}
+                  />
+                }
+                valueSide={
+                  <OneDrawing
+                    kind={kind.value}
+                    parameter={parameter}
+                    argument={entry.value}
+                    path={valuePath}
+                    describedAs={`${described}, value of entry ${number}`}
+                    around={around}
+                    onSet={(request) => {
+                      void edits.setArgument(valuePath, request);
+                    }}
+                  />
+                }
               />
             </PartUnit>
           </DraggableThing>
         );
       })}
-      {waiting.map((entry, at) => (
-        // An entry with a side still to be picked is not in the document: it waits here, and
-        // shows what has been picked on it.
-        <PartUnit
-          key={`waiting-${entry.id}`}
-          parts={[
-            {
-              part: 'entry',
-              made: {
-                // One sent stays until the engine answers, since the document may yet take it.
-                remove:
-                  entry.state === 'sending'
-                    ? null
-                    : {
-                        label: `Remove entry ${String(entries.length + at + 1)} of ${parameter.shown}`,
-                        onPress: () => {
-                          change((before) => dropEntry(before, entry.id));
+      {waiting.map((entry, at) => {
+        const index = entries.length + at;
+        const number = String(index + 1);
+        return (
+          // An entry with a side still to be picked is not in the document: it waits here, and
+          // shows what has been picked on it.
+          <PartUnit
+            key={`waiting-${entry.id}`}
+            parts={[
+              {
+                part: 'entry',
+                made: {
+                  // One sent stays until the engine answers, since the document may yet take it.
+                  remove:
+                    entry.state === 'sending'
+                      ? null
+                      : {
+                          label: `Remove entry ${number} of ${parameter.shown}`,
+                          onPress: () => {
+                            change((before) => dropEntry(before, entry.id));
+                          },
                         },
-                      },
+                },
               },
-            },
-          ]}
-        >
-          <OneDrawing
-            kind={kind.key}
-            parameter={parameter}
-            argument={waitingArgument(entry.key)}
-            newColumnKey={around.newColumnKey}
-            path={null}
-            describedAs={`${described}, key of entry ${String(entries.length + at + 1)}`}
-            around={around}
-            names
-            openId={freshKey(step.id, under(path, keySegment(entries.length + at)))}
-            onSet={(request) => {
-              pick(entry.id, 'key', request);
-            }}
-          />
-          <Word>{between}</Word>
-          <OneDrawing
-            kind={kind.value}
-            parameter={parameter}
-            argument={waitingArgument(entry.value)}
-            path={null}
-            describedAs={`${described}, value of entry ${String(entries.length + at + 1)}`}
-            around={around}
-            onSet={(request) => {
-              pick(entry.id, 'value', request);
-            }}
-          />
-        </PartUnit>
-      ))}
+            ]}
+          >
+            <EntrySides
+              joiner={joiner}
+              comma={at < waiting.length - 1}
+              keySide={
+                <OneDrawing
+                  kind={kind.key}
+                  parameter={parameter}
+                  argument={waitingArgument(entry.key)}
+                  newColumnKey={around.newColumnKey}
+                  path={null}
+                  describedAs={`${described}, key of entry ${number}`}
+                  around={around}
+                  names
+                  openId={freshKey(step.id, under(path, keySegment(index)))}
+                  onSet={(request) => {
+                    pick(entry.id, 'key', request);
+                  }}
+                />
+              }
+              valueSide={
+                <OneDrawing
+                  kind={kind.value}
+                  parameter={parameter}
+                  argument={waitingArgument(entry.value)}
+                  path={null}
+                  describedAs={`${described}, value of entry ${number}`}
+                  around={around}
+                  onSet={(request) => {
+                    pick(entry.id, 'value', request);
+                  }}
+                />
+              }
+            />
+          </PartUnit>
+        );
+      })}
+      {brackets !== null && <CloseBracket kind={brackets} />}
+      {comma && <Comma />}
       <Token
         label="+"
         tone="ink"
@@ -1354,8 +1459,8 @@ function EachControl({
     const options =
       kind.kind === 'boolean'
         ? [
-            { word: 'true', shown: 'true' },
-            { word: 'false', shown: 'false' },
+            { word: 'true', shown: booleanWord(true) },
+            { word: 'false', shown: booleanWord(false) },
           ]
         : kind.words;
     return (
@@ -1399,7 +1504,13 @@ function heldWord(argument: ArgumentView | undefined): string {
  * Draws a parameter that holds one value for each item of another, such as the way each column of
  * a sort is ordered. Its list sets one value for every item, or a value for each.
  */
-function EachDrawing({ parameter, argument, path, around }: ListProps): React.JSX.Element {
+function EachDrawing({
+  parameter,
+  argument,
+  path,
+  around,
+  brackets,
+}: Omit<ListProps, 'comma'>): React.JSX.Element {
   const edits = useStepEdits();
   const { kind, shape } = parameter;
   // The parameter whose items this one holds a value for.
@@ -1416,29 +1527,37 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
     const held = heldWord(own);
     return held === '' ? fallback : held;
   };
-  const shownWord = (word: string): { label: string; quoted: boolean } => {
-    if (word === '') return { label: 'default', quoted: false };
+  const shownWord = (word: string): string => {
+    if (word === '') return 'default';
+    if (kind.kind === 'boolean') return booleanWord(word === 'true');
     const shown =
       kind.kind === 'choice' ? kind.words.find((choice) => choice.word === word)?.shown : undefined;
-    return { label: shown ?? word, quoted: false };
+    return shown ?? word;
   };
-  const entries: Entry[] = items.map(({ label, index }) => {
-    const word = shownWord(valueFor(index));
-    // A column can be named twice, so the index is part of the id.
-    return {
-      id: `${String(index)}:${label}`,
-      wrong: false,
-      blocks: [
-        { label, tone: 'column', look: 'plain' },
-        { label: word.label, tone: 'value', look: word.quoted ? 'quoted' : 'plain' },
-      ],
-    };
-  });
+  // One value for every item is written once, and values of their own beside their items.
+  const entries: Entry[] =
+    argument !== undefined && isForEvery(argument)
+      ? [
+          {
+            id: 'every',
+            wrong: false,
+            blocks: [{ label: shownWord(valueFor(0)), tone: 'value', look: 'plain' }],
+          },
+        ]
+      : items.map(({ label, index }) => ({
+          // A column can be named twice, so the index is part of the id.
+          id: `${String(index)}:${label}`,
+          wrong: false,
+          blocks: [
+            { label, tone: 'column', look: 'plain' },
+            { label: shownWord(valueFor(index)), tone: 'value', look: 'plain' },
+          ],
+        }));
   const all: Offer[] =
     kind.kind === 'boolean'
       ? [true, false].map((value) =>
           offer(
-            String(value),
+            booleanWord(value),
             'value',
             '',
             () => {
@@ -1463,6 +1582,7 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
   return (
     <MultiPicker
       entries={entries}
+      brackets={brackets}
       empty={`no items of ${of}`}
       describedAs={describe(parameter)}
       placeholder={`Search the items of ${of}`}
@@ -1481,7 +1601,7 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
               return offer(
                 label,
                 'column',
-                shownWord(word).label,
+                shownWord(word),
                 () => {
                   // A Boolean turns over when its row is pressed; anything else is set in the
                   // control.
@@ -1524,6 +1644,12 @@ export interface ParameterDrawingProps {
   /** The way to the argument in the step. */
   readonly path: Path;
   readonly around: Surroundings;
+  /** Whether its name stands before it, so that several things it holds stand in brackets. */
+  readonly named?: boolean;
+  /** Whether another argument follows on the line, after a comma. */
+  readonly comma?: boolean;
+  /** What is said of the argument after it, or `null` for nothing. */
+  readonly note?: React.ReactNode;
 }
 
 /**
@@ -1536,36 +1662,47 @@ export function ParameterDrawing({
   argument,
   path,
   around,
+  named = false,
+  comma = false,
+  note = null,
 }: ParameterDrawingProps): React.JSX.Element {
   const edits = useStepEdits();
   const step = useStepAt();
   const { kind } = parameter;
+  const several = {
+    parameter,
+    argument,
+    path,
+    around,
+    brackets: bracketsOf(parameter, argument, { named, followed: comma }),
+  };
+  // What ends in a faint `+` draws the comma before it, unless a note follows it.
+  const inside = comma && note === null;
+  let endsInPlus = false;
   const notes = [`${parameter.shown} · ${parameter.hint}`];
   const control = controlOf(parameter);
   let drawing: React.JSX.Element;
   switch (control.shape) {
     case 'perItem':
-      drawing = (
-        <EachDrawing parameter={parameter} argument={argument} path={path} around={around} />
-      );
+      drawing = <EachDrawing {...several} />;
       break;
     case 'pairs':
+      endsInPlus = !takesBothForms(parameter) || formOf(argument) === 'pairs';
       drawing = !takesBothForms(parameter) ? (
-        <PairsDrawing parameter={parameter} argument={argument} path={path} around={around} />
+        <PairsDrawing {...several} comma={inside} />
       ) : formOf(argument) === 'one' ? (
         <EveryDrawing parameter={parameter} argument={argument} path={path} />
       ) : (
         <>
           <FormSlot parameter={parameter} argument={argument} path={path} />
-          <PairsDrawing parameter={parameter} argument={argument} path={path} around={around} />
+          <PairsDrawing {...several} comma={inside} />
         </>
       );
       break;
     case 'columns':
     case 'many':
-      drawing = (
-        <ManyDrawing parameter={parameter} argument={argument} path={path} around={around} />
-      );
+      endsInPlus = control.shape === 'many';
+      drawing = <ManyDrawing {...several} comma={inside} />;
       break;
     case 'one':
       drawing = (
@@ -1588,9 +1725,13 @@ export function ParameterDrawing({
       return control satisfies never;
   }
   return (
-    <Hint lines={notes} code={false}>
-      {drawing}
-    </Hint>
+    <>
+      <Hint lines={notes} code={false}>
+        {drawing}
+      </Hint>
+      {note}
+      {comma && !(endsInPlus && inside) && <Comma />}
+    </>
   );
 }
 
@@ -1692,6 +1833,8 @@ export interface OptionRowsProps {
    * columns of a grid the owner makes, or all follow it on its line.
    */
   readonly layout: 'inline' | 'lines' | 'cells';
+  /** Whether another argument of the call stands before them on their line. */
+  readonly follows?: boolean | undefined;
   /** The parameters drawn waiting for their value where the document does not hold one: those the owner must be given. */
   readonly waits?: readonly string[] | undefined;
 }
@@ -1704,6 +1847,7 @@ export function OptionRows({
   parameters,
   around,
   layout,
+  follows = false,
   waits = [],
 }: OptionRowsProps): React.JSX.Element | null {
   // Whether a parameter is at what Polars holds when it is not given is the engine's to say.
@@ -1715,20 +1859,16 @@ export function OptionRows({
   // The other table of what these options stand in, such as an expression of `right_on`.
   const readTable = useContext(ReadTableContext);
   if (entry === null) return null;
-  const given = entry.parameters.flatMap((parameter) => {
-    const held = call.arguments.find((candidate) => candidate.parameter === parameter.name);
-    return held === undefined || !parameters.some((offered) => offered.name === parameter.name)
-      ? []
-      : [{ parameter, argument: held.value }];
-  });
-  const waiting = parameters.filter(
-    (parameter) =>
-      !given.some((held) => held.parameter.name === parameter.name) &&
-      (waits.includes(parameter.name) ||
-        drafts.get(
-          draftKey('option', step.id, pathKey(under(callPath, parameterSegment(parameter.name)))),
-        ) !== undefined),
-  );
+  const isWaiting = ({ name }: ParameterView): boolean =>
+    waits.includes(name) ||
+    drafts.get(draftKey('option', step.id, pathKey(under(callPath, parameterSegment(name))))) !==
+      undefined;
+  // The parameters stand in the order of the entry, those that wait for a value among those that
+  // are given.
+  const drawn = entry.parameters
+    .filter((parameter) => parameters.some((offered) => offered.name === parameter.name))
+    .map((parameter) => ({ parameter, argument: namedArgumentOf(call, parameter.name) }))
+    .filter(({ parameter, argument }) => argument !== undefined || isWaiting(parameter));
   // A parameter that reads the columns of another table is drawn against that table's.
   const surroundingsOf = (parameter: ParameterView): Surroundings => ({
     ...around,
@@ -1736,52 +1876,74 @@ export function OptionRows({
     newColumnKey: newColumnKeyOf(call, parameter.name),
     followers: columnFollowers(entry, call, parameter.name),
   });
-  const row = (
-    parameter: ParameterView,
-    argument: ArgumentView | undefined,
-    path: Path,
-  ): React.JSX.Element => (
-    <Row key={parameter.name} layout={layout} label={<Word>{parameter.shown}</Word>}>
-      <ReadTableContext.Provider value={tableReadBy(parameter, call, readTable)}>
-        {argument === undefined ? (
-          // An option that has no value yet is not in the document: it waits here until it has one.
-          <OneDrawing
-            kind={parameter.kind}
-            parameter={parameter}
-            argument={undefined}
-            path={null}
-            describedAs={describe(parameter)}
-            around={surroundingsOf(parameter)}
-            openId={freshKey(step.id, path)}
-            onSet={(request) => {
-              drafts.clear(draftKey('option', step.id, pathKey(path)));
-              void edits.setArgument(path, request);
-            }}
-          />
-        ) : (
-          <ParameterDrawing
-            parameter={parameter}
-            argument={argument}
-            path={path}
-            around={surroundingsOf(parameter)}
-          />
-        )}
-      </ReadTableContext.Provider>
-      {argument !== undefined && atDefault?.has(pathKey(path)) === true && (
-        <span className="font-sans text-xs text-muted">same as the default</span>
-      )}
-    </Row>
-  );
-  const rows = [
-    ...given.map(({ parameter, argument }) =>
-      row(parameter, argument, under(callPath, parameterSegment(parameter.name))),
-    ),
-    ...waiting.map((parameter) =>
-      row(parameter, undefined, under(callPath, parameterSegment(parameter.name))),
-    ),
-  ];
+  const rows = drawn.map(({ parameter, argument }, at, all) => {
+    const path = under(callPath, parameterSegment(parameter.name));
+    // On a line of its own every argument has its name, and so has one that waits for its value,
+    // which says what is waited for.
+    const named =
+      layout !== 'inline' || argument === undefined || !isByPosition(entry, call, parameter);
+    const comma = layout === 'inline' && at < all.length - 1;
+    return (
+      <Row
+        key={parameter.name}
+        layout={layout}
+        label={named ? <NameOf parameter={parameter} /> : null}
+      >
+        <ReadTableContext.Provider value={tableReadBy(parameter, call, readTable)}>
+          {argument === undefined ? (
+            // An option that has no value yet is not in the document: it waits here until it has one.
+            <>
+              <OneDrawing
+                kind={parameter.kind}
+                parameter={parameter}
+                argument={undefined}
+                path={null}
+                describedAs={describe(parameter)}
+                around={surroundingsOf(parameter)}
+                openId={freshKey(step.id, path)}
+                onSet={(request) => {
+                  drafts.clear(draftKey('option', step.id, pathKey(path)));
+                  void edits.setArgument(path, request);
+                }}
+              />
+              {comma && <Comma />}
+            </>
+          ) : (
+            <ParameterDrawing
+              parameter={parameter}
+              argument={argument}
+              path={path}
+              around={surroundingsOf(parameter)}
+              named={named}
+              comma={comma}
+              note={
+                atDefault?.has(pathKey(path)) === true ? (
+                  <span className="pr-1.5 font-sans text-xs text-muted">same as the default</span>
+                ) : null
+              }
+            />
+          )}
+        </ReadTableContext.Provider>
+      </Row>
+    );
+  });
   if (rows.length === 0) return null;
-  return layout === 'lines' ? <Lines>{rows}</Lines> : <>{rows}</>;
+  if (layout === 'lines') return <Lines>{rows}</Lines>;
+  return (
+    <>
+      {layout === 'inline' && follows && <Comma />}
+      {rows}
+    </>
+  );
+}
+
+/** Draws the name of `parameter` before its argument: with `=`, or alone before keyword arguments, which have names of their own. */
+export function NameOf({ parameter }: { readonly parameter: ParameterView }): React.JSX.Element {
+  return parameter.kind.kind === 'pairs' && pairsJoiner(parameter) === '=' ? (
+    <Word>{parameter.shown}</Word>
+  ) : (
+    <ArgumentName>{parameter.shown}</ArgumentName>
+  );
 }
 
 function Row({
@@ -1790,7 +1952,7 @@ function Row({
   children,
 }: {
   readonly layout: 'inline' | 'lines' | 'cells';
-  /** The parameter's name, which a grid sets in a column of its own. */
+  /** The parameter's name, which a grid sets in a column of its own, or `null` where it has none. */
   readonly label: React.ReactNode;
   readonly children: React.ReactNode;
 }): React.JSX.Element {
@@ -1802,15 +1964,6 @@ function Row({
       </>
     );
   }
-  return layout === 'inline' ? (
-    <>
-      {label}
-      {children}
-    </>
-  ) : (
-    <Line>
-      {label}
-      {children}
-    </Line>
-  );
+  const drawn = label === null ? <>{children}</> : <Paired lead={label}>{children}</Paired>;
+  return layout === 'inline' ? drawn : <Line>{drawn}</Line>;
 }

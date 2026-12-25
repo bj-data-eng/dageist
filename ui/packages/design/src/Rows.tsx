@@ -7,6 +7,9 @@
  * own for any of them.
  */
 
+import { useEffect, useState } from 'react';
+
+import { arrange, useArranged } from './arrange';
 import { cx } from './cx';
 import type { Look, Tone } from './Token';
 
@@ -28,14 +31,43 @@ export function Ground({
 }
 
 /**
- * The line of code a row is written in. A list on it is folded to the room it
- * has, which is measured from the end of the flow.
+ * The line of code a row is written in. What it holds is arranged to the room it has, which is
+ * measured to the end of the flow: a long chain has a line for each method, and a long list folds.
  */
 export function Flow({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
+  const [flow, setFlow] = useState<HTMLDivElement | null>(null);
+  useArranged(flow);
+  // It is arranged again whenever it changes size.
+  useEffect(() => {
+    if (flow === null) return undefined;
+    const watcher = new ResizeObserver(() => {
+      arrange(flow);
+    });
+    watcher.observe(flow);
+    return () => {
+      watcher.disconnect();
+    };
+  }, [flow]);
   return (
-    <div data-dg-flow className="dg-code">
+    <div ref={setFlow} data-dg-flow className="dg-code">
       {children}
     </div>
+  );
+}
+
+/**
+ * The methods of an expression, each a {@link Method}. They stand on the line of what comes before
+ * them where all of them fit on it, and each on a line of its own where they do not.
+ */
+export function Chain({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
+  const [chain, setChain] = useState<HTMLSpanElement | null>(null);
+  useArranged(chain);
+  return (
+    <span ref={setChain} className="dg-chain">
+      {/* The mark stays on the line that what comes before the chain ends on. */}
+      <i aria-hidden="true" className="dg-chain-start" />
+      {children}
+    </span>
   );
 }
 
@@ -49,6 +81,45 @@ export function Method({
 }): React.JSX.Element {
   return (
     <span ref={ref} className="dg-link">
+      {children}
+    </span>
+  );
+}
+
+/**
+ * What says what a value is, such as the name of an argument or a key with its colon, and the value.
+ * The two go to the next line together. A value that is wider than the line wraps beside what says
+ * what it is, and stands under it where a word of the value has no room there.
+ */
+export function Paired({
+  lead,
+  children,
+}: {
+  readonly lead: React.ReactNode;
+  readonly children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <span className="dg-paired">
+      <span className="dg-lead">{lead}</span>
+      <span>{children}</span>
+    </span>
+  );
+}
+
+/**
+ * A new name with its equals sign, and what it holds. The name goes to the next line with what it
+ * holds where a line would part them.
+ */
+export function Assigned({
+  name,
+  children,
+}: {
+  readonly name: React.ReactNode;
+  readonly children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <span className="dg-assigned">
+      <span className="dg-name">{name}</span>
       {children}
     </span>
   );

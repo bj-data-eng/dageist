@@ -110,19 +110,41 @@ describe('the head of a step with none written for it', () => {
     expect(headOf('LazyFrame.head', 'n')).toEqual([]);
     expect(headOf('LazyFrame.unpivot')).toEqual([]);
     expect(headOf('LazyFrame.unpivot', 'on', 'variable_name')).toEqual([
-      'on:on',
+      '-:on',
       'variable_name:variable_name',
     ]);
   });
 
-  it('draws the parameters a step cannot be run without, given or not, each after its word', () => {
-    expect(headOf('LazyFrame.top_k')).toEqual(['k:k', 'by:by']);
-    expect(headOf('LazyFrame.slice')).toEqual(['offset:offset']);
-    expect(headOf('LazyFrame.gather_every')).toEqual(['n:n']);
-    expect(headOf('LazyFrame.fill_nan')).toEqual(['value:value']);
+  it('draws the parameters a step cannot be run without, given or not, each but the first after its name', () => {
+    expect(headOf('LazyFrame.top_k')).toEqual(['-:k', 'by:by']);
+    expect(headOf('LazyFrame.slice')).toEqual(['-:offset']);
+    expect(headOf('LazyFrame.gather_every')).toEqual(['-:n']);
+    expect(headOf('LazyFrame.fill_nan')).toEqual(['-:value']);
   });
 
-  it('leaves out the word of a single parameter that holds columns, expressions or pairs', () => {
+  it('leaves out the name of a starred parameter that follows the first', () => {
+    expect(headOf('LazyFrame.explode', 'columns', 'more_columns')).toEqual([
+      '-:columns',
+      '-:more_columns',
+    ]);
+  });
+
+  it('writes the name of a parameter that Python takes only by its name, also where it stands alone', () => {
+    // shift(n=1, *, fill_value=None) and unpivot(on=None, *, index=None, ...)
+    expect(headOf('LazyFrame.shift', 'fill_value')).toEqual(['fill_value:fill_value']);
+    expect(headOf('LazyFrame.shift', 'n', 'fill_value')).toEqual(['fill_value:fill_value']);
+    expect(headOf('LazyFrame.unpivot', 'index')).toEqual(['index:index']);
+  });
+
+  it('leaves out the name of keyword arguments that stand alone, which have names of their own', () => {
+    expect(headOf('LazyFrame.with_columns_seq', 'named_exprs')).toEqual(['-:named_exprs']);
+    expect(headOf('LazyFrame.with_columns_seq', 'exprs', 'named_exprs')).toEqual([
+      '-:exprs',
+      'named_exprs:named_exprs',
+    ]);
+  });
+
+  it('leaves out the name of a single first parameter, whatever it holds', () => {
     expect(headOf('LazyFrame.explode')).toEqual(['-:columns']);
     expect(headOf('LazyFrame.cast')).toEqual(['-:dtypes']);
     expect(headOf('LazyFrame.gather')).toEqual(['-:indices']);
@@ -133,14 +155,14 @@ describe('the head of a step with none written for it', () => {
     expect(headOf('LazyFrame.drop', 'columns')).toEqual(['-:columns']);
     expect(headOf('LazyFrame.fill_null', 'strategy')).toEqual(['strategy:strategy']);
     expect(headOf('LazyFrame.fill_null', 'value', 'strategy')).toEqual([
-      'value:value',
+      '-:value',
       'strategy:strategy',
     ]);
   });
 
   it('keeps a parameter that has a default an option, even when it is given', () => {
     expect(headOf('LazyFrame.drop', 'columns', 'strict')).toEqual(['-:columns']);
-    expect(headOf('LazyFrame.top_k', 'reverse')).toEqual(['k:k', 'by:by']);
+    expect(headOf('LazyFrame.top_k', 'reverse')).toEqual(['-:k', 'by:by']);
     expect(headOf('LazyFrame.shift', 'n')).toEqual([]);
   });
 

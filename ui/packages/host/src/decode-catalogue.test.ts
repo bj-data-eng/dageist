@@ -102,6 +102,7 @@ describe('the catalogue the host sends', () => {
           defaultSetting: { kind: 'integer', value: 1, shown: '1' },
           contextPosition: null,
           columnsOf: null,
+          keywordOnly: false,
           offered: true,
         },
         {
@@ -114,6 +115,7 @@ describe('the catalogue the host sends', () => {
           defaultSetting: null,
           contextPosition: null,
           columnsOf: null,
+          keywordOnly: true,
           offered: true,
         },
       ],
