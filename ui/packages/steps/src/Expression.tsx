@@ -23,7 +23,7 @@ import { DragDropProvider } from '@dnd-kit/react';
 import { useSortable } from '@dnd-kit/react/sortable';
 import { Fragment, createContext, useCallback, useContext, useMemo, useState } from 'react';
 
-import type { Look, OfferGroup, Tone } from '@dageist/design';
+import type { Look, OfferGroup, SideAction, Tone } from '@dageist/design';
 import type {
   ArgumentView,
   CallView,
@@ -39,7 +39,6 @@ import {
   Lines,
   Method,
   OfferList,
-  SyntaxUnit,
   Popover,
   Seam,
   Picker,
@@ -48,6 +47,7 @@ import {
 
 import { useCandidateFits, useOffers, useOptions, useReadLiteral, useWraps } from './ask';
 import type { FitSlot } from './ask';
+import { PartUnit } from './PartUnit';
 import { useDrags } from './drags';
 import { useStepAt, useStepEdits } from './editor';
 import { useCatalogue, useNode } from './EngineProvider';
@@ -114,7 +114,7 @@ import { ROOT_FUNCTION_TONE, rootFunctionLayoutOf } from './model/rootFunctions'
 import { dropOf, movesOf } from './model/moves';
 import type { MoveOffer } from './model/moves';
 import { holdsValue, wrapPathOf, wrapRequest } from './model/wraps';
-import { OFFERED_INPUTS, actionsOf, expressionBodyOf, rootWordOf } from './model/words';
+import { OFFERED_INPUTS, expressionBodyOf, rootWordOf } from './model/words';
 
 /** How every drag-and-drop area in the editor is set up. */
 export interface DragSettings {
@@ -367,7 +367,7 @@ interface MethodTokenProps {
   readonly dtypes: ExpressionDtypes | undefined;
   readonly schema: Schema;
   /** Opens the list of methods to put one after this one. */
-  readonly onAddAfter: (syntaxUnit: HTMLElement) => void;
+  readonly onAddAfter: (anchor: HTMLElement) => void;
   /** The group the method may be dragged within. */
   readonly group: string;
   /**
@@ -445,24 +445,26 @@ function MethodToken({
   };
   const parameters = methodOptionParameters(entry);
   const given = new Set(call.arguments.map((held) => held.parameter));
-  const actions = actionsOf('method');
   return (
     <Method ref={ref}>
       <Seam />
-      <SyntaxUnit
+      <PartUnit
         dragged={isDragSource}
-        moves={moveActions}
-        remove={
-          actions.remove
-            ? {
+        parts={[
+          {
+            part: 'method',
+            made: {
+              add: { label: `Add a method after ${shown}`, onPress: onAddAfter },
+              move: moveActions,
+              remove: {
                 label: `Remove ${shown}`,
                 onPress: () => {
                   void edits.removeMethod(path);
                 },
-              }
-            : null
-        }
-        add={actions.add ? { label: `Add a method after ${shown}`, onPress: onAddAfter } : null}
+              },
+            },
+          },
+        ]}
       >
         <Hint
           lines={[
@@ -535,7 +537,7 @@ function MethodToken({
         {entry === null && (
           <span className="font-sans text-xs text-wrong">{`not in the catalogue as ${methodId(shown)}`}</span>
         )}
-      </SyntaxUnit>
+      </PartUnit>
     </Method>
   );
 }
@@ -633,7 +635,7 @@ export function ExpressionBlocks({
   expression,
   path,
   schema,
-  onRemove,
+  place,
 }: ExpressionBlocksProps): React.JSX.Element {
   const settings = useContext(DragSettingsContext);
   const partSettings = useMemo(() => pointerOnly(settings), [settings]);
@@ -713,16 +715,11 @@ export function ExpressionBlocks({
       setInsertion({ at, anchor });
     };
   };
-  // An expression is taken away by its root word, and a method is added after it.
-  const expressionActions = actionsOf('root');
-  const removeExpression = expressionActions.remove
-    ? { label: 'Remove the expression', onPress: onRemove }
-    : null;
-  const addAfter = (
-    label: string,
-    at: number,
-  ): { label: string; onPress: (anchor: HTMLElement) => void } | null =>
-    expressionActions.add ? { label, onPress: addAt(at) } : null;
+  /** What adds a method at `at` from the root word called `label`. */
+  const extendAfter = (label: string, at: number): SideAction => ({
+    label: `Add a method after ${label}`,
+    onPress: addAt(at),
+  });
   const rootOffer = (typed: string): OfferGroup[] => {
     const rows = {
       schema,
@@ -830,18 +827,15 @@ export function ExpressionBlocks({
     .filter((which) => conditionEntry(catalogue, which) === null)
     .map((which) => conditionId(which));
   const rootSlot = (
+    part: 'root' | 'literal' | 'function',
     label: string,
     tone: Tone,
     look: Look,
     lines: string[],
     describedAs: string,
   ): React.JSX.Element => (
-    <SyntaxUnit
-      remove={removeExpression}
-      add={addAfter(
-        unset ? 'Add a method after the column' : `Add a method after ${label}`,
-        before,
-      )}
+    <PartUnit
+      parts={[{ part, made: { extend: extendAfter(unset ? 'the column' : label, before) } }, place]}
     >
       <Hint lines={lines} code={false}>
         <Picker
@@ -859,7 +853,7 @@ export function ExpressionBlocks({
           onType={rootList.onType}
         />
       </Hint>
-    </SyntaxUnit>
+    </PartUnit>
   );
 
   let body: React.JSX.Element;
@@ -881,20 +875,28 @@ export function ExpressionBlocks({
           return (
             <Fragment key={held.thenIndex}>
               <Line>
-                <SyntaxUnit
-                  remove={
-                    first
-                      ? removeExpression
-                      : caseAt === null
-                        ? null
-                        : {
-                            label: `Remove ${pair}`,
-                            onPress: () => {
-                              void edits.removeCase(path, caseAt);
+                <PartUnit
+                  parts={
+                    caseAt === null
+                      ? [
+                          { part: 'when', made: { extend: extendAfter(whenWord.text, before) } },
+                          { part: 'firstCase', made: {} },
+                          place,
+                        ]
+                      : [
+                          {
+                            part: 'furtherCase',
+                            made: {
+                              remove: {
+                                label: `Remove ${pair}`,
+                                onPress: () => {
+                                  void edits.removeCase(path, caseAt);
+                                },
+                              },
                             },
-                          }
+                          },
+                        ]
                   }
-                  add={first ? addAfter(`Add a method after ${whenWord.text}`, before) : null}
                 >
                   <Hint lines={[`${shownName} · ${hint}`]} code={false}>
                     <Picker
@@ -919,7 +921,7 @@ export function ExpressionBlocks({
                       ]}
                     />
                   </Hint>
-                </SyntaxUnit>
+                </PartUnit>
                 <ConditionBlocks
                   path={predicatesPath}
                   argument={namedArgumentOf(held.whenCall, CONDITION_PREDICATES)}
@@ -983,9 +985,8 @@ export function ExpressionBlocks({
   } else if (expressionBody.body === 'element') {
     body = (
       <>
-        <SyntaxUnit
-          remove={removeExpression}
-          add={addAfter(`Add a method after ${elementWord}`, 0)}
+        <PartUnit
+          parts={[{ part: 'element', made: { extend: extendAfter(elementWord, 0) } }, place]}
         >
           <Hint lines={[`${elementWord} · ${elementHint}`]} code={false}>
             <Picker
@@ -1007,7 +1008,7 @@ export function ExpressionBlocks({
               ]}
             />
           </Hint>
-        </SyntaxUnit>
+        </PartUnit>
         {methodsDrawn}
       </>
     );
@@ -1020,6 +1021,7 @@ export function ExpressionBlocks({
         callPath={rootPath}
         schema={schema}
         name={rootSlot(
+          'function',
           rootEntry?.name ?? rootCall.entry,
           ROOT_FUNCTION_TONE,
           'plain',
@@ -1034,6 +1036,7 @@ export function ExpressionBlocks({
     body = (
       <>
         {rootSlot(
+          'literal',
           expressionBody.shown,
           'value',
           expressionBody.isString ? 'quoted' : 'plain',
@@ -1047,6 +1050,7 @@ export function ExpressionBlocks({
     body = (
       <>
         {rootSlot(
+          'root',
           unset ? 'column' : rootName,
           unset ? 'value' : root.kind === 'input' ? 'input' : 'column',
           unset ? 'none' : 'plain',

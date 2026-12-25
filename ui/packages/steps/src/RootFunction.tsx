@@ -155,11 +155,14 @@ function ValueLines({ list, call, callPath, schema }: ValueLinesProps): React.JS
               argument={null}
               openId={freshKey(step.id, path)}
               // The first value is the one the function must be given, so it is only unset.
-              onRemove={
+              item={
                 item === null
                   ? undefined
-                  : () => {
-                      void edits.removeItem(path);
+                  : {
+                      part: 'functionItem',
+                      onRemove: () => {
+                        void edits.removeItem(path);
+                      },
                     }
               }
               onSet={(request) => {

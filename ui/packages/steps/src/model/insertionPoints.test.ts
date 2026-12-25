@@ -4,17 +4,10 @@ import type { ContextView, EntryView, ParameterView } from '@dageist/host';
 import { decodeCatalogue } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
-import {
-  actionsOfSlot,
-  canPick,
-  isDrawn,
-  routeOf,
-  wordsAt,
-} from '../../test-support/insertionPoints';
+import { canPick, isDrawn, partOfSlot, routeOf, wordsAt } from '../../test-support/insertionPoints';
 import { HOLE_ROOT, bare, calls, expressionFrom, col, input } from '../../test-support/expressions';
 import { indexCatalogue } from './catalogue';
 import { controlOf } from './controls';
-import { valueDrawing } from './words';
 
 // The grid test's statement of which words stand at a position and which group of a list each
 // entry is picked from. It is test support, written from what the editor draws; no earlier version
@@ -238,33 +231,16 @@ describe('whether an entry can be picked at a context position', () => {
   });
 });
 
-describe('what can be done to the part a slot draws', () => {
-  it('is adding and taking away for an expression, which a column is drawn as', () => {
-    expect(actionsOfSlot(valueDrawing(expressionFrom(calls(col('document_id'))), true))).toEqual({
-      add: true,
-      remove: true,
-    });
+describe('the part a slot draws', () => {
+  it('is the root of an expression, told by how the expression is laid out', () => {
+    expect(partOfSlot(expressionFrom(calls(col('document_id'))))).toBe('root');
+    expect(partOfSlot(expressionFrom(calls(bare('polars.int_range'))))).toBe('function');
+    expect(partOfSlot(expressionFrom(calls(bare('polars.element'))))).toBe('element');
   });
 
-  it('is adding after it and taking it away, where the word is one of several, for a connected input, and taking away only for no value picked', () => {
-    expect(actionsOfSlot(valueDrawing(expressionFrom(input('as_of')), true), true)).toEqual({
-      add: true,
-      remove: true,
-    });
-    expect(actionsOfSlot(valueDrawing(expressionFrom(input('as_of')), true), false)).toEqual({
-      add: true,
-      remove: false,
-    });
-    expect(actionsOfSlot(valueDrawing(expressionFrom(HOLE_ROOT), true), false)).toEqual({
-      add: false,
-      remove: false,
-    });
-    expect(
-      actionsOfSlot(valueDrawing(expressionFrom(calls(bare('polars.int_range'))), true)),
-    ).toEqual({
-      add: true,
-      remove: true,
-    });
+  it('is a single value for a connected input, and an unset one where nothing is picked', () => {
+    expect(partOfSlot(expressionFrom(input('as_of')))).toBe('single');
+    expect(partOfSlot(expressionFrom(HOLE_ROOT))).toBe('unset');
   });
 });
 

@@ -7,6 +7,7 @@
 
 import { createContext, useContext } from 'react';
 
+import type { PlaceActions } from './PartUnit';
 import type { ExpressionView, Path } from './model/doc';
 import type { Schema } from './model/schema';
 
@@ -32,8 +33,8 @@ export interface ExpressionBlocksProps {
   readonly path: Path;
   /** The columns the expression's columns are picked from. */
   readonly schema: Schema;
-  /** Takes the whole expression away, leaving its location for something else. */
-  readonly onRemove: () => void;
+  /** The place the expression stands in, whose actions its root word offers with its own. */
+  readonly place: PlaceActions;
 }
 
 /** What draws an expression and the list that adds a method to it. */

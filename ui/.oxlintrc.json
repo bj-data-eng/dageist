@@ -237,6 +237,38 @@
         "eslint/no-restricted-imports": [
           "error",
           {
+            "paths": [
+              {
+                "name": "@dageist/design",
+                "importNames": ["SyntaxUnit"],
+                "message": "Draw a part in PartUnit, which takes the actions that model/parts.ts offers on it."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@dageist/canvas", "@dageist/canvas/*"],
+                "message": "A feature never imports another feature; the shell composes them."
+              },
+              {
+                "group": ["@dageist/table", "@dageist/table/*"],
+                "message": "A feature never imports another feature; the shell composes them."
+              },
+              {
+                "group": ["@tauri-apps/**"],
+                "message": "Only @dageist/host may use Tauri; ask the host package for it."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The one file that gives a unit its actions, under the limits of the rest of the feature.
+      "files": ["packages/steps/src/PartUnit.tsx"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
             "patterns": [
               {
                 "group": ["@dageist/canvas", "@dageist/canvas/*"],

@@ -32,7 +32,6 @@ import {
   Notes,
   OfferList,
   Peek,
-  SyntaxUnit,
   Popover,
   Picker,
   TokenInput,
@@ -52,6 +51,7 @@ import {
 } from './Parameters';
 import { ConditionBlocks, ValueSlot } from './Values';
 import { matches, offer, titled } from './offers';
+import { PartUnit } from './PartUnit';
 import type { Asked } from './ask';
 import { useOptions, useStepEntries } from './ask';
 import { useListState } from './contextPositions';
@@ -91,7 +91,6 @@ import type { PreparedStep, ProblemPart, ProblemSaid } from './model/report';
 import { outputDtypeOf, rowEndOf, sayingOf } from './model/report';
 import { NO_CONTEXT_POSITIONS, within } from './model/insertionPoint';
 import { headParameters, offeredSteps, optionRowsOf } from './model/steps';
-import { actionsOf } from './model/words';
 import { PreparedStepProvider, usePreparedStep } from './engine';
 
 /** The sortable group every step row belongs to. */
@@ -504,7 +503,6 @@ function NamedExpressions({
 function HavingLine({ call, at, schema }: HeadProps & { readonly at: number }): React.JSX.Element {
   const catalogue = useCatalogue();
   const edits = useStepEdits();
-  const actions = actionsOf('step');
   const callPath = [methodSegment(at)];
   const entry = catalogue.entries.get(call.entry) ?? null;
   const name = entry?.name ?? call.entry;
@@ -515,18 +513,20 @@ function HavingLine({ call, at, schema }: HeadProps & { readonly at: number }): 
       : (groupedHeadOf(entry).find((parameter) => parameter.kind.kind === 'expression') ?? null);
   return (
     <Line>
-      <SyntaxUnit
-        remove={
-          actions.remove
-            ? {
+      <PartUnit
+        parts={[
+          {
+            part: 'having',
+            made: {
+              remove: {
                 label: `Remove ${name}`,
                 onPress: () => {
                   void edits.removeGroupCall(callPath);
                 },
-              }
-            : null
-        }
-        add={null}
+              },
+            },
+          },
+        ]}
       >
         {/* The word opens a list that has nothing to offer but what takes it away. */}
         <Picker
@@ -539,7 +539,7 @@ function HavingLine({ call, at, schema }: HeadProps & { readonly at: number }): 
           offers={() => []}
           actionsOnly
         />
-      </SyntaxUnit>
+      </PartUnit>
       {predicates !== null && (
         <ConditionBlocks
           path={under(callPath, parameterSegment(predicates.name))}
@@ -957,7 +957,6 @@ function Row({
   const given = new Set(call.arguments.map((held) => held.parameter));
   const tables = tablesOf(node);
   const saying = sayingOf(result);
-  const actions = actionsOf('step');
   return (
     <Ground
       ref={ref}
@@ -991,18 +990,21 @@ function Row({
         </button>
         <Flow>
           {/* The step's name is the word that names it: its list adds a step after and removes it. */}
-          <SyntaxUnit
-            remove={
-              actions.remove
-                ? {
+          <PartUnit
+            parts={[
+              {
+                part: 'step',
+                made: {
+                  add: { label: `Add a step after ${name}`, onPress: setAdding },
+                  remove: {
                     label: `Remove ${name}`,
                     onPress: () => {
                       void listEdits.removeStep({ index, id: step.id });
                     },
-                  }
-                : null
-            }
-            add={actions.add ? { label: `Add a step after ${name}`, onPress: setAdding } : null}
+                  },
+                },
+              },
+            ]}
           >
             <Hint lines={result.summary === '' ? [] : [result.summary]} code={false}>
               <Picker
@@ -1034,7 +1036,7 @@ function Row({
                 onOpenChange={list.onOpenChange}
               />
             </Hint>
-          </SyntaxUnit>
+          </PartUnit>
           <Head step={step} schema={schema} />
           <OptionRows
             entry={entry}

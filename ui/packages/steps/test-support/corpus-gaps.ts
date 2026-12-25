@@ -23,6 +23,7 @@ import type {
 } from '@dageist/host';
 
 import type { CorpusDocument } from '../../host/test-support/corpus';
+import { isOffered } from '../src/model/parts';
 import { CONDITION_PREDICATES, HEAD, stepOptionParameters, verbOf } from '../src/model/catalogue';
 import type { Catalogue } from '../src/model/catalogue';
 import type { OneControl, ParameterControl } from '../src/model/controls';
@@ -50,9 +51,9 @@ import type { PreparedOffer } from '../src/model/offers';
 import { AT_ROOT } from '../src/model/insertionPoint';
 import { prepareRun, sayingOf } from '../src/model/report';
 import type { PreparedStep } from '../src/model/report';
-import { OFFERED_INPUTS, actionsOf, lineDrawing, listsOf, valueDrawing } from '../src/model/words';
+import { OFFERED_INPUTS, lineDrawing, listsOf } from '../src/model/words';
 import { undrawnKind } from './grid-gaps';
-import { actionsOfSlot, canPick, isDrawn, routeOf, wordsAt } from './insertionPoints';
+import { canPick, isDrawn, partOfSlot, routeOf, wordsAt } from './insertionPoints';
 import { sorted } from './sorted';
 
 /** What a rebuild of the corpus found. */
@@ -502,12 +503,12 @@ class Rebuild {
   /** Whether the editor can add a method after the part that stands before the method `at`. */
   private addedAfterPrevious(piece: string, expression: ExpressionView, at: number): void {
     if (at > 0) {
-      if (!actionsOf('method').add) this.fail(piece, 'no method can be added after a method');
+      if (!isOffered('method', 'add')) this.fail(piece, 'no method can be added after a method');
       return;
     }
     // The root of an expression, with no method after it, is drawn as the slot of a value draws it.
     const alone: ExpressionView = { ...expression, methods: [] };
-    if (!actionsOfSlot(valueDrawing(alone, true), false).add) {
+    if (!isOffered(partOfSlot(alone), 'extend')) {
       const kind = rootKindOf(expression.root, this.inputs);
       if (kind === null) this.fail(piece, 'a method follows a root of no kind');
       else this.gap({ kind: 'root', root: kind }, piece);
