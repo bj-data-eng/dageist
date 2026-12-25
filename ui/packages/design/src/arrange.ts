@@ -57,13 +57,26 @@ export function arrange(flow: Element): void {
   const units = [...flow.querySelectorAll<HTMLElement>('.dg-assigned, .dg-chain')];
   const lists = [...flow.querySelectorAll<HTMLElement>('.dg-many')];
   const paired = [...flow.querySelectorAll<HTMLElement>('.dg-paired')];
-  for (const { dataset } of [...units, ...paired]) {
+  for (const { dataset } of paired) delete dataset.dgUnder;
+  arrangeUnits(units, lists);
+  for (const pair of paired) {
+    if (!lacksRoom(pair)) continue;
+    pair.dataset.dgUnder = '';
+    // What is in the value has more room under the name than it was arranged for beside it.
+    const isInside = (element: HTMLElement): boolean => pair.contains(element);
+    arrangeUnits(units.filter(isInside), lists.filter(isInside));
+  }
+}
+
+/**
+ * Moves the names and breaks the chains of `units`, then folds `lists`. The units are measured with
+ * their lists whole, from the first to the last, and one that is in another after the one it is in.
+ */
+function arrangeUnits(units: readonly HTMLElement[], lists: readonly HTMLElement[]): void {
+  for (const { dataset } of units) {
     delete dataset.dgDown;
     delete dataset.dgBroken;
-    delete dataset.dgUnder;
   }
-  // The units are measured with their lists whole, from the first to the last, and one that is in
-  // another after the one it is in.
   for (const list of lists) showFirst(list, Number.POSITIVE_INFINITY);
   for (const unit of units) {
     if (unit.classList.contains('dg-chain')) {
@@ -73,13 +86,6 @@ export function arrange(flow: Element): void {
     }
   }
   for (const list of lists) fold(list);
-  for (const pair of paired) {
-    if (!lacksRoom(pair, flow)) continue;
-    pair.dataset.dgUnder = '';
-    for (const list of lists) {
-      if (pair.contains(list)) fold(list);
-    }
-  }
 }
 
 /** Returns whether `element` is drawn. */
@@ -110,18 +116,21 @@ function keepTogether(assigned: HTMLElement): void {
   if (isApart(assigned)) delete assigned.dataset.dgDown;
 }
 
+/** Returns whether `word` is wider than its line, so that it wraps within itself. */
+function wraps(word: Element): boolean {
+  const height = Number.parseFloat(getComputedStyle(word).lineHeight);
+  return word.getBoundingClientRect().height >= 2 * height;
+}
+
 /**
  * Returns whether the value of `pair` has too little room beside what says what it is: a word of it
- * runs past the end of the line, or a list in it shows none of its entries.
+ * wraps within itself, or a list in it shows none of its entries.
  */
-function lacksRoom(pair: HTMLElement, flow: Element): boolean {
+function lacksRoom(pair: HTMLElement): boolean {
   const value = pair.lastElementChild;
   if (value === null) return false;
-  const { right } = flow.getBoundingClientRect();
   return (
-    [...value.querySelectorAll('.dg-token')].some(
-      (word) => isDrawn(word) && word.getBoundingClientRect().right > right + INEXACT,
-    ) ||
+    [...value.querySelectorAll('.dg-token')].some((word) => isDrawn(word) && wraps(word)) ||
     [...value.querySelectorAll('.dg-many')].some((list) => {
       const entries = [...list.querySelectorAll('[data-dg-entry]')];
       return entries.length > 0 && !entries.some(isDrawn);

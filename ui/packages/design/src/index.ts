@@ -28,6 +28,7 @@ export {
   Dragged,
   Dtype,
   FixedWord,
+  Ended,
   Flow,
   GRIP,
   GivenSelect,

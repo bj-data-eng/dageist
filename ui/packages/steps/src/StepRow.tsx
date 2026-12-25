@@ -18,7 +18,7 @@ import {
   cx,
   Dtype,
   FixedWord,
-  Flow,
+  Ended,
   FreshContext,
   Ground,
   Hint,
@@ -1095,7 +1095,7 @@ function Row({
         >
           {number}
         </button>
-        <Flow>
+        <Ended end={<Outcome call={call} result={result} />}>
           {/* The step's name is the word that names it: its list adds a step after and removes it. */}
           <PartUnit
             parts={[
@@ -1160,10 +1160,7 @@ function Row({
           )}
           {saying.says === 'problem' &&
             saying.lines.map((said) => <Problem key={said.text} said={said} />)}
-        </Flow>
-        <span className="shrink-0 pl-3 text-xs text-muted">
-          <Outcome call={call} result={result} />
-        </span>
+        </Ended>
       </div>
       {adding !== null && (
         <Popover anchor={adding} onDismiss={closeList}>

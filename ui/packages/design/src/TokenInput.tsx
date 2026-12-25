@@ -27,8 +27,9 @@ export interface TokenInputProps {
   readonly onCommit: (value: string) => void;
 }
 
+/** Returns the width of a field that holds `value`: its text, and the room that WebKit keeps for the caret. */
 function widthOf(value: string): string {
-  return `${String(Math.max(value.length, 1))}ch`;
+  return `calc(${String(Math.max(value.length, 1))}ch + 2px)`;
 }
 
 /** Shows `value` in a block that can be entered, and calls `onCommit` when an edit is finished. */

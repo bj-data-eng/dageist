@@ -56,6 +56,25 @@ export function Flow({ children }: { readonly children: React.ReactNode }): Reac
 }
 
 /**
+ * A line of code, as {@link Flow} draws it, with `end` at the end of its row: beside it, or on a line
+ * of its own where the code needs the room.
+ */
+export function Ended({
+  end,
+  children,
+}: {
+  readonly end: React.ReactNode;
+  readonly children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <div className="dg-ended">
+      <Flow>{children}</Flow>
+      <div className="dg-end">{end}</div>
+    </div>
+  );
+}
+
+/**
  * The methods of an expression, each a {@link Method}. They stand on the line of what comes before
  * them where all of them fit on it, and each on a line of its own where they do not.
  */
