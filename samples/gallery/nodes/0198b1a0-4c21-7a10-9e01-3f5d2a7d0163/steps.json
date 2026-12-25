@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "drop",
+      "call": {
+        "entry": "LazyFrame.drop",
+        "arguments": {
+          "columns": {
+            "list": [
+              {
+                "columns": [
+                  "order_id"
+                ]
+              },
+              {
+                "columns": [
+                  "customer_id"
+                ]
+              },
+              {
+                "columns": [
+                  "product_id"
+                ]
+              },
+              {
+                "columns": [
+                  "ordered_at"
+                ]
+              },
+              {
+                "columns": [
+                  "unit_price"
+                ]
+              },
+              {
+                "columns": [
+                  "category"
+                ]
+              },
+              {
+                "columns": [
+                  "customer"
+                ]
+              },
+              {
+                "columns": [
+                  "region"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

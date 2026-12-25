@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "pivot",
+      "call": {
+        "entry": "LazyFrame.pivot",
+        "arguments": {
+          "on": {
+            "columns": [
+              "category"
+            ]
+          },
+          "on_columns": {
+            "table": "categories"
+          },
+          "index": {
+            "columns": [
+              "region"
+            ]
+          },
+          "values": {
+            "columns": [
+              "line_total"
+            ]
+          },
+          "aggregate_function": {
+            "expression": {
+              "root": {
+                "entry": "polars.element",
+                "arguments": {}
+              },
+              "methods": [
+                {
+                  "entry": "Expr.sum",
+                  "arguments": {}
+                },
+                {
+                  "entry": "Expr.round",
+                  "arguments": {
+                    "decimals": {
+                      "integer": 1
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "maintain_order": {
+            "boolean": true
+          }
+        }
+      }
+    }
+  ]
+}

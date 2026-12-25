@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "customer_code"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.col",
+                      "arguments": {
+                        "name": {
+                          "columns": [
+                            "customer"
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.str.to_lowercase",
+                        "arguments": {}
+                      },
+                      {
+                        "entry": "Expr.str.strip_chars",
+                        "arguments": {}
+                      },
+                      {
+                        "entry": "Expr.str.replace_all",
+                        "arguments": {
+                          "pattern": {
+                            "pattern": " "
+                          },
+                          "value": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "string": "-"
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          },
+                          "literal": {
+                            "boolean": true
+                          }
+                        }
+                      },
+                      {
+                        "entry": "Expr.str.slice",
+                        "arguments": {
+                          "offset": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "integer": 0
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          },
+                          "length": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "integer": 8
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "entry": "Expr.str.pad_end",
+                        "arguments": {
+                          "length": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "integer": 10
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          },
+                          "fill_char": {
+                            "string": "_"
+                          }
+                        }
+                      },
+                      {
+                        "entry": "Expr.str.to_uppercase",
+                        "arguments": {}
+                      },
+                      {
+                        "entry": "Expr.fill_null",
+                        "arguments": {
+                          "value": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "string": "unknown"
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

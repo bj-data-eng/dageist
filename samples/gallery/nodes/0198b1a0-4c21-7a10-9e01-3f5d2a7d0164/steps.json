@@ -1,0 +1,665 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "join",
+      "call": {
+        "entry": "LazyFrame.join",
+        "arguments": {
+          "other": {
+            "table": "products"
+          },
+          "left_on": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "product_id"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              }
+            ]
+          },
+          "right_on": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "product_id"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              }
+            ]
+          },
+          "how": {
+            "choice": "left"
+          },
+          "suffix": {
+            "string": "_listed"
+          }
+        }
+      }
+    },
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "discount"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.when",
+                      "arguments": {
+                        "predicates": {
+                          "list": [
+                            {
+                              "expression": {
+                                "root": {
+                                  "entry": "polars.any_horizontal",
+                                  "arguments": {
+                                    "exprs": {
+                                      "list": [
+                                        {
+                                          "expression": {
+                                            "root": {
+                                              "entry": "polars.col",
+                                              "arguments": {
+                                                "name": {
+                                                  "columns": [
+                                                    "quantity"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "methods": [
+                                              {
+                                                "entry": "Expr.ge",
+                                                "arguments": {
+                                                  "other": {
+                                                    "expression": {
+                                                      "root": {
+                                                        "input": "min_quantity"
+                                                      },
+                                                      "methods": []
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        {
+                                          "expression": {
+                                            "root": {
+                                              "entry": "polars.col",
+                                              "arguments": {
+                                                "name": {
+                                                  "columns": [
+                                                    "region"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "methods": [
+                                              {
+                                                "entry": "Expr.eq",
+                                                "arguments": {
+                                                  "other": {
+                                                    "expression": {
+                                                      "root": {
+                                                        "entry": "polars.lit",
+                                                        "arguments": {
+                                                          "value": {
+                                                            "string": "North"
+                                                          }
+                                                        }
+                                                      },
+                                                      "methods": []
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                "methods": []
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "When.then",
+                        "arguments": {
+                          "statement": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.col",
+                                "arguments": {
+                                  "name": {
+                                    "columns": [
+                                      "unit_price"
+                                    ]
+                                  }
+                                }
+                              },
+                              "methods": [
+                                {
+                                  "entry": "Expr.sub",
+                                  "arguments": {
+                                    "other": {
+                                      "expression": {
+                                        "root": {
+                                          "entry": "polars.col",
+                                          "arguments": {
+                                            "name": {
+                                              "columns": [
+                                                "unit_price_listed"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "methods": []
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "entry": "Expr.abs",
+                                  "arguments": {}
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "entry": "Then.otherwise",
+                        "arguments": {
+                          "statement": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "float": 0.0
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              [
+                {
+                  "columns": [
+                    "share_of_the_customer"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.col",
+                      "arguments": {
+                        "name": {
+                          "columns": [
+                            "line_total"
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.truediv",
+                        "arguments": {
+                          "other": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.col",
+                                "arguments": {
+                                  "name": {
+                                    "columns": [
+                                      "line_total"
+                                    ]
+                                  }
+                                }
+                              },
+                              "methods": [
+                                {
+                                  "entry": "Expr.sum",
+                                  "arguments": {}
+                                },
+                                {
+                                  "entry": "Expr.over",
+                                  "arguments": {
+                                    "partition_by": {
+                                      "list": [
+                                        {
+                                          "expression": {
+                                            "root": {
+                                              "entry": "polars.col",
+                                              "arguments": {
+                                                "name": {
+                                                  "columns": [
+                                                    "customer_id"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "methods": []
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "entry": "Expr.round",
+                        "arguments": {
+                          "decimals": {
+                            "integer": 3
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "filter",
+      "call": {
+        "entry": "LazyFrame.filter",
+        "arguments": {
+          "predicates": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "quantity"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": [
+                    {
+                      "entry": "Expr.gt",
+                      "arguments": {
+                        "other": {
+                          "expression": {
+                            "root": {
+                              "entry": "polars.lit",
+                              "arguments": {
+                                "value": {
+                                  "integer": 1
+                                }
+                              }
+                            },
+                            "methods": []
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.any_horizontal",
+                    "arguments": {
+                      "exprs": {
+                        "list": [
+                          {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.col",
+                                "arguments": {
+                                  "name": {
+                                    "columns": [
+                                      "category"
+                                    ]
+                                  }
+                                }
+                              },
+                              "methods": [
+                                {
+                                  "entry": "Expr.is_in",
+                                  "arguments": {
+                                    "other": {
+                                      "expression": {
+                                        "root": {
+                                          "entry": "polars.lit",
+                                          "arguments": {
+                                            "value": {
+                                              "list": [
+                                                {
+                                                  "string": "Furniture"
+                                                },
+                                                {
+                                                  "string": "Lighting"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "methods": []
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.col",
+                                "arguments": {
+                                  "name": {
+                                    "columns": [
+                                      "line_total"
+                                    ]
+                                  }
+                                }
+                              },
+                              "methods": [
+                                {
+                                  "entry": "Expr.gt",
+                                  "arguments": {
+                                    "other": {
+                                      "expression": {
+                                        "root": {
+                                          "entry": "polars.lit",
+                                          "arguments": {
+                                            "value": {
+                                              "integer": 20
+                                            }
+                                          }
+                                        },
+                                        "methods": []
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "group_by",
+      "call": {
+        "entry": "LazyFrame.group_by",
+        "arguments": {
+          "by": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "region"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              }
+            ]
+          },
+          "named_by": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "month"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.col",
+                      "arguments": {
+                        "name": {
+                          "columns": [
+                            "ordered_at"
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.dt.strftime",
+                        "arguments": {
+                          "format": {
+                            "string": "%Y-%m"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "methods": [
+        {
+          "entry": "LazyGroupBy.having",
+          "arguments": {
+            "predicates": {
+              "list": [
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.len",
+                      "arguments": {}
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.gt",
+                        "arguments": {
+                          "other": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "integer": 1
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "entry": "LazyGroupBy.agg",
+          "arguments": {
+            "named_aggs": {
+              "pairs": [
+                [
+                  {
+                    "columns": [
+                      "revenue"
+                    ]
+                  },
+                  {
+                    "expression": {
+                      "root": {
+                        "entry": "polars.col",
+                        "arguments": {
+                          "name": {
+                            "columns": [
+                              "line_total"
+                            ]
+                          }
+                        }
+                      },
+                      "methods": [
+                        {
+                          "entry": "Expr.sum",
+                          "arguments": {}
+                        }
+                      ]
+                    }
+                  }
+                ],
+                [
+                  {
+                    "columns": [
+                      "largest"
+                    ]
+                  },
+                  {
+                    "expression": {
+                      "root": {
+                        "entry": "polars.col",
+                        "arguments": {
+                          "name": {
+                            "columns": [
+                              "share_of_the_customer"
+                            ]
+                          }
+                        }
+                      },
+                      "methods": [
+                        {
+                          "entry": "Expr.max",
+                          "arguments": {}
+                        }
+                      ]
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "sort",
+      "call": {
+        "entry": "LazyFrame.sort",
+        "arguments": {
+          "by": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "revenue"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              },
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "region"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              }
+            ]
+          },
+          "descending": {
+            "list": [
+              {
+                "boolean": true
+              },
+              {
+                "boolean": false
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "total_of_customer_and_category"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.col",
+                      "arguments": {
+                        "name": {
+                          "columns": [
+                            "line_total"
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.sum",
+                        "arguments": {}
+                      },
+                      {
+                        "entry": "Expr.over",
+                        "arguments": {
+                          "partition_by": {
+                            "list": [
+                              {
+                                "expression": {
+                                  "root": {
+                                    "entry": "polars.col",
+                                    "arguments": {
+                                      "name": {
+                                        "columns": [
+                                          "customer_id"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "methods": []
+                                }
+                              }
+                            ]
+                          },
+                          "more_exprs": {
+                            "list": [
+                              {
+                                "expression": {
+                                  "root": {
+                                    "entry": "polars.col",
+                                    "arguments": {
+                                      "name": {
+                                        "columns": [
+                                          "category"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "methods": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

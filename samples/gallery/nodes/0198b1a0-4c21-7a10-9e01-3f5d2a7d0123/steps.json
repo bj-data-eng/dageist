@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "rows"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.len",
+                      "arguments": {}
+                    },
+                    "methods": []
+                  }
+                }
+              ],
+              [
+                {
+                  "columns": [
+                    "share_of_the_rows"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.lit",
+                      "arguments": {
+                        "value": {
+                          "integer": 100
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.truediv",
+                        "arguments": {
+                          "other": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.len",
+                                "arguments": {}
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,239 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "filter",
+      "call": {
+        "entry": "LazyFrame.filter",
+        "arguments": {
+          "predicates": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "region"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": [
+                    {
+                      "entry": "Expr.eq",
+                      "arguments": {
+                        "other": {
+                          "expression": {
+                            "root": {
+                              "entry": "polars.lit",
+                              "arguments": {
+                                "value": {
+                                  "string": "North"
+                                }
+                              }
+                            },
+                            "methods": []
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "product"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": [
+                    {
+                      "entry": "Expr.ne",
+                      "arguments": {
+                        "other": {
+                          "expression": {
+                            "root": {
+                              "entry": "polars.lit",
+                              "arguments": {
+                                "value": {
+                                  "string": "Pen"
+                                }
+                              }
+                            },
+                            "methods": []
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "quantity"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": [
+                    {
+                      "entry": "Expr.gt",
+                      "arguments": {
+                        "other": {
+                          "expression": {
+                            "root": {
+                              "entry": "polars.lit",
+                              "arguments": {
+                                "value": {
+                                  "integer": 0
+                                }
+                              }
+                            },
+                            "methods": []
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "quantity"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": [
+                    {
+                      "entry": "Expr.ge",
+                      "arguments": {
+                        "other": {
+                          "expression": {
+                            "root": {
+                              "input": "min_quantity"
+                            },
+                            "methods": []
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "unit_price"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": [
+                    {
+                      "entry": "Expr.lt",
+                      "arguments": {
+                        "other": {
+                          "expression": {
+                            "root": {
+                              "entry": "polars.col",
+                              "arguments": {
+                                "name": {
+                                  "columns": [
+                                    "line_total"
+                                  ]
+                                }
+                              }
+                            },
+                            "methods": []
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "product_id"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": [
+                    {
+                      "entry": "Expr.le",
+                      "arguments": {
+                        "other": {
+                          "expression": {
+                            "root": {
+                              "entry": "polars.col",
+                              "arguments": {
+                                "name": {
+                                  "columns": [
+                                    "order_id"
+                                  ]
+                                }
+                              }
+                            },
+                            "methods": [
+                              {
+                                "entry": "Expr.sub",
+                                "arguments": {
+                                  "other": {
+                                    "expression": {
+                                      "root": {
+                                        "entry": "polars.lit",
+                                        "arguments": {
+                                          "value": {
+                                            "integer": 1000
+                                          }
+                                        }
+                                      },
+                                      "methods": []
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

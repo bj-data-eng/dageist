@@ -1,0 +1,18 @@
+{
+  "kind": "transform",
+  "name": "Expressions: literals and an input alone",
+  "table": {
+    "kind": "table",
+    "node": "0198b1a0-4c21-7a10-9e01-3f5d2a7d0001"
+  },
+  "inputs": {
+    "min_quantity": {
+      "takes": "value",
+      "from": {
+        "kind": "parameter",
+        "node": "0198b1a0-4c21-7a10-9e01-3f5d2a7d0005",
+        "name": "min_quantity"
+      }
+    }
+  }
+}

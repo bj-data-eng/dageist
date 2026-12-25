@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "inverse"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.col",
+                      "arguments": {
+                        "name": {
+                          "columns": [
+                            "quantity"
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.pow",
+                        "arguments": {
+                          "exponent": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "integer": -1
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "filter",
+      "call": {
+        "entry": "LazyFrame.filter",
+        "arguments": {
+          "predicates": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "quantity"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": [
+                    {
+                      "entry": "Expr.gt",
+                      "arguments": {
+                        "other": {
+                          "expression": {
+                            "root": {
+                              "entry": "polars.lit",
+                              "arguments": {
+                                "value": {
+                                  "integer": 1
+                                }
+                              }
+                            },
+                            "methods": []
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

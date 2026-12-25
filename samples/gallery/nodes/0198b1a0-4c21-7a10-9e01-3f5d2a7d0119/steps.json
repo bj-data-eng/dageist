@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "previous_order"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.col",
+                      "arguments": {
+                        "name": {
+                          "columns": [
+                            "ordered_at"
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.shift",
+                        "arguments": {
+                          "n": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "integer": 1
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "entry": "Expr.over",
+                        "arguments": {
+                          "partition_by": {
+                            "list": [
+                              {
+                                "expression": {
+                                  "root": {
+                                    "entry": "polars.col",
+                                    "arguments": {
+                                      "name": {
+                                        "columns": [
+                                          "customer_id"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "methods": []
+                                }
+                              }
+                            ]
+                          },
+                          "order_by": {
+                            "list": [
+                              {
+                                "expression": {
+                                  "root": {
+                                    "entry": "polars.col",
+                                    "arguments": {
+                                      "name": {
+                                        "columns": [
+                                          "ordered_at"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "methods": []
+                                }
+                              }
+                            ]
+                          },
+                          "mapping_strategy": {
+                            "choice": "group_to_rows"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

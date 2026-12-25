@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "join",
+      "call": {
+        "entry": "LazyFrame.join",
+        "arguments": {
+          "other": {
+            "table": "suppliers"
+          },
+          "left_on": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "product_id"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              }
+            ]
+          },
+          "right_on": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "product_id"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

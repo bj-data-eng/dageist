@@ -42,6 +42,8 @@ mod document;
 mod failure;
 mod figures;
 mod folders;
+#[cfg(test)]
+mod gallery;
 mod graph;
 mod identity;
 mod memory;

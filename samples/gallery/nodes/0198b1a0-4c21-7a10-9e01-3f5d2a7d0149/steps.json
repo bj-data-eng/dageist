@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "filter",
+      "call": {
+        "entry": "LazyFrame.filter",
+        "arguments": {
+          "predicates": {
+            "list": []
+          }
+        }
+      }
+    }
+  ]
+}

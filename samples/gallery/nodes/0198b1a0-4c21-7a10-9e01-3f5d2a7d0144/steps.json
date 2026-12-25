@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "join_where",
+      "call": {
+        "entry": "LazyFrame.join_where",
+        "arguments": {
+          "other": {
+            "table": "customers"
+          },
+          "predicates": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "customer_id"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": [
+                    {
+                      "entry": "Expr.eq",
+                      "arguments": {
+                        "other": {
+                          "expression": {
+                            "root": {
+                              "entry": "polars.col",
+                              "arguments": {
+                                "name": {
+                                  "columns": [
+                                    "customer_id_right"
+                                  ]
+                                }
+                              }
+                            },
+                            "methods": []
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

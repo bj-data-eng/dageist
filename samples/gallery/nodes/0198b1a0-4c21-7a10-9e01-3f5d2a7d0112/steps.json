@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "source"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.lit",
+                      "arguments": {
+                        "value": {
+                          "string": "orders"
+                        }
+                      }
+                    },
+                    "methods": []
+                  }
+                }
+              ],
+              [
+                {
+                  "columns": [
+                    "threshold"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "input": "min_quantity"
+                    },
+                    "methods": []
+                  }
+                }
+              ],
+              [
+                {
+                  "columns": [
+                    "is_checked"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.lit",
+                      "arguments": {
+                        "value": {
+                          "boolean": true
+                        }
+                      }
+                    },
+                    "methods": []
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

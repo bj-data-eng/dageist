@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "cast",
+      "call": {
+        "entry": "LazyFrame.cast",
+        "arguments": {
+          "dtypes": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "quantity"
+                  ]
+                },
+                {
+                  "dtype": "Float64"
+                }
+              ],
+              [
+                {
+                  "columns": [
+                    "ordered_at"
+                  ]
+                },
+                {
+                  "dtype": "Date"
+                }
+              ],
+              [
+                {
+                  "columns": [
+                    "order_id"
+                  ]
+                },
+                {
+                  "dtype": "String"
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

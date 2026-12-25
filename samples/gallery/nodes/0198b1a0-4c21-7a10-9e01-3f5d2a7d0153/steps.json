@@ -1,0 +1,182 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "size"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.when",
+                      "arguments": {
+                        "predicates": {
+                          "list": [
+                            {
+                              "expression": {
+                                "root": {
+                                  "hole": null
+                                },
+                                "methods": [
+                                  {
+                                    "entry": "Expr.gt",
+                                    "arguments": {
+                                      "other": {
+                                        "expression": {
+                                          "root": {
+                                            "entry": "polars.lit",
+                                            "arguments": {
+                                              "value": {
+                                                "integer": 0
+                                              }
+                                            }
+                                          },
+                                          "methods": []
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "When.then",
+                        "arguments": {
+                          "statement": {
+                            "expression": {
+                              "root": {
+                                "hole": null
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "entry": "Then.otherwise",
+                        "arguments": {
+                          "statement": {
+                            "expression": {
+                              "root": {
+                                "hole": null
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              [
+                {
+                  "columns": [
+                    "day"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.date",
+                      "arguments": {
+                        "year": {
+                          "expression": {
+                            "root": {
+                              "hole": null
+                            },
+                            "methods": []
+                          }
+                        },
+                        "month": {
+                          "expression": {
+                            "root": {
+                              "entry": "polars.lit",
+                              "arguments": {
+                                "value": {
+                                  "integer": 3
+                                }
+                              }
+                            },
+                            "methods": []
+                          }
+                        },
+                        "day": {
+                          "expression": {
+                            "root": {
+                              "hole": null
+                            },
+                            "methods": []
+                          }
+                        }
+                      }
+                    },
+                    "methods": []
+                  }
+                }
+              ],
+              [
+                {
+                  "columns": [
+                    "total"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.sum_horizontal",
+                      "arguments": {
+                        "exprs": {
+                          "list": [
+                            {
+                              "expression": {
+                                "root": {
+                                  "entry": "polars.col",
+                                  "arguments": {
+                                    "name": {
+                                      "columns": [
+                                        "quantity"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "methods": []
+                              }
+                            },
+                            {
+                              "expression": {
+                                "root": {
+                                  "hole": null
+                                },
+                                "methods": []
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "methods": []
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

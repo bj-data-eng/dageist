@@ -1,0 +1,8 @@
+{
+  "kind": "source",
+  "name": "Category names",
+  "file": {
+    "path": "data/category_names.csv",
+    "format": "csv"
+  }
+}

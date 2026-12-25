@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "total"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.col",
+                      "arguments": {
+                        "name": {
+                          "columns": [
+                            "product"
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.sum",
+                        "arguments": {}
+                      },
+                      {
+                        "entry": "Expr.round",
+                        "arguments": {
+                          "decimals": {
+                            "integer": 2
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              [
+                {
+                  "columns": [
+                    "units"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.col",
+                      "arguments": {
+                        "name": {
+                          "columns": [
+                            "quantity"
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.mul",
+                        "arguments": {
+                          "other": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "integer": 2
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "head",
+      "call": {
+        "entry": "LazyFrame.head",
+        "arguments": {
+          "n": {
+            "integer": 3
+          }
+        }
+      }
+    }
+  ]
+}

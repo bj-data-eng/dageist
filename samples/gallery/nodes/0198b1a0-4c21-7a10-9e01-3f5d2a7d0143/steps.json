@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "join",
+      "call": {
+        "entry": "LazyFrame.join",
+        "arguments": {
+          "other": {
+            "table": "categories"
+          },
+          "how": {
+            "choice": "cross"
+          }
+        }
+      }
+    }
+  ]
+}

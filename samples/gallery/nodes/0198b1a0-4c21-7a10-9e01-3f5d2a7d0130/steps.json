@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "exprs": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "unit_price"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": [
+                    {
+                      "entry": "Expr.mul",
+                      "arguments": {
+                        "other": {
+                          "expression": {
+                            "root": {
+                              "entry": "polars.lit",
+                              "arguments": {
+                                "value": {
+                                  "integer": 100
+                                }
+                              }
+                            },
+                            "methods": []
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "entry": "Expr.cast",
+                      "arguments": {
+                        "dtype": {
+                          "dtype": "Int64"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "order_day"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.col",
+                      "arguments": {
+                        "name": {
+                          "columns": [
+                            "ordered_at"
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.dt.date",
+                        "arguments": {}
+                      }
+                    ]
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

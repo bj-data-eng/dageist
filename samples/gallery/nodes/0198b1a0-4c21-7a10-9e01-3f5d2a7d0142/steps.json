@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "join",
+      "call": {
+        "entry": "LazyFrame.join",
+        "arguments": {
+          "other": {
+            "table": "products"
+          },
+          "left_on": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "product_id"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              },
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "category"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              }
+            ]
+          },
+          "right_on": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "product_id"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              },
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "category"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              }
+            ]
+          },
+          "how": {
+            "choice": "left"
+          },
+          "suffix": {
+            "string": "_of_the_product"
+          },
+          "validate": {
+            "choice": "m:1"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "remove",
+      "call": {
+        "entry": "LazyFrame.remove",
+        "arguments": {
+          "predicates": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.all_horizontal",
+                    "arguments": {
+                      "exprs": {
+                        "list": [
+                          {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.col",
+                                "arguments": {
+                                  "name": {
+                                    "columns": [
+                                      "region"
+                                    ]
+                                  }
+                                }
+                              },
+                              "methods": [
+                                {
+                                  "entry": "Expr.eq",
+                                  "arguments": {
+                                    "other": {
+                                      "expression": {
+                                        "root": {
+                                          "entry": "polars.lit",
+                                          "arguments": {
+                                            "value": {
+                                              "string": "North"
+                                            }
+                                          }
+                                        },
+                                        "methods": []
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.col",
+                                "arguments": {
+                                  "name": {
+                                    "columns": [
+                                      "quantity"
+                                    ]
+                                  }
+                                }
+                              },
+                              "methods": [
+                                {
+                                  "entry": "Expr.lt",
+                                  "arguments": {
+                                    "other": {
+                                      "expression": {
+                                        "root": {
+                                          "entry": "polars.lit",
+                                          "arguments": {
+                                            "value": {
+                                              "integer": 3
+                                            }
+                                          }
+                                        },
+                                        "methods": []
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

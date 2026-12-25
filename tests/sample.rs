@@ -1,6 +1,7 @@
-//! The sample the application opens on, in `samples/orders`: made into a workspace as the host
-//! makes it, every node works out with no problem, and the transforms, one after another, give the
-//! summary worked out here by hand from the sample's rows.
+//! The sample workspaces, made into workspaces as the host makes them. The files of each are those
+//! that a save writes. Every node of the sample the application opens on, `samples/orders`, works
+//! out with no problem, and its transforms, one after another, give the summary worked out here by
+//! hand from the sample's rows. The examples of `samples/gallery` are held by the host's tests.
 
 use dageist_engine_contract::FrameRows;
 use std::path::{Path, PathBuf};
@@ -19,11 +20,11 @@ fn engine() -> &'static InProcessEngine {
     ENGINE.get_or_init(InProcessEngine::new)
 }
 
-/// The sample folder in the repository.
-fn sample() -> PathBuf {
+/// The folder of the sample called `name` in the repository.
+fn sample(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("samples")
-        .join("orders")
+        .join(name)
 }
 
 /// The node of `session` named `name`.
@@ -36,12 +37,17 @@ fn named(session: &Session, name: &str) -> NodeId {
         .unwrap_or_else(|| panic!("the sample has no node {name}"))
 }
 
-/// A workspace made from the sample in a folder of its own, and the session it holds.
+/// A workspace made from the orders sample in a folder of its own, and the session it holds.
 fn opened(name: &str) -> (PathBuf, Session) {
+    opened_from("orders", name)
+}
+
+/// A workspace made from the sample called `from` in a folder of its own, and the session it holds.
+fn opened_from(from: &str, name: &str) -> (PathBuf, Session) {
     let root = std::env::temp_dir().join(format!("dageist-sample-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let (_, saved) = Workspace::create_from_folder(
-        &sample(),
+        &sample(from),
         &root,
         dageist::unsigned_author(),
         Options::default(),
@@ -53,10 +59,10 @@ fn opened(name: &str) -> (PathBuf, Session) {
     )
 }
 
-#[test]
-fn the_sample_is_written_as_the_application_writes_a_workspace() {
-    let (root, session) = opened("written");
-    // Saving the session the sample opens as changes nothing: its files are the ones a save writes.
+/// Saving the session that the sample `from` opens as changes nothing: its files are the ones a
+/// save writes.
+fn is_written_as_a_save_writes_it(from: &str) {
+    let (root, session) = opened_from(from, &format!("written-{from}"));
     let (mut workspace, saved) =
         Workspace::open(&root, dageist::unsigned_author(), Options::default()).expect("opens");
     assert_eq!(session.saved(), saved);
@@ -65,6 +71,16 @@ fn the_sample_is_written_as_the_application_writes_a_workspace() {
         None
     );
     std::fs::remove_dir_all(&root).expect("removed");
+}
+
+#[test]
+fn the_sample_is_written_as_the_application_writes_a_workspace() {
+    is_written_as_a_save_writes_it("orders");
+}
+
+#[test]
+fn the_gallery_is_written_as_the_application_writes_a_workspace() {
+    is_written_as_a_save_writes_it("gallery");
 }
 
 #[test]

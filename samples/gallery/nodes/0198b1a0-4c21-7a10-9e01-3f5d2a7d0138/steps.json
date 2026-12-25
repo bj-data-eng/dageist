@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "rename",
+      "call": {
+        "entry": "LazyFrame.rename",
+        "arguments": {
+          "mapping": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "quantity"
+                  ]
+                },
+                {
+                  "string": "units"
+                }
+              ],
+              [
+                {
+                  "columns": [
+                    "unit_price"
+                  ]
+                },
+                {
+                  "string": "price_of_one_unit"
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

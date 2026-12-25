@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "label"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.concat_str",
+                      "arguments": {
+                        "exprs": {
+                          "expression": {
+                            "root": {
+                              "entry": "polars.col",
+                              "arguments": {
+                                "name": {
+                                  "columns": [
+                                    "customer"
+                                  ]
+                                }
+                              }
+                            },
+                            "methods": []
+                          }
+                        },
+                        "more_exprs": {
+                          "list": [
+                            {
+                              "expression": {
+                                "root": {
+                                  "entry": "polars.col",
+                                  "arguments": {
+                                    "name": {
+                                      "columns": [
+                                        "region"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "methods": []
+                              }
+                            },
+                            {
+                              "expression": {
+                                "root": {
+                                  "entry": "polars.col",
+                                  "arguments": {
+                                    "name": {
+                                      "columns": [
+                                        "product"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "methods": []
+                              }
+                            }
+                          ]
+                        },
+                        "separator": {
+                          "string": " / "
+                        },
+                        "ignore_nulls": {
+                          "boolean": true
+                        }
+                      }
+                    },
+                    "methods": []
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
