@@ -16,7 +16,10 @@ import {
 
 const column = (name: string): ValueRequest => ({ kind: 'columns', names: [name] });
 const stringRequest = (value: string): ValueRequest => ({ kind: 'string', value });
-const dtype = (name: string): ValueRequest => ({ kind: 'dtype', name });
+const dtype = (name: string): ValueRequest => ({
+  kind: 'dtype',
+  dtype: { kind: 'simple', name },
+});
 
 /** An entry numbered `id` that waits with the picks given, open unless `state` says otherwise. */
 function entry(
@@ -174,7 +177,10 @@ describe('a side picked on an entry that waits, as its control draws it', () => 
       kind: 'string',
       value: 'new name',
     });
-    expect(waitingArgument(dtype('Int64'))).toEqual({ kind: 'dtype', name: 'Int64' });
+    expect(waitingArgument(dtype('Int64'))).toEqual({
+      kind: 'dtype',
+      dtype: { kind: 'simple', name: 'Int64' },
+    });
   });
 
   it('is the word, Boolean, column or table that was picked', () => {

@@ -118,12 +118,17 @@ describe('the brackets of an argument', () => {
     const pairs: ArgumentView = {
       kind: 'pairs',
       pairs: [
-        { key: { kind: 'columns', names: ['region'] }, value: { kind: 'dtype', name: 'String' } },
+        {
+          key: { kind: 'columns', names: ['region'] },
+          value: { kind: 'dtype', dtype: { kind: 'simple', name: 'String' } },
+        },
       ],
     };
     const dtypes = parameterOf('LazyFrame.cast', 'dtypes');
     expect(bracketsOf(dtypes, pairs, NAMED)).toBe('dictionary');
-    expect(bracketsOf(dtypes, { kind: 'dtype', name: 'String' }, NAMED)).toBeNull();
+    expect(
+      bracketsOf(dtypes, { kind: 'dtype', dtype: { kind: 'simple', name: 'String' } }, NAMED),
+    ).toBeNull();
     expect(bracketsOf(parameterOf('polars.struct', 'named_exprs'), pairs, NAMED)).toBeNull();
   });
 

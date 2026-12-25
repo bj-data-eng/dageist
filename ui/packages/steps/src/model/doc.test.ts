@@ -157,7 +157,10 @@ describe('what an expression is, as the editor draws it', () => {
             entry: 'polars.lit',
             arguments: [
               { parameter: 'value', value: { kind: 'integer', shown: '1' } },
-              { parameter: 'dtype', value: { kind: 'dtype', name: 'Int8' } },
+              {
+                parameter: 'dtype',
+                value: { kind: 'dtype', dtype: { kind: 'simple', name: 'Int8' } },
+              },
             ],
           },
         }),

@@ -32,6 +32,7 @@ import {
   readTagged,
   readWord,
 } from './decode';
+import { readDtype } from './decode-dtype';
 import { readLocation, readRun } from './decode-run';
 
 /** The reader of arguments by their kind, built the first time one is read. */
@@ -142,10 +143,10 @@ function readArgumentTagged(): Decode<ArgumentView> {
       }),
     },
     dtype: {
-      properties: ['name'],
+      properties: ['dtype'],
       read: (properties, path) => ({
         kind: 'dtype',
-        name: readProperty(properties, path, 'name', readString),
+        dtype: readProperty(properties, path, 'dtype', readDtype),
       }),
     },
     duration: {

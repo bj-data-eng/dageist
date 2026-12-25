@@ -323,12 +323,35 @@ export interface ComparisonView {
   readonly sign: string;
 }
 
+/** The units that a datetime or a duration counts its ticks in, mirroring `TimeUnitView` in crates/dageist-tauri/src/dtype.rs. */
+export const TIME_UNITS = ['ns', 'us', 'ms'] as const;
+
+/** The unit that a datetime or a duration counts its ticks in, by its abbreviation in Python. */
+export type TimeUnitView = (typeof TIME_UNITS)[number];
+
+/** A dtype that a document can hold, by its parts. Mirrors `DtypeView` in crates/dageist-tauri/src/dtype.rs. */
+export type DtypeView =
+  /** A dtype with no parameters, by its name. */
+  | { readonly kind: 'simple'; readonly name: string }
+  /** `Datetime`, with a time zone or none. */
+  | {
+      readonly kind: 'datetime';
+      readonly timeUnit: TimeUnitView;
+      readonly timeZone: string | null;
+    }
+  | { readonly kind: 'duration'; readonly timeUnit: TimeUnitView }
+  /** `List`, with the dtype of its values. */
+  | { readonly kind: 'list'; readonly inner: DtypeView };
+
 /** Mirrors `CatalogueView` in crates/dageist-tauri/src/catalogue.rs. */
 export interface CatalogueView {
   /** Every family, in the order they are offered. */
   readonly families: readonly WordsView[];
-  /** The dtypes a document names by one word, in the order a list gives them. */
-  readonly listedDtypes: readonly string[];
+  /**
+   * The dtypes a document can name, in the order a list gives them, each as a list sets it when it
+   * is picked.
+   */
+  readonly listedDtypes: readonly DtypeView[];
   /** The comparisons a test makes, in the order they are offered. */
   readonly comparisons: readonly ComparisonView[];
   /** Every entry, ordered by identifier. */
@@ -1104,7 +1127,7 @@ export type ArgumentView =
   /** True, false, or unset, which leaves the choice to Polars. */
   | { readonly kind: 'boolean'; readonly value: boolean | null }
   | { readonly kind: 'choice'; readonly word: string }
-  | { readonly kind: 'dtype'; readonly name: string }
+  | { readonly kind: 'dtype'; readonly dtype: DtypeView }
   | { readonly kind: 'duration'; readonly value: string }
   | { readonly kind: 'pattern'; readonly value: string }
   | { readonly kind: 'timeZone'; readonly zone: string | null }
@@ -1334,7 +1357,7 @@ export type ValueRequest =
   | { readonly kind: 'string'; readonly value: string }
   | { readonly kind: 'boolean'; readonly value: boolean | null }
   | { readonly kind: 'choice'; readonly word: string }
-  | { readonly kind: 'dtype'; readonly name: string }
+  | { readonly kind: 'dtype'; readonly dtype: DtypeView }
   | { readonly kind: 'duration'; readonly value: string }
   | { readonly kind: 'pattern'; readonly value: string }
   | { readonly kind: 'timeZone'; readonly zone: string | null }

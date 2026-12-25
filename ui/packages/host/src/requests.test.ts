@@ -26,6 +26,7 @@ import type {
   CandidateRequest,
   ContextPositionView,
   EditLocation,
+  DtypeView,
   EditRequest,
   ExpressionRequest,
   FilePurpose,
@@ -135,6 +136,14 @@ const ROOTS = everyKind<RootRequest>()([
 
 const VALUE: ValueRequest = { kind: 'integer', value: 1 };
 
+const DTYPES = everyKind<DtypeView>()([
+  { kind: 'simple', name: 'Int64' },
+  { kind: 'datetime', timeUnit: 'us', timeZone: 'UTC' },
+  { kind: 'datetime', timeUnit: 'ns', timeZone: null },
+  { kind: 'duration', timeUnit: 'ms' },
+  { kind: 'list', inner: { kind: 'simple', name: 'Int64' } },
+]);
+
 const VALUES = everyKind<ValueRequest>()([
   { kind: 'columns', names: ['quantity'] },
   { kind: 'field', name: 'city' },
@@ -144,7 +153,7 @@ const VALUES = everyKind<ValueRequest>()([
   { kind: 'boolean', value: true },
   { kind: 'boolean', value: null },
   { kind: 'choice', word: 'left' },
-  { kind: 'dtype', name: 'Int64' },
+  ...DTYPES.map((dtype) => ({ kind: 'dtype', dtype }) as const),
   { kind: 'duration', value: '1d' },
   { kind: 'pattern', value: '[0-9]+' },
   { kind: 'timeZone', zone: 'UTC' },

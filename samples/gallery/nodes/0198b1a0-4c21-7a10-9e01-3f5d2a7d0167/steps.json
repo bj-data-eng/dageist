@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "numbers"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.concat_list",
+                      "arguments": {
+                        "exprs": {
+                          "expression": {
+                            "root": {
+                              "entry": "polars.col",
+                              "arguments": {
+                                "name": {
+                                  "columns": [
+                                    "order_id"
+                                  ]
+                                }
+                              }
+                            },
+                            "methods": []
+                          }
+                        },
+                        "more_exprs": {
+                          "list": [
+                            {
+                              "expression": {
+                                "root": {
+                                  "entry": "polars.col",
+                                  "arguments": {
+                                    "name": {
+                                      "columns": [
+                                        "quantity"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "methods": []
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "methods": []
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "cast",
+      "call": {
+        "entry": "LazyFrame.cast",
+        "arguments": {
+          "dtypes": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "ordered_at"
+                  ]
+                },
+                {
+                  "dtype": "Datetime(time_unit='ms', time_zone='UTC')"
+                }
+              ],
+              [
+                {
+                  "columns": [
+                    "quantity"
+                  ]
+                },
+                {
+                  "dtype": "Duration(time_unit='ms')"
+                }
+              ],
+              [
+                {
+                  "columns": [
+                    "numbers"
+                  ]
+                },
+                {
+                  "dtype": "List(Float64)"
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

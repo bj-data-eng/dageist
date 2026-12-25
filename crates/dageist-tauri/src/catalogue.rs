@@ -22,6 +22,7 @@ use dageist_editor::catalog::{Setting, Words, english};
 use dageist_engine_contract::DocumentDtype;
 use serde::Serialize;
 
+use crate::dtype::DtypeView;
 use crate::failure::ErrorView;
 
 /// How many of its kind a parameter holds.
@@ -345,8 +346,9 @@ struct ComparisonView {
 #[serde(rename_all = "camelCase")]
 pub struct CatalogueView {
     families: Vec<WordsView>,
-    /// The dtypes a document names by one word, in the order a list gives them.
-    listed_dtypes: Vec<String>,
+    /// The dtypes a document can name, in the order a list gives them, each as a list sets it when
+    /// it is picked.
+    listed_dtypes: Vec<DtypeView>,
     /// The comparisons a test makes, in the order they are offered, each by the entry that makes
     /// it and the sign the language file gives it.
     comparisons: Vec<ComparisonView>,
@@ -588,7 +590,7 @@ fn catalogue_view(words: &Words) -> Result<CatalogueView, MissingWord> {
             .collect::<Result<_, MissingWord>>()?,
         listed_dtypes: DocumentDtype::listed()
             .iter()
-            .map(ToString::to_string)
+            .map(DtypeView::from)
             .collect(),
         comparisons: Comparison::ALL
             .iter()
@@ -1041,16 +1043,23 @@ mod tests {
     }
 
     #[test]
-    fn the_catalogue_lists_the_dtypes_a_document_names_by_one_word() {
+    fn the_catalogue_lists_each_dtype_of_a_document_by_its_parts() {
         let listed = view()["listedDtypes"].clone();
-        assert_eq!(
-            listed,
-            json!([
-                "Boolean", "Date", "Time", "Null", "String", "Float16", "Float32", "Float64",
-                "Int8", "Int16", "Int32", "Int64", "Int128", "UInt8", "UInt16", "UInt32", "UInt64",
-                "UInt128"
-            ])
+        let simple = |name: &str| json!({ "kind": "simple", "name": name });
+        let mut expected: Vec<Value> = ["Boolean", "Date", "Time"].map(simple).to_vec();
+        // A dtype with parameters is listed as Python makes it where they are not given: a unit of
+        // microseconds and no time zone. A list needs an inner dtype.
+        expected.push(json!({ "kind": "datetime", "timeUnit": "us", "timeZone": null }));
+        expected.push(json!({ "kind": "duration", "timeUnit": "us" }));
+        expected.extend(
+            [
+                "Null", "String", "Float16", "Float32", "Float64", "Int8", "Int16", "Int32",
+                "Int64", "Int128", "UInt8", "UInt16", "UInt32", "UInt64", "UInt128",
+            ]
+            .map(simple),
         );
+        expected.push(json!({ "kind": "list", "inner": simple("String") }));
+        assert_eq!(listed, json!(expected));
     }
 
     #[test]

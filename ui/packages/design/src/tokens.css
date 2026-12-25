@@ -135,6 +135,11 @@
   padding-left: 7px;
 }
 
+.dg-call {
+  margin-left: -6px;
+  padding-left: 0;
+}
+
 .dg-close {
   margin-left: -6px;
   padding-right: 7px;
