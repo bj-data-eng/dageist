@@ -646,7 +646,7 @@ export const PARTS = {
       move: MOVES_BY_POINTER,
     },
   },
-  /** A named expression of a step, such as a new column or a named aggregate. */
+  /** A new column of `Add column`, or a named key or a named aggregate of `Group table`. */
   namedExpression: {
     form: null,
     place: 'item',

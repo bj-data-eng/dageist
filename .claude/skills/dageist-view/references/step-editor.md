@@ -50,9 +50,9 @@ The foot of the list holds what can be done to the thing that the word names, su
 the thing and taking it away.
 [The table of parts](what-the-editor-cannot-express.md#the-table-of-parts) says which actions each
 thing has. The name of a step stands for the step, and the name of
-a method stands for the method. The sign of a comparison stands for its line. The `=` after a name,
-as in Add column, stands for the name and what it holds. The root of an expression stands for the
-expression. A faint `step` after the last step adds a step there.
+a method stands for the method. The sign of a comparison stands for its line. The `=` of a new
+column, a named key or a named aggregate stands for the name and what it holds. The root of an
+expression stands for the expression. A faint `step` after the last step adds a step there.
 
 ## Expressions
 
@@ -84,7 +84,8 @@ The first word of the item is its handle. A ticked row of a list of columns is d
 ticked rows. The list works out these rows when it opens. They stand first, in the order of the
 document. Ticking or unticking leaves every row where it is.
 
-Named expressions, such as the new columns of a step, are dragged to another position by their `=`.
+The new columns of Add column, and the named keys and named aggregates of Group table, are dragged to
+another position by their `=`.
 
 Each drop is one edit of the engine, `moveItem` or `movePair`. What a sort keeps for each key, such
 as its `descending` value, moves with the key.
@@ -104,7 +105,7 @@ The list is drawn again in the order of the document in these cases:
   before the drag, and the list stays open.
 - A drag puts nothing down, and the document has changed since the drag started.
 - The edit is made, in a list that draws its items by their index: the methods, the items of a list,
-  the pairs and the named expressions.
+  the pairs, and the new columns, named keys and named aggregates.
 
 [`model/drags.ts`](../../../../ui/packages/steps/src/model/drags.ts) holds these rules.
 

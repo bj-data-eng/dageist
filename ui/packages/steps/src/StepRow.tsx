@@ -84,7 +84,7 @@ import { columnsReadBy, findTable, tableReadBy, tablesOf } from './model/inputs'
 import { keyLabels } from './model/items';
 import { movesOf } from './model/moves';
 import type { NamedEntry } from './model/named';
-import { calledBy, freeName, insertNamed, namedEntries } from './model/named';
+import { calledBy, freeName, insertNamed, namedEntries, namesGiven } from './model/named';
 import { ReadTableContext } from './origins';
 import { chosenOptions } from './model/offers';
 import { landing, reorderingOf } from './model/ordering';
@@ -205,8 +205,10 @@ function StepParameter({
 
 /** What the named expressions of a parameter are called in a step. */
 interface NamedWords {
-  /** What its name names: the new column, or the key. */
+  /** What one is called in its lists. */
   readonly named: string;
+  /** What its name names: the new column, the key or the aggregate. */
+  readonly names: string;
   /** The faint line that adds one after the others. */
   readonly adds: string;
   /** The name a new one begins with, where that name is free. */
@@ -264,7 +266,7 @@ function NamedExpression({
       <TokenInput
         value={name}
         kind="name"
-        label={`Name of the ${words.named}`}
+        label={`Name of the ${words.names}`}
         wrong={name.trim() === ''}
         focusNow={fresh}
         accepts={(typed) => typed.trim() !== ''}
@@ -281,7 +283,7 @@ function NamedExpression({
           tone="ink"
           look="plain"
           names
-          describedAs={`The ${words.named} ${name === '' ? String(at + 1) : name}: add one after it, move it or remove it`}
+          describedAs={`The ${words.named} ${name === '' ? String(at + 1) : name}: add one after it${made.move.length === 0 ? '' : ', move it'} or remove it`}
           placeholder=""
           offers={() => []}
           actionsOnly
@@ -319,14 +321,20 @@ function NamedExpressions({
   parameter,
   words,
   schema,
+  given,
   onHeadLine = false,
+  children,
 }: HeadProps & {
   /** The way to the call that holds the named expressions. */
   readonly callPath: Path;
   readonly parameter: string;
   readonly words: NamedWords;
+  /** The names given in the step, none of which a new expression begins with. */
+  readonly given: readonly string[];
   /** Whether the first stands on the line of the step's name. */
   readonly onHeadLine?: boolean;
+  /** What stands after the last one, before the faint line. */
+  readonly children?: React.ReactNode;
 }): React.JSX.Element {
   const edits = useStepEdits();
   const fresh = useContext(FreshContext);
@@ -338,8 +346,7 @@ function NamedExpressions({
   const namedPath = under(callPath, parameterSegment(parameter));
   const idOf = (at: number): string => freshKey(step.id, under(namedPath, keySegment(at)));
   const add = (at: number): void => {
-    const taken = [...entries.map((entry) => entry.name), ...schema.map((column) => column.name)];
-    const name = freeName(words.begins, taken);
+    const name = freeName(words.begins, [...given, ...schema.map((column) => column.name)]);
     void edits
       .together((make) => [insertNamed(make, namedPath, argument, at, name)])
       .then((sent) => {
@@ -425,7 +432,12 @@ function NamedExpressions({
       >
         {drawn}
       </Ordered>
-      {onHeadLine && entries.length === 0 ? adding : <Line>{adding}</Line>}
+      {children}
+      {onHeadLine && entries.length === 0 && children === undefined ? (
+        adding
+      ) : (
+        <Line>{adding}</Line>
+      )}
     </>
   );
 }
@@ -433,6 +445,7 @@ function NamedExpressions({
 /** The words of the new columns of an `Add column` step. */
 const NEW_COLUMN: NamedWords = {
   named: 'new column',
+  names: 'new column',
   adds: '+ column',
   begins: 'new_column',
   holds: (name) => `Expression of ${name === '' ? 'the new column' : name}`,
@@ -441,19 +454,19 @@ const NEW_COLUMN: NamedWords = {
 
 function AddColumnHead({ call, schema }: HeadProps): React.JSX.Element {
   return (
-    <>
-      <NamedExpressions
-        call={call}
-        callPath={NO_PATH}
-        parameter={HEAD.with_columns.named}
-        words={NEW_COLUMN}
-        schema={schema}
-        onHeadLine
-      />
-      {namedArgumentOf(call, HEAD.with_columns.exprs) !== undefined && (
+    <NamedExpressions
+      call={call}
+      callPath={NO_PATH}
+      parameter={HEAD.with_columns.named}
+      words={NEW_COLUMN}
+      schema={schema}
+      given={namesGiven([call])}
+      onHeadLine
+    >
+      {namedArgumentOf(call, HEAD.with_columns.exprs) === undefined ? undefined : (
         <StepParameter call={call} name={HEAD.with_columns.exprs} schema={schema} />
       )}
-    </>
+    </NamedExpressions>
   );
 }
 
@@ -531,6 +544,7 @@ function PivotHead({ call, schema }: HeadProps): React.JSX.Element {
 /** The words of the named keys of a step that groups. */
 const NAMED_KEY: NamedWords = {
   named: 'named key',
+  names: 'key',
   adds: '+ named key',
   begins: 'new_key',
   holds: (name) => (name === '' ? 'Expression of the key' : `Expression of the key ${name}`),
@@ -539,10 +553,11 @@ const NAMED_KEY: NamedWords = {
 
 /** The words of the named aggregates of an `agg`. */
 const NAMED_AGGREGATE: NamedWords = {
-  named: 'named column',
-  adds: '+ named column',
+  named: 'named aggregate',
+  names: 'aggregate',
+  adds: '+ named aggregate',
   begins: 'new_column',
-  holds: (name) => `Aggregation of ${name === '' ? 'the column' : name}`,
+  holds: (name) => `Expression of ${name === '' ? 'the aggregate' : `the aggregate ${name}`}`,
   dtype: true,
 };
 
@@ -608,7 +623,12 @@ function FinishingLine({
   call,
   at,
   schema,
-}: HeadProps & { readonly at: number }): React.JSX.Element {
+  given: names,
+}: HeadProps & {
+  readonly at: number;
+  /** The names given in the step. */
+  readonly given: readonly string[];
+}): React.JSX.Element {
   const catalogue = useCatalogue();
   const edits = useStepEdits();
   const list = useListState();
@@ -678,6 +698,7 @@ function FinishingLine({
           callPath={callPath}
           parameter={named.name}
           words={NAMED_AGGREGATE}
+          given={names}
           schema={schema}
         />
       )}
@@ -732,6 +753,7 @@ function GroupHead({
   const { call } = step;
   const layout = groupLayoutOf(catalogue, step);
   const having = havingEntry(catalogue);
+  const given = namesGiven([call, ...step.methods]);
   return (
     <>
       <Word>by</Word>
@@ -741,6 +763,7 @@ function GroupHead({
         callPath={NO_PATH}
         parameter={HEAD.group_by.named}
         words={NAMED_KEY}
+        given={given}
         schema={schema}
       />
       {layout.having === null && having !== null && (
@@ -762,7 +785,12 @@ function GroupHead({
         <HavingLine call={layout.having.call} at={layout.having.at} schema={schema} />
       )}
       {layout.finishing !== null && (
-        <FinishingLine call={layout.finishing.call} at={layout.finishing.at} schema={schema} />
+        <FinishingLine
+          call={layout.finishing.call}
+          at={layout.finishing.at}
+          schema={schema}
+          given={given}
+        />
       )}
     </>
   );

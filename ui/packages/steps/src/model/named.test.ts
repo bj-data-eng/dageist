@@ -4,7 +4,7 @@ import type { ArgumentView, EditRequest } from '@dageist/host';
 
 import { parameterSegment } from './doc';
 import type { InsertsNamed } from './named';
-import { calledBy, freeName, insertNamed, namedEntries } from './named';
+import { calledBy, freeName, insertNamed, namedEntries, namesGiven } from './named';
 
 const HOLE: ArgumentView = { kind: 'expression', root: { kind: 'hole' }, methods: [] };
 
@@ -37,6 +37,23 @@ describe('what a named expression is called in a list', () => {
       'new column 2',
       'new column 3',
     ]);
+  });
+});
+
+describe('the names given in a step', () => {
+  it('are those of every parameter of its calls, so that a key and an aggregate do not share one', () => {
+    const groupBy = {
+      entry: 'LazyFrame.group_by',
+      arguments: [
+        { parameter: 'by', value: { kind: 'list' as const, items: [HOLE] } },
+        { parameter: 'named_by', value: pairs('region') },
+      ],
+    };
+    const agg = {
+      entry: 'LazyGroupBy.agg',
+      arguments: [{ parameter: 'named_aggs', value: pairs('total', 'share') }],
+    };
+    expect(namesGiven([groupBy, agg])).toEqual(['region', 'total', 'share']);
   });
 });
 

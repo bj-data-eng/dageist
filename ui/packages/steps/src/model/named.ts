@@ -4,7 +4,7 @@
  * the lists, the name a new one begins with and the edit that puts it among the others.
  */
 
-import type { ArgumentView, EditRequest, ValueRequest } from '@dageist/host';
+import type { ArgumentView, CallView, EditRequest, ValueRequest } from '@dageist/host';
 
 import type { Path } from './doc';
 import { HOLE } from './requests';
@@ -31,6 +31,13 @@ export function namedEntries(argument: ArgumentView | undefined): readonly Named
  */
 export function calledBy(entries: readonly NamedEntry[], noun: string): readonly string[] {
   return entries.map(({ name }, at) => (name.trim() === '' ? `${noun} ${String(at + 1)}` : name));
+}
+
+/** Returns the names that the named expressions of `calls` have, whichever parameter holds them. */
+export function namesGiven(calls: readonly CallView[]): readonly string[] {
+  return calls.flatMap((call) =>
+    call.arguments.flatMap(({ value }) => namedEntries(value).map(({ name }) => name)),
+  );
 }
 
 /**
