@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 78 grid files with 497 grids. The engine worker judges the cells of 465 of them.
+The folder has 79 grid files with 500 grids. The engine worker judges the cells of 468 of them.
 
 ## Grid files
 
@@ -20,6 +20,7 @@ The folder has 78 grid files with 497 grids. The engine worker judges the cells 
 | [`date_diff.rs`](../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) | 4 | Yes | The grids of this file hold `polars.date_diff` to Polars: they check that the walk and Polars both allow or both refuse the step of each cell, and that the walk gives the dtype that Polars gives. |
 | [`datetime_constants.rs`](../../crates/dageist-polars/fuzz/tests/grids/datetime_constants.rs) | 2 | Partly | The grids of this file ask about a `Datetime` literal that `polars.datetime` makes, in every time unit. The literal stands alone and as the bounds of a range. |
 | [`durations.rs`](../../crates/dageist-polars/fuzz/tests/grids/durations.rs) | 1 | No | The grid of this file asks the engine and Polars about a duration string. It asks this on each `Date` and `Datetime` receiver of a method that reads the string. |
+| [`empty_table.rs`](../../crates/dageist-polars/fuzz/tests/grids/empty_table.rs) | 3 | Yes | The grids of this file hold `LazyFrame.select` on an empty table to Polars: the table of no column and no row that `pl.LazyFrame()` gives, which a query that starts empty runs on. They check that the walk and Polars both allow or both refuse the step of each cell, run its rows, and compare the name and the dtype of each expression. |
 | [`ewm.rs`](../../crates/dageist-polars/fuzz/tests/grids/ewm.rs) | 6 | Yes | The grids of this file hold the exponentially weighted methods of `Expr` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`explode_elements.rs`](../../crates/dageist-polars/fuzz/tests/grids/explode_elements.rs) | 5 | Yes | The grids of this file hold `Expr.explode`, `Expr.list.explode` and `Expr.arr.explode` to Polars. These methods give each element of a `List` or an `Array` as a value of its own. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`floor_division.rs`](../../crates/dageist-polars/fuzz/tests/grids/floor_division.rs) | 1 | Yes | The grid of this file asks about a floor division and a division that rounds toward zero, each by a null. The receivers are a numeric literal without an explicit dtype, whose dtype Polars keeps dynamic, and every other receiver beside it. |
@@ -144,6 +145,9 @@ The folder has 78 grid files with 497 grids. The engine worker judges the cells 
 | `datetime-constants` | [`datetime_constants.rs`](../../crates/dageist-polars/fuzz/tests/grids/datetime_constants.rs) | Yes |
 | `datetime-edges` | [`datetime_constants.rs`](../../crates/dageist-polars/fuzz/tests/grids/datetime_constants.rs) | No |
 | `durations-strings` | [`durations.rs`](../../crates/dageist-polars/fuzz/tests/grids/durations.rs) | No |
+| `empty-table-aggregations` | [`empty_table.rs`](../../crates/dageist-polars/fuzz/tests/grids/empty_table.rs) | Yes |
+| `empty-table-following-steps` | [`empty_table.rs`](../../crates/dageist-polars/fuzz/tests/grids/empty_table.rs) | Yes |
+| `empty-table-roots` | [`empty_table.rs`](../../crates/dageist-polars/fuzz/tests/grids/empty_table.rs) | Yes |
 | `ewm-by-contexts` | [`ewm.rs`](../../crates/dageist-polars/fuzz/tests/grids/ewm.rs) | Yes |
 | `ewm-contexts` | [`ewm.rs`](../../crates/dageist-polars/fuzz/tests/grids/ewm.rs) | Yes |
 | `ewm-decays` | [`ewm.rs`](../../crates/dageist-polars/fuzz/tests/grids/ewm.rs) | Yes |
