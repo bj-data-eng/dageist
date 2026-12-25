@@ -15,7 +15,7 @@ import type { CallView, EntryView, ParameterView } from '@dageist/host';
 import type { Catalogue } from './catalogue';
 import { isByPosition } from './arguments';
 import { CONDITION_PREDICATES, VERBS, verbId, verbOf } from './catalogue';
-import { isRequired } from './controls';
+import { isRequired, pairsJoiner } from './controls';
 
 /** The family the catalogue keeps the steps of a table in. */
 const STEP_FAMILY = 'steps';
@@ -67,6 +67,11 @@ function isStructure(parameter: ParameterView, call: CallView): boolean {
   );
 }
 
+/** Returns whether `parameter` takes keyword arguments, as `**` does in Python. */
+function takesKeywords(parameter: ParameterView): boolean {
+  return parameter.kind.kind === 'pairs' && pairsJoiner(parameter) === '=';
+}
+
 /** One parameter drawn in the head of a step, with the word that names it. */
 export interface HeadParameter {
   readonly parameter: ParameterView;
@@ -74,14 +79,11 @@ export interface HeadParameter {
   readonly label: string | null;
 }
 
-/** The kinds that say what they are: the columns, the expressions or the pairs a single parameter holds. */
-const SELF_EXPLAINING = new Set<string>(['column', 'expression', 'pairs']);
-
 /**
  * Returns the parameters the head of the step `call` of `entry` draws after the step's name, in the
  * order the catalogue lists them, or none for a step that has a head written for it. Each is
- * named by its words, except one that is written without its name, and a parameter that stands alone
- * and holds columns, expressions or pairs, which the step's own name already introduces.
+ * named by its words, except one that is written without its name, and keyword arguments that stand
+ * alone, which have names of their own.
  */
 export function headParameters(entry: EntryView, call: CallView): readonly HeadParameter[] {
   if (verbOf(entry.id) !== null) return [];
@@ -89,8 +91,7 @@ export function headParameters(entry: EntryView, call: CallView): readonly HeadP
   return drawn.map((parameter) => ({
     parameter,
     label:
-      isByPosition(entry, call, parameter) ||
-      (drawn.length === 1 && SELF_EXPLAINING.has(parameter.kind.kind))
+      isByPosition(entry, call, parameter) || (drawn.length === 1 && takesKeywords(parameter))
         ? null
         : parameter.shown,
   }));

@@ -42,7 +42,7 @@ export function isByPosition(entry: EntryView, call: CallView, parameter: Parame
 /**
  * Returns whether the first argument of a method, `parameter`, is drawn where the document holds
  * `given`: where it is given, and where a slot has to wait for it, since the method needs it or the
- * engine refused the method without it.
+ * engine refused the method itself, which may lack it.
  */
 export function isArgumentDrawn(
   parameter: ParameterView,

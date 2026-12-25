@@ -76,8 +76,8 @@ form also leaves out the name of a further argument that Python needs, which the
 - **Position and name:** The first argument stands without its name, unless Python takes it only by
   its name. So do the arguments of a starred parameter that follow it, such as the further keys of
   `over`. Every other argument is `name=value`, with no space around the equals sign. An option on a
-  line of its own always has its name. Before keyword arguments, such as the constraints of a
-  filter, the name of their parameter stands as a word.
+  line of its own always has its name, and so has one that waits for its value. Before keyword
+  arguments, such as the constraints of a filter, the name of their parameter stands as a word.
 - **Commas:** A comma stands between two things on one line, directly after the first.
 - **Brackets:** Several things of one argument stand in square brackets where the argument has its
   name, or where another argument follows it on the line. One thing stands alone. The arguments of a
@@ -87,8 +87,8 @@ form also leaves out the name of a further argument that Python needs, which the
   value for every key is written once.
 - **Booleans:** They are `True` and `False`.
 - **An argument that is not given:** It is not written. The list of the name of the method adds it,
-  and takes it away again. Where a method needs its first argument, or the engine refuses the method,
-  a word waits in its place.
+  and takes it away again. A word waits in the place of the first argument where a method needs it,
+  or where the engine puts the problem of the step at the method itself.
 
 The equals sign between a new name and its expression has a space on each side, as an assignment has.
 A name and its equals sign go to the next line with the value, where a line would part them. A value

@@ -96,6 +96,7 @@ import {
   itemSegment,
   keySegment,
   listedOf,
+  namedArgumentOf,
   pathKey,
   under,
   valueSegment,
@@ -1858,20 +1859,16 @@ export function OptionRows({
   // The other table of what these options stand in, such as an expression of `right_on`.
   const readTable = useContext(ReadTableContext);
   if (entry === null) return null;
-  const given = entry.parameters.flatMap((parameter) => {
-    const held = call.arguments.find((candidate) => candidate.parameter === parameter.name);
-    return held === undefined || !parameters.some((offered) => offered.name === parameter.name)
-      ? []
-      : [{ parameter, argument: held.value }];
-  });
-  const waiting = parameters.filter(
-    (parameter) =>
-      !given.some((held) => held.parameter.name === parameter.name) &&
-      (waits.includes(parameter.name) ||
-        drafts.get(
-          draftKey('option', step.id, pathKey(under(callPath, parameterSegment(parameter.name)))),
-        ) !== undefined),
-  );
+  const isWaiting = ({ name }: ParameterView): boolean =>
+    waits.includes(name) ||
+    drafts.get(draftKey('option', step.id, pathKey(under(callPath, parameterSegment(name))))) !==
+      undefined;
+  // The parameters stand in the order of the entry, those that wait for a value among those that
+  // are given.
+  const drawn = entry.parameters
+    .filter((parameter) => parameters.some((offered) => offered.name === parameter.name))
+    .map((parameter) => ({ parameter, argument: namedArgumentOf(call, parameter.name) }))
+    .filter(({ parameter, argument }) => argument !== undefined || isWaiting(parameter));
   // A parameter that reads the columns of another table is drawn against that table's.
   const surroundingsOf = (parameter: ParameterView): Surroundings => ({
     ...around,
@@ -1879,57 +1876,57 @@ export function OptionRows({
     newColumnKey: newColumnKeyOf(call, parameter.name),
     followers: columnFollowers(entry, call, parameter.name),
   });
-  const rows = [...given, ...waiting.map((parameter) => ({ parameter, argument: undefined }))].map(
-    ({ parameter, argument }, at, all) => {
-      const path = under(callPath, parameterSegment(parameter.name));
-      // On a line of its own every argument has its name.
-      const named = layout !== 'inline' || !isByPosition(entry, call, parameter);
-      const comma = layout === 'inline' && at < all.length - 1;
-      return (
-        <Row
-          key={parameter.name}
-          layout={layout}
-          label={named ? <NameOf parameter={parameter} /> : null}
-        >
-          <ReadTableContext.Provider value={tableReadBy(parameter, call, readTable)}>
-            {argument === undefined ? (
-              // An option that has no value yet is not in the document: it waits here until it has one.
-              <>
-                <OneDrawing
-                  kind={parameter.kind}
-                  parameter={parameter}
-                  argument={undefined}
-                  path={null}
-                  describedAs={describe(parameter)}
-                  around={surroundingsOf(parameter)}
-                  openId={freshKey(step.id, path)}
-                  onSet={(request) => {
-                    drafts.clear(draftKey('option', step.id, pathKey(path)));
-                    void edits.setArgument(path, request);
-                  }}
-                />
-                {comma && <Comma />}
-              </>
-            ) : (
-              <ParameterDrawing
+  const rows = drawn.map(({ parameter, argument }, at, all) => {
+    const path = under(callPath, parameterSegment(parameter.name));
+    // On a line of its own every argument has its name, and so has one that waits for its value,
+    // which says what is waited for.
+    const named =
+      layout !== 'inline' || argument === undefined || !isByPosition(entry, call, parameter);
+    const comma = layout === 'inline' && at < all.length - 1;
+    return (
+      <Row
+        key={parameter.name}
+        layout={layout}
+        label={named ? <NameOf parameter={parameter} /> : null}
+      >
+        <ReadTableContext.Provider value={tableReadBy(parameter, call, readTable)}>
+          {argument === undefined ? (
+            // An option that has no value yet is not in the document: it waits here until it has one.
+            <>
+              <OneDrawing
+                kind={parameter.kind}
                 parameter={parameter}
-                argument={argument}
-                path={path}
+                argument={undefined}
+                path={null}
+                describedAs={describe(parameter)}
                 around={surroundingsOf(parameter)}
-                named={named}
-                comma={comma}
-                note={
-                  atDefault?.has(pathKey(path)) === true ? (
-                    <span className="pr-1.5 font-sans text-xs text-muted">same as the default</span>
-                  ) : null
-                }
+                openId={freshKey(step.id, path)}
+                onSet={(request) => {
+                  drafts.clear(draftKey('option', step.id, pathKey(path)));
+                  void edits.setArgument(path, request);
+                }}
               />
-            )}
-          </ReadTableContext.Provider>
-        </Row>
-      );
-    },
-  );
+              {comma && <Comma />}
+            </>
+          ) : (
+            <ParameterDrawing
+              parameter={parameter}
+              argument={argument}
+              path={path}
+              around={surroundingsOf(parameter)}
+              named={named}
+              comma={comma}
+              note={
+                atDefault?.has(pathKey(path)) === true ? (
+                  <span className="pr-1.5 font-sans text-xs text-muted">same as the default</span>
+                ) : null
+              }
+            />
+          )}
+        </ReadTableContext.Provider>
+      </Row>
+    );
+  });
   if (rows.length === 0) return null;
   if (layout === 'lines') return <Lines>{rows}</Lines>;
   return (

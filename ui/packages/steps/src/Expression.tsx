@@ -392,6 +392,7 @@ function MethodToken({
   const catalogue = useCatalogue();
   const edits = useStepEdits();
   const wrongAt = useIsWrongAt();
+  const problemAt = usePreparedStep()?.problemAt ?? null;
   const toggle = useOptionToggle(path);
   const entry = catalogue.entries.get(call.entry) ?? null;
   const rule = argumentRule(entry);
@@ -446,10 +447,12 @@ function MethodToken({
   const parameters = methodOptionParameters(entry);
   const listed = methodListParameters(entry);
   const given = new Set(call.arguments.map((held) => held.parameter));
+  // A problem in what the method is given is not one of the method itself.
+  const refused = problemAt !== null && pathKey(problemAt) === pathKey(path);
   const argument =
     entry !== null &&
     rule !== null &&
-    isArgumentDrawn(rule.parameter, namedArgumentOf(call, rule.parameter.name), wrong)
+    isArgumentDrawn(rule.parameter, namedArgumentOf(call, rule.parameter.name), refused)
       ? { rule, named: !isByPosition(entry, call, rule.parameter) }
       : null;
   const argumentSlot = (drawn: NonNullable<typeof rule>): React.JSX.Element => (
