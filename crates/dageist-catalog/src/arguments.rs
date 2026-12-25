@@ -2,7 +2,7 @@
 
 use dageist_engine_contract::BuildError;
 
-use crate::{Entry, Kind, KindName, ListItems, Parameter, Shape, ValueType};
+use crate::{Entry, Held, Kind, KindName, ListItems, Parameter, Shape, ValueType};
 
 /// The parts of an argument the parameter metadata can inspect.
 #[derive(Debug)]
@@ -84,6 +84,8 @@ const fn expects(kind: Kind) -> &'static str {
         Kind::Path => KindName::Path,
         Kind::Pairs(..) => KindName::Dict,
         Kind::ColumnDtypes => KindName::ColumnDtypes,
+        // `check_kind` refuses each argument of a held parameter before it names a kind.
+        Kind::Held(_) => return "no argument",
     }
     .name()
 }
@@ -111,6 +113,11 @@ pub enum ArgumentErrorKind {
     UnknownChoice {
         parameter: &'static str,
         word: String,
+    },
+    /// An argument for a parameter that stays at its default.
+    Held {
+        parameter: &'static str,
+        held: Held,
     },
 }
 
@@ -154,7 +161,8 @@ impl ArgumentError {
             ArgumentErrorKind::UnknownParameter(name) => name,
             ArgumentErrorKind::Repeated { parameter }
             | ArgumentErrorKind::WrongKind { parameter, .. }
-            | ArgumentErrorKind::UnknownChoice { parameter, .. } => parameter,
+            | ArgumentErrorKind::UnknownChoice { parameter, .. }
+            | ArgumentErrorKind::Held { parameter, .. } => parameter,
         }
     }
 
@@ -185,6 +193,10 @@ fn check_kind<A: ArgumentValue>(
     use ArgumentView as V;
 
     match (kind, argument) {
+        (Kind::Held(held), _) => Err(ArgumentError::new(ArgumentErrorKind::Held {
+            parameter,
+            held,
+        })),
         (Kind::Expression(_), V::Expression)
         | (Kind::Column, V::Columns)
         | (Kind::Value(ValueType::Integer), V::Integer)
@@ -386,6 +398,10 @@ impl From<ArgumentError> for BuildError {
             ArgumentErrorKind::UnknownChoice { parameter, word } => Self::UnknownChoice {
                 parameter: parameter.into(),
                 word,
+            },
+            ArgumentErrorKind::Held { parameter, held } => Self::Held {
+                parameter: parameter.into(),
+                reason: held.reason().into(),
             },
         }
     }

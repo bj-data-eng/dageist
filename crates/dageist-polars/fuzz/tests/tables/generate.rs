@@ -658,7 +658,7 @@ fn has_dtype_lines(entry: &'static Entry) -> bool {
     match entry.applies() {
         Applies::Expression => true,
         Applies::Function => !expression_parameters(entry).is_empty(),
-        Applies::Frame | Applies::Grouped | Applies::Condition => false,
+        Applies::Frame | Applies::Grouped | Applies::Condition | Applies::Reader => false,
     }
 }
 
@@ -1607,7 +1607,7 @@ fn context_lines(
     let mut jobs = Vec::new();
     for entry in dageist_catalog::entries()
         .iter()
-        .filter(|entry| !entry.applies().is_of_a_step())
+        .filter(|entry| entry.applies().stands_in_an_expression())
         .filter(|entry| {
             dageist_catalog::allowed::table::stands_as(entry.id().as_str()) == entry.id().as_str()
         })
@@ -1986,7 +1986,9 @@ fn context_line(
             }),
         ),
         Applies::Condition => (None, Box::new(move |_| condition_with(id))),
-        Applies::Frame | Applies::Grouped => unreachable!("steps do not stand in a context"),
+        Applies::Frame | Applies::Grouped | Applies::Reader => {
+            unreachable!("steps and reader entries do not stand in a context")
+        }
     };
     let receiver = candidate.as_ref().map(|candidate| candidate.receiver);
     let argument = candidate

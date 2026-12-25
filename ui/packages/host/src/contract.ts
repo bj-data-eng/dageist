@@ -827,6 +827,12 @@ export const RULE_NAMES = [
   'matched-column-casts-to-its-dtype',
   'schema-columns-are-in-the-table',
   'table-columns-are-in-the-schema',
+  'path-is-not-empty',
+  'path-is-not-a-url',
+  'path-does-not-begin-with-a-tilde',
+  'path-has-no-parent-part',
+  'relative-path-has-plain-parts',
+  'relative-path-needs-a-workspace',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */
@@ -1120,10 +1126,11 @@ export interface DocumentStepView {
 }
 
 /** What a query starts from where it is not the connected table. Mirrors `StartView` in the host. */
-export interface StartView {
+export type StartView =
   /** An empty table. */
-  readonly kind: 'empty';
-}
+  | { readonly kind: 'empty' }
+  /** A reader of a file, by its identifier and its call. */
+  | { readonly kind: 'reader'; readonly id: string; readonly call: CallView };
 
 /** The start of a query and its steps, in the order they run. */
 export interface DocumentView {

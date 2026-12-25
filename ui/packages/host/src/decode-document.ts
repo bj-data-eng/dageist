@@ -211,6 +211,14 @@ const readDocumentStep: Decode<DocumentStepView> = readRecord(
 
 const readStart: Decode<StartView> = readTagged<StartView>('kind', {
   empty: { properties: [], read: () => ({ kind: 'empty' }) },
+  reader: {
+    properties: ['id', 'call'],
+    read: (properties, path) => ({
+      kind: 'reader',
+      id: readProperty(properties, path, 'id', readString),
+      call: readProperty(properties, path, 'call', readCall),
+    }),
+  },
 });
 
 export const readDocument: Decode<DocumentView> = readRecord(

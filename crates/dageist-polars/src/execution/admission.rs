@@ -12,7 +12,7 @@ use dageist_engine_contract::{
 };
 
 #[derive(Debug)]
-pub(super) struct AdmissionError {
+pub(crate) struct AdmissionError {
     location: Location,
     fault: Fault,
 }
@@ -97,6 +97,12 @@ impl std::error::Error for AdmissionError {
             _ => None,
         }
     }
+}
+
+/// The entry of `call`, the call of the reader of a start, admitted as a step's calls are: the
+/// position, the arguments and each nested value. A refusal names its location in the start.
+pub(crate) fn reader(call: &Call) -> Result<&'static Entry, AdmissionError> {
+    checked(call, CallPosition::Reader).map_err(|error| error.under(Segment::Start))
 }
 
 pub(super) fn validate(step: &AllowedStep<'_>) -> Result<(), AdmissionError> {

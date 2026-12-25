@@ -222,6 +222,13 @@ fn all_build_variants_keep_fields_and_display_and_remote_strings_are_owned() {
             "`by` is given more than once",
         ),
         (
+            BuildError::Held {
+                parameter: "parallel".into(),
+                reason: "the engine chooses how it reads the file".into(),
+            },
+            "`parallel` stays at its default: the engine chooses how it reads the file. Remove the argument",
+        ),
+        (
             BuildError::OutOfRange {
                 parameter: "n".into(),
                 expected: "a positive integer".into(),

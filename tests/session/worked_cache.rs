@@ -15,7 +15,7 @@ use dageist_engine_contract::polars::{
     QueryError, QuestionContext, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
-    ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
+    Call, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
     DocumentMode, Dtype, EngineContext, EngineError, FileFormat, Frame as EngineFrame, FrameCache,
     FrameCacheGeneration, InputDescription, InputError, Inputs, LiteralValue, OperationResult,
     ParkedFrame, Preview, Scalar, StepDecision, StepId, TimeZonePolicy, WalkTurn,
@@ -28,6 +28,7 @@ use super::{WorkingRows, edit, set_steps};
 #[derive(Debug, PartialEq, Eq)]
 enum Observed {
     Scan(usize, PathBuf),
+    Read(usize, PathBuf),
     SchemaResolution(usize),
     Literal(usize, LiteralValue),
     DirectoryExchange(Vec<String>),
@@ -98,6 +99,7 @@ impl TestEngine {
 enum ReadBoundary {
     Scan,
     SchemaResolution,
+    ReadFile,
 }
 
 struct DirectoryExchange {
@@ -127,6 +129,19 @@ impl DirectoryExchange {
         fs::rename(parent, &self.displaced).unwrap();
         fs::rename(&self.replacement, parent).unwrap();
         DisplacedDirectory(self)
+    }
+
+    /// The exchange of [`new`](Self::new) with a Parquet file in each folder.
+    fn parquet(scratch: &Scratch) -> Self {
+        let exchange = Self::new(scratch);
+        let source = exchange.source.with_file_name("source.parquet");
+        fs::copy(super::corpus("orders.parquet"), &source).unwrap();
+        fs::copy(
+            super::corpus("customers.parquet"),
+            exchange.replacement.join("source.parquet"),
+        )
+        .unwrap();
+        Self { source, ..exchange }
     }
 }
 
@@ -214,6 +229,30 @@ impl FrameScans for TestEngine {
         if exchange.is_some() {
             *self.scan_exchange.lock().unwrap() = exchange;
         }
+        Ok(frame)
+    }
+
+    fn read_file(
+        &self,
+        request: &RequestContext,
+        reader: &Call,
+        file: &Path,
+    ) -> OperationResult<EngineFrame> {
+        let generation = self.generation();
+        let exchange = self.displace_on(ReadBoundary::ReadFile);
+        let frame = self.backends[generation].read_file(request, reader, file)?;
+        self.observe(Observed::Read(generation, file.to_owned()));
+        if exchange.is_some() {
+            // The frame holds the file that it opened while the folder was displaced.
+            let columns = self.backends[generation].columns(request, &frame)?;
+            self.observe(Observed::DirectoryExchange(
+                columns
+                    .iter()
+                    .map(|column| column.name().to_owned())
+                    .collect(),
+            ));
+        }
+        drop(exchange);
         Ok(frame)
     }
 
@@ -1338,7 +1377,7 @@ fn a_query_that_starts_empty_reuses_its_work_until_its_start_changes() {
         let revision = session.document(&made).unwrap().1;
         session
             .edit_document(&made, revision, |document| {
-                Ok::<_, std::convert::Infallible>(document.with_start(start))
+                Ok::<_, std::convert::Infallible>(document.with_start(start).expect("a start"))
             })
             .unwrap()
             .unwrap();
@@ -1374,4 +1413,170 @@ fn a_query_that_starts_empty_reuses_its_work_until_its_start_changes() {
         "the first content still hits"
     );
     assert_eq!(start_columns(&back), []);
+}
+
+#[test]
+fn a_query_that_starts_from_a_reader_reuses_its_work_until_its_file_or_its_path_changes() {
+    let engine = TestEngine::new();
+    let cache = WorkedCache::default();
+    let scratch = Scratch::new();
+    let file = |name: &str| scratch.directory.join(name);
+    let corpus = |name: &str| super::corpus(name);
+    fs::copy(corpus("orders.parquet"), file("data.parquet")).unwrap();
+    fs::copy(corpus("orders.parquet"), file("copy.parquet")).unwrap();
+
+    let mut session = Session::new(1).in_folder(scratch.directory.clone());
+    let add = |session: &mut Session, follows: Option<NodeId>| {
+        edit(
+            session,
+            Edit::Add {
+                id: NodeId::mint(),
+                kind: Kind::Transform,
+                follows,
+                name: None,
+            },
+        )
+        .unwrap()
+    };
+    let made = add(&mut session, None);
+    let after = add(&mut session, Some(made.clone()));
+    set_steps(&mut session, &made, &from_reader("data.parquet"));
+
+    let walk = |session: &Session| {
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
+        let (worked, mut stage) = session
+            .work_out_cached(EngineContext::new(&engine, &request), &cache)
+            .unwrap();
+        assert!(stage.revalidate_files());
+        cache.publish(&mut stage, &engine);
+        worked
+            .node(&after)
+            .unwrap()
+            .columns
+            .as_ref()
+            .unwrap()
+            .iter()
+            .map(|column| column.name().to_owned())
+            .collect::<Vec<_>>()
+    };
+    let read = |observed: &[Observed]| -> Vec<PathBuf> {
+        observed
+            .iter()
+            .filter_map(|event| match event {
+                Observed::Read(_, path) => Some(path.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    let orders = ["order_id", "customer", "amount"];
+    let customers = ["customer", "region"];
+
+    assert_eq!(walk(&session), orders);
+    assert_eq!(read(&engine.take_observations()), [file("data.parquet")]);
+    assert_eq!(walk(&session), orders);
+    assert_eq!(engine.take_observations(), [], "both transforms are reused");
+
+    // Another file takes the name of the file.
+    fs::copy(corpus("customers.parquet"), file("staged.parquet")).unwrap();
+    fs::rename(file("staged.parquet"), file("data.parquet")).unwrap();
+    assert_eq!(walk(&session), customers);
+    let rebuilt = engine.take_observations();
+    assert_eq!(read(&rebuilt), [file("data.parquet")]);
+    assert_eq!(plans(&rebuilt), [0, 0]);
+
+    // An argument of the reader changes, and then changes back.
+    set_steps(&mut session, &made, &from_reader("copy.parquet"));
+    assert_eq!(walk(&session), orders);
+    assert_eq!(read(&engine.take_observations()), [file("copy.parquet")]);
+    set_steps(&mut session, &made, &from_reader("data.parquet"));
+    assert_eq!(walk(&session), customers);
+    assert_eq!(
+        engine.take_observations(),
+        [],
+        "the file is still the one read"
+    );
+
+    // A file that changes before the work is published is not retained.
+    set_steps(&mut session, &made, &from_reader("copy.parquet"));
+    fs::copy(corpus("customers.parquet"), file("staged.parquet")).unwrap();
+    fs::rename(file("staged.parquet"), file("copy.parquet")).unwrap();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    let (_, mut stage) = session
+        .work_out_cached(EngineContext::new(&engine, &request), &cache)
+        .unwrap();
+    fs::copy(corpus("orders.parquet"), file("staged.parquet")).unwrap();
+    fs::rename(file("staged.parquet"), file("copy.parquet")).unwrap();
+    assert!(!stage.revalidate_files());
+    cache.publish(&mut stage, &engine);
+    engine.take_observations();
+    assert_eq!(walk(&session), orders);
+    assert_eq!(read(&engine.take_observations()), [file("copy.parquet")]);
+}
+
+/// A query that starts from a reader of `path` and takes its first rows.
+fn from_reader(path: &str) -> String {
+    format!(
+        r#"{{"version":1,"start":{{"reader":{{"id":"scan_parquet","call":{{
+          "entry":"polars.scan_parquet","arguments":{{"source":{{"path":"{path}"}}}}}}}}}},
+          "steps":[{{"id":"head","call":{{"entry":"LazyFrame.head","arguments":{{}}}}}}]}}"#
+    )
+}
+
+#[test]
+fn a_transient_directory_exchange_cannot_publish_the_columns_of_a_substituted_file_of_a_reader() {
+    let scratch = Scratch::new();
+    let exchange = DirectoryExchange::parquet(&scratch);
+    let path = exchange.source.to_str().expect("a UTF-8 path").to_owned();
+    let mut session = Session::new(1);
+    let transform = edit(
+        &mut session,
+        Edit::Add {
+            id: NodeId::mint(),
+            name: None,
+            kind: Kind::Transform,
+            follows: None,
+        },
+    )
+    .unwrap();
+    set_steps(&mut session, &transform, &from_reader(&path));
+    let cache = WorkedCache::default();
+    let engine = TestEngine::new();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    let context = EngineContext::<dyn dageist_engine_contract::GraphEngine>::new(&engine, &request);
+    let columns = |worked: &dageist::Workings| -> Vec<String> {
+        let worked = worked.node(&transform).unwrap();
+        assert!(worked.problems.is_empty(), "{:?}", worked.problems);
+        worked
+            .columns
+            .as_ref()
+            .unwrap()
+            .iter()
+            .map(|column| column.name().to_owned())
+            .collect()
+    };
+    let orders = ["order_id", "customer", "amount"];
+
+    *engine.exchange.lock().unwrap() = Some((ReadBoundary::ReadFile, exchange));
+    let (worked, mut stage) = session.work_out_cached(context, &cache).unwrap();
+    assert!(
+        engine
+            .take_observations()
+            .contains(&Observed::DirectoryExchange(vec![
+                "customer".into(),
+                "region".into()
+            ])),
+        "the read saw the substituted directory"
+    );
+    assert_eq!(columns(&worked), orders);
+    assert!(stage.revalidate_files());
+    cache.publish(&mut stage, &engine);
+
+    let (next, mut next_stage) = session.work_out_cached(context, &cache).unwrap();
+    assert_eq!(columns(&next), orders);
+    assert!(next_stage.revalidate_files());
+    cache.publish(&mut next_stage, &engine);
+    engine.take_observations();
+    let (warm, _) = session.work_out_cached(context, &cache).unwrap();
+    assert_eq!(columns(&warm), orders);
+    assert!(engine.take_observations().is_empty());
 }

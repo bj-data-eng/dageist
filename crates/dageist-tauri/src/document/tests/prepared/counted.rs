@@ -4,7 +4,7 @@ use std::sync::Arc;
 use dageist_engine_client::WorkerFailure;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
-    ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
+    Call, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
     DocumentRuns, EngineContext, EngineError, FileFormat, Frame, FrameCaching, FrameColumns,
     FrameRows, FrameScans, GraphEngine, InputDescription, InputError, InputReads, Inputs,
     OperationResult, Preview, Previews, RequestContext, Scalar, StepId, WorkingRows,
@@ -34,6 +34,7 @@ impl FrameCaching for CountedFailure {}
 impl FrameScans for CountedFailure {
     unexpected_operations! {
         scan(_cx: &RequestContext, _path: &Path, _format: FileFormat) -> OperationResult<Frame>;
+        read_file(_cx: &RequestContext, _reader: &Call, _file: &Path) -> OperationResult<Frame>;
         empty_frame(_cx: &RequestContext) -> OperationResult<Frame>;
     }
 }

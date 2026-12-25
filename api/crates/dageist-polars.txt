@@ -33,6 +33,7 @@ pub dageist_polars::catalog::Build::Function(fn(&dageist_polars::catalog::Argume
 pub dageist_polars::catalog::Build::GroupedEnd(fn(polars_lazy::frame::LazyGroupBy, &dageist_polars::catalog::Arguments) -> core::result::Result<polars_lazy::frame::LazyFrame, dageist_engine_contract::build_error::BuildError>)
 pub dageist_polars::catalog::Build::GroupedMethod(fn(polars_lazy::frame::LazyGroupBy, &dageist_polars::catalog::Arguments) -> core::result::Result<polars_lazy::frame::LazyGroupBy, dageist_engine_contract::build_error::BuildError>)
 pub dageist_polars::catalog::Build::Grouping(fn(polars_lazy::frame::LazyFrame, &dageist_polars::catalog::Arguments) -> core::result::Result<polars_lazy::frame::LazyGroupBy, dageist_engine_contract::build_error::BuildError>)
+pub dageist_polars::catalog::Build::Reader(fn(std::fs::File, &dageist_polars::catalog::Arguments) -> core::result::Result<polars_lazy::frame::LazyFrame, dageist_engine_contract::build_error::BuildError>)
 impl core::fmt::Debug for dageist_polars::catalog::Build
 pub fn dageist_polars::catalog::Build::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_polars::catalog::Conditional
@@ -104,6 +105,7 @@ impl dageist_engine_contract::engine::FrameRows for dageist_polars::InProcessEng
 pub fn dageist_polars::InProcessEngine::working_rows(&self, request: &dageist_engine_contract::request::RequestContext, frame: &dageist_engine_contract::handles::Frame, rows: usize, stop: &dyn core::ops::function::Fn() -> bool) -> dageist_engine_contract::engine::OperationResult<core::option::Option<dageist_engine_contract::handles::WorkingRows>>
 impl dageist_engine_contract::engine::FrameScans for dageist_polars::InProcessEngine
 pub fn dageist_polars::InProcessEngine::empty_frame(&self, request: &dageist_engine_contract::request::RequestContext) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::handles::Frame>
+pub fn dageist_polars::InProcessEngine::read_file(&self, request: &dageist_engine_contract::request::RequestContext, reader: &dageist_engine_contract::call::Call, file: &std::path::Path) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::handles::Frame>
 pub fn dageist_polars::InProcessEngine::scan(&self, request: &dageist_engine_contract::request::RequestContext, path: &std::path::Path, format: dageist_engine_contract::operation::FileFormat) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::handles::Frame>
 impl dageist_engine_contract::engine::FrameSchemas for dageist_polars::InProcessEngine
 pub fn dageist_polars::InProcessEngine::schema(&self, request: &dageist_engine_contract::request::RequestContext, frame: &dageist_engine_contract::handles::Frame) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::types::Schema>

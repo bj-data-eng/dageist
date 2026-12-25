@@ -32,8 +32,14 @@ fn every_operation_uses_a_closed_tag_and_preserves_its_fields() {
     let window = json!({"working_window":wire_handle("table")});
     let stored = json!({"stored":wire_handle("parquet_table")});
     let path = json!({"unix":[47, 97, 255, 0]});
+    let reader = json!({"nodes":[
+        {"path":{"value":"data/a.parquet"}},
+        {"named_argument":{"parameter":"source"}},
+        {"call":{"entry_id":"polars.scan_parquet","arguments":1}}
+    ]});
     let cases = [
         json!({"scan":{"path":path,"format":"csv"}}),
+        json!({"read_file":{"reader":reader,"path":path}}),
         json!("empty_frame"),
         json!({"schema":{"frame":frame}}),
         json!({"columns":{"frame":frame}}),
@@ -751,8 +757,10 @@ fn one_of_each_operation() -> Vec<WireOperation> {
     let frame = wire_handle("frame");
     let rows = wire_handle("working_rows");
     let path = json!({"unix":[47, 97]});
+    let reader = json!({"nodes":[{"call":{"entry_id":"polars.scan_parquet","arguments":0}}]});
     [
         json!({"scan":{"path":path,"format":"csv"}}),
+        json!({"read_file":{"reader":reader,"path":path}}),
         json!("empty_frame"),
         json!({"schema":{"frame":frame}}),
         json!({"columns":{"frame":frame}}),
@@ -798,6 +806,7 @@ fn an_operation_names_the_capability_its_worker_must_advertise() {
             OperationKind::Ask => Some(Capability::Questions),
             OperationKind::Memory => None,
             OperationKind::Scan
+            | OperationKind::ReadFile
             | OperationKind::EmptyFrame
             | OperationKind::Schema
             | OperationKind::Columns

@@ -115,8 +115,8 @@ impl fmt::Display for Cause {
             ),
             Self::UnknownStart(kind) => write!(
                 formatter,
-                "unknown start {kind:?}: write `\"empty\": {{}}`, or leave `start` out to start \
-                 from the connected table"
+                "unknown start {kind:?}: write `\"empty\": {{}}` or `\"reader\"`, or leave \
+                 `start` out to start from the connected table"
             ),
             Self::PairSize(size) => {
                 write!(

@@ -11,7 +11,9 @@ use dageist_catalog::{KindName, entry};
 use super::VERSION;
 use super::error::{CallPosition, Cause, DocumentRefusal, ReadError, Segment};
 use super::json::{Json, Number};
-use super::model::{Document, Start, Step, check_position, checked_call, checked_expression};
+use super::model::{
+    Document, Reader, Start, Step, check_position, checked_call, checked_expression,
+};
 use dageist_engine_contract::{Call, Expression, Root, StepId, Value};
 use dageist_engine_contract::{DocumentDtype, TimeZonePolicy};
 
@@ -21,7 +23,9 @@ impl Document {
     ///
     /// The JSON is an object of the fields `version`, which is 1, and `steps`, and may have
     /// `start`. A document without `start` starts from the connected table. `start` is an object
-    /// of one key, which says what the query starts from: `empty`, an empty table, given `{}`.
+    /// of one key, which says what the query starts from: `empty`, an empty table, given `{}`,
+    /// or `reader`, given `{ "id": …, "call": … }`, a reader of a file, whose identifier no
+    /// step has.
     /// A step is `{ "id": …, "call": … }`, and, for a step that groups, whose call is
     /// `group_by`, `{ "id": …, "call": …, "methods": [<call>, …] }` with the calls on the group by
     /// that follow it, the last of which finishes the grouping. A call is
@@ -119,19 +123,19 @@ fn read_document(json: &Json, policy: TimeZonePolicy) -> Result<Document, Docume
     let entries = object("the document", json, &["version", "start", "steps"])?;
     let start = match find(entries, "start") {
         None => Start::ConnectedTable,
-        Some(json) => read_start(json).map_err(|refusal| refusal.under(Segment::Start))?,
+        Some(json) => read_start(json, policy).map_err(|refusal| refusal.under(Segment::Start))?,
     };
     let steps = array("steps", field(entries, "steps")?)?
         .iter()
         .enumerate()
         .map(|(at, step)| read_step(at, step, policy))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Document::new(steps)?.with_start(start))
+    Document::new(steps)?.with_start(start)
 }
 
 /// The value of `start`: an object of one key, which names what the query starts from. A refusal
 /// is at a location relative to the start.
-fn read_start(json: &Json) -> Result<Start, DocumentRefusal> {
+fn read_start(json: &Json, policy: TimeZonePolicy) -> Result<Start, DocumentRefusal> {
     let [(kind, inner)] = entries("`start`", json)? else {
         return Err(DocumentRefusal::new(Cause::StartKeys(
             entries("`start`", json)?.len(),
@@ -142,6 +146,14 @@ fn read_start(json: &Json) -> Result<Start, DocumentRefusal> {
             object("`empty`", inner, &[])
                 .map_err(|refusal| refusal.under(Segment::Parameter(kind.clone())))?;
             Ok(Start::Empty)
+        }
+        // A refusal inside the reader is located in the start, as a refusal of its path is.
+        "reader" => {
+            let fields = object("`reader`", inner, &["id", "call"])?;
+            let id = string("id", field(fields, "id")?)?;
+            let id = StepId::new(id).map_err(|_| DocumentRefusal::new(Cause::EmptyStepId))?;
+            let call = read_call(field(fields, "call")?, CallPosition::Reader, policy)?;
+            Reader::new(id, call).map(Start::Reader)
         }
         unknown => Err(DocumentRefusal::new(Cause::UnknownStart(
             unknown.to_owned(),

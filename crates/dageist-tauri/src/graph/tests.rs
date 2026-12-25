@@ -1492,6 +1492,83 @@ fn a_copy_of_a_workspace_folder_is_edited_and_the_folder_stays_as_it_was() {
 }
 
 #[test]
+fn a_relative_path_of_a_reader_is_read_inside_the_folder_of_the_workspace_that_is_open() {
+    let data = folder();
+    let files = data.join("files");
+    std::fs::create_dir_all(files.join("nodes").join(NODE)).expect("a folder");
+    std::fs::create_dir_all(files.join("data")).expect("a folder");
+    let reader = json!({
+        "version": 1,
+        "start": { "reader": { "id": "scan_parquet", "call": {
+            "entry": "polars.scan_parquet",
+            "arguments": { "source": { "path": "data/orders.parquet" } },
+        } } },
+        "steps": [],
+    });
+    for (file, text) in [
+        ("workspace.json", "{\n  \"version\": 1\n}\n".to_owned()),
+        ("layout.json", "{}\n".to_owned()),
+        (
+            &*format!("nodes/{NODE}/node.json"),
+            "{\n  \"kind\": \"transform\",\n  \"name\": \"Orders\",\n  \"table\": null,\n  \"inputs\": {}\n}\n".to_owned(),
+        ),
+        (
+            &*format!("nodes/{NODE}/steps.json"),
+            format!("{reader:#}\n"),
+        ),
+    ] {
+        std::fs::write(files.join(file), text).expect("written");
+    }
+    std::fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/corpus/orders.parquet"),
+        files.join("data").join("orders.parquet"),
+    )
+    .expect("copied");
+    let made = |copy: &str| {
+        Workspace::copied(
+            &files,
+            &data.join(copy),
+            1,
+            crate::test_support::fixture_engine().clone(),
+        )
+        .expect("a copy")
+    };
+    let first = made("first");
+    let other = made("other");
+    other.close().expect("closed");
+    // Each copy holds the files of `data` itself, so the folder it was made from is not read.
+    std::fs::remove_dir_all(files.join("data")).expect("removed");
+    let shown = |graph: super::GraphView| {
+        let graph = serde_json::to_value(graph).expect("a view");
+        let node = graph["nodes"][0].clone();
+        (node["problems"].clone(), node["columns"][0]["name"].clone())
+    };
+    let read = (json!([]), json!("order_id"));
+    assert_eq!(shown(graph_view(&first).expect("the graph")), read);
+
+    // The other copy is opened in its place, and its path is read inside its own folder.
+    std::fs::remove_dir_all(data.join("first").join("data")).expect("removed");
+    let opened = first
+        .open(&data.join("other"), 9, |session| {
+            session
+                .work_out_cached(
+                    dageist_engine_contract::EngineContext::new(
+                        first.engine(),
+                        &dageist_engine_contract::RequestContext::within(
+                            std::time::Duration::from_secs(60),
+                        ),
+                    ),
+                    &dageist::WorkedCache::default(),
+                )
+                .map(|(workings, _)| workings)
+        })
+        .expect("opened");
+    assert_eq!(shown(opened), read);
+    first.close().expect("closed");
+    let _ = std::fs::remove_dir_all(&data);
+}
+
+#[test]
 fn a_sample_folder_with_files_but_no_workspace_is_not_overwritten() {
     let data = folder();
     let root = data.join("samples").join("orders");

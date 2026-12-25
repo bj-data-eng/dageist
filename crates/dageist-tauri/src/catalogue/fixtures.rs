@@ -56,7 +56,7 @@ pub(crate) fn vocabulary() -> serde_json::Value {
         })
         .collect();
     serde_json::json!({
-        "applies": Applies::ALL.map(applies_view),
+        "applies": Applies::ALL.iter().copied().filter_map(applies_view).collect::<Vec<_>>(),
         "valueTypes": ValueType::ALL.map(value_type_view),
         "settings": settings,
     })

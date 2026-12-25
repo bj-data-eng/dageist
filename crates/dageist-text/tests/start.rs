@@ -199,3 +199,100 @@ fn an_unknown_method_of_an_empty_table_is_named_after_its_class() {
         );
     }
 }
+
+/// The document of `steps` that starts from the reader `id` of `path`.
+fn from_reader(id: &str, path: &str, steps: &[String]) -> Document {
+    Document::read(
+        &format!(
+            r#"{{"version":1,"start":{{"reader":{{"id":"{id}","call":{{"entry":"polars.scan_parquet","arguments":{{"source":{{"path":"{path}"}}}}}}}}}},"steps":[{}]}}"#,
+            steps.join(",")
+        ),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document")
+}
+
+#[test]
+fn a_query_that_starts_from_a_reader_is_written_from_the_call_of_the_reader() {
+    written_as(
+        &from_reader("scan_parquet", "data/a.parquet", &[]),
+        "pl.scan_parquet(\"data/a.parquet\")\n",
+    );
+    written_as(
+        &from_reader("orders", "data/a.parquet", &[head("head")]),
+        "(\n    # step: orders\n    pl.scan_parquet(\"data/a.parquet\")\n    .head(5)\n)\n",
+    );
+    // A step of the reader's default name is named.
+    written_as(
+        &from_reader("scan_parquet_2", "a.parquet", &[head("head")]),
+        "(\n    # step: scan_parquet_2\n    pl.scan_parquet(\"a.parquet\")\n    .head(5)\n)\n",
+    );
+    for path in ["data/a*.parquet", "data/one?.parquet", "set[1].parquet"] {
+        written_as(
+            &from_reader("scan_parquet", path, &[]),
+            &format!("pl.scan_parquet(\"{path}\", glob=False)\n"),
+        );
+    }
+    written_as(
+        &from_reader("scan_parquet", "a.parquet", &[concat("concat")]),
+        "pl.concat([pl.scan_parquet(\"a.parquet\"), other])\n",
+    );
+    written_as(
+        &from_reader("a", "a.parquet", &[concat("concat")]),
+        "pl.concat(\n    [\n        # step: a\n        pl.scan_parquet(\"a.parquet\"),\n        other,\n    ],\n)\n",
+    );
+}
+
+#[test]
+fn a_reader_is_read_from_the_forms_that_python_takes() {
+    let held = from_reader("scan_parquet", "a.parquet", &[]);
+    for text in [
+        "pl.scan_parquet(source=\"a.parquet\")",
+        "pl.scan_parquet(\"a.parquet\", glob=False)",
+        "pl\n# step: scan_parquet\n.scan_parquet(\"a.parquet\")",
+    ] {
+        assert_eq!(read_back(&format!("(\n    {text}\n)\n")), held, "{text}");
+    }
+}
+
+#[test]
+fn a_reader_that_python_reads_otherwise_is_refused() {
+    for text in [
+        "pl.scan_parquet(\"a*.parquet\")",
+        "pl.scan_parquet(\"a?.parquet\")",
+        "pl.concat([pl.scan_parquet(\"a[1].parquet\"), other])",
+    ] {
+        let error = refused(text);
+        assert!(
+            matches!(error.problem(), Problem::PathIsAPattern),
+            "{text}: {error}"
+        );
+    }
+    for text in [
+        "pl.scan_parquet(\"a.parquet\", glob=True)",
+        "pl.scan_parquet(\"a.parquet\", glob=None)",
+    ] {
+        let error = refused(text);
+        assert!(
+            matches!(error.problem(), Problem::ExpandedPath),
+            "{text}: {error}"
+        );
+    }
+    let held = refused("pl.scan_parquet(\"a.parquet\", n_rows=1)");
+    assert_eq!(
+        held.to_string(),
+        "line 1, columns 37 to 38: `n_rows` stays at its default: dageist does not offer it yet. \
+         Remove the argument"
+    );
+    for text in [
+        "lf.scan_parquet(\"a.parquet\")",
+        "pl.scan_csv(\"a.csv\")",
+        "pl.scan_parquet",
+    ] {
+        refused(text);
+    }
+    // The reader and a step may not share a name.
+    refused(
+        "(\n    # step: a\n    pl.scan_parquet(\"a.parquet\")\n    # step: a\n    .head(5)\n)\n",
+    );
+}

@@ -855,11 +855,31 @@ pub enum Rule {
     /// execution, `mismatching dtypes`, except where their stored numbers are of one dtype, such
     /// as an `Int32` beside a `Date`, which it matches by those numbers, without an error.
     AsofByColumnsShareADtype,
+    /// The path of a reader is not empty. Polars refuses an empty path.
+    PathIsNotEmpty,
+    /// The path of a reader names a local file: it has no scheme, such as `s3:` or `file:`.
+    /// Polars reads `file:`, and a name before `://`, as a URL of a file or a cloud location,
+    /// which a step document does not hold. The rule also refuses a relative name such as
+    /// `sales:q1.parquet`, which Polars reads as a local file, so that a name before a colon is
+    /// a scheme whatever follows. One letter before a colon is no scheme.
+    PathIsNotAUrl,
+    /// The path of a reader does not begin with `~`. Polars reads a first part `~` as the home
+    /// folder of the user, so that the file that a document names would depend on the machine.
+    /// The rule also refuses a name that begins with `~`, such as `~data.parquet`, which Polars
+    /// reads as a file of that name.
+    PathDoesNotBeginWithATilde,
+    /// The path of a reader has no `..` part.
+    PathHasNoParentPart,
+    /// A relative path of a reader is names joined by `/`: it has no `.` part and no empty part.
+    RelativePathHasPlainParts,
+    /// A relative path of a reader is inside the folder of a workspace, so a query that has one
+    /// needs a workspace.
+    RelativePathNeedsAWorkspace,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 130] = [
+    pub const ALL: [Self; 136] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -943,12 +963,18 @@ impl Rule {
         Self::OpenNumberIsNotReinterpreted,
         Self::OverlappingIsNotLeftmost,
         Self::ParameterTakesOneValue,
+        Self::PathDoesNotBeginWithATilde,
+        Self::PathHasNoParentPart,
+        Self::PathIsNotAUrl,
+        Self::PathIsNotEmpty,
         Self::PatternIsValid,
         Self::PivotAggregateGivesOneValue,
         Self::PivotAggregateReadsNoColumn,
         Self::PlaceIsNotAStruct,
         Self::RangeIsValid,
         Self::ReinterpretTakesSignedOrADtype,
+        Self::RelativePathHasPlainParts,
+        Self::RelativePathNeedsAWorkspace,
         Self::ReplacementListMeetsThePatterns,
         Self::ReplacementListsHoldNoNull,
         Self::ReplacementValuesMatchInNumber,
@@ -1078,6 +1104,12 @@ impl Rule {
             Self::OneColumnIsNeeded => "one-column-is-needed",
             Self::ParameterTakesOneValue => "parameter-takes-one-value",
             Self::PatternIsValid => "pattern-is-valid",
+            Self::PathDoesNotBeginWithATilde => "path-does-not-begin-with-a-tilde",
+            Self::PathHasNoParentPart => "path-has-no-parent-part",
+            Self::PathIsNotAUrl => "path-is-not-a-url",
+            Self::PathIsNotEmpty => "path-is-not-empty",
+            Self::RelativePathHasPlainParts => "relative-path-has-plain-parts",
+            Self::RelativePathNeedsAWorkspace => "relative-path-needs-a-workspace",
             Self::RangeIsValid => "range-is-valid",
             Self::OverlappingIsNotLeftmost => "overlapping-is-not-leftmost",
             Self::ReplacementListMeetsThePatterns => "replacement-list-meets-the-patterns",

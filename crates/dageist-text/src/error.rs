@@ -46,16 +46,21 @@ impl std::error::Error for ReadError {}
 pub enum Problem {
     /// The source text is not in the notation: see [`dageist_syntax::parse`].
     Syntax(SyntaxProblem),
-    /// The steps do not start from `lf`, the connected table, or from `pl.LazyFrame()`, an
-    /// empty table.
+    /// The steps do not start from `lf`, the connected table, from `pl.LazyFrame()`, an empty
+    /// table, or from a reader such as `pl.scan_parquet(...)`.
     NotOnTheFrame,
-    /// A function of tables, such as `pl.concat`, not given a list whose first item is `lf` or
-    /// `pl.LazyFrame()`, or steps on one of them.
+    /// A function of tables, such as `pl.concat`, not given a list whose first item is `lf`,
+    /// `pl.LazyFrame()` or a reader, or steps on one of them.
     NotTheFirstTable,
     /// `pl.LazyFrame` given arguments: a step document holds no data.
     FrameWithArguments,
     /// `pl.select` not given `eager=False`, without which Python gives a `DataFrame`.
     EagerSelect,
+    /// A reader given a `glob` other than `False`: it reads one file.
+    ExpandedPath,
+    /// A reader given a path that holds `*`, `?` or `[` and not `glob=False`, without which
+    /// Python reads the path as a pattern.
+    PathIsAPattern,
     /// A step or a method named and not called, such as `lf.sort` or `.str` at the end.
     NotCalled,
     /// A call with no name before it, such as `abs(x)` or `f()()`.
@@ -102,7 +107,7 @@ pub enum Problem {
         found: &'static str,
     },
     /// A `# step:` comment where it names no step: anywhere but on the line before a step's dot,
-    /// or before the `pl` of a function of tables or of `pl.select`.
+    /// or before the `pl` of a function of tables, of `pl.select` or of a reader.
     MisplacedStepName,
     /// Two `# step:` comments for one step.
     TwoStepNames,
@@ -123,18 +128,25 @@ impl fmt::Display for Problem {
         match self {
             Self::Syntax(problem) => write!(formatter, "{problem}"),
             Self::NotOnTheFrame => formatter.write_str(
-                "the steps start from `lf`, the connected table, or from `pl.LazyFrame()`, an \
-                 empty table",
+                "the steps start from `lf`, the connected table, from `pl.LazyFrame()`, an empty \
+                 table, or from a reader such as `pl.scan_parquet(...)`",
             ),
             Self::NotTheFirstTable => formatter.write_str(
-                "a function of tables takes a list whose first item is `lf` or `pl.LazyFrame()`, \
-                 or steps on one of them",
+                "a function of tables takes a list whose first item is `lf`, `pl.LazyFrame()` or \
+                 a reader, or steps on one of them",
             ),
             Self::FrameWithArguments => formatter
                 .write_str("a step document holds no data: write `pl.LazyFrame()`, an empty table"),
             Self::EagerSelect => formatter.write_str(
                 "`pl.select` gives a `DataFrame` unless it is given `eager=False`, and a step \
                  works on a `LazyFrame`. Write `pl.LazyFrame().select(...)`",
+            ),
+            Self::ExpandedPath => formatter.write_str(
+                "A reader reads one file, by its path. Write `glob=False` or leave it out",
+            ),
+            Self::PathIsAPattern => formatter.write_str(
+                "Python reads a path that holds `*`, `?` or `[` as a pattern, and a reader reads \
+                 one file. Add `glob=False`",
             ),
             Self::NotCalled => formatter.write_str("a step or a method is called, with brackets"),
             Self::CallWithoutName => formatter

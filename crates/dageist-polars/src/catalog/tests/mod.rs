@@ -31,6 +31,7 @@ mod names;
 mod nulls;
 mod parsing;
 mod ranges;
+mod readers;
 mod refusal_words;
 mod registry;
 mod reinterpret;

@@ -145,12 +145,18 @@
 #   open-number-is-not-reinterpreted: An integer or float literal, or an expression of such literals, followed by `reinterpret` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column.
 #   overlapping-is-not-leftmost: `str.extract_many` and `str.find_many` take not both `overlapping=True` and `leftmost=True`. Set one and remove the other.
 #   parameter-takes-one-value: The parameter must be a scalar, and the result of a method such as `head`, `filter` or `unique` is not a scalar. Write a literal, or an aggregation such as `sum` or `first`.
+#   path-does-not-begin-with-a-tilde: A path must not begin with `~`, which can name a home folder of one machine. Write an absolute path, or a path inside the workspace.
+#   path-has-no-parent-part: A path must have no `..` part. Write the path of the file without it.
+#   path-is-not-a-url: A path must name a local file, with no scheme such as `s3:` or `file:`. Write the path of a file.
+#   path-is-not-empty: A path must not be empty. Write the path of a file.
 #   pattern-is-valid: A pattern must be a valid regular expression, such as `[0-9]+`. Correct it.
 #   pivot-aggregate-gives-one-value: A `pivot` aggregate must be one value per group. Use an aggregation such as `sum` or `first`.
 #   pivot-aggregate-reads-no-column: A `pivot` aggregate reads its values with `pl.element()`, `first()` or `nth(0)` only. Replace the column with `pl.element()`.
 #   place-is-not-a-struct: `list.get` and `arr.get` do not take a `Struct` as `index`. Give a field as `index`, as `struct.field("i")` does, or an integer column.
 #   range-is-valid: Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`; `hist` `0 <= bin_count <= 4294967295`. Correct the argument.
 #   reinterpret-takes-signed-or-a-dtype: `reinterpret` takes exactly one of `signed` and `dtype`. Set one and remove the other.
+#   relative-path-has-plain-parts: A relative path must be names joined by `/`, with no `.` part and no empty part. Write the folder names and the file name, with one `/` between them.
+#   relative-path-needs-a-workspace: A relative path is inside the workspace folder, and this session has none. Write an absolute path.
 #   replacement-list-meets-the-patterns: Where `patterns` and `replace_with` of `str.replace_many` are list literals, `replace_with` must be one string or as long as `patterns`. Give one replacement, or one per pattern.
 #   replacement-lists-hold-no-null: Where `patterns` and `replace_with` of `str.replace_many` are list literals, they must hold no null. Remove the null, or replace it with a string.
 #   replacement-values-match-in-number: `new` of `replace` and `replace_strict` must be a scalar or as long as `old`, and `default` a scalar or as long as the expression. Give a scalar, or as many values as `old` for `new` and as the expression for `default`.

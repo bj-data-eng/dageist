@@ -18,6 +18,7 @@
 //! - [`doc`] writes the JSON of a step document.
 //! - [`contexts`] are every context an expression stands in, and the case of a step that holds one
 //!   there.
+//! - [`files`] makes the files that the grids of the reader entries read, in a folder of their own.
 //! - [`range_size`] reads the size of a range for each row before Polars is asked of a case that
 //!   holds one, which makes every list it is told to.
 //! - [`repeat_size`] reads the size of the lists of `repeat_by` before Polars is asked of a case
@@ -50,6 +51,7 @@ pub mod axes;
 pub mod contexts;
 pub mod doc;
 pub mod extension;
+pub mod files;
 pub mod judge;
 pub mod lists;
 pub mod literals;

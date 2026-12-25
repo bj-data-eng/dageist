@@ -85,6 +85,7 @@ pub(super) fn stale_binding(
         }
         WireOperation::DescribeInputs(inputs) => stale_inputs(inputs),
         WireOperation::Scan { .. }
+        | WireOperation::ReadFile { .. }
         | WireOperation::EmptyFrame
         | WireOperation::ParseParameter { .. }
         | WireOperation::GenerateSample { .. }

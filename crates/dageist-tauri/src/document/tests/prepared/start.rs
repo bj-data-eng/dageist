@@ -67,7 +67,7 @@ fn a_query_that_starts_empty_reads_no_rows_prepared_from_its_table() {
             .expect("a message")
             .to_owned();
         assert!(
-            message.contains("the start: the query starts from an empty table"),
+            message.contains("the start: the query gives its table at its start"),
             "{message}"
         );
     }
@@ -100,6 +100,71 @@ fn a_query_that_starts_empty_reads_no_rows_prepared_from_its_table() {
         json!(null)
     );
     assert!(fixture.ready().is_none());
+}
+
+#[test]
+fn a_query_that_starts_from_a_reader_previews_and_reports_the_rows_of_its_file() {
+    let fixture = Fixture::new();
+    let target = fixture.target.as_str().to_owned();
+    // The first two of the four rows of `orders.csv`, which `orders.parquet` holds.
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/corpus/orders.parquet")
+        .canonicalize()
+        .expect("the corpus file");
+    let path = path.to_str().expect("a UTF-8 path");
+    let document = Document::read(
+        &json!({
+            "version": 1,
+            "start": { "reader": { "id": "scan_parquet", "call": {
+                "entry": "polars.scan_parquet",
+                "arguments": { "source": { "path": path } },
+            } } },
+            "steps": [{
+                "id": "step",
+                "call": {
+                    "entry": "LazyFrame.head",
+                    "arguments": { "n": { "integer": 2 } },
+                },
+            }],
+        })
+        .to_string(),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document");
+    let revision = set_document(&fixture, document);
+    change(
+        &mut fixture.workspace.lock(),
+        Edit::Disconnect {
+            node: fixture.target.clone(),
+            slot: Slot::Table,
+        },
+    );
+    assert!(
+        fixture.ready().is_none(),
+        "no rows are prepared for a reader"
+    );
+
+    let rows = rows_view(&fixture.workspace, &target, revision, "step", 5)
+        .expect("a preview from the reader");
+    let rows = serde_json::to_value(rows).expect("rows serialize");
+    assert_eq!(
+        rows["rows"],
+        json!([["1", "ada", "120"], ["2", "bo", "35"]])
+    );
+
+    let state = document_state_view(&fixture.workspace, &target).expect("a report");
+    let state = serde_json::to_value(state).expect("a state serializes");
+    assert_eq!(
+        state["document"]["start"],
+        json!({ "kind": "reader", "id": "scan_parquet", "call": {
+            "entry": "polars.scan_parquet",
+            "arguments": [{ "parameter": "source", "value": { "kind": "path", "value": path } }],
+        } })
+    );
+    let count = &state["run"]["steps"][0]["count"];
+    assert_eq!(count["kind"], json!("counted"));
+    assert_eq!(count["received"], json!(4));
+    assert_eq!(count["kept"], json!(2));
 }
 
 #[test]

@@ -98,7 +98,8 @@ pub fn offer_input(
 }
 
 /// Every entry that stands in an expression, offered or refused at `insertion_point`.
-/// A step is not offered: steps stand in a list.
+/// A step is not offered, since steps stand in a list, and neither is a reader entry, which a
+/// reader calls at the start of a query.
 ///
 /// Where an entry takes an expression it needs, it is offered when some dtype
 /// of argument fits; [`offer`] answers for the arguments chosen.
@@ -112,7 +113,7 @@ pub fn offers(
 ) -> Result<Vec<Offer>, EngineError> {
     dageist_catalog::entries()
         .iter()
-        .filter(|entry| !entry.applies().is_of_a_step())
+        .filter(|entry| entry.applies().stands_in_an_expression())
         .map(|entry| {
             Ok(Offer {
                 entry,

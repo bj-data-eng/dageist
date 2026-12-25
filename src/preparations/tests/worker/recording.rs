@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
-    ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
+    Call, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
     DocumentRuns, FileFormat, Frame, FrameCache, FrameCaching, FrameColumns, FrameRows, FrameScans,
     InputDescription, InputError, InputReads, Inputs, OperationResult, Preview, Previews,
     RequestContext, Scalar, StepId, WorkingRows,
@@ -65,6 +65,15 @@ impl FrameScans for Recording {
         let frame = self.native.scan(request, path, format)?;
         self.record(Operation::Scan);
         Ok(frame)
+    }
+
+    fn read_file(
+        &self,
+        request: &RequestContext,
+        reader: &Call,
+        file: &Path,
+    ) -> OperationResult<Frame> {
+        self.native.read_file(request, reader, file)
     }
 
     fn empty_frame(&self, request: &RequestContext) -> OperationResult<Frame> {

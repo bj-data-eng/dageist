@@ -331,6 +331,7 @@ fn reason(entry: &Entry) -> &'static str {
         Applies::Function => "no explicit call of this root function is in the batch",
         Applies::Grouped => "the batch has no complete grouped step",
         Applies::Condition => "the batch has no complete conditional expression",
+        Applies::Reader => "the batch reads no file",
     }
 }
 

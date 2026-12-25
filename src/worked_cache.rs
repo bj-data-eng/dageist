@@ -3,8 +3,9 @@
 //! A result belongs to one node and one engine generation. A lookup finds a result when the key of
 //! the node equals the key that made it. The key of a source holds its path, its format and the
 //! identity of its file. The key of a transform holds its document, which holds the start of its
-//! query, and its inputs, which carry the identity of each source file below it. A transform whose
-//! query starts empty has no connected table, so its result also parks the frame it started from.
+//! query, the path and the identity of the file of its reader, and its inputs, which carry the
+//! identity of each source file below it. A transform whose query gives its table at its start has
+//! no connected table, so its result also parks the frame it started from.
 //!
 //! The module `source_stamp` says what the identity of a file holds. A walk stages the results
 //! that it made. The workspace publishes them after the host checks the snapshot and observes the
@@ -19,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use dageist_editor::document::{Document, Report, Start};
+use dageist_editor::document::{Document, Report, Start, reader_file};
 use dageist_engine_contract::{
     ColumnDescription, EngineError, Frame, FrameCache, FrameCacheGeneration, FrameCaching,
     InputBinding, Inputs, ParkedFrame, Root, Scalar, Value,
@@ -243,7 +244,13 @@ impl<'a> CacheWalk<'a> {
                 Key::Source { path, .. } => {
                     paths.insert(path);
                 }
-                Key::Transform { table, named, .. } => {
+                Key::Transform {
+                    table,
+                    reader,
+                    named,
+                    ..
+                } => {
+                    paths.extend(reader.as_ref().map(|reader| &reader.path));
                     let named_tables = named.iter().filter_map(|(_, input)| match input {
                         NamedDependency::Table(table) => Some(table),
                         NamedDependency::Parameter { .. } => None,
@@ -279,17 +286,7 @@ impl<'a> CacheWalk<'a> {
         match session.graph().node(node)?.body() {
             Body::Source { file: Some(file) } => {
                 let path = Path::new(&file.path);
-                if self.stage.observations.len() >= ENTRIES
-                    && !self.stage.observations.contains_key(path)
-                {
-                    return None;
-                }
-                let observation = self
-                    .stage
-                    .observations
-                    .entry(path.to_owned())
-                    .or_insert_with(|| SourceIdentity::observe(path))
-                    .as_ref()?;
+                let observation = self.observed(path)?;
                 let weight = 512 + file.path.len() + observation.depth() * 32;
                 Some((
                     Key::Source {
@@ -306,13 +303,21 @@ impl<'a> CacheWalk<'a> {
                     return None;
                 }
                 let document_weight = debug_weight(document, ENTRY_WEIGHT)?;
-                let (table, mut inherited) = match (document.start(), table) {
+                let (table, reader, mut inherited) = match (document.start(), table) {
                     (Start::ConnectedTable, Some(table)) => {
                         let (table, weight) = self.dependency(session, table)?;
-                        (Some(table), weight)
+                        (Some(table), None, weight)
                     }
-                    (Start::Empty, None) => (None, 0),
-                    (Start::ConnectedTable, None) | (Start::Empty, Some(_)) => return None,
+                    (Start::Empty, None) => (None, None, 0),
+                    (Start::Reader(reader), None) => {
+                        let path = reader_file(reader.call(), session.folder()).ok()?;
+                        let file = self.observed(&path)?.clone();
+                        let weight = path.as_os_str().len() + file.depth() * 32;
+                        (None, Some(ReaderFile { path, file }), weight)
+                    }
+                    (Start::ConnectedTable, None) | (Start::Empty | Start::Reader(_), Some(_)) => {
+                        return None;
+                    }
                 };
                 let mut named = Vec::with_capacity(inputs.len());
                 for (name, input) in inputs {
@@ -331,6 +336,7 @@ impl<'a> CacheWalk<'a> {
                         Key::Transform {
                             document: document.clone(),
                             table,
+                            reader,
                             named,
                         },
                         weight,
@@ -339,6 +345,18 @@ impl<'a> CacheWalk<'a> {
             }
             _ => None,
         }
+    }
+
+    /// The identity of the file at `path`, observed once in this walk.
+    fn observed(&mut self, path: &Path) -> Option<&SourceIdentity> {
+        if self.stage.observations.len() >= ENTRIES && !self.stage.observations.contains_key(path) {
+            return None;
+        }
+        self.stage
+            .observations
+            .entry(path.to_owned())
+            .or_insert_with(|| SourceIdentity::observe(path))
+            .as_ref()
     }
 
     fn dependency(&self, session: &Session, reference: &Reference) -> Option<(Dependency, usize)> {
@@ -476,7 +494,8 @@ pub(crate) struct Entry {
     generation: FrameCacheGeneration,
     content: Content,
     output: ParkedFrame,
-    /// The empty table that a transform whose query starts empty started from.
+    /// The frame that a transform whose query gives its table at its start started from: an empty
+    /// table, or the table of its reader.
     start: Option<ParkedFrame>,
     columns: Vec<ColumnDescription>,
     report: Option<Report>,
@@ -486,7 +505,7 @@ pub(crate) struct Entry {
 /// The frames of a cached result, restored for the walk that found it.
 pub(crate) struct CachedFrames {
     output: Frame,
-    /// The empty table, for a transform whose query starts empty.
+    /// The frame of the start, for a transform whose query gives its table there.
     start: Option<Frame>,
 }
 
@@ -566,8 +585,10 @@ pub(crate) enum Key {
     },
     Transform {
         document: Document,
-        /// The connected table, and `None` where the query starts empty.
+        /// The connected table, and `None` where the query gives its table at its start.
         table: Option<Dependency>,
+        /// The file of the reader, where the query starts from one.
+        reader: Option<ReaderFile>,
         named: Vec<(InputName, NamedDependency)>,
     },
 }
@@ -589,6 +610,13 @@ impl Key {
     }
 }
 
+/// The file that a transform's reader reads.
+#[derive(PartialEq)]
+pub(crate) struct ReaderFile {
+    path: PathBuf,
+    file: SourceIdentity,
+}
+
 #[derive(PartialEq)]
 pub(crate) struct Dependency {
     node: NodeId,
@@ -608,7 +636,13 @@ pub(crate) enum NamedDependency {
 }
 
 fn cacheable(document: &Document) -> bool {
-    document.steps().len() <= DOCUMENT_STEPS
+    let start_is_cacheable = match document.start() {
+        Start::ConnectedTable | Start::Empty => true,
+        // The key holds the identity of the file that the reader reads.
+        Start::Reader(reader) => reader.call().entry_id() == "polars.scan_parquet",
+    };
+    start_is_cacheable
+        && document.steps().len() <= DOCUMENT_STEPS
         && document.steps().iter().all(|step| {
             step.calls().all(|call| {
                 matches!(

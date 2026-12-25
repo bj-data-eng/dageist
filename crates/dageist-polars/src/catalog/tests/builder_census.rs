@@ -1,6 +1,7 @@
 //! Exercises the typed dispatchers with an argument map that audits each name they read.
 
 use std::collections::BTreeSet;
+use std::fs::File;
 
 use polars::lazy::frame::LazyGroupBy;
 use polars::prelude::{
@@ -209,7 +210,8 @@ fn specimen(entry: &Entry, name: &str, kind: Kind, frames: &Frames) -> Argument 
         Kind::TimeZone => Argument::TimeZone(Some("UTC".to_owned())),
         Kind::Table if name == "on_columns" => Argument::Table(frames.on_g.clone().lazy()),
         Kind::Table => Argument::Table(frames.other.clone()),
-        Kind::Path => panic!("{id}.{name} needs a test path"),
+        Kind::Path => Argument::Path("specimen.parquet".to_owned()),
+        Kind::Held(_) => panic!("{id}.{name} takes no argument"),
         Kind::Pairs(key, value) => Argument::Pairs(vec![(
             specimen(entry, name, *key, frames),
             specimen(entry, name, *value, frames),
@@ -410,6 +412,7 @@ fn invoke(
         .unwrap_or_else(|error| panic!("invalid census specimen for {:?}: {error}", entry.id()))
         .audit_lookups(entry);
     let result = match build {
+        Build::Reader(build) => build(an_opened_file(), &arguments).map(drop),
         Build::Expression(build) => {
             // `exclude` follows a selection of columns, which a literal is not.
             let receiver = if entry.id().as_str() == "Expr.exclude" {
@@ -434,6 +437,11 @@ fn invoke(
     };
     invoked.insert(entry.id());
     result
+}
+
+/// An opened file, which the builder of a reader entry takes and does not read.
+fn an_opened_file() -> File {
+    File::open(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")).expect("the crate's manifest")
 }
 
 fn expect_option(entry: &Entry, name: &str, value: &Argument, result: Result<(), BuildError>) {
@@ -477,6 +485,7 @@ fn every_builder_reads_only_its_declared_arguments() {
             }
 
             let mut values = match parameter.kind() {
+                Kind::Held(_) => continue,
                 Kind::Choice(words) => words
                     .iter()
                     .map(|word| Argument::Choice((*word).to_owned()))

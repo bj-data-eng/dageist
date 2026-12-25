@@ -401,6 +401,13 @@ pub enum WireBuildError {
         /// The parameter name.
         parameter: String,
     },
+    /// An argument for a parameter that stays at its default.
+    Held {
+        /// The parameter name.
+        parameter: String,
+        /// Why it stays at its default.
+        reason: String,
+    },
     /// A value outside the parameter range.
     OutOfRange {
         /// The parameter name.
@@ -484,6 +491,10 @@ impl WireBuildError {
             BuildError::Repeated { parameter } => Self::Repeated {
                 parameter: parameter.to_string(),
             },
+            BuildError::Held { parameter, reason } => Self::Held {
+                parameter: parameter.to_string(),
+                reason: reason.to_string(),
+            },
             BuildError::OutOfRange {
                 parameter,
                 expected,
@@ -547,6 +558,10 @@ impl WireBuildError {
             Self::UnknownParameter { parameter } => BuildError::UnknownParameter { parameter },
             Self::Repeated { parameter } => BuildError::Repeated {
                 parameter: parameter.into(),
+            },
+            Self::Held { parameter, reason } => BuildError::Held {
+                parameter: parameter.into(),
+                reason: reason.into(),
             },
             Self::OutOfRange {
                 parameter,

@@ -460,6 +460,7 @@ pub fn dageist_editor::document::RunError::fmt(&self, formatter: &mut core::fmt:
 pub enum dageist_editor::document::Start
 pub dageist_editor::document::Start::ConnectedTable
 pub dageist_editor::document::Start::Empty
+pub dageist_editor::document::Start::Reader(dageist_editor::document::Reader)
 pub enum dageist_editor::document::SyntaxProblem
 pub dageist_editor::document::SyntaxProblem::ControlCharacter(char)
 pub dageist_editor::document::SyntaxProblem::DuplicateKey(alloc::string::String)
@@ -564,7 +565,7 @@ impl dageist_editor::document::Document
 pub fn dageist_editor::document::Document::new(steps: alloc::vec::Vec<dageist_editor::document::Step>) -> core::result::Result<Self, dageist_editor::document::DocumentRefusal>
 pub const fn dageist_editor::document::Document::start(&self) -> &dageist_editor::document::Start
 pub fn dageist_editor::document::Document::steps(&self) -> &[dageist_editor::document::Step]
-pub fn dageist_editor::document::Document::with_start(&self, start: dageist_editor::document::Start) -> Self
+pub fn dageist_editor::document::Document::with_start(&self, start: dageist_editor::document::Start) -> core::result::Result<Self, dageist_editor::document::DocumentRefusal>
 impl dageist_editor::document::Document
 pub fn dageist_editor::document::Document::preview(&self, inputs: &dageist_engine_contract::inputs::Inputs, working: &dageist_engine_contract::handles::WorkingRows, through: &dageist_engine_contract::location::StepId, limit: usize, engine: dageist_engine_contract::execution::EngineContext<'_, impl dageist_engine_contract::engine::DocumentRuns + dageist_engine_contract::engine::Previews + ?core::marker::Sized>) -> core::result::Result<dageist_engine_contract::operation::Preview, dageist_editor::document::RowsError>
 impl dageist_editor::document::Document
@@ -595,6 +596,18 @@ impl core::error::Error for dageist_editor::document::EditError
 pub fn dageist_editor::document::EditError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Display for dageist_editor::document::EditError
 pub fn dageist_editor::document::EditError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct dageist_editor::document::Reader
+impl dageist_editor::document::Reader
+pub const fn dageist_editor::document::Reader::call(&self) -> &dageist_engine_contract::call::Call
+pub const fn dageist_editor::document::Reader::id(&self) -> &dageist_engine_contract::location::StepId
+pub fn dageist_editor::document::Reader::new(id: dageist_engine_contract::location::StepId, call: dageist_engine_contract::call::Call) -> core::result::Result<Self, dageist_editor::document::DocumentRefusal>
+pub struct dageist_editor::document::ReaderRefusal
+impl dageist_editor::document::ReaderRefusal
+pub const fn dageist_editor::document::ReaderRefusal::location(&self) -> &dageist_engine_contract::location::Location
+pub const fn dageist_editor::document::ReaderRefusal::refusal(&self) -> &dageist_engine_contract::refusal::Refusal
+impl core::error::Error for dageist_editor::document::ReaderRefusal
+impl core::fmt::Display for dageist_editor::document::ReaderRefusal
+pub fn dageist_editor::document::ReaderRefusal::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_editor::document::Report
 impl dageist_editor::document::Report
 pub fn dageist_editor::document::Report::output(&self) -> core::option::Option<dageist_engine_contract::handles::Frame>
@@ -674,5 +687,6 @@ pub fn dageist_editor::document::column_expression(name: impl core::convert::Int
 pub fn dageist_editor::document::column_root(name: impl core::convert::Into<alloc::string::String>) -> core::result::Result<dageist_engine_contract::call::Root, dageist_editor::document::DocumentRefusal>
 pub fn dageist_editor::document::is_default(call: &dageist_engine_contract::call::Call, parameter: &str) -> bool
 pub fn dageist_editor::document::literal_expression(literal: &dageist_editor::allowed::Literal) -> core::result::Result<dageist_engine_contract::call::Expression, dageist_editor::document::DocumentRefusal>
+pub fn dageist_editor::document::reader_file(call: &dageist_engine_contract::call::Call, folder: core::option::Option<&std::path::Path>) -> core::result::Result<std::path::PathBuf, dageist_editor::document::ReaderRefusal>
 pub fn dageist_editor::document::value_from_literal(literal: &dageist_editor::allowed::Literal, kind: dageist_catalog::Kind) -> dageist_engine_contract::call::Value
 pub fn dageist_editor::document::value_python(value: &dageist_engine_contract::call::Value) -> core::option::Option<alloc::string::String>

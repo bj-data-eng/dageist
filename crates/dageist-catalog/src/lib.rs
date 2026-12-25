@@ -103,6 +103,9 @@ pub enum Applies {
     /// begins, continues or ends the condition. Of these calls, `otherwise` alone gives an
     /// expression.
     Condition,
+    /// A reader entry, such as `polars.scan_parquet`, which a reader calls. A reader gives the
+    /// table of the start of a query. The entry is no step and stands in no expression.
+    Reader,
 }
 
 impl Applies {
@@ -114,13 +117,21 @@ impl Applies {
         matches!(self, Self::Frame | Self::Grouped)
     }
 
+    /// Whether the entry stands in an expression: a method, a function or a call of a condition.
+    /// A call of a step and a reader of a file stand in none.
+    #[must_use]
+    pub const fn stands_in_an_expression(self) -> bool {
+        matches!(self, Self::Expression | Self::Function | Self::Condition)
+    }
+
     /// Everything an entry applies to.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Expression,
         Self::Frame,
         Self::Grouped,
         Self::Function,
         Self::Condition,
+        Self::Reader,
     ];
 }
 
@@ -202,11 +213,13 @@ pub enum Family {
     Functions,
     /// The calls of a `when-then-otherwise` expression: `when`, `then` and `otherwise`.
     Condition,
+    /// The reader entries, whose calls give the table of the start of a query.
+    Readers,
 }
 
 impl Family {
     /// Every family, in the order they are offered.
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 26] = [
         Self::Steps,
         Self::Rows,
         Self::Order,
@@ -232,6 +245,7 @@ impl Family {
         Self::Names,
         Self::Functions,
         Self::Condition,
+        Self::Readers,
     ];
 
     /// The key the language files give the family's words under.
@@ -263,6 +277,7 @@ impl Family {
             Self::Names => "names",
             Self::Functions => "functions",
             Self::Condition => "condition",
+            Self::Readers => "readers",
         }
     }
 }
@@ -369,8 +384,9 @@ impl ValueType {
     ];
 }
 
-/// What a parameter holds. The set of kinds is closed. Each kind has one drawing and one way to
-/// edit it. A parameter that fits no kind is a design question. It is not a reason for a new kind.
+/// What a parameter holds. The set of kinds is closed. Each kind but `Held`, which is not drawn,
+/// has one drawing and one way to edit it. A parameter that fits no kind is a design question. It
+/// is not a reason for a new kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     /// An expression: a column, a value or a connected input, and then methods. A numeric or
@@ -418,6 +434,44 @@ pub enum Kind {
     /// kind does not hold the second form. A Boolean does not select between the forms. The
     /// argument is a dtype or pairs, and nothing else.
     ColumnDtypes,
+    /// A parameter of Python's signature that stays at its default: it is not offered, and each
+    /// argument for it is refused with the reason.
+    Held(Held),
+}
+
+/// Why a parameter of Python's signature stays at its default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Held {
+    /// The catalogue does not offer it yet.
+    NotYetOffered,
+    /// It takes a Python object, which a step document cannot hold.
+    PythonObject,
+    /// It takes credentials for cloud storage.
+    Credential,
+    /// The run chooses it: it changes how a file is read and not what is read.
+    RunChoice,
+    /// It is for a scan of a folder, a pattern or several files.
+    SeveralFiles,
+    /// It puts an absolute path of the machine in a column.
+    MachinePath,
+    /// Python keeps it private: its name begins with `_`.
+    Private,
+}
+
+impl Held {
+    /// The reason, as a fragment that a refusal of an argument ends with.
+    #[must_use]
+    pub const fn reason(self) -> &'static str {
+        match self {
+            Self::NotYetOffered => "dageist does not offer it yet",
+            Self::PythonObject => "it takes a Python object, which a step document cannot hold",
+            Self::Credential => "it connects to cloud storage, and a reader reads a local file",
+            Self::RunChoice => "the engine chooses how it reads the file",
+            Self::SeveralFiles => "a reader reads one file, by its path",
+            Self::MachinePath => "it puts an absolute path of this machine in a column",
+            Self::Private => "Python keeps it private",
+        }
+    }
 }
 
 /// What a list literal that an expression parameter also takes holds, which Python makes a
@@ -1122,6 +1176,8 @@ pub enum EntryKind {
     ConditionStep,
     /// The end of a `when-then-otherwise` expression, which gives an expression.
     ConditionEnd,
+    /// A reader entry: a call of it reads a file and gives the table of the start of a query.
+    Reader,
 }
 
 /// One Polars operation the editor can offer.
@@ -1153,6 +1209,7 @@ impl Entry {
             EntryKind::Condition | EntryKind::ConditionStep | EntryKind::ConditionEnd => {
                 Applies::Condition
             }
+            EntryKind::Reader => Applies::Reader,
         }
     }
 

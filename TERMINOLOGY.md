@@ -76,12 +76,15 @@ refusals and errors, documentation, comments, test names and identifiers.
 | step | One operation on a table inside a transform, such as `join` or `filter`. |
 | step document | The stored form of a query: its ordered steps, and its start where that is not the connected table. |
 | query | A start and the steps on it, as a step document holds them. It names no kind of node. |
-| start of a query | What gives the table of the first step: the connected table, or an empty table. A step document writes it under `start` where it is not the connected table. It is no expression or method, and no node. |
+| start of a query | What gives the table of the first step: the connected table, an empty table, or a reader. A step document writes it under `start` where it is not the connected table. It is no expression or method, and no node. |
+| reader | A call that reads a file and gives the table of the start of a query. In a step document it has an identifier of its own. |
+| reader entry | A catalogue entry that a reader calls, such as `polars.scan_parquet`. |
 | empty table | A table of zero columns and zero rows, as `pl.LazyFrame()` gives. |
 | location | The path to a step or to the start of a query, or to an expression, argument or element inside one, in a step document. |
 | table | The tabular data a source, a transform or a step gives: a Polars `DataFrame` or `LazyFrame`. |
 | catalogue | The Polars operations dageist offers, with their parameters. |
 | parameter kind | What a parameter of the catalogue holds, such as an expression, a dtype or a pattern. The argument of the parameter has the same kind. |
+| held parameter | A parameter of Python's signature that dageist does not offer: it stays at its default, and each argument for it is refused with the reason. |
 | insertion point | Where an entry would be added in an expression: the context it is in and what precedes it. |
 | root | The function call, connected input or hole that an expression's methods follow. |
 | connected input | A table, a value or a list that a step reads from the graph by its name. A connected value is one value. A connected list holds the values of one column of another node's table. |

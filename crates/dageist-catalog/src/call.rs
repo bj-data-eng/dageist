@@ -26,6 +26,8 @@ pub enum CallPosition {
     Method,
     /// A call after a step begins with a `group_by`.
     Grouped,
+    /// The reader of the start of a query.
+    Reader,
 }
 
 impl CallPosition {
@@ -44,6 +46,7 @@ impl CallPosition {
                     Self::Method,
                     EntryKind::Expression | EntryKind::ConditionStep | EntryKind::ConditionEnd,
                 )
+                | (Self::Reader, EntryKind::Reader)
         )
     }
 
@@ -55,6 +58,7 @@ impl CallPosition {
             Self::Root => "the root of an expression",
             Self::Method => "a method of an expression",
             Self::Grouped => "a method after `group_by`",
+            Self::Reader => "the reader of a start",
         }
     }
 }
@@ -767,6 +771,43 @@ pub fn sample_given_refused(
     };
     let (rule, said) = crate::allowed::forbids_sample_given(given)?;
     Some((Some("fraction"), rule, said))
+}
+
+/// The rule that refuses `text` as the path of a reader, or `None` where it names one file. A
+/// relative path that no rule refuses is inside the folder of a workspace.
+#[must_use]
+pub fn path_refused(text: &str) -> Option<Rule> {
+    if text.is_empty() {
+        return Some(Rule::PathIsNotEmpty);
+    }
+    if has_a_scheme(text) {
+        return Some(Rule::PathIsNotAUrl);
+    }
+    if text.starts_with('~') {
+        return Some(Rule::PathDoesNotBeginWithATilde);
+    }
+    if text.split('/').any(|part| part == "..") {
+        return Some(Rule::PathHasNoParentPart);
+    }
+    (!std::path::Path::new(text).is_absolute()
+        && text.split('/').any(|part| part.is_empty() || part == "."))
+    .then_some(Rule::RelativePathHasPlainParts)
+}
+
+/// Whether `text` begins with what [`Rule::PathIsNotAUrl`] takes as a scheme, such as `s3:`: a
+/// letter, then one or more letters, digits, `+`, `-` or `.`, then a colon. One letter before a
+/// colon is no scheme, which a drive of Windows is.
+///
+/// Polars takes a scheme only from `file:` and from a name before `://`, so it reads a relative
+/// name such as `sales:q1.parquet` as a local file, which this refuses too.
+fn has_a_scheme(text: &str) -> bool {
+    text.split_once(':').is_some_and(|(scheme, _)| {
+        scheme.len() > 1
+            && scheme.starts_with(|first: char| first.is_ascii_alphabetic())
+            && scheme
+                .chars()
+                .all(|character| character.is_ascii_alphanumeric() || "+-.".contains(character))
+    })
 }
 
 /// How many keys a call holds for the parameter `of`, which a parameter of Booleans is one for each

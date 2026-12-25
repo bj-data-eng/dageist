@@ -15,9 +15,9 @@ use dageist_engine_contract::polars::QueryError;
 #[cfg(test)]
 use dageist_engine_contract::wire::RequestId;
 use dageist_engine_contract::wire::{
-    MAX_OUTSTANDING_REQUESTS, ModelError, NativePath, OperationKind, WireColumnDescription,
-    WireEngineError, WireInputDescription, WireInputError, WireOperation, WirePreview, WireQuery,
-    WireReply, WireResult, WireScalar, WireSchema, WireTableMetadata,
+    MAX_OUTSTANDING_REQUESTS, ModelError, NativePath, OperationKind, WireCall,
+    WireColumnDescription, WireEngineError, WireInputDescription, WireInputError, WireOperation,
+    WirePreview, WireQuery, WireReply, WireResult, WireScalar, WireSchema, WireTableMetadata,
 };
 use dageist_engine_contract::{
     Block, ConnectedColumn, EngineError, FileFormat, Frame, FrameColumns, FrameRows, FrameScans,
@@ -47,6 +47,10 @@ pub(super) enum Operation {
     Scan {
         path: PathBuf,
         format: FileFormat,
+    },
+    ReadFile {
+        reader: WireCall,
+        path: PathBuf,
     },
     EmptyFrame,
     Schema(Result<Frame, EngineError>),
@@ -91,6 +95,7 @@ pub(super) enum Operation {
 /// operation it refused.
 pub(super) enum Refusal {
     Scan(WireEngineError),
+    ReadFile(WireEngineError),
     EmptyFrame(WireEngineError),
     /// The collection keeps the stop signal an admitted one has, as its caller settles it.
     WorkingRows(WireEngineError, StopSignal),
@@ -113,6 +118,10 @@ impl Refusal {
                 .admit_lease()
                 .err()
                 .map(|error| Self::Scan(refused(error))),
+            WireOperation::ReadFile { .. } => resources
+                .admit_lease()
+                .err()
+                .map(|error| Self::ReadFile(refused(error))),
             WireOperation::EmptyFrame => resources
                 .admit_lease()
                 .err()
@@ -158,6 +167,7 @@ impl Refusal {
     fn reply(&self) -> WireReply {
         match self {
             Self::Scan(error) => WireReply::Scan(WireResult::Rejected(error.clone())),
+            Self::ReadFile(error) => WireReply::ReadFile(WireResult::Rejected(error.clone())),
             Self::EmptyFrame(error) => WireReply::EmptyFrame(WireResult::Rejected(error.clone())),
             Self::WorkingRows(error, _) => {
                 WireReply::WorkingRows(WireResult::Rejected(error.clone()))
@@ -178,6 +188,7 @@ impl Refusal {
         match self {
             Self::WorkingRows(_, stop) => Some(stop),
             Self::Scan(_)
+            | Self::ReadFile(_)
             | Self::EmptyFrame(_)
             | Self::ReadColumn(_)
             | Self::LoadKeys(_)
@@ -190,6 +201,7 @@ impl Refusal {
     fn kind(&self) -> OperationKind {
         match self {
             Self::Scan(_) => OperationKind::Scan,
+            Self::ReadFile(_) => OperationKind::ReadFile,
             Self::EmptyFrame(_) => OperationKind::EmptyFrame,
             Self::WorkingRows(..) => OperationKind::WorkingRows,
             Self::ReadColumn(_) => OperationKind::ReadColumn,
@@ -252,6 +264,10 @@ impl Operation {
             WireOperation::Scan { path, format } => Ok(Self::Scan {
                 path: path.into_path().map_err(WorkerError::Model)?,
                 format: format.into(),
+            }),
+            WireOperation::ReadFile { reader, path } => Ok(Self::ReadFile {
+                reader,
+                path: path.into_path().map_err(WorkerError::Model)?,
             }),
             WireOperation::EmptyFrame => Ok(Self::EmptyFrame),
             WireOperation::Schema { frame } => Ok(Self::Schema(frames.frame(frame)?)),
@@ -323,6 +339,7 @@ impl Operation {
             | Self::Document(_)
             | Self::Ask(_)
             | Self::Scan { .. }
+            | Self::ReadFile { .. }
             | Self::EmptyFrame
             | Self::Schema(_)
             | Self::Columns(_)
@@ -347,6 +364,7 @@ impl Operation {
             | Self::Ask(_)
             | Self::Memory
             | Self::Scan { .. }
+            | Self::ReadFile { .. }
             | Self::EmptyFrame
             | Self::Schema(_)
             | Self::Columns(_)
@@ -369,6 +387,7 @@ impl Operation {
             | Self::Ask(_)
             | Self::Memory
             | Self::Scan { .. }
+            | Self::ReadFile { .. }
             | Self::EmptyFrame
             | Self::Schema(_)
             | Self::Columns(_)
@@ -395,6 +414,7 @@ impl Operation {
             Self::Refused(_) | Self::Memory => false,
             Self::Ask(_)
             | Self::Scan { .. }
+            | Self::ReadFile { .. }
             | Self::EmptyFrame
             | Self::ParseParameter { .. }
             | Self::GenerateSample { .. }
@@ -425,6 +445,7 @@ impl Operation {
             Self::Ask(_) => OperationKind::Ask,
             Self::Memory => OperationKind::Memory,
             Self::Scan { .. } => OperationKind::Scan,
+            Self::ReadFile { .. } => OperationKind::ReadFile,
             Self::EmptyFrame => OperationKind::EmptyFrame,
             Self::Schema(_) => OperationKind::Schema,
             Self::Columns(_) => OperationKind::Columns,
@@ -472,6 +493,10 @@ impl Operation {
             Self::Memory => memory_reply(),
             Self::Scan { path, format } => {
                 return Ok(Outcome::Scanned(engine.scan(context, &path, format)));
+            }
+            Self::ReadFile { reader, path } => {
+                let reader = reader.into_model(policy)?;
+                return Ok(Outcome::Read(engine.read_file(context, &reader, &path)));
             }
             Self::EmptyFrame => return Ok(Outcome::EmptyFrame(engine.empty_frame(context))),
             Self::Schema(frame) => schema_reply(
@@ -623,6 +648,7 @@ pub(super) enum Outcome {
     Reply(WireReply),
     Document(OperationResult<Option<dageist_engine_contract::DocumentExecution>>),
     Scanned(OperationResult<Frame>),
+    Read(OperationResult<Frame>),
     EmptyFrame(OperationResult<Frame>),
     Materialized(OperationResult<Option<WorkingRows>>),
     Connected(InputResult<ConnectedColumn>),
@@ -904,7 +930,7 @@ mod tests {
     use dageist_engine_contract::wire::{
         HandleKind, WireFileFormat, WireHandle, WireQueryAnswer, WireSampleSpec,
     };
-    use dageist_engine_contract::{HandleOwner, Table};
+    use dageist_engine_contract::{Call, HandleOwner, Table};
 
     use crate::engine_worker::resources::{PinnedTable, Resource};
 
@@ -1053,6 +1079,19 @@ mod tests {
             Operation::admit(WireOperation::EmptyFrame, &resources).expect("admit the empty table");
         let WireReply::EmptyFrame(WireResult::Rejected(error)) = refused_reply(empty) else {
             panic!("an empty table past the lease limit must be refused");
+        };
+        assert!(error.into_model().to_string().contains("leases"));
+        let read = Operation::admit(
+            WireOperation::ReadFile {
+                reader: WireCall::from_model(&Call::from_parts("polars.scan_parquet", Vec::new()))
+                    .expect("a call"),
+                path: NativePath::from_path(Path::new("unused")).expect("native path"),
+            },
+            &resources,
+        )
+        .expect("admit the read");
+        let WireReply::ReadFile(WireResult::Rejected(error)) = refused_reply(read) else {
+            panic!("a read past the lease limit must be refused");
         };
         assert!(error.into_model().to_string().contains("leases"));
 

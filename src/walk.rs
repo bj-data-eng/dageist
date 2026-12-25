@@ -3,10 +3,12 @@
 //!
 //! A source scans its file and reads the file's schema. A Parameters node parses each of its values
 //! as its dtype: `Int64`, `Float64`, `Boolean`, `String` or `Date`. A transform binds the table its
-//! steps start from and each named input to what feeds it. That table is the connected table, or an
-//! empty table that the engine gives where the transform's document starts empty; a connected table
-//! beside an empty start is a [`Problem`]. Then it runs its steps as a plan, which gives the table
-//! of the transform. An output takes the columns of the table it would write.
+//! steps start from and each named input to what feeds it. That table is the connected table, or,
+//! where the transform's document starts otherwise, an empty table that the engine gives or the
+//! table of a reader of a file. A connected table beside such a start is a [`Problem`]. A reader is
+//! judged by the rules on its path and then read by the engine, which gives its columns before the
+//! steps run. Then the transform runs its steps as a plan, which gives its table. An output takes
+//! the columns of the table it would write.
 //!
 //! A [`Problem`] reports on a node what stops it. Each node that reads a stopped node reports
 //! [`Problem::NoTableGiven`]. An engine failure ends the entire attempt.
@@ -18,11 +20,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
 
-use dageist_editor::document::{Report, RunError, Start};
+use dageist_editor::document::{ReaderRefusal, Report, RunError, Start, reader_file};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
-    ColumnDescription, EngineContext, Frame, GraphEngine, Inputs, Location,
+    Call, ColumnDescription, EngineContext, Frame, GraphEngine, Inputs, Location,
 };
 use dageist_engine_contract::{EngineError, FileFormat};
 use dageist_graph::{Body, Format, Gap, InputName, NodeId, ParameterName, Reference, Slot};
@@ -36,8 +38,11 @@ use crate::worked_cache::{CacheWalk, WorkedCache, WorkedCacheStage};
 pub enum Problem {
     /// The node lacks a connection or a file.
     Gap(Gap),
-    /// A table is connected to a transform whose query starts from an empty table.
+    /// A table is connected to a transform whose query gives its own table at its start: an
+    /// empty table or a reader.
     TableBesideStart,
+    /// The reader of the start of a transform's query is refused, at its location in the start.
+    StartRefused(ReaderRefusal),
     /// A source's file could not be read; the message says why.
     FileUnreadable(String),
     /// A value of a Parameters node is not a value of its dtype.
@@ -89,10 +94,11 @@ impl fmt::Display for Problem {
             Self::Gap(Gap::NoFile) => formatter.write_str("no file is chosen"),
             Self::TableBesideStart => write!(
                 formatter,
-                "{}: the query starts from an empty table, so it takes no connected table. \
+                "{}: the query gives its table at its start, so it takes no connected table. \
                  Disconnect the table",
                 Location::of_start()
             ),
+            Self::StartRefused(refusal) => refusal.fmt(formatter),
             Self::FileUnreadable(reason) => write!(formatter, "the file cannot be read: {reason}"),
             Self::ParameterUnreadable { name, reason } => write!(formatter, "{name}: {reason}"),
             Self::NoTableGiven { slot: read, from } => {
@@ -124,8 +130,8 @@ impl fmt::Display for Problem {
 /// named inputs.
 #[derive(Debug, Clone)]
 pub struct Bindings {
-    /// The name of the node whose table the steps start from, and `None` where the query starts
-    /// from an empty table.
+    /// The name of the node whose table the steps start from, and `None` where the query gives
+    /// its table at its start.
     pub table_name: Option<String>,
     /// The table the steps start from.
     pub table: Frame,
@@ -410,17 +416,17 @@ impl Session {
         let Some(node) = self.graph().node(id) else {
             return Ok(Some(Worked::default()));
         };
-        // A query that starts empty needs no connected table, so its table is no gap. The graph
-        // knows no document.
-        let starts_empty = self
+        // A query that gives its table at its start needs no connected table, so its table is no
+        // gap. The graph knows no document.
+        let gives_its_table = self
             .document(id)
-            .is_some_and(|(document, _)| *document.start() == Start::Empty);
+            .is_some_and(|(document, _)| *document.start() != Start::ConnectedTable);
         let mut worked = Worked {
             problems: self
                 .graph()
                 .gaps(id)
                 .into_iter()
-                .filter(|gap| !(starts_empty && *gap == Gap::Unconnected(Slot::Table)))
+                .filter(|gap| !(gives_its_table && *gap == Gap::Unconnected(Slot::Table)))
                 .map(Problem::Gap)
                 .collect(),
             ..Worked::default()
@@ -531,10 +537,17 @@ impl Session {
                 };
                 (Some(self.name_of(table.node())), frame.clone())
             }
-            (Start::Empty, Some(_)) => {
+            (Start::Empty | Start::Reader(_), Some(_)) => {
                 worked.problems.push(Problem::TableBesideStart);
                 return Ok(Some(()));
             }
+            (Start::Reader(reader), None) => match self.read_start(reader.call(), walk)? {
+                Ok(frame) => (None, frame),
+                Err(problem) => {
+                    worked.problems.push(problem);
+                    return Ok(Some(()));
+                }
+            },
             (Start::Empty, None) => match walk.engine.empty_frame(walk.request) {
                 Ok(frame) => (None, frame),
                 Err(QueryError::Rejected(error)) => {
@@ -578,6 +591,28 @@ impl Session {
             inputs: bound,
         });
         Ok(Some(()))
+    }
+
+    /// The frame of the reader of a start, whose columns are read before the steps run, as a
+    /// source's are: a file that cannot be read is a problem of the node, and not of a step.
+    fn read_start(
+        &self,
+        reader: &Call,
+        walk: &NodeWalk<'_>,
+    ) -> Result<Result<Frame, Problem>, EngineError> {
+        let path = match reader_file(reader, self.folder()) {
+            Ok(path) => path,
+            Err(refusal) => return Ok(Err(Problem::StartRefused(refusal))),
+        };
+        let read = walk
+            .engine
+            .read_file(walk.request, reader, &path)
+            .and_then(|frame| walk.engine.columns(walk.request, &frame).map(|_| frame));
+        match read {
+            Ok(frame) => Ok(Ok(frame)),
+            Err(QueryError::Rejected(error)) => Ok(Err(Problem::FileUnreadable(error.to_string()))),
+            Err(QueryError::Engine(error)) => Err(error),
+        }
     }
 
     /// Binds the input `name` of a transform to what `reference` names.

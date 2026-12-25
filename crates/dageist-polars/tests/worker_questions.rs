@@ -21,10 +21,10 @@ use dageist_engine_contract::polars::{
 use dageist_engine_contract::sample::{DOCUMENT_COLUMNS, documents_generated};
 use dageist_engine_contract::wire::{Capability, CompatibilityDigest, FrameKind, PROTOCOL_VERSION};
 use dageist_engine_contract::{
-    Block, ColumnDescription, ColumnInfo, ConnectedColumn, DocumentDtype, Dtype, EngineError,
+    Block, Call, ColumnDescription, ColumnInfo, ConnectedColumn, DocumentDtype, Dtype, EngineError,
     FileFormat, FirstValues, Frame, InputDescription, InputError, InputKind, Inputs, ListOrigin,
-    LiteralValue, Origin, RequestContext, SampleSpec, Scalar, ScalarValue, Schema, TableMetadata,
-    TableRef, TimeUnit, TimeZonePolicy,
+    LiteralValue, NamedArgument, Origin, RequestContext, SampleSpec, Scalar, ScalarValue, Schema,
+    TableMetadata, TableRef, TimeUnit, TimeZonePolicy, Value,
 };
 use dageist_polars::InProcessEngine;
 use dageist_test_support::corpus::timing_table;
@@ -839,6 +839,55 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
             ("owner", "String"),
             ("row_days", "Int64"),
         ]
+    );
+
+    // A reader's scan of a file, and its refusals, are the same in the worker as in process.
+    let reader = Call::from_parts(
+        "polars.scan_parquet",
+        vec![NamedArgument::new(
+            "source",
+            Value::Path("documents.parquet".to_owned()),
+        )],
+    );
+    let held = Call::from_parts(
+        "polars.scan_parquet",
+        vec![NamedArgument::new("n_rows", Value::Integer(1))],
+    );
+    let missing = spill.0.join("missing.parquet");
+    let read: Vec<_> = [&local as &dyn PolarsEngine, portable]
+        .into_iter()
+        .map(|engine| {
+            let frame = engine
+                .read_file(&request, &reader, &source)
+                .expect("read the corpus by its reader");
+            let rows = engine
+                .working_rows(&request, &frame, 10, &|| false)
+                .expect("the rows of the reader")
+                .expect("its rows");
+            let refusals = [(&reader, &missing), (&held, &source)].map(|(call, path)| match engine
+                .read_file(&request, call, path)
+            {
+                Err(QueryError::Rejected(error)) => error.to_string(),
+                other => panic!("the reader is refused: {other:?}"),
+            });
+            (
+                engine.schema(&request, &frame).expect("its schema"),
+                engine.render_preview(&request, &rows).expect("its preview"),
+                refusals,
+            )
+        })
+        .collect();
+    assert_eq!(read[0], read[1]);
+    let (read_schema, _, [missing_words, held_words]) = &read[0];
+    assert_eq!(*read_schema, schema);
+    assert!(
+        missing_words.starts_with(&format!("`{}`: ", missing.display())),
+        "{missing_words}"
+    );
+    assert_eq!(
+        held_words,
+        "the start, n_rows: `n_rows` stays at its default: dageist does not offer it yet. \
+         Remove the argument"
     );
 
     // The empty table has no column and no row, in the worker as in process.

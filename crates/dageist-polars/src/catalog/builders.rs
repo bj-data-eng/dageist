@@ -15,6 +15,7 @@ mod horizontal;
 mod names;
 mod ordering;
 mod parsing;
+mod readers;
 pub(super) mod reading;
 mod rolling;
 mod several_tables;
@@ -23,6 +24,8 @@ mod strings;
 mod two_tables;
 mod unary;
 mod values;
+
+use std::fs::File;
 
 use polars::lazy::frame::LazyGroupBy;
 use polars::prelude::{Expr, LazyFrame};
@@ -34,6 +37,9 @@ use dageist_catalog::EntryKind;
 /// The function that builds an entry in Polars from its filled-in arguments.
 #[derive(Clone, Copy)]
 pub enum Build {
+    /// Reads the opened file by a reader's arguments, which gives the table of the start of a
+    /// query. The path that the arguments name is not read.
+    Reader(fn(File, &Arguments) -> Result<LazyFrame, BuildError>),
     /// Applies an expression method to the expression it follows.
     Expression(fn(Expr, &Arguments) -> Result<Expr, BuildError>),
     /// Applies a step to the frame it follows.
@@ -60,6 +66,7 @@ pub enum Build {
 impl std::fmt::Debug for Build {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str(match self {
+            Self::Reader(_) => "Build::Reader",
             Self::Expression(_) => "Build::Expression",
             Self::Frame(_) => "Build::Frame",
             Self::Grouping(_) => "Build::Grouping",
@@ -77,6 +84,7 @@ impl std::fmt::Debug for Build {
 impl Build {
     pub(super) const fn kind(self) -> EntryKind {
         match self {
+            Self::Reader(_) => EntryKind::Reader,
             Self::Expression(_) => EntryKind::Expression,
             Self::Frame(_) => EntryKind::Frame,
             Self::Grouping(_) => EntryKind::Grouping,
@@ -1152,6 +1160,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "polars.row_index",
         Build::Function(column_functions::polars_row_index),
     ),
+    ("polars.scan_parquet", Build::Reader(readers::scan_parquet)),
     ("polars.struct", Build::Function(structs::polars_struct)),
     (
         "polars.sum_horizontal",

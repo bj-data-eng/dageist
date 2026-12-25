@@ -9,7 +9,8 @@
 //! depend on it.
 //!
 //! The text form is a sequence of Polars method calls on the table of the start, with one step to
-//! a line. `lf` is the connected table, and `pl.LazyFrame()` an empty table. The reader takes
+//! a line. `lf` is the connected table, `pl.LazyFrame()` an empty table, and a reader such as
+//! `pl.scan_parquet("data/orders.parquet")` the table of the file that it reads. Reading takes
 //! `pl.select(..., eager=False)` as `pl.LazyFrame().select(...)`, and refuses `pl.select` without
 //! `eager=False`, which gives a `DataFrame` in Python. A query on the connected table reads:
 //!
@@ -35,6 +36,18 @@
 //! )
 //! ```
 //!
+//! A query that starts from a reader reads:
+//!
+//! ```text
+//! (
+//!     pl.scan_parquet("data/orders.parquet")
+//!     .head(5)
+//! )
+//! ```
+//!
+//! Python reads a path that holds `*`, `?` or `[` as a pattern, so such a path is written with
+//! `glob=False`. Reading drops `glob=False` and refuses another `glob`.
+//!
 //! A step that puts the table of the steps together with other tables is a function of them,
 //! written around the steps before it, which are the first item of its list:
 //!
@@ -43,8 +56,9 @@
 //! ```
 //!
 //! That is Python too. The table of the step is always the first item, and Python has no
-//! `lf.concat`, which the reader refuses. A `# step:` comment names such a step where it stands
-//! before its `pl`.
+//! `lf.concat`, which reading refuses. A `# step:` comment names such a step where it stands
+//! before its `pl`. A reader is the first item of the list as `lf` is, and a `# step:` comment
+//! before its `pl` names it.
 //!
 //! # Names
 //!

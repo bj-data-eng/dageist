@@ -54,9 +54,9 @@ use crate::{
 
 use super::model::required_option;
 use super::{
-    Capability, HandleKind, ModelError, StoppableCall, WireBlockStream, WireDocumentExecution,
-    WireDocumentMode, WireDocumentRequest, WireDtype, WireEngineError, WireHandle, WireInputError,
-    WireQuery, WireQueryAnswer, WireResult, WireScalar, WireSchema,
+    Capability, HandleKind, ModelError, StoppableCall, WireBlockStream, WireCall,
+    WireDocumentExecution, WireDocumentMode, WireDocumentRequest, WireDtype, WireEngineError,
+    WireHandle, WireInputError, WireQuery, WireQueryAnswer, WireResult, WireScalar, WireSchema,
 };
 
 fn native_count(field: &'static str, value: u64) -> Result<usize, ModelError> {
@@ -997,6 +997,18 @@ define_operations! {
     capability: Frames,
     deadline: engine;
 
+    /// Plan the scan of one file by the call of a reader.
+    ReadFile {
+        /// The reader's call, which the worker admits before it reads.
+        reader: WireCall,
+        /// The file's path in native units.
+        path: NativePath,
+    }
+    => /// The lazy frame issued by a successful scan.
+        WireResult<WireHandle, WireEngineError>,
+    capability: Frames,
+    deadline: engine;
+
     /// Plan an empty table, of zero columns and zero rows.
     EmptyFrame
     => /// The lazy frame issued for the empty table.
@@ -1210,6 +1222,7 @@ impl WireOperation {
                 native_count("block length", *length)?;
             }
             Self::Scan { .. }
+            | Self::ReadFile { .. }
             | Self::EmptyFrame
             | Self::ParseParameter { .. }
             | Self::GenerateSample { .. }
@@ -1233,7 +1246,9 @@ impl WireReply {
             Self::Block(WireResult::Value(block)) => {
                 block.checked_length()?;
             }
-            Self::Scan(WireResult::Value(frame)) | Self::EmptyFrame(WireResult::Value(frame)) => {
+            Self::Scan(WireResult::Value(frame))
+            | Self::ReadFile(WireResult::Value(frame))
+            | Self::EmptyFrame(WireResult::Value(frame)) => {
                 frame.require_kind(HandleKind::Frame)?;
             }
             Self::WorkingRows(WireResult::Value(Some(rows))) => rows.validate()?,
@@ -1251,6 +1266,7 @@ impl WireReply {
             }
             Self::TableMetadata(WireResult::Value(metadata)) => metadata.validate()?,
             Self::Scan(_)
+            | Self::ReadFile(_)
             | Self::EmptyFrame(_)
             | Self::Schema(_)
             | Self::Columns(_)

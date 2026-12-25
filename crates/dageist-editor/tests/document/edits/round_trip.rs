@@ -477,6 +477,7 @@ fn value_for(parameter: &dageist_catalog::Parameter) -> Option<Value> {
         Kind::Table => Value::Table("documents".to_owned()),
         Kind::Path => Value::Path("documents.parquet".to_owned()),
         Kind::Pairs(..) | Kind::ColumnDtypes => return Some(Value::Pairs(Vec::new())),
+        Kind::Held(_) => return None,
     };
     Some(match parameter.shape() {
         Shape::Many => Value::List(vec![one]),
@@ -506,7 +507,9 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
         .collect();
     let methods: Vec<&'static str> = dageist_catalog::entries()
         .iter()
-        .filter(|entry| !entry.applies().is_of_a_step() && entry.applies() != Applies::Function)
+        .filter(|entry| {
+            entry.applies().stands_in_an_expression() && entry.applies() != Applies::Function
+        })
         .map(|entry| entry.id().as_str())
         .collect();
     let steps = document.steps().len();

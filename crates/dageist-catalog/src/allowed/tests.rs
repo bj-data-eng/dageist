@@ -242,7 +242,7 @@ fn the_context_table_has_a_line_for_every_entry_that_is_not_a_step_in_every_cont
     // An entry that stands as another has no lines of its own.
     let entries: Vec<_> = catalog::entries()
         .iter()
-        .filter(|entry| !entry.applies().is_of_a_step())
+        .filter(|entry| entry.applies().stands_in_an_expression())
         .filter(|entry| table::stands_as(entry.id().as_str()) == entry.id().as_str())
         .collect();
     let tables = Tables::committed();
@@ -810,13 +810,19 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::OpenNumberIsNotFloorDividedByANull => Some(Rule::OpenNumberIsNotReinterpreted),
         Rule::OpenNumberIsNotReinterpreted => Some(Rule::OverlappingIsNotLeftmost),
         Rule::OverlappingIsNotLeftmost => Some(Rule::ParameterTakesOneValue),
-        Rule::ParameterTakesOneValue => Some(Rule::PatternIsValid),
+        Rule::ParameterTakesOneValue => Some(Rule::PathDoesNotBeginWithATilde),
+        Rule::PathDoesNotBeginWithATilde => Some(Rule::PathHasNoParentPart),
+        Rule::PathHasNoParentPart => Some(Rule::PathIsNotAUrl),
+        Rule::PathIsNotAUrl => Some(Rule::PathIsNotEmpty),
+        Rule::PathIsNotEmpty => Some(Rule::PatternIsValid),
         Rule::PatternIsValid => Some(Rule::PivotAggregateGivesOneValue),
         Rule::PivotAggregateGivesOneValue => Some(Rule::PivotAggregateReadsNoColumn),
         Rule::PivotAggregateReadsNoColumn => Some(Rule::PlaceIsNotAStruct),
         Rule::PlaceIsNotAStruct => Some(Rule::RangeIsValid),
         Rule::RangeIsValid => Some(Rule::ReinterpretTakesSignedOrADtype),
-        Rule::ReinterpretTakesSignedOrADtype => Some(Rule::ReplacementListMeetsThePatterns),
+        Rule::ReinterpretTakesSignedOrADtype => Some(Rule::RelativePathHasPlainParts),
+        Rule::RelativePathHasPlainParts => Some(Rule::RelativePathNeedsAWorkspace),
+        Rule::RelativePathNeedsAWorkspace => Some(Rule::ReplacementListMeetsThePatterns),
         Rule::ReplacementListMeetsThePatterns => Some(Rule::ReplacementListsHoldNoNull),
         Rule::ReplacementListsHoldNoNull => Some(Rule::ReplacementValuesMatchInNumber),
         Rule::ReplacementValuesMatchInNumber => Some(Rule::ReshapeDimensionsAreValid),

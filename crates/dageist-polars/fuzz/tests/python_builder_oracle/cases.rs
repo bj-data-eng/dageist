@@ -244,6 +244,9 @@ pub(super) fn awaiting(entry: &Entry) -> Option<&'static str> {
             EntryKind::Function => {
                 "the sample of root functions uses column and literal roots; add a direct call with typed arguments and bounded rows"
             }
+            EntryKind::Reader => {
+                "the sample transfers tables and reads no file; add a reader on a written file"
+            }
         },
     };
     Some(chosen_limit)
