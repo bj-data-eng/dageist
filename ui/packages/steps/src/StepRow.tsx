@@ -491,6 +491,7 @@ function FilterHead({ call, schema }: HeadProps): React.JSX.Element {
           HEAD.filter.predicates,
         ),
       )}
+      call={call}
       tone="verb"
     />
   );
@@ -609,6 +610,7 @@ function HavingLine({ call, at, schema }: HeadProps & { readonly at: number }): 
             NO_CONTEXT_POSITIONS,
             contextPositionOfParameter(entry, predicates.name),
           )}
+          call={call}
           tone="verb"
         />
       )}

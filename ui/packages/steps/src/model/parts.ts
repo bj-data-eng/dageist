@@ -148,7 +148,7 @@ const FAINT_WHEN = {
 const FIRST_ITEM_ONLY = {
   state: 'missing',
   reason:
-    'where the first argument of a method is a list, only its first item is drawn: the others do not show and none can be added',
+    'where the first argument of a method is a list of expressions, only its first item is drawn: the others do not show and none can be added',
 } as const satisfies Cell;
 
 /** Why nothing can be taken from around a part. */
@@ -429,19 +429,6 @@ export const PARTS = {
   },
   /** The value a parameter holds for one item of another, such as `descending` for a sort key. */
   valueForItem: { form: 'word', place: null, word: null, actions: { choose: OFFERED } },
-  /** Such a value where the parameter is an option of a method, as `descending` of `sort_by` is. */
-  valueForMethodItem: {
-    form: 'word',
-    place: null,
-    word: null,
-    actions: {
-      choose: {
-        state: 'missing',
-        reason:
-          'the list of such an option of a method sets one value for every item, and none for one',
-      },
-    },
-  },
   /** The name of a named expression. */
   expressionName: {
     form: 'word',

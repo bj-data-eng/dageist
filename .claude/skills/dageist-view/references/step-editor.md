@@ -144,7 +144,9 @@ reading of a condition, and [`Values.tsx`](../../../../ui/packages/steps/src/Val
 
 The step says what it lacks. In most places, a part that must be picked and is not has the color of
 a mistake as soon as it exists. An expression that can be left out has the color of a value while it
-is not given.
+is not given. A condition with no predicate has the color of a mistake in a `when` that has no
+keyword constraint, and where the engine refuses the call that takes it. A filter and a `having` run
+without a predicate.
 
 ## Values
 

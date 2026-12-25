@@ -81,9 +81,11 @@ import {
 } from './model/catalogue';
 import { addedCase, casesOf, predicatesPathOf } from './model/cases';
 import { methodOptionParameters } from './model/controls';
-import type { ExpressionView } from './model/doc';
+import { keyLabels } from './model/items';
+import type { ExpressionView, Shape } from './model/doc';
 import {
   ROOT_SEGMENT,
+  argumentShapeOf,
   expressionOf,
   columnNameOf,
   namedArgumentOf,
@@ -91,7 +93,6 @@ import {
   methodSegment,
   parameterSegment,
   pathKey,
-  shapeOf,
   under,
 } from './model/doc';
 import type { Path } from './model/doc';
@@ -189,17 +190,16 @@ function insertionPointRequestOf(
     : insertionPointRequest(insertionPoint);
 }
 
-/** Returns how an argument that is an expression, or that is not given, is shown as a word. */
+/** Returns how an argument that is `shape`, or that is not given, is shown as a word. */
 function shownArgument(
-  expression: ExpressionView | null,
+  shape: Shape | null,
   given: boolean,
   label: string,
 ): { label: string; tone: Tone; look: Look; wrong: boolean } {
-  if (expression === null) {
+  if (shape === null) {
     // An argument that is not given holds what Polars gives it, which is complete as it is.
     return { label, tone: 'value', look: 'none', wrong: given };
   }
-  const shape = shapeOf(expression);
   switch (shape.kind) {
     case 'unset':
       return { label, tone: 'value', look: 'none', wrong: true };
@@ -260,16 +260,10 @@ function ArgumentSlot({
   const many = parameter.shape.shape === 'many';
   // The expression the argument is: a list of them holds the one the editor draws first.
   const held = many ? (given?.kind === 'list' ? given.items[0] : undefined) : given;
-  const expression = expressionOf(held);
+  const shape = argumentShapeOf(held);
   const argumentPath = many ? under(parameterPath, itemSegment(0)) : parameterPath;
-  const shown = shownArgument(expression, given !== undefined, parameter.shown);
-  const column =
-    expression === null
-      ? null
-      : (() => {
-          const shape = shapeOf(expression);
-          return shape.kind === 'column' ? findColumn(schema, shape.name) : null;
-        })();
+  const shown = shownArgument(shape, given !== undefined, parameter.shown);
+  const column = shape?.kind === 'column' ? findColumn(schema, shape.name) : null;
   // The argument stands in the context of the expression, and is the argument of the method where
   // the engine has reported where the method stands.
   const atRoot = within(outer, parameter.contextPosition);
@@ -521,7 +515,7 @@ function MethodToken({
           parameters={parameters}
           around={{
             schema,
-            items: () => [],
+            items: (of) => keyLabels(call, of),
             method:
               entry === null
                 ? undefined
@@ -931,6 +925,7 @@ export function ExpressionBlocks({
                     contextPositions,
                     contextPositionOfParameter(entry, CONDITION_PREDICATES),
                   )}
+                  call={held.whenCall}
                   tone="function"
                 />
               </Line>

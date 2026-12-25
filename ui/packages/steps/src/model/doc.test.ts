@@ -6,6 +6,7 @@ import { decodeDocumentState } from '@dageist/host';
 import documentFixture from '../../../host/fixtures/node-document.json';
 import type { ExpressionView, Path } from './doc';
 import {
+  argumentShapeOf,
   callAt,
   expressionOf,
   isWithin,
@@ -394,5 +395,36 @@ describe('a list a parameter that takes an expression holds itself', () => {
     expect(listedOf(undefined)).toBeNull();
     expect(listedOf({ kind: 'integer', shown: '1' })).toBeNull();
     expect(listedOf({ kind: 'list', items: [{ kind: 'columns', names: ['a'] }] })).toBeNull();
+  });
+});
+
+describe('what the argument of a method is, which is drawn as one word', () => {
+  it('is the list that the argument holds itself, as the edges of a histogram are held', () => {
+    expect(
+      argumentShapeOf({
+        kind: 'list',
+        items: [
+          { kind: 'integer', shown: '0' },
+          { kind: 'float', shown: '2.5' },
+        ],
+      }),
+    ).toEqual({ kind: 'literal', shown: '[0, 2.5]', isString: false });
+  });
+
+  it('is what its expression is', () => {
+    const column: CallView = {
+      entry: 'polars.col',
+      arguments: [{ parameter: 'name', value: { kind: 'columns', names: ['quantity'] } }],
+    };
+    expect(
+      argumentShapeOf({ kind: 'expression', root: { kind: 'call', call: column }, methods: [] }),
+    ).toEqual({ kind: 'column', name: 'quantity' });
+    expect(argumentShapeOf({ kind: 'expression', root: { kind: 'hole' }, methods: [] })).toEqual({
+      kind: 'unset',
+    });
+  });
+
+  it('is `null` where the argument is not given', () => {
+    expect(argumentShapeOf(undefined)).toBeNull();
   });
 });

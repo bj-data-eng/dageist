@@ -14,6 +14,7 @@ import { FreshContext, Hint, Line, Lines, OfferList, Popover, Picker } from '@da
 import type {
   ArgumentRequest,
   ArgumentView,
+  CallView,
   LiteralView,
   ContextPositionView,
   ValueRequest,
@@ -44,6 +45,7 @@ import type { ConditionGroup, GroupWord, LineKind } from './model/conditions';
 import {
   GROUP_WORDS,
   conditionLayoutOf,
+  emptyConditionIsWrong,
   groupChange,
   groupId,
   groupOfKind,
@@ -520,6 +522,8 @@ interface ConditionProps {
   readonly schema: Schema;
   /** The positions that hold the condition: a filter's predicates, or a `when`'s. */
   readonly contextPositions: readonly ContextPositionView[];
+  /** The call that takes the condition. */
+  readonly call: CallView;
   /** The colour of the word that heads the list: that of the step, or a function's under a `when`. */
   readonly tone: Tone;
 }
@@ -858,9 +862,11 @@ export function ConditionBlocks({
   argument,
   schema,
   contextPositions,
+  call,
   tone,
 }: ConditionProps): React.JSX.Element {
   const edits = useStepEdits();
+  const problemAt = usePreparedStep()?.problemAt ?? null;
   const layout = conditionLayoutOf(argument);
   // The lines are the list's own, or those of the one group it holds, which is its head.
   const listPath = under(path, ...layout.within);
@@ -898,7 +904,7 @@ export function ConditionBlocks({
       label="condition"
       tone="value"
       look="none"
-      wrong
+      wrong={emptyConditionIsWrong(call, path.slice(0, -1), problemAt)}
       describedAs="The condition is not set"
       placeholder="Search the kinds of condition"
       offers={(typed) => [

@@ -57,7 +57,6 @@ describe('the declared gaps', () => {
         'action soleGroup add',
         'action soleGroup append',
         'action unnamedColumns fill',
-        'action valueForMethodItem choose',
         'action when choose',
         'action when set',
         'action when unwrap',

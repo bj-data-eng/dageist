@@ -6,6 +6,7 @@ import { bare, calls, expressionFrom, col } from '../../test-support/expressions
 import {
   GROUP_WORDS,
   conditionLayoutOf,
+  emptyConditionIsWrong,
   groupChange,
   groupId,
   groupOf,
@@ -18,7 +19,7 @@ import {
   linesPath,
   removalOf,
 } from './conditions';
-import { ROOT_SEGMENT, itemSegment, parameterSegment } from './doc';
+import { ROOT_SEGMENT, itemSegment, methodSegment, parameterSegment } from './doc';
 import type { ExpressionView } from './doc';
 
 /** A test of the column `name` against no value. */
@@ -182,5 +183,45 @@ describe('what taking away a line takes away', () => {
     expect(removalOf(2, true)).toBe('line');
     expect(removalOf(1, true)).toBe('group');
     expect(removalOf(1, false)).toBe('line');
+  });
+});
+
+/** A `when` that holds the keyword constraints `pairs` and no predicate. */
+function constrained(pairs: Extract<ArgumentView, { kind: 'pairs' }>['pairs']): CallView {
+  return {
+    entry: 'polars.when',
+    arguments: [{ parameter: 'constraints', value: { kind: 'pairs', pairs } }],
+  };
+}
+
+describe('a condition with no predicate in it', () => {
+  const root = [parameterSegment('named_exprs'), ROOT_SEGMENT];
+
+  it('is a mistake of a `when`, whatever the engine says of the step', () => {
+    expect(emptyConditionIsWrong(bare('polars.when'), root, null)).toBe(true);
+    expect(emptyConditionIsWrong(bare('Then.when'), [methodSegment(1)], null)).toBe(true);
+    expect(emptyConditionIsWrong(bare('ChainedThen.when'), [methodSegment(3)], null)).toBe(true);
+  });
+
+  it('is none of a `when` that holds a keyword constraint', () => {
+    const region: ArgumentView = { kind: 'columns', names: ['region'] };
+    const north: ArgumentView = { kind: 'string', value: 'North' };
+    expect(emptyConditionIsWrong(constrained([{ key: region, value: north }]), root, null)).toBe(
+      false,
+    );
+    expect(emptyConditionIsWrong(constrained([]), root, null)).toBe(true);
+  });
+
+  it('is none of a call that the engine runs without one', () => {
+    expect(emptyConditionIsWrong(bare('LazyFrame.filter'), [], null)).toBe(false);
+    expect(emptyConditionIsWrong(bare('LazyGroupBy.having'), [methodSegment(0)], null)).toBe(false);
+  });
+
+  it('is a mistake where the engine refuses the call that takes it, and not another part', () => {
+    expect(emptyConditionIsWrong(bare('LazyFrame.join_where'), [], [])).toBe(true);
+    expect(
+      emptyConditionIsWrong(bare('LazyFrame.join_where'), [], [parameterSegment('other')]),
+    ).toBe(false);
+    expect(emptyConditionIsWrong(bare('LazyGroupBy.having'), [methodSegment(0)], [])).toBe(false);
   });
 });
