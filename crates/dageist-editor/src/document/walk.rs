@@ -291,10 +291,7 @@ impl Step {
         questions: QuestionContext<'_>,
     ) -> Result<Walk, EngineError> {
         questions.request.check()?;
-        let other = match self.call().argument("other") {
-            Some(Value::Table(name)) => inputs.table_schema(name)?,
-            _ => None,
-        };
+        let other = schema_of_the_table(self.call().argument("other"), inputs)?;
         let of_both = join_where::columns_of_the_predicates(self.call(), source, other.as_ref());
         let patterns = selection::Patterns::ask(
             std::iter::once(self.call()).chain(self.methods()),
@@ -364,6 +361,18 @@ impl Step {
             refusal: walker.refusal,
             not_known: walker.not_known,
         })
+    }
+}
+
+/// The schema of the connected table that `value` names, where it names one whose schema is
+/// known.
+fn schema_of_the_table(
+    value: Option<&Value>,
+    inputs: &dyn InputFacts,
+) -> Result<Option<Schema>, EngineError> {
+    match value {
+        Some(Value::Table(name)) => inputs.table_schema(name),
+        _ => Ok(None),
     }
 }
 
