@@ -89,6 +89,29 @@ describe('the corpus the host wrote', () => {
     expect(missingFrom(heldBy(DOCUMENTS, INPUTS), WANTED)).toEqual([]);
   });
 
+  it('holds an argument that names two columns for each parameter of a step that takes columns in one argument', () => {
+    const wanted = [...catalogue.entries.values()].flatMap((entry) =>
+      entry.applies === 'frame'
+        ? entry.parameters
+            .filter(({ kind, shape }) => kind.kind === 'column' && shape.shape === 'one')
+            .map(({ name }) => `${entry.id} ${name}`)
+        : [],
+    );
+    const held = new Set(
+      DOCUMENTS.flatMap(({ document }) =>
+        document.steps.flatMap(({ call }) =>
+          call.arguments.flatMap(({ parameter, value }) =>
+            value.kind === 'columns' && value.names.length === 2
+              ? [`${call.entry} ${parameter}`]
+              : [],
+          ),
+        ),
+      ),
+    );
+    expect(wanted).toContain('LazyFrame.set_sorted column');
+    expect(wanted.filter((parameter) => !held.has(parameter))).toEqual([]);
+  });
+
   it('holds documents the engine allows and documents it refuses', () => {
     const outcomes = new Set(
       DOCUMENTS.flatMap((held) => held.run.steps.map((step) => step.outcome.status)),
@@ -354,6 +377,23 @@ describe('a corpus that lacks something, or holds what the editor cannot draw', 
     expect(run.failures[0]).toContain('Expr.arg_sort');
     expect(run.failures[0]).toContain('descending');
     expect(run.failures[0]).toContain('a string, where boolean is drawn');
+  });
+
+  it('fails the rebuild where an argument names more columns than its control draws', () => {
+    // The key of a renamed column is drawn as one column.
+    const several = withArgument('LazyFrame.rename', 'mapping', {
+      kind: 'pairs',
+      pairs: [
+        {
+          key: { kind: 'columns', names: ['int64', 'string'] },
+          value: { kind: 'string', value: 'new' },
+        },
+      ],
+    });
+    const run = rebuildCorpus([several], INPUTS, catalogue);
+
+    expect(run.failures).toHaveLength(1);
+    expect(run.failures[0]).toContain('2 columns, where one column is drawn');
   });
 
   it('fails the rebuild where a step that was accepted says nothing, and names the step', () => {
