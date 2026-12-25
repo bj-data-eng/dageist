@@ -110,16 +110,23 @@ describe('the head of a step with none written for it', () => {
     expect(headOf('LazyFrame.head', 'n')).toEqual([]);
     expect(headOf('LazyFrame.unpivot')).toEqual([]);
     expect(headOf('LazyFrame.unpivot', 'on', 'variable_name')).toEqual([
-      'on:on',
+      '-:on',
       'variable_name:variable_name',
     ]);
   });
 
-  it('draws the parameters a step cannot be run without, given or not, each after its word', () => {
-    expect(headOf('LazyFrame.top_k')).toEqual(['k:k', 'by:by']);
-    expect(headOf('LazyFrame.slice')).toEqual(['offset:offset']);
-    expect(headOf('LazyFrame.gather_every')).toEqual(['n:n']);
-    expect(headOf('LazyFrame.fill_nan')).toEqual(['value:value']);
+  it('draws the parameters a step cannot be run without, given or not, each but the first after its name', () => {
+    expect(headOf('LazyFrame.top_k')).toEqual(['-:k', 'by:by']);
+    expect(headOf('LazyFrame.slice')).toEqual(['-:offset']);
+    expect(headOf('LazyFrame.gather_every')).toEqual(['-:n']);
+    expect(headOf('LazyFrame.fill_nan')).toEqual(['-:value']);
+  });
+
+  it('leaves out the name of a starred parameter that follows the first', () => {
+    expect(headOf('LazyFrame.explode', 'columns', 'more_columns')).toEqual([
+      '-:columns',
+      '-:more_columns',
+    ]);
   });
 
   it('leaves out the word of a single parameter that holds columns, expressions or pairs', () => {
@@ -133,14 +140,14 @@ describe('the head of a step with none written for it', () => {
     expect(headOf('LazyFrame.drop', 'columns')).toEqual(['-:columns']);
     expect(headOf('LazyFrame.fill_null', 'strategy')).toEqual(['strategy:strategy']);
     expect(headOf('LazyFrame.fill_null', 'value', 'strategy')).toEqual([
-      'value:value',
+      '-:value',
       'strategy:strategy',
     ]);
   });
 
   it('keeps a parameter that has a default an option, even when it is given', () => {
     expect(headOf('LazyFrame.drop', 'columns', 'strict')).toEqual(['-:columns']);
-    expect(headOf('LazyFrame.top_k', 'reverse')).toEqual(['k:k', 'by:by']);
+    expect(headOf('LazyFrame.top_k', 'reverse')).toEqual(['-:k', 'by:by']);
     expect(headOf('LazyFrame.shift', 'n')).toEqual([]);
   });
 
