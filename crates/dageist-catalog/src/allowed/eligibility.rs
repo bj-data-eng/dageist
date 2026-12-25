@@ -549,7 +549,7 @@ fn is_about_counts(refusal: &Refusal) -> bool {
             rule,
             Rule::ValuesMeetInCount
                 | Rule::RollingKeyMatchesTheValues
-                | Rule::EwmKeyMatchesTheValues
+                | Rule::KeyMatchesTheValues
                 | Rule::PivotAggregateGivesOneValue
                 | Rule::WindowInputIsNotCounted
                 | Rule::ItemTakesOneValue

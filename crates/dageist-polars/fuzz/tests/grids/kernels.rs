@@ -868,6 +868,30 @@ fn given_known() -> Vec<Known<Kind>> {
         .saying("expected series to be Float64, Float32, Float16"),
         Known::new(
             Kind::PolarsRefusesOnly,
+            paired()
+                .is("method", "Expr.interpolate_by(by)")
+                .one_of("argument", ["column", "literal"]),
+            "the key of interpolate_by is as many values as the values it follows; a numeric \
+             literal without an explicit dtype beside a column, or a column beside a literal \
+             receiver, is one value beside many, which Polars refuses; the walk leaves a numeric \
+             literal without an explicit dtype not known (#227), and does not compare the count of \
+             the key with the values' as it does for a key that is a column of a known class, \
+             which the grid of the keys of interpolate_by holds",
+        )
+        .saying("`by` column must be the same length as Series"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            paired()
+                .is("method", "Expr.interpolate_by(by)")
+                .is("receiver", "literal")
+                .is("argument", "null"),
+            "a null literal without an explicit dtype is a key of the dtype Null, which Polars \
+             does not take; the walk takes such a null for a value of any dtype beside a literal \
+             receiver (#374)",
+        )
+        .saying("expected series to be Float64, Float32, Int64"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
             Pattern::new()
                 .one_of("method", ROLLING_BY)
                 .is("argument", "null"),

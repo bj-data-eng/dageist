@@ -3413,6 +3413,14 @@ hint = "linear values, or the nearest value"
 linear = "linear"
 nearest = "nearest"
 
+[entries."Expr.interpolate_by"]
+name = "interpolate_by"
+hint = "nulls filled by linear interpolation in a key column"
+
+[entries."Expr.interpolate_by".parameters.by]
+name = "by"
+hint = "column that the values are interpolated along"
+
 [entries."Expr.is_between"]
 name = "is_between"
 hint = "true where the value is between lower_bound and upper_bound"

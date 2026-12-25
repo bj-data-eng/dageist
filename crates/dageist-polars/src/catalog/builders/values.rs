@@ -82,6 +82,10 @@ pub(super) fn interpolate(expr: Expr, arguments: &Arguments) -> Result<Expr, Bui
     )
 }
 
+pub(super) fn interpolate_by(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.interpolate_by(arguments.required_expression("by")?))
+}
+
 pub(super) fn fill_nan(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.fill_nan(arguments.required_expression("value")?))
 }

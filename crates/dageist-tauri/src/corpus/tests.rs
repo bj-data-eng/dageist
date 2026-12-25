@@ -554,8 +554,8 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans reads an index of a `List` column by a `Struct`; the grid of struct indices in `lists.rs` holds each cell of it to Polars, which panics on one where the rows run, as its panic watch records",
     ),
     (
-        "ewm-key-matches-the-values",
-        "no document the corpus plans gives the key of an exponentially weighted method of a `Duration` as a scalar beside many values or many beside a scalar; the grid of the keys holds each cell of it to Polars",
+        "key-matches-the-values",
+        "no document the corpus plans gives the key of `ewm_mean_by`, `ewm_sum_by` or `interpolate_by` as a scalar beside many values or many beside a scalar; the grids of the keys hold each cell of it to Polars",
     ),
     (
         "decimal-scale-is-in-range",

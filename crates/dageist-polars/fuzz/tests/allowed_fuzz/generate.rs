@@ -583,6 +583,8 @@ fn methods() -> Vec<&'static Entry> {
 /// `interpolate` is one too: the rows, the engine and the count of threads decide whether Polars
 /// panics, such as on a `Boolean` with a null that stands before a value, which a campaign's rows
 /// hold; the grids of `interpolate` cross it on each kind of rows.
+/// So is `interpolate_by`: Polars refuses a null in its key where the values hold one, which a
+/// campaign's rows do; the grids of `interpolate_by` cross it on each kind of rows.
 fn is_held_back(entry: &Entry) -> bool {
     dageist_catalog::Counting::of(entry, &[]).is_some()
         || is_a_range_for_each_row(entry.id().as_str())
@@ -595,6 +597,7 @@ fn is_held_back(entry: &Entry) -> bool {
                 | "Expr.str.json_decode"
                 | "Expr.item"
                 | "Expr.interpolate"
+                | "Expr.interpolate_by"
         )
         || is_of_nested_dtypes(entry.id().as_str())
         || makes_or_reads_structs(entry)
@@ -2781,9 +2784,9 @@ impl Gen<'_> {
         held: (Option<&Fields>, Option<&str>),
     ) -> Option<(Call, Next)> {
         let (fields, output_name) = held;
-        // The methods of lists and arrays, `json_decode`, `item` and `interpolate` are drawn only
-        // where a focus names them, and are not in the pool otherwise, so that they take no draw
-        // from the cases of a campaign without one.
+        // The methods of lists and arrays, `json_decode`, `item`, `interpolate` and
+        // `interpolate_by` are drawn only where a focus names them, and are not in the pool
+        // otherwise, so that they take no draw from the cases of a campaign without one.
         let methods: Vec<&Entry> = methods()
             .into_iter()
             .filter(|entry| {
@@ -2791,7 +2794,10 @@ impl Gen<'_> {
                 !(is_of_nested_dtypes(id)
                     || matches!(
                         id,
-                        "Expr.str.json_decode" | "Expr.item" | "Expr.interpolate"
+                        "Expr.str.json_decode"
+                            | "Expr.item"
+                            | "Expr.interpolate"
+                            | "Expr.interpolate_by"
                     ))
                     || self.focus.is_some_and(|focus| focus.holds(entry))
             })

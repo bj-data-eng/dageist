@@ -1394,7 +1394,6 @@ pub dageist_engine_contract::Rule::ElementDtypeIsImplemented
 pub dageist_engine_contract::Rule::ElementDtypeIsMeasured
 pub dageist_engine_contract::Rule::ElementOnlyInPivotAggregate
 pub dageist_engine_contract::Rule::EwmDecayIsValid
-pub dageist_engine_contract::Rule::EwmKeyMatchesTheValues
 pub dageist_engine_contract::Rule::ExcludeFollowsASelection
 pub dageist_engine_contract::Rule::ExplodeTakesAColumn
 pub dageist_engine_contract::Rule::ExplodeTakesListsAndArrays
@@ -1429,6 +1428,7 @@ pub dageist_engine_contract::Rule::JsonPathIsValid
 pub dageist_engine_contract::Rule::KeptOrderNeedsKeysOfTheRows
 pub dageist_engine_contract::Rule::KeyFlagsAreOneForEachKey
 pub dageist_engine_contract::Rule::KeyIsElementwise
+pub dageist_engine_contract::Rule::KeyMatchesTheValues
 pub dageist_engine_contract::Rule::LiteralBesideValuesInAGroup
 pub dageist_engine_contract::Rule::LookupListIsTyped
 pub dageist_engine_contract::Rule::MatchedColumnCastsToItsDtype

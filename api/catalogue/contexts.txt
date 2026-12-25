@@ -58,7 +58,7 @@
 # Where Polars refuses a dtype of an entry on the three rows, the entry is measured on rows of
 # its own: `str.json_decode` on the JSON `null`, `interpolate` on a column with no null,
 # `item` on the first value of the column, which is one value on each table, the empty one too,
-# and `list.item` on lists of one value.
+# `list.item` on lists of one value, and `interpolate_by` by a key with no null.
 #
 # The rules column names the rules that govern the line, which dageist holds and Polars
 # does not. The outcome is Polars' alone, whatever the rules say. The rules are:
@@ -91,7 +91,6 @@
 #   element-dtype-is-measured: This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Date` or `Datetime` only. Cast the inner dtype to one of them.
 #   element-only-in-pivot-aggregate: `pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.
 #   ewm-decay-is-valid: `ewm_mean`, `ewm_std`, `ewm_sum` and `ewm_var` take exactly one of `com >= 0`, `span >= 1`, `half_life > 0` and `0 < alpha <= 1`. Set one and remove the others.
-#   ewm-key-matches-the-values: `by` of `ewm_mean_by` and `ewm_sum_by` must be as long as the expression it follows. Use a column of the same table, or an expression of the same length.
 #   exclude-follows-a-selection: `exclude` must follow a selection of columns: `col`, `all`, `exclude`, `nth`, or `first` or `last` without names. Exclude the columns from the selection, before any other method.
 #   explode-takes-a-column: `explode` must name at least one column in `columns` or `more_columns`. Name the columns to explode.
 #   explode-takes-lists-and-arrays: `explode` takes `List` or `Array` columns only. Cast the column to a `List`, or remove it from `columns` or `more_columns`.
@@ -126,6 +125,7 @@
 #   kept-order-needs-keys-of-the-rows: With `maintain_order=True`, a `group_by` key must be a scalar or as long as the table. Use a column, or set `maintain_order=False`.
 #   key-flags-are-one-for-each-key: `descending`, `nulls_last` and `reverse` must each be one Boolean, or a list of one Boolean per key with no null. Give one per key, or a single Boolean.
 #   key-is-elementwise: A join key, or the key of `over` in `agg` or `having`, must be elementwise, compare no column with null or a literal its dtype cannot hold, and `replace` with no column. Add the column with `with_columns` in a step before.
+#   key-matches-the-values: `by` of `ewm_mean_by`, `ewm_sum_by` and `interpolate_by` must be as long as the expression it follows. Use a column of the same table, or an expression of the same length.
 #   literal-beside-values-in-a-group: In `agg`, `having` or a `pivot` aggregate, `old` and `new` of `replace` and `replace_strict` of a literal never take values read from the group or an aggregation; other parameters take them where an aggregation follows. Use a column.
 #   lookup-list-is-typed: A list of integer or float literals without an explicit dtype given to `is_in` must have one where the expression is a literal or an integer other than `Int32`. Give the list a dtype, or cast the column to `Int32`.
 #   matched-column-casts-to-its-dtype: `match_to_schema` casts a column to the dtype of `schema` only from `Null`, between a naive and a `UTC` `Datetime` of one time unit, or under `upcast`: to an integer that holds every value of the column's dtype (`integer_cast`), or to a wider float (`float_cast`). It casts a `List` column by its inner dtype in the same cases. Give the column's dtype in `schema`, set `integer_cast` or `float_cast` to `upcast`, or cast the column in a step before.
@@ -196,7 +196,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 39600 combinations: 27375 allowed; 5260 refused when Polars resolved the schema, 6965 when it ran the rows, 0 when it ran the empty table.
+# 39690 combinations: 27422 allowed; 5282 refused when Polars resolved the schema, 6986 when it ran the rows, 0 when it ran the empty table.
 #
 ChainedThen.otherwise | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed -
 ChainedThen.otherwise | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
@@ -15408,6 +15408,96 @@ Expr.interpolate | sort > over.partition_by | continues | Int64 | - | - | allowe
 Expr.interpolate | sort > over.partition_by | ends | Int64 | - | - | allowed Float64 many
 Expr.interpolate | sort | continues | Int64 | - | - | allowed Float64 many
 Expr.interpolate | sort | ends | Int64 | - | - | allowed Float64 many
+Expr.interpolate_by | aggregate > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.interpolate_by | aggregate > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.interpolate_by | aggregate > condition.value | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | aggregate > condition.value | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | aggregate > over.order_by | continues | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.interpolate_by | aggregate > over.order_by | ends | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.interpolate_by | aggregate > over.partition_by | continues | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.interpolate_by | aggregate > over.partition_by | ends | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.interpolate_by | aggregate | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | aggregate | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | filter > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.interpolate_by | filter > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.interpolate_by | filter > condition.value | continues | Int64 | Int64 | filter-predicate-is-boolean | allowed Float64 many
+Expr.interpolate_by | filter > condition.value | ends | Int64 | Int64 | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Float64`
+Expr.interpolate_by | filter > over.order_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | filter > over.order_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | filter > over.partition_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | filter > over.partition_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | filter | continues | Int64 | Int64 | filter-predicate-is-boolean | allowed Float64 many
+Expr.interpolate_by | filter | ends | Int64 | Int64 | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Float64`
+Expr.interpolate_by | group_key > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.interpolate_by | group_key > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.interpolate_by | group_key > condition.value | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | group_key > condition.value | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | group_key > over.order_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | group_key > over.order_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | group_key > over.partition_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | group_key > over.partition_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | group_key | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | group_key | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | having > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.interpolate_by | having > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.interpolate_by | having > condition.value | continues | Int64 | Int64 | having-casts-to-boolean | allowed Float64 many
+Expr.interpolate_by | having > condition.value | ends | Int64 | Int64 | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Float64', to: 'Boolean')
+Expr.interpolate_by | having > over.order_by | continues | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.interpolate_by | having > over.order_by | ends | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.interpolate_by | having > over.partition_by | continues | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.interpolate_by | having > over.partition_by | ends | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.interpolate_by | having | continues | Int64 | Int64 | having-casts-to-boolean,having-gives-one-value | allowed Float64 many
+Expr.interpolate_by | having | ends | Int64 | Int64 | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Float64', to: 'Boolean')
+Expr.interpolate_by | join_left > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_left > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_left > condition.value | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_left > condition.value | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_left > over.order_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_left > over.order_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_left > over.partition_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_left > over.partition_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_left | continues | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_left | ends | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_right > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_right > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_right > condition.value | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_right > condition.value | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_right > over.order_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_right > over.order_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_right > over.partition_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_right > over.partition_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_right | continues | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | join_right | ends | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.interpolate_by | pivot_aggregate > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.interpolate_by | pivot_aggregate > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.interpolate_by | pivot_aggregate > condition.value | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | pivot_aggregate > condition.value | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | pivot_aggregate > over.order_by | continues | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.interpolate_by | pivot_aggregate > over.order_by | ends | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.interpolate_by | pivot_aggregate > over.partition_by | continues | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.interpolate_by | pivot_aggregate > over.partition_by | ends | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.interpolate_by | pivot_aggregate | continues | Int64 | Int64 | pivot-aggregate-gives-one-value | allowed Float64 many
+Expr.interpolate_by | pivot_aggregate | ends | Int64 | Int64 | pivot-aggregate-gives-one-value | allowed Float64 many
+Expr.interpolate_by | select > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.interpolate_by | select > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.interpolate_by | select > condition.value | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | select > condition.value | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | select > over.order_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | select > over.order_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | select > over.partition_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | select > over.partition_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | select | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | select | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | sort > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.interpolate_by | sort > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.interpolate_by | sort > condition.value | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | sort > condition.value | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | sort > over.order_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | sort > over.order_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | sort > over.partition_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | sort > over.partition_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | sort | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.interpolate_by | sort | ends | Int64 | Int64 | - | allowed Float64 many
 Expr.is_between | aggregate > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Boolean many
 Expr.is_between | aggregate > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | allowed Boolean many
 Expr.is_between | aggregate > condition.value | continues | Int64 | Int64 | - | allowed Boolean many

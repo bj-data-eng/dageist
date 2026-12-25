@@ -1,5 +1,6 @@
-//! `interpolate` of an expression and of a table, built through the catalogue and run on small
-//! tables. The expected values are worked out by hand, each as Python Polars 2.2.0 gives it.
+//! `interpolate`, `interpolate_by` and the step `interpolate`, built through the catalogue and run
+//! on small tables. The expected values are worked out by hand, each as Python Polars 2.2.0 gives
+//! it.
 
 use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, col, df};
 
@@ -57,6 +58,23 @@ fn interpolate_fills_between_values_by_each_method() {
     assert_eq!(
         super::build::integers(&out, "out"),
         [None, Some(1), Some(1), Some(8), Some(8), None]
+    );
+}
+
+/// The key 1, 2, 3, 8, 9: the values at the keys 2 and 3 between 1 at key 1 and 8 at key 8 are 2
+/// and 3, and not the equal steps of `interpolate`.
+#[test]
+fn interpolate_by_fills_by_the_distance_in_the_key() {
+    let frame = df!(
+        "x" => [Some(1_i64), None, None, Some(8), None],
+        "k" => [1_i64, 2, 3, 8, 9],
+    )
+    .expect("a table");
+    let arguments = Arguments::new().with("by", Argument::Expression(col("k")));
+    let expression = method("Expr.interpolate_by", col("x"), &arguments).expect("it builds");
+    assert_eq!(
+        floats(&selected(&frame, expression), "out"),
+        [Some(1.0), Some(2.0), Some(3.0), Some(8.0), None]
     );
 }
 

@@ -128,3 +128,9 @@ The application's worker is a release build, so it answers these with no panic.
   null, and no error, where the in-memory engine refuses these strings
   ([#292](https://github.com/bj-data-eng/dageist/issues/292)). The `Known` line is in
   [`json_decode.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/json_decode.rs).
+- `interpolate_by` by a `by` of an unsigned dtype that is claimed as sorted and is not. A debug
+  build panics on a subtraction that overflows where Polars reads the claim, such as in the
+  in-memory engine; whether it does depends on the engine and the count of threads. A release
+  build gives wrong values
+  ([#292](https://github.com/bj-data-eng/dageist/issues/292)). The `Known` line is in
+  [`sorted_and_shuffled.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/sorted_and_shuffled.rs).

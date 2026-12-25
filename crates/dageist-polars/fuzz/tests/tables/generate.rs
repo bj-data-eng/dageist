@@ -247,6 +247,12 @@ fn argument_expression(
             // a key of a scalar beside the values of a group is a count Polars refuses for one
             // group and not for another, and names whichever it finds first.
             Ok(element().cast(polars_example_dtype(dtype)))
+        } else if (entry, parameter) == ("Expr.interpolate_by", "by") {
+            // The key of `interpolate_by` is as long as the values of the group and holds no null,
+            // which Polars refuses where the values hold one: the running count of the values,
+            // cast to the dtype of the argument.
+            method(super::build::entry("Expr.cum_count"), element(), Vec::new())
+                .map(|count| count.cast(polars_example_dtype(dtype)))
         } else if NOT_NULL_FOR_A_GROUP.contains(&(entry, parameter)) {
             one_of(&polars_example_dtype(dtype)).or_else(|_| null_of(&polars_example_dtype(dtype)))
         } else {

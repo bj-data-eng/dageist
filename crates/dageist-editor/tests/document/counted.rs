@@ -2105,3 +2105,18 @@ fn item_is_left_to_polars_where_the_rows_or_the_data_decide_the_count() {
         }
     }
 }
+
+#[test]
+fn the_key_of_interpolate_by_is_as_long_as_the_values_it_follows() {
+    let by = |values: Vec<Value>, key: Vec<Value>| {
+        let mut calls = values;
+        calls.push(call("Expr.interpolate_by", json!({ "by": on("k", key) })));
+        select_of(vec![on("a", calls)])
+    };
+    let first = || vec![call("Expr.first", json!({}))];
+    let rule = Some(RefusalSource::Rule(Rule::KeyMatchesTheValues));
+    assert_eq!(refused_by(&by(Vec::new(), Vec::new())), None);
+    assert_eq!(refused_by(&by(first(), first())), None);
+    assert_eq!(refused_by(&by(Vec::new(), first())), rule);
+    assert_eq!(refused_by(&by(first(), Vec::new())), rule);
+}

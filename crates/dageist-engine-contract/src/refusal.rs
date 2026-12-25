@@ -137,11 +137,6 @@ pub enum Rule {
     /// `half_life` and `alpha`, in its range: Python refuses zero given, more than one and a value
     /// outside the range of the parameter given before Polars is asked, whatever the values.
     EwmDecayIsValid,
-    /// The `by` key of an exponentially weighted method by a key (`ewm_mean_by`) is as long as the
-    /// expression the method is applied to: Polars refuses a key of one value beside many values,
-    /// of many beside one, and of another length beside any, in the in-memory and the streaming
-    /// engine, whether the table has rows or not.
-    EwmKeyMatchesTheValues,
     /// A `Datetime` or a `Duration` built from numeric literals is no part of a join's key or of a
     /// predicate of `join_where`:
     /// Polars folds the call into a literal and names it by an alias, which a key may not hold
@@ -329,6 +324,11 @@ pub enum Rule {
     /// integer column with a float literal or an integer literal its dtype cannot hold, as Polars
     /// reads the literal, and no replacement of values that are not literals.
     KeyIsElementwise,
+    /// The `by` key of `ewm_mean_by`, `ewm_sum_by` and `interpolate_by` is as long as the
+    /// expression the method is applied to: Polars refuses a key of one value beside many values,
+    /// of many beside one, and of another length beside any, in the in-memory and the streaming
+    /// engine, whether the table has rows or not.
+    KeyMatchesTheValues,
     /// In a group by's `agg` or `having`, a method gets no group values beside a literal that it
     /// maps or whose values it replaces. Such a method also gets no scalar that an aggregation
     /// gave, if it replaces or stands in a `having`. Polars cannot replace a literal by values for
@@ -850,7 +850,6 @@ impl Rule {
         Self::ElementDtypeIsMeasured,
         Self::ElementOnlyInPivotAggregate,
         Self::EwmDecayIsValid,
-        Self::EwmKeyMatchesTheValues,
         Self::ExcludeFollowsASelection,
         Self::ExplodeTakesAColumn,
         Self::ExplodeTakesListsAndArrays,
@@ -885,6 +884,7 @@ impl Rule {
         Self::KeptOrderNeedsKeysOfTheRows,
         Self::KeyFlagsAreOneForEachKey,
         Self::KeyIsElementwise,
+        Self::KeyMatchesTheValues,
         Self::LiteralBesideValuesInAGroup,
         Self::LookupListIsTyped,
         Self::MatchedColumnCastsToItsDtype,
@@ -987,7 +987,6 @@ impl Rule {
             Self::BoundNeedsADtype => "bound-needs-a-dtype",
             Self::ElementOnlyInPivotAggregate => "element-only-in-pivot-aggregate",
             Self::EwmDecayIsValid => "ewm-decay-is-valid",
-            Self::EwmKeyMatchesTheValues => "ewm-key-matches-the-values",
             Self::FieldIndexIsInTheStruct => "field-index-is-in-the-struct",
             Self::FieldIsOfTheStruct => "field-is-of-the-struct",
             Self::FieldNamesFitTheStruct => "field-names-fit-the-struct",
@@ -1018,6 +1017,7 @@ impl Rule {
             Self::KeptOrderNeedsKeysOfTheRows => "kept-order-needs-keys-of-the-rows",
             Self::KeyFlagsAreOneForEachKey => "key-flags-are-one-for-each-key",
             Self::KeyIsElementwise => "key-is-elementwise",
+            Self::KeyMatchesTheValues => "key-matches-the-values",
             Self::LiteralBesideValuesInAGroup => "literal-beside-values-in-a-group",
             Self::LookupListIsTyped => "lookup-list-is-typed",
             Self::MatchedColumnCastsToItsDtype => "matched-column-casts-to-its-dtype",

@@ -2283,12 +2283,13 @@ const COUNTED: [&str; 9] = [
 
 /// The calls whose argument the walk does not tell the dtype of where the grid gives it a numeric
 /// literal without an explicit dtype.
-const ARGUMENT_NOT_TOLD: [&str; 37] = [
+const ARGUMENT_NOT_TOLD: [&str; 38] = [
     "Expr.bottom_k_by",
     "Expr.ewm_mean_by",
     "Expr.ewm_sum_by",
     "Expr.filter",
     "Expr.gather",
+    "Expr.interpolate_by",
     "Expr.list.concat",
     "Expr.max_by",
     "Expr.min_by",
@@ -2483,7 +2484,7 @@ fn the_engine_takes_the_elementwise_predicates_of_join_where() {
 
 /// The calls that the engine refuses as not elementwise with the arguments of the receiver's
 /// class.
-const NOT_ELEMENTWISE_CALLS: [&str; 119] = [
+const NOT_ELEMENTWISE_CALLS: [&str; 120] = [
     "Expr.all",
     "Expr.any",
     "Expr.append",
@@ -2528,6 +2529,7 @@ const NOT_ELEMENTWISE_CALLS: [&str; 119] = [
     "Expr.hist",
     "Expr.implode",
     "Expr.interpolate",
+    "Expr.interpolate_by",
     "Expr.is_duplicated",
     "Expr.is_empty",
     "Expr.is_first_distinct",

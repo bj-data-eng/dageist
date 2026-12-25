@@ -33,11 +33,11 @@
 //!   rows of two values and a null between that are in none, `1 null 0` and `0 null 1`, and on rows
 //!   of nulls alone, as a column and as a null literal;
 //! - the key of each method of `_by` that Polars reads as sorted where it is claimed to be, which a
-//!   claim stands in for: the nine rolling methods of `_by` and the two weighted ones,
-//!   `ewm_mean_by` and `ewm_sum_by`, over each group of key the rolling grids cross, on the rows of
-//!   the world, on rows in the order the claim says, on the four orders of values that are in none
-//!   and on rows that are all null, where the dtype of the key can hold them, beside values that
-//!   hold a null and beside values that hold no null.
+//!   claim stands in for: the nine rolling methods of `_by`, the two weighted ones, `ewm_mean_by`
+//!   and `ewm_sum_by`, and `interpolate_by`, over each group of key the rolling grids cross, on the
+//!   rows of the world, on rows in the order the claim says, on the four orders of values that are
+//!   in none and on rows that are all null, where the dtype of the key can hold them, beside values
+//!   that hold a null and beside values that hold no null.
 //!
 //! Every grid asks each engine Polars executes a query with, the one it picks, the in-memory one
 //! and the streaming one, on a table of three rows and, beside it, on a table of zero rows, as the
@@ -70,7 +70,7 @@
 //! - the calls after a method that the framework's axes leave out, which the axis names one by one:
 //!   those that need a parameter, the methods of the output's names, the bounds of a dtype, and
 //!   every call that gives another class or an integer count;
-//! - the methods of `_by` other than the eleven, each named on the axis of the methods with why:
+//! - the methods of `_by` other than the twelve, each named on the axis of the methods with why:
 //!   `max_by`, `min_by`, `sort_by` and `top_k_by` have their key crossed with `set_sorted` of no
 //!   Boolean parameter set by the grid of the explodes beside, which no other grid does,
 //!   `bottom_k_by` stands with `top_k_by`, `dt.offset_by` reads no sorted flag of its `by`,
@@ -1014,11 +1014,12 @@ struct KeySpec {
 
 /// Whether a method of `_by` reads its key as sorted where it is claimed to be, and so stands where
 /// the keys of a rolling method do: the catalogue has no property that tells these methods, so they
-/// are the rolling methods of `_by`, which slice a window out of the key, and the weighted ones,
-/// which weigh each row by the time since the last, by their names. Every other method of `_by` is
-/// named by [`left_out_of_the_keys`].
+/// are the rolling methods of `_by`, which slice a window out of the key, the weighted ones,
+/// which weigh each row by the time since the last, and `interpolate_by`, which reads the order of
+/// the key, by their names. Every other method of `_by` is named by [`left_out_of_the_keys`].
 fn reads_a_key_as_sorted(id: &str) -> bool {
-    id.ends_with("_by") && (id.starts_with("Expr.rolling_") || id.starts_with("Expr.ewm_"))
+    id == "Expr.interpolate_by"
+        || id.ends_with("_by") && (id.starts_with("Expr.rolling_") || id.starts_with("Expr.ewm_"))
 }
 
 /// What the grid of the explodes beside says of a method that takes its key beside values: the
@@ -1107,7 +1108,8 @@ const VALUES: &str = "values";
 
 /// The key of a method of `_by` that a method of the batch is called on: the case of a select that
 /// holds the method over values, by that key. A rolling method has a window of two rows or two
-/// days, and a weighted one a half-life of a day, as the grids of each hold them.
+/// days, and a weighted one a half-life of a day, as the grids of each hold them;
+/// `interpolate_by` takes its key alone.
 fn key_case_of(spec: &KeySpec) -> Result<Case, String> {
     let mut arguments = Map::new();
     for parameter in spec
@@ -1134,7 +1136,7 @@ fn key_case_of(spec: &KeySpec) -> Result<Case, String> {
     arguments.insert("by".to_owned(), key);
     if spec.method.id().as_str().starts_with("Expr.ewm_") {
         arguments.insert("half_life".to_owned(), json!({ "duration": "1d" }));
-    } else {
+    } else if spec.method.id().as_str().starts_with("Expr.rolling_") {
         let window = if COUNTED_KEYS.contains(&spec.key.label.as_str()) {
             "2i"
         } else {
@@ -1223,9 +1225,9 @@ fn keys_and_rows() -> Choices<(Column, Data)> {
 }
 
 /// The grid of the key of each method of `_by` that Polars reads as sorted where it is claimed to
-/// be, the rolling methods and the weighted ones, called on by each method of the batch, over each
-/// group of key, on the rows `keys_and_rows` names, in each engine. Each other method of `_by` is
-/// named as left out on the axis of the methods.
+/// be, the rolling methods, the weighted ones and `interpolate_by`, called on by each method of the
+/// batch, over each group of key, on the rows `keys_and_rows` names, in each engine. Each other
+/// method of `_by` is named as left out on the axis of the methods.
 fn keys_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<KeyPoint>::new("sorted-and-shuffled-rolling-keys")
@@ -1550,6 +1552,32 @@ fn known() -> Vec<Known<Kind>> {
         ]
         .map(Known::shared),
     );
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("method", "Expr.interpolate_by"),
+            "the values hold a null and `by` holds one, which Polars refuses at execution; the rows \
+             decide it, which the walk leaves to Polars",
+        )
+        .saying("null values in `by` column are not yet supported")
+        .shared(),
+    );
+    if cfg!(debug_assertions) {
+        known.push(
+            Known::new(
+                Kind::PolarsPanicked,
+                Pattern::new()
+                    .is("method", "Expr.interpolate_by")
+                    .starts("key", "UInt"),
+                "`by` is claimed to be sorted and is not, and Polars subtracts its unsigned \
+                 values in the order of the claim, which a debug build panics on, such as in the \
+                 in-memory engine; whether Polars reads the claim depends on the engine and the \
+                 count of threads; a release build wraps them and gives other values (#292)",
+            )
+            .saying("attempt to subtract with overflow")
+            .shared(),
+        );
+    }
     known.extend(known_of_a_false_claim());
     known
 }

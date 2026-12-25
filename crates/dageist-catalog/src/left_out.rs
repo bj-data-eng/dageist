@@ -159,8 +159,6 @@ pub fn left_out() -> &'static [LeftOut] {
 //
 // Items marked `NotYetCatalogued` that wait for something, and what:
 //
-// - `Expr.interpolate_by` refuses a key that holds a null at execution, with "null values in `by`
-//   column are not yet supported", which no dtype tells.
 // - `Expr.struct.with_fields`, `Expr.struct.eval` and `polars.field` take a body whose `field(...)`
 //   reads the fields of the one struct it is a body of, the shape that `list.eval` is of lists: a
 //   position that no table is measured in and that gives what its body gives. They wait for the
@@ -258,7 +256,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.ext.storage", Reason::NotYetCatalogued),
     LeftOut::new("Expr.ext.to", Reason::NotYetCatalogued),
     LeftOut::new("Expr.inspect", Reason::NeverOffered),
-    LeftOut::new("Expr.interpolate_by", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.__getitem__", Reason::NeverOffered),
     LeftOut::new("Expr.list.agg", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.eval", Reason::NotYetCatalogued),

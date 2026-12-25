@@ -1544,3 +1544,11 @@ fn interpolate_of_a_column_and_of_a_table_is_written_as_python_calls_it_and_read
         assert_eq!(write(&document).expect("written"), text, "{text}");
     }
 }
+
+#[test]
+fn interpolate_by_a_key_is_written_as_python_calls_it_and_read_back() {
+    let text = "lf.select(pl.col(\"a\").interpolate_by(pl.col(\"t\")))\n";
+    let document = read(text, TimeZonePolicy::Validate)
+        .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+    assert_eq!(write(&document).expect("written"), text, "{text}");
+}

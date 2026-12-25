@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 76 grid files with 487 grids. The engine worker judges the cells of 455 of them.
+The folder has 77 grid files with 489 grids. The engine worker judges the cells of 457 of them.
 
 ## Grid files
 
@@ -33,6 +33,7 @@ The folder has 76 grid files with 487 grids. The engine worker judges the cells 
 | [`histograms.rs`](../../crates/dageist-polars/fuzz/tests/grids/histograms.rs) | 7 | Yes | The grids of this file hold `Expr.hist` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell, and that the walk gives the dtype that Polars gives at the end of the expression, the fields of the `Struct` included. |
 | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | 12 | Yes | The grids of this file hold to Polars nine functions that combine several expressions. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`interpolate.rs`](../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs) | 4 | Yes | The grids of this file hold to Polars `Expr.interpolate` and the step `LazyFrame.interpolate`. They check that the walk and Polars both allow or both refuse the step of each cell, that the walk gives the dtype of a call of `Expr.interpolate` as Polars does, with its unit, its zone, its width and its precision, and that the rows Polars gives are of the dtypes its schema says. |
+| [`interpolate_by.rs`](../../crates/dageist-polars/fuzz/tests/grids/interpolate_by.rs) | 2 | Yes | The grids of this file hold to Polars `Expr.interpolate_by`. They check that the walk and Polars both allow or both refuse the step of each cell, and that they give it the same dtype, with its unit, its zone, its width and its precision. |
 | [`join_asof.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) | 9 | Yes | The grids of this file hold to Polars the step `LazyFrame.join_asof`. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`join_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_keys.rs) | 1 | No | The grid of this file asks Polars alone about each join-key case, at schema resolution. The engine tests of the same join keys check the walk's refusal paths, rules and contexts. |
 | [`join_where.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_where.rs) | 8 | Partly | The grids of this file hold to Polars the step `LazyFrame.join_where`, and the refusal of an alias in a key of `join` and of `join_asof`. |
@@ -268,6 +269,8 @@ The folder has 76 grid files with 487 grids. The engine worker judges the cells 
 | `horizontal-zones` | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | Yes |
 | `implode` | [`membership.rs`](../../crates/dageist-polars/fuzz/tests/grids/membership.rs) | Yes |
 | `integers-without-dtype` | [`literals_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/literals_without_dtype.rs) | Yes |
+| `interpolate-by-dtypes` | [`interpolate_by.rs`](../../crates/dageist-polars/fuzz/tests/grids/interpolate_by.rs) | Yes |
+| `interpolate-by-keys` | [`interpolate_by.rs`](../../crates/dageist-polars/fuzz/tests/grids/interpolate_by.rs) | Yes |
 | `interpolate-in-contexts` | [`interpolate.rs`](../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs) | Yes |
 | `interpolate-receivers` | [`interpolate.rs`](../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs) | Yes |
 | `interpolate-then-a-call` | [`interpolate.rs`](../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs) | Yes |

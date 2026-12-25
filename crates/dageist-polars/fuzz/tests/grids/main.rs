@@ -36,6 +36,7 @@ mod group_window;
 mod histograms;
 mod horizontal;
 mod interpolate;
+mod interpolate_by;
 mod join_asof;
 mod join_keys;
 mod join_where;

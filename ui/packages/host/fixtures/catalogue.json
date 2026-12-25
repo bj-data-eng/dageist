@@ -5617,6 +5617,36 @@
       ]
     },
     {
+      "id": "Expr.interpolate_by",
+      "applies": "expression",
+      "grouped": null,
+      "family": "nulls",
+      "name": "interpolate_by",
+      "hint": "nulls filled by linear interpolation in a key column",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "by",
+          "shown": "by",
+          "hint": "column that the values are interpolated along",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.is_between",
       "applies": "expression",
       "grouped": null,

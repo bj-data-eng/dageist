@@ -408,6 +408,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.implode", Build::Expression(ordering::implode)),
     ("Expr.index_of", Build::Expression(ordering::index_of)),
     ("Expr.interpolate", Build::Expression(values::interpolate)),
+    (
+        "Expr.interpolate_by",
+        Build::Expression(values::interpolate_by),
+    ),
     ("Expr.is_between", Build::Expression(arithmetic::is_between)),
     ("Expr.is_close", Build::Expression(arithmetic::is_close)),
     (

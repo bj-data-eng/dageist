@@ -184,7 +184,7 @@ const OWN_ROWS_SAID: [&str; 4] = [
     "Where Polars refuses a dtype of an entry on the three rows, the entry is measured on rows of",
     "its own: `str.json_decode` on the JSON `null`, `interpolate` on a column with no null,",
     "`item` on the first value of the column, which is one value on each table, the empty one too,",
-    "and `list.item` on lists of one value.",
+    "`list.item` on lists of one value, and `interpolate_by` by a key with no null.",
 ];
 
 fn file(header: &str, mut lines: Vec<String>) -> String {

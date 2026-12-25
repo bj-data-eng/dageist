@@ -211,6 +211,17 @@ const ROLLING_KEY: Parameter = required("by", Kind::Expression(WINDOW_KEY), Shap
     .not_broadcasting()
     .given_exactly_as_many_as_the_receiver();
 
+/// What Polars takes as the key of `interpolate_by`: the integer and float dtypes of 32 and 64
+/// bits, `Date` and `Datetime`. The tables say which.
+const INTERPOLATION_DTYPES: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Date, Dtypes::Datetime];
+
+/// `by` of `interpolate_by`: the key the nulls are filled by. Polars refuses a key of other numbers
+/// of values than the values it follows, one value beside many included.
+const INTERPOLATION_KEY: Parameter =
+    required("by", Kind::Expression(INTERPOLATION_DTYPES), Shape::One)
+        .not_broadcasting()
+        .given_exactly_as_many_as_the_receiver();
+
 /// `window_size` of a time-based rolling method: a duration string, which counts rows where the
 /// key is an integer and is a `Duration` where it is a `Date` or a `Datetime`.
 const WINDOW_LENGTH: Parameter = required("window_size", Kind::Duration, Shape::One)
@@ -1893,6 +1904,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Nulls,
         accepts: ANY,
         parameters: &[INTERPOLATION_METHOD],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.interpolate_by"),
+        family: Family::Nulls,
+        accepts: NUMERIC,
+        parameters: &[INTERPOLATION_KEY],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

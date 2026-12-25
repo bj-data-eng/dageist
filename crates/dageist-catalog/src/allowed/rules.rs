@@ -76,13 +76,6 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::EwmDecayIsValid => {
             "`ewm_mean`, `ewm_std`, `ewm_sum` and `ewm_var` take exactly one of `com >= 0`, `span >= 1`, `half_life > 0` and `0 < alpha <= 1`. Set one and remove the others."
         }
-        // Polars refuses a key of one value beside many, of many beside one, and of zero values
-        // beside any as of another length, in the in-memory and the streaming engine, whether the
-        // table has rows or not, and takes a key of the expression's length. A key whose length
-        // depends on the data, not known to equal the expression's, is refused too.
-        Rule::EwmKeyMatchesTheValues => {
-            "`by` of `ewm_mean_by` and `ewm_sum_by` must be as long as the expression it follows. Use a column of the same table, or an expression of the same length."
-        }
         // Polars refuses an index out of bounds when it resolves the schema, whatever the rows.
         Rule::FieldIndexIsInTheStruct => {
             "`struct[index]` must give an index of a field of the `Struct`: from `-n` to `n - 1` for a `Struct` of `n` fields."
@@ -469,6 +462,13 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // `Boolean` literal, and a float that does not cast exactly, are kept.
         Rule::KeyIsElementwise => {
             "A join key, or the key of `over` in `agg` or `having`, must be elementwise, compare no column with null or a literal its dtype cannot hold, and `replace` with no column. Add the column with `with_columns` in a step before."
+        }
+        // Polars refuses a key of one value beside many, of many beside one, and of zero values
+        // beside any as of another length, in the in-memory and the streaming engine, whether the
+        // table has rows or not, and takes a key of the expression's length. A key whose length
+        // depends on the data, not known to equal the expression's, is refused too.
+        Rule::KeyMatchesTheValues => {
+            "`by` of `ewm_mean_by`, `ewm_sum_by` and `interpolate_by` must be as long as the expression it follows. Use a column of the same table, or an expression of the same length."
         }
         // Polars cannot replace a literal by values for each row, and refuses the map of one value
         // beside many as of another length. Of a literal: the parameters of `dt.replace` and `by`
@@ -952,7 +952,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::ReshapeDimensionsAreValid
         | Rule::DecimalScaleIsInRange
         | Rule::EwmDecayIsValid
-        | Rule::EwmKeyMatchesTheValues
+        | Rule::KeyMatchesTheValues
         | Rule::HistBinsAreNoStringOrStruct
         | Rule::HistBinsIncrease
         | Rule::HistTakesBinsOrABinCount
@@ -2281,15 +2281,15 @@ pub fn forbids_conversion(
 }
 
 /// The rule that says a key a method follows must be given as many values as the values the
-/// method follows: the one of the exponentially weighted methods, which Polars holds to the
-/// count of the values without exception, or the one of the rolling methods, which it holds to
-/// only where the values it follows hold any.
+/// method follows: the one of the rolling methods, which Polars holds to only where the values it
+/// follows hold any, or the one of the other methods of a key, `ewm_mean_by`, `ewm_sum_by` and
+/// `interpolate_by`, which Polars holds to the count of the values without exception.
 #[must_use]
 pub fn key_count_rule(entry: &str) -> Rule {
-    if entry.starts_with("Expr.ewm_") {
-        Rule::EwmKeyMatchesTheValues
-    } else {
+    if entry.starts_with("Expr.rolling_") {
         Rule::RollingKeyMatchesTheValues
+    } else {
+        Rule::KeyMatchesTheValues
     }
 }
 
@@ -2729,6 +2729,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::GroupWindowReadsTheTable
         | Rule::JoinKeyNamesAreNotRepeated
         | Rule::KeyIsElementwise
+        | Rule::KeyMatchesTheValues
         | Rule::KeyFlagsAreOneForEachKey
         | Rule::UniqueKeysAreNotEmpty
         | Rule::ExcludeFollowsASelection
@@ -2795,7 +2796,6 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::ReshapeDimensionsAreValid
         | Rule::DecimalScaleIsInRange
         | Rule::EwmDecayIsValid
-        | Rule::EwmKeyMatchesTheValues
         | Rule::HistBinsAreNoStringOrStruct
         | Rule::HistBinsIncrease
         | Rule::HistTakesBinsOrABinCount

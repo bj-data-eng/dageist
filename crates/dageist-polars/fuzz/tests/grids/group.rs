@@ -177,6 +177,26 @@ fn known_a_key_without_dtype_beside_an_ewm_by_method(axis: &'static str) -> Know
     ])
 }
 
+/// A key of `interpolate_by` written without an explicit dtype, which the grid gives where the
+/// values of the class are numbers: one value beside the values of a group, which the walk, which
+/// leaves such a literal not known, does not compare with them.
+fn known_a_key_without_dtype_beside_interpolate_by(axis: &'static str) -> Known<Kind> {
+    Known::new(
+        Kind::PolarsRefusesOnly,
+        methods(axis, &["Expr.interpolate_by"]).one_of(
+            "class",
+            classes_given_a_key_that_is(|number| {
+                matches!(number, Written::Integer(_) | Written::Float(_))
+            }),
+        ),
+        "the key the filler gives for these classes is a numeric literal without an explicit \
+         dtype, which is one value beside the values of a group, and Polars refuses a key of \
+         another length; the walk leaves a numeric literal without an explicit dtype not known \
+         (#227), so that it does not compare its count with the values'",
+    )
+    .saying("`by` column must be the same length as Series")
+}
+
 /// A numeric literal without an explicit dtype, which the grid gives a method's other arguments,
 /// beside a list, an array or a struct.
 fn known_a_literal_without_dtype_beside_a_nested_dtype(axis: &'static str) -> Known<Kind> {
@@ -603,6 +623,7 @@ fn keys_known() -> Vec<Known<Kind>> {
         known_a_duration_window_beside_an_integer_key("form"),
         known_a_float_key("form"),
         known_a_key_without_dtype_beside_an_ewm_by_method("form"),
+        known_a_key_without_dtype_beside_interpolate_by("form"),
         known_cast_target_the_document_cannot_write("form"),
         super::interpolate::known_of_a_group(Pattern::new().one_of(
             "form",
@@ -1042,6 +1063,7 @@ fn what_does_not_aggregate_in_agg_is_what_polars_says_and_gives_a_list_of_its_dt
             "Expr.interpolate, Expr.first",
         ],
     )));
+    known.push(known_a_key_without_dtype_beside_interpolate_by("then"));
     listed_verdicts().assert_agree(&known, 300);
 }
 
@@ -1503,6 +1525,7 @@ fn predicates_known() -> Vec<Known<Kind>> {
         known_a_duration_window_beside_an_integer_key("predicate"),
         known_a_float_key("predicate"),
         known_a_key_without_dtype_beside_an_ewm_by_method("predicate"),
+        known_a_key_without_dtype_beside_interpolate_by("predicate"),
         super::interpolate::known_of_a_group(Pattern::new().one_of(
             "predicate",
             ["the first, Expr.interpolate", "the values, Expr.interpolate"],
