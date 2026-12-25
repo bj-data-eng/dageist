@@ -50,8 +50,9 @@ The foot of the list holds what can be done to the thing that the word names, su
 the thing and taking it away.
 [The table of parts](what-the-editor-cannot-express.md#the-table-of-parts) says which actions each
 thing has. The name of a step stands for the step, and the name of
-a method stands for the method. The sign of a comparison stands for its line, and the root of an
-expression stands for the expression. A faint `step` after the last step adds a step there.
+a method stands for the method. The sign of a comparison stands for its line. The `=` after a name,
+as in Add column, stands for the name and what it holds. The root of an expression stands for the
+expression. A faint `step` after the last step adds a step there.
 
 ## Expressions
 
@@ -83,6 +84,8 @@ The first word of the item is its handle. A ticked row of a list of columns is d
 ticked rows. The list works out these rows when it opens. They stand first, in the order of the
 document. Ticking or unticking leaves every row where it is.
 
+Named expressions, such as the new columns of a step, are dragged to another position by their `=`.
+
 Each drop is one edit of the engine, `moveItem` or `movePair`. What a sort keeps for each key, such
 as its `descending` value, moves with the key.
 [`Ordered.tsx`](../../../../ui/packages/steps/src/Ordered.tsx) holds the lists that are dragged.
@@ -100,8 +103,8 @@ The list is drawn again in the order of the document in these cases:
 - The edit is not made. The rows of an open list of columns instead return to the order that they had
   before the drag, and the list stays open.
 - A drag puts nothing down, and the document has changed since the drag started.
-- The edit is made, in a list that draws its items by their index: the methods, the items of a list
-  and the pairs.
+- The edit is made, in a list that draws its items by their index: the methods, the items of a list,
+  the pairs and the named expressions.
 
 [`model/drags.ts`](../../../../ui/packages/steps/src/model/drags.ts) holds these rules.
 
@@ -156,6 +159,7 @@ only entry that needs a collect. It collects the connected table that gives its 
 
 Group table is written as `by` and its keys. The keys are columns or expressions, as the columns of
 Sort are. A named key is written as Add column writes a new column: a name, `=` and what it holds.
+A faint line after the last one, such as `+ named key`, adds another.
 Beneath the keys stand these parts:
 
 - An optional `having` holds predicates, as a filter does. It is taken away from its own word. A

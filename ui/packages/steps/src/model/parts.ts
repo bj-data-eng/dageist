@@ -219,13 +219,6 @@ const ARGUMENT_IS_ONE_WORD = {
     'the first argument of a method is drawn as one word: an expression in it shows as `…` and is only replaced',
 } as const satisfies Cell;
 
-/** Why a named expression is not changed as an item. */
-const NAMED_STAYS = {
-  state: 'missing',
-  reason:
-    'once a step has a named expression, no list adds, removes or moves one; the engine has the edits',
-} as const satisfies Cell;
-
 /** The parts the editor draws. */
 export const PARTS = {
   // The root word of an expression, by how the expression is laid out.
@@ -658,7 +651,15 @@ export const PARTS = {
     form: null,
     place: 'item',
     word: null,
-    actions: { append: NAMED_STAYS, add: NAMED_STAYS, remove: NAMED_STAYS, move: NAMED_STAYS },
+    actions: {
+      append: {
+        state: 'elsewhere',
+        by: 'the faint line after the last one, such as `+ column`',
+      },
+      add: OFFERED,
+      remove: OFFERED,
+      move: OFFERED,
+    },
   },
   /**
    * A parameter that may be left out and that a head written for its step always draws: `index`,

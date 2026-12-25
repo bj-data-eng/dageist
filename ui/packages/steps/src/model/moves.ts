@@ -1,21 +1,20 @@
 /**
- * @file Where a method of an expression can be moved to. Its own list moves it one
- * index earlier, before the method there, or one index later, after the method
- * there, and offers only what applies. A drag moves it to any index among the methods
- * it is dragged among.
+ * @file Where a method of an expression, or a named expression of a step, can be moved to. Its own
+ * list moves it one index earlier, before the one there, or one index later, after the one there,
+ * and offers only what applies. A drag moves it to any index among those it is dragged among.
  */
 
-/** One move a method's list offers. */
+/** One move that a list offers. */
 export interface MoveOffer {
   /** What the list says it does. */
   readonly label: string;
-  /** The index the method stands at after the move, among the methods of its expression. */
+  /** The index it stands at after the move, among the others it is one of. */
   readonly to: number;
 }
 
 /**
- * Returns the moves of the method at `at` among the methods named `names`, earlier first. A
- * method that stands alone, or at an end, has no move past that end.
+ * Returns the moves of the one at `at` among those called `names`, earlier first. One that stands
+ * alone, or at an end, has no move past that end.
  */
 export function movesOf(names: readonly string[], at: number): readonly MoveOffer[] {
   const offers: MoveOffer[] = [];
