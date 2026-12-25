@@ -205,11 +205,11 @@ const NOTHING_BESIDE_GROUP = {
     'the word over a condition that is one group adds a predicate in the group, and none beside it',
 } as const satisfies Cell;
 
-/** Why an expression that is the argument of a method is not edited where it stands. */
+/** Why the one expression that a method takes first is not edited where it stands. */
 const ARGUMENT_IS_ONE_WORD = {
   state: 'missing',
   reason:
-    'the first argument of a method is drawn as one word: an expression in it shows as `…` and is only replaced',
+    'a first argument of a method that is one expression is drawn as one word: it shows as `…` and is only replaced',
 } as const satisfies Cell;
 
 /** The parts the editor draws. */

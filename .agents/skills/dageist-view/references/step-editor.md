@@ -65,8 +65,9 @@ The methods of an expression stand on one line with its root where all of them f
 do not, or where one of them holds lines of its own, such as those of a `when`, each method has a
 line of its own, set in. A method that is wider than the row wraps after its caret. A drag of the
 name of a method moves the method. An expression with methods that is written inside what a method
-is given, such as a key of `over`, stands in round brackets. A function such as `when` is not called
-on a value, so it stands only at the root of an expression.
+is given, such as a key of `over`, stands in round brackets, unless its root is a function that is
+set out on lines of its own. A function such as `when` is not called on a value, so it stands only
+at the root of an expression.
 [`Expression.tsx`](../../../../ui/packages/steps/src/Expression.tsx) draws an expression.
 
 ## Punctuation
@@ -88,10 +89,11 @@ form also leaves out the name of a further argument that Python needs, which the
   value for every key is written once.
 - **Booleans:** They are `True` and `False`.
 - **An argument that is not given:** It is not written. The list of the name of the method adds it,
-  and takes it away again. An option also goes away with its last item or column. An option that is
-  given with no items is `[]`, which Polars does not read as an option that is not given. A word
-  waits in the place of the first argument where a method needs it, or where the engine puts the
-  problem of the step at the method itself.
+  and takes it away again, but not an argument that the method needs. An option also goes away with
+  its last item or column. A list that is given with no items is `[]`, because Polars does not read
+  it as a list that is not given. A slot waits for an argument that the method needs and that is not
+  given. A slot also waits for the first argument where the engine puts the problem of the step at
+  the method itself, as at an `over` with no keys and no order.
 
 The equals sign between a new name and its expression has a space on each side, as an assignment has.
 A name and its equals sign go to the next line with the value, where a line would part them. A value
@@ -190,11 +192,11 @@ reading of a condition, and [`Values.tsx`](../../../../ui/packages/steps/src/Val
 
 ## Missing Parts
 
-The step says what it lacks, by the name of the column or the index of the item that holds the part.
-A part that must be picked and is not has the color of a mistake as soon as it exists. An expression that can be left out has the color of a value while it
-is not given. A condition with no predicate has the color of a mistake in a `when` that has no
-keyword constraint, and where the engine refuses the call that takes it. A filter and a `having` run
-without a predicate.
+The step says what it lacks: the parameter, the item of a list by its index, or the expression of a
+named column. A part that must be picked and is not has the color of a mistake as soon as it exists.
+An expression that can be left out has the color of a value while it is not given. A condition with
+no predicate has the color of a mistake in a `when` that has no keyword constraint, and where the
+engine refuses the call that takes it. A filter and a `having` run without a predicate.
 
 ## Values
 

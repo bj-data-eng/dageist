@@ -1126,11 +1126,11 @@ function ManyDrawing({
   const items = argument?.kind === 'list' ? argument.items : [];
   const draftAt = draftKey('item', step.id, pathKey(path));
   const drafting = drafts.get(draftAt) !== undefined;
-  // An option that is given with nothing in it is not one that is not given, so it says so.
-  const givenEmpty = argument !== undefined && goesAwayEmpty(parameter);
   if (controlOf(parameter).shape === 'columns' && kind.kind === 'column') {
     // Columns stand on the line and fold to the room there is.
     const names = columnsHeld(argument);
+    // An option that is given with no column is not one that is not given, so it says so.
+    const isEmptyOption = argument !== undefined && names.length === 0 && goesAwayEmpty(parameter);
     const change = async (made: ColumnsChange): Promise<boolean> => {
       const sent = await edits.together((make) =>
         columnsAction(make, path.slice(0, -1), parameter, argument, around.followers ?? [], made),
@@ -1141,7 +1141,7 @@ function ManyDrawing({
       <ColumnsDrawing
         schema={around.schema}
         names={names}
-        empty={givenEmpty && names.length === 0 ? '[]' : 'column'}
+        empty={isEmptyOption ? '[]' : 'column'}
         describedAs={describe(parameter)}
         openId={freshKey(step.id, path)}
         list={`fields:${step.id}:${pathKey(path)}`}
@@ -1157,7 +1157,10 @@ function ManyDrawing({
     );
   }
   const open = (at: number): string => freshKey(step.id, under(path, itemSegment(at)));
-  const drawnBrackets = givenEmpty && items.length === 0 ? 'list' : brackets;
+  // A list that is given with no item says so; a starred parameter with none is one not given.
+  const isEmptyList =
+    argument !== undefined && items.length === 0 && parameter.default.kind !== 'empty';
+  const drawnBrackets = isEmptyList ? 'list' : brackets;
   return (
     <Ordered
       list={`items:${step.id}:${pathKey(path)}`}
@@ -2042,7 +2045,11 @@ export function OptionRows({
                 openId={freshKey(step.id, path)}
                 onSet={(request) => {
                   drafts.clear(draftKey('option', step.id, pathKey(path)));
-                  void edits.setArgument(path, request);
+                  // What is picked for a parameter that holds a list is the first item of it.
+                  void edits.setArgument(
+                    path,
+                    parameter.shape.shape === 'many' ? listArgument([request]) : request,
+                  );
                 }}
               />
               {comma && <Comma />}

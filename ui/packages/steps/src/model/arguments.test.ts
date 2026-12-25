@@ -5,7 +5,13 @@ import { decodeCatalogue } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
 import { calls, col, expressionFrom } from '../../test-support/expressions';
-import { bracketsOf, isArgumentDrawn, isByPosition, isForEvery } from './arguments';
+import {
+  bracketsOf,
+  isArgumentDrawn,
+  isByPosition,
+  isForEvery,
+  waitingParameters,
+} from './arguments';
 
 const catalogue = decodeCatalogue(catalogueFixture);
 
@@ -85,8 +91,37 @@ describe('the first argument of a method', () => {
   });
 
   it('is drawn as a slot that waits where the method needs it or the engine refuses the method', () => {
-    expect(isArgumentDrawn(parameterOf('Expr.sort_by', 'by'), undefined, false)).toBe(true);
-    expect(isArgumentDrawn(parameterOf('Expr.over', 'partition_by'), undefined, true)).toBe(true);
+    const lower = parameterOf('Expr.is_between', 'lower_bound');
+    expect(isArgumentDrawn(lower, undefined, false)).toBe(true);
+    expect(isArgumentDrawn(characters, undefined, true)).toBe(true);
+  });
+});
+
+/** The names of those that wait in a call of `id` that gives `given`. */
+function waiting(id: string, refused: boolean, ...given: readonly string[]): readonly string[] {
+  return waitingParameters(
+    entryOf(id),
+    { entry: id, arguments: given.map((parameter) => ({ parameter, value: REGION })) },
+    refused,
+  ).map(({ name }) => name);
+}
+
+describe('the other arguments of a method that wait for their value', () => {
+  it('are those that the method needs and that are not given', () => {
+    expect(waiting('Expr.sort_by', false)).toEqual(['by']);
+    expect(waiting('Expr.sort_by', false, 'by')).toEqual([]);
+    expect(waiting('Expr.str.replace', false, 'pattern')).toEqual(['value']);
+  });
+
+  it('are the keys of a window that the engine refuses for the lack of them', () => {
+    // over() is refused: at least one of partition_by and order_by must be specified.
+    expect(waiting('Expr.over', true)).toEqual(['partition_by']);
+    expect(waiting('Expr.over', false, 'order_by')).toEqual([]);
+  });
+
+  it('are neither the one drawn beside the name of the method nor an option of a refused one', () => {
+    expect(waiting('Expr.is_between', false, 'upper_bound')).toEqual([]);
+    expect(waiting('Expr.cum_sum', true)).toEqual([]);
   });
 });
 

@@ -7,7 +7,7 @@
 import type { ArgumentView, CallView, EntryView, ParameterView } from '@dageist/host';
 
 import { columnsHeld } from './columns';
-import { isRequired } from './controls';
+import { isRequired, methodOptionParameters } from './controls';
 import { namedArgumentOf } from './doc';
 import { formOf } from './forms';
 
@@ -50,6 +50,26 @@ export function isArgumentDrawn(
   refused: boolean,
 ): boolean {
   return given !== undefined || isRequired(parameter) || refused;
+}
+
+/**
+ * Returns the parameters of the method `entry` that wait for their value where `call` does not give
+ * them, besides the argument that `isArgumentDrawn` is asked of: each one that the method needs, and
+ * a list of expressions that it takes first, such as the keys of `over`, where the engine refused
+ * the method itself, which may lack it.
+ */
+export function waitingParameters(
+  entry: EntryView,
+  call: CallView,
+  refused: boolean,
+): readonly ParameterView[] {
+  const [first] = entry.parameters;
+  return methodOptionParameters(entry).filter(
+    (parameter) =>
+      namedArgumentOf(call, parameter.name) === undefined &&
+      (isRequired(parameter) ||
+        (refused && parameter.name === first?.name && parameter.kind.kind === 'expression')),
+  );
 }
 
 /** The brackets that a value stands in: those of a list, or those of a dictionary. */

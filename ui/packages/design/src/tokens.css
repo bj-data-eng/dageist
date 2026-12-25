@@ -173,6 +173,11 @@
   padding-right: 7px;
 }
 
+/* With nothing between them, neither is tucked into the room round a word. */
+.dg-open + .dg-close {
+  margin-left: 6px;
+}
+
 /* A quiet word that starts a line stands where a word that can be pressed would. */
 .dg-line > .dg-quiet:first-child,
 .dg-line > .dg-chain:first-child > .dg-chain-start + .dg-link > .dg-quiet:first-child,

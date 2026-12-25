@@ -185,7 +185,7 @@ const SET_BY_THE_ENTRY: Readonly<Record<string, readonly string[]>> = {
 export type Setting =
   /** The entry's own drawing sets it: a column's name, a literal, a condition's predicates. */
   | { readonly by: 'entry' }
-  /** The slot beside a method's name, which takes the method's first parameter when it is an expression. */
+  /** The slot beside a method's name, which takes the method's first parameter when it is one expression. */
   | { readonly by: 'argument'; readonly control: ParameterControl }
   /** An option of the method or the step, added from the list of its name. */
   | { readonly by: 'option'; readonly control: ParameterControl }
@@ -219,15 +219,14 @@ export function methodOptionParameters(entry: EntryView | null): readonly Parame
 }
 
 /**
- * Returns the parameters that the list of the method `entry` adds and takes away: its options, and
- * first its argument, where the method can be called without it.
+ * Returns the parameters that the list of the method `entry` adds and takes away: its argument and
+ * its options, but those that the method needs, which wait in the row where they are not given.
  */
 export function methodListParameters(entry: EntryView | null): readonly ParameterView[] {
   const argument = entry === null ? null : argumentOf(entry)?.parameter;
   const options = methodOptionParameters(entry);
-  return argument === null || argument === undefined || isRequired(argument) || !argument.offered
-    ? options
-    : [argument, ...options];
+  const all = argument?.offered === true ? [argument, ...options] : options;
+  return all.filter((parameter) => !isRequired(parameter));
 }
 
 /** Returns the sign between the key and the value of an entry of pairs: `=` for keyword arguments, which are named, `:` for a dictionary. */

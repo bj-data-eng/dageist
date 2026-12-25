@@ -85,7 +85,7 @@ import {
   contextPositionOfParameter,
 } from './model/catalogue';
 import { addedCase, casesOf, predicatesPathOf } from './model/cases';
-import { isArgumentDrawn, isByPosition } from './model/arguments';
+import { isArgumentDrawn, isByPosition, waitingParameters } from './model/arguments';
 import { methodListParameters, methodOptionParameters } from './model/controls';
 import { keyLabels } from './model/items';
 import type { ExpressionView, Shape } from './model/doc';
@@ -437,6 +437,8 @@ function MethodToken({
     isArgumentDrawn(rule.parameter, namedArgumentOf(call, rule.parameter.name), refused)
       ? { rule, named: !isByPosition(entry, call, rule.parameter) }
       : null;
+  const waiting =
+    entry === null ? [] : waitingParameters(entry, call, refused).map(({ name }) => name);
   const argumentSlot = (drawn: NonNullable<typeof rule>): React.JSX.Element => (
     <ArgumentSlot
       call={call}
@@ -534,6 +536,7 @@ function MethodToken({
           }}
           layout="inline"
           follows={argument !== null}
+          waits={waiting}
         />
         {entry === null && (
           <span className="font-sans text-xs text-wrong">{`not in the catalogue as ${methodId(shown)}`}</span>
