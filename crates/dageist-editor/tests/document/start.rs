@@ -69,9 +69,14 @@ fn a_document_without_a_start_begins_with_the_connected_table_and_writes_no_star
 #[test]
 fn a_method_gives_the_same_steps_with_a_start() {
     let connected = read(&json!({ "version": 1, "steps": [head("h", 1)] }));
-    let empty = connected.with_start(Start::Empty);
+    let empty = connected.with_start(Start::Empty).expect("an empty table");
     assert_eq!(empty, read(&from_empty(vec![head("h", 1)])));
-    assert_eq!(empty.with_start(Start::ConnectedTable), connected);
+    assert_eq!(
+        empty
+            .with_start(Start::ConnectedTable)
+            .expect("the connected table"),
+        connected
+    );
 }
 
 #[test]
@@ -83,6 +88,7 @@ fn a_start_that_is_no_start_is_refused_at_the_start() {
         (json!("empty"), &at_the_start),
         (json!({}), &at_the_start),
         (json!({ "empty": {}, "reader": {} }), &at_the_start),
+        (json!({ "reader": null }), &at_the_start),
         (json!({ "connected_table": {} }), &at_the_start),
         (json!({ "empty": null }), &inside),
         (json!({ "empty": { "rows": 3 } }), &inside),
@@ -157,6 +163,138 @@ fn a_location_at_the_start_names_no_step_to_edit() {
         ),
         "{error}"
     );
+}
+
+/// A reader's start of the file at `path`, under the identifier `id`.
+fn reader(id: &str, path: &str) -> Json {
+    json!({ "reader": { "id": id, "call": {
+        "entry": "polars.scan_parquet",
+        "arguments": { "source": { "path": path } },
+    } } })
+}
+
+/// The document of `steps` that starts from a reader.
+fn from_reader(id: &str, steps: Vec<Json>) -> Json {
+    json!({ "version": 1, "start": reader(id, "data/a.parquet"), "steps": steps })
+}
+
+#[test]
+fn a_document_with_a_reader_reads_back_as_the_same_document() {
+    let text = from_reader("scan_parquet", vec![head("h", 1)]);
+    let document = read(&text);
+    let Start::Reader(read_by) = document.start() else {
+        panic!("a reader: {:?}", document.start());
+    };
+    assert_eq!(read_by.id().as_str(), "scan_parquet");
+    assert_eq!(read_by.call().entry_id(), "polars.scan_parquet");
+    assert_eq!(
+        read_by.call().argument("source"),
+        Some(&Value::Path("data/a.parquet".to_owned()))
+    );
+    assert_eq!(json_of(&document), text);
+    assert_eq!(
+        &Document::read(&document.write_indented(), TimeZonePolicy::Validate).expect("a document"),
+        &document
+    );
+    // Admission does not judge the text of the path, so a path that a rule refuses still opens.
+    let refused_path = json!({ "version": 1, "start": reader("r", "../a.parquet"), "steps": [] });
+    assert_eq!(json_of(&read(&refused_path)), refused_path);
+}
+
+#[test]
+fn a_reader_that_the_catalogue_refuses_is_refused_at_the_start() {
+    let at_the_start = Location::of_start();
+    let at_n_rows = Location::of_start().then(Segment::Parameter("n_rows".to_owned()));
+    let call = |entry: &str, arguments: Json| json!({ "reader": { "id": "r", "call": { "entry": entry, "arguments": arguments } } });
+    for (start, location) in [
+        (json!({ "reader": {} }), &at_the_start),
+        (json!({ "reader": { "id": "", "call": {} } }), &at_the_start),
+        // A step entry is no reader, and a reader of no entry of the catalogue neither.
+        (call("LazyFrame.head", json!({})), &at_the_start),
+        (call("polars.scan_csv", json!({})), &at_the_start),
+        (
+            call("polars.scan_parquet", json!({ "n_rows": { "integer": 1 } })),
+            &at_n_rows,
+        ),
+        (
+            call(
+                "polars.scan_parquet",
+                json!({ "n_rows": { "string": "1" } }),
+            ),
+            &at_n_rows,
+        ),
+    ] {
+        let refusal = refused(&start);
+        assert_eq!(refusal.location(), location, "{start}: {refusal}");
+    }
+    assert_eq!(
+        refused(&call(
+            "polars.scan_parquet",
+            json!({ "n_rows": { "integer": 1 } })
+        ))
+        .to_string(),
+        "the start, n_rows: `n_rows` stays at its default: dageist does not offer it yet. Remove \
+         the argument"
+    );
+    // A reader is no step.
+    let step_reader = json!({ "version": 1, "steps": [step(
+        "s",
+        "polars.scan_parquet",
+        json!({ "source": { "path": "a.parquet" } }),
+    )] });
+    assert!(matches!(
+        Document::read(&step_reader.to_string(), TimeZonePolicy::Validate),
+        Err(ReadError::Refused(refusal)) if matches!(refusal.cause(), Cause::WrongPosition { .. })
+    ));
+}
+
+#[test]
+fn the_identifiers_of_the_reader_and_of_the_steps_are_unique_together() {
+    let text = from_reader("h", vec![head("h", 1)]).to_string();
+    let Err(ReadError::Refused(refusal)) = Document::read(&text, TimeZonePolicy::Validate) else {
+        panic!("the reader and the step share an identifier");
+    };
+    assert!(matches!(refusal.cause(), Cause::DuplicateStep(id) if id.as_str() == "h"));
+    assert_eq!(refusal.location().step_index(), Some(0));
+
+    let document = read(&from_reader("head", vec![]));
+    let Start::Reader(read_by) = document.start() else {
+        panic!("a reader");
+    };
+    let taken = read(&json!({ "version": 1, "steps": [head("head", 1)] }))
+        .with_start(Start::Reader(read_by.clone()));
+    assert!(matches!(
+        taken.expect_err("a step has the identifier").cause(),
+        Cause::DuplicateStep(_)
+    ));
+
+    // A new step skips the identifier of the reader.
+    let frame = StepFrame {
+        schema: None,
+        columns: &[],
+        tables: &[],
+    };
+    let added = document
+        .add_step(0, "LazyFrame.head", &frame)
+        .expect("a head");
+    assert_eq!(added.steps()[0].id().as_str(), "head_2");
+    assert_eq!(added.start(), document.start());
+}
+
+#[test]
+fn each_edit_of_the_steps_keeps_the_reader() {
+    let document = read(&from_reader("r", vec![head("h", 1), head("i", 2)]));
+    let first = Location::of_step(0, Some(document.steps()[0].id().clone()));
+    let count = first.clone().then(Segment::Parameter("n".to_owned()));
+    for edit in [
+        document.remove_step(&first),
+        document.move_step(&first, 1),
+        document.set_argument(&count, Value::Integer(3)),
+    ] {
+        let edit = edit.expect("an edit of the steps");
+        assert_eq!(edit.start(), document.start());
+        assert_eq!(read(&json_of(&edit)), edit);
+    }
 }
 
 #[test]

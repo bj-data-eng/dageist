@@ -332,14 +332,53 @@ impl Step {
     }
 }
 
+/// The reader of a start: a call of a reader entry, with an identifier of its own, which no step
+/// of the query has.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reader {
+    id: StepId,
+    call: Call,
+}
+
+impl Reader {
+    /// The reader `id` that reads by `call`.
+    ///
+    /// The path that the call names is judged when the query runs, by
+    /// [`reader_file`](super::reader_file), and not here.
+    ///
+    /// # Errors
+    ///
+    /// When the call calls no reader entry of the catalogue, or it refuses the arguments. The
+    /// `Location` is relative to the start.
+    pub fn new(id: StepId, call: Call) -> Result<Self, DocumentRefusal> {
+        let entry = checked_entry(&call)?;
+        check_position(CallPosition::Reader, entry).map_err(DocumentRefusal::new)?;
+        Ok(Self { id, call })
+    }
+
+    /// The reader's identifier.
+    #[must_use]
+    pub const fn id(&self) -> &StepId {
+        &self.id
+    }
+
+    /// The call that reads.
+    #[must_use]
+    pub const fn call(&self) -> &Call {
+        &self.call
+    }
+}
+
 /// What a query starts from: what gives the table of its first step.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum Start {
     /// The table that is connected to what holds the query. A document writes no `start` for it.
     #[default]
     ConnectedTable,
     /// An empty table, of zero columns and zero rows, as `pl.LazyFrame()` gives.
     Empty,
+    /// The table that a reader of a file gives.
+    Reader(Reader),
 }
 
 /// A query: a [`Start`] and a list of steps, each building on the table the one before gives, the
@@ -383,12 +422,23 @@ impl Document {
     }
 
     /// The same steps, starting from `start`.
-    #[must_use]
-    pub fn with_start(&self, start: Start) -> Self {
-        Self {
+    ///
+    /// # Errors
+    ///
+    /// When a step has the identifier of the reader of `start`. The `Location` is that step.
+    pub fn with_start(&self, start: Start) -> Result<Self, DocumentRefusal> {
+        if let Start::Reader(reader) = &start
+            && let Some(at) = self.steps.iter().position(|step| step.id == reader.id)
+        {
+            return Err(DocumentRefusal::at(
+                Location::of_step(at, Some(reader.id.clone())),
+                Cause::DuplicateStep(reader.id.clone()),
+            ));
+        }
+        Ok(Self {
             start,
             steps: self.steps.clone(),
-        }
+        })
     }
 
     /// What the query starts from.
@@ -403,7 +453,7 @@ impl Document {
     ///
     /// As [`new`](Self::new).
     pub(super) fn with_steps(&self, steps: Vec<Step>) -> Result<Self, DocumentRefusal> {
-        Ok(Self::new(steps)?.with_start(self.start.clone()))
+        Self::new(steps)?.with_start(self.start.clone())
     }
 
     /// The steps, in the order they run.

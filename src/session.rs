@@ -8,6 +8,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::path::{Path, PathBuf};
 
 use dageist_editor::document::{Document, DocumentRefusal, ReadError};
 use dageist_engine_contract::TimeZonePolicy;
@@ -101,6 +102,7 @@ pub struct Session {
     layout_revision: u64,
     documents: BTreeMap<NodeId, Held>,
     first_revision: u64,
+    folder: Option<PathBuf>,
 }
 
 /// The document a transform starts with: no steps.
@@ -124,7 +126,22 @@ impl Session {
             layout_revision: first_revision,
             documents: BTreeMap::new(),
             first_revision,
+            folder: None,
         }
+    }
+
+    /// The same session, of the workspace in `folder`, which a relative path of a reader is
+    /// inside.
+    #[must_use]
+    pub fn in_folder(mut self, folder: impl Into<PathBuf>) -> Self {
+        self.folder = Some(folder.into());
+        self
+    }
+
+    /// The folder of the session's workspace, and `None` for a session of no workspace.
+    #[must_use]
+    pub fn folder(&self) -> Option<&Path> {
+        self.folder.as_deref()
     }
 
     /// The graph.
@@ -309,6 +326,7 @@ impl Session {
             layout_revision: first_revision,
             documents: held,
             first_revision,
+            folder: None,
         })
     }
 

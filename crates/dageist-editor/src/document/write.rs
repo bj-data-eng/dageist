@@ -50,6 +50,13 @@ fn start(start: &Start) -> Option<Json> {
             "empty".to_owned(),
             Json::Object(Vec::new()),
         )])),
+        Start::Reader(reader) => Some(Json::Object(vec![entry(
+            "reader",
+            Json::Object(vec![
+                entry("id", Json::String(reader.id().as_str().to_owned())),
+                entry("call", call(reader.call())),
+            ]),
+        )])),
     }
 }
 

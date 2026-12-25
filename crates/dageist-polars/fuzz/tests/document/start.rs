@@ -25,6 +25,7 @@ fn from_empty(steps: Vec<Value>) -> Document {
     Document::read(&document(steps), TimeZonePolicy::Validate)
         .expect("a document")
         .with_start(Start::Empty)
+        .expect("an empty table has no identifier")
 }
 
 /// The engine's empty table, as the rows that a run counts and previews.

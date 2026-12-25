@@ -7,7 +7,8 @@ use dageist_catalog::{
 };
 use dageist_editor::allowed::Literal as EditorLiteral;
 use dageist_editor::document::{
-    Document, DocumentRefusal, Start, Step, checked_call, checked_expression, value_from_literal,
+    Document, DocumentRefusal, Reader, Start, Step, checked_call, checked_expression,
+    value_from_literal,
 };
 use dageist_engine_contract::{
     Call, DocumentDtype, Expression, Root, Segment, StepId, TimeZonePolicy, Value,
@@ -23,8 +24,10 @@ use crate::spans::{self, CallSpans, ExpressionSpans, Parts, ValueSpans};
 /// Reads `text` as a step document, strictly.
 ///
 /// The source text is a sequence of method calls on the table of the start: `lf`, the connected
-/// table, or `pl.LazyFrame()`, an empty table. `pl.select(..., eager=False)` is
-/// `pl.LazyFrame().select(...)`. Each call after the start is a step, a method of `LazyFrame`. A
+/// table, `pl.LazyFrame()`, an empty table, or a reader such as `pl.scan_parquet("a.parquet")`.
+/// `pl.select(..., eager=False)` is `pl.LazyFrame().select(...)`. A path that holds `*`, `?` or `[`
+/// is given `glob=False`, without which Python reads it as a pattern. Each call after the start
+/// is a step, a method of `LazyFrame`. A
 /// step that puts `lf` together with other tables, `pl.concat([lf, other])`, stands around the
 /// steps before it, which its first item holds. Every name resolves to an entry of the catalogue,
 /// every argument to a parameter of it, as Python binds them, and every value is read as its
@@ -48,15 +51,35 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
     comments.all_claimed()?;
     let mut made = Vec::new();
     chain.steps(&mut made, policy)?;
-    let stems: Vec<&str> = made
+    // The reader is named with the steps, before them, since no step may have its name.
+    let reader = chain.reader(policy)?;
+    let stems: Vec<&str> = reader
         .iter()
-        .map(|made: &Made| names::stem(names::entry_of(made.step.call())))
+        .map(|reader| names::stem(names::entry_of(&reader.call)))
+        .chain(
+            made.iter()
+                .map(|made: &Made| names::stem(names::entry_of(made.step.call()))),
+        )
         .collect();
-    let given: Vec<Option<&str>> = made
+    let given: Vec<Option<&str>> = reader
         .iter()
-        .map(|made| made.given.as_ref().map(|(name, _)| name.as_str()))
+        .map(|reader| reader.given.as_ref())
+        .chain(made.iter().map(|made| made.given.as_ref()))
+        .map(|given| given.map(|(name, _)| name.as_str()))
         .collect();
-    let chosen = names::default_names(&stems, &given);
+    let mut chosen = names::default_names(&stems, &given).into_iter();
+    let start = match reader {
+        Some(reader) => {
+            let name = chosen.next().unwrap_or_default();
+            let id = StepId::new(name)
+                .map_err(|_| ReadError::new(reader.named_at, Problem::EmptyStepName))?;
+            Start::Reader(
+                Reader::new(id, reader.call)
+                    .map_err(|refusal| refused(reader.named_at, refusal))?,
+            )
+        }
+        None => chain.start(),
+    };
     let mut steps = Vec::with_capacity(made.len());
     for (made, name) in made.iter().zip(chosen) {
         let id = StepId::new(name)
@@ -65,7 +88,7 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
             .map_err(|refusal| refused(Span::default(), refusal))?;
         steps.push(step);
     }
-    let document = Document::new(steps).map_err(|refusal| {
+    let refused_step = |refusal: DocumentRefusal| {
         let span = refusal
             .location()
             .step_index()
@@ -75,14 +98,23 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
             })
             .unwrap_or_default();
         refused(span, refusal)
-    })?;
-    Ok(document.with_start(chain.start()))
+    };
+    let document = Document::new(steps).map_err(refused_step)?;
+    document.with_start(start).map_err(refused_step)
 }
 
 /// A step as it is read, with the name a `# step:` comment gives it and where its own name
 /// stands.
 struct Made {
     step: Step,
+    given: Option<(String, Span)>,
+    named_at: Span,
+}
+
+/// The reader of a start as it is read, with the name a `# step:` comment gives it and where its
+/// own name stands.
+struct MadeReader {
+    call: Call,
     given: Option<(String, Span)>,
     named_at: Span,
 }
@@ -101,8 +133,23 @@ enum Head<'a> {
     Empty,
     /// `pl.select(..., eager=False)`, a select on an empty table.
     Select(Box<Selected<'a>>),
+    /// A reader of a file, such as `pl.scan_parquet(...)`.
+    Reader(Box<ReaderHead<'a>>),
     /// A function of tables around the steps on its first table.
     OfTables(Box<OfTables<'a>>),
+}
+
+/// A reader of a file, such as `pl.scan_parquet(...)`: the start of the query.
+struct ReaderHead<'a> {
+    entry: &'static Entry,
+    function: Group<'a>,
+    /// The arguments of the call without `glob`.
+    arguments: Vec<Argument>,
+    /// Whether the call is given `glob=False`.
+    literal_path: bool,
+    /// The name a `# step:` comment before `pl`, or before the dot of the reader, gives it, with
+    /// the comment's span.
+    given: Option<(String, Span)>,
 }
 
 /// `pl.select(..., eager=False)`: the step `select` on an empty table.
@@ -160,13 +207,7 @@ impl<'a> Chain<'a> {
                     });
                 }
                 if path == SELECT {
-                    let before = comments.claim(start, head.span.start().offset())?;
-                    let given = match (before, step_name(&function)?) {
-                        (Some(_), Some((_, second))) => {
-                            return Err(ReadError::new(second, Problem::TwoStepNames));
-                        }
-                        (before, dot) => before.or(dot),
-                    };
+                    let given = head_name(&function, start, head.span, comments)?;
                     let arguments = without_eager(&function)?;
                     return Ok(Self {
                         head: Head::Select(Box::new(Selected {
@@ -177,9 +218,22 @@ impl<'a> Chain<'a> {
                         groups,
                     });
                 }
-                let is_of_tables =
-                    names::resolve(Owner::Function("polars"), &path).is_ok_and(names::is_of_tables);
-                if !is_of_tables {
+                let resolved = names::resolve(Owner::Function("polars"), &path).ok();
+                if let Some(entry) = resolved.filter(|entry| entry.applies() == Applies::Reader) {
+                    let given = head_name(&function, start, head.span, comments)?;
+                    let (arguments, literal_path) = without_glob(&function)?;
+                    return Ok(Self {
+                        head: Head::Reader(Box::new(ReaderHead {
+                            entry,
+                            function,
+                            arguments,
+                            literal_path,
+                            given,
+                        })),
+                        groups,
+                    });
+                }
+                if !resolved.is_some_and(names::is_of_tables) {
                     return Err(off_the_frame());
                 }
                 let of_tables = OfTables::of(function, start, head.span, comments)?;
@@ -192,13 +246,23 @@ impl<'a> Chain<'a> {
         }
     }
 
-    /// What the steps of the chain start from, which is what the first table of a function of
-    /// tables starts from.
+    /// What the steps of the chain start from where it is no reader, which is what the first
+    /// table of a function of tables starts from. [`reader`](Self::reader) gives the reader of a
+    /// chain that starts from one.
     fn start(&self) -> Start {
         match &self.head {
-            Head::Connected => Start::ConnectedTable,
+            Head::Connected | Head::Reader(_) => Start::ConnectedTable,
             Head::Empty | Head::Select(_) => Start::Empty,
             Head::OfTables(of_tables) => of_tables.first.start(),
+        }
+    }
+
+    /// The reader that the chain starts from, or `None` where it starts from no reader.
+    fn reader(&self, policy: TimeZonePolicy) -> Result<Option<MadeReader>, ReadError> {
+        match &self.head {
+            Head::Connected | Head::Empty | Head::Select(_) => Ok(None),
+            Head::OfTables(of_tables) => of_tables.first.reader(policy),
+            Head::Reader(reader) => reader.made(policy).map(Some),
         }
     }
 
@@ -207,7 +271,7 @@ impl<'a> Chain<'a> {
     fn frame_name(&self) -> &'static str {
         match &self.head {
             Head::Connected => FRAME,
-            Head::Empty | Head::Select(_) => LAZY_FRAME,
+            Head::Empty | Head::Select(_) | Head::Reader(_) => LAZY_FRAME,
             Head::OfTables(of_tables) => of_tables.first.frame_name(),
         }
     }
@@ -215,7 +279,7 @@ impl<'a> Chain<'a> {
     /// Adds the steps of the chain to `made`, in the order they run.
     fn steps(&self, made: &mut Vec<Made>, policy: TimeZonePolicy) -> Result<(), ReadError> {
         match &self.head {
-            Head::Connected | Head::Empty => {}
+            Head::Connected | Head::Empty | Head::Reader(_) => {}
             Head::Select(selected) => {
                 let group = &selected.function;
                 let entry = resolve(Owner::Frame(self.frame_name()), group)?;
@@ -291,6 +355,71 @@ impl<'a> Chain<'a> {
         }
         Ok(())
     }
+}
+
+impl ReaderHead<'_> {
+    /// The reader's call, with its name. A path that Python reads as a pattern needs
+    /// `glob=False`.
+    fn made(&self, policy: TimeZonePolicy) -> Result<MadeReader, ReadError> {
+        let group = &self.function;
+        let (call, spans) = bind(self.entry, &self.arguments, group.name_span(), policy)?;
+        if !self.literal_path
+            && let Some(Value::Path(path)) = call.argument("source")
+            && is_a_pattern(path)
+        {
+            let span = spans.locate(&[Segment::Parameter("source".to_owned())]);
+            return Err(ReadError::new(span, Problem::PathIsAPattern));
+        }
+        Ok(MadeReader {
+            call,
+            given: self.given.clone(),
+            named_at: group.name_span(),
+        })
+    }
+}
+
+/// The name that a `# step:` comment gives the head `function`, before its `pl` at `head` or
+/// before its dot.
+fn head_name<'a>(
+    function: &Group<'a>,
+    start: usize,
+    head: Span,
+    comments: &mut StepComments<'a>,
+) -> Result<Option<(String, Span)>, ReadError> {
+    let before = comments.claim(start, head.start().offset())?;
+    match (before, step_name(function)?) {
+        (Some(_), Some((_, second))) => Err(ReadError::new(second, Problem::TwoStepNames)),
+        (before, dot) => Ok(before.or(dot)),
+    }
+}
+
+/// Whether Python reads `path` as a pattern unless it is given `glob=False`.
+pub(crate) fn is_a_pattern(path: &str) -> bool {
+    path.contains(['*', '?', '['])
+}
+
+/// The arguments of a reader, the call of `group`, without `glob=False`, and whether it was
+/// given. A reader reads one file, so `glob=True` is refused, as is a `glob` in a dict.
+fn without_glob(group: &Group<'_>) -> Result<(Vec<Argument>, bool), ReadError> {
+    let (written, _) = group.called()?;
+    let mut arguments = Vec::with_capacity(written.len());
+    let mut literal_path = false;
+    for argument in written {
+        match &argument.kind {
+            ArgumentKind::Keyword { name, value, .. } if name == "glob" => {
+                let is_false = matches!(
+                    &value.kind,
+                    ExprKind::Literal(literal) if literal.value == LiteralValue::False
+                );
+                if !is_false || literal_path {
+                    return Err(ReadError::new(value.span, Problem::ExpandedPath));
+                }
+                literal_path = true;
+            }
+            _ => arguments.push(argument.clone()),
+        }
+    }
+    Ok((arguments, literal_path))
 }
 
 impl<'a> OfTables<'a> {

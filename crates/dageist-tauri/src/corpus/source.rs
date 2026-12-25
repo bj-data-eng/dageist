@@ -172,11 +172,11 @@ pub(super) fn inputs(other: &BTreeSet<Representative>) -> Inputs {
     inputs
 }
 
-/// The table that `document` runs on: the node's columns that it reads, or the empty table where
-/// its query starts empty.
+/// The table that `document` runs on: the node's columns that it reads, which stand in for the
+/// table of a reader too, or the empty table where its query starts empty.
 fn starting_table(document: &Document, left: &BTreeSet<Representative>) -> DataFrame {
     match document.start() {
-        Start::ConnectedTable => table(left, column_of),
+        Start::ConnectedTable | Start::Reader(_) => table(left, column_of),
         Start::Empty => DataFrame::new(0, Vec::new()).expect("a table of no column and no row"),
     }
 }

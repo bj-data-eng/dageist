@@ -94,7 +94,7 @@ pub enum InputView {
 /// What the node is connected to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct NodeView {
-    /// The table the steps start from, and `None` where the query starts from an empty table,
+    /// The table the steps start from, and `None` where the query gives its table at its start,
     /// which no node gives.
     source: Option<SourceView>,
     /// Every other input, in the order of their names.

@@ -277,7 +277,8 @@ impl Workspace {
     ) -> Result<Self, ErrorView> {
         let policy = backend.engine().time_zone_policy();
         let session = Session::from_saved(saved, first_revision, policy)
-            .map_err(|error| ErrorView::new(format!("opening {}: {error}", root.display())))?;
+            .map_err(|error| ErrorView::new(format!("opening {}: {error}", root.display())))?
+            .in_folder(kept.root());
         Ok(Self::made(session, backend, Keeping::In(Box::new(kept))))
     }
 
@@ -478,7 +479,8 @@ impl Workspace {
         )
         .map_err(|error| ErrorView::new(format!("opening {}: {error}", folder.display())))?;
         let read = Session::from_saved(saved, first_revision, self.engine().time_zone_policy())
-            .map_err(|error| ErrorView::new(format!("opening {}: {error}", folder.display())))?;
+            .map_err(|error| ErrorView::new(format!("opening {}: {error}", folder.display())))?
+            .in_folder(opened.root());
         let cache: Arc<WorkedCache> = Arc::default();
         let (workings, mut stage) = work_out(&read, &cache)?;
         let graph = graph_view_of(&read, &workings);

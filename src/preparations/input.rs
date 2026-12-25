@@ -137,8 +137,9 @@ impl<'a> Lineage<'a> {
     }
 
     /// The lineage of `target` from the source that its rows come from. A transform whose query
-    /// starts empty reads no rows of a source, whatever is connected to it, so neither it nor a
-    /// transform after it has a lineage.
+    /// gives its table at its start reads no rows of a source, whatever is connected to it, so
+    /// neither it nor a transform after it has a lineage. No rows are prepared for a query that
+    /// starts from a reader, or for one after it: each run reads the reader's file (#615).
     fn of(session: &'a Session, target: &NodeId) -> Option<Self> {
         let (document, _) = session.document(target)?;
         if *document.start() != Start::ConnectedTable {
@@ -325,7 +326,8 @@ pub(super) mod tests {
     use std::path::PathBuf;
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
-    use dageist_engine_contract::RequestContext;
+    use dageist_editor::document::Reader;
+    use dageist_engine_contract::{Call, NamedArgument, RequestContext};
     use dageist_engine_contract::{FileFormat, GraphEngine, TimeZonePolicy};
     use dageist_graph::{Edit, Format, InputKind, InputName, Kind};
 
@@ -428,7 +430,7 @@ pub(super) mod tests {
         let revision = session.document(node).expect("a transform").1;
         session
             .edit_document(node, revision, |document| {
-                Ok::<_, std::convert::Infallible>(document.with_start(start))
+                Ok::<_, std::convert::Infallible>(document.with_start(start).expect("a start"))
             })
             .expect("the current document revision")
             .expect("a valid document edit");
@@ -495,6 +497,33 @@ pub(super) mod tests {
         set_start(&mut session, &ancestor, Start::Empty);
         assert!(Key::read(&session, &target).is_none());
         assert!(!key.matches_session(&session));
+    }
+
+    #[test]
+    fn a_query_that_starts_from_a_reader_has_no_key_nor_has_a_transform_after_it() {
+        let files = Directory::new();
+        let path = files.file("source.csv", "value\n1\n");
+        let mut session = Session::new(1);
+        let source = add_source(&mut session, &path);
+        let ancestor = add(&mut session, Kind::Transform, Some(&source));
+        let target = add(&mut session, Kind::Transform, Some(&ancestor));
+        let connected = session.clone();
+        let reader = Reader::new(
+            StepId::new("scan_parquet").expect("an identifier"),
+            Call::from_parts(
+                "polars.scan_parquet",
+                vec![NamedArgument::new(
+                    "source",
+                    Value::Path("/data.parquet".to_owned()),
+                )],
+            ),
+        )
+        .expect("a reader");
+        for node in [&target, &ancestor] {
+            let mut session = connected.clone();
+            set_start(&mut session, node, Start::Reader(reader.clone()));
+            assert!(Key::read(&session, &target).is_none());
+        }
     }
 
     #[test]

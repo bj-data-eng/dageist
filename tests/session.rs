@@ -45,6 +45,7 @@ fn engine() -> &'static InProcessEngine {
 struct InsideTheDocument {
     inside: AtomicBool,
     entered: AtomicUsize,
+    reads: AtomicUsize,
 }
 
 impl InsideTheDocument {
@@ -54,6 +55,11 @@ impl InsideTheDocument {
 
     fn documents_entered(&self) -> usize {
         self.entered.load(Ordering::SeqCst)
+    }
+
+    /// How often the engine was asked to read a file by a reader.
+    fn files_read(&self) -> usize {
+        self.reads.load(Ordering::SeqCst)
     }
 }
 
@@ -75,6 +81,7 @@ impl FrameScans for InsideTheDocument {
         reader: &Call,
         file: &Path,
     ) -> OperationResult<EngineFrame> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
         engine().read_file(request, reader, file)
     }
 

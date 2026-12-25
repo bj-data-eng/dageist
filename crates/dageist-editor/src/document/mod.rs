@@ -2,7 +2,8 @@
 //! catalogue.
 //!
 //! A [`Document`] is a query: a [`Start`] and a list of steps. The start gives the table of the
-//! first step. It is the table connected to what holds the query, or an empty table. Each step is a
+//! first step. It is the table connected to what holds the query, an empty table, or the table
+//! that a [`Reader`] of a file gives. Each step is a
 //! call of a method of a lazy frame, such as `LazyFrame.with_columns`, or of a function of tables,
 //! such as `polars.concat`. The step builds on the table that the step before it gives. The call
 //! has its arguments by the Python name of each parameter, and a parameter that is left out takes
@@ -17,7 +18,8 @@
 //! # The format
 //!
 //! The JSON is an object of `version`, of `steps` and, where the query does not start from the
-//! connected table, of `start`: `{ "empty": {} }` is an empty table. The JSON has a [`VERSION`].
+//! connected table, of `start`: `{ "empty": {} }` is an empty table, and
+//! `{ "reader": { "id": …, "call": … } }` a reader of a file. The JSON has a [`VERSION`].
 //! [`Document::read`] refuses a document of another version, and the engine upgrades no older
 //! document.
 //!
@@ -205,8 +207,8 @@ pub use error::{Cause, DocumentRefusal, ReadError};
 pub(crate) use json::{NotWritten, WrittenNumber, read_number};
 pub use json::{SyntaxError, SyntaxProblem};
 pub use model::{
-    Document, Start, Step, checked_call, checked_expression, column_expression, column_root,
-    literal_expression, value_from_literal,
+    Document, Reader, Start, Step, checked_call, checked_expression, column_expression,
+    column_root, literal_expression, value_from_literal,
 };
 pub use reader::{ReaderRefusal, reader_file};
 pub use run::{Outcome, Report, RowsError, RunError, StepReport};

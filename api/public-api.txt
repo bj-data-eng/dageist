@@ -33,6 +33,7 @@ pub dageist::Problem::ParameterUnreadable
 pub dageist::Problem::ParameterUnreadable::name: dageist_graph::names::ParameterName
 pub dageist::Problem::ParameterUnreadable::reason: alloc::string::String
 pub dageist::Problem::SchemaResolutionFailed(alloc::string::String)
+pub dageist::Problem::StartRefused(dageist_editor::document::reader::ReaderRefusal)
 pub dageist::Problem::StepsStopped
 pub dageist::Problem::TableBesideStart
 impl core::fmt::Display for dageist::Problem
@@ -88,9 +89,11 @@ impl dageist::Session
 pub fn dageist::Session::document(&self, node: &dageist_graph::names::NodeId) -> core::option::Option<(&dageist_editor::document::model::Document, u64)>
 pub fn dageist::Session::edit_document<E>(&mut self, node: &dageist_graph::names::NodeId, revision: u64, make: impl core::ops::function::FnOnce(&dageist_editor::document::model::Document) -> core::result::Result<dageist_editor::document::model::Document, E>) -> core::result::Result<core::result::Result<u64, E>, dageist::DocumentError>
 pub fn dageist::Session::edit_graph(&mut self, revision: u64, edit: &dageist_graph::edit::Edit) -> core::result::Result<core::result::Result<core::option::Option<dageist_graph::names::NodeId>, dageist_graph::edit::EditError>, dageist::Stale>
+pub fn dageist::Session::folder(&self) -> core::option::Option<&std::path::Path>
 pub fn dageist::Session::from_saved(saved: dageist_workspace::Saved, first_revision: u64, policy: dageist_engine_contract::timezone::TimeZonePolicy) -> core::result::Result<Self, dageist::SavedError>
 pub const fn dageist::Session::graph(&self) -> &dageist_graph::graph::Graph
 pub const fn dageist::Session::graph_revision(&self) -> u64
+pub fn dageist::Session::in_folder(self, folder: impl core::convert::Into<std::path::PathBuf>) -> Self
 pub const fn dageist::Session::layout(&self) -> &dageist_graph::layout::Layout
 pub const fn dageist::Session::layout_revision(&self) -> u64
 pub fn dageist::Session::new(first_revision: u64) -> Self

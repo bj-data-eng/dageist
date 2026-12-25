@@ -128,11 +128,13 @@ pub struct StepView {
 }
 
 /// What a query starts from where it is not the connected table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum StartView {
     /// An empty table.
     Empty,
+    /// A reader of a file, by its identifier and its call.
+    Reader { id: String, call: CallView },
 }
 
 /// The start of a query and its steps, in the order they run.
@@ -223,6 +225,10 @@ pub fn document_view(document: &Document) -> DocumentView {
         start: match document.start() {
             Start::ConnectedTable => None,
             Start::Empty => Some(StartView::Empty),
+            Start::Reader(reader) => Some(StartView::Reader {
+                id: reader.id().as_str().to_owned(),
+                call: call_view(reader.call()),
+            }),
         },
         steps: document
             .steps()

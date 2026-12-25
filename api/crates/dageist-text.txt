@@ -7,6 +7,7 @@ pub dageist_text::Problem::CallWithoutName
 pub dageist_text::Problem::Dtype(dageist_engine_contract::dtype::DtypeError)
 pub dageist_text::Problem::EagerSelect
 pub dageist_text::Problem::EmptyStepName
+pub dageist_text::Problem::ExpandedPath
 pub dageist_text::Problem::Form
 pub dageist_text::Problem::Form::expects: &'static str
 pub dageist_text::Problem::Form::found: &'static str
@@ -21,6 +22,7 @@ pub dageist_text::Problem::NoneForAnExpression
 pub dageist_text::Problem::NotCalled
 pub dageist_text::Problem::NotOnTheFrame
 pub dageist_text::Problem::NotTheFirstTable
+pub dageist_text::Problem::PathIsAPattern
 pub dageist_text::Problem::Refused(dageist_editor::document::error::DocumentRefusal)
 pub dageist_text::Problem::ReservedName(alloc::string::String)
 pub dageist_text::Problem::Spread

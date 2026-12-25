@@ -185,7 +185,8 @@ fn selected_from_an_empty_table() -> Case {
             id,
             vec![("exprs", Value::List(vec![Value::Expression(range)]))],
         )
-        .with_start(Start::Empty),
+        .with_start(Start::Empty)
+        .expect("an empty table has no identifier"),
     }
 }
 

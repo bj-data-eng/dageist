@@ -1,17 +1,18 @@
 //! Writing a step document in the text form, which reads back as the same document.
 
 use dageist_catalog::{Entry, Kind, Parameter, Shape, ValueType, Variadic};
-use dageist_editor::document::{Document, Start, Step};
+use dageist_editor::document::{Document, Reader, Start};
 use dageist_engine_contract::{Call, Expression, Location, Root, Segment, Value};
 use dageist_syntax::{Argument, ArgumentKind, Comment, Expr, ExprKind, KEYWORDS, Trailer, print};
 
 use crate::error::{WriteError, WriteProblem};
 use crate::names::{self, FRAME};
+use crate::read::is_a_pattern;
 
-/// The document in the text form: method calls on the table of the start, `lf` or
-/// `pl.LazyFrame()`, with a step to a line, laid out by
-/// [`dageist_syntax::print`]. A step that is a function of tables, such as `concat`, stands around
-/// the steps before it: `pl.concat([lf, other])`, whose first item holds them.
+/// The document in the text form: method calls on the table of the start, `lf`,
+/// `pl.LazyFrame()` or a reader such as `pl.scan_parquet("a.parquet")`, with a step to a line,
+/// laid out by [`dageist_syntax::print`]. A step that is a function of tables, such as `concat`,
+/// stands around the steps before it: `pl.concat([lf, other])`, whose first item holds them.
 ///
 /// A step is written without its name where reading gives it that name, as the step editor names
 /// a new step, and with a `# step:` comment on the line before its dot, or before the `pl` of a
@@ -33,20 +34,28 @@ use crate::names::{self, FRAME};
 /// given no `items`.
 pub fn write(document: &Document) -> Result<String, WriteError> {
     let steps = document.steps();
-    let named = named_steps(steps);
+    let reader = match document.start() {
+        Start::ConnectedTable | Start::Empty => None,
+        Start::Reader(reader) => Some(reader),
+    };
+    // The reader is named with the steps, before them.
+    let ids: Vec<(&Call, &str)> = reader
+        .iter()
+        .map(|reader| (reader.call(), reader.id().as_str()))
+        .chain(steps.iter().map(|step| (step.call(), step.id().as_str())))
+        .collect();
+    let mut named = named_steps(&ids).into_iter();
     let mut written = match document.start() {
         Start::ConnectedTable => Expr::name(FRAME),
         Start::Empty => empty_frame(),
+        Start::Reader(reader) => read_by(reader, named.next().unwrap_or_default())?,
     };
     for (at, (step, named)) in steps.iter().zip(named).enumerate() {
         let location = Location::of_step(at, Some(step.id().clone()));
         let entry = names::entry_of(step.call());
         let (_, attributes) = names::written(entry);
         let comments = if named {
-            vec![Comment::new(format!(
-                " step: {}",
-                step_name(step.id().as_str())
-            ))]
+            vec![step_comment_of(step.id().as_str())]
         } else {
             Vec::new()
         };
@@ -80,6 +89,39 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
         written = Expr::trailed(written, methods);
     }
     Ok(print(&written))
+}
+
+/// The call of the reader `reader`, such as `pl.scan_parquet("a.parquet")`, with a `# step:`
+/// comment before its `pl` where it is `named`. A path that Python reads as a pattern is given
+/// `glob=False`.
+fn read_by(reader: &Reader, named: bool) -> Result<Expr, WriteError> {
+    let call = reader.call();
+    let (_, attributes) = names::written(names::entry_of(call));
+    let mut arguments = arguments(call, &Location::of_start())?;
+    if let Some(Value::Path(path)) = call.argument("source")
+        && is_a_pattern(path)
+    {
+        arguments.push(Argument::new(ArgumentKind::Keyword {
+            name: "glob".to_owned(),
+            name_span: dageist_syntax::Span::default(),
+            value: python(&Value::Boolean(Some(false))),
+        }));
+    }
+    let mut trailers: Vec<Trailer> = attributes
+        .into_iter()
+        .map(|name| attribute(name, Vec::new()))
+        .collect();
+    trailers.push(Trailer::call(arguments));
+    let mut written = Expr::trailed(Expr::name(names::POLARS), trailers);
+    if named && let ExprKind::Trailed(trailed) = &mut written.kind {
+        trailed.comments = vec![step_comment_of(reader.id().as_str())];
+    }
+    Ok(written)
+}
+
+/// The `# step:` comment that names a step or a reader `name`.
+fn step_comment_of(name: &str) -> Comment {
+    Comment::new(format!(" step: {}", step_name(name)))
 }
 
 /// `pl.LazyFrame()`, the table of an empty start.
@@ -180,25 +222,26 @@ pub fn write_expression(
         .expect("an expression is written with no comment, which only a step's name has"))
 }
 
-/// Which steps are written with their names: those reading would name otherwise. Writing a name
-/// takes it before names are made, which can change what another step is made, so the steps to
-/// name are found again until no more are.
-fn named_steps(steps: &[Step]) -> Vec<bool> {
+/// Which of the calls and names `steps` are written with their names, the reader of the start
+/// first: those reading would name otherwise. Writing a name takes it before names are made,
+/// which can change what another step is made, so the steps to name are found again until no
+/// more are.
+fn named_steps(steps: &[(&Call, &str)]) -> Vec<bool> {
     let stems: Vec<&str> = steps
         .iter()
-        .map(|step| names::stem(names::entry_of(step.call())))
+        .map(|(call, _)| names::stem(names::entry_of(call)))
         .collect();
     let mut named = vec![false; steps.len()];
     loop {
         let given: Vec<Option<&str>> = steps
             .iter()
             .zip(&named)
-            .map(|(step, named)| named.then(|| step.id().as_str()))
+            .map(|((_, id), named)| named.then_some(*id))
             .collect();
         let made = names::default_names(&stems, &given);
         let mut more = false;
-        for ((step, made), named) in steps.iter().zip(made).zip(named.iter_mut()) {
-            if !*named && made != step.id().as_str() {
+        for (((_, id), made), named) in steps.iter().zip(made).zip(named.iter_mut()) {
+            if !*named && made != *id {
                 *named = true;
                 more = true;
             }
