@@ -13,12 +13,15 @@
 import type { ArgumentView, CallView } from '@dageist/host';
 
 import type { ExpressionView, Path } from './doc';
+import { conditionId } from './catalogue';
 import {
+  FURTHER_WHENS,
   ROOT_SEGMENT,
   expressionOf,
   namedArgumentOf,
   itemSegment,
   parameterSegment,
+  pathKey,
   rootCall,
 } from './doc';
 
@@ -80,6 +83,24 @@ export function linesPath(group: Path): Path {
 /** Returns the items of a list of lines, or none where it is not given or is not a list. */
 export function itemsOf(lines: ArgumentView | undefined): readonly ArgumentView[] {
   return lines?.kind === 'list' ? lines.items : [];
+}
+
+/**
+ * Returns whether a condition with no predicate in it is a mistake, for the call `call` at
+ * `callPath` that takes it, where the engine puts what is the matter with the step at `problemAt`.
+ * A `when` needs a predicate or a keyword constraint. Of any other call the engine says whether it
+ * runs without a predicate.
+ */
+export function emptyConditionIsWrong(
+  call: CallView,
+  callPath: Path,
+  problemAt: Path | null,
+): boolean {
+  const constraints = namedArgumentOf(call, 'constraints');
+  const constrained = constraints?.kind === 'pairs' && constraints.pairs.length > 0;
+  const isWhen = call.entry === conditionId('when') || FURTHER_WHENS.has(call.entry);
+  if (isWhen && !constrained) return true;
+  return problemAt !== null && pathKey(problemAt) === pathKey(callPath);
 }
 
 /** How a condition is laid out: the word over its lines, and the list the lines are in. */

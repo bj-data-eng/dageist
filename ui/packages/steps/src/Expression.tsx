@@ -925,6 +925,7 @@ export function ExpressionBlocks({
                     contextPositions,
                     contextPositionOfParameter(entry, CONDITION_PREDICATES),
                   )}
+                  call={held.whenCall}
                   tone="function"
                 />
               </Line>
