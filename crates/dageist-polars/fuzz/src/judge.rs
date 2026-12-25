@@ -161,6 +161,12 @@ impl Case {
         working: DataFrame,
         connections: Connections,
     ) -> Result<Self, String> {
+        // A window grouping of more windows than the grids and the campaigns ask for is no cell to
+        // run: Polars reserves memory for its windows, and can fail to end. The guards after it
+        // count an expression once for each window.
+        if crate::window_size::of_connections(text, &working, &connections) {
+            return Err(crate::doc::WINDOW_NOT_ASKED.to_owned());
+        }
         // A sample with replacement that asks Polars for more values than the grids and the
         // campaigns count is no cell to run. It is the first thing read: it needs no entry of the
         // catalogue, and Polars is asked of nothing before it.

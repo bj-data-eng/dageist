@@ -6,9 +6,10 @@
 //! the case is held back where any of these holds:
 //!
 //! - the count writes a numeric value that Polars reads as a count `n`, where
-//!   [`doc::MOST_EXTENSION`] `< n < 2^64`, whatever else the count does with the value. The written
-//!   value holds the case back, both in a count that calls only `polars.lit` and in one that calls
-//!   more;
+//!   [`doc::MOST_EXTENSION`] `< n < 2^64`, or where `n` times the windows of a grouping of the
+//!   document is past [`doc::MOST_EXTENSION`], whatever else the count does with the value. The
+//!   written value holds the case back, both in a count that calls only `polars.lit` and in one
+//!   that calls more;
 //! - the count calls more than `polars.lit`, and the step is a `join_where`
 //!   ([`doc::reads_two_tables`]), whose predicates are evaluated on the pairs of rows of two
 //!   tables, which no count is worked out for;
@@ -48,11 +49,12 @@ use serde_json::{Value, json};
 
 use crate::ask::{self, Connected};
 use crate::doc::{
-    calls_only_literals, changes_it_beyond_a_group_by, changes_what_a_count_reads,
-    counts_of_extension, has_several_steps, is_past_what_is_asked,
+    MOST_EXTENSION, PAST_COUNTS, calls_only_literals, changes_it_beyond_a_group_by,
+    changes_what_a_count_reads, counts_of_extension, has_several_steps, is_past_what_is_asked,
     is_worth_the_same_in_every_context, many, numeric_values_written, reads_two_tables, step,
 };
-use crate::{doc, panics};
+use crate::sample::fragments;
+use crate::{doc, panics, range_size, window_size};
 
 /// Why a case is held back for the count of an `extend_constant` it holds.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -77,10 +79,15 @@ pub fn past_what_is_asked(
     working: &DataFrame,
     connected: Connected<'_>,
 ) -> Option<Held> {
+    let windows = windows_of(text, working);
     counts_of_extension(text).into_iter().find_map(|count| {
+        // The count is asked once in each window of a grouping.
+        let Some(windows) = windows else {
+            return Some(Held::InAContext);
+        };
         if let Some(number) = numeric_values_written(&count)
             .into_iter()
-            .find(|number| is_past_what_is_asked(*number))
+            .find(|number| is_past_in_windows(*number, windows))
         {
             Some(Held::Past(number))
         } else if calls_only_literals(&count) {
@@ -95,6 +102,21 @@ pub fn past_what_is_asked(
             Some(Held::InAContext)
         }
     })
+}
+
+/// The windows of the grouping of the document `text` on `working`, as
+/// [`window_size`](crate::window_size) counts them: 1 where it has none.
+fn windows_of(text: &str, working: &DataFrame) -> Option<f64> {
+    let (read, _) = fragments(text);
+    let mut found = Vec::new();
+    read.iter()
+        .for_each(|parsed| range_size::calls(parsed, &mut found));
+    window_size::windows(&found, &[working]).map(|windows| windows as f64)
+}
+
+/// Whether the count `number`, asked once in each of `windows` windows, is past what is asked.
+fn is_past_in_windows(number: f64, windows: f64) -> bool {
+    is_past_what_is_asked(number) || (number < PAST_COUNTS && number * windows > MOST_EXTENSION)
 }
 
 /// The document that asks what `count` is alone in a `select`.
@@ -524,5 +546,44 @@ mod tests {
             );
             assert_eq!(made.err().as_deref(), Some(doc::EXTENSION_NOT_ASKED));
         }
+    }
+
+    #[test]
+    fn a_count_in_a_window_grouping_is_read_once_for_each_window() {
+        let asked = |table: &DataFrame, entry: &str, length: (&str, &str), count: i64| {
+            let item = expression_from(
+                column_call("i"),
+                vec![extended(one(), integer_literal(count))],
+            );
+            let mut arguments = json!({ "index_column": { "columns": ["i"] } });
+            arguments[length.0] = json!({ "duration": length.1 });
+            let then = vec![call("LazyGroupBy.agg", json!({ "aggs": many(vec![item]) }))];
+            let text = doc::document(vec![
+                json!({ "id": "s", "call": call(entry, arguments), "methods": then }),
+            ]);
+            past_what_is_asked(&text, table, Connected::tables(&|_| None))
+        };
+        // `i` spans 100, so `every` of 10i makes 13 windows: 5,384 values in each are 69,992, and
+        // 5,385 are 70,005.
+        let spread = df!("i" => [0_i64, 1, 100]).expect("a table");
+        let dynamic = "LazyFrame.group_by_dynamic";
+        assert_eq!(asked(&spread, dynamic, ("every", "10i"), 5_384), None);
+        assert_eq!(
+            asked(&spread, dynamic, ("every", "10i"), 5_385),
+            Some(Held::Past(5_385.0))
+        );
+        assert_eq!(
+            asked(&spread, dynamic, ("every", "0i"), 1),
+            Some(Held::InAContext)
+        );
+        // `rolling` has a window for each row: 316 rows of 221 values are 69,836, and of 222 are
+        // 70,152.
+        let rows = df!("i" => (0..316_i64).collect::<Vec<_>>()).expect("a table");
+        let rolling = "LazyFrame.rolling";
+        assert_eq!(asked(&rows, rolling, ("period", "1i"), 221), None);
+        assert_eq!(
+            asked(&rows, rolling, ("period", "1i"), 222),
+            Some(Held::Past(222.0))
+        );
     }
 }

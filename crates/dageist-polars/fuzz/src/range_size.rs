@@ -75,6 +75,7 @@ use crate::doc::MOST_RANGE_VALUES;
 use crate::judge::{Case, Connections};
 use crate::sample::{connected_names, fragments, is_one_step, reads_one_column};
 use crate::shape_size;
+use crate::window_size;
 
 /// The entries that give a range for each row.
 pub(crate) const RANGES: [&str; 5] = [
@@ -954,8 +955,12 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     let Some(rows) = shape_size::rows_made(&found) else {
         return true;
     };
+    // A dynamic grouping evaluates its expressions once for each window.
+    let Some(windows) = window_size::dynamic_windows(&found, tables) else {
+        return true;
+    };
     let tables = Tables::of(tables, lists).paired(&found).widened(rows);
-    let evaluations = evaluations(&found, &tables, &[&MANY_EVALUATIONS]);
+    let evaluations = evaluations(&found, &tables, &[&MANY_EVALUATIONS]).saturating_mul(windows);
     let mut total = 0_u128;
     for (entry, arguments) in found {
         let of_a_row = match entry {

@@ -26,7 +26,9 @@
 //!   is) cannot be read, or its `fraction` is read above [`doc::MOST_SAMPLED_FRACTION`], which the
 //!   check of the builders under `test-util` holds too;
 //! - the product, over the samples with replacement, of the greater of 1 and the size is more than
-//!   [`doc::MOST_GROWTH_OF_SAMPLES`].
+//!   [`doc::MOST_GROWTH_OF_SAMPLES`];
+//! - the document groups a table by windows, and that product times the windows that
+//!   [`window_size`](crate::window_size) counts is more than [`doc::MOST_SAMPLED_IN_WINDOWS`].
 //!
 //! A size is read only as one of these two forms, and every other expression is a size the guard
 //! cannot read:
@@ -67,10 +69,11 @@ use serde_json::Value;
 
 use crate::ask::{Connected, Named};
 use crate::doc::{
-    self, MOST_GROWTH_OF_SAMPLES, MOST_SAMPLED_FRACTION, MOST_SAMPLES_WITH_REPLACEMENT,
+    self, MOST_GROWTH_OF_SAMPLES, MOST_SAMPLED_FRACTION, MOST_SAMPLED_IN_WINDOWS,
+    MOST_SAMPLES_WITH_REPLACEMENT,
 };
 use crate::judge::{Case, Connections};
-use crate::range_size;
+use crate::{range_size, window_size};
 
 /// The entries that sample.
 const SAMPLES: [&str; 2] = ["Expr.sample", "Expr.list.sample"];
@@ -350,7 +353,12 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
         }
         growth *= size.unwrap_or(1.0).max(1.0);
     }
+    // In the windows of a grouping, a row is sampled once for each window that holds it.
+    let Some(windows) = window_size::windows(&found, tables) else {
+        return true;
+    };
     growth > MOST_GROWTH_OF_SAMPLES
+        || (windows > 1 && growth * windows as f64 > MOST_SAMPLED_IN_WINDOWS)
 }
 
 /// The same for the document `text` of a case: the tables are the working one and each connected
@@ -1154,5 +1162,38 @@ mod tests {
             &three(),
             Connected::tables(&|_| None)
         ));
+    }
+
+    #[test]
+    fn a_sample_in_a_window_grouping_is_counted_once_for_each_window() {
+        // One row at 0, so `period` of 6,248i at `every` of 1i makes 6,250 windows: a sample of 16
+        // values in each is 100,000 values, and one more window is 100,016.
+        let held = |table: &DataFrame, entry: &str, length: (&str, &str)| {
+            let item = expression_from(
+                column_call("i"),
+                vec![call(
+                    "Expr.sample",
+                    replacing(json!({ "n": integer_literal(16) })),
+                )],
+            );
+            let mut arguments = json!({ "index_column": { "columns": ["i"] } });
+            arguments[length.0] = json!({ "duration": length.1 });
+            if length.0 == "period" && entry == "LazyFrame.group_by_dynamic" {
+                arguments["every"] = json!({ "duration": "1i" });
+            }
+            let then = vec![call("LazyGroupBy.agg", json!({ "aggs": many(vec![item]) }))];
+            let text = document(vec![
+                json!({ "id": "s", "call": call(entry, arguments), "methods": then }),
+            ]);
+            past_what_is_asked(&text, &[table], &[])
+        };
+        let one = df!("i" => [0_i64]).expect("a table");
+        let dynamic = "LazyFrame.group_by_dynamic";
+        assert!(!held(&one, dynamic, ("period", "6248i")));
+        assert!(held(&one, dynamic, ("period", "6249i")));
+        assert!(held(&one, dynamic, ("every", "0i")));
+        // `rolling` has a window for each row, and past 316 rows they cannot be bounded.
+        let rows = df!("i" => (0..317_i64).collect::<Vec<_>>()).expect("a table");
+        assert!(held(&rows, "LazyFrame.rolling", ("period", "1i")));
     }
 }

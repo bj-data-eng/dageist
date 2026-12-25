@@ -17,6 +17,8 @@
 //! Polars' answer: the callers run these under `catch_unwind`. A panic on a thread of Polars' own
 //! does not reach it.
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
 use crate::entry_of;
 use dageist_catalog::allowed::{Context, ContextPosition, Representative};
 use dageist_catalog::call::{JOIN_WHERE, join_where_suffix};
@@ -321,11 +323,13 @@ pub fn claimed_classes(
     (root, methods)
 }
 
-/// Why Polars is not asked of `step` on `source`, where it is not: it holds a sample with
-/// replacement, a range for each row, a `repeat_by`, a `reshape` or a `hist` of more than the grids
-/// and the campaigns count.
+/// Why Polars is not asked of `step` on `source`, where it is not: it holds a window grouping, a
+/// sample with replacement, a range for each row, a `repeat_by`, a `reshape` or a `hist` of more
+/// than the grids and the campaigns count.
 fn not_asked(step: &Step, source: &DataFrame, tables: Tables) -> Option<&'static str> {
-    if crate::sample::past_what_is_asked_of_step(step, source, tables) {
+    if crate::window_size::past_what_is_asked_of_step(step, source, tables) {
+        Some(crate::doc::WINDOW_NOT_ASKED)
+    } else if crate::sample::past_what_is_asked_of_step(step, source, tables) {
         Some(crate::doc::SAMPLE_NOT_ASKED)
     } else if crate::range_size::past_what_is_asked_of_step(step, source, tables) {
         Some(crate::doc::RANGE_NOT_ASKED)
@@ -474,6 +478,18 @@ pub fn plan_of(steps: &[Step], source: LazyFrame, tables: Tables) -> Result<Lazy
             .collect_schema()
             .map_err(|error| first_line(&error.to_string()))?;
         let source = DataFrame::empty_with_schema(&schema);
+        // A window grouping reads the rows that the steps before it leave: they are executed, so
+        // that its windows are counted on them.
+        if crate::window_size::groups_by_windows(step) {
+            let rows = catch_unwind(AssertUnwindSafe(|| frame.clone().collect()));
+            let held = match rows {
+                Ok(Ok(rows)) => crate::window_size::past_what_is_asked_of_step(step, &rows, tables),
+                _ => true,
+            };
+            if held {
+                return Err(crate::doc::WINDOW_NOT_ASKED.to_owned());
+            }
+        }
         if crate::sample::past_what_is_asked_of_step(step, &source, tables) {
             return Err(crate::doc::SAMPLE_NOT_ASKED.to_owned());
         }

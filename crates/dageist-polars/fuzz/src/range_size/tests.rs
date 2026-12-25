@@ -974,3 +974,29 @@ fn a_predicate_of_join_where_is_counted_on_every_pair_of_rows() {
     assert!(!past_what_is_asked(&windowed(1_234), &tables, &[]));
     assert!(past_what_is_asked(&windowed(1_235), &tables, &[]));
 }
+
+#[test]
+fn an_expression_of_a_dynamic_grouping_is_counted_once_for_each_window() {
+    // `i` spans 100, so `every` of 1i makes (100 + 1) / 1 + 2 = 103 windows, each counted for the
+    // three rows: 323 values a row are 99,807, and 324 are 100,116.
+    let table = df!("i" => [0_i64, 1, 100]).expect("a table");
+    let held = |every: &str, end: i64| {
+        let ranges = range("polars.int_ranges", ints(0, end));
+        let grouping = json!({
+            "index_column": { "columns": ["i"] },
+            "every": { "duration": every },
+        });
+        let then = vec![call(
+            "LazyGroupBy.agg",
+            json!({ "aggs": many(vec![ranges]) }),
+        )];
+        let text = document(vec![
+            json!({ "id": "s", "call": call("LazyFrame.group_by_dynamic", grouping), "methods": then }),
+        ]);
+        past_what_is_asked(&text, &[&table], &[])
+    };
+    assert!(!held("1i", 323));
+    assert!(held("1i", 324));
+    // Windows that cannot be bounded hold the case.
+    assert!(held("0i", 1));
+}

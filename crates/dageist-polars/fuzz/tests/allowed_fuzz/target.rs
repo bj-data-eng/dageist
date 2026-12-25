@@ -714,6 +714,13 @@ fn extension_is_past_what_is_asked(case: &Case) -> bool {
         })
 }
 
+/// Whether a `rolling` or a `group_by_dynamic` in the case can make more windows than the grids and
+/// the campaigns ask of Polars, on the rows of any of the tables the case is run on. Polars
+/// reserves memory for its windows before it refuses anything, and can fail to end.
+pub(super) fn window_is_past_what_is_asked(case: &Case) -> bool {
+    past_on_every_table(case, dageist_polars_fuzz::window_size::past_what_is_asked)
+}
+
 /// Whether a sample with replacement in the case asks Polars for more values than the grids and the
 /// campaigns count, on the rows of any of the tables the case is run on: the sample, its rows
 /// again, with a null in each and tied. Polars draws such a sample at once and refuses no size
@@ -809,6 +816,15 @@ impl CaseTarget for AllowedTarget {
                 "the case holds no method in focus",
             )?));
         }
+        // Polars makes the windows of a grouping and reserves memory for them before it refuses
+        // anything, so a case of more is drawn again. The guards after it count an expression once
+        // for each window.
+        if window_is_past_what_is_asked(&case) {
+            tally("drawn again: a window grouping that is no cell to run");
+            return Ok(Generation::Rejected(GenerationRejection::new(
+                dageist_polars_fuzz::doc::WINDOW_NOT_ASKED,
+            )?));
+        }
         // Polars builds the column of the count `extend_constant` adds at once, so a case that asks
         // it for more values than a grid does, of a count it reads, is drawn again, as the cases
         // of the grids that name it unbuildable are.
@@ -861,7 +877,11 @@ impl CaseTarget for AllowedTarget {
 
     fn evaluate(&self, case: &Case) -> Result<CaseOutcome> {
         // A kept case, a replay and a candidate of the reducer never pass `generate`, so the size
-        // of a sample is read here before anything is asked.
+        // of its windows and of a sample is read here before anything is asked.
+        if window_is_past_what_is_asked(case) {
+            tally("a window grouping that is no cell to run");
+            return CaseOutcome::unsupported(dageist_polars_fuzz::doc::WINDOW_NOT_ASKED);
+        }
         if sample_is_past_what_is_asked(case) {
             tally("a sample that is no cell to run");
             return CaseOutcome::unsupported(dageist_polars_fuzz::doc::SAMPLE_NOT_ASKED);
