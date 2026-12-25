@@ -50,6 +50,10 @@ pub(super) fn last(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError
     })
 }
 
+pub(super) fn item(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.item(arguments.boolean("allow_empty", false)?))
+}
+
 pub(super) fn cum_sum(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.cum_sum(arguments.boolean("reverse", false)?))
 }

@@ -77,6 +77,7 @@ mod set_sorted;
 mod shapes;
 mod shift_contexts;
 mod shift_fill;
+mod single_value;
 mod sorted_and_shuffled;
 mod str_many;
 mod string_conversions;

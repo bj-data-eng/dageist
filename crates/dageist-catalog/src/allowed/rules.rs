@@ -244,6 +244,12 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::IsInTakesAList => {
             "`other` of `is_in` must be a `List` or `Array` one level deeper than the expression. Implode it, or give a list literal."
         }
+        // Polars refuses another number of values at execution, in the in-memory and the streaming
+        // engine, "aggregation 'item' expected a single value". A count that the arguments fix, as
+        // of `head(0)` or a range of four values, is refused whatever the rows.
+        Rule::ItemTakesOneValue => {
+            "`item` takes exactly one value, or none with `allow_empty=True`. Reduce the expression to one value, as `first` does."
+        }
         // Polars refuses the repeated pair; a name repeated on one side, paired with keys of
         // distinct names, is taken.
         Rule::JoinKeyNamesAreNotRepeated => {
@@ -896,6 +902,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::GroupWindowReadsTheTable
         | Rule::GroupedNamesAreDistinct
         | Rule::IsInTakesAList
+        | Rule::ItemTakesOneValue
         | Rule::KeptOrderNeedsKeysOfTheRows
         | Rule::KeyFlagsAreOneForEachKey
         | Rule::UniqueKeysAreNotEmpty
@@ -2813,6 +2820,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::FieldNamesFitTheStruct
         | Rule::GroupedNamesAreDistinct
         | Rule::IsInTakesAList
+        | Rule::ItemTakesOneValue
         | Rule::OneColumnIsNeeded
         | Rule::ParameterTakesOneValue
         | Rule::StructArithmeticNeedsNumbers

@@ -723,6 +723,7 @@ export const RULE_NAMES = [
   'struct-arithmetic-needs-numbers',
   'to-struct-names-are-distinct',
   'is-in-takes-a-list',
+  'item-takes-one-value',
   'having-gives-one-value',
   'integer-base-fits-thirty-two-bits',
   'having-casts-to-boolean',

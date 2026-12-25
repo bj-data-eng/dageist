@@ -589,6 +589,15 @@ pub enum Rule {
     /// The catalogue omits the form, as the list of its omitted forms records, and the tables never
     /// execute it.
     IsInTakesAList,
+    /// `item` is not applied to an expression whose count of values is known not to be 1, or, with
+    /// `allow_empty`, 0 or 1: Polars refuses `item` at execution where it gets another number of
+    /// values, `aggregation 'item' expected a single value`, in the in-memory and the streaming
+    /// engine, whether the table has rows or not, in a `select`. In `agg` and `over` on a table
+    /// with no rows, Polars has no group and refuses no count there. In a sort key, an `order_by`
+    /// or the key of `sort_by` or `top_k_by` that is a scalar, it skips the count on a table with
+    /// rows too. The rule is stricter than Polars in those places. A count that the rows or the
+    /// data decide is left to Polars.
+    ItemTakesOneValue,
     /// A `Datetime` built with time unit `ns` from literal components is one an `i64` of
     /// nanoseconds holds, and has no component that is not a literal: Polars converts the
     /// components with chrono, and unwraps the conversion of a `Datetime` that an `i64` of
@@ -811,7 +820,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 123] = [
+    pub const ALL: [Self; 124] = [
         Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
@@ -867,6 +876,7 @@ impl Rule {
         Self::HolidaysAreAListOfDates,
         Self::IntegerBaseFitsThirtyTwoBits,
         Self::IsInTakesAList,
+        Self::ItemTakesOneValue,
         Self::JoinKeyNamesAreNotRepeated,
         Self::JoinWherePredicateIsElementwise,
         Self::JoinWherePredicateIsNoSelection,
@@ -1000,6 +1010,7 @@ impl Rule {
             Self::IntegerBaseFitsThirtyTwoBits => "integer-base-fits-thirty-two-bits",
             Self::JsonPathIsValid => "json-path-is-valid",
             Self::IsInTakesAList => "is-in-takes-a-list",
+            Self::ItemTakesOneValue => "item-takes-one-value",
             Self::JoinKeyNamesAreNotRepeated => "join-key-names-are-not-repeated",
             Self::JoinWherePredicateIsElementwise => "join-where-predicate-is-elementwise",
             Self::JoinWherePredicateIsNoSelection => "join-where-predicate-is-no-selection",

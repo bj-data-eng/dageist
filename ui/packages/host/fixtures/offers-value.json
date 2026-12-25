@@ -2939,6 +2939,20 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.item",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "resultLength": "scalar",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.kurtosis",
       "verdict": {
         "kind": "allowed",
@@ -3284,6 +3298,25 @@
           "statement": null,
           "detail": null,
           "polars": "expected List data type for list operation, got: Datetime('μs')"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.list.item",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schemaResolution"
+          },
+          "reason": "list.agg operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "list.agg operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,

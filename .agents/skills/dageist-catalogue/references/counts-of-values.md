@@ -19,7 +19,7 @@ change to one. Each fact has one owner. Read the fact there.
 | The methods that the catalogue leaves out, with the reason for each | [left_out.rs](../../../../crates/dageist-catalog/src/left_out.rs) |
 
 These rules concern counts: `values-meet-in-count`, `window-input-is-not-counted`,
-`parameter-takes-one-value`, `pivot-aggregate-gives-one-value`,
+`parameter-takes-one-value`, `item-takes-one-value`, `pivot-aggregate-gives-one-value`,
 `rolling-key-matches-the-values`, `ewm-key-matches-the-values` and
 `key-is-elementwise`.
 
@@ -46,6 +46,7 @@ for a cell that differs. Read these before you judge a cell of the method.
 | `hist` | [histograms.rs](../../../../crates/dageist-polars/fuzz/tests/grids/histograms.rs) |
 | `is_in` and `implode` | [membership.rs](../../../../crates/dageist-polars/fuzz/tests/grids/membership.rs) and [join_keys.rs](../../../../crates/dageist-polars/fuzz/tests/grids/join_keys.rs) |
 | `append`, `extend_constant` and `arg_true` | [lengths.rs](../../../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) |
+| `item` and `list.item` | [single_value.rs](../../../../crates/dageist-polars/fuzz/tests/grids/single_value.rs) |
 | The ranges and `repeat` | [ranges.rs](../../../../crates/dageist-polars/fuzz/tests/grids/ranges.rs), [range_counts.rs](../../../../crates/dageist-polars/fuzz/tests/grids/range_counts.rs) and [repeat_count.rs](../../../../crates/dageist-polars/fuzz/tests/grids/repeat_count.rs) |
 
 The aggregates of a column, such as `mean`, `quantile`, `arg_max` and the

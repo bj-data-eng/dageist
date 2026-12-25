@@ -1855,6 +1855,16 @@ fn known() -> Vec<Known<Kind>> {
         ])
         .shared(),
     );
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("call after", "Expr.item"),
+            "the data decide how many elements an explode gives, which the walk leaves to Polars: \
+             Polars refuses `item` of another number of values than one at execution",
+        )
+        .saying("aggregation 'item' expected a single value, got")
+        .shared(),
+    );
     known
 }
 

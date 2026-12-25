@@ -1489,6 +1489,16 @@ fn known() -> Vec<Known<Kind>> {
     known.push(super::samples::known_a_sample_the_rows_decide(
         Pattern::new().is("call after", "Expr.sample"),
     ));
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("call after", "Expr.item"),
+            "the rows decide how many values `item` follows, which the walk leaves to Polars: \
+             Polars refuses another number of values than one at execution",
+        )
+        .saying("aggregation 'item' expected a single value, got")
+        .shared(),
+    );
     known.extend(
         [
             Known::new(

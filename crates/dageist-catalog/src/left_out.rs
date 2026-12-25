@@ -169,14 +169,6 @@ pub fn left_out() -> &'static [LeftOut] {
 //   column are not yet supported", which no dtype tells, and `Expr.interpolate` is accepted or
 //   refused by the rows alike, as the note before it says: they wait for a way to say that a column
 //   holds no null.
-// - `Expr.item` gives the single value of an expression and refuses one that has none or more than
-//   one, with "aggregation 'item' expected a single value, got 4 values". The shapes of the walk
-//   say when it is accepted without the rows: after a scalar, which it gives again, and after a
-//   count of exactly one; and when it is refused: after a count of more than one, and after none
-//   unless `allow_empty` says so. What it is for is to find out that a table holds one row, and the
-//   rows are no shape of the walk: the editor, which is strict where the data decide, would refuse
-//   it there, so what it would accept is a call that gives back the value it is given. It waits for
-//   a way to say how many rows a table has; `allow_empty` only admits a table of no rows.
 // - `Expr.struct.with_fields`, `Expr.struct.eval` and `polars.field` take a body whose `field(...)`
 //   reads the fields of the one struct it is a body of, the shape that `list.eval` is of lists: a
 //   position that no table is measured in and that gives what its body gives. They wait for the
@@ -189,7 +181,6 @@ pub fn left_out() -> &'static [LeftOut] {
 //   inner dtype:
 //   - `list.agg`, `eval` and `filter` and `arr.agg` and `eval` take a body whose `element()` is one
 //     list's elements, a position that no table is measured in and that gives what its body gives;
-//     `list.item` is the body `element().item()`;
 //   - `list.to_map` gives a dtype that is not a class.
 // - `polars.concat` takes several tables, which are no receiver of a step: a step is a method of
 //   the table before it, and a function that gives a table from a list of them is not an entry of
@@ -277,12 +268,10 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.inspect", Reason::NeverOffered),
     LeftOut::new("Expr.interpolate", Reason::NotYetCatalogued),
     LeftOut::new("Expr.interpolate_by", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.item", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.__getitem__", Reason::NeverOffered),
     LeftOut::new("Expr.list.agg", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.filter", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.item", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.to_map", Reason::NotYetCatalogued),
     LeftOut::new("Expr.map.contains_key", Reason::NotYetCatalogued),
     LeftOut::new("Expr.map.entries", Reason::NotYetCatalogued),

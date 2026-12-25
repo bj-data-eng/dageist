@@ -2483,7 +2483,7 @@ fn the_engine_takes_the_elementwise_predicates_of_join_where() {
 
 /// The calls that the engine refuses as not elementwise with the arguments of the receiver's
 /// class.
-const NOT_ELEMENTWISE_CALLS: [&str; 117] = [
+const NOT_ELEMENTWISE_CALLS: [&str; 118] = [
     "Expr.all",
     "Expr.any",
     "Expr.append",
@@ -2533,6 +2533,7 @@ const NOT_ELEMENTWISE_CALLS: [&str; 117] = [
     "Expr.is_last_distinct",
     "Expr.is_sorted",
     "Expr.is_unique",
+    "Expr.item",
     "Expr.kurtosis",
     "Expr.last",
     "Expr.len",
@@ -2660,7 +2661,7 @@ const READS_OTHER_ROWS: &str = "it aggregates, appends, filters or reads the row
 
 /// The calls for which the search finds nothing that the engine takes on the table of rows, each
 /// with why, beside those of [`NOT_ELEMENTWISE_CALLS`].
-const NOT_COMPARED: [(&str, &str); 36] = [
+const NOT_COMPARED: [(&str, &str); 37] = [
     ("Expr.alias", ADDS_AN_ALIAS),
     ("polars.arg_sort_by", ADDS_AN_ALIAS),
     ("polars.cum_sum_horizontal", ADDS_AN_ALIAS),
@@ -2702,6 +2703,11 @@ const NOT_COMPARED: [(&str, &str); 36] = [
     (
         "Expr.list.to_array",
         "it takes sub-lists of one width, which no column of a class of the world holds",
+    ),
+    (
+        "Expr.list.item",
+        "the column of each class of lists of the world holds a sub-list of two values, of which \
+         Polars refuses `list.item` at execution",
     ),
 ];
 

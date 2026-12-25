@@ -984,6 +984,10 @@
       "statement": "`other` of `is_in` must be a `List` or `Array` one level deeper than the expression. Implode it, or give a list literal."
     },
     {
+      "name": "item-takes-one-value",
+      "statement": "`item` takes exactly one value, or none with `allow_empty=True`. Reduce the expression to one value, as `first` does."
+    },
+    {
       "name": "join-key-names-are-not-repeated",
       "statement": "A join must not pair the same two key names twice. Remove the repeated pair, or add a renamed column with `with_columns` in a step before the join."
     },

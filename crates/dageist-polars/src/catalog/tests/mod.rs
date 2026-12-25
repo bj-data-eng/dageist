@@ -35,6 +35,7 @@ mod registry;
 mod reinterpret;
 mod sample;
 mod shapes;
+mod single_value;
 mod sorted_and_shuffled;
 mod statistics;
 mod strings;

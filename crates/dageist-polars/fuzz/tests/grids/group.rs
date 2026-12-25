@@ -867,6 +867,13 @@ fn every_aggregate_over_every_class_is_what_polars_says_in_agg() {
              floating-point literal (#259)",
         )
         .saying("expected: integer type"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("method", "Expr.item"),
+            "a group holds as many values as its rows, which the walk leaves to Polars: Polars \
+             refuses `item` of a group of more than one value at execution",
+        )
+        .saying("aggregation 'item' expected a single value, got"),
     ];
     known.extend(known_measured_in_a_select());
     known.extend(known_strings_measured_as_1d());

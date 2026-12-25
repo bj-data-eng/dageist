@@ -40,7 +40,7 @@ methods the tables judge such a call by no class. Four items decide this.
 
 The entries are in [entries.rs](../../../../crates/dageist-catalog/src/entries.rs), and the
 [catalogue reference](../../../../docs/reference/catalogue.md) lists them. The builders follow
-Python's builders. `first`, `last`, `n_unique`, `any`, `all`, `reverse`, `unique` and
+Python's builders. `first`, `last`, `item`, `n_unique`, `any`, `all`, `reverse`, `unique` and
 `arr.reverse` are an evaluation over the elements of one list, as Python builds them.
 
 The role of a parameter decides how a numeric literal without an explicit dtype adapts to the inner

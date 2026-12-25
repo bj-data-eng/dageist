@@ -2038,3 +2038,70 @@ fn a_hist_given_two_refused_arguments_is_refused_for_the_one_python_reads_first(
         assert_eq!(refusal.refusal().source(), RefusalSource::Rule(rule));
     }
 }
+
+/// `item` of `calls` after the column `a`, in a select.
+fn item_after(calls: Vec<Value>, allow_empty: bool) -> Walk {
+    let mut calls = calls;
+    calls.push(call(
+        "Expr.item",
+        json!({ "allow_empty": { "boolean": allow_empty } }),
+    ));
+    select_of(vec![on("a", calls)])
+}
+
+fn sum() -> Value {
+    call("Expr.sum", json!({}))
+}
+
+/// The sum of `a` and then the sum again, which are two values.
+fn two_sums() -> Vec<Value> {
+    vec![
+        sum(),
+        call(
+            "Expr.append",
+            json!({ "other": col_then("a", vec![sum()]) }),
+        ),
+    ]
+}
+
+/// The rule that refused the walk, if one did.
+fn refused_by(walk: &Walk) -> Option<RefusalSource> {
+    walk.refusal().map(|refusal| refusal.refusal().source())
+}
+
+#[test]
+fn item_is_refused_after_a_count_that_is_known_not_to_be_one() {
+    let rule = Some(RefusalSource::Rule(Rule::ItemTakesOneValue));
+    // Two sums are 2 values, a sum's first 0 rows are none, and a column's first 0 rows are at
+    // most none.
+    assert_eq!(refused_by(&item_after(two_sums(), false)), rule);
+    assert_eq!(refused_by(&item_after(two_sums(), true)), rule);
+    assert_eq!(refused_by(&item_after(vec![sum(), head(0)], false)), rule);
+    assert_eq!(refused_by(&item_after(vec![head(0)], false)), rule);
+    // `allow_empty` takes none, and the one run of a sum is one value.
+    assert_eq!(refused_by(&item_after(vec![sum(), head(0)], true)), None);
+    assert_eq!(refused_by(&item_after(vec![head(0)], true)), None);
+    let one_run = vec![sum(), call("Expr.rle", json!({}))];
+    assert_eq!(refused_by(&item_after(one_run, false)), None);
+}
+
+#[test]
+fn item_is_left_to_polars_where_the_rows_or_the_data_decide_the_count() {
+    // The rows, at most two values, at most one, and a scalar.
+    for calls in [
+        Vec::new(),
+        vec![head(2)],
+        vec![head(1)],
+        vec![call("Expr.sum", json!({}))],
+    ] {
+        for allow_empty in [false, true] {
+            let walk = item_after(calls.clone(), allow_empty);
+            assert_eq!(walk.refusal(), None, "{calls:?} {allow_empty}");
+            assert_eq!(
+                last_after(item(&walk, 0)),
+                after(Representative::Int64, ResultLength::Scalar),
+                "{calls:?} {allow_empty}"
+            );
+        }
+    }
+}

@@ -1200,11 +1200,14 @@ fn each_method_on_each_class_is_what_polars_says_in_a_select() {
     columns.extend(["empty_lists", WIDE].map(str::to_owned));
     columns.extend(FLAT_COLUMNS.map(str::to_owned));
     columns.extend(BEYOND.map(str::to_owned));
-    let known = [Known::new(
-        Kind::Unknown,
-        Pattern::new().one_of("column", BEYOND),
-        "the walk has no measured class for a list of lists, arrays or structs",
-    )];
+    let known = [
+        Known::new(
+            Kind::Unknown,
+            Pattern::new().one_of("column", BEYOND),
+            "the walk has no measured class for a list of lists, arrays or structs",
+        ),
+        known_the_values_of_a_sub_list(),
+    ];
     namespace_grid(
         "list-and-array-methods-in-select",
         &[Context::Select],
@@ -1212,6 +1215,17 @@ fn each_method_on_each_class_is_what_polars_says_in_a_select() {
     )
     .judge(judge_namespace)
     .assert_agree(&known, 8_874);
+}
+
+/// What the rows decide of `list.item`.
+fn known_the_values_of_a_sub_list() -> Known<Kind> {
+    Known::new(
+        Kind::PolarsRefusesOnly,
+        Pattern::new().is("method", "list.item {}"),
+        "the rows decide how many values a sub-list holds, which the walk leaves to Polars: Polars \
+         refuses `list.item` of a sub-list of no value or of more than one at execution",
+    )
+    .saying("aggregation 'item' expected a single value, got")
 }
 
 fn known_outside_select() -> Vec<Known<Kind>> {
@@ -1279,6 +1293,7 @@ fn known_outside_select() -> Vec<Known<Kind>> {
             "window-input-is-not-counted",
         ]),
     );
+    known.push(known_the_values_of_a_sub_list());
     let list_statistics = ["list.std ", "list.var "];
     let contexts = ["FilterContinued", "JoinKey", "ShiftFill", "Sort"];
     for (class, methods, contexts, refusal) in [
@@ -1600,7 +1615,7 @@ fn option_arguments(setting: &axes::Setting, entry: &Entry) -> Value {
 /// Why each item of the inventory of a list or an array namespace, which these grids do not cross,
 /// is left out: what the catalogue does not hold, and the methods that take another list, which the
 /// grids of `list_pairs` hold.
-const SET_ASIDE: [(&str, &str); 17] = [
+const SET_ASIDE: [(&str, &str); 16] = [
     (
         "Expr.list.agg",
         "it takes a body whose element() is one sub-list's elements, a position no table is \
@@ -1625,10 +1640,6 @@ const SET_ASIDE: [(&str, &str); 17] = [
         "Expr.arr.eval",
         "it takes a body whose element() is one sub-array's elements, a position no table is \
          measured in",
-    ),
-    (
-        "Expr.list.item",
-        "it is the body element().item(), which no table is measured in",
     ),
     (
         "Expr.list.sample",

@@ -6013,6 +6013,40 @@
       "parameters": []
     },
     {
+      "id": "Expr.item",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "item",
+      "hint": "single value",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "allow_empty",
+          "shown": "allow_empty",
+          "hint": "give null where there is no value",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.kurtosis",
       "applies": "expression",
       "grouped": null,
@@ -6711,6 +6745,40 @@
             "kind": "integer",
             "value": 5,
             "shown": "5"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.list.item",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "list.item",
+      "hint": "single value of each sub-list",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "allow_empty",
+          "shown": "allow_empty",
+          "hint": "give null for an empty sub-list",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
           },
           "contextPosition": null,
           "columnsOf": null,

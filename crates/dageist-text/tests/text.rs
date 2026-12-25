@@ -1517,3 +1517,17 @@ fn an_expression_among_the_edges_of_a_histogram_is_refused_as_no_numeric_value()
         "an integer, a float or None",
     );
 }
+
+#[test]
+fn item_of_a_column_and_of_each_sub_list_is_written_as_python_calls_it_and_read_back() {
+    for text in [
+        "lf.select(pl.col(\"a\").item())\n",
+        "lf.select(pl.col(\"a\").item(allow_empty=True))\n",
+        "lf.select(pl.col(\"a\").list.item())\n",
+        "lf.select(pl.col(\"a\").list.item(allow_empty=True))\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+    }
+}

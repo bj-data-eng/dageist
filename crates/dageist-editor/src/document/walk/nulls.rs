@@ -238,6 +238,7 @@ pub(super) fn keeps_a_null(method: &Call) -> bool {
     matches!(
         method.entry_id(),
         "Expr.first"
+            | "Expr.item"
             | "Expr.last"
             | "Expr.max"
             | "Expr.min"

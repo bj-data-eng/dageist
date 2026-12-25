@@ -1420,6 +1420,7 @@ pub dageist_engine_contract::Rule::HistTakesBinsOrABinCount
 pub dageist_engine_contract::Rule::HolidaysAreAListOfDates
 pub dageist_engine_contract::Rule::IntegerBaseFitsThirtyTwoBits
 pub dageist_engine_contract::Rule::IsInTakesAList
+pub dageist_engine_contract::Rule::ItemTakesOneValue
 pub dageist_engine_contract::Rule::JoinKeyNamesAreNotRepeated
 pub dageist_engine_contract::Rule::JoinWherePredicateIsElementwise
 pub dageist_engine_contract::Rule::JoinWherePredicateIsNoSelection
@@ -1489,7 +1490,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 123]
+pub const dageist_engine_contract::Rule::ALL: [Self; 124]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

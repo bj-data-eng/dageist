@@ -254,6 +254,9 @@ const EWM_HALF_LIFE: Parameter = required("half_life", Kind::Duration, Shape::On
     .keyword_only()
     .holding_a_duration_string(DurationUse::HalfLife);
 
+/// `allow_empty` of `item`: whether no value gives a null and not an error.
+const ALLOW_EMPTY: Parameter = boolean("allow_empty", "False").keyword_only();
+
 /// `ddof` of a rolling standard deviation and variance: Python takes it by its name only there.
 const ROLLING_DDOF: Parameter = DDOF.keyword_only();
 
@@ -2015,6 +2018,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.item"),
+        family: Family::Rows,
+        accepts: ANY,
+        parameters: &[ALLOW_EMPTY],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.kurtosis"),
         family: Family::Aggregate,
         accepts: MOMENTS,
@@ -2198,6 +2209,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             optional("n", Kind::Expression(INTEGER), Shape::One, "5").with_role(Role::Count)
         ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.item"),
+        family: Family::Rows,
+        accepts: LIST,
+        parameters: &[ALLOW_EMPTY],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

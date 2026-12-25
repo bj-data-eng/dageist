@@ -850,6 +850,17 @@ pub(super) fn known_counts_of_repeat_by() -> Vec<Known<Kind>> {
 /// What the walk and Polars say apart, each with why.
 fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("method", "Expr.list.item"),
+            "the counts of `repeat_by` decide how many values each sub-list holds, which the walk \
+             leaves to Polars: Polars refuses `list.item` of a sub-list of more than one value at \
+             execution",
+        )
+        .saying("aggregation 'item' expected a single value, got")
+        .shared(),
+    );
     known.extend(first_rows());
     known.extend(first_rows_where_the_engines_part());
     known.extend([
