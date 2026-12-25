@@ -155,6 +155,9 @@ pub fn left_out() -> &'static [LeftOut] {
 //   both would show one operation twice.
 // - `polars.merge_sorted` takes the tables as a list and merges them two at a time by
 //   `LazyFrame.merge_sorted`, which is the step: each further table is merged by a further step.
+// - `polars.select` is Python's syntax for `LazyFrame.select` on an empty table, `pl.LazyFrame()`
+//   or `pl.DataFrame()`, as its source writes it. A query that starts empty and takes a `select`
+//   step holds it, and the text form reads `pl.select(..., eager=False)` as that.
 //
 // Items marked `NotYetCatalogued` that wait for something, and what:
 //
@@ -376,7 +379,7 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.quantile", Reason::NeverOffered),
     LeftOut::new("polars.reduce", Reason::TakesPythonFunction),
     LeftOut::new("polars.scan_arrow_c_stream", Reason::PythonObject),
-    LeftOut::new("polars.scan_csv", Reason::TakesPythonFunction),
+    LeftOut::new("polars.scan_csv", Reason::NotYetCatalogued),
     LeftOut::new("polars.scan_database", Reason::PythonObject),
     LeftOut::new("polars.scan_delta", Reason::PythonObject),
     LeftOut::new("polars.scan_external_reader", Reason::PythonObject),
@@ -387,7 +390,7 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.scan_ndjson", Reason::NotYetCatalogued),
     LeftOut::new("polars.scan_parquet", Reason::NotYetCatalogued),
     LeftOut::new("polars.scan_pyarrow_dataset", Reason::PythonObject),
-    LeftOut::new("polars.select", Reason::NotYetCatalogued),
+    LeftOut::new("polars.select", Reason::NeverOffered),
     LeftOut::new("polars.self_dtype", Reason::NeverOffered),
     LeftOut::new("polars.set_random_seed", Reason::NeverOffered),
     LeftOut::new("polars.sql_expr", Reason::NotYetCatalogued),
