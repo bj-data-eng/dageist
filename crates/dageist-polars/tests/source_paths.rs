@@ -1,4 +1,6 @@
-//! A source reads the one file that its path names, whatever characters the path holds.
+//! A source and a reader each read the one file that a path names, whatever characters the path
+//! holds. A reader refuses what is no regular file before Polars is asked, and reads the file
+//! that it opened.
 
 dageist_polars::declare_polars_allocator!();
 
@@ -6,7 +8,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use dageist_engine_contract::{FileFormat, FrameRows, FrameScans, RequestContext};
+use dageist_engine_contract::polars::QueryError;
+use dageist_engine_contract::{
+    Call, FileFormat, Frame, FrameRows, FrameScans, NamedArgument, RequestContext, Value,
+};
 use dageist_polars::InProcessEngine;
 use polars::prelude::{ParquetWriter, df};
 
@@ -195,4 +200,187 @@ fn a_parquet_source_whose_path_names_a_folder_is_refused() {
 #[test]
 fn a_csv_source_whose_path_names_a_folder_is_refused() {
     refuses_a_path_that_names_a_folder(FileFormat::Csv);
+}
+
+/// The call of `polars.scan_parquet`, whose own path the engine does not read.
+fn reader(arguments: Vec<NamedArgument>) -> Call {
+    Call::from_parts("polars.scan_parquet", arguments)
+}
+
+fn source() -> Vec<NamedArgument> {
+    vec![NamedArgument::new(
+        "source",
+        Value::Path("as/written.parquet".to_owned()),
+    )]
+}
+
+/// The markers in the rows of `frame`.
+fn markers(engine: &InProcessEngine, frame: &Frame) -> Vec<i64> {
+    let request = RequestContext::within(Duration::from_secs(60));
+    let rows = engine
+        .working_rows(&request, frame, 100, &|| false)
+        .expect("the rows of the reader")
+        .expect("nothing stops the collection");
+    engine
+        .working_rows_native(&rows)
+        .expect("the rows of this engine")
+        .column("marker")
+        .expect("the column that each file holds")
+        .i64()
+        .expect("an Int64 column")
+        .into_no_null_iter()
+        .collect()
+}
+
+/// Why the engine refuses to read `path` by `call`.
+fn refusal(engine: &InProcessEngine, call: &Call, path: &Path) -> String {
+    let request = RequestContext::within(Duration::from_secs(60));
+    match engine.read_file(&request, call, path) {
+        Err(QueryError::Rejected(error)) => error.to_string(),
+        other => panic!("{} is refused: {other:?}", path.display()),
+    }
+}
+
+#[test]
+fn a_reader_reads_the_file_named_whatever_characters_its_name_holds() {
+    let root = Folder::new("reader-names");
+    let engine = InProcessEngine::new();
+    let request = RequestContext::within(Duration::from_secs(60));
+    for (number, (name, other)) in NAMES.iter().enumerate() {
+        if cfg!(windows) && name.contains(['*', '?']) {
+            continue;
+        }
+        let folder = root.folder(&number.to_string());
+        let path = folder.join(format!("{name}.parquet"));
+        write(&path, FileFormat::Parquet, NAMED);
+        if let Some(other) = other {
+            write(
+                &folder.join(format!("{other}.parquet")),
+                FileFormat::Parquet,
+                OTHER,
+            );
+        }
+        let frame = engine
+            .read_file(&request, &reader(source()), &path)
+            .expect("the file is read");
+        assert_eq!(markers(&engine, &frame), [NAMED], "{name}");
+    }
+}
+
+/// The reader reads the file that it opened, so a file that replaces it changes no row.
+#[test]
+fn a_reader_reads_the_file_it_opened_after_another_file_takes_its_name() {
+    let root = Folder::new("reader-replaced");
+    let folder = root.folder("data");
+    let path = folder.join("data.parquet");
+    write(&path, FileFormat::Parquet, NAMED);
+    let engine = InProcessEngine::new();
+    let request = RequestContext::within(Duration::from_secs(60));
+    let frame = engine
+        .read_file(&request, &reader(source()), &path)
+        .expect("the file is read");
+    let replacement = folder.join("replacement.parquet");
+    write(&replacement, FileFormat::Parquet, OTHER);
+    fs::rename(&replacement, &path).expect("replace the file at the path");
+    assert_eq!(markers(&engine, &frame), [NAMED]);
+    let reread = engine
+        .read_file(&request, &reader(source()), &path)
+        .expect("the replacement is read");
+    assert_eq!(markers(&engine, &reread), [OTHER]);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_reader_refuses_what_is_no_regular_file_before_polars_is_asked() {
+    use std::os::unix::fs::symlink;
+    use std::os::unix::net::UnixListener;
+    use std::sync::mpsc;
+
+    let root = Folder::new("reader-kinds");
+    let folder = root.folder("folder");
+    write(&folder.join("a.parquet"), FileFormat::Parquet, NAMED);
+    let link = root.0.join("link.parquet");
+    symlink(&folder, &link).expect("a link to a folder");
+    let fifo = root.0.join("fifo.parquet");
+    assert!(
+        std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .expect("mkfifo runs")
+            .success()
+    );
+    let socket = root.0.join("s");
+    let _listener = UnixListener::bind(&socket).expect("a socket");
+    let cases = [
+        (folder, "a folder"),
+        (link, "a folder"),
+        (fifo, "a FIFO, a device or a socket"),
+        (socket, "a FIFO, a device or a socket"),
+        (PathBuf::from("/dev/null"), "a FIFO, a device or a socket"),
+    ];
+    for (path, found) in cases {
+        // An open of a FIFO waits for a writer, so the call is bounded from outside.
+        let (answer, answered) = mpsc::channel();
+        let asked = path.clone();
+        std::thread::spawn(move || {
+            answer.send(refusal(&InProcessEngine::new(), &reader(source()), &asked))
+        });
+        let words = answered
+            .recv_timeout(Duration::from_secs(30))
+            .unwrap_or_else(|_| panic!("{} is not answered", path.display()));
+        assert_eq!(
+            words,
+            format!(
+                "a reader reads one regular file, and `{}` is {found}. Choose a file.",
+                path.display()
+            )
+        );
+    }
+}
+
+#[test]
+fn a_reader_names_the_file_in_an_error_of_a_file_it_cannot_read() {
+    let root = Folder::new("reader-errors");
+    let engine = InProcessEngine::new();
+    let missing = root.0.join("missing.parquet");
+    let text = root.0.join("text.parquet");
+    fs::write(&text, "marker\n1\n").expect("a file of text");
+    for path in [missing, text] {
+        let words = refusal(&engine, &reader(source()), &path);
+        let named = format!("`{}`: ", path.display());
+        assert!(words.starts_with(&named), "{words}");
+        assert!(words.len() > named.len(), "{words}");
+    }
+}
+
+/// The engine admits the call of a reader as it admits the calls of a step.
+#[test]
+fn a_reader_call_that_the_catalogue_refuses_reads_no_file() {
+    let root = Folder::new("reader-admission");
+    let engine = InProcessEngine::new();
+    // A path that is never opened: the call is refused first.
+    let missing = root.0.join("missing.parquet");
+    assert_eq!(
+        refusal(
+            &engine,
+            &reader(vec![NamedArgument::new(
+                "glob",
+                Value::Boolean(Some(false))
+            )]),
+            &missing
+        ),
+        "the start, glob: `glob` stays at its default: a reader reads one file, by its path. \
+         Remove the argument"
+    );
+    let column = Call::from_parts(
+        "polars.col",
+        vec![NamedArgument::new(
+            "name",
+            Value::Columns(vec!["marker".to_owned()]),
+        )],
+    );
+    assert_eq!(
+        refusal(&engine, &column, &missing),
+        "the start: polars.col cannot stand as the reader of a start"
+    );
 }

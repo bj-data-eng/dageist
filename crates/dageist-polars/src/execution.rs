@@ -29,6 +29,8 @@ use crate::values::first_values_of_column;
 
 mod admission;
 
+pub(crate) use admission::reader as admit_reader;
+
 fn native_diagnostic(error: PolarsError) -> Arc<EngineError> {
     Arc::new(EngineError::backend(error))
 }
@@ -549,6 +551,7 @@ impl Builder<'_> {
                 | BuildError::NotADuration { parameter, .. }
                 | BuildError::NotATimeZone { parameter, .. }
                 | BuildError::OverLimit { parameter, .. }
+                | BuildError::Held { parameter, .. }
                 | BuildError::Repeated { parameter } => Some(parameter.to_string()),
                 BuildError::UnknownParameter { parameter } => Some(parameter.clone()),
                 BuildError::OutOfOrder { .. }

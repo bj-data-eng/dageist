@@ -1037,6 +1037,7 @@ const fn expects(kind: Kind) -> &'static str {
         Kind::Path => "a path",
         Kind::Pairs(..) => "a dict",
         Kind::ColumnDtypes => "a dict of columns and dtypes, or a dtype",
+        Kind::Held(_) => "no argument",
     }
 }
 
@@ -1124,6 +1125,9 @@ fn read_kind(
         (Kind::ColumnDtypes, _) => read_kind(Kind::Dtype, written, policy),
         (Kind::Dtype, ExprKind::Trailed(_)) => leaf(read_dtype(written, policy)?),
         (Kind::Table, ExprKind::Name(name)) => leaf(Value::Table(free(name, written.span)?)),
+        // The catalogue refuses each argument of a held parameter, whatever it is, with its
+        // reason.
+        (Kind::Held(_), _) => leaf(Value::Boolean(None)),
         (_, ExprKind::Literal(literal)) => leaf(literal_value(kind, &literal.value, written)?),
         (_, ExprKind::List(list)) => read_list(kind, list, written.span, policy),
         _ => Err(form(kind, written)),

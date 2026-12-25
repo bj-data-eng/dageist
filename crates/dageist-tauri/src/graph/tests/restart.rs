@@ -30,10 +30,11 @@ use dageist_engine_contract::wire::{
     WireEngineError, WireFrame, WireHandle, WireOperation, WireReply, WireResult,
 };
 use dageist_engine_contract::{
-    Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
-    DocumentMode, Dtype, EngineError, FileFormat, Frame, InputDescription, InputError, Inputs,
-    LiteralValue, OperationResult, ParquetTable, Preview, RequestContext, SampleSpec, Scalar,
-    Schema, StaleHandle, StepId, Table, TableMetadata, TableRef, TimeZonePolicy, WorkingRows,
+    Block, Call, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution,
+    DocumentGate, DocumentMode, Dtype, EngineError, FileFormat, Frame, InputDescription,
+    InputError, Inputs, LiteralValue, OperationResult, ParquetTable, Preview, RequestContext,
+    SampleSpec, Scalar, Schema, StaleHandle, StepId, Table, TableMetadata, TableRef,
+    TimeZonePolicy, WorkingRows,
 };
 use dageist_graph::{Edit, File, Format, Kind, NodeId};
 use serde_json::{Value, json};
@@ -520,6 +521,15 @@ impl FrameScans for AfterAnIdleEnd {
             self.await_the_next_worker(request, path, format);
         }
         Ok(frame)
+    }
+
+    fn read_file(
+        &self,
+        request: &RequestContext,
+        reader: &Call,
+        file: &Path,
+    ) -> OperationResult<Frame> {
+        self.worker.read_file(request, reader, file)
     }
 
     fn empty_frame(&self, request: &RequestContext) -> OperationResult<Frame> {

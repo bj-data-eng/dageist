@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use dageist_catalog::allowed::describe_columns;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
-    Block, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
+    Block, Call, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
     DocumentRuns, EngineError, FileFormat, Frame, FrameCache, FrameCacheGeneration, FrameCaching,
     FrameColumns, FrameRows, FrameScans, FrameSchemas, HandleError, InputDescription, InputError,
     InputReads, Inputs, OperationResult, ParkedFrame, ParquetTable, Preview, Previews,
@@ -146,6 +146,17 @@ impl FrameScans for InProcessEngine {
     ) -> OperationResult<Frame> {
         operation(request, || {
             frame::scan(path, format).map(|frame| self.frame_from_lazy(frame))
+        })
+    }
+
+    fn read_file(
+        &self,
+        request: &RequestContext,
+        reader: &Call,
+        file: &Path,
+    ) -> OperationResult<Frame> {
+        operation(request, || {
+            frame::read(reader, file).map(|frame| self.frame_from_lazy(frame))
         })
     }
 

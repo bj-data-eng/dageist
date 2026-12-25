@@ -385,6 +385,7 @@ pub dageist_engine_contract::wire::OperationKind::Memory
 pub dageist_engine_contract::wire::OperationKind::OpenParquet
 pub dageist_engine_contract::wire::OperationKind::ParseParameter
 pub dageist_engine_contract::wire::OperationKind::ReadColumn
+pub dageist_engine_contract::wire::OperationKind::ReadFile
 pub dageist_engine_contract::wire::OperationKind::RenderPreview
 pub dageist_engine_contract::wire::OperationKind::Scan
 pub dageist_engine_contract::wire::OperationKind::Schema
@@ -439,6 +440,9 @@ pub dageist_engine_contract::wire::TransferRole::Request
 pub dageist_engine_contract::wire::TransferRole::Walk
 pub dageist_engine_contract::wire::TransferRole::Walk::ordinal: u64
 pub enum dageist_engine_contract::wire::WireBuildError
+pub dageist_engine_contract::wire::WireBuildError::Held
+pub dageist_engine_contract::wire::WireBuildError::Held::parameter: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::Held::reason: alloc::string::String
 pub dageist_engine_contract::wire::WireBuildError::Missing
 pub dageist_engine_contract::wire::WireBuildError::Missing::parameter: alloc::string::String
 pub dageist_engine_contract::wire::WireBuildError::NanosecondDatetime
@@ -652,6 +656,9 @@ pub dageist_engine_contract::wire::WireOperation::ParseParameter::text: alloc::s
 pub dageist_engine_contract::wire::WireOperation::ReadColumn
 pub dageist_engine_contract::wire::WireOperation::ReadColumn::column: alloc::string::String
 pub dageist_engine_contract::wire::WireOperation::ReadColumn::frame: dageist_engine_contract::wire::WireHandle
+pub dageist_engine_contract::wire::WireOperation::ReadFile
+pub dageist_engine_contract::wire::WireOperation::ReadFile::path: dageist_engine_contract::wire::NativePath
+pub dageist_engine_contract::wire::WireOperation::ReadFile::reader: dageist_engine_contract::wire::WireCall
 pub dageist_engine_contract::wire::WireOperation::RenderPreview
 pub dageist_engine_contract::wire::WireOperation::RenderPreview::rows: dageist_engine_contract::wire::WireHandle
 pub dageist_engine_contract::wire::WireOperation::Scan
@@ -804,6 +811,7 @@ pub dageist_engine_contract::wire::WireReply::Memory(dageist_engine_contract::wi
 pub dageist_engine_contract::wire::WireReply::OpenParquet(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireHandle, dageist_engine_contract::wire::WireEngineError>)
 pub dageist_engine_contract::wire::WireReply::ParseParameter(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireScalar, dageist_engine_contract::wire::WireInputError>)
 pub dageist_engine_contract::wire::WireReply::ReadColumn(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireConnectedColumn, dageist_engine_contract::wire::WireInputError>)
+pub dageist_engine_contract::wire::WireReply::ReadFile(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireHandle, dageist_engine_contract::wire::WireEngineError>)
 pub dageist_engine_contract::wire::WireReply::RenderPreview(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WirePreview, dageist_engine_contract::wire::WireEngineError>)
 pub dageist_engine_contract::wire::WireReply::Scan(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireHandle, dageist_engine_contract::wire::WireEngineError>)
 pub dageist_engine_contract::wire::WireReply::Schema(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireSchema, dageist_engine_contract::wire::WireEngineError>)
@@ -1162,6 +1170,9 @@ pub const dageist_engine_contract::wire::MAX_OUTSTANDING_REQUESTS: usize
 pub const dageist_engine_contract::wire::PROTOCOL_VERSION: u16
 pub fn dageist_engine_contract::wire::compatibility_entries() -> impl core::iter::traits::iterator::Iterator<Item = dageist_engine_contract::wire::CompatibilityEntry<'static>>
 pub enum dageist_engine_contract::BuildError
+pub dageist_engine_contract::BuildError::Held
+pub dageist_engine_contract::BuildError::Held::parameter: alloc::borrow::Cow<'static, str>
+pub dageist_engine_contract::BuildError::Held::reason: alloc::borrow::Cow<'static, str>
 pub dageist_engine_contract::BuildError::Missing
 pub dageist_engine_contract::BuildError::Missing::parameter: alloc::borrow::Cow<'static, str>
 pub dageist_engine_contract::BuildError::NanosecondDatetime(alloc::string::String)
@@ -1451,12 +1462,18 @@ pub dageist_engine_contract::Rule::OpenNumberIsNotFloorDividedByANull
 pub dageist_engine_contract::Rule::OpenNumberIsNotReinterpreted
 pub dageist_engine_contract::Rule::OverlappingIsNotLeftmost
 pub dageist_engine_contract::Rule::ParameterTakesOneValue
+pub dageist_engine_contract::Rule::PathDoesNotBeginWithATilde
+pub dageist_engine_contract::Rule::PathHasNoParentPart
+pub dageist_engine_contract::Rule::PathIsNotAUrl
+pub dageist_engine_contract::Rule::PathIsNotEmpty
 pub dageist_engine_contract::Rule::PatternIsValid
 pub dageist_engine_contract::Rule::PivotAggregateGivesOneValue
 pub dageist_engine_contract::Rule::PivotAggregateReadsNoColumn
 pub dageist_engine_contract::Rule::PlaceIsNotAStruct
 pub dageist_engine_contract::Rule::RangeIsValid
 pub dageist_engine_contract::Rule::ReinterpretTakesSignedOrADtype
+pub dageist_engine_contract::Rule::RelativePathHasPlainParts
+pub dageist_engine_contract::Rule::RelativePathNeedsAWorkspace
 pub dageist_engine_contract::Rule::ReplacementListMeetsThePatterns
 pub dageist_engine_contract::Rule::ReplacementListsHoldNoNull
 pub dageist_engine_contract::Rule::ReplacementValuesMatchInNumber
@@ -1499,7 +1516,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 130]
+pub const dageist_engine_contract::Rule::ALL: [Self; 136]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule
@@ -2027,6 +2044,7 @@ pub trait dageist_engine_contract::FrameRows
 pub fn dageist_engine_contract::FrameRows::working_rows(&self, request: &dageist_engine_contract::RequestContext, frame: &dageist_engine_contract::Frame, rows: usize, stop: &dyn core::ops::function::Fn() -> bool) -> dageist_engine_contract::OperationResult<core::option::Option<dageist_engine_contract::WorkingRows>>
 pub trait dageist_engine_contract::FrameScans
 pub fn dageist_engine_contract::FrameScans::empty_frame(&self, request: &dageist_engine_contract::RequestContext) -> dageist_engine_contract::OperationResult<dageist_engine_contract::Frame>
+pub fn dageist_engine_contract::FrameScans::read_file(&self, request: &dageist_engine_contract::RequestContext, reader: &dageist_engine_contract::Call, file: &std::path::Path) -> dageist_engine_contract::OperationResult<dageist_engine_contract::Frame>
 pub fn dageist_engine_contract::FrameScans::scan(&self, request: &dageist_engine_contract::RequestContext, path: &std::path::Path, format: dageist_engine_contract::FileFormat) -> dageist_engine_contract::OperationResult<dageist_engine_contract::Frame>
 pub trait dageist_engine_contract::FrameSchemas
 pub fn dageist_engine_contract::FrameSchemas::schema(&self, request: &dageist_engine_contract::RequestContext, frame: &dageist_engine_contract::Frame) -> dageist_engine_contract::OperationResult<dageist_engine_contract::Schema>

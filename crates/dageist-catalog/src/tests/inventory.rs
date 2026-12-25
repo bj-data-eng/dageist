@@ -312,6 +312,11 @@ fn a_family_holds_the_entries_that_apply_to_what_it_is_for() {
             "{id}: the Start family is the functions"
         );
         assert_eq!(
+            entry.family() == Family::Readers,
+            entry.applies() == Applies::Reader,
+            "{id}: the Readers family is the reader entries"
+        );
+        assert_eq!(
             entry.family() == Family::Condition,
             entry.applies() == Applies::Condition,
             "{id}: the Condition family is the conditions"

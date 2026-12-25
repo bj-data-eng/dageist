@@ -743,6 +743,34 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ParameterTakesOneValue => {
             "The parameter must be a scalar, and the result of a method such as `head`, `filter` or `unique` is not a scalar. Write a literal, or an aggregation such as `sum` or `first`."
         }
+        // Polars finds no file at an empty path.
+        Rule::PathIsNotEmpty => "A path must not be empty. Write the path of a file.",
+        // Polars reads `file:`, and a name before `://`, as a URL of a file or a cloud location,
+        // which a step document does not hold. The rule also refuses a relative `name:rest`,
+        // which Polars reads as a local file.
+        Rule::PathIsNotAUrl => {
+            "A path must name a local file, with no scheme such as `s3:` or `file:`. Write the path of a file."
+        }
+        // Polars reads a first part `~` as the home folder of the user, so the file would depend
+        // on the machine. The rule also refuses a name that begins with `~`, which Polars reads
+        // as a file of that name.
+        Rule::PathDoesNotBeginWithATilde => {
+            "A path must not begin with `~`, which can name a home folder of one machine. Write an absolute path, or a path inside the workspace."
+        }
+        // The operating system reads `..` after a link from the folder that the link names, so
+        // that the text of a path does not say which file it names.
+        Rule::PathHasNoParentPart => {
+            "A path must have no `..` part. Write the path of the file without it."
+        }
+        // A relative path is written one way, so that two documents that name one file of a
+        // workspace write it alike.
+        Rule::RelativePathHasPlainParts => {
+            "A relative path must be names joined by `/`, with no `.` part and no empty part. Write the folder names and the file name, with one `/` between them."
+        }
+        // A session without a workspace has no folder that a relative path is inside.
+        Rule::RelativePathNeedsAWorkspace => {
+            "A relative path is inside the workspace folder, and this session has none. Write an absolute path."
+        }
         // Polars compiles the pattern before it reads a row and refuses one it cannot compile,
         // whether the table has rows or not.
         Rule::PatternIsValid => {
@@ -970,6 +998,12 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::OneColumnIsNeeded
         | Rule::ParameterTakesOneValue
         | Rule::PatternIsValid
+        | Rule::PathIsNotEmpty
+        | Rule::PathIsNotAUrl
+        | Rule::PathDoesNotBeginWithATilde
+        | Rule::PathHasNoParentPart
+        | Rule::RelativePathHasPlainParts
+        | Rule::RelativePathNeedsAWorkspace
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
         | Rule::ReshapeDimensionsAreValid
@@ -2824,6 +2858,12 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::PlaceIsNotAStruct
         | Rule::ArraysMeetAtOneWidth
         | Rule::PatternIsValid
+        | Rule::PathIsNotEmpty
+        | Rule::PathIsNotAUrl
+        | Rule::PathDoesNotBeginWithATilde
+        | Rule::PathHasNoParentPart
+        | Rule::RelativePathHasPlainParts
+        | Rule::RelativePathNeedsAWorkspace
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
         | Rule::ReshapeDimensionsAreValid

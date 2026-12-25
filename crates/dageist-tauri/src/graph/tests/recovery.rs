@@ -21,10 +21,11 @@ use dageist_engine_contract::wire::{
     Welcome, WireControl, WireOperation, WireQuery,
 };
 use dageist_engine_contract::{
-    Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
-    DocumentMode, Dtype, EngineError, FileFormat, Frame, FrameCache, InputDescription, InputError,
-    Inputs, LiteralValue, OperationResult, ParquetTable, Preview, RequestContext, SampleSpec,
-    Scalar, Schema, StepId, Table, TableMetadata, TableRef, TimeZonePolicy, WorkingRows,
+    Block, Call, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution,
+    DocumentGate, DocumentMode, Dtype, EngineError, FileFormat, Frame, FrameCache,
+    InputDescription, InputError, Inputs, LiteralValue, OperationResult, ParquetTable, Preview,
+    RequestContext, SampleSpec, Scalar, Schema, StepId, Table, TableMetadata, TableRef,
+    TimeZonePolicy, WorkingRows,
 };
 use dageist_graph::{Edit, File, Format, Kind, NodeId};
 use dageist_polars::InProcessEngine;
@@ -202,6 +203,15 @@ impl FrameScans for RecoveringEngine {
             .scans
             .push((std::ptr::from_ref(request).addr(), request.deadline()));
         Ok(frame)
+    }
+
+    fn read_file(
+        &self,
+        request: &RequestContext,
+        reader: &Call,
+        file: &Path,
+    ) -> OperationResult<Frame> {
+        self.native[self.generation()].read_file(request, reader, file)
     }
 
     fn empty_frame(&self, request: &RequestContext) -> OperationResult<Frame> {

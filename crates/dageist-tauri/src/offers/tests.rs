@@ -178,7 +178,7 @@ fn what_follows_a_datetime_is_what_polars_allows_of_it_with_the_reason_for_the_r
     // Every entry that is no step is offered or refused, once.
     let not_steps = dageist_catalog::entries()
         .iter()
-        .filter(|entry| !entry.applies().is_of_a_step())
+        .filter(|entry| entry.applies().stands_in_an_expression())
         .count();
     assert_eq!(
         answer["entries"].as_array().expect("entries").len(),

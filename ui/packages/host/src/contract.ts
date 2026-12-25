@@ -827,6 +827,12 @@ export const RULE_NAMES = [
   'matched-column-casts-to-its-dtype',
   'schema-columns-are-in-the-table',
   'table-columns-are-in-the-schema',
+  'path-is-not-empty',
+  'path-is-not-a-url',
+  'path-does-not-begin-with-a-tilde',
+  'path-has-no-parent-part',
+  'relative-path-has-plain-parts',
+  'relative-path-needs-a-workspace',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

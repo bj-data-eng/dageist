@@ -34,6 +34,11 @@ pub(super) fn by_structure(
                 "`{id}` follows `group_by`, not an expression"
             )));
         }
+        (Applies::Reader, _) => {
+            return Some(Refusal::structure(format!(
+                "`{id}` reads the file of the start of a query, and stands in no expression"
+            )));
+        }
         (Applies::Expression, After::Value { .. }) => {}
         (Applies::Expression, After::Root) => {
             return Some(Refusal::structure(format!(

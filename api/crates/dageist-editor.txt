@@ -595,6 +595,13 @@ impl core::error::Error for dageist_editor::document::EditError
 pub fn dageist_editor::document::EditError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Display for dageist_editor::document::EditError
 pub fn dageist_editor::document::EditError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct dageist_editor::document::ReaderRefusal
+impl dageist_editor::document::ReaderRefusal
+pub const fn dageist_editor::document::ReaderRefusal::location(&self) -> &dageist_engine_contract::location::Location
+pub const fn dageist_editor::document::ReaderRefusal::refusal(&self) -> &dageist_engine_contract::refusal::Refusal
+impl core::error::Error for dageist_editor::document::ReaderRefusal
+impl core::fmt::Display for dageist_editor::document::ReaderRefusal
+pub fn dageist_editor::document::ReaderRefusal::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_editor::document::Report
 impl dageist_editor::document::Report
 pub fn dageist_editor::document::Report::output(&self) -> core::option::Option<dageist_engine_contract::handles::Frame>
@@ -674,5 +681,6 @@ pub fn dageist_editor::document::column_expression(name: impl core::convert::Int
 pub fn dageist_editor::document::column_root(name: impl core::convert::Into<alloc::string::String>) -> core::result::Result<dageist_engine_contract::call::Root, dageist_editor::document::DocumentRefusal>
 pub fn dageist_editor::document::is_default(call: &dageist_engine_contract::call::Call, parameter: &str) -> bool
 pub fn dageist_editor::document::literal_expression(literal: &dageist_editor::allowed::Literal) -> core::result::Result<dageist_engine_contract::call::Expression, dageist_editor::document::DocumentRefusal>
+pub fn dageist_editor::document::reader_file(call: &dageist_engine_contract::call::Call, folder: core::option::Option<&std::path::Path>) -> core::result::Result<std::path::PathBuf, dageist_editor::document::ReaderRefusal>
 pub fn dageist_editor::document::value_from_literal(literal: &dageist_editor::allowed::Literal, kind: dageist_catalog::Kind) -> dageist_engine_contract::call::Value
 pub fn dageist_editor::document::value_python(value: &dageist_engine_contract::call::Value) -> core::option::Option<alloc::string::String>

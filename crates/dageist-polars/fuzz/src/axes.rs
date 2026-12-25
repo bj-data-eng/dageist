@@ -205,7 +205,7 @@ pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, Strin
         },
         Kind::Column => doc::columns(&[column.map_or("n", |column| column.name.as_str())]),
         Kind::Field => serde_json::json!({ "field": "x" }),
-        Kind::Table | Kind::Path | Kind::Pairs(..) | Kind::ColumnDtypes => {
+        Kind::Table | Kind::Path | Kind::Pairs(..) | Kind::ColumnDtypes | Kind::Held(_) => {
             return Err(format!(
                 "{} is of a kind no grid gives a value of",
                 param.name()

@@ -15,7 +15,7 @@ use dageist_engine_contract::polars::{
     QueryError, QuestionContext, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
-    ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
+    Call, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
     DocumentMode, Dtype, EngineContext, EngineError, FileFormat, Frame as EngineFrame, FrameCache,
     FrameCacheGeneration, InputDescription, InputError, Inputs, LiteralValue, OperationResult,
     ParkedFrame, Preview, Scalar, StepDecision, StepId, TimeZonePolicy, WalkTurn,
@@ -215,6 +215,15 @@ impl FrameScans for TestEngine {
             *self.scan_exchange.lock().unwrap() = exchange;
         }
         Ok(frame)
+    }
+
+    fn read_file(
+        &self,
+        request: &RequestContext,
+        reader: &Call,
+        file: &Path,
+    ) -> OperationResult<EngineFrame> {
+        self.native().read_file(request, reader, file)
     }
 
     fn empty_frame(&self, request: &RequestContext) -> OperationResult<EngineFrame> {

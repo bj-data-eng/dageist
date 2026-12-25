@@ -1,9 +1,13 @@
 //! The start of a query: what a document reads and writes of it, where a malformed one is
-//! refused, and that each edit of the steps keeps it.
+//! refused, that each edit of the steps keeps it, and which file a reader reads.
+
+use std::path::Path;
 
 use dageist_editor::catalog::StepFrame;
-use dageist_editor::document::{Cause, Document, DocumentRefusal, ReadError, Start};
-use dageist_engine_contract::{Location, Segment, TimeZonePolicy, Value};
+use dageist_editor::document::{Cause, Document, DocumentRefusal, ReadError, Start, reader_file};
+use dageist_engine_contract::{
+    Call, Location, NamedArgument, RefusalSource, Rule, Segment, TimeZonePolicy, Value,
+};
 use serde_json::{Value as Json, json};
 
 use crate::support::step;
@@ -152,5 +156,59 @@ fn a_location_at_the_start_names_no_step_to_edit() {
             dageist_editor::document::EditProblem::NoStep { steps: 1 }
         ),
         "{error}"
+    );
+}
+
+#[test]
+fn a_reader_reads_the_file_of_its_path_inside_the_folder_of_the_workspace() {
+    let call = |arguments: Vec<NamedArgument>| Call::from_parts("polars.scan_parquet", arguments);
+    let source = |path: &str| {
+        call(vec![NamedArgument::new(
+            "source",
+            Value::Path(path.to_owned()),
+        )])
+    };
+    let folder = Path::new("/workspace");
+    assert_eq!(
+        reader_file(&source("data/a.parquet"), Some(folder)).expect("a file"),
+        Path::new("/workspace/data/a.parquet")
+    );
+    assert_eq!(
+        reader_file(&source("/elsewhere/a.parquet"), None).expect("a file"),
+        Path::new("/elsewhere/a.parquet")
+    );
+    for (path, folder, rule) in [
+        ("", Some(folder), Rule::PathIsNotEmpty),
+        ("s3://bucket/a.parquet", Some(folder), Rule::PathIsNotAUrl),
+        ("sales:q1.parquet", Some(folder), Rule::PathIsNotAUrl),
+        (
+            "~/a.parquet",
+            Some(folder),
+            Rule::PathDoesNotBeginWithATilde,
+        ),
+        ("~a.parquet", Some(folder), Rule::PathDoesNotBeginWithATilde),
+        ("data/../a.parquet", Some(folder), Rule::PathHasNoParentPart),
+        ("./a.parquet", Some(folder), Rule::RelativePathHasPlainParts),
+        ("data/a.parquet", None, Rule::RelativePathNeedsAWorkspace),
+    ] {
+        let refused = reader_file(&source(path), folder).expect_err(path);
+        assert_eq!(refused.location().to_string(), "the start, source");
+        assert_eq!(
+            refused.refusal().source(),
+            RefusalSource::Rule(rule),
+            "{path:?}: {refused}"
+        );
+    }
+    let missing = reader_file(&call(Vec::new()), Some(folder)).expect_err("no source");
+    assert_eq!(missing.refusal().source(), RefusalSource::Structure);
+    assert_eq!(
+        missing.to_string(),
+        "the start, source: Required parameter `source` is not set"
+    );
+    assert_eq!(
+        reader_file(&source(""), Some(folder))
+            .expect_err("an empty path")
+            .to_string(),
+        "the start, source: A path must not be empty. Write the path of a file."
     );
 }

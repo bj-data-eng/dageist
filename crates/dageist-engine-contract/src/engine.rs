@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use crate::polars::QueryError;
 use crate::{
-    Block, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
+    Block, Call, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
     EngineError, FileFormat, Frame, FrameCacheGeneration, InputDescription, InputError, Inputs,
     ParkedFrame, ParquetTable, Preview, RequestContext, SampleSpec, Scalar, Schema, StepId, Table,
     TableMetadata, TableRef, WorkingRows,
@@ -52,7 +52,8 @@ pub trait FrameCache: Send + Sync {
     ) -> Result<bool, EngineError>;
 }
 
-/// Plans the frames that a graph's walk starts from: a scan of a file, and an empty table.
+/// Plans the frames that a graph's walk starts from: a scan of a source's file, the scan of a
+/// reader of a file, and an empty table.
 pub trait FrameScans {
     /// Plans a scan of the one file at the supplied native path without collecting rows.
     ///
@@ -62,6 +63,20 @@ pub trait FrameScans {
         request: &RequestContext,
         path: &Path,
         format: FileFormat,
+    ) -> OperationResult<Frame>;
+
+    /// Plans the scan of the one file at `file`, an absolute native path, by `reader`, a call of a
+    /// reader entry of the catalogue, and resolves its schema without collecting rows. The call's
+    /// own path is not read: the caller resolves it to `file`.
+    ///
+    /// The file is opened and the engine reads the opened file, so that no character of the path
+    /// is read as a pattern, and a file replaced after the open changes no row. A path that names
+    /// no regular file is refused before Polars is asked.
+    fn read_file(
+        &self,
+        request: &RequestContext,
+        reader: &Call,
+        file: &Path,
     ) -> OperationResult<Frame>;
 
     /// Plans an empty table, of zero columns and zero rows, as `pl.LazyFrame()` gives: the table

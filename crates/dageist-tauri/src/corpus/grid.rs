@@ -117,7 +117,7 @@ fn build() -> Grid {
     let afters = afters();
     let entries: Vec<&'static Entry> = dageist_catalog::entries()
         .iter()
-        .filter(|entry| !entry.applies().is_of_a_step())
+        .filter(|entry| entry.applies().stands_in_an_expression())
         .collect();
     let cells = std::thread::scope(|scope| {
         let workers: Vec<_> = contexts

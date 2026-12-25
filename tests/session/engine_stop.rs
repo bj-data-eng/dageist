@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use dageist::{Session, WorkedCache, Workings};
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
-    ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
+    Call, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
     EngineContext, EngineError, FileFormat, Frame as EngineFrame, InputDescription, InputError,
     Inputs, OperationResult, PolarsPanic, Preview, Scalar, StaleHandle, StepId,
 };
@@ -80,6 +80,15 @@ impl FrameScans for Interrupted {
             return Err(QueryError::Engine(failure));
         }
         self.native().scan(request, path, format)
+    }
+
+    fn read_file(
+        &self,
+        request: &RequestContext,
+        reader: &Call,
+        file: &Path,
+    ) -> OperationResult<EngineFrame> {
+        self.native().read_file(request, reader, file)
     }
 
     fn empty_frame(&self, request: &RequestContext) -> OperationResult<EngineFrame> {

@@ -1102,6 +1102,22 @@
       "statement": "The parameter must be a scalar, and the result of a method such as `head`, `filter` or `unique` is not a scalar. Write a literal, or an aggregation such as `sum` or `first`."
     },
     {
+      "name": "path-does-not-begin-with-a-tilde",
+      "statement": "A path must not begin with `~`, which can name a home folder of one machine. Write an absolute path, or a path inside the workspace."
+    },
+    {
+      "name": "path-has-no-parent-part",
+      "statement": "A path must have no `..` part. Write the path of the file without it."
+    },
+    {
+      "name": "path-is-not-a-url",
+      "statement": "A path must name a local file, with no scheme such as `s3:` or `file:`. Write the path of a file."
+    },
+    {
+      "name": "path-is-not-empty",
+      "statement": "A path must not be empty. Write the path of a file."
+    },
+    {
       "name": "pattern-is-valid",
       "statement": "A pattern must be a valid regular expression, such as `[0-9]+`. Correct it."
     },
@@ -1124,6 +1140,14 @@
     {
       "name": "reinterpret-takes-signed-or-a-dtype",
       "statement": "`reinterpret` takes exactly one of `signed` and `dtype`. Set one and remove the other."
+    },
+    {
+      "name": "relative-path-has-plain-parts",
+      "statement": "A relative path must be names joined by `/`, with no `.` part and no empty part. Write the folder names and the file name, with one `/` between them."
+    },
+    {
+      "name": "relative-path-needs-a-workspace",
+      "statement": "A relative path is inside the workspace folder, and this session has none. Write an absolute path."
     },
     {
       "name": "replacement-list-meets-the-patterns",

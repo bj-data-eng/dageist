@@ -14,7 +14,7 @@ use crate::choices::{
 };
 
 use super::{
-    AsManyAs, Decay, Dtypes, DurationUse, Entry, EntryId, EntryKind, Family, Kind, Laziness,
+    AsManyAs, Decay, Dtypes, DurationUse, Entry, EntryId, EntryKind, Family, Held, Kind, Laziness,
     Parameter, ParameterDefault, Role, ScalarForm, Shape, ValueType, Variadic,
 };
 
@@ -344,6 +344,15 @@ const fn required(name: &'static str, kind: Kind, shape: Shape) -> Parameter {
 
 const fn optional(name: &'static str, kind: Kind, shape: Shape, python: &'static str) -> Parameter {
     Parameter::new(name, kind, shape, ParameterDefault::Python(python))
+}
+
+/// A parameter of Python's signature that stays at its default, `python`, for the reason `held`:
+/// it is not offered and each argument for it is refused. Each one of a reader entry is
+/// keyword-only.
+const fn held(name: &'static str, python: &'static str, held: Held) -> Parameter {
+    optional(name, Kind::Held(held), Shape::One, python)
+        .not_offered()
+        .keyword_only()
 }
 
 /// `*name`: any number of arguments of `kind`.
@@ -5570,6 +5579,46 @@ pub(super) const ENTRIES: &[Entry] = &[
         )],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
+    },
+    Entry {
+        id: EntryId("polars.scan_parquet"),
+        family: Family::Readers,
+        accepts: &[],
+        parameters: &[
+            required("source", Kind::Path, Shape::One),
+            held("n_rows", "None", Held::NotYetOffered),
+            held("row_index_name", "None", Held::NotYetOffered),
+            held("row_index_offset", "0", Held::NotYetOffered),
+            held("parallel", "'auto'", Held::RunChoice),
+            held("use_statistics", "True", Held::RunChoice),
+            held("hive_partitioning", "None", Held::NotYetOffered),
+            held("glob", "True", Held::SeveralFiles),
+            held("hidden_file_prefix", "None", Held::SeveralFiles),
+            held("schema", "None", Held::NotYetOffered),
+            held("hive_schema", "None", Held::NotYetOffered),
+            held("try_parse_hive_dates", "True", Held::NotYetOffered),
+            held("low_memory", "False", Held::RunChoice),
+            held("cache", "True", Held::RunChoice),
+            held("storage_options", "None", Held::Credential),
+            held("credential_provider", "'auto'", Held::Credential),
+            held("include_file_paths", "None", Held::MachinePath),
+            held("missing_columns", "'raise'", Held::NotYetOffered),
+            held("extra_columns", "'raise'", Held::NotYetOffered),
+            held("cast_options", "None", Held::PythonObject),
+            held("decryption", "None", Held::PythonObject),
+            held("_expand_paths", "True", Held::Private),
+            held("_column_mapping", "None", Held::Private),
+            held("_default_values", "None", Held::Private),
+            held("_deletion_files", "None", Held::Private),
+            held("_table_statistics", "None", Held::Private),
+            held("_table_statistics_tight", "False", Held::Private),
+            held("_hive_partitions", "None", Held::Private),
+            held("_row_count", "None", Held::Private),
+            held("_source_sizes", "None", Held::Private),
+            held("_resolve_heavy_sources", "None", Held::Private),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Reader,
     },
     Entry {
         id: EntryId("polars.struct"),

@@ -380,13 +380,16 @@ fn given(word: Option<&str>, what: impl FnOnce() -> String) -> Result<String, Mi
     word.map(str::to_owned).ok_or_else(|| MissingWord(what()))
 }
 
-const fn applies_view(applies: Applies) -> AppliesView {
+/// What the view reads of where an entry applies, and `None` for a reader entry, which the view
+/// leaves out until the step editor draws the start of a query.
+const fn applies_view(applies: Applies) -> Option<AppliesView> {
     match applies {
-        Applies::Expression => AppliesView::Expression,
-        Applies::Frame => AppliesView::Frame,
-        Applies::Grouped => AppliesView::Grouped,
-        Applies::Function => AppliesView::Function,
-        Applies::Condition => AppliesView::Condition,
+        Applies::Expression => Some(AppliesView::Expression),
+        Applies::Frame => Some(AppliesView::Frame),
+        Applies::Grouped => Some(AppliesView::Grouped),
+        Applies::Function => Some(AppliesView::Function),
+        Applies::Condition => Some(AppliesView::Condition),
+        Applies::Reader => None,
     }
 }
 
@@ -489,6 +492,7 @@ fn kind_of(
         },
         Kind::Table => ParameterKindView::Table,
         Kind::Path => ParameterKindView::Path,
+        Kind::Held(_) => unreachable!("`entry_view` leaves out a held parameter"),
         // Pairs of a column and a dtype, or one dtype for every column, which the view draws as a
         // form of its own.
         Kind::ColumnDtypes => ParameterKindView::Pairs {
@@ -533,11 +537,15 @@ fn parameter_view(
     })
 }
 
-fn entry_view(entry: &Entry, words: &Words) -> Result<EntryView, MissingWord> {
+fn entry_view(
+    entry: &Entry,
+    applies: AppliesView,
+    words: &Words,
+) -> Result<EntryView, MissingWord> {
     let id = entry.id();
     Ok(EntryView {
         id: id.as_str(),
-        applies: applies_view(entry.applies()),
+        applies,
         grouped: match entry.kind() {
             EntryKind::GroupedStep => Some(GroupedView::Having),
             EntryKind::GroupedEnd => Some(GroupedView::Finishes),
@@ -552,6 +560,7 @@ fn entry_view(entry: &Entry, words: &Words) -> Result<EntryView, MissingWord> {
         parameters: entry
             .parameters()
             .iter()
+            .filter(|parameter| !matches!(parameter.kind(), Kind::Held(_)))
             .map(|parameter| parameter_view(entry, parameter, words))
             .collect::<Result<_, _>>()?,
     })
@@ -559,9 +568,15 @@ fn entry_view(entry: &Entry, words: &Words) -> Result<EntryView, MissingWord> {
 
 /// Builds the view of the catalogue with the words of `words`.
 fn catalogue_view(words: &Words) -> Result<CatalogueView, MissingWord> {
+    let shown: Vec<(&Entry, AppliesView)> = entries()
+        .iter()
+        .filter_map(|entry| Some((entry, applies_view(entry.applies())?)))
+        .collect();
     Ok(CatalogueView {
+        // A family of no entry that the view holds is left out with them.
         families: Family::ALL
             .iter()
+            .filter(|&&family| shown.iter().any(|(entry, _)| entry.family() == family))
             .map(|&family| {
                 Ok(WordsView {
                     key: family.key(),
@@ -586,9 +601,9 @@ fn catalogue_view(words: &Words) -> Result<CatalogueView, MissingWord> {
                 })
             })
             .collect::<Result<_, MissingWord>>()?,
-        entries: entries()
-            .iter()
-            .map(|entry| entry_view(entry, words))
+        entries: shown
+            .into_iter()
+            .map(|(entry, applies)| entry_view(entry, applies, words))
             .collect::<Result<_, _>>()?,
     })
 }

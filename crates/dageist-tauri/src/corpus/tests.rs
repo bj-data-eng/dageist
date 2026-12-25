@@ -268,7 +268,11 @@ fn every_root_function_and_every_call_of_a_condition_is_held_where_the_engine_al
                     "{id} is not held in a condition where the engine allows it"
                 );
             }
-            Applies::Expression | Applies::Function | Applies::Frame | Applies::Grouped => {}
+            Applies::Expression
+            | Applies::Function
+            | Applies::Frame
+            | Applies::Grouped
+            | Applies::Reader => {}
         }
     }
 }
@@ -353,7 +357,11 @@ fn every_parameter_the_engine_offers_is_given_in_a_document_that_calls_its_entry
         }
     }
     let mut missing = Vec::new();
-    for entry in dageist_catalog::entries() {
+    // No document of the corpus starts from a reader, so no reader's parameter is given.
+    for entry in dageist_catalog::entries()
+        .iter()
+        .filter(|entry| entry.applies() != Applies::Reader)
+    {
         for parameter in entry.parameters().iter().filter(|held| held.offered()) {
             if !given.contains(&(entry.id().as_str(), parameter.name())) {
                 missing.push(format!("{} {}", entry.id().as_str(), parameter.name()));
@@ -477,6 +485,30 @@ fn the_corpus_holds_each_outcome_of_a_step_each_state_of_its_rows_and_each_cause
 /// replacement and two `Datetime`s of different time zones, for each of which a document is made by
 /// editing one that is allowed. These are the rest.
 const NOT_HELD: &[(&str, &str)] = &[
+    (
+        "path-does-not-begin-with-a-tilde",
+        "a rule of the path of a reader refuses a start, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
+    ),
+    (
+        "path-has-no-parent-part",
+        "a rule of the path of a reader refuses a start, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
+    ),
+    (
+        "path-is-not-a-url",
+        "a rule of the path of a reader refuses a start, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
+    ),
+    (
+        "path-is-not-empty",
+        "a rule of the path of a reader refuses a start, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
+    ),
+    (
+        "relative-path-has-plain-parts",
+        "a rule of the path of a reader refuses a start, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
+    ),
+    (
+        "relative-path-needs-a-workspace",
+        "a rule of the path of a reader refuses a start, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
+    ),
     (
         "array-width-is-a-literal",
         "no document the corpus plans gives `linear_spaces` with `as_array` a `num_samples` that is no integer literal; the grid of the numbers of samples of `linear_spaces` holds each cell of it to Polars",

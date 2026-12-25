@@ -37,6 +37,7 @@ pub(super) fn sample(kind: Kind, outer: Outer) -> Value {
         Kind::TimeZone => Value::TimeZone(Some("UTC".to_owned())),
         Kind::Table => Value::Table(OTHER.to_owned()),
         Kind::Path => Value::Path("a.csv".to_owned()),
+        Kind::Held(_) => panic!("a held parameter takes no argument"),
         Kind::Pairs(key, value) => Value::Pairs(vec![(sample(*key, outer), sample(*value, outer))]),
         Kind::ColumnDtypes => Value::Pairs(vec![(
             sample(Kind::Column, outer),

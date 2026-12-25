@@ -27,7 +27,7 @@ use dageist_editor::document::{checked_call, column_expression};
 use std::collections::BTreeSet;
 
 use dageist_catalog::allowed::{ListElement, Representative, ResultLength, list_literal_dtype};
-use dageist_catalog::{EntryKind, Kind, Shape as ShapeOf, ValueType};
+use dageist_catalog::{Applies, EntryKind, Kind, Shape as ShapeOf, ValueType};
 use dageist_editor::allowed::{After, ConditionState, Literal, Unknown};
 use dageist_editor::catalog::Setting;
 use dageist_editor::document::ValueKind;
@@ -331,7 +331,8 @@ fn origins() -> Vec<OriginView> {
 const fn is_root_kind(kind: EntryKind) -> bool {
     match kind {
         EntryKind::Function | EntryKind::Condition => true,
-        EntryKind::Expression
+        EntryKind::Reader
+        | EntryKind::Expression
         | EntryKind::Frame
         | EntryKind::Grouping
         | EntryKind::GroupedStep
@@ -594,6 +595,7 @@ const fn kind_word(kind: Kind) -> &'static str {
         Kind::TimeZone => "timeZone",
         Kind::Table => "table",
         Kind::Path => "path",
+        Kind::Held(_) => "held",
         Kind::Pairs(..) | Kind::ColumnDtypes => "pairs",
     }
 }
@@ -633,7 +635,8 @@ fn kind_json(kind: Kind) -> Value {
         | Kind::Pattern
         | Kind::TimeZone
         | Kind::Table
-        | Kind::Path => {}
+        | Kind::Path
+        | Kind::Held(_) => {}
     }
     written
 }
@@ -656,10 +659,12 @@ fn kinds() -> Vec<Kind> {
         Path => [Kind::Path],
         Pairs => [Kind::Pairs(&Kind::Column, &Kind::Column)],
         ColumnDtypes => [Kind::ColumnDtypes],
+        Held => [Kind::Held(dageist_catalog::Held::NotYetOffered)],
     );
+    // A held parameter is in no entry that the view holds.
     every
         .into_iter()
-        .filter(|kind| *kind != Kind::ColumnDtypes)
+        .filter(|kind| !matches!(kind, Kind::ColumnDtypes | Kind::Held(_)))
         .collect()
 }
 
@@ -680,7 +685,8 @@ const fn option_word(kind: Kind) -> Option<&'static str> {
         | Kind::Table
         | Kind::Path
         | Kind::Pairs(..)
-        | Kind::ColumnDtypes => None,
+        | Kind::ColumnDtypes
+        | Kind::Held(_) => None,
     }
 }
 
@@ -705,7 +711,11 @@ fn shapes() -> Vec<dageist_catalog::Shape> {
 /// view draws one way each.
 fn parameter_forms() -> Vec<Value> {
     let mut forms: BTreeSet<String> = BTreeSet::new();
-    for entry in dageist_catalog::entries() {
+    // The view holds no reader entry, so no form of a parameter of one is a form that it draws.
+    for entry in dageist_catalog::entries()
+        .iter()
+        .filter(|entry| entry.applies() != Applies::Reader)
+    {
         for parameter in entry
             .parameters()
             .iter()

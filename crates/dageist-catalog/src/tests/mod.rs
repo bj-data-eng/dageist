@@ -17,6 +17,7 @@ mod other_tables;
 mod ownership_starting;
 mod patterns;
 mod per_key_booleans;
+mod readers;
 mod reinterpret;
 mod roles;
 mod sample;

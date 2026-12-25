@@ -136,7 +136,7 @@ fn forms() -> Choices<Form> {
                 );
                 continue;
             }
-            Applies::Frame | Applies::Grouped => continue,
+            Applies::Frame | Applies::Grouped | Applies::Reader => continue,
         };
         axis = axis.with(entry.id().as_str(), form);
     }

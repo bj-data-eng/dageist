@@ -40,6 +40,13 @@ pub enum BuildError {
         /// The parameter's name.
         parameter: Cow<'static, str>,
     },
+    /// An argument for a parameter that stays at its default.
+    Held {
+        /// The parameter's name.
+        parameter: Cow<'static, str>,
+        /// Why it stays at its default.
+        reason: Cow<'static, str>,
+    },
     /// An integer outside the range its parameter takes, as Python's binding refuses it.
     OutOfRange {
         /// The parameter's name.
@@ -111,6 +118,10 @@ impl std::fmt::Display for BuildError {
             Self::Repeated { parameter } => {
                 write!(formatter, "`{parameter}` is given more than once")
             }
+            Self::Held { parameter, reason } => write!(
+                formatter,
+                "`{parameter}` stays at its default: {reason}. Remove the argument"
+            ),
             Self::OutOfRange {
                 parameter,
                 expected,

@@ -8,8 +8,8 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use dageist_catalog::{
-    Applies, Dtypes, Entry, Family, Kind, Parameter, ParameterDefault, Reason, Shape, ValueType,
-    Variadic, entries, left_out, omitted_forms,
+    Applies, Dtypes, Entry, Family, Held, Kind, Parameter, ParameterDefault, Reason, Shape,
+    ValueType, Variadic, entries, left_out, omitted_forms,
 };
 use dageist_editor::catalog::{Words, english};
 use dageist_test_support::doc_comments::{EnumDocs, enum_docs};
@@ -46,7 +46,7 @@ fn docs_of(source: (&str, &str), name: &str) -> EnumDocs {
 /// One kind of each variant, in the order of lib.rs, for the table of the kinds. The second
 /// kind of an expression shows its form with dtype groups. The table writes a [`Kind::Value`] as
 /// a link to the literal types.
-const KINDS: [&[Kind]; 14] = [
+const KINDS: [&[Kind]; 15] = [
     &[
         Kind::Expression(&[Dtypes::Any]),
         Kind::Expression(&[Dtypes::Numeric]),
@@ -67,6 +67,7 @@ const KINDS: [&[Kind]; 14] = [
         &Kind::Expression(&[Dtypes::Any]),
     )],
     &[Kind::ColumnDtypes],
+    &[Kind::Held(Held::NotYetOffered)],
 ];
 
 /// The name of the variant of `kind`, such as `Expression`.
@@ -133,6 +134,10 @@ fn kind_form(kind: Kind, writes: Writes<'_>) -> String {
             Writes::Placeholders => "dict[key, value]".to_owned(),
         },
         Kind::ColumnDtypes => "column_dtypes".to_owned(),
+        Kind::Held(held) => match writes {
+            Writes::Names(_) => format!("held[{held:?}]"),
+            Writes::Placeholders => "held[reason]".to_owned(),
+        },
     }
 }
 
@@ -242,6 +247,7 @@ fn page() -> String {
     let dtypes = docs_of(LIB, "Dtypes");
     let values = docs_of(LIB, "ValueType");
     let kinds = docs_of(LIB, "Kind");
+    let held = docs_of(LIB, "Held");
     let reasons = docs_of(LEFT_OUT, "Reason");
 
     let kind_names: Vec<String> = KINDS
@@ -415,9 +421,34 @@ fn page() -> String {
     }
     out.push('\n');
 
+    held_section(out, &held);
     left_out_section(out, &reasons);
     omitted_section(out);
     page
+}
+
+/// The table of why a parameter is held, with the count of the parameters held for each reason.
+fn held_section(out: &mut String, reasons: &EnumDocs) {
+    out.push_str("## Held parameters\n\n");
+    let _ = write!(out, "{}\n\n", reasons.doc);
+    out.push_str("| Reason | Parameters | Description |\n| --- | --- | --- |\n");
+    for name in reasons.names() {
+        let count = entries()
+            .iter()
+            .flat_map(Entry::parameters)
+            .filter(|parameter| {
+                matches!(parameter.kind(), Kind::Held(held) if format!("{held:?}") == name)
+            })
+            .count();
+        let _ = writeln!(
+            out,
+            "| [{}]({}) | {count} | {} |",
+            code(name),
+            LIB.0,
+            cell(reasons.variant(name))
+        );
+    }
+    out.push('\n');
 }
 
 fn family_title(family: Family, words: &Words) -> &str {

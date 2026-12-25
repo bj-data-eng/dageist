@@ -5,12 +5,13 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
-    Epoch, HandleKind, ModelError, NativePath, WireDocumentExecution, WireEngineError, WireHandle,
-    WireInputDescription, WireInputError, WireNativeStep, WireOperation, WirePreview, WireReply,
-    WireResult, WireScalar, WireSchema, WireTableMetadata, WireTableRef, WireWorkingRows,
+    Epoch, HandleKind, ModelError, NativePath, WireCall, WireDocumentExecution, WireEngineError,
+    WireHandle, WireInputDescription, WireInputError, WireNativeStep, WireOperation, WirePreview,
+    WireReply, WireResult, WireScalar, WireSchema, WireTableMetadata, WireTableRef,
+    WireWorkingRows,
 };
 use dageist_engine_contract::{
-    ColumnDescription, ConnectedColumn, DocumentExecution, EngineError, FileFormat, Frame,
+    Call, ColumnDescription, ConnectedColumn, DocumentExecution, EngineError, FileFormat, Frame,
     FrameCache, FrameCacheGeneration, HandleError, HandleOwner, OperationResult, ParkedFrame,
     ParquetTable, Preview, RequestContext, Schema, Table, TableRef, WorkingRows,
 };
@@ -379,7 +380,9 @@ impl FrameLeases {
         last_token: &mut u64,
     ) -> Result<(Response, bool), WorkerFailure> {
         match reply {
-            WireReply::Scan(outcome) | WireReply::EmptyFrame(outcome) => checked(
+            WireReply::Scan(outcome)
+            | WireReply::ReadFile(outcome)
+            | WireReply::EmptyFrame(outcome) => checked(
                 outcome,
                 |handle| {
                     let lease = self.issue_lease(handle, HandleKind::Frame, epoch, last_token)?;
@@ -701,6 +704,28 @@ impl EngineClient {
             Ok(WireOperation::Scan {
                 path: NativePath::from_path(path)?,
                 format: format.into(),
+            })
+        })? {
+            Response::Frame(outcome) => outcome,
+            _ => Err(wrong_reply()),
+        }
+    }
+
+    /// Plans the scan of the one file at `path` by the call of a reader.
+    ///
+    /// # Errors
+    ///
+    /// Returns a worker rejection, caller cancellation or deadline, or a transport failure.
+    pub fn read_file(
+        &self,
+        request: &RequestContext,
+        reader: &Call,
+        path: &Path,
+    ) -> OperationResult<Frame> {
+        match self.frame_operation(request, None, || {
+            Ok(WireOperation::ReadFile {
+                reader: WireCall::from_model(reader)?,
+                path: NativePath::from_path(path)?,
             })
         })? {
             Response::Frame(outcome) => outcome,

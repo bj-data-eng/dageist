@@ -43,6 +43,8 @@ enum Grant {
     Operation(Resource),
     /// The frame of an empty table, which its own reply names.
     EmptyFrame(Frame),
+    /// The frame of a reader's file, which its own reply names.
+    ReadFile(Frame),
     Preview {
         rows: WorkingRows,
         refusal: Option<WireStepRefusal>,
@@ -53,7 +55,7 @@ impl Grant {
     fn kind(&self) -> HandleKind {
         match self {
             Self::Operation(resource) => resource.kind(),
-            Self::EmptyFrame(_) => HandleKind::Frame,
+            Self::EmptyFrame(_) | Self::ReadFile(_) => HandleKind::Frame,
             Self::Preview { .. } => HandleKind::WorkingRows,
         }
     }
@@ -61,7 +63,7 @@ impl Grant {
     fn into_resource(self) -> Resource {
         match self {
             Self::Operation(resource) => resource,
-            Self::EmptyFrame(frame) => Resource::Frame(frame),
+            Self::EmptyFrame(frame) | Self::ReadFile(frame) => Resource::Frame(frame),
             Self::Preview { rows, .. } => Resource::WorkingRows(rows),
         }
     }
@@ -77,6 +79,7 @@ impl Grant {
             Self::EmptyFrame(_) => {
                 reply(epoch, id, WireReply::EmptyFrame(WireResult::Value(handle)))
             }
+            Self::ReadFile(_) => reply(epoch, id, WireReply::ReadFile(WireResult::Value(handle))),
             Self::Preview { rows, refusal } => {
                 let rows = WireWorkingRows::from_model(handle, rows).map_err(WorkerError::Model)?;
                 reply(epoch, id, preview(Some(rows), refusal.clone()))
@@ -171,6 +174,15 @@ impl ReadyReply {
                     WireResult::Rejected(WireEngineError::from_model(&error)),
                 ))?,
                 Err(QueryError::Engine(error)) => control(WireReply::EmptyFrame(
+                    WireResult::Engine(WireEngineError::from_model(&error)),
+                ))?,
+            },
+            Outcome::Read(result) => match result {
+                Ok(frame) => ReadyBody::Grant(Grant::ReadFile(frame)),
+                Err(QueryError::Rejected(error)) => control(WireReply::ReadFile(
+                    WireResult::Rejected(WireEngineError::from_model(&error)),
+                ))?,
+                Err(QueryError::Engine(error)) => control(WireReply::ReadFile(
                     WireResult::Engine(WireEngineError::from_model(&error)),
                 ))?,
             },

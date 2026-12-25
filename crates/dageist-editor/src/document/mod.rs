@@ -190,6 +190,7 @@ mod model;
 mod preview;
 mod ranges;
 mod read;
+mod reader;
 mod run;
 mod summary;
 #[cfg(test)]
@@ -207,6 +208,7 @@ pub use model::{
     Document, Start, Step, checked_call, checked_expression, column_expression, column_root,
     literal_expression, value_from_literal,
 };
+pub use reader::{ReaderRefusal, reader_file};
 pub use run::{Outcome, Report, RowsError, RunError, StepReport};
 pub use walk::{Walk, WalkRefusal, WalkedCall, WalkedExpression};
 pub use wording::value_python;

@@ -468,6 +468,7 @@ pub mod dageist_catalog::call
 pub enum dageist_catalog::call::CallPosition
 pub dageist_catalog::call::CallPosition::Grouped
 pub dageist_catalog::call::CallPosition::Method
+pub dageist_catalog::call::CallPosition::Reader
 pub dageist_catalog::call::CallPosition::Root
 pub dageist_catalog::call::CallPosition::Step
 impl dageist_catalog::call::CallPosition
@@ -528,6 +529,7 @@ pub fn dageist_catalog::call::names<'a>(call: &'a dageist_engine_contract::call:
 pub fn dageist_catalog::call::non_literal_every(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> bool
 pub fn dageist_catalog::call::one_boolean_applies_to_every_key(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry, parameter: &dageist_catalog::Parameter) -> bool
 pub fn dageist_catalog::call::parsed_dtype(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<dageist_engine_contract::types::Dtype>
+pub fn dageist_catalog::call::path_refused(text: &str) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::call::patterns<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str)>
 pub fn dageist_catalog::call::per_key_booleans_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(&'static str, dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::call::reinterpret_given_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(core::option::Option<&'static str>, dageist_engine_contract::refusal::Rule, alloc::string::String)>
@@ -612,10 +614,15 @@ pub dageist_catalog::Applies::Expression
 pub dageist_catalog::Applies::Frame
 pub dageist_catalog::Applies::Function
 pub dageist_catalog::Applies::Grouped
+pub dageist_catalog::Applies::Reader
 impl dageist_catalog::Applies
-pub const dageist_catalog::Applies::ALL: [Self; 5]
+pub const dageist_catalog::Applies::ALL: [Self; 6]
 pub const fn dageist_catalog::Applies::is_of_a_step(self) -> bool
+pub const fn dageist_catalog::Applies::stands_in_an_expression(self) -> bool
 pub enum dageist_catalog::ArgumentErrorKind
+pub dageist_catalog::ArgumentErrorKind::Held
+pub dageist_catalog::ArgumentErrorKind::Held::held: dageist_catalog::Held
+pub dageist_catalog::ArgumentErrorKind::Held::parameter: &'static str
 pub dageist_catalog::ArgumentErrorKind::Repeated
 pub dageist_catalog::ArgumentErrorKind::Repeated::parameter: &'static str
 pub dageist_catalog::ArgumentErrorKind::UnknownChoice
@@ -731,6 +738,7 @@ pub dageist_catalog::EntryKind::Function
 pub dageist_catalog::EntryKind::GroupedEnd
 pub dageist_catalog::EntryKind::GroupedStep
 pub dageist_catalog::EntryKind::Grouping
+pub dageist_catalog::EntryKind::Reader
 pub enum dageist_catalog::Family
 pub dageist_catalog::Family::Aggregate
 pub dageist_catalog::Family::Arithmetic
@@ -746,6 +754,7 @@ pub dageist_catalog::Family::Maths
 pub dageist_catalog::Family::Names
 pub dageist_catalog::Family::Nulls
 pub dageist_catalog::Family::Order
+pub dageist_catalog::Family::Readers
 pub dageist_catalog::Family::Rolling
 pub dageist_catalog::Family::Rounding
 pub dageist_catalog::Family::Rows
@@ -758,7 +767,7 @@ pub dageist_catalog::Family::Temporal
 pub dageist_catalog::Family::Trigonometry
 pub dageist_catalog::Family::Window
 impl dageist_catalog::Family
-pub const dageist_catalog::Family::ALL: [Self; 25]
+pub const dageist_catalog::Family::ALL: [Self; 26]
 pub const fn dageist_catalog::Family::key(self) -> &'static str
 pub enum dageist_catalog::Finish
 pub dageist_catalog::Finish::Aggregates
@@ -772,6 +781,16 @@ pub dageist_catalog::GroupValues::Hands
 pub dageist_catalog::GroupValues::Reads
 impl dageist_catalog::GroupValues
 pub fn dageist_catalog::GroupValues::of(entry: &dageist_catalog::Entry) -> core::option::Option<Self>
+pub enum dageist_catalog::Held
+pub dageist_catalog::Held::Credential
+pub dageist_catalog::Held::MachinePath
+pub dageist_catalog::Held::NotYetOffered
+pub dageist_catalog::Held::Private
+pub dageist_catalog::Held::PythonObject
+pub dageist_catalog::Held::RunChoice
+pub dageist_catalog::Held::SeveralFiles
+impl dageist_catalog::Held
+pub const fn dageist_catalog::Held::reason(self) -> &'static str
 pub enum dageist_catalog::Kind
 pub dageist_catalog::Kind::Boolean
 pub dageist_catalog::Kind::Choice(&'static [&'static str])
@@ -781,6 +800,7 @@ pub dageist_catalog::Kind::Dtype
 pub dageist_catalog::Kind::Duration
 pub dageist_catalog::Kind::Expression(&'static [dageist_catalog::Dtypes])
 pub dageist_catalog::Kind::Field
+pub dageist_catalog::Kind::Held(dageist_catalog::Held)
 pub dageist_catalog::Kind::Pairs(&'static dageist_catalog::Kind, &'static dageist_catalog::Kind)
 pub dageist_catalog::Kind::Path
 pub dageist_catalog::Kind::Pattern

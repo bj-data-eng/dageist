@@ -1,19 +1,127 @@
 //! Native planning, schema resolution, working-row collection, and graph parameter parsing.
 
-use std::path::Path;
+use std::error::Error;
+use std::fmt;
+use std::fs::{self, File, Metadata};
+use std::path::{Path, PathBuf};
 
-use dageist_engine_contract::{EngineError, FileFormat, PARAMETER_DTYPES, Schema};
+use dageist_engine_contract::{Call, EngineError, FileFormat, PARAMETER_DTYPES, Schema, Value};
 use polars::prelude::{
     AnyValue, DataFrame, DataType, IdxSize, IntoLazy, LazyCsvReader, LazyFileListReader, LazyFrame,
     PlRefPath, Scalar, ScanArgsParquet, StrptimeOptions, col, df,
 };
 
+use crate::catalog::{Argument, Arguments, Build, builder};
+use crate::execution::admit_reader;
 use crate::polars_types::from_polars_schema;
 
 /// The empty table, of zero columns and zero rows, as `pl.LazyFrame()` gives.
 pub(crate) fn empty() -> LazyFrame {
     crate::startup::ensure();
     LazyFrame::default()
+}
+
+/// Plans the scan of the one file at `path` by `reader`, a call of a reader entry of the catalogue,
+/// and resolves its schema, without reading its rows. The call's own path is not read.
+pub(crate) fn read(reader: &Call, path: &Path) -> Result<LazyFrame, EngineError> {
+    crate::startup::ensure();
+    let entry = admit_reader(reader).map_err(|error| EngineError::with_backend("", error))?;
+    let Some(Build::Reader(build)) = builder(&entry.id()) else {
+        return Err(EngineError::request(
+            "",
+            format!("`{}` has no builder that reads a file", entry.id().as_str()),
+        ));
+    };
+    let arguments = Arguments::for_entry(entry, arguments_of(reader)?)
+        .map_err(|error| EngineError::with_backend("", error))?;
+    let mut frame = build(open(path)?, &arguments)
+        .map_err(|error| EngineError::with_backend("", OfFile::new(path, error)))?;
+    // Polars reads the footer here, and knows no name for an opened file.
+    frame
+        .collect_schema()
+        .map_err(|error| EngineError::with_backend("", OfFile::new(path, error)))?;
+    Ok(frame)
+}
+
+/// The arguments that the builder of the reader entry of `reader` is given. Each parameter that
+/// a reader entry offers takes a path.
+///
+/// An argument of another value is an error that names its parameter, so that no argument is left
+/// out of the scan.
+fn arguments_of(reader: &Call) -> Result<Vec<(&str, Argument)>, EngineError> {
+    reader
+        .arguments()
+        .iter()
+        .map(|given| match given.value() {
+            Value::Path(path) => Ok((given.parameter(), Argument::Path(path.clone()))),
+            _ => Err(EngineError::request(
+                "",
+                format!(
+                    "the engine cannot give the argument `{}` to the builder of `{}`",
+                    given.parameter(),
+                    reader.entry_id()
+                ),
+            )),
+        })
+        .collect()
+}
+
+/// Opens the regular file at `path`.
+///
+/// What is at the path is asked before the open, because an open of a FIFO waits until a writer
+/// opens it, and asked again of the opened file, which is the one that Polars reads.
+fn open(path: &Path) -> Result<File, EngineError> {
+    let of_file = |error: std::io::Error| EngineError::with_backend("", OfFile::new(path, error));
+    regular(path, &fs::metadata(path).map_err(of_file)?)?;
+    let file = File::open(path).map_err(of_file)?;
+    regular(path, &file.metadata().map_err(of_file)?)?;
+    Ok(file)
+}
+
+/// Refuses what `metadata` says is at `path` where it is no regular file.
+fn regular(path: &Path, metadata: &Metadata) -> Result<(), EngineError> {
+    let found = if metadata.is_file() {
+        return Ok(());
+    } else if metadata.is_dir() {
+        "a folder"
+    } else {
+        "a FIFO, a device or a socket"
+    };
+    Err(EngineError::request(
+        "",
+        format!(
+            "a reader reads one regular file, and `{}` is {found}. Choose a file.",
+            path.display()
+        ),
+    ))
+}
+
+/// An error of the file at `path`, which names the file: Polars knows no name for an opened file.
+#[derive(Debug)]
+struct OfFile {
+    path: PathBuf,
+    error: Box<dyn Error + Send + Sync>,
+}
+
+impl OfFile {
+    fn new(path: &Path, error: impl Error + Send + Sync + 'static) -> Self {
+        Self {
+            path: path.to_owned(),
+            error: Box::new(error),
+        }
+    }
+}
+
+impl fmt::Display for OfFile {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "`{}`: {}", self.path.display(), self.error)
+    }
+}
+
+impl Error for OfFile {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        Some(self.error.as_ref())
+    }
 }
 
 /// Plans a scan of the one file that `path` names, without reading its rows.
@@ -137,7 +245,33 @@ pub(crate) fn parameter_value(dtype: &str, text: &str) -> Result<Scalar, String>
 
 #[cfg(test)]
 mod tests {
-    use super::{PARAMETER_DTYPES, collect_working, parameter_value, working_plan, working_until};
+    use dageist_engine_contract::{Call, NamedArgument, Value};
+
+    use super::{
+        PARAMETER_DTYPES, arguments_of, collect_working, parameter_value, working_plan,
+        working_until,
+    };
+
+    #[test]
+    fn an_argument_of_a_reader_that_no_builder_takes_is_an_error_that_names_the_parameter() {
+        let call = Call::from_parts(
+            "polars.scan_parquet",
+            vec![
+                NamedArgument::new("source", Value::Path("/data.parquet".to_owned())),
+                NamedArgument::new("n_rows", Value::Integer(1)),
+            ],
+        );
+        let error = arguments_of(&call)
+            .err()
+            .expect("an integer is not given to a builder");
+        assert!(
+            error.to_string().contains(
+                "the engine cannot give the argument `n_rows` to the builder of \
+                 `polars.scan_parquet`"
+            ),
+            "{error}"
+        );
+    }
 
     #[test]
     fn working_until_can_stop_before_resolving_the_native_schema_resolution() {

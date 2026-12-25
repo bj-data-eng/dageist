@@ -388,7 +388,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.scan_lance", Reason::PythonObject),
     LeftOut::new("polars.scan_lines", Reason::NotYetCatalogued),
     LeftOut::new("polars.scan_ndjson", Reason::NotYetCatalogued),
-    LeftOut::new("polars.scan_parquet", Reason::NotYetCatalogued),
     LeftOut::new("polars.scan_pyarrow_dataset", Reason::PythonObject),
     LeftOut::new("polars.select", Reason::NeverOffered),
     LeftOut::new("polars.self_dtype", Reason::NeverOffered),

@@ -11,7 +11,7 @@ use dageist::{Problem, Session, Stale};
 use dageist_editor::document::Document;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
-    ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
+    Call, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
     DocumentRuns, EngineContext, FileFormat, Frame as EngineFrame, FrameCaching, FrameColumns,
     FrameScans, InputDescription, InputError, Inputs, OperationResult, Preview, Previews,
     RequestContext, Scalar, StepId, TimeZonePolicy, WorkingRows,
@@ -67,6 +67,15 @@ impl FrameScans for InsideTheDocument {
         format: FileFormat,
     ) -> OperationResult<EngineFrame> {
         engine().scan(request, path, format)
+    }
+
+    fn read_file(
+        &self,
+        request: &RequestContext,
+        reader: &Call,
+        file: &Path,
+    ) -> OperationResult<EngineFrame> {
+        engine().read_file(request, reader, file)
     }
 
     fn empty_frame(&self, request: &RequestContext) -> OperationResult<EngineFrame> {
