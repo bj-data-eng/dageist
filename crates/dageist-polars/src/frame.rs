@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use dageist_engine_contract::{Call, EngineError, FileFormat, PARAMETER_DTYPES, Schema, Value};
 use polars::prelude::{
     AnyValue, DataFrame, DataType, IdxSize, IntoLazy, LazyCsvReader, LazyFileListReader, LazyFrame,
-    PlRefPath, Scalar, ScanArgsParquet, StrptimeOptions, col, df,
+    PlRefPath, PolarsError, Scalar, ScanArgsParquet, StrptimeOptions, col, df,
 };
 
 use crate::catalog::{Argument, Arguments, Build, builder};
@@ -195,8 +195,10 @@ pub(crate) fn schema(frame: &LazyFrame) -> Result<Schema, EngineError> {
 }
 
 /// Collects the first rows unless a stop is signaled immediately before native collection.
+/// `file` is the file of a reader whose rows `frame` gives, where there is one.
 pub(crate) fn working_until(
     frame: &LazyFrame,
+    file: Option<&Path>,
     rows: usize,
     stop: &dyn Fn() -> bool,
 ) -> Result<Option<DataFrame>, EngineError> {
@@ -204,7 +206,7 @@ pub(crate) fn working_until(
     if stop() {
         return Ok(None);
     }
-    collect_working(working).map(Some)
+    collect_working(working, file).map(Some)
 }
 
 fn working_plan(frame: &LazyFrame, rows: usize) -> LazyFrame {
@@ -214,10 +216,24 @@ fn working_plan(frame: &LazyFrame, rows: usize) -> LazyFrame {
         .limit(IdxSize::try_from(rows).unwrap_or(IdxSize::MAX))
 }
 
-fn collect_working(working: LazyFrame) -> Result<DataFrame, EngineError> {
+fn collect_working(working: LazyFrame, file: Option<&Path>) -> Result<DataFrame, EngineError> {
     working
         .collect()
-        .map_err(|error| crate::catalog::engine_error("collecting the working rows", error))
+        .map_err(|error| rows_error("collecting the working rows", file, error))
+}
+
+/// The error of `operation`, which collected rows of a frame. It names `file`, the file of a
+/// reader whose rows the frame gives: the scan of a reader checks no limit, so its error is
+/// Polars' or the file's.
+pub(crate) fn rows_error(
+    operation: &'static str,
+    file: Option<&Path>,
+    error: PolarsError,
+) -> EngineError {
+    match file {
+        Some(file) => EngineError::with_backend(operation, OfFile::new(file, error)),
+        None => crate::catalog::engine_error(operation, error),
+    }
 }
 
 /// The value `text` is as a value of `dtype`, one of [`PARAMETER_DTYPES`].
@@ -306,10 +322,10 @@ mod tests {
         use polars::prelude::{DataFrame, IntoLazy, col};
 
         let frame = DataFrame::empty().lazy().select([col("missing")]);
-        assert!(working_until(&frame, 1, &|| true).unwrap().is_none());
+        assert!(working_until(&frame, None, 1, &|| true).unwrap().is_none());
 
-        let ordinary = collect_working(working_plan(&frame, 1)).unwrap_err();
-        let uninterrupted = working_until(&frame, 1, &|| false).unwrap_err();
+        let ordinary = collect_working(working_plan(&frame, 1), None).unwrap_err();
+        let uninterrupted = working_until(&frame, None, 1, &|| false).unwrap_err();
         assert_eq!(ordinary.to_string(), uninterrupted.to_string());
     }
 

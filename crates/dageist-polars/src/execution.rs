@@ -266,7 +266,12 @@ pub(crate) fn execute_native<'doc>(
         } else {
             frame
         };
-        engine.frame_from_lazy(frame)
+        match &mode {
+            DocumentMode::SchemaResolution { source, .. } if steps.is_empty() => {
+                engine.frame_of_no_steps(frame, source)
+            }
+            _ => engine.frame_from_lazy(frame),
+        }
     });
     Ok(Some(DocumentExecution::Report {
         source,

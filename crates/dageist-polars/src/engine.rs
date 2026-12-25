@@ -22,7 +22,41 @@ use crate::sample::generate_documents_for_request;
 use crate::stored::ParquetTable as Stored;
 use crate::table::Table as WorkingWindow;
 
+/// The plan of a frame whose rows are those of a reader's one opened file: the frame of the
+/// reader, or the output of a document with no steps on such a frame. Polars knows no name for an
+/// opened file, so an error of its rows names the file.
+struct ReaderPlan {
+    plan: LazyFrame,
+    file: PathBuf,
+}
+
 impl InProcessEngine {
+    /// The frame of `plan`, the scan of a reader of the file at `file`.
+    fn frame_of_a_reader(&self, plan: LazyFrame, file: &Path) -> Frame {
+        Frame::with_payload(
+            self.handle_owner(),
+            ReaderPlan {
+                plan,
+                file: file.to_owned(),
+            },
+        )
+    }
+
+    /// The frame of `plan`, the output of a document with no steps on `source`. Its rows are
+    /// those of `source`, so it keeps the file that `source` reads.
+    pub(crate) fn frame_of_no_steps(&self, plan: LazyFrame, source: &Frame) -> Frame {
+        match self.file_of(source) {
+            Some(file) => self.frame_of_a_reader(plan, file),
+            None => self.frame_from_lazy(plan),
+        }
+    }
+
+    /// The file of the reader whose rows `frame` gives, where it gives the rows of one.
+    fn file_of<'a>(&self, frame: &'a Frame) -> Option<&'a Path> {
+        let read = frame.payload::<ReaderPlan>(self.handle_owner()).ok()?;
+        Some(&read.file)
+    }
+
     test_util_pub! {
         /// Issues a frame for an existing Polars plan, for native fixtures and adapter use.
         #[must_use]
@@ -38,7 +72,12 @@ impl InProcessEngine {
         ///
         /// When the frame has another owner or stores a different representation.
         fn frame_native<'a>(&self, frame: &'a Frame) -> Result<&'a LazyFrame, HandleError> {
-            frame.payload(self.handle_owner())
+            match frame.payload(self.handle_owner()) {
+                Err(HandleError::WrongRepresentation) => frame
+                    .payload::<ReaderPlan>(self.handle_owner())
+                    .map(|read| &read.plan),
+                plan => plan,
+            }
         }
     }
 
@@ -156,7 +195,7 @@ impl FrameScans for InProcessEngine {
         file: &Path,
     ) -> OperationResult<Frame> {
         operation(request, || {
-            frame::read(reader, file).map(|frame| self.frame_from_lazy(frame))
+            frame::read(reader, file).map(|plan| self.frame_of_a_reader(plan, file))
         })
     }
 
@@ -195,8 +234,9 @@ impl FrameRows for InProcessEngine {
         stop: &dyn Fn() -> bool,
     ) -> OperationResult<Option<WorkingRows>> {
         operation(request, || {
+            let file = self.file_of(frame);
             let frame = self.frame_native(frame).map_err(handle_error)?;
-            frame::working_until(frame, rows, &|| stop() || request.check().is_err())
+            frame::working_until(frame, file, rows, &|| stop() || request.check().is_err())
                 .map(|rows| rows.map(|rows| self.working_rows_from_native(rows)))
         })
     }
@@ -237,10 +277,11 @@ impl InputReads for InProcessEngine {
         column: &str,
     ) -> Result<ConnectedColumn, QueryError<InputError>> {
         operation(request, || {
+            let file = self.file_of(frame);
             let frame = self
                 .frame_native(frame)
                 .map_err(|error| InputError::Unreadable(handle_error(error)))?;
-            inputs::read_column(self, frame, column)
+            inputs::read_column(self, frame, file, column)
         })
     }
 
