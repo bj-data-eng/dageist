@@ -74,7 +74,7 @@ const FOUND_IN_THE_EDITOR: Readonly<Record<Part, string>> = {
   kindItem: 'append elsewhere, add missing, remove offered, move missing',
   column: 'append elsewhere, add missing, remove elsewhere, move missing',
   entry: 'append elsewhere, add missing, remove sometimes, move missing',
-  namedExpression: 'append missing, add missing, remove missing, move missing',
+  namedExpression: 'append elsewhere, add offered, remove offered, move offered',
   headOption: 'fill elsewhere, remove missing',
   unnamedColumns: 'fill missing, remove elsewhere',
   option: 'fill elsewhere, remove elsewhere',

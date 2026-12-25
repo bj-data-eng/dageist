@@ -73,8 +73,8 @@ state of a cell therefore changes only together with that copy.
 The table states some facts by hand. No compiler or test holds them to the
 components:
 
-- The cells of a part that is drawn in no `PartUnit`, such as a named expression, but
-  for those that the item on `choose` and `set` names.
+- The cells of a part that is drawn in no `PartUnit`, such as the name of a named
+  expression, but for those that the item on `choose` and `set` names.
 - The cells for `fill` and `append`, which no component gives.
 - Which part a component names for the words that it draws.
 - The rows of a list for `choose`, `set` and `wrap`. A test compares `choose` and `set`

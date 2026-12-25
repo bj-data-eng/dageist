@@ -25,6 +25,18 @@ const REMOVE: EditRequest = {
   kind: 'removeStep',
   step: { stepIndex: 0, stepId: 'sort', path: [] },
 };
+const RENAME: EditRequest = {
+  kind: 'setArgument',
+  location: {
+    stepIndex: 0,
+    stepId: 'nested',
+    path: [
+      { kind: 'parameter', name: 'named_exprs' },
+      { kind: 'key', index: 0 },
+    ],
+  },
+  value: { kind: 'columns', names: ['total'] },
+};
 const MOVE: EditRequest = {
   kind: 'moveStep',
   step: { stepIndex: 1, stepId: 'step_index', path: [] },
@@ -153,6 +165,73 @@ describe('an action made on the document a window drew', () => {
       { revision: 1, kinds: ['removeStep'] },
       { revision: 2, kinds: ['moveStep'] },
     ]);
+  });
+});
+
+describe('an action made on the document drawn before a rename', () => {
+  it('is made on the document the rename gave, however it was queued', async () => {
+    const { session, record } = sessionOver([edited(2), edited(3)]);
+
+    // The press that ends the typing of a name sends both before either is answered.
+    const sent = await Promise.all([session.rename(1, RENAME), session.act(1, [MOVE])]);
+
+    expect(record.asked.map(({ revision }) => revision)).toEqual([1, 2]);
+    expect(sent.map(({ status }) => status)).toEqual(['edited', 'edited']);
+    expect(record.notices).toEqual([]);
+  });
+
+  it('is made on what several renames gave, from any of the documents between them', async () => {
+    const { session, record } = sessionOver([edited(2), edited(3), edited(4)]);
+
+    await session.rename(1, RENAME);
+    await session.rename(1, RENAME);
+    await session.act(2, [MOVE]);
+
+    expect(record.asked.map(({ revision }) => revision)).toEqual([1, 2, 3]);
+  });
+
+  it('is made on what it was drawn at once an edit that is no rename has followed', async () => {
+    const { session, record } = sessionOver([edited(2), edited(3), edited(4), edited(5)]);
+
+    await session.rename(1, RENAME);
+    await session.act(2, [MOVE]);
+    await session.rename(3, RENAME);
+    // A step has moved since 1, so the host is asked at 1 and can refuse the action.
+    await session.act(1, [REMOVE]);
+
+    expect(record.asked.map(({ revision }) => revision)).toEqual([1, 2, 3, 1]);
+  });
+
+  it('is made on what the rename gave where the report of the rename is of an older graph', async () => {
+    const { session, record } = sessionOver([edited(2), edited(3)], [at(2)]);
+    session.seeGraph(base.graphRevision + 1);
+
+    // The document is asked for again, and it is still the one that the rename gave.
+    await session.rename(1, RENAME);
+    await session.act(1, [MOVE]);
+
+    expect(record.loads).toBeGreaterThan(0);
+    expect(record.asked.map(({ revision }) => revision)).toEqual([1, 2]);
+  });
+
+  it('is made on what it was drawn at once another document has been had', async () => {
+    const { session, record } = sessionOver([edited(2), edited(3)], [at(7)]);
+
+    await session.rename(1, RENAME);
+    await session.load();
+    await session.act(1, [REMOVE]);
+
+    expect(record.asked.map(({ revision }) => revision)).toEqual([1, 1]);
+  });
+
+  it('is made on what it was drawn at where the rename was refused', async () => {
+    const refused = new HostError('edit_document', 'stale', 'the document is at 2 now, not 1');
+    const { session, record } = sessionOver([refused, refused], [at(2)]);
+
+    await session.rename(1, RENAME);
+    await session.act(1, [REMOVE]);
+
+    expect(record.asked.map(({ revision }) => revision)).toEqual([1, 1]);
   });
 });
 

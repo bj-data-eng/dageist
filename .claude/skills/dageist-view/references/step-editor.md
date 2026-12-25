@@ -50,7 +50,8 @@ The foot of the list holds what can be done to the thing that the word names, su
 the thing and taking it away.
 [The table of parts](what-the-editor-cannot-express.md#the-table-of-parts) says which actions each
 thing has. The name of a step stands for the step, and the name of
-a method stands for the method. The sign of a comparison stands for its line, and the root of an
+a method stands for the method. The sign of a comparison stands for its line. The `=` of a new
+column, a named key or a named aggregate stands for the name and what it holds. The root of an
 expression stands for the expression. A faint `step` after the last step adds a step there.
 
 ## Expressions
@@ -83,6 +84,9 @@ The first word of the item is its handle. A ticked row of a list of columns is d
 ticked rows. The list works out these rows when it opens. They stand first, in the order of the
 document. Ticking or unticking leaves every row where it is.
 
+The new columns of Add column, and the named keys and named aggregates of Group table, are dragged to
+another position by their `=`.
+
 Each drop is one edit of the engine, `moveItem` or `movePair`. What a sort keeps for each key, such
 as its `descending` value, moves with the key.
 [`Ordered.tsx`](../../../../ui/packages/steps/src/Ordered.tsx) holds the lists that are dragged.
@@ -92,16 +96,16 @@ until the engine answers the edit of the drop. The lists that are dragged, the s
 of an expression therefore keep to two rules:
 
 - A drag does not start in a list that waits for the answer to its last move.
-- A drop edits the document that was drawn when its drag started. If that document has changed, the
-  host refuses the edit as stale.
+- A drop edits the document that was drawn when its drag started. If anything but a rename in this
+  window has changed that document, the host refuses the edit as stale.
 
 The list is drawn again in the order of the document in these cases:
 
 - The edit is not made. The rows of an open list of columns instead return to the order that they had
   before the drag, and the list stays open.
 - A drag puts nothing down, and the document has changed since the drag started.
-- The edit is made, in a list that draws its items by their index: the methods, the items of a list
-  and the pairs.
+- The edit is made, in a list that draws its items by their index: the methods, the items of a list,
+  the pairs, and the new columns, named keys and named aggregates.
 
 [`model/drags.ts`](../../../../ui/packages/steps/src/model/drags.ts) holds these rules.
 
@@ -156,6 +160,7 @@ only entry that needs a collect. It collects the connected table that gives its 
 
 Group table is written as `by` and its keys. The keys are columns or expressions, as the columns of
 Sort are. A named key is written as Add column writes a new column: a name, `=` and what it holds.
+A faint line after the last one, such as `+ named key`, adds another.
 Beneath the keys stand these parts:
 
 - An optional `having` holds predicates, as a filter does. It is taken away from its own word. A
@@ -181,7 +186,7 @@ owner:
 
 | Part | Owner |
 | --- | --- |
-| One request for an action, against the revision drawn, that the host makes whole or refuses with the index of the edit | [editor.tsx](../../../../ui/packages/steps/src/editor.tsx), [editSession.ts](../../../../ui/packages/steps/src/editSession.ts), [document.rs](../../../../crates/dageist-tauri/src/document.rs) |
+| One request for an action, against the revision drawn or the one that renames of this window alone made of it, that the host makes whole or refuses with the index of the edit | [editor.tsx](../../../../ui/packages/steps/src/editor.tsx), [editSession.ts](../../../../ui/packages/steps/src/editSession.ts), [document.rs](../../../../crates/dageist-tauri/src/document.rs) |
 | The revision of a host, which starts at the milliseconds since the Unix epoch, and the reload after a restart | `first_revision` in [document.rs](../../../../crates/dageist-tauri/src/document.rs), [editSession.ts](../../../../ui/packages/steps/src/editSession.ts) |
 | The graph revision that a report was made at | [graphRevisions.ts](../../../../ui/packages/steps/src/model/graphRevisions.ts) |
 | The newest request only, and the retry of a failure that may pass | [latest.ts](../../../../ui/packages/steps/src/model/latest.ts) |

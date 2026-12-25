@@ -1,10 +1,11 @@
 /**
  * @file The document the editor draws, and how it changes it. The host holds the node's document
  * and its revision; a window asks for both, draws them, and says what the person did as an edit
- * made against the revision it drew. The engine makes the edit, so a window never builds or
- * changes a document: it sends the edit and draws what the host answers with. An action that is
- * several edits, such as a join's table and then its right keys, is sent as one request holding its
- * edits in order, which the host makes whole or refuses, naming the edit it refused.
+ * made against the revision it drew, or the one that renames of this window alone have made of it
+ * since. The engine makes the edit, so a window never builds or changes a document: it sends the
+ * edit and draws what the host answers with. An action that is several edits, such as a join's table
+ * and then its right keys, is sent as one request holding its edits in order, which the host makes
+ * whole or refuses, naming the edit it refused.
  *
  * When another window has changed the document, the host refuses an edit made against the old
  * revision. The window then asks for the document again, and the person does it again against
@@ -56,9 +57,12 @@ export interface Editor {
   readonly retry: () => Promise<void>;
   /**
    * Makes the edits of one action, the first against `drawn`, the revision of the document the
-   * person saw, and each after it against what the one before gave.
+   * person saw, or the one that renames of this window alone have made of it since, and each after
+   * it against what the one before gave.
    */
   readonly act: (drawn: number | null, edits: Action) => Promise<Sent>;
+  /** Makes `edit`, which gives a thing another name and moves nothing, against `drawn`. */
+  readonly rename: (drawn: number | null, edit: EditRequest) => Promise<Sent>;
 }
 
 /**
@@ -130,6 +134,11 @@ export function useEditor(host: Host, node: string, graph: number): Editor {
     return open === null ? NOT_LOADED : open.act(drawn, edits);
   }, []);
 
+  const rename = useCallback(async (drawn: number | null, edit: EditRequest): Promise<Sent> => {
+    const open = session.current;
+    return open === null ? NOT_LOADED : open.rename(drawn, edit);
+  }, []);
+
   const dismiss = useCallback(() => {
     setNotice(null);
   }, []);
@@ -154,8 +163,8 @@ export function useEditor(host: Host, node: string, graph: number): Editor {
   }, []);
 
   return useMemo(
-    () => ({ state, failure, notice, dismiss, retry, act }),
-    [state, failure, notice, dismiss, retry, act],
+    () => ({ state, failure, notice, dismiss, retry, act, rename }),
+    [state, failure, notice, dismiss, retry, act, rename],
   );
 }
 
@@ -194,8 +203,8 @@ export interface ListEdits {
 }
 
 /**
- * Returns the edits of the list of steps. Each is made against the revision of the document this
- * render draws, which is the one the person acted on.
+ * Returns the edits of the list of steps. Each is made on the document this render draws, which is
+ * the one the person acted on, or on what renames of this window alone have made of it since.
  */
 export function useListEdits(): ListEdits {
   const { act, state } = useEditorHandle();
@@ -390,14 +399,19 @@ export type StepEdits = {
    * Makes several edits as one action: one request, which the host makes whole or not at all.
    */
   readonly together: (build: (requests: StepRequests) => Action) => Promise<Sent>;
+  /**
+   * Gives the thing whose name is at `path` the name `name`. The press that ends the typing of the
+   * name can be an action of its own, made before the rename is drawn, and it is made too.
+   */
+  readonly rename: (path: Path, name: string) => Promise<Sent>;
 };
 
 /**
- * Returns the edits of the step being drawn. Each is made against the revision of the document this
- * render draws, which is the one the person acted on.
+ * Returns the edits of the step being drawn. Each is made on the document this render draws, which
+ * is the one the person acted on, or on what renames of this window alone have made of it since.
  */
 export function useStepEdits(): StepEdits {
-  const { act, state } = useEditorHandle();
+  const { act, rename, state } = useEditorHandle();
   const step = useStepAt();
   const drawn = state?.revision ?? null;
   return useMemo(() => {
@@ -435,6 +449,8 @@ export function useStepEdits(): StepEdits {
       swapGroupCall: async (path, entry) => act(drawn, [make.swapGroupCall(path, entry)]),
       removeGroupCall: async (path) => act(drawn, [make.removeGroupCall(path)]),
       together: async (build) => act(drawn, build(make)),
+      rename: async (path, name) =>
+        rename(drawn, make.setArgument(path, { kind: 'columns', names: [name] })),
     };
-  }, [act, drawn, step]);
+  }, [act, drawn, rename, step]);
 }

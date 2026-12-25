@@ -8,16 +8,10 @@
  */
 
 import { useSortable } from '@dnd-kit/react/sortable';
-import { Fragment, useCallback, useContext, useMemo, useState } from 'react';
+import { Fragment, useCallback, useContext, useMemo, useRef, useState } from 'react';
 
-import type { Offer, OfferGroup } from '@dageist/design';
-import type {
-  ArgumentView,
-  CallView,
-  DocumentStepView,
-  EntryView,
-  FrameRequest,
-} from '@dageist/host';
+import type { Offer, OfferGroup, SideAction } from '@dageist/design';
+import type { CallView, DocumentStepView, EntryView, FrameRequest } from '@dageist/host';
 import {
   Token,
   cx,
@@ -46,11 +40,13 @@ import {
   OptionRows,
   ParameterDrawing,
   TableDrawing,
+  freshKey,
   optionOffers,
   useOptionToggle,
 } from './Parameters';
 import { ConditionBlocks, ValueSlot } from './Values';
 import { matches, offer, titled } from './offers';
+import { DraggableThing, Ordered, sendReordering } from './Ordered';
 import { PartUnit } from './PartUnit';
 import type { Asked } from './ask';
 import { useOptions, useStepEntries } from './ask';
@@ -77,6 +73,7 @@ import {
   keySegment,
   methodSegment,
   parameterSegment,
+  pathKey,
   under,
   valueSegment,
 } from './model/doc';
@@ -85,8 +82,13 @@ import type { Schema } from './model/schema';
 import { joinTableAction } from './model/actions';
 import { columnsReadBy, findTable, tableReadBy, tablesOf } from './model/inputs';
 import { keyLabels } from './model/items';
+import { movesOf } from './model/moves';
+import type { NamedEntry } from './model/named';
+import { calledBy, freeName, insertNamed, namedEntries, namesGiven } from './model/named';
 import { ReadTableContext } from './origins';
 import { chosenOptions } from './model/offers';
+import { landing, reorderingOf } from './model/ordering';
+import type { SideActionsOf } from './model/parts';
 import type { PreparedStep, ProblemPart, ProblemSaid } from './model/report';
 import { outputDtypeOf, rowEndOf, sayingOf } from './model/report';
 import { NO_CONTEXT_POSITIONS, within } from './model/insertionPoint';
@@ -201,10 +203,16 @@ function StepParameter({
   );
 }
 
-/** What a named expression is called in a step, for the words that describe it. */
+/** What the named expressions of a parameter are called in a step. */
 interface NamedWords {
-  /** What its name names: the new column, or the key. */
+  /** What one is called in its lists. */
   readonly named: string;
+  /** What its name names: the new column, the key or the aggregate. */
+  readonly names: string;
+  /** The faint line that adds one after the others. */
+  readonly adds: string;
+  /** The name a new one begins with, where that name is free. */
+  readonly begins: string;
   /** What the expression holds, said of `name`, which is empty where it is not typed yet. */
   readonly holds: (name: string) => string;
   /** Whether the dtype the step gives the expression's column stands at the end of its line. */
@@ -212,61 +220,75 @@ interface NamedWords {
 }
 
 /**
- * Draws one named expression of a step: its name, and what it holds. An `Add column` step holds its
- * new columns so, and a step that groups holds its named keys and its named aggregates so.
+ * Draws one named expression of a step: its name, `=` and what it holds. The `=` stands for the
+ * whole of it, as the sign of a comparison stands for its line: its list adds one after it, moves
+ * it and removes it, and it is dragged by the `=`.
  */
 function NamedExpression({
   call,
-  callPath,
+  namedPath,
   parameter,
   words,
   schema,
   at,
-  alias,
-  value,
+  entry,
   fresh,
+  made,
+  signRef,
 }: HeadProps & {
-  /** The way to the call that holds the named expressions. */
-  readonly callPath: Path;
+  /** The way to the argument that holds the named expressions. */
+  readonly namedPath: Path;
   /** The parameter of the call that holds them. */
   readonly parameter: string;
   readonly words: NamedWords;
   readonly at: number;
-  readonly alias: ArgumentView | undefined;
-  readonly value: ArgumentView | undefined;
+  readonly entry: NamedEntry;
+  /** Whether it was just added, so that its name is typed straight away. */
   readonly fresh: boolean;
+  /** What is done to it where it stands among the others. */
+  readonly made: SideActionsOf<'namedExpression', SideAction>;
+  /** Receives the `=`, for putting focus on it. */
+  readonly signRef: (element: HTMLButtonElement | null) => void;
 }): React.JSX.Element {
   const catalogue = useCatalogue();
   const edits = useStepEdits();
-  const name = alias?.kind === 'columns' ? (alias.names[0] ?? '') : '';
+  const { name } = entry;
   // What the expression holds is an item of what the step selects.
-  const holds = contextPositionOfParameter(catalogue.entries.get(call.entry) ?? null, parameter);
-  const namedPath = under(callPath, parameterSegment(parameter));
+  const called = catalogue.entries.get(call.entry);
+  const holds = contextPositionOfParameter(called ?? null, parameter);
   const valuePath = under(namedPath, valueSegment(at));
   // What the step gives the column, as the engine reports it: of an aggregate that does not
   // aggregate it is a list of each group's values, which the hint of the call says.
   const prepared = usePreparedStep();
-  const entry = catalogue.entries.get(call.entry);
   const dtype = prepared === null || name === '' ? null : outputDtypeOf(prepared, name);
   return (
     <>
       <TokenInput
         value={name}
         kind="name"
-        label={`Name of the ${words.named}`}
+        label={`Name of the ${words.names}`}
         wrong={name.trim() === ''}
         focusNow={fresh}
         accepts={(typed) => typed.trim() !== ''}
         onCommit={(typed) => {
-          void edits.setArgument(under(namedPath, keySegment(at)), {
-            kind: 'columns',
-            names: [typed.trim()],
-          });
+          void edits.rename(under(namedPath, keySegment(at)), typed.trim());
         }}
       />
-      <Word>=</Word>
+      <PartUnit parts={[{ part: 'namedExpression', made }]}>
+        <Picker
+          label="="
+          tone="ink"
+          look="plain"
+          names
+          describedAs={`The ${words.named} ${name === '' ? String(at + 1) : name}: add one after it${made.move.length === 0 ? '' : ', move it'} or remove it`}
+          placeholder=""
+          offers={() => []}
+          actionsOnly
+          buttonRef={signRef}
+        />
+      </PartUnit>
       <ValueSlot
-        expression={expressionOf(value)}
+        expression={expressionOf(entry.value)}
         path={valuePath}
         schema={schema}
         label={words.holds(name)}
@@ -277,9 +299,141 @@ function NamedExpression({
         }}
       />
       {words.dtype && dtype !== null && (
-        <Hint lines={entry?.hint === undefined ? [] : [entry.hint]} code={false}>
+        <Hint lines={called?.hint === undefined ? [] : [called.hint]} code={false}>
           <Dtype>{dtype}</Dtype>
         </Hint>
+      )}
+    </>
+  );
+}
+
+/**
+ * Draws the named expressions of the parameter `parameter` of the call at `callPath`, each on a line
+ * of its own, and the faint line that adds one after them. An `Add column` step holds its new
+ * columns so, and a step that groups holds its named keys and its named aggregates so.
+ */
+function NamedExpressions({
+  call,
+  callPath,
+  parameter,
+  words,
+  schema,
+  given,
+  onHeadLine = false,
+  children,
+}: HeadProps & {
+  /** The way to the call that holds the named expressions. */
+  readonly callPath: Path;
+  readonly parameter: string;
+  readonly words: NamedWords;
+  /** The names given in the step, none of which a new expression begins with. */
+  readonly given: readonly string[];
+  /** Whether the first stands on the line of the step's name. */
+  readonly onHeadLine?: boolean;
+  /** What stands after the last one, before the faint line. */
+  readonly children?: React.ReactNode;
+}): React.JSX.Element {
+  const edits = useStepEdits();
+  const fresh = useContext(FreshContext);
+  const step = useStepAt();
+  const signs = useRef(new Map<number, HTMLButtonElement>());
+  const argument = namedArgumentOf(call, parameter);
+  const entries = namedEntries(argument);
+  const names = calledBy(entries, words.named);
+  const namedPath = under(callPath, parameterSegment(parameter));
+  const idOf = (at: number): string => freshKey(step.id, under(namedPath, keySegment(at)));
+  const add = (at: number): void => {
+    const name = freeName(words.begins, [...given, ...schema.map((column) => column.name)]);
+    void edits
+      .together((make) => [insertNamed(make, namedPath, argument, at, name)])
+      .then((sent) => {
+        // The expressions are drawn by their indices: until the edit is made, the one at `at` is
+        // another, whose name is not to be typed over.
+        if (sent.status === 'edited') fresh.mark(idOf(at));
+      });
+  };
+  const move = async (from: number, to: number): Promise<boolean> =>
+    sendReordering(edits, reorderingOf('entries', namedPath, from, to));
+  const drawn = entries.map((entry, at) => {
+    const called = names[at] ?? words.named;
+    const expression = (
+      <NamedExpression
+        call={call}
+        namedPath={namedPath}
+        parameter={parameter}
+        words={words}
+        schema={schema}
+        at={at}
+        entry={entry}
+        fresh={fresh.id === idOf(at) || (onHeadLine && at === 0 && fresh.id === step.id)}
+        signRef={(element) => {
+          if (element === null) signs.current.delete(at);
+          else signs.current.set(at, element);
+        }}
+        made={{
+          add: {
+            label: `Add a ${words.named} after ${called}`,
+            onPress: () => {
+              add(at + 1);
+            },
+          },
+          move: movesOf(names, at).map(({ label, to }) => ({
+            label,
+            onPress: () => {
+              // The `=` that was pressed stays at its index, so focus goes to the one at the index
+              // that the expression moved to, once the edit is made.
+              void move(at, to).then((moved) => {
+                if (!moved) return;
+                requestAnimationFrame(() => {
+                  signs.current.get(to)?.focus();
+                });
+              });
+            },
+          })),
+          remove: {
+            label: `Remove ${called}`,
+            onPress: () => {
+              void edits.removePair(under(namedPath, keySegment(at)));
+            },
+          },
+        }}
+      />
+    );
+    return (
+      <DraggableThing key={at} index={at}>
+        {onHeadLine && at === 0 ? expression : <Line>{expression}</Line>}
+      </DraggableThing>
+    );
+  });
+  const adding = (
+    <Token
+      label={words.adds}
+      tone="ink"
+      look="plain"
+      waits
+      describedAs={`Add a ${words.named}${entries.length === 0 ? '' : ' after the others'}`}
+      onPress={() => {
+        add(entries.length);
+      }}
+    />
+  );
+  return (
+    <>
+      <Ordered
+        list={`named:${step.id}:${pathKey(namedPath)}`}
+        byIndex
+        onDrop={(dropped) => {
+          const to = landing(dropped.from, dropped.to, entries.length);
+          return to === null ? null : move(dropped.from, to);
+        }}
+      >
+        {drawn}
+      </Ordered>
+      {children}
+      {onHeadLine && entries.length === 0 && children === undefined ? (
+        adding
+      ) : (
+        <Line>{adding}</Line>
       )}
     </>
   );
@@ -288,53 +442,28 @@ function NamedExpression({
 /** The words of the new columns of an `Add column` step. */
 const NEW_COLUMN: NamedWords = {
   named: 'new column',
+  names: 'new column',
+  adds: '+ column',
+  begins: 'new_column',
   holds: (name) => `Expression of ${name === '' ? 'the new column' : name}`,
   dtype: false,
 };
 
 function AddColumnHead({ call, schema }: HeadProps): React.JSX.Element {
-  const fresh = useContext(FreshContext);
-  const step = useStepAt().id;
-  const named = namedArgumentOf(call, HEAD.with_columns.named);
-  const entries = named?.kind === 'pairs' ? named.pairs : [];
-  const [first, ...more] = entries;
   return (
-    <>
-      {first === undefined ? (
-        // No new column is in the document: the list of them is drawn with what adds one.
-        <StepParameter call={call} name={HEAD.with_columns.named} schema={schema} />
-      ) : (
-        <NamedExpression
-          call={call}
-          callPath={NO_PATH}
-          parameter={HEAD.with_columns.named}
-          words={NEW_COLUMN}
-          schema={schema}
-          at={0}
-          alias={first.key}
-          value={first.value}
-          fresh={fresh.id === step}
-        />
-      )}
-      {more.map((entry, at) => (
-        <Line key={at + 1}>
-          <NamedExpression
-            call={call}
-            callPath={NO_PATH}
-            parameter={HEAD.with_columns.named}
-            words={NEW_COLUMN}
-            schema={schema}
-            at={at + 1}
-            alias={entry.key}
-            value={entry.value}
-            fresh={false}
-          />
-        </Line>
-      ))}
-      {namedArgumentOf(call, HEAD.with_columns.exprs) !== undefined && (
+    <NamedExpressions
+      call={call}
+      callPath={NO_PATH}
+      parameter={HEAD.with_columns.named}
+      words={NEW_COLUMN}
+      schema={schema}
+      given={namesGiven([call])}
+      onHeadLine
+    >
+      {namedArgumentOf(call, HEAD.with_columns.exprs) === undefined ? undefined : (
         <StepParameter call={call} name={HEAD.with_columns.exprs} schema={schema} />
       )}
-    </>
+    </NamedExpressions>
   );
 }
 
@@ -411,72 +540,23 @@ function PivotHead({ call, schema }: HeadProps): React.JSX.Element {
 
 /** The words of the named keys of a step that groups. */
 const NAMED_KEY: NamedWords = {
-  named: 'key',
+  named: 'named key',
+  names: 'key',
+  adds: '+ named key',
+  begins: 'new_key',
   holds: (name) => (name === '' ? 'Expression of the key' : `Expression of the key ${name}`),
   dtype: false,
 };
 
 /** The words of the named aggregates of an `agg`. */
 const NAMED_AGGREGATE: NamedWords = {
-  named: 'column',
-  holds: (name) => `Aggregation of ${name === '' ? 'the column' : name}`,
+  named: 'named aggregate',
+  names: 'aggregate',
+  adds: '+ named aggregate',
+  begins: 'new_column',
+  holds: (name) => `Expression of ${name === '' ? 'the aggregate' : `the aggregate ${name}`}`,
   dtype: true,
 };
-
-/**
- * Draws the named expressions of the parameter `parameter` of the call at `callPath`, or what adds
- * the first.
- */
-function NamedExpressions({
-  call,
-  callPath,
-  parameter,
-  words,
-  schema,
-}: HeadProps & {
-  readonly callPath: Path;
-  readonly parameter: string;
-  readonly words: NamedWords;
-}): React.JSX.Element {
-  const named = namedArgumentOf(call, parameter);
-  const entries = named?.kind === 'pairs' ? named.pairs : [];
-  const catalogue = useCatalogue();
-  const found = catalogue.entries
-    .get(call.entry)
-    ?.parameters.find((candidate) => candidate.name === parameter);
-  return (
-    <>
-      {entries.map((entry, at) => (
-        <Line key={at}>
-          <NamedExpression
-            call={call}
-            callPath={callPath}
-            parameter={parameter}
-            words={words}
-            schema={schema}
-            at={at}
-            alias={entry.key}
-            value={entry.value}
-            fresh={false}
-          />
-        </Line>
-      ))}
-      {entries.length === 0 && found !== undefined && (
-        // No named expression is in the document: the list of them is drawn with what adds one,
-        // after its name, so that it is told from the one that adds a key.
-        <>
-          <Word>{found.shown}</Word>
-          <ParameterDrawing
-            parameter={found}
-            argument={named}
-            path={under(callPath, parameterSegment(parameter))}
-            around={{ schema, items: () => [] }}
-          />
-        </>
-      )}
-    </>
-  );
-}
 
 /** Draws the predicate of a `having` that keeps the groups it holds, and what takes it away. */
 function HavingLine({ call, at, schema }: HeadProps & { readonly at: number }): React.JSX.Element {
@@ -540,7 +620,12 @@ function FinishingLine({
   call,
   at,
   schema,
-}: HeadProps & { readonly at: number }): React.JSX.Element {
+  given: names,
+}: HeadProps & {
+  readonly at: number;
+  /** The names given in the step. */
+  readonly given: readonly string[];
+}): React.JSX.Element {
   const catalogue = useCatalogue();
   const edits = useStepEdits();
   const list = useListState();
@@ -610,6 +695,7 @@ function FinishingLine({
           callPath={callPath}
           parameter={named.name}
           words={NAMED_AGGREGATE}
+          given={names}
           schema={schema}
         />
       )}
@@ -664,6 +750,7 @@ function GroupHead({
   const { call } = step;
   const layout = groupLayoutOf(catalogue, step);
   const having = havingEntry(catalogue);
+  const given = namesGiven([call, ...step.methods]);
   return (
     <>
       <Word>by</Word>
@@ -673,6 +760,7 @@ function GroupHead({
         callPath={NO_PATH}
         parameter={HEAD.group_by.named}
         words={NAMED_KEY}
+        given={given}
         schema={schema}
       />
       {layout.having === null && having !== null && (
@@ -694,7 +782,12 @@ function GroupHead({
         <HavingLine call={layout.having.call} at={layout.having.at} schema={schema} />
       )}
       {layout.finishing !== null && (
-        <FinishingLine call={layout.finishing.call} at={layout.finishing.at} schema={schema} />
+        <FinishingLine
+          call={layout.finishing.call}
+          at={layout.finishing.at}
+          schema={schema}
+          given={given}
+        />
       )}
     </>
   );

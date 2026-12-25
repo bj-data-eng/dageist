@@ -131,8 +131,11 @@ export function OfferList({
   const [indices, setIndices] = useState(() => indicesOf(groups('')));
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const firstAction = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    search.current?.focus();
+    // A list that is its actions alone has no search box, and the keyboard reaches a list only from
+    // inside it: Tab from the word that opened it goes on to the next word.
+    (search.current ?? firstAction.current)?.focus();
   }, []);
 
   const choices = !actionsOnly;
@@ -274,9 +277,10 @@ export function OfferList({
       )}
       {actions.length > 0 && (
         <div className="dg-acts">
-          {actions.map((action) => (
+          {actions.map((action, at) => (
             <button
               key={action.label}
+              ref={at === 0 ? firstAction : undefined}
               type="button"
               className="dg-act"
               onClick={() => {
