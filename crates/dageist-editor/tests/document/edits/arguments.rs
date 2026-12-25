@@ -645,6 +645,18 @@ fn a_list_of_values_of_the_wrong_length_is_taken_as_far_as_it_goes_and_its_stray
         |document| document.clear_argument(&more).expect("cleared"),
     );
     assert_eq!(short["descending"], many(vec![boolean(true)]));
+    // One value for three keys: a key added to `more_by`, which begins two keys on, has no value
+    // made up for it either, which would stand for a key of `by`.
+    let added = arguments_after(
+        &["a", "c"],
+        json!({ "descending": many(vec![boolean(true)]) }),
+        |document| {
+            document
+                .set_argument(&more, keys_of(&["b", "d"]))
+                .expect("set")
+        },
+    );
+    assert_eq!(added["descending"], many(vec![boolean(true)]));
 }
 
 #[test]
