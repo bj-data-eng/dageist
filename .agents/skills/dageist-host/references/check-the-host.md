@@ -17,6 +17,14 @@ what each check covers and how to run the checks that need more than a command.
   in `ui/packages/host/fixtures/`. The
   [host snapshots page](../../../../docs/reference/host-snapshots.md) lists each
   test, its files and its refresh command.
+- **Request tests.** These tests read the requests that the view sends, from
+  `ui/packages/host/fixtures/requests.json`. The bridge reads each request with
+  the types that serve it. Tauri ignores an argument that a command does not
+  read, so another test requires that each command reads each argument by its
+  name. Serde ignores a field that the view adds to a variant without fields,
+  such as `hole`, so no test of the host finds that field. The
+  [host snapshots page](../../../../docs/reference/host-snapshots.md#requests-of-the-view)
+  lists the tests.
 - **Bridge tests.** The tests in
   [bridge/tests.rs](../../../../crates/dageist-tauri/src/bridge/tests.rs) send
   requests as bytes to the handling of the bridge. Some tests use a socket on a

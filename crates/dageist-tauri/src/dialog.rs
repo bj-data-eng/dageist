@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
 use serde::Deserialize;
+use tauri::{Runtime, WebviewWindow};
 
 use crate::graph::FileView;
 
@@ -119,7 +120,7 @@ pub fn serve_dialogs(requests: &mpsc::Receiver<Request>) {
 
 /// Opens the system's file dialog over `window` and reports the file chosen, or nothing.
 #[tauri::command(async)]
-pub fn choose_file(window: tauri::WebviewWindow, purpose: Purpose) -> Option<FileView> {
+pub fn choose_file<R: Runtime>(window: WebviewWindow<R>, purpose: Purpose) -> Option<FileView> {
     use tauri_plugin_dialog::DialogExt;
     let dialog = FILTERS.iter().fold(
         window.dialog().file().set_parent(&window),
@@ -134,7 +135,7 @@ pub fn choose_file(window: tauri::WebviewWindow, purpose: Purpose) -> Option<Fil
 
 /// Opens the system's folder dialog over `window` and reports the folder chosen, or nothing.
 #[tauri::command(async)]
-pub fn choose_folder(window: tauri::WebviewWindow) -> Option<String> {
+pub fn choose_folder<R: Runtime>(window: WebviewWindow<R>) -> Option<String> {
     use tauri_plugin_dialog::DialogExt;
     window
         .dialog()

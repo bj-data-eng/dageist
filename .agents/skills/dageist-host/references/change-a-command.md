@@ -38,11 +38,24 @@ together.
    [snapshot.rs](../../../../crates/dageist-tauri/src/snapshot.rs). The
    [host snapshots page](../../../../docs/reference/host-snapshots.md) gives the
    refresh steps.
+7. **The requests of the view.** Add the request to
+   [requests.test.ts](../../../../ui/packages/host/src/requests.test.ts). The
+   type check fails until this test sends each command, each field and each kind
+   of the unions that have an `everyKind` list there. Give a new union a list of
+   its own, and send an object that can be null at least once as an object. Then
+   refresh `requests.json`, as the
+   [host snapshots page](../../../../docs/reference/host-snapshots.md#requests-of-the-view)
+   says.
 
-Two tests hold the parts together. One test holds the commands that the bridge
-serves equal to the registered commands, except the window commands. Another
-test requires that each command is asked in the scheduling test or has a reason
-in `NOT_ASKED`.
+These tests hold the parts together:
+
+- One test holds the commands that the bridge serves equal to the registered
+  commands, except the window commands.
+- One test requires that each command is asked in the scheduling test or has a
+  reason in `NOT_ASKED`.
+- The tests of `requests.json` hold what the view sends to what the host serves.
+  A command, a kind or a field that has another name on one side fails one of
+  them.
 
 ## Rules That Each Command Follows
 

@@ -1,7 +1,10 @@
 //! Where the commands' slow work runs. The runtime that serves the commands has few executor
 //! workers, so a command that asks the engine or saves to disk on one holds up every other
 //! command until it is done: each takes the blocking pool.
+//!
+//! The tests also hold the commands to the requests that the view sends through Tauri.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
 use std::thread::{self, ThreadId};
@@ -18,10 +21,12 @@ use dageist_engine_contract::sample::DOCUMENT_COLUMNS;
 use dageist_engine_contract::{RequestContext, SampleSpec, SampleTables};
 
 use super::NAMES;
+use crate::bridge::tests::WINDOW_COMMANDS;
 use crate::graph::tests::{DOCUMENTS, NODE, other_workspace, sample};
 use crate::graph::workspace::Workspace;
 use crate::sample_table::open_table::OpenTable;
 use crate::sample_table::{Sample, SampleGate};
+use crate::snapshot::{ViewRequest, view_requests};
 
 /// Set in the process that runs the commands on a single executor worker.
 const SINGLE_EXECUTOR_PEER: &str = "DAGEIST_TEST_COMMAND_SCHEDULING";
@@ -172,23 +177,7 @@ fn window(workspace: Workspace, cache: &Path) -> WebviewWindow<MockRuntime> {
         .manage(workspace)
         .manage(SampleGate::default())
         .manage(OpenTable::default())
-        .invoke_handler(tauri::generate_handler![
-            crate::graph::graph,
-            crate::graph::edit_graph,
-            crate::graph::set_node_bounds,
-            crate::graph::open_workspace,
-            crate::node::node_inputs,
-            crate::node::node_document,
-            crate::node::edit_document,
-            crate::node::rows_after_step,
-            crate::offers::offers_at,
-            crate::offers::wraps_at,
-            crate::offers::candidate_fits,
-            crate::offers::read_literal,
-            crate::sample_table::open_sample_working_window,
-            crate::sample_table::open_sample_result,
-            crate::sample_table::table_block,
-        ])
+        .invoke_handler(super::handler())
         .build(context)
         .expect("the mock application builds");
     WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
@@ -215,6 +204,58 @@ fn invoke(
     match tauri::test::get_ipc_response(window, request)? {
         InvokeResponseBody::Json(body) => Ok(serde_json::from_str(&body).expect("JSON")),
         InvokeResponseBody::Raw(bytes) => Ok(json!({ "bytes": bytes.len() })),
+    }
+}
+
+/// A value that no argument of a command can be read from.
+fn unreadable() -> Value {
+    json!({ "": null })
+}
+
+#[test]
+fn the_view_sends_every_command_the_application_registers_and_no_other() {
+    let sent: BTreeSet<String> = view_requests()
+        .into_iter()
+        .map(|request| request.command)
+        .collect();
+    let registered: BTreeSet<String> = NAMES.iter().map(|name| (*name).to_owned()).collect();
+    assert_eq!(sent, registered);
+}
+
+/// Tauri ignores an argument that a command does not read, and gives a command `None` for an
+/// optional argument that the view does not send. A command therefore shows that it reads an
+/// argument when it refuses a value there that it cannot read. The refusal comes before the
+/// command runs. The bridge reads the values themselves, with the same types.
+#[test]
+fn each_command_reads_each_argument_the_view_sends_it() {
+    let window = window(sample(), Path::new("/no-such-cache"));
+    let mut unread = BTreeSet::new();
+    for ViewRequest { command, arguments } in view_requests() {
+        for name in arguments.keys() {
+            let mut arguments = arguments.clone();
+            arguments.insert(name.clone(), unreadable());
+            let answered = invoke(&window, &command, arguments.into());
+            let refusal = format!("invalid args `{name}` for command `{command}`: ");
+            let is_read = answered
+                .as_ref()
+                .is_err_and(|error| error.as_str().is_some_and(|it| it.starts_with(&refusal)));
+            if !is_read {
+                unread.insert(format!("{command} does not read `{name}`: {answered:?}"));
+            }
+        }
+    }
+    assert!(unread.is_empty(), "{unread:#?}");
+}
+
+#[test]
+fn each_window_command_serves_the_requests_the_view_sends() {
+    let window = window(sample(), Path::new("/no-such-cache"));
+    for ViewRequest { command, arguments } in view_requests() {
+        // The bridge serves every other command, and its tests read their requests.
+        if WINDOW_COMMANDS.contains(&command.as_str()) {
+            let answered = invoke(&window, &command, arguments.into());
+            assert_eq!(answered, Ok(Value::Null), "{command}");
+        }
     }
 }
 

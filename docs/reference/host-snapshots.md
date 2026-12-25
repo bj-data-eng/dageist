@@ -97,6 +97,25 @@ Do not edit a fixture file by hand.
 
 The files of `corpus` have one document on each line. The view's formatter ignores them, because [`ui/.oxfmtrc.json`](../../ui/.oxfmtrc.json) lists them.
 
+## Requests Of The View
+
+The file [`requests.json`](../../ui/packages/host/fixtures/requests.json) goes the other way. The view test [`requests.test.ts`](../../ui/packages/host/src/requests.test.ts) writes it, and tests of the host read it. The file holds each command that the view sends, with every kind of request in [`contract.ts`](../../ui/packages/host/src/contract.ts).
+
+The view test compares the file with what the two transports of the view send. If they differ, the view test fails. These tests of the host fail when the host does not serve a command in the file or cannot read its arguments:
+
+- [`bridge::tests::the_bridge_reads_each_request_the_view_sends`](../../crates/dageist-tauri/src/bridge/tests.rs)
+- [`commands::tests::the_view_sends_every_command_the_application_registers_and_no_other`](../../crates/dageist-tauri/src/commands/tests.rs)
+- [`commands::tests::each_command_reads_each_argument_the_view_sends_it`](../../crates/dageist-tauri/src/commands/tests.rs)
+- [`commands::tests::each_window_command_serves_the_requests_the_view_sends`](../../crates/dageist-tauri/src/commands/tests.rs)
+
+After a change to a request in the view, do these steps:
+
+1. Run `npm --prefix ui run test -- packages/host/src/requests.test.ts --update`.
+2. Examine the diff.
+3. Run the tests of the host.
+
+If a test of the host fails, the two sides differ. Change the side that is wrong: the command or its request in `crates/dageist-tauri/src/`, or the view in `ui/packages/host/src/`. After a change to the view, do the steps again.
+
 ## View Tests That Follow
 
 After a refresh, these tests can fail until the view follows the change.

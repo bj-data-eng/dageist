@@ -9,10 +9,14 @@
 //! [`SNAPSHOTS`] lists each snapshot test with the files that it writes. The tests take their
 //! refresh variables and commands from it. The tests of this module write
 //! `docs/reference/host-snapshots.md` from it.
+//!
+//! One file in the folder goes the other way. A test of the view writes the requests that the view
+//! sends to the file of [`REQUESTS`], and tests of the host read them with [`view_requests`].
 
 use std::path::{Path, PathBuf};
 
-use serde_json::Value;
+use serde::Deserialize;
+use serde_json::{Map, Value};
 
 /// The folder of the view's fixtures.
 const FIXTURES: &str = concat!(
@@ -413,6 +417,53 @@ pub(crate) const SNAPSHOTS: [&Snapshot; 9] = [
     &OFFERS,
     &TABLES,
 ];
+
+/// The file of the requests that the view sends, and the tests on both sides of it.
+pub(crate) struct Requests {
+    /// The name of the file.
+    file: &'static str,
+    /// The path of the view test that writes the file, from the repository root.
+    written_by: &'static str,
+    /// The paths in the crate of the tests that read the file.
+    read_by: [&'static str; 4],
+}
+
+/// The requests of the view.
+pub(crate) const REQUESTS: Requests = Requests {
+    file: "requests.json",
+    written_by: "ui/packages/host/src/requests.test.ts",
+    read_by: [
+        "bridge::tests::the_bridge_reads_each_request_the_view_sends",
+        "commands::tests::the_view_sends_every_command_the_application_registers_and_no_other",
+        "commands::tests::each_command_reads_each_argument_the_view_sends_it",
+        "commands::tests::each_window_command_serves_the_requests_the_view_sends",
+    ],
+};
+
+impl Requests {
+    /// The command that writes the file again.
+    fn command(&self) -> String {
+        format!(
+            "{VIEW_TESTS} -- {} --update",
+            self.written_by.trim_start_matches("ui/")
+        )
+    }
+}
+
+/// A command as the view sends it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ViewRequest {
+    /// The name that the view gives the command.
+    pub(crate) command: String,
+    /// The arguments, by the names that the view gives them.
+    pub(crate) arguments: Map<String, Value>,
+}
+
+/// The requests that the view sends, from the file that the view's test writes.
+pub(crate) fn view_requests() -> Vec<ViewRequest> {
+    serde_json::from_value(committed(REQUESTS.file)).expect("the file holds requests")
+}
 
 impl Snapshot {
     /// The command that writes the files of the test again.

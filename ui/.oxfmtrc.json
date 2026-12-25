@@ -7,6 +7,7 @@
     "dist/",
     "**/node_modules/",
     "package-lock.json",
-    "packages/host/fixtures/corpus-*.json"
+    "packages/host/fixtures/corpus-*.json",
+    "packages/host/fixtures/requests.json"
   ]
 }

@@ -21,6 +21,7 @@ use super::{Bridge, Deadlines, Session, admits, bind, serve, serve_connection};
 use crate::dialog::Dialogs;
 use crate::graph::workspace::Workspace;
 use crate::sample_table::Sample;
+use crate::snapshot::{ViewRequest, view_requests};
 use crate::test_support::split_block;
 
 #[cfg(any(unix, windows))]
@@ -163,6 +164,11 @@ fn call(bridge: &Bridge, command: &str, arguments: &Value) -> Reply {
             .entry("node")
             .or_insert_with(|| json!(crate::graph::tests::NODE));
     }
+    post(bridge, command, &arguments)
+}
+
+/// Posts `command` as a well-formed request does, with `arguments` and nothing else as its body.
+fn post(bridge: &Bridge, command: &str, arguments: &Value) -> Reply {
     let headers = command_headers(PORT);
     let headers: Vec<(&str, &str)> = headers
         .iter()
@@ -215,7 +221,7 @@ fn the_commands_answer_the_views_the_application_answers() {
 }
 
 /// The commands of the application that only its own windows have, so the bridge serves none.
-const WINDOW_COMMANDS: [&str; 1] = ["open_view_window"];
+pub(crate) const WINDOW_COMMANDS: [&str; 1] = ["open_view_window"];
 
 #[test]
 fn the_bridge_serves_each_command_the_application_registers_but_its_windows() {
@@ -233,6 +239,30 @@ fn the_bridge_serves_each_command_the_application_registers_but_its_windows() {
             command.name(),
         );
     }
+}
+
+/// The bridge answers `400` to arguments that it cannot read and `404` to a command that it does
+/// not serve. After it reads a request, it answers `200` or, when the command refuses, `422`.
+#[test]
+fn the_bridge_reads_each_request_the_view_sends() {
+    let folder = SampleFolder::new("requests");
+    let bridge = bridge(&folder, PORT);
+    let mut unread = Vec::new();
+    for ViewRequest { command, arguments } in view_requests() {
+        if WINDOW_COMMANDS.contains(&command.as_str()) {
+            continue;
+        }
+        let arguments = arguments.into();
+        let reply = post(&bridge, &command, &arguments);
+        if !matches!(reply.status, 200 | 422) {
+            unread.push(format!(
+                "{command}: {} {}: {arguments}",
+                reply.status,
+                reply.message()
+            ));
+        }
+    }
+    assert!(unread.is_empty(), "{unread:#?}");
 }
 
 #[test]
