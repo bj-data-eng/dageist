@@ -9,7 +9,7 @@ use std::path::Path;
 
 use serde_json::json;
 
-use super::{FIXTURES, Layout, SNAPSHOTS, Snapshot};
+use super::{FIXTURES, Layout, REQUESTS, SNAPSHOTS, Snapshot};
 
 /// Set to write the reference page instead of checking it.
 const REFRESH: &str = "DAGEIST_REFRESH_HOST_SNAPSHOTS_REFERENCE";
@@ -41,7 +41,7 @@ fn source(test: &str) -> String {
 }
 
 #[test]
-fn each_fixture_file_is_in_one_snapshot() {
+fn each_fixture_file_has_one_test_that_writes_it() {
     let mut registered: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for snapshot in SNAPSHOTS {
         for fixture in snapshot.files {
@@ -51,6 +51,10 @@ fn each_fixture_file_is_in_one_snapshot() {
                 .push(snapshot.test);
         }
     }
+    registered
+        .entry(REQUESTS.file)
+        .or_default()
+        .push(REQUESTS.written_by);
     let mut problems = Vec::new();
     let mut on_disk = Vec::new();
     for entry in std::fs::read_dir(FIXTURES).expect("the fixtures folder is read") {
@@ -61,8 +65,8 @@ fn each_fixture_file_is_in_one_snapshot() {
             .expect("a fixture name is UTF-8");
         match registered.get(name.as_str()).map(Vec::len) {
             Some(1) => {}
-            Some(count) => problems.push(format!("{name} is in {count} snapshots")),
-            None => problems.push(format!("{name} is in no snapshot")),
+            Some(count) => problems.push(format!("{name} is written by {count} tests")),
+            None => problems.push(format!("{name} is written by no registered test")),
         }
         on_disk.push(name);
     }
@@ -79,8 +83,12 @@ fn each_fixture_file_is_in_one_snapshot() {
 }
 
 #[test]
-fn each_snapshot_names_a_test_of_its_source_file() {
-    let tests = SNAPSHOTS.iter().map(|snapshot| snapshot.test).chain([TEST]);
+fn each_test_that_the_registry_names_is_in_its_source_file() {
+    let tests = SNAPSHOTS
+        .iter()
+        .map(|snapshot| snapshot.test)
+        .chain(REQUESTS.read_by)
+        .chain([TEST]);
     for test in tests {
         let file = source(test);
         let text =
@@ -130,6 +138,17 @@ fn each_path_that_the_registry_names_is_in_the_repository() {
             );
         }
     }
+}
+
+#[test]
+fn the_view_test_that_writes_the_requests_names_their_file() {
+    let text = std::fs::read_to_string(from_root(REQUESTS.written_by)).expect("the test is read");
+    assert!(
+        text.contains(&format!("fixtures/{}", REQUESTS.file)),
+        "{} does not write {}",
+        REQUESTS.written_by,
+        REQUESTS.file
+    );
 }
 
 /// The spans in code font in `text` that are paths from the root of the repository: the spans
@@ -335,6 +354,44 @@ fn page() -> String {
             ));
         }
     }
+
+    line("");
+    line("## Requests Of The View");
+    line("");
+    line(&format!(
+        "The file [`{0}`](../../ui/packages/host/fixtures/{0}) goes the other way. The view test \
+         [`{1}`](../../{2}) writes it, and tests of the host read it. The file holds each command \
+         that the view sends, with every kind of request in \
+         [`contract.ts`](../../ui/packages/host/src/contract.ts).",
+        REQUESTS.file,
+        REQUESTS
+            .written_by
+            .rsplit('/')
+            .next()
+            .expect("a path has a name"),
+        REQUESTS.written_by,
+    ));
+    line("");
+    line(
+        "The view test compares the file with what the two transports of the view send. If they \
+         differ, the view test fails. These tests of the host fail when the host does not serve a \
+         command in the file or cannot read its arguments:",
+    );
+    line("");
+    for test in REQUESTS.read_by {
+        line(&format!("- {}", test_link(test)));
+    }
+    line("");
+    line("After a change to a request in the view, do these steps:");
+    line("");
+    line(&format!("1. Run `{}`.", REQUESTS.command()));
+    line("2. Examine the diff.");
+    line("3. Run the tests of the host.");
+    line("");
+    line(
+        "If a test of the host fails, change the command or its request in \
+         `crates/dageist-tauri/src/` to agree with the view.",
+    );
 
     line("");
     line("## View Tests That Follow");

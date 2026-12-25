@@ -1,15 +1,16 @@
 //! The commands the application registers with Tauri, in one list.
 //!
 //! The list gives the invoke handler the application runs on and the commands' names, which the
-//! tests hold the bridge's commands and the scheduling of the engine's work against.
+//! tests hold the bridge's commands, the requests of the view and the scheduling of the engine's
+//! work against.
 
 /// Declares the commands of the application: the invoke handler that serves them all, and their
 /// names, by the name the view invokes each by.
 macro_rules! registered {
     ($($module:ident::$command:ident),+ $(,)?) => {
-        /// The invoke handler that serves every command of the application. The dialogs are
-        /// commands of the application's own windows, so it serves no other runtime's.
-        pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
+        /// The invoke handler that serves every command of the application.
+        pub fn handler<R: tauri::Runtime>()
+        -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
             tauri::generate_handler![$($crate::$module::$command),+]
         }
 

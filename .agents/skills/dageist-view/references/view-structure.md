@@ -87,6 +87,13 @@ change of shape fails the snapshot check in Rust and a decoder in the view.
 [The host snapshots page](../../../../docs/reference/host-snapshots.md) lists each snapshot, its
 refresh command and the steps after a refresh.
 
+The requests go the other way.
+[`requests.test.ts`](../../../../ui/packages/host/src/requests.test.ts) sends one request of every
+kind through both transports and writes them to `requests.json` in the same folder. The tests of the
+host read each one with the types that serve it. A name that changes on one side fails a test.
+[The same page](../../../../docs/reference/host-snapshots.md#requests-of-the-view) gives the steps
+after a change to a request.
+
 The words of each closed list, such as the rules and the positions of an expression, are constants
 in `contract.ts`.
 [`vocabulary.test.ts`](../../../../ui/packages/host/src/vocabulary.test.ts) compares them with the
