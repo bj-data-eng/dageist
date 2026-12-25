@@ -71,6 +71,12 @@ describe('the parts a step draws', () => {
     );
   });
 
+  it('are the columns of a parameter that holds several of them itself', () => {
+    expect(partsOf('Lists and options: two columns in one parameter')).toEqual(
+      sorted(['step', 'column']),
+    );
+  });
+
   it('are none of a transform with no steps', () => {
     expect(partsOf('Waiting parts: no steps')).toEqual([]);
   });

@@ -61,9 +61,11 @@ value can. These places are what a new column holds, the position after `then` a
 and a line of a condition. A column becomes the root of an expression when a
 method is added after it.
 
-An expression that is too long for its row carries on set in, and it breaks before a caret. A drag
-of the name of a method moves the method. A function such as `when` is not called on a value, so
-it stands only at the root of an expression.
+An expression that is too long for its row carries on set in, and it breaks before a caret. A method
+that is wider than the row wraps after its caret. A method that holds lines of its own, such as
+those of a `when`, starts on a new line, and the next method follows those lines. A drag of the name
+of a method moves the method. A function such as `when` is not called on a value, so it stands only
+at the root of an expression.
 [`Expression.tsx`](../../../../ui/packages/steps/src/Expression.tsx) draws an expression.
 
 ## Lines Under A Step
@@ -73,8 +75,10 @@ what it belongs to, as code is. A `when` has its condition, then `then` and `oth
 values that they give, then the rest of the expression. A `when` holds one condition. A further
 case is a `when` after `otherwise`.
 
-Several columns in one step, as in Sort table or Select, stay on the row. They fold to the room that
-there is, with a count of the rest. These items are dragged to another position among those in view:
+Several columns in one step, as in Sort table or Select, stay on the row. A list goes to the next
+line whole when only that line has room for it. A list that is wider than a line folds to the room
+there is, with a count of the rest. The first column shows beside the count, unless both together
+are wider than a line. These items are dragged to another position among those in view:
 
 - A column of such a list.
 - An item of a list of expressions.
@@ -87,8 +91,16 @@ document. Ticking or unticking leaves every row where it is.
 The new columns of Add column, and the named keys and named aggregates of Group table, are dragged to
 another position by their `=`.
 
-Each drop is one edit of the engine, `moveItem` or `movePair`. What a sort keeps for each key, such
-as its `descending` value, moves with the key.
+Each drop is one action. Where each item of a list is one thing, the action is one edit of the
+engine, `moveItem` or `movePair`. What a sort keeps for each key, such as its `descending` value,
+moves with the key.
+
+One argument can also hold several columns, such as `on` of `unpivot` or an item of `more_columns`.
+The view sets all the columns of such a parameter when a column is added, removed or moved. When a
+column is removed or moved, the same action sets the values for each column, such as `descending` of
+`set_sorted`.
+[`columns.ts`](../../../../ui/packages/steps/src/model/columns.ts) makes these edits.
+
 [`Ordered.tsx`](../../../../ui/packages/steps/src/Ordered.tsx) holds the lists that are dragged.
 
 While a thing is dragged, its list shows an order that no document holds. The list keeps that order
@@ -130,8 +142,9 @@ reading of a condition, and [`Values.tsx`](../../../../ui/packages/steps/src/Val
 
 ## Missing Parts
 
-A part that is still to be picked is written in the color of a mistake as soon as it exists. The
-step says what it lacks.
+The step says what it lacks. In most places, a part that must be picked and is not has the color of
+a mistake as soon as it exists. An expression that can be left out has the color of a value while it
+is not given.
 
 ## Values
 

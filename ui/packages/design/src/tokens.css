@@ -238,9 +238,37 @@
   opacity: 0.55;
 }
 
-/* A caret and the syntax unit after it are one unit, so an expression breaks across lines only before a caret. */
+/*
+ * A caret and the syntax unit after it are one unit, which goes to the next line whole, so an
+ * expression breaks across lines before a caret. A unit that is wider than the line wraps within
+ * itself, after its caret.
+ */
 .dg-link {
-  white-space: nowrap;
+  display: inline-flex;
+  max-width: 100%;
+  text-indent: 0;
+  vertical-align: top;
+}
+
+/* What stands after the caret is no wider than the line, however long the lists in it are. */
+.dg-link > * {
+  min-width: 0;
+}
+
+/* The caret keeps its width, so what follows it does not move when a list in the unit changes. */
+.dg-link > .dg-quiet {
+  flex: none;
+}
+
+/* A unit that sets something out on lines of its own is a line itself, so what follows it comes after them. */
+.dg-link:has(.dg-lines, .dg-parts) {
+  display: flex;
+}
+
+/* Such a unit that starts a line stands where any other start of a line does, not where a wrapped word does. */
+.dg-line > .dg-link:first-child:has(.dg-lines, .dg-parts) {
+  margin-left: -3ch;
+  max-width: calc(100% + 3ch);
 }
 
 /* ------------------------------------------------------------------ */
@@ -306,8 +334,10 @@
 /* ------------------------------------------------------------------ */
 
 /*
- * A list is written with commas. One too long for its line is truncated: as
- * many entries show as there is room for, then a count of the rest.
+ * A list is written with commas and stays on one line. One too long for a
+ * line is truncated: as many entries show as there is room for, but at least
+ * the first where a line has room for it and the count, then a count of the
+ * rest.
  */
 .dg-many {
   white-space: nowrap;

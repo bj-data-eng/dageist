@@ -164,8 +164,8 @@ pub(crate) const GALLERY: Snapshot = Snapshot {
     name: "GALLERY",
     test: "gallery::tests::the_snapshot_is_what_the_host_reports_of_each_example",
     refresh: "DAGEIST_REFRESH_GALLERY",
-    fails_after: "an example in `samples/gallery`, the view of a document, or whether a step of an \
-                  example runs",
+    fails_after: "an example in `samples/gallery`, the view of a document, or how a step of an \
+                  example ends",
     files: &[Fixture {
         name: "gallery.json",
         holds: "The document of each transform of the gallery workspace in `samples/gallery`, and \
@@ -174,10 +174,14 @@ pub(crate) const GALLERY: Snapshot = Snapshot {
     layout: Layout::DocumentLines,
     follow: Some(Follow {
         test: "ui/packages/steps/src/model/gallery.test.ts",
-        when: "a part has no example left, an example stands in no group, or an example that does \
-               not run stands in a group of examples that do",
-        until: "an example draws each part of `ui/packages/steps/src/model/parts.ts`, and each \
-                example stands in the group that says how it ends",
+        when: "a part has no example left, an example that the test names is gone or does not draw \
+               the parts that the test expects of it, two examples have one name, an example \
+               stands in no group, the examples that do not run stand in other groups than \
+               `Waiting parts` and `Refusals and failures` or in only one of them, or an example of \
+               `Refusals and failures` runs",
+        until: "an example draws each part of `ui/packages/steps/src/model/parts.ts`, the test names \
+                examples that exist and expects the parts they draw, each example has a name of its \
+                own and a group, and the two groups for examples that do not run hold them",
     }),
 };
 

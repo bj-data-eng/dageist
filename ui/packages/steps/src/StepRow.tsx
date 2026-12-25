@@ -64,7 +64,8 @@ import {
   stepOptionParameters,
   verbOf,
 } from './model/catalogue';
-import { newColumnKey } from './model/controls';
+import { columnFollowers } from './model/columns';
+import { newColumnKeyOf } from './model/controls';
 import type { Path } from './model/doc';
 import {
   NO_PATH,
@@ -177,10 +178,9 @@ function StepParameter({
 }: HeadProps & { readonly name: string }): React.JSX.Element {
   const catalogue = useCatalogue();
   const node = useNode();
-  const parameter = catalogue.entries
-    .get(call.entry)
-    ?.parameters.find((candidate) => candidate.name === name);
-  if (parameter === undefined) {
+  const entry = catalogue.entries.get(call.entry);
+  const parameter = entry?.parameters.find((candidate) => candidate.name === name);
+  if (entry === undefined || parameter === undefined) {
     return (
       <span className="font-sans text-xs text-wrong">
         {`The catalogue has no parameter ${name} of ${call.entry}.`}
@@ -196,7 +196,8 @@ function StepParameter({
         around={{
           schema: columnsReadBy(parameter, call, node, schema),
           items: (of) => keyLabels(call, of),
-          newColumnKey: newColumnKey(call, name),
+          newColumnKey: newColumnKeyOf(call, name),
+          followers: columnFollowers(entry, call, name),
         }}
       />
     </ReadTableContext.Provider>

@@ -9,7 +9,7 @@ import {
   defaultWordOf,
   isWrongColumn,
   methodOptionParameters,
-  newColumnKey,
+  newColumnKeyOf,
   oneControlOf,
   pairsJoiner,
   settingOf,
@@ -93,6 +93,16 @@ describe('how a parameter is drawn', () => {
       shape: 'one',
       one: { control: 'boolean' },
     });
+  });
+
+  it('is folded columns for a parameter of columns, which one parameter holds several of too', () => {
+    for (const [entry, name] of [
+      ['LazyFrame.unpivot', 'on'],
+      ['LazyFrame.pivot', 'index'],
+      ['LazyFrame.set_sorted', 'column'],
+    ] as const) {
+      expect(controlOf(parameterOf(entry, name)), `${entry} ${name}`).toEqual({ shape: 'columns' });
+    }
   });
 
   it('is a list of one kind for a parameter that holds several, and folded columns for columns', () => {
@@ -243,6 +253,18 @@ describe('the words drawn from what a parameter holds by default', () => {
   });
 });
 
+describe('a key that names what its expression gives', () => {
+  it('is added by the call, whatever columns the table has', () => {
+    for (const [entry, parameter] of [
+      ['LazyFrame.select', 'named_exprs'],
+      ['LazyFrame.with_columns_seq', 'named_exprs'],
+      ['polars.struct', 'named_exprs'],
+    ] as const) {
+      expect(newColumnKeyOf({ entry, arguments: [] }, parameter), entry).toEqual({ added: true });
+    }
+  });
+});
+
 /** A `match_to_schema` whose `missing_columns` is `missing`, or is not given. */
 const matched = (missing: string | null) => ({
   entry: 'LazyFrame.match_to_schema',
@@ -255,14 +277,15 @@ const matched = (missing: string | null) => ({
 describe('a key of the schema of match_to_schema', () => {
   const schema = [{ name: 'region', dtype: 'String' }];
   it('may name a column the table lacks, which missing_columns insert adds', () => {
-    expect(newColumnKey(matched('insert'), 'schema')).toEqual({ added: true });
-    expect(newColumnKey(matched('raise'), 'schema')).toEqual({ added: false });
-    expect(newColumnKey(matched(null), 'schema')).toEqual({ added: false });
+    expect(newColumnKeyOf(matched('insert'), 'schema')).toEqual({ added: true });
+    expect(newColumnKeyOf(matched('raise'), 'schema')).toEqual({ added: false });
+    expect(newColumnKeyOf(matched(null), 'schema')).toEqual({ added: false });
   });
 
-  it('is the only key that may name one', () => {
-    expect(newColumnKey(matched('insert'), 'extra_columns')).toBeNull();
-    expect(newColumnKey({ entry: 'LazyFrame.cast', arguments: [] }, 'dtypes')).toBeNull();
+  it('is the only key of a step that may, beside the names of what expressions give', () => {
+    expect(newColumnKeyOf(matched('insert'), 'extra_columns')).toBeNull();
+    expect(newColumnKeyOf({ entry: 'LazyFrame.cast', arguments: [] }, 'dtypes')).toBeNull();
+    expect(newColumnKeyOf({ entry: 'LazyFrame.filter', arguments: [] }, 'constraints')).toBeNull();
   });
 
   it('offers what was typed where it names no column of the table', () => {

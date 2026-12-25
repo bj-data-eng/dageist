@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "set_sorted",
+      "call": {
+        "entry": "LazyFrame.set_sorted",
+        "arguments": {
+          "column": {
+            "columns": [
+              "order_id",
+              "ordered_at"
+            ]
+          },
+          "descending": {
+            "list": [
+              {
+                "boolean": false
+              },
+              {
+                "boolean": false
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

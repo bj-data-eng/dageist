@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "bounded_total"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.col",
+                      "arguments": {
+                        "name": {
+                          "columns": [
+                            "line_total"
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.clip",
+                        "arguments": {
+                          "lower_bound": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "float": 1.5
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          },
+                          "upper_bound": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.when",
+                                "arguments": {
+                                  "predicates": {
+                                    "list": [
+                                      {
+                                        "expression": {
+                                          "root": {
+                                            "entry": "polars.col",
+                                            "arguments": {
+                                              "name": {
+                                                "columns": [
+                                                  "quantity"
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "methods": [
+                                            {
+                                              "entry": "Expr.gt",
+                                              "arguments": {
+                                                "other": {
+                                                  "expression": {
+                                                    "root": {
+                                                      "entry": "polars.lit",
+                                                      "arguments": {
+                                                        "value": {
+                                                          "integer": 20
+                                                        }
+                                                      }
+                                                    },
+                                                    "methods": []
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              "methods": [
+                                {
+                                  "entry": "When.then",
+                                  "arguments": {
+                                    "statement": {
+                                      "expression": {
+                                        "root": {
+                                          "entry": "polars.lit",
+                                          "arguments": {
+                                            "value": {
+                                              "float": 500.5
+                                            }
+                                          }
+                                        },
+                                        "methods": []
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "entry": "Then.otherwise",
+                                  "arguments": {
+                                    "statement": {
+                                      "expression": {
+                                        "root": {
+                                          "entry": "polars.lit",
+                                          "arguments": {
+                                            "value": {
+                                              "float": 100.5
+                                            }
+                                          }
+                                        },
+                                        "methods": []
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "entry": "Expr.round",
+                        "arguments": {
+                          "decimals": {
+                            "integer": 2
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

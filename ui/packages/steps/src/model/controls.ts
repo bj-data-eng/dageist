@@ -138,12 +138,11 @@ export function controlOf(parameter: ParameterView): ParameterControl {
       orOne: kind.orOne === null ? null : oneControlOf(kind.orOne),
     };
   }
-  if (shape.shape === 'many') {
-    return kind.kind === 'column'
-      ? { shape: 'columns' }
-      : { shape: 'many', each: oneControlOf(kind) };
-  }
-  return { shape: 'one', one: oneControlOf(kind) };
+  // One argument of columns holds several names too, so a parameter of columns is never one column.
+  if (kind.kind === 'column') return { shape: 'columns' };
+  return shape.shape === 'many'
+    ? { shape: 'many', each: oneControlOf(kind) }
+    : { shape: 'one', one: oneControlOf(kind) };
 }
 
 /** Returns whether `control` is drawn as a pick among the fields of a struct, one or several. */
@@ -235,19 +234,24 @@ export function defaultWordOf(parameter: ParameterView): string {
   return held?.kind === 'word' ? held.value : '';
 }
 
-/** A key that may name a column the table lacks. */
+/** A key that may be a name the table has no column of. */
 export interface NewColumnKey {
-  /** Whether the step adds that column to the table it gives. */
+  /** Whether the call gives what the key names: a column, or a field of a struct. */
   readonly added: boolean;
 }
 
+/** How Polars names the parameters whose keywords are the names of what their expressions give. */
+const NAMES_WHAT_IT_GIVES = 'named_';
+
 /**
  * Returns what a key of the parameter `parameter` of `call` may name besides the columns of the
- * table, or `null` where it names one of them. The `schema` of `match_to_schema` names the columns
- * of the table the step gives, which may hold one the table lacks: `missing_columns` `insert` adds
- * it, and `raise` refuses it.
+ * table, or `null` where it names one of them. A key of `named_exprs` names what its expression
+ * gives, which is a field for `polars.struct` and a column elsewhere. The `schema` of
+ * `match_to_schema` names the columns of the table the step gives, which may hold one the table
+ * lacks: `missing_columns` `insert` adds it, and `raise` refuses it.
  */
-export function newColumnKey(call: CallView, parameter: string): NewColumnKey | null {
+export function newColumnKeyOf(call: CallView, parameter: string): NewColumnKey | null {
+  if (parameter.startsWith(NAMES_WHAT_IT_GIVES)) return { added: true };
   if (call.entry !== 'LazyFrame.match_to_schema' || parameter !== 'schema') return null;
   const missing = namedArgumentOf(call, 'missing_columns');
   return { added: missing?.kind === 'choice' && missing.word === 'insert' };
@@ -264,6 +268,11 @@ export function typedNewColumn(
 ): string | null {
   if (key === null || typed.trim() === '' || findColumn(schema, typed) !== null) return null;
   return typed;
+}
+
+/** Returns whether a call must be given `parameter`. */
+export function isRequired(parameter: ParameterView): boolean {
+  return parameter.default.kind === 'required';
 }
 
 /** Returns whether a column drawn as `value` is wrong: none, or one the table lacks and keeps lacking. */

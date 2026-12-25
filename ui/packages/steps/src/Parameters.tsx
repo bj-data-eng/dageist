@@ -68,11 +68,15 @@ import { anyColumn, counted, columnOffers, matches, offer, titled } from './offe
 import { ReadTableContext, useColumnHint } from './origins';
 import { useListState, useContextPositions } from './contextPositions';
 import { usePreparedStep } from './engine';
+import type { ColumnFollower, ColumnsChange } from './model/columns';
+import { columnFollowers, columnsAction, columnsHeld } from './model/columns';
 import type { LiteralType, NewColumnKey } from './model/controls';
 import {
   controlOf,
   defaultWordOf,
+  isRequired,
   isWrongColumn,
+  newColumnKeyOf,
   oneControlOf,
   pairsJoiner,
   startsWithEngineWord,
@@ -140,6 +144,8 @@ export interface Surroundings {
   readonly schema: Schema;
   /** Returns the items of the parameter named `of`, for a parameter that holds one value for each. */
   readonly items: (of: string) => readonly LabelledItem[];
+  /** The parameters that hold a value for each column of the parameter that is drawn. */
+  readonly followers?: readonly ColumnFollower[] | undefined;
   /** What a key of the pairs may name besides the columns of the table, where it may name more. */
   readonly newColumnKey?: NewColumnKey | null | undefined;
   /**
@@ -380,6 +386,8 @@ interface ColumnsDrawingProps {
   readonly names: readonly string[];
   /** What the slot says while it is empty. */
   readonly empty: string;
+  /** Whether it holds no column where it must. */
+  readonly wrong?: boolean;
   readonly describedAs: string;
   /** Whether the list is wide enough for a control at the end of its rows. */
   readonly wide?: boolean;
@@ -406,6 +414,7 @@ function ColumnsDrawing({
   schema,
   names,
   empty,
+  wrong = false,
   describedAs,
   wide = false,
   openId,
@@ -468,6 +477,7 @@ function ColumnsDrawing({
           entries={entries}
           entryWrap={DraggableColumn}
           empty={empty}
+          wrong={wrong}
           describedAs={describedAs}
           placeholder="Search the columns"
           wide={wide}
@@ -771,6 +781,8 @@ interface OneProps {
   readonly openId?: string | undefined;
   /** What an expression is one of, where it is one of several, and what takes it from there. */
   readonly item?: ItemPlace | undefined;
+  /** Whether the slot of an expression may stay empty. */
+  readonly optional?: boolean | undefined;
   /** Says what the person picked for it. */
   readonly onSet: (request: ValueRequest) => void;
 }
@@ -815,6 +827,7 @@ function OneDrawing({
   openId,
   newColumnKey,
   item,
+  optional,
   onSet,
 }: OneProps): React.JSX.Element {
   const common = { describedAs, names, openId };
@@ -846,6 +859,7 @@ function OneDrawing({
           argument={asked}
           openId={openId}
           item={item}
+          optional={optional}
           onSet={onSet}
         />
       );
@@ -956,10 +970,13 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
   const drafting = drafts.get(draftAt) !== undefined;
   if (controlOf(parameter).shape === 'columns' && kind.kind === 'column') {
     // Columns stand on the line and fold to the room there is.
-    const names = items.flatMap((item) => {
-      const name = wordOf(item);
-      return name === null ? [] : [name];
-    });
+    const names = columnsHeld(argument);
+    const change = async (made: ColumnsChange): Promise<boolean> => {
+      const sent = await edits.together((make) =>
+        columnsAction(make, path.slice(0, -1), parameter, argument, around.followers ?? [], made),
+      );
+      return sent.status === 'edited';
+    };
     return (
       <ColumnsDrawing
         schema={around.schema}
@@ -968,17 +985,12 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
         describedAs={describe(parameter)}
         openId={freshKey(step.id, path)}
         list={`fields:${step.id}:${pathKey(path)}`}
-        onMove={async (from, to) => {
-          return sendReordering(edits, reorderingOf('items', path, from, to));
-        }}
+        wrong={parameter.shape.shape === 'one' && isRequired(parameter) && names.length === 0}
+        onMove={async (from, to) => change({ change: 'move', from, to })}
         onToggle={(name, held) => {
-          if (held) {
-            void edits.removeItem(under(path, itemSegment(names.indexOf(name))));
-          } else if (argument === undefined) {
-            void edits.setArgument(path, listArgument([wordArgument(kind, name)]));
-          } else {
-            void edits.insertItem(path, items.length, wordArgument(kind, name));
-          }
+          void change(
+            held ? { change: 'remove', at: names.indexOf(name) } : { change: 'add', name },
+          );
         }}
       />
     );
@@ -1565,6 +1577,7 @@ export function ParameterDrawing({
           describedAs={describe(parameter)}
           around={around}
           openId={freshKey(step.id, path)}
+          optional={argument === undefined && !isRequired(parameter)}
           onSet={(request) => {
             void edits.setArgument(path, request);
           }}
@@ -1720,6 +1733,8 @@ export function OptionRows({
   const surroundingsOf = (parameter: ParameterView): Surroundings => ({
     ...around,
     schema: columnsReadBy(parameter, call, node, around.schema),
+    newColumnKey: newColumnKeyOf(call, parameter.name),
+    followers: columnFollowers(entry, call, parameter.name),
   });
   const row = (
     parameter: ParameterView,
