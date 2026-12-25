@@ -15,12 +15,14 @@ use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{
     call, column_then, expression_from, float_literal, integer_literal, many, then,
 };
+use dageist_polars_fuzz::files::{Contents, Folder};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::parity;
 use dageist_polars_fuzz::polars_example_dtype;
 use dageist_polars_fuzz::world::{World, dtypes_without_a_class};
 use serde_json::json;
+use std::path::{Path, PathBuf};
 
 /// Whether `label` is on `axis` or named as left out of it.
 fn accounted<V>(axis: &Choices<V>, label: &str) -> bool {
@@ -847,4 +849,32 @@ fn a_dtype_the_walk_claims_that_polars_does_not_resolve_is_a_difference_in_words
         );
     }
     assert_eq!(exact_dtype_difference("List(?)", "List(Date)"), None);
+}
+
+#[test]
+fn a_grid_reads_a_file_only_inside_the_folder_of_its_run() {
+    let folder = Folder::new(Path::new(env!("CARGO_TARGET_TMPDIR")), "files-guard")
+        .expect("a folder of this run");
+    let inside = folder
+        .write("data/a.parquet", &Contents::Rows.parquet())
+        .expect("a file inside");
+    for held in [
+        inside,
+        folder.path().join("data/../data/a.parquet"),
+        folder.path().join("data//missing.parquet"),
+    ] {
+        assert!(folder.holds(&held), "{}", held.display());
+    }
+    for outside in [
+        folder.path().join(".."),
+        folder.path().join("data/../../a.parquet"),
+        folder.path().parent().expect("a parent").join("other"),
+        PathBuf::from("data/a.parquet"),
+        PathBuf::from("~/a.parquet"),
+        PathBuf::from("/dev/null"),
+        PathBuf::new(),
+    ] {
+        assert!(!folder.holds(&outside), "{}", outside.display());
+    }
+    assert!(folder.write("../a.parquet", b"").is_err());
 }
