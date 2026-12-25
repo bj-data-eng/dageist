@@ -129,7 +129,22 @@ describe('the head of a step with none written for it', () => {
     ]);
   });
 
-  it('leaves out the word of a single parameter that holds columns, expressions or pairs', () => {
+  it('writes the name of a parameter that Python takes only by its name, also where it stands alone', () => {
+    // shift(n=1, *, fill_value=None) and unpivot(on=None, *, index=None, ...)
+    expect(headOf('LazyFrame.shift', 'fill_value')).toEqual(['fill_value:fill_value']);
+    expect(headOf('LazyFrame.shift', 'n', 'fill_value')).toEqual(['fill_value:fill_value']);
+    expect(headOf('LazyFrame.unpivot', 'index')).toEqual(['index:index']);
+  });
+
+  it('leaves out the name of keyword arguments that stand alone, which have names of their own', () => {
+    expect(headOf('LazyFrame.with_columns_seq', 'named_exprs')).toEqual(['-:named_exprs']);
+    expect(headOf('LazyFrame.with_columns_seq', 'exprs', 'named_exprs')).toEqual([
+      '-:exprs',
+      'named_exprs:named_exprs',
+    ]);
+  });
+
+  it('leaves out the name of a single first parameter, whatever it holds', () => {
     expect(headOf('LazyFrame.explode')).toEqual(['-:columns']);
     expect(headOf('LazyFrame.cast')).toEqual(['-:dtypes']);
     expect(headOf('LazyFrame.gather')).toEqual(['-:indices']);
