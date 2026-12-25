@@ -206,14 +206,16 @@ const COUNT_ROOM = 40;
  * Returns the room the entries of `slot` have on their line: from where the
  * slot starts to the end of the line of code it is in, less whatever follows
  * the slot on that line. What follows on lines of its own, such as a step's
- * problem, takes no room on this one.
+ * problem or the values of a function, takes no room on this one.
  */
 function roomFor(picker: HTMLElement): number {
   const flow = picker.closest('[data-dg-flow]');
   if (flow === null) return Number.POSITIVE_INFINITY;
   let after = 0;
   for (let next = picker.nextElementSibling; next !== null; next = next.nextElementSibling) {
-    if (getComputedStyle(next).display === 'block') continue;
+    // The methods of an expression, and what follows them, can go to the next line.
+    if (next.classList.contains('dg-link')) break;
+    if (!getComputedStyle(next).display.startsWith('inline')) continue;
     after += next.getBoundingClientRect().width;
   }
   return flow.getBoundingClientRect().right - after - picker.getBoundingClientRect().left;
