@@ -4,7 +4,7 @@ import type { ArgumentView, CallView, EditRequest, EntryView, ParameterView } fr
 import { decodeCatalogue } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
-import type { ChangesColumns, ColumnFollower, ColumnsChange } from './columns';
+import type { ChangesColumns, ColumnsChange } from './columns';
 import { columnFollowers, columnsAction, columnsHeld } from './columns';
 
 const catalogue = decodeCatalogue(catalogueFixture);
@@ -25,8 +25,8 @@ function parameterOf(id: string, name: string): ParameterView {
 const columns = (...names: readonly string[]): ArgumentView => ({ kind: 'columns', names });
 /** A list of `items`. */
 const list = (...items: readonly ArgumentView[]): ArgumentView => ({ kind: 'list', items });
-/** A list of Booleans. */
-const booleans = (...values: readonly boolean[]): ArgumentView =>
+/** A list of Booleans, each of which can be null. */
+const booleans = (...values: ReadonlyArray<boolean | null>): ArgumentView =>
   list(...values.map((value): ArgumentView => ({ kind: 'boolean', value })));
 
 /** Requests that say what they are, with the names of their parameters in place of a location. */
@@ -93,45 +93,91 @@ describe('a change of the columns in one argument', () => {
 
 describe('the values for each column', () => {
   const entry = entryOf('LazyFrame.set_sorted');
-  const column = parameterOf('LazyFrame.set_sorted', 'column');
-  const call = (descending: ArgumentView): CallView => ({
-    entry: entry.id,
-    arguments: [
-      { parameter: 'column', value: columns('a', 'b') },
-      { parameter: 'more_columns', value: list(columns('c')) },
-      { parameter: 'descending', value: descending },
-    ],
-  });
-  const held = columns('a', 'b');
-  const followers: readonly ColumnFollower[] = [
-    { parameter: 'descending', values: [true, false, true] },
-  ];
-
-  it('are those of the parameters that hold a list of them', () => {
-    expect(columnFollowers(entry, call(booleans(true, false, true)), 'column')).toEqual(followers);
-    expect(columnFollowers(entry, call({ kind: 'boolean', value: true }), 'column')).toEqual([]);
-    expect(columnFollowers(entry, call(booleans(true, false, true)), 'more_columns')).toEqual([]);
-  });
+  /** What each edit sets when `made` is made to the parameter `changed` of `set_sorted`. */
+  const change = (
+    given: Readonly<Record<string, ArgumentView>>,
+    changed: string,
+    made: ColumnsChange,
+  ) => {
+    const call: CallView = {
+      entry: entry.id,
+      arguments: Object.entries(given).map(([parameter, value]) => ({ parameter, value })),
+    };
+    return setBy(
+      columnsAction(
+        make,
+        [],
+        parameterOf(entry.id, changed),
+        given[changed],
+        columnFollowers(entry, call, changed),
+        made,
+      ),
+    );
+  };
+  const given = {
+    column: columns('a', 'b'),
+    more_columns: list(columns('c')),
+    descending: booleans(true, false, true),
+  };
 
   it('go away and move with their column, and those of the other columns stay', () => {
-    expect(
-      setBy(columnsAction(make, [], column, held, followers, { change: 'remove', at: 0 })),
-    ).toEqual([
+    expect(change(given, 'column', { change: 'remove', at: 0 })).toEqual([
       ['column', 'b'],
       ['descending', false, true],
     ]);
-    expect(
-      setBy(columnsAction(make, [], column, held, followers, { change: 'move', from: 0, to: 1 })),
-    ).toEqual([
+    expect(change(given, 'column', { change: 'move', from: 0, to: 1 })).toEqual([
       ['column', 'b', 'a'],
       ['descending', false, true, true],
     ]);
   });
 
   it('are left to the engine for a column that is added, which has the default', () => {
-    expect(
-      setBy(columnsAction(make, [], column, held, followers, { change: 'add', name: 'd' })),
-    ).toEqual([['column', 'a', 'b', 'd']]);
+    expect(change(given, 'column', { change: 'add', name: 'd' })).toEqual([
+      ['column', 'a', 'b', 'd'],
+    ]);
+  });
+
+  it('stay as they are where one value applies to every column', () => {
+    const removed = { change: 'remove', at: 0 } as const;
+    for (const descending of [booleans(true), { kind: 'boolean', value: true } as const]) {
+      expect(change({ ...given, descending }, 'column', removed)).toEqual([['column', 'b']]);
+    }
+  });
+
+  it('move with a column of an item that holds several, after those of the first columns', () => {
+    const several = {
+      column: columns('a'),
+      more_columns: list(columns('b', 'c')),
+      descending: booleans(false, true, false),
+    };
+    expect(change(several, 'more_columns', { change: 'move', from: 0, to: 1 })).toEqual([
+      ['more_columns', ['c'], ['b']],
+      ['descending', false, false, true],
+    ]);
+    expect(change(several, 'more_columns', { change: 'remove', at: 0 })).toEqual([
+      ['more_columns', ['c']],
+      ['descending', false, false],
+    ]);
+  });
+
+  it('move with their column where one of them is null', () => {
+    const unset = { column: columns('a', 'b', 'c'), descending: booleans(null, true, false) };
+    expect(change(unset, 'column', { change: 'move', from: 0, to: 1 })).toEqual([
+      ['column', 'b', 'a', 'c'],
+      ['descending', true, null, false],
+    ]);
+    expect(change(unset, 'column', { change: 'remove', at: 0 })).toEqual([
+      ['column', 'b', 'c'],
+      ['descending', true, false],
+    ]);
+  });
+
+  it('stay where they are where the list ends before the column', () => {
+    const short = { column: columns('a', 'b', 'c'), descending: booleans(true, false) };
+    expect(change(short, 'column', { change: 'move', from: 0, to: 2 })).toEqual([
+      ['column', 'b', 'c', 'a'],
+      ['descending', true, false],
+    ]);
   });
 });
 
@@ -151,6 +197,13 @@ describe('a change of the columns in a list', () => {
     const held = list(columns('a', 'b'), columns('c'));
     expect(setBy(columnsAction(make, [], dropped, held, [], { change: 'remove', at: 1 }))).toEqual([
       ['columns', ['a'], ['c']],
+    ]);
+  });
+
+  it('makes the list again where an item holds no column', () => {
+    const held = list(columns('a', 'b'), columns());
+    expect(setBy(columnsAction(make, [], dropped, held, [], { change: 'remove', at: 1 }))).toEqual([
+      ['columns', ['a']],
     ]);
   });
 });
