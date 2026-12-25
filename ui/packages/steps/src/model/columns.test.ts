@@ -6,6 +6,7 @@ import { decodeCatalogue } from '@dageist/host';
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
 import type { ChangesColumns, ColumnsChange } from './columns';
 import { columnFollowers, columnsAction, columnsHeld } from './columns';
+import { parameterSegment } from './doc';
 
 const catalogue = decodeCatalogue(catalogueFixture);
 
@@ -45,6 +46,7 @@ const make: ChangesColumns = {
   }),
   removeItem: (path): EditRequest => ({ kind: 'removeItem', item: at(path) }),
   moveItem: (path, to): EditRequest => ({ kind: 'moveItem', item: at(path), to }),
+  clearArgument: (path): EditRequest => ({ kind: 'clearArgument', location: at(path) }),
 };
 
 /** The names or the Booleans that each edit sets, by the parameter it sets them in. */
@@ -88,6 +90,31 @@ describe('a change of the columns in one argument', () => {
 
   it('begins the names where the parameter is not given', () => {
     expect(change(undefined, { change: 'add', name: 'a' })).toEqual([['on', 'a']]);
+  });
+});
+
+describe('the last column of a parameter that goes away', () => {
+  const removed = { change: 'remove', at: 0 } as const;
+
+  it('takes an option with it, which is not given then', () => {
+    // `index` of unpivot and `by` of join_asof are None by default.
+    const index = parameterOf('LazyFrame.unpivot', 'index');
+    expect(columnsAction(make, [], index, columns('a'), [], removed)).toEqual([
+      make.clearArgument([parameterSegment('index')]),
+    ]);
+    const by = parameterOf('LazyFrame.join_asof', 'by');
+    expect(columnsAction(make, [], by, list(columns('a')), [], removed)).toEqual([
+      make.clearArgument([parameterSegment('by')]),
+    ]);
+  });
+
+  it('leaves the list of a parameter that has to be given, or that is starred', () => {
+    const column = parameterOf('LazyFrame.set_sorted', 'column');
+    expect(setBy(columnsAction(make, [], column, columns('a'), [], removed))).toEqual([['column']]);
+    const dropped = parameterOf('LazyFrame.drop', 'columns');
+    expect(setBy(columnsAction(make, [], dropped, list(columns('a')), [], removed))).toEqual([
+      'removeItem',
+    ]);
   });
 });
 

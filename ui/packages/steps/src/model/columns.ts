@@ -123,6 +123,7 @@ export interface ChangesColumns {
   readonly insertItem: (path: Path, at: number, item: ValueRequest) => EditRequest;
   readonly removeItem: (path: Path) => EditRequest;
   readonly moveItem: (path: Path, to: number) => EditRequest;
+  readonly clearArgument: (path: Path) => EditRequest;
 }
 
 /** Returns the column `name` as an argument. */
