@@ -1,0 +1,201 @@
+//! The start of a query in the text form: `pl.LazyFrame()` for an empty table, and
+//! `pl.select(..., eager=False)`, which the reader takes as `pl.LazyFrame().select(...)`.
+//!
+//! The documents are written out as the engine reads them, by hand, not made by the reader; the
+//! expected strings are written by hand from the form the crate documents.
+
+use dageist_editor::document::{Document, Start};
+use dageist_engine_contract::TimeZonePolicy;
+use dageist_text::{Problem, ReadError, read, write};
+
+/// A step of `entry` given `arguments`, as a document's JSON holds it.
+fn step(id: &str, entry: &str, arguments: &str) -> String {
+    format!(r#"{{"id":"{id}","call":{{"entry":"{entry}","arguments":{{{arguments}}}}}}}"#)
+}
+
+/// An expression whose root is the function `entry` with no argument.
+fn expression(entry: &str) -> String {
+    format!(r#"{{"expression":{{"root":{{"entry":"{entry}","arguments":{{}}}},"methods":[]}}}}"#)
+}
+
+/// A select of `pl.len()`.
+fn select_len(id: &str) -> String {
+    step(
+        id,
+        "LazyFrame.select",
+        &format!(r#""exprs":{{"list":[{}]}}"#, expression("polars.len")),
+    )
+}
+
+fn head(id: &str) -> String {
+    step(id, "LazyFrame.head", r#""n":{"integer":5}"#)
+}
+
+fn concat(id: &str) -> String {
+    step(
+        id,
+        "polars.concat",
+        r#""items":{"list":[{"table":"other"}]}"#,
+    )
+}
+
+/// The document of `steps` that starts from an empty table.
+fn from_empty(steps: &[String]) -> Document {
+    Document::read(
+        &format!(
+            r#"{{"version":1,"start":{{"empty":{{}}}},"steps":[{}]}}"#,
+            steps.join(",")
+        ),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document")
+}
+
+fn read_back(text: &str) -> Document {
+    read(text, TimeZonePolicy::Validate).expect("read")
+}
+
+/// Checks that `held` is written as `text` and read back from it as the same document.
+fn written_as(held: &Document, text: &str) {
+    assert_eq!(write(held).expect("written"), text);
+    assert_eq!(read_back(text), *held);
+}
+
+fn refused(text: &str) -> ReadError {
+    read(text, TimeZonePolicy::Validate).expect_err("refused")
+}
+
+#[test]
+fn a_query_that_starts_empty_is_written_from_pl_lazyframe() {
+    written_as(&from_empty(&[]), "pl.LazyFrame()\n");
+    written_as(
+        &from_empty(&[select_len("select")]),
+        "(\n    pl.LazyFrame()\n    .select(pl.len())\n)\n",
+    );
+    written_as(
+        &from_empty(&[select_len("dates"), head("head")]),
+        "(\n    pl.LazyFrame()\n    # step: dates\n    .select(pl.len())\n    .head(5)\n)\n",
+    );
+    written_as(
+        &from_empty(&[select_len("select"), concat("concat")]),
+        "pl.concat([pl.LazyFrame().select(pl.len()), other])\n",
+    );
+    written_as(
+        &from_empty(&[concat("concat")]),
+        "pl.concat([pl.LazyFrame(), other])\n",
+    );
+}
+
+#[test]
+fn a_select_of_no_frame_that_is_not_eager_is_a_select_on_an_empty_table() {
+    let selected = from_empty(&[select_len("select")]);
+    assert_eq!(read_back("pl.select(pl.len(), eager=False)\n"), selected);
+    assert_eq!(read_back("pl.select(eager=False, *[pl.len()])\n"), selected);
+    assert_eq!(selected.start(), &Start::Empty);
+    assert_eq!(
+        read_back("pl.select(eager=False)\n"),
+        read_back("pl.LazyFrame().select()\n")
+    );
+    assert_eq!(
+        read_back("pl.select(n=pl.len(), eager=False).head(5)\n"),
+        read_back("pl.LazyFrame().select(n=pl.len()).head(5)\n")
+    );
+    // The name stands before `pl`, as before a function of tables, or before the step's dot.
+    let named = from_empty(&[select_len("dates")]);
+    assert_eq!(
+        read_back("# step: dates\npl.select(pl.len(), eager=False)\n"),
+        named
+    );
+    assert_eq!(
+        read_back("(\n    pl\n    # step: dates\n    .select(pl.len(), eager=False)\n)\n"),
+        named
+    );
+    assert_eq!(
+        read_back("pl.concat([pl.select(pl.len(), eager=False), other])\n"),
+        from_empty(&[select_len("select"), concat("concat")])
+    );
+}
+
+#[test]
+fn a_column_named_eager_is_a_column_on_a_frame() {
+    let text = "pl.LazyFrame().select(eager=pl.len())\n";
+    let document = read_back(text);
+    assert_eq!(
+        write(&document).expect("written"),
+        "(\n    pl.LazyFrame()\n    .select(eager=pl.len())\n)\n"
+    );
+}
+
+#[test]
+fn a_select_of_no_frame_that_python_gives_as_a_dataframe_is_refused() {
+    for text in [
+        "pl.select(pl.len())",
+        "pl.select(pl.len(), eager=True)",
+        "pl.select(pl.len(), eager=None)",
+        "pl.select(pl.len(), eager=0)",
+        "pl.select(pl.len(), **{\"eager\": False})",
+        "pl.select(pl.len(), eager=False, **{\"eager\": pl.len()})",
+        "pl.concat([pl.select(pl.len()), other])",
+    ] {
+        let error = refused(text);
+        assert!(
+            matches!(error.problem(), Problem::EagerSelect),
+            "{text}: {error}"
+        );
+    }
+    assert_eq!(
+        refused("pl.select(pl.len())").to_string(),
+        "line 1, columns 4 to 10: `pl.select` gives a `DataFrame` unless it is given `eager=False`, and a step \
+         works on a `LazyFrame`. Write `pl.LazyFrame().select(...)`"
+    );
+}
+
+#[test]
+fn a_frame_given_data_or_not_called_is_refused() {
+    for text in [
+        "pl.LazyFrame({\"a\": [1]})",
+        "pl.LazyFrame(data)",
+        "pl.LazyFrame(schema={\"a\": pl.Int64})",
+    ] {
+        let error = refused(text);
+        assert!(
+            matches!(error.problem(), Problem::FrameWithArguments),
+            "{text}: {error}"
+        );
+    }
+    assert!(matches!(
+        refused("pl.LazyFrame").problem(),
+        Problem::NotCalled
+    ));
+    assert!(matches!(
+        refused("pl.DataFrame().select(pl.len())").problem(),
+        Problem::NotOnTheFrame
+    ));
+    assert!(matches!(
+        refused("# step: a\npl.LazyFrame()").problem(),
+        Problem::MisplacedStepName
+    ));
+    assert!(matches!(
+        refused("(\n    pl\n    # step: a\n    .LazyFrame()\n)\n").problem(),
+        Problem::MisplacedStepName
+    ));
+}
+
+#[test]
+fn an_unknown_method_of_an_empty_table_is_named_after_its_class() {
+    for (text, name) in [
+        ("pl.LazyFrame().sorted()", "LazyFrame.sorted"),
+        ("pl.select(eager=False).sorted()", "LazyFrame.sorted"),
+        ("pl.LazyFrame().concat([other])", "LazyFrame.concat"),
+        (
+            "pl.concat([pl.LazyFrame(), other]).sorted()",
+            "LazyFrame.sorted",
+        ),
+    ] {
+        let error = refused(text);
+        assert!(
+            matches!(error.problem(), Problem::UnknownName(found) if found == name),
+            "{text}: {error}"
+        );
+    }
+}

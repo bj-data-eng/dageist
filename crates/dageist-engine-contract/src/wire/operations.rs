@@ -997,6 +997,13 @@ define_operations! {
     capability: Frames,
     deadline: engine;
 
+    /// Plan an empty table, of zero columns and zero rows.
+    EmptyFrame
+    => /// The lazy frame issued for the empty table.
+        WireResult<WireHandle, WireEngineError>,
+    capability: Frames,
+    deadline: engine;
+
     /// Resolve the exact ordered schema.
     Schema {
         /// The frame whose schema is requested.
@@ -1203,6 +1210,7 @@ impl WireOperation {
                 native_count("block length", *length)?;
             }
             Self::Scan { .. }
+            | Self::EmptyFrame
             | Self::ParseParameter { .. }
             | Self::GenerateSample { .. }
             | Self::LoadKeys { .. }
@@ -1225,7 +1233,9 @@ impl WireReply {
             Self::Block(WireResult::Value(block)) => {
                 block.checked_length()?;
             }
-            Self::Scan(WireResult::Value(frame)) => frame.require_kind(HandleKind::Frame)?,
+            Self::Scan(WireResult::Value(frame)) | Self::EmptyFrame(WireResult::Value(frame)) => {
+                frame.require_kind(HandleKind::Frame)?;
+            }
             Self::WorkingRows(WireResult::Value(Some(rows))) => rows.validate()?,
             Self::Document(WireResult::Value(Some(document))) => document.validate()?,
             Self::RenderPreview(WireResult::Value(preview)) => preview.validate()?,
@@ -1241,6 +1251,7 @@ impl WireReply {
             }
             Self::TableMetadata(WireResult::Value(metadata)) => metadata.validate()?,
             Self::Scan(_)
+            | Self::EmptyFrame(_)
             | Self::Schema(_)
             | Self::Columns(_)
             | Self::WorkingRows(_)

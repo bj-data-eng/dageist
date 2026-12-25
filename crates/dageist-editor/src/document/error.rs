@@ -45,6 +45,10 @@ pub enum Cause {
     UnknownArgument(String),
     /// An argument that is not an object of one key.
     ArgumentKeys(usize),
+    /// A start that is not an object of one key.
+    StartKeys(usize),
+    /// A start the document does not have.
+    UnknownStart(String),
     /// An entry of pairs that is not a key and a value.
     PairSize(usize),
     /// A dtype that cannot be read.
@@ -104,6 +108,15 @@ impl fmt::Display for Cause {
             Self::ArgumentKeys(count) => write!(
                 formatter,
                 "an argument is a JSON object of one key, not of {count} keys"
+            ),
+            Self::StartKeys(count) => write!(
+                formatter,
+                "`start` is a JSON object of one key, not of {count} keys"
+            ),
+            Self::UnknownStart(kind) => write!(
+                formatter,
+                "unknown start {kind:?}: write `\"empty\": {{}}`, or leave `start` out to start \
+                 from the connected table"
             ),
             Self::PairSize(size) => {
                 write!(

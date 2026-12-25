@@ -521,6 +521,10 @@ impl FrameScans for AfterAnIdleEnd {
         }
         Ok(frame)
     }
+
+    fn empty_frame(&self, request: &RequestContext) -> OperationResult<Frame> {
+        self.worker.empty_frame(request)
+    }
 }
 
 impl FrameSchemas for AfterAnIdleEnd {

@@ -134,7 +134,7 @@ pub struct Parameter {
 /// A position on a node that a reference can fill.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Slot {
-    /// The table a transform's steps start from.
+    /// A transform's connected table.
     Table,
     /// A named input of a transform.
     Input(InputName),
@@ -150,11 +150,10 @@ pub enum Body {
         /// The file, or `None` until one is chosen.
         file: Option<File>,
     },
-    /// A transform: the table its steps start from and its named inputs. Its
-    /// steps are a step document held beside the graph.
+    /// A transform: its connected table and its named inputs. Its steps are a
+    /// step document held beside the graph.
     Transform {
-        /// The table the steps start from, or `None` while it is not
-        /// connected.
+        /// The connected table, or `None` while it is not connected.
         table: Option<Reference>,
         /// The other inputs, by the names the steps use.
         inputs: BTreeMap<InputName, Input>,
@@ -232,8 +231,8 @@ impl Node {
     }
 
     /// The node's slots in order, each with the kind it takes and what fills
-    /// it: a transform's start and then its inputs by name, or an output's
-    /// table. Sources and Parameters nodes have none.
+    /// it: a transform's connected table and then its inputs by name, or an
+    /// output's table. Sources and Parameters nodes have none.
     #[must_use]
     pub fn slots(&self) -> Vec<(Slot, InputKind, Option<&Reference>)> {
         match &self.body {

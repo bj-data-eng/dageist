@@ -100,7 +100,7 @@ impl TakesView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum SlotView {
-    /// The table a transform's steps start from.
+    /// A transform's connected table.
     Table,
     /// A named input of a transform.
     Input { name: String },

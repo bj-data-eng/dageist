@@ -8,8 +8,10 @@
 //! catalogue, and writes a document as a tree. It depends on the engine, and the engine does not
 //! depend on it.
 //!
-//! The text form is a sequence of Polars method calls on `lf`, the table that the steps run on,
-//! with one step to a line:
+//! The text form is a sequence of Polars method calls on the table of the start, with one step to
+//! a line. `lf` is the connected table, and `pl.LazyFrame()` an empty table. The reader takes
+//! `pl.select(..., eager=False)` as `pl.LazyFrame().select(...)`, and refuses `pl.select` without
+//! `eager=False`, which gives a `DataFrame` in Python. A query on the connected table reads:
 //!
 //! ```text
 //! (
@@ -24,8 +26,17 @@
 //!
 //! It is the notation of [`dageist_syntax`], read against the catalogue.
 //!
-//! A step that puts `lf` together with other tables is a function of them, written around the
-//! steps before it, which are the first item of its list:
+//! A query that starts empty reads:
+//!
+//! ```text
+//! (
+//!     pl.LazyFrame()
+//!     .select(pl.date_range(pl.date(2026, 1, 1), pl.date(2026, 12, 31)))
+//! )
+//! ```
+//!
+//! A step that puts the table of the steps together with other tables is a function of them,
+//! written around the steps before it, which are the first item of its list:
 //!
 //! ```text
 //! pl.concat([lf.head(5), other], how="diagonal").sort(pl.col("ordered_at"))
@@ -37,8 +48,8 @@
 //!
 //! # Names
 //!
-//! A step is a method of `LazyFrame` after `lf`, or a function of tables around it. `pl.<name>(…)`
-//! is a function of `polars`, and `dg.<name>(…)` is one of dageist's own functions,
+//! A step is a method of `LazyFrame` after the start, or a function of tables around it.
+//! `pl.<name>(…)` is a function of `polars`, and `dg.<name>(…)` is one of dageist's own functions,
 //! `dageist.<name>`. A method is one of the class that the expression so far gives, with its
 //! namespace. This class is `Expr` or a class of `pl.when` such as `Then`. `.str.contains(…)` is
 //! `Expr.str.contains`, and `.then(…)` after `pl.when(…)` is `When.then`.
@@ -100,9 +111,9 @@
 //! A step that is read without a name has the name of its entry, then `_2`, `_3` and on. The step
 //! editor names a step that it adds in the same way. A comment `# step: <name>` gives another
 //! name. It stands on the line before the dot of a step, or before the `pl` of a function of
-//! tables. The step then keeps its name, and its history, when the text is read back. The name is
-//! the identifier of the step, which the locations of edits name. Writing leaves out each name that
-//! reading gives back.
+//! tables or of `pl.select`. The step then keeps its name, and its history, when the text is read
+//! back. The name is the identifier of the step, which the locations of edits name. Writing leaves
+//! out each name that reading gives back.
 //!
 //! A name that is no bare word is written as one string. For a step that groups, the comment is
 //! before `.group_by`. A comment before a call on the group by is refused.

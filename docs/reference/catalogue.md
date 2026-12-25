@@ -849,10 +849,10 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | Reason | Items | Description |
 | --- | --- | --- |
 | [`Deprecated`](../../crates/dageist-catalog/src/left_out.rs) | 2 | Polars marks the item deprecated. |
-| [`NeverOffered`](../../crates/dageist-catalog/src/left_out.rs) | 109 | The item is not an operation that a step can use. It always raises an error, is Python's syntax for an operation with its own entry, returns its input, sets state of the Python process, gives several tables, or runs, reads or shows a query or an expression. The host runs, reads and shows queries and expressions itself. The comment before `LEFT_OUT` gives the reason for each item. |
+| [`NeverOffered`](../../crates/dageist-catalog/src/left_out.rs) | 110 | The item is not an operation that a step can use. It always raises an error, is Python's syntax for an operation with its own entry, returns its input, sets state of the Python process, gives several tables, or runs, reads or shows a query or an expression. The host runs, reads and shows queries and expressions itself. The comment before `LEFT_OUT` gives the reason for each item. |
 | [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 58 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
 | [`PythonObject`](../../crates/dageist-catalog/src/left_out.rs) | 10 | The item needs an object that exists in Python alone, such as a pyarrow dataset or a Delta table. |
-| [`TakesPythonFunction`](../../crates/dageist-catalog/src/left_out.rs) | 20 | A parameter takes a Python function. The item belongs to the custom expression language, and not to an entry. |
+| [`TakesPythonFunction`](../../crates/dageist-catalog/src/left_out.rs) | 19 | A parameter takes a Python function. The item belongs to the custom expression language, and not to an entry. |
 
 | Item | Reason |
 | --- | --- |
@@ -1035,7 +1035,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`polars.quantile`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.reduce`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
 | [`polars.scan_arrow_c_stream`](../../crates/dageist-catalog/src/left_out.rs) | `PythonObject` |
-| [`polars.scan_csv`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
+| [`polars.scan_csv`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`polars.scan_database`](../../crates/dageist-catalog/src/left_out.rs) | `PythonObject` |
 | [`polars.scan_delta`](../../crates/dageist-catalog/src/left_out.rs) | `PythonObject` |
 | [`polars.scan_external_reader`](../../crates/dageist-catalog/src/left_out.rs) | `PythonObject` |
@@ -1046,7 +1046,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`polars.scan_ndjson`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`polars.scan_parquet`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`polars.scan_pyarrow_dataset`](../../crates/dageist-catalog/src/left_out.rs) | `PythonObject` |
-| [`polars.select`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
+| [`polars.select`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.self_dtype`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.set_random_seed`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`polars.sql_expr`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |

@@ -34,6 +34,7 @@ fn every_operation_uses_a_closed_tag_and_preserves_its_fields() {
     let path = json!({"unix":[47, 97, 255, 0]});
     let cases = [
         json!({"scan":{"path":path,"format":"csv"}}),
+        json!("empty_frame"),
         json!({"schema":{"frame":frame}}),
         json!({"columns":{"frame":frame}}),
         json!({"working_rows":{"frame":frame,"rows":10_000}}),
@@ -419,6 +420,7 @@ fn every_operation_pairs_with_its_typed_success_and_preserves_the_tags() {
             json!({"scan":{"path":path,"format":"parquet"}}),
             json!({"scan":{"value":frame}}),
         ),
+        (json!("empty_frame"), json!({"empty_frame":{"value":frame}})),
         (
             json!({"schema":{"frame":frame}}),
             json!({"schema":{"value":schema}}),
@@ -751,6 +753,7 @@ fn one_of_each_operation() -> Vec<WireOperation> {
     let path = json!({"unix":[47, 97]});
     [
         json!({"scan":{"path":path,"format":"csv"}}),
+        json!("empty_frame"),
         json!({"schema":{"frame":frame}}),
         json!({"columns":{"frame":frame}}),
         json!({"working_rows":{"frame":frame,"rows":10}}),
@@ -795,6 +798,7 @@ fn an_operation_names_the_capability_its_worker_must_advertise() {
             OperationKind::Ask => Some(Capability::Questions),
             OperationKind::Memory => None,
             OperationKind::Scan
+            | OperationKind::EmptyFrame
             | OperationKind::Schema
             | OperationKind::Columns
             | OperationKind::WorkingRows

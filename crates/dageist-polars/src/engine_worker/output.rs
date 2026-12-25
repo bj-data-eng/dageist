@@ -10,7 +10,7 @@ use dageist_engine_contract::wire::{
     WireDocumentExecution, WireEngineError, WireFrame, WireHandle, WireInputError, WireReply,
     WireResult, WireStepRefusal, WireWorkingRows,
 };
-use dageist_engine_contract::{Block, DocumentExecution, EngineError, WorkingRows};
+use dageist_engine_contract::{Block, DocumentExecution, EngineError, Frame, WorkingRows};
 
 use super::WorkerError;
 use super::dispatch::publication::reply;
@@ -41,6 +41,8 @@ enum ReadyBody {
 
 enum Grant {
     Operation(Resource),
+    /// The frame of an empty table, which its own reply names.
+    EmptyFrame(Frame),
     Preview {
         rows: WorkingRows,
         refusal: Option<WireStepRefusal>,
@@ -51,6 +53,7 @@ impl Grant {
     fn kind(&self) -> HandleKind {
         match self {
             Self::Operation(resource) => resource.kind(),
+            Self::EmptyFrame(_) => HandleKind::Frame,
             Self::Preview { .. } => HandleKind::WorkingRows,
         }
     }
@@ -58,6 +61,7 @@ impl Grant {
     fn into_resource(self) -> Resource {
         match self {
             Self::Operation(resource) => resource,
+            Self::EmptyFrame(frame) => Resource::Frame(frame),
             Self::Preview { rows, .. } => Resource::WorkingRows(rows),
         }
     }
@@ -70,6 +74,9 @@ impl Grant {
     ) -> Result<WireControl, WorkerError> {
         match self {
             Self::Operation(resource) => grant_control(epoch, id, handle, resource),
+            Self::EmptyFrame(_) => {
+                reply(epoch, id, WireReply::EmptyFrame(WireResult::Value(handle)))
+            }
             Self::Preview { rows, refusal } => {
                 let rows = WireWorkingRows::from_model(handle, rows).map_err(WorkerError::Model)?;
                 reply(epoch, id, preview(Some(rows), refusal.clone()))
@@ -158,6 +165,15 @@ impl ReadyReply {
                 |body| control(WireReply::Scan(body)),
                 WireEngineError::from_model,
             )?,
+            Outcome::EmptyFrame(result) => match result {
+                Ok(frame) => ReadyBody::Grant(Grant::EmptyFrame(frame)),
+                Err(QueryError::Rejected(error)) => control(WireReply::EmptyFrame(
+                    WireResult::Rejected(WireEngineError::from_model(&error)),
+                ))?,
+                Err(QueryError::Engine(error)) => control(WireReply::EmptyFrame(
+                    WireResult::Engine(WireEngineError::from_model(&error)),
+                ))?,
+            },
             Outcome::Materialized(result) => match result.transpose() {
                 Some(result) => resource_reply(
                     result.and_then(|rows| within_lease_bytes(rows).map_err(QueryError::Rejected)),
@@ -394,7 +410,7 @@ fn grant_control(
 #[cfg(test)]
 mod tests {
     use dageist_engine_contract::wire::{ControlBody, ControlPacket, FrameKind, StreamId};
-    use dageist_engine_contract::{ConnectedColumn, Dtype, Frame, HandleOwner};
+    use dageist_engine_contract::{ConnectedColumn, Dtype, HandleOwner};
 
     use super::*;
 

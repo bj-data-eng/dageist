@@ -367,6 +367,7 @@ pub dageist_editor::document::Cause::Shape
 pub dageist_editor::document::Cause::Shape::expected: &'static str
 pub dageist_editor::document::Cause::Shape::found: &'static str
 pub dageist_editor::document::Cause::Shape::what: &'static str
+pub dageist_editor::document::Cause::StartKeys(usize)
 pub dageist_editor::document::Cause::TooDeep
 pub dageist_editor::document::Cause::UnfinishedCondition
 pub dageist_editor::document::Cause::UnfinishedCondition::needs: &'static str
@@ -375,6 +376,7 @@ pub dageist_editor::document::Cause::UnfinishedGrouping::found: &'static str
 pub dageist_editor::document::Cause::UnknownArgument(alloc::string::String)
 pub dageist_editor::document::Cause::UnknownEntry(alloc::string::String)
 pub dageist_editor::document::Cause::UnknownField(alloc::string::String)
+pub dageist_editor::document::Cause::UnknownStart(alloc::string::String)
 pub dageist_editor::document::Cause::UnsupportedVersion(alloc::string::String)
 pub dageist_editor::document::Cause::WrongPosition
 pub dageist_editor::document::Cause::WrongPosition::applies: dageist_catalog::Applies
@@ -455,6 +457,9 @@ impl core::error::Error for dageist_editor::document::RunError
 pub fn dageist_editor::document::RunError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Display for dageist_editor::document::RunError
 pub fn dageist_editor::document::RunError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum dageist_editor::document::Start
+pub dageist_editor::document::Start::ConnectedTable
+pub dageist_editor::document::Start::Empty
 pub enum dageist_editor::document::SyntaxProblem
 pub dageist_editor::document::SyntaxProblem::ControlCharacter(char)
 pub dageist_editor::document::SyntaxProblem::DuplicateKey(alloc::string::String)
@@ -478,6 +483,7 @@ pub dageist_editor::document::Thing::Method
 pub dageist_editor::document::Thing::PairValue
 pub dageist_editor::document::Thing::Parameter
 pub dageist_editor::document::Thing::Root
+pub dageist_editor::document::Thing::Start
 pub dageist_editor::document::Thing::Step
 pub dageist_editor::document::Thing::Value(dageist_editor::document::ValueKind)
 impl dageist_editor::document::Thing
@@ -556,7 +562,9 @@ pub fn dageist_editor::document::Document::swap_method(&self, method: &dageist_e
 pub fn dageist_editor::document::Document::wrap_expression(&self, location: &dageist_engine_contract::location::Location, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
 impl dageist_editor::document::Document
 pub fn dageist_editor::document::Document::new(steps: alloc::vec::Vec<dageist_editor::document::Step>) -> core::result::Result<Self, dageist_editor::document::DocumentRefusal>
+pub const fn dageist_editor::document::Document::start(&self) -> &dageist_editor::document::Start
 pub fn dageist_editor::document::Document::steps(&self) -> &[dageist_editor::document::Step]
+pub fn dageist_editor::document::Document::with_start(&self, start: dageist_editor::document::Start) -> Self
 impl dageist_editor::document::Document
 pub fn dageist_editor::document::Document::preview(&self, inputs: &dageist_engine_contract::inputs::Inputs, working: &dageist_engine_contract::handles::WorkingRows, through: &dageist_engine_contract::location::StepId, limit: usize, engine: dageist_engine_contract::execution::EngineContext<'_, impl dageist_engine_contract::engine::DocumentRuns + dageist_engine_contract::engine::Previews + ?core::marker::Sized>) -> core::result::Result<dageist_engine_contract::operation::Preview, dageist_editor::document::RowsError>
 impl dageist_editor::document::Document

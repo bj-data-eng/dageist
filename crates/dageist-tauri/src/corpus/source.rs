@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 
 use dageist_catalog::allowed::Representative;
-use dageist_editor::document::Document;
+use dageist_editor::document::{Document, Start};
 use dageist_engine_contract::{Call, EngineContext, Inputs, ListOrigin, Root, Value};
 use dageist_engine_contract::{Dtype, RequestContext, Scalar, ScalarValue};
 use dageist_polars::polars_types::try_to_polars_dtype;
@@ -172,6 +172,15 @@ pub(super) fn inputs(other: &BTreeSet<Representative>) -> Inputs {
     inputs
 }
 
+/// The table that `document` runs on: the node's columns that it reads, or the empty table where
+/// its query starts empty.
+fn starting_table(document: &Document, left: &BTreeSet<Representative>) -> DataFrame {
+    match document.start() {
+        Start::ConnectedTable => table(left, column_of),
+        Start::Empty => DataFrame::new(0, Vec::new()).expect("a table of no column and no row"),
+    }
+}
+
 /// What the engine says of `document` without execution: the walk of every step, and
 /// whether Polars accepts it.
 pub(super) fn report(document: &Document) -> dageist_editor::document::Report {
@@ -179,7 +188,7 @@ pub(super) fn report(document: &Document) -> dageist_editor::document::Report {
     let engine = crate::test_support::fixture_engine();
     let context = EngineContext::new(engine.as_ref(), &editor_request);
     let (left, right) = classes_named(document);
-    let frame = engine.frame_from_lazy(table(&left, column_of).lazy());
+    let frame = engine.frame_from_lazy(starting_table(document, &left).lazy());
     document
         .run_frame(&inputs(&right), &frame, context)
         .expect("the schema of the corpus table is worked out")
@@ -193,7 +202,7 @@ pub(super) fn run(document: &Document) -> RunView {
     let engine = crate::test_support::fixture_engine();
     let context = EngineContext::new(engine.as_ref(), &editor_request);
     let (left, right) = classes_named(document);
-    let working = engine.working_rows_from_native(table(&left, column_of));
+    let working = engine.working_rows_from_native(starting_table(document, &left));
     let report = document
         .run_on(&inputs(&right), &working, context)
         .expect("the schema of the corpus table is worked out");

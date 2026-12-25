@@ -7,7 +7,7 @@ use dageist_catalog::{
 };
 use dageist_editor::allowed::Literal as EditorLiteral;
 use dageist_editor::document::{
-    Document, DocumentRefusal, Step, checked_call, checked_expression, value_from_literal,
+    Document, DocumentRefusal, Start, Step, checked_call, checked_expression, value_from_literal,
 };
 use dageist_engine_contract::{
     Call, DocumentDtype, Expression, Root, Segment, StepId, TimeZonePolicy, Value,
@@ -17,18 +17,20 @@ use dageist_syntax::{
 };
 
 use crate::error::{Problem, ReadError};
-use crate::names::{self, DAGEIST, FRAME, Owner, POLARS};
+use crate::names::{self, DAGEIST, FRAME, LAZY_FRAME, Owner, POLARS, SELECT};
 use crate::spans::{self, CallSpans, ExpressionSpans, Parts, ValueSpans};
 
 /// Reads `text` as a step document, strictly.
 ///
-/// The source text is a sequence of method calls on `lf`, the table the steps run on: each call
-/// after it is a step, a method of `LazyFrame`. A step that puts `lf` together with other tables,
-/// `pl.concat([lf, other])`, stands around the steps before it, which its first item holds. Every
-/// name resolves to an entry of the catalogue, every argument to a parameter of it, as Python binds
-/// them, and every value is read as its parameter's `Kind` takes it; the document is then made with
-/// the constructors an edit in the step editor uses, so that what they refuse, the source text is
-/// refused for. See the crate's documentation for the text form.
+/// The source text is a sequence of method calls on the table of the start: `lf`, the connected
+/// table, or `pl.LazyFrame()`, an empty table. `pl.select(..., eager=False)` is
+/// `pl.LazyFrame().select(...)`. Each call after the start is a step, a method of `LazyFrame`. A
+/// step that puts `lf` together with other tables, `pl.concat([lf, other])`, stands around the
+/// steps before it, which its first item holds. Every name resolves to an entry of the catalogue,
+/// every argument to a parameter of it, as Python binds them, and every value is read as its
+/// parameter's `Kind` takes it; the document is then made with the constructors an edit in the step
+/// editor uses, so that what they refuse, the source text is refused for. See the crate's
+/// documentation for the text form.
 ///
 /// The time zones of dtypes are read under `policy`, which is the one the engine that runs the
 /// document resolves them under.
@@ -63,7 +65,7 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
             .map_err(|refusal| refused(Span::default(), refusal))?;
         steps.push(step);
     }
-    Document::new(steps).map_err(|refusal| {
+    let document = Document::new(steps).map_err(|refusal| {
         let span = refusal
             .location()
             .step_index()
@@ -73,7 +75,8 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
             })
             .unwrap_or_default();
         refused(span, refusal)
-    })
+    })?;
+    Ok(document.with_start(chain.start()))
 }
 
 /// A step as it is read, with the name a `# step:` comment gives it and where its own name
@@ -86,9 +89,30 @@ struct Made {
 
 /// Steps on a table: what they start from, and the calls after it.
 struct Chain<'a> {
-    /// The function of tables the chain starts from, where it does not start from `lf`.
-    of_tables: Option<Box<OfTables<'a>>>,
+    head: Head<'a>,
     groups: Vec<Group<'a>>,
+}
+
+/// What the calls of a chain stand on.
+enum Head<'a> {
+    /// `lf`, the connected table.
+    Connected,
+    /// `pl.LazyFrame()`, an empty table.
+    Empty,
+    /// `pl.select(..., eager=False)`, a select on an empty table.
+    Select(Box<Selected<'a>>),
+    /// A function of tables around the steps on its first table.
+    OfTables(Box<OfTables<'a>>),
+}
+
+/// `pl.select(..., eager=False)`: the step `select` on an empty table.
+struct Selected<'a> {
+    function: Group<'a>,
+    /// The arguments of the call without `eager`.
+    arguments: Vec<Argument>,
+    /// The name a `# step:` comment before `pl`, or before the dot of `select`, gives the step,
+    /// with the comment's span.
+    given: Option<(String, Span)>,
 }
 
 /// A function of tables, such as `pl.concat([lf.sort(...), other])`: the chain that is its first
@@ -103,8 +127,9 @@ struct OfTables<'a> {
 }
 
 impl<'a> Chain<'a> {
-    /// The chain that `written` is. A `# step:` comment before the head of a function of tables
-    /// stands after `start`, the offset of what holds `written`, and names that step.
+    /// The chain that `written` is. A `# step:` comment before the `pl` of a function of tables
+    /// or of `pl.select` stands after `start`, the offset of what holds `written`, and names that
+    /// step.
     fn of(
         written: &'a Expr,
         start: usize,
@@ -117,60 +142,49 @@ impl<'a> Chain<'a> {
         let off_the_frame = || ReadError::new(head.span, Problem::NotOnTheFrame);
         match &head.kind {
             ExprKind::Name(name) if name == FRAME => Ok(Self {
-                of_tables: None,
+                head: Head::Connected,
                 groups: groups(trailers)?,
             }),
             ExprKind::Name(name) if name == POLARS => {
                 let mut groups = groups(trailers)?;
-                let is_of_tables = groups.first().is_some_and(|group| {
-                    names::resolve(Owner::Function("polars"), &group.path())
-                        .is_ok_and(names::is_of_tables)
-                });
-                if !is_of_tables {
+                if groups.is_empty() {
                     return Err(off_the_frame());
                 }
                 let function = groups.remove(0);
-                let given = comments.claim(start, head.span.start().offset())?;
-                function.no_step_name()?;
-                let (written_arguments, call) = function.called()?;
-                let (at, items) = written_arguments
-                    .iter()
-                    .enumerate()
-                    .find_map(|(at, argument)| match &argument.kind {
-                        ArgumentKind::Positional(value) if at == 0 => Some((at, value)),
-                        ArgumentKind::Keyword { name, value, .. } if name == "items" => {
-                            Some((at, value))
-                        }
-                        _ => None,
-                    })
-                    .ok_or_else(|| ReadError::new(call, Problem::NotTheFirstTable))?;
-                let no_first = || ReadError::new(items.span, Problem::NotTheFirstTable);
-                let ExprKind::List(list) = &items.kind else {
-                    return Err(no_first());
-                };
-                let (first, others) = list.split_first().ok_or_else(no_first)?;
-                // The call is bound with the tables after the first, which its list holds alone.
-                let mut arguments = written_arguments.to_vec();
-                if let ArgumentKind::Positional(value) | ArgumentKind::Keyword { value, .. } =
-                    &mut arguments[at].kind
-                {
-                    value.kind = ExprKind::List(others.to_vec());
+                let path = function.path();
+                if path == LAZY_FRAME {
+                    empty_frame(&function)?;
+                    return Ok(Self {
+                        head: Head::Empty,
+                        groups,
+                    });
                 }
-                let opened = items.span.start().offset();
-                let first = Self::of(first, opened, comments).map_err(|error| {
-                    if matches!(error.problem(), Problem::NotOnTheFrame) {
-                        ReadError::new(first.span, Problem::NotTheFirstTable)
-                    } else {
-                        error
-                    }
-                })?;
+                if path == SELECT {
+                    let before = comments.claim(start, head.span.start().offset())?;
+                    let given = match (before, step_name(&function)?) {
+                        (Some(_), Some((_, second))) => {
+                            return Err(ReadError::new(second, Problem::TwoStepNames));
+                        }
+                        (before, dot) => before.or(dot),
+                    };
+                    let arguments = without_eager(&function)?;
+                    return Ok(Self {
+                        head: Head::Select(Box::new(Selected {
+                            function,
+                            arguments,
+                            given,
+                        })),
+                        groups,
+                    });
+                }
+                let is_of_tables =
+                    names::resolve(Owner::Function("polars"), &path).is_ok_and(names::is_of_tables);
+                if !is_of_tables {
+                    return Err(off_the_frame());
+                }
+                let of_tables = OfTables::of(function, start, head.span, comments)?;
                 Ok(Self {
-                    of_tables: Some(Box::new(OfTables {
-                        first,
-                        function,
-                        arguments,
-                        given,
-                    })),
+                    head: Head::OfTables(Box::new(of_tables)),
                     groups,
                 })
             }
@@ -178,21 +192,57 @@ impl<'a> Chain<'a> {
         }
     }
 
+    /// What the steps of the chain start from, which is what the first table of a function of
+    /// tables starts from.
+    fn start(&self) -> Start {
+        match &self.head {
+            Head::Connected => Start::ConnectedTable,
+            Head::Empty | Head::Select(_) => Start::Empty,
+            Head::OfTables(of_tables) => of_tables.first.start(),
+        }
+    }
+
+    /// What a refusal names a method of the chain's table after: `lf`, or the class of the
+    /// table where no name stands for it.
+    fn frame_name(&self) -> &'static str {
+        match &self.head {
+            Head::Connected => FRAME,
+            Head::Empty | Head::Select(_) => LAZY_FRAME,
+            Head::OfTables(of_tables) => of_tables.first.frame_name(),
+        }
+    }
+
     /// Adds the steps of the chain to `made`, in the order they run.
     fn steps(&self, made: &mut Vec<Made>, policy: TimeZonePolicy) -> Result<(), ReadError> {
-        if let Some(of_tables) = &self.of_tables {
-            of_tables.first.steps(made, policy)?;
-            let group = &of_tables.function;
-            let entry = resolve(Owner::Function("polars"), group)?;
-            let (call, _) = bind(entry, &of_tables.arguments, group.name_span(), policy)?;
-            made.push(step_of(
-                entry,
-                call,
-                Vec::new(),
-                of_tables.given.clone(),
-                group,
-                &[],
-            )?);
+        match &self.head {
+            Head::Connected | Head::Empty => {}
+            Head::Select(selected) => {
+                let group = &selected.function;
+                let entry = resolve(Owner::Frame(self.frame_name()), group)?;
+                let (call, _) = bind(entry, &selected.arguments, group.name_span(), policy)?;
+                made.push(step_of(
+                    entry,
+                    call,
+                    Vec::new(),
+                    selected.given.clone(),
+                    group,
+                    &[],
+                )?);
+            }
+            Head::OfTables(of_tables) => {
+                of_tables.first.steps(made, policy)?;
+                let group = &of_tables.function;
+                let entry = resolve(Owner::Function("polars"), group)?;
+                let (call, _) = bind(entry, &of_tables.arguments, group.name_span(), policy)?;
+                made.push(step_of(
+                    entry,
+                    call,
+                    Vec::new(),
+                    of_tables.given.clone(),
+                    group,
+                    &[],
+                )?);
+            }
         }
         let groups = &self.groups;
         let mut at = 0;
@@ -201,12 +251,12 @@ impl<'a> Chain<'a> {
             let first = at;
             let (arguments, _) = group.called()?;
             let given = step_name(group)?;
-            let entry = resolve(Owner::Frame, group)?;
+            let entry = resolve(Owner::Frame(self.frame_name()), group)?;
             // `lf.concat(...)` is no Python: a function of tables is written after `pl`.
             if names::is_of_tables(entry) {
                 return Err(ReadError::new(
                     group.name_span(),
-                    Problem::UnknownName(format!("{FRAME}.{}", group.path())),
+                    Problem::UnknownName(format!("{}.{}", self.frame_name(), group.path())),
                 ));
             }
             let (call, _) = bind(entry, arguments, group.name_span(), policy)?;
@@ -243,6 +293,111 @@ impl<'a> Chain<'a> {
     }
 }
 
+impl<'a> OfTables<'a> {
+    /// The function of tables `function`, whose `pl` stands at `head`, and the chain that is its
+    /// first table.
+    fn of(
+        function: Group<'a>,
+        start: usize,
+        head: Span,
+        comments: &mut StepComments<'a>,
+    ) -> Result<Self, ReadError> {
+        let given = comments.claim(start, head.start().offset())?;
+        function.no_step_name()?;
+        let (written_arguments, call) = function.called()?;
+        let (at, items) = written_arguments
+            .iter()
+            .enumerate()
+            .find_map(|(at, argument)| match &argument.kind {
+                ArgumentKind::Positional(value) if at == 0 => Some((at, value)),
+                ArgumentKind::Keyword { name, value, .. } if name == "items" => Some((at, value)),
+                _ => None,
+            })
+            .ok_or_else(|| ReadError::new(call, Problem::NotTheFirstTable))?;
+        let no_first = || ReadError::new(items.span, Problem::NotTheFirstTable);
+        let ExprKind::List(list) = &items.kind else {
+            return Err(no_first());
+        };
+        let (first, others) = list.split_first().ok_or_else(no_first)?;
+        // The call is bound with the tables after the first, which its list holds alone.
+        let mut arguments = written_arguments.to_vec();
+        if let ArgumentKind::Positional(value) | ArgumentKind::Keyword { value, .. } =
+            &mut arguments[at].kind
+        {
+            value.kind = ExprKind::List(others.to_vec());
+        }
+        let opened = items.span.start().offset();
+        let first = Chain::of(first, opened, comments).map_err(|error| {
+            if matches!(error.problem(), Problem::NotOnTheFrame) {
+                ReadError::new(first.span, Problem::NotTheFirstTable)
+            } else {
+                error
+            }
+        })?;
+        Ok(Self {
+            first,
+            function,
+            arguments,
+            given,
+        })
+    }
+}
+
+/// Checks that `group` is `LazyFrame()`, which makes an empty table: a step document holds no
+/// data, so the call is given no argument, and it names no step.
+fn empty_frame(group: &Group<'_>) -> Result<(), ReadError> {
+    group.no_step_name()?;
+    let (arguments, call) = group.called()?;
+    if arguments.is_empty() {
+        Ok(())
+    } else {
+        Err(ReadError::new(call, Problem::FrameWithArguments))
+    }
+}
+
+/// The arguments of `pl.select`, the call of `group`, without `eager=False`. Python's `pl.select`
+/// gives a `DataFrame` unless it is given `eager=False`, and `LazyFrame.select` would read `eager`
+/// as the name of a column, so the reader takes it out before the arguments are bound.
+fn without_eager(group: &Group<'_>) -> Result<Vec<Argument>, ReadError> {
+    let (written, _) = group.called()?;
+    let mut arguments = Vec::with_capacity(written.len());
+    let mut lazy = false;
+    for argument in written {
+        match &argument.kind {
+            ArgumentKind::Keyword { name, value, .. } if name == "eager" => {
+                lazy = matches!(
+                    &value.kind,
+                    ExprKind::Literal(literal) if literal.value == LiteralValue::False
+                );
+                if !lazy {
+                    return Err(ReadError::new(value.span, Problem::EagerSelect));
+                }
+            }
+            // Python takes `eager` from a dict too, where it is no column.
+            ArgumentKind::SpreadPairs(value) if names_eager(value) => {
+                return Err(ReadError::new(argument.span, Problem::EagerSelect));
+            }
+            _ => arguments.push(argument.clone()),
+        }
+    }
+    if lazy {
+        Ok(arguments)
+    } else {
+        Err(ReadError::new(group.name_span(), Problem::EagerSelect))
+    }
+}
+
+/// Whether `written` is a dict with the key `"eager"`.
+fn names_eager(written: &Expr) -> bool {
+    matches!(&written.kind, ExprKind::Dict(entries) if entries.iter().any(|(key, _)| {
+        matches!(
+            &key.kind,
+            ExprKind::Literal(literal)
+                if matches!(&literal.value, LiteralValue::String(name) if name == "eager")
+        )
+    }))
+}
+
 /// The step of `call` and `methods`, the calls of `followed` after it, checked in its context as
 /// it is read. Its name is known once every step's entry and given name are.
 fn step_of(
@@ -272,7 +427,7 @@ fn step_of(
 }
 
 /// The `# step:` comments that stand before no attribute's dot: each names the function of tables
-/// whose `pl` it stands before, or it is misplaced.
+/// or the `pl.select` whose `pl` it stands before, or it is misplaced.
 struct StepComments<'a> {
     unclaimed: Vec<&'a Comment>,
 }
@@ -458,7 +613,7 @@ fn resolve(owner: Owner<'_>, group: &Group<'_>) -> Result<&'static Entry, ReadEr
                 reason: item.reason(),
             },
             None => Problem::UnknownName(match owner {
-                Owner::Frame => format!("{FRAME}.{path}"),
+                Owner::Frame(frame) => format!("{frame}.{path}"),
                 Owner::Function("dageist") => format!("{DAGEIST}.{path}"),
                 Owner::Function(_) => format!("{POLARS}.{path}"),
                 Owner::Method(_) | Owner::Grouped => format!(".{path}"),

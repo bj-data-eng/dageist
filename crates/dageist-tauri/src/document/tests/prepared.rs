@@ -21,6 +21,7 @@ use crate::node::bindings_of;
 mod counted;
 mod recovery;
 mod save;
+mod start;
 
 /// A folder for source files. Publication checks the change times of a source's directories,
 /// so within this test process one fixture at a time is held, under a parent outside the

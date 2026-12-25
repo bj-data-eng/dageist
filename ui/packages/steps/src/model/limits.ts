@@ -2,15 +2,16 @@
  * @file The one list of what the step editor does not yet express of what the engine allows. Each
  * declared gap names what it covers, an entry, a position, the root of an expression, a
  * parameter, a step, a parameter of a step, the columns of a second table of a step, an expression
- * the walk gives no context, a kind of literal, something a document or a report holds that the
- * editor does not show, or an action on a part, and says why. The gaps of the actions are those
+ * the walk gives no context, the start of a query, a kind of literal, something a document or a
+ * report holds that the editor does not show, or an action on a part, and says why. The gaps of the actions are those
  * that the table in `parts.ts` states. Three tests find the others, each of the kinds that
  * `FOUND_BY` names for it, and fail on a gap that is found and not declared, and on a gap that is
  * declared and not found. The grid test runs the
  * model's functions for every position the engine was asked about; the census test holds every
  * variant the host lists against what the editor can draw; and the corpus test rebuilds every part
  * of every document the engine made, and finds the steps, the parameters of steps, the columns of a
- * second table and the expressions without a context that the grid does not reach. The corpus test
+ * second table, the expressions without a context that the grid does not reach and the starts of
+ * the queries. The corpus test
  * accepts any gap declared of a kind another test finds, for a part it cannot build: it only names
  * the part. A change of the engine or of the catalogue that adds something the editor cannot draw,
  * or a change of the editor that draws it, changes this list.
@@ -19,7 +20,7 @@
  * entry at all.
  */
 
-import type { EntryView } from '@dageist/host';
+import type { EntryView, StartView } from '@dageist/host';
 
 import type { Action, Part } from './parts';
 import { missingActions } from './parts';
@@ -76,6 +77,8 @@ export type Cover =
    * type.
    */
   | { readonly kind: 'literal'; readonly literal: string }
+  /** A start of a query other than the connected table, which the editor does not draw. */
+  | { readonly kind: 'start'; readonly start: StartView['kind'] }
   /** What a document or a report holds that the editor does not show, by what it is. */
   | { readonly kind: 'shown'; readonly what: string }
   /** An action on a part that the editor draws and does not offer it on. */
@@ -95,6 +98,7 @@ export const FOUND_BY = {
   step: 'corpus',
   stepParameter: 'corpus',
   secondTable: 'corpus',
+  start: 'corpus',
   literal: 'census',
   shown: 'census',
   action: 'parts',
@@ -127,6 +131,8 @@ export function coverKey(cover: Cover): string {
       return `stepParameter ${cover.entry} ${cover.parameter}`;
     case 'secondTable':
       return `secondTable ${cover.entry} ${cover.parameter}`;
+    case 'start':
+      return `start ${cover.start}`;
     case 'literal':
       return `literal ${cover.literal}`;
     case 'shown':
@@ -214,6 +220,11 @@ export const GAPS: readonly Gap[] = [
     'constraints',
     'the condition of a further `when` is its predicates; keyword constraints are not drawn',
   ),
+  {
+    cover: { kind: 'start', start: 'empty' },
+    reason:
+      'the editor does not draw a query that starts from an empty table: its inputs show no table, and no control sets the start',
+  },
   { cover: { kind: 'shown', what: 'resolution several' }, reason: SEVERAL_NOT_SHOWN },
   // The actions on the parts, which the table of parts declares where it lacks them.
   ...missingActions().map(({ part, action, reason }): Gap => ({

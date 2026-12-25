@@ -101,6 +101,7 @@ export type {
   RuleName,
   RunView,
   SegmentView,
+  StartView,
   SettingView,
   SlotStateView,
   SlotView,

@@ -24,8 +24,8 @@ use dageist_editor::allowed::{InsertionPoint, Literal};
 use dageist_editor::catalog::{StepFrame, starts_from_the_schema};
 use dageist_editor::document::RunError;
 use dageist_editor::document::{
-    Document, EditError, EditProblem, Thing, ValueKind, Wanted, column_expression, column_root,
-    literal_expression,
+    Document, EditError, EditProblem, Start, Thing, ValueKind, Wanted, column_expression,
+    column_root, literal_expression,
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
@@ -127,9 +127,19 @@ pub struct StepView {
     methods: Vec<CallView>,
 }
 
-/// The steps of a document, in the order they run.
+/// What a query starts from where it is not the connected table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum StartView {
+    /// An empty table.
+    Empty,
+}
+
+/// The start of a query and its steps, in the order they run.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DocumentView {
+    /// `None` where the query starts from the connected table.
+    start: Option<StartView>,
     steps: Vec<StepView>,
 }
 
@@ -210,6 +220,10 @@ fn argument_view(value: &Value) -> ArgumentView {
 /// The view of `document`.
 pub fn document_view(document: &Document) -> DocumentView {
     DocumentView {
+        start: match document.start() {
+            Start::ConnectedTable => None,
+            Start::Empty => Some(StartView::Empty),
+        },
         steps: document
             .steps()
             .iter()
@@ -744,6 +758,7 @@ impl ValueKindView {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum ThingView {
     Step,
+    Start,
     Call,
     Parameter,
     Item,
@@ -762,6 +777,7 @@ pub(crate) enum ThingView {
 const fn thing_view(thing: Thing) -> ThingView {
     match thing {
         Thing::Step => ThingView::Step,
+        Thing::Start => ThingView::Start,
         Thing::Call => ThingView::Call,
         Thing::Parameter => ThingView::Parameter,
         Thing::Item => ThingView::Item,
@@ -779,8 +795,9 @@ const fn thing_view(thing: Thing) -> ThingView {
 #[cfg(test)]
 impl ThingView {
     /// Every word that is not a kind of value, in the order the contract lists them.
-    pub(crate) const KINDS: [&'static str; 10] = [
+    pub(crate) const KINDS: [&'static str; 11] = [
         "step",
+        "start",
         "call",
         "parameter",
         "item",
@@ -1000,7 +1017,7 @@ pub(crate) fn document_error(error: DocumentError) -> ErrorView {
 ///
 /// # Errors
 ///
-/// When the graph has no such transform, or its steps have no table to start from.
+/// When the graph has no such transform, or its steps cannot run.
 pub fn document_state_view(
     workspace: &Workspace,
     node: &str,

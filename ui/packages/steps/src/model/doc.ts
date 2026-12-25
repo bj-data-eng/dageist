@@ -67,6 +67,8 @@ function word(segment: SegmentView): string {
       return `${segment.kind}:${String(segment.index)}`;
     case 'root':
       return 'root';
+    case 'start':
+      return 'start';
     default:
       return segment satisfies never;
   }
@@ -144,6 +146,7 @@ function reach(from: Reached, segment: SegmentView): Reached | null {
       return method === undefined ? null : { kind: 'call', call: method };
     }
     case 'parameter':
+    case 'start':
       return null;
     default:
       return segment satisfies never;

@@ -3,8 +3,8 @@
 //! A [`Graph`] holds nodes of four [kinds](Kind): sources that read a file,
 //! transforms that run a step document, outputs that write a file, and
 //! Parameters nodes that hold named values. A node reads other nodes through
-//! [references](Reference) held in the node itself: a transform names the
-//! table its steps start from and what feeds each of its named inputs, and an
+//! [references](Reference) held in the node itself: a transform names its
+//! connected table and what feeds each of its named inputs, and an
 //! output names the table it writes. There is no separate list of
 //! connections; a wire on the canvas draws a reference.
 //!

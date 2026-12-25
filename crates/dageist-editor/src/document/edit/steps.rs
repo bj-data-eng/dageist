@@ -52,7 +52,7 @@ impl Document {
             .map_err(|refusal| EditError::of_refusal(refusal.in_step(at, Some(id))))?;
         let mut steps = self.steps().to_vec();
         steps.insert(at, step);
-        Self::new(steps).map_err(EditError::of_refusal)
+        self.with_steps(steps).map_err(EditError::of_refusal)
     }
 
     /// The document with the step at `step` made a step of the entry `entry`
@@ -90,7 +90,7 @@ impl Document {
         let (index, _) = self.step_named(step)?;
         let mut steps = self.steps().to_vec();
         steps.remove(index);
-        Self::new(steps).map_err(EditError::of_refusal)
+        self.with_steps(steps).map_err(EditError::of_refusal)
     }
 
     /// The document with the step at `step` moved to the position `to`, so
@@ -116,7 +116,7 @@ impl Document {
         let mut steps = self.steps().to_vec();
         let moved = steps.remove(index);
         steps.insert(to, moved);
-        Self::new(steps).map_err(EditError::of_refusal)
+        self.with_steps(steps).map_err(EditError::of_refusal)
     }
 
     /// An identifier no step of the document has, made from the entry's name.

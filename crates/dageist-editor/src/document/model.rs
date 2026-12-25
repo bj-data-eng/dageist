@@ -332,15 +332,28 @@ impl Step {
     }
 }
 
-/// A list of steps, each building on the table the one before gives, the
-/// first on the table the document is run on.
+/// What a query starts from: what gives the table of its first step.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum Start {
+    /// The table that is connected to what holds the query. A document writes no `start` for it.
+    #[default]
+    ConnectedTable,
+    /// An empty table, of zero columns and zero rows, as `pl.LazyFrame()` gives.
+    Empty,
+}
+
+/// A query: a [`Start`] and a list of steps, each building on the table the one before gives, the
+/// first on the table of the start. A run takes that table as its source, so the document itself
+/// reads no start to run.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Document {
+    start: Start,
     steps: Vec<Step>,
 }
 
 impl Document {
-    /// The document of `steps`.
+    /// The document of `steps` on the connected table. [`with_start`](Self::with_start) gives it
+    /// another start.
     ///
     /// # Errors
     ///
@@ -363,7 +376,34 @@ impl Document {
                 ));
             }
         }
-        Ok(Self { steps })
+        Ok(Self {
+            start: Start::default(),
+            steps,
+        })
+    }
+
+    /// The same steps, starting from `start`.
+    #[must_use]
+    pub fn with_start(&self, start: Start) -> Self {
+        Self {
+            start,
+            steps: self.steps.clone(),
+        }
+    }
+
+    /// What the query starts from.
+    #[must_use]
+    pub const fn start(&self) -> &Start {
+        &self.start
+    }
+
+    /// The document of `steps` with this document's start, as an edit of the steps gives it.
+    ///
+    /// # Errors
+    ///
+    /// As [`new`](Self::new).
+    pub(super) fn with_steps(&self, steps: Vec<Step>) -> Result<Self, DocumentRefusal> {
+        Ok(Self::new(steps)?.with_start(self.start.clone()))
     }
 
     /// The steps, in the order they run.

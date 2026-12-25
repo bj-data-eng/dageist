@@ -2,6 +2,7 @@
   "revision": 1,
   "graphRevision": 0,
   "document": {
+    "start": null,
     "steps": [
       {
         "id": "sort",

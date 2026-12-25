@@ -3,8 +3,10 @@
 //!
 //! A source scans its file and reads the file's schema. A Parameters node parses each of its values
 //! as its dtype: `Int64`, `Float64`, `Boolean`, `String` or `Date`. A transform binds the table its
-//! steps start from and each named input to what feeds it. Then it runs its steps as a plan, which
-//! gives the table of the transform. An output takes the columns of the table it would write.
+//! steps start from and each named input to what feeds it. That table is the connected table, or an
+//! empty table that the engine gives where the transform's document starts empty; a connected table
+//! beside an empty start is a [`Problem`]. Then it runs its steps as a plan, which gives the table
+//! of the transform. An output takes the columns of the table it would write.
 //!
 //! A [`Problem`] reports on a node what stops it. Each node that reads a stopped node reports
 //! [`Problem::NoTableGiven`]. An engine failure ends the entire attempt.
@@ -16,10 +18,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
 
-use dageist_editor::document::{Report, RunError};
+use dageist_editor::document::{Report, RunError, Start};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QueryError;
-use dageist_engine_contract::{ColumnDescription, EngineContext, Frame, GraphEngine, Inputs};
+use dageist_engine_contract::{
+    ColumnDescription, EngineContext, Frame, GraphEngine, Inputs, Location,
+};
 use dageist_engine_contract::{EngineError, FileFormat};
 use dageist_graph::{Body, Format, Gap, InputName, NodeId, ParameterName, Reference, Slot};
 
@@ -32,6 +36,8 @@ use crate::worked_cache::{CacheWalk, WorkedCache, WorkedCacheStage};
 pub enum Problem {
     /// The node lacks a connection or a file.
     Gap(Gap),
+    /// A table is connected to a transform whose query starts from an empty table.
+    TableBesideStart,
     /// A source's file could not be read; the message says why.
     FileUnreadable(String),
     /// A value of a Parameters node is not a value of its dtype.
@@ -81,6 +87,12 @@ impl fmt::Display for Problem {
                 write!(formatter, "{} is not connected", slot(unconnected))
             }
             Self::Gap(Gap::NoFile) => formatter.write_str("no file is chosen"),
+            Self::TableBesideStart => write!(
+                formatter,
+                "{}: the query starts from an empty table, so it takes no connected table. \
+                 Disconnect the table",
+                Location::of_start()
+            ),
             Self::FileUnreadable(reason) => write!(formatter, "the file cannot be read: {reason}"),
             Self::ParameterUnreadable { name, reason } => write!(formatter, "{name}: {reason}"),
             Self::NoTableGiven { slot: read, from } => {
@@ -112,9 +124,10 @@ impl fmt::Display for Problem {
 /// named inputs.
 #[derive(Debug, Clone)]
 pub struct Bindings {
-    /// The name of the node whose table the steps start from.
-    pub table_name: String,
-    /// That table.
+    /// The name of the node whose table the steps start from, and `None` where the query starts
+    /// from an empty table.
+    pub table_name: Option<String>,
+    /// The table the steps start from.
     pub table: Frame,
     /// The other inputs, each bound to what feeds it.
     pub inputs: Inputs,
@@ -344,8 +357,8 @@ impl Session {
             let candidate = cache.as_deref_mut().and_then(|cache| cache.key(self, id));
             if let Some(cache) = cache.as_deref_mut()
                 && let Some((key, _)) = &candidate
-                && let Some((entry, output)) = cache.restore(id, key)
-                && let Some(worked) = entry.restore(key, output, &workings)
+                && let Some((entry, frames)) = cache.restore(id, key)
+                && let Some(worked) = entry.restore(key, frames, &workings)
             {
                 request.check()?;
                 cache.use_entry(id, &entry);
@@ -397,11 +410,17 @@ impl Session {
         let Some(node) = self.graph().node(id) else {
             return Ok(Some(Worked::default()));
         };
+        // A query that starts empty needs no connected table, so its table is no gap. The graph
+        // knows no document.
+        let starts_empty = self
+            .document(id)
+            .is_some_and(|(document, _)| *document.start() == Start::Empty);
         let mut worked = Worked {
             problems: self
                 .graph()
                 .gaps(id)
                 .into_iter()
+                .filter(|gap| !(starts_empty && *gap == Gap::Unconnected(Slot::Table)))
                 .map(Problem::Gap)
                 .collect(),
             ..Worked::default()
@@ -497,21 +516,38 @@ impl Session {
                 worked.problems.push(problem);
             }
         }
-        let Some(table) = table else {
-            return Ok(Some(()));
-        };
-        let Some(frame) = workings.frame(table.node()) else {
-            worked.problems.push(Problem::NoTableGiven {
-                slot: Slot::Table,
-                from: table.node().clone(),
-            });
-            return Ok(Some(()));
-        };
         let Some((document, _)) = self.document(id) else {
             return Ok(Some(()));
         };
+        let (table_name, frame) = match (document.start(), table) {
+            (Start::ConnectedTable, None) => return Ok(Some(())),
+            (Start::ConnectedTable, Some(table)) => {
+                let Some(frame) = workings.frame(table.node()) else {
+                    worked.problems.push(Problem::NoTableGiven {
+                        slot: Slot::Table,
+                        from: table.node().clone(),
+                    });
+                    return Ok(Some(()));
+                };
+                (Some(self.name_of(table.node())), frame.clone())
+            }
+            (Start::Empty, Some(_)) => {
+                worked.problems.push(Problem::TableBesideStart);
+                return Ok(Some(()));
+            }
+            (Start::Empty, None) => match walk.engine.empty_frame(walk.request) {
+                Ok(frame) => (None, frame),
+                Err(QueryError::Rejected(error)) => {
+                    worked
+                        .problems
+                        .push(Problem::SchemaResolutionFailed(error.to_string()));
+                    return Ok(Some(()));
+                }
+                Err(QueryError::Engine(error)) => return Err(error),
+            },
+        };
         let context = EngineContext::new(walk.engine, walk.request);
-        match document.run_frame_until(&bound, frame, walk.stop, context) {
+        match document.run_frame_until(&bound, &frame, walk.stop, context) {
             Ok(None) => return Ok(None),
             Ok(Some(report)) => {
                 match report.output() {
@@ -537,8 +573,8 @@ impl Session {
             Err(RunError::Engine(error)) => return Err(error),
         }
         worked.bindings = Some(Bindings {
-            table_name: self.name_of(table.node()),
-            table: frame.clone(),
+            table_name,
+            table: frame,
             inputs: bound,
         });
         Ok(Some(()))

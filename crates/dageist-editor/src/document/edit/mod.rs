@@ -48,7 +48,7 @@ impl Document {
         if let Some(slot) = steps.get_mut(index) {
             *slot = step;
         }
-        Self::new(steps).map_err(EditError::of_refusal)
+        self.with_steps(steps).map_err(EditError::of_refusal)
     }
 
     /// The document with the step `location` names made again with `leaf`

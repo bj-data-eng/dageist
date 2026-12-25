@@ -148,6 +148,10 @@ impl FrameScans for InProcessEngine {
             frame::scan(path, format).map(|frame| self.frame_from_lazy(frame))
         })
     }
+
+    fn empty_frame(&self, request: &RequestContext) -> OperationResult<Frame> {
+        operation(request, || Ok(self.frame_from_lazy(frame::empty())))
+    }
 }
 
 impl FrameSchemas for InProcessEngine {

@@ -10,6 +10,12 @@ use polars::prelude::{
 
 use crate::polars_types::from_polars_schema;
 
+/// The empty table, of zero columns and zero rows, as `pl.LazyFrame()` gives.
+pub(crate) fn empty() -> LazyFrame {
+    crate::startup::ensure();
+    LazyFrame::default()
+}
+
 /// Plans a scan of the one file that `path` names, without reading its rows.
 pub(crate) fn scan(path: &Path, format: FileFormat) -> Result<LazyFrame, EngineError> {
     crate::startup::ensure();

@@ -1,10 +1,12 @@
-//! The step document: the steps of a transform, saved as versioned JSON and built through the
+//! The step document: the stored form of a query, saved as versioned JSON and built through the
 //! catalogue.
 //!
-//! A [`Document`] is a list of steps. Each step is a call of a method of a lazy frame, such as
-//! `LazyFrame.with_columns`, or of a function of tables, such as `polars.concat`. The step builds
-//! on the table that the step before it gives. The call has its arguments by the Python name of
-//! each parameter, and a parameter that is left out takes its default: see [`is_default`].
+//! A [`Document`] is a query: a [`Start`] and a list of steps. The start gives the table of the
+//! first step. It is the table connected to what holds the query, or an empty table. Each step is a
+//! call of a method of a lazy frame, such as `LazyFrame.with_columns`, or of a function of tables,
+//! such as `polars.concat`. The step builds on the table that the step before it gives. The call
+//! has its arguments by the Python name of each parameter, and a parameter that is left out takes
+//! its default: see [`is_default`].
 //!
 //! An argument that is an expression holds its root. The methods that follow are a
 //! list of calls, one for each method or part of a condition. The methods of a `pl.when` expression
@@ -14,8 +16,10 @@
 //!
 //! # The format
 //!
-//! The JSON has a [`VERSION`]. [`Document::read`] refuses a document of another version, and the
-//! engine upgrades no older document.
+//! The JSON is an object of `version`, of `steps` and, where the query does not start from the
+//! connected table, of `start`: `{ "empty": {} }` is an empty table. The JSON has a [`VERSION`].
+//! [`Document::read`] refuses a document of another version, and the engine upgrades no older
+//! document.
 //!
 //! An expression has a root, then its methods. The root is a function such as `polars.col`,
 //! `polars.lit` or `polars.when`, a connected input, `{ "input": "<name>" }`, or a hole. The text
@@ -33,6 +37,9 @@
 //! JSON nests. Reading and construction both enforce it.
 //!
 //! # Running a document
+//!
+//! A run takes the table that the first step is given as its source. The caller gives the
+//! source that the start names, so no run reads the start.
 //!
 //! [`Document::run_frame`] asks the engine for the schema resolution of the steps, without
 //! execution. The report holds the schema of each step and the dtype after every method of an
@@ -90,6 +97,8 @@
 //! Each edit takes a document and gives the edited document, or an [`EditError`] that says why it
 //! could not. A host or a view sends what the user did. It does not build or change the JSON
 //! itself.
+//!
+//! An edit of the steps gives a document with the same start.
 //!
 //! Every edit is made on the model, not on the JSON. The calls, expressions and steps on the way to
 //! the edited part are made again with their constructors. An edit is thus checked as it is made,
@@ -195,7 +204,7 @@ pub use error::{Cause, DocumentRefusal, ReadError};
 pub(crate) use json::{NotWritten, WrittenNumber, read_number};
 pub use json::{SyntaxError, SyntaxProblem};
 pub use model::{
-    Document, Step, checked_call, checked_expression, column_expression, column_root,
+    Document, Start, Step, checked_call, checked_expression, column_expression, column_root,
     literal_expression, value_from_literal,
 };
 pub use run::{Outcome, Report, RowsError, RunError, StepReport};

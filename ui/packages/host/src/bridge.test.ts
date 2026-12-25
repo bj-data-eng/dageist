@@ -138,7 +138,7 @@ describe('the host that calls the bridge', () => {
 
     const node = await bridgeHost().nodeInputs('00000000-0000-7000-8000-000000000006');
 
-    expect(node.source.name).toBe('documents');
+    expect(node.source?.name).toBe('documents');
     expect(sent[0]).toMatchObject({ path: '/bridge/node_inputs', body: {} });
   });
 

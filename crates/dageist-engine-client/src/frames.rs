@@ -379,7 +379,7 @@ impl FrameLeases {
         last_token: &mut u64,
     ) -> Result<(Response, bool), WorkerFailure> {
         match reply {
-            WireReply::Scan(outcome) => checked(
+            WireReply::Scan(outcome) | WireReply::EmptyFrame(outcome) => checked(
                 outcome,
                 |handle| {
                     let lease = self.issue_lease(handle, HandleKind::Frame, epoch, last_token)?;
@@ -703,6 +703,18 @@ impl EngineClient {
                 format: format.into(),
             })
         })? {
+            Response::Frame(outcome) => outcome,
+            _ => Err(wrong_reply()),
+        }
+    }
+
+    /// Plans an empty table, of zero columns and zero rows.
+    ///
+    /// # Errors
+    ///
+    /// Returns a worker rejection, caller cancellation or deadline, or a transport failure.
+    pub fn empty_frame(&self, request: &RequestContext) -> OperationResult<Frame> {
+        match self.frame_operation(request, None, || Ok(WireOperation::EmptyFrame))? {
             Response::Frame(outcome) => outcome,
             _ => Err(wrong_reply()),
         }

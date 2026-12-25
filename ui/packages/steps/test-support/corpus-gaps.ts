@@ -295,7 +295,8 @@ class Rebuild {
 
   /** Rebuilds `document`. */
   document(held: CorpusDocument): void {
-    const { steps } = held.document;
+    const { start, steps } = held.document;
+    if (start !== null) this.gap({ kind: 'start', start: start.kind }, held.name);
     const prepared = prepareRun(steps, held.run);
     for (const [index, step] of steps.entries()) {
       const report = held.run.steps[index];

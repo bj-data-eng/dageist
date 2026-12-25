@@ -822,6 +822,7 @@ fn problems() -> Vec<ProblemView> {
 fn things() -> Vec<ThingView> {
     every_variant!(ThingView;
         Step => [ThingView::Step],
+        Start => [ThingView::Start],
         Call => [ThingView::Call],
         Parameter => [ThingView::Parameter],
         Item => [ThingView::Item],

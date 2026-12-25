@@ -1472,6 +1472,7 @@
   ],
   "thingKinds": [
     "step",
+    "start",
     "call",
     "parameter",
     "item",

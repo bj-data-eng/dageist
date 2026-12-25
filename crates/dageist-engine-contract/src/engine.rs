@@ -52,7 +52,7 @@ pub trait FrameCache: Send + Sync {
     ) -> Result<bool, EngineError>;
 }
 
-/// Plans a scan of a file.
+/// Plans the frames that a graph's walk starts from: a scan of a file, and an empty table.
 pub trait FrameScans {
     /// Plans a scan of the one file at the supplied native path without collecting rows.
     ///
@@ -63,6 +63,10 @@ pub trait FrameScans {
         path: &Path,
         format: FileFormat,
     ) -> OperationResult<Frame>;
+
+    /// Plans an empty table, of zero columns and zero rows, as `pl.LazyFrame()` gives: the table
+    /// of a query that starts empty.
+    fn empty_frame(&self, request: &RequestContext) -> OperationResult<Frame>;
 }
 
 /// Resolves the ordered schema of a frame.

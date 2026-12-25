@@ -102,7 +102,7 @@ export const readInput: Decode<InputView> = readTagged<InputView>('kind', {
 });
 
 const readNode: Decode<NodeView> = readRecord(['source', 'inputs'], (properties, path) => ({
-  source: readProperty(properties, path, 'source', readSource),
+  source: readProperty(properties, path, 'source', readNullable(readSource)),
   inputs: readProperty(properties, path, 'inputs', readList(readInput)),
 }));
 

@@ -4,7 +4,7 @@
 use std::fmt;
 use std::path::Path;
 
-use dageist_editor::document::{Document, Report, RowsError, RunError};
+use dageist_editor::document::{Document, Report, RowsError, RunError, Start};
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
     EngineContext, EngineError, GraphEngine, Inputs, Preview, Root, StepId, Value, WorkingRows,
@@ -136,8 +136,14 @@ impl<'a> Lineage<'a> {
             .then_some(lineage)
     }
 
+    /// The lineage of `target` from the source that its rows come from. A transform whose query
+    /// starts empty reads no rows of a source, whatever is connected to it, so neither it nor a
+    /// transform after it has a lineage.
     fn of(session: &'a Session, target: &NodeId) -> Option<Self> {
-        session.document(target)?;
+        let (document, _) = session.document(target)?;
+        if *document.start() != Start::ConnectedTable {
+            return None;
+        }
         let graph = session.graph();
         let mut node = table_of(graph.node(target)?.body())?;
         let mut ancestors = Vec::new();
@@ -155,6 +161,9 @@ impl<'a> Lineage<'a> {
             }
             let upstream = table_of(body)?;
             let (document, revision) = session.document(node)?;
+            if *document.start() != Start::ConnectedTable {
+                return None;
+            }
             ancestors.push((node, revision, document));
             node = upstream;
         }
@@ -415,6 +424,16 @@ pub(super) mod tests {
         .expect("a single-step document")
     }
 
+    fn set_start(session: &mut Session, node: &NodeId, start: Start) {
+        let revision = session.document(node).expect("a transform").1;
+        session
+            .edit_document(node, revision, |document| {
+                Ok::<_, std::convert::Infallible>(document.with_start(start))
+            })
+            .expect("the current document revision")
+            .expect("a valid document edit");
+    }
+
     pub(in crate::preparations) fn set_steps(session: &mut Session, node: &NodeId, entry: &str) {
         let revision = session.document(node).expect("a transform").1;
         session
@@ -457,6 +476,25 @@ pub(super) mod tests {
         );
         assert!(!key.is_current(&session));
         assert!(Key::read(&session, &target).is_none());
+    }
+
+    #[test]
+    fn a_query_that_starts_empty_has_no_key_nor_has_a_transform_after_it() {
+        let files = Directory::new();
+        let path = files.file("source.csv", "value\n1\n");
+        let mut session = Session::new(1);
+        let source = add_source(&mut session, &path);
+        let ancestor = add(&mut session, Kind::Transform, Some(&source));
+        let target = add(&mut session, Kind::Transform, Some(&ancestor));
+        let connected = session.clone();
+        let key = Key::read(&connected, &target).expect("a supported input");
+        set_start(&mut session, &target, Start::Empty);
+        // The table stays connected, and the query still reads none of its rows.
+        assert!(Key::read(&session, &target).is_none());
+        let mut session = connected;
+        set_start(&mut session, &ancestor, Start::Empty);
+        assert!(Key::read(&session, &target).is_none());
+        assert!(!key.matches_session(&session));
     }
 
     #[test]
@@ -538,7 +576,7 @@ pub(super) mod tests {
         let files = Directory::new();
         let path = files.file("source.csv", "value\n1\n2\n3\n");
         let bindings = Bindings {
-            table_name: "source".to_owned(),
+            table_name: Some("source".to_owned()),
             table: context
                 .engine
                 .scan(context.request, &path, FileFormat::Csv)
@@ -592,7 +630,7 @@ pub(super) mod tests {
         let files = Directory::new();
         let path = files.file("source.csv", "value\n1\n2\n3\n");
         let bindings = Bindings {
-            table_name: "source".to_owned(),
+            table_name: Some("source".to_owned()),
             table: context
                 .engine
                 .scan(context.request, &path, FileFormat::Csv)

@@ -81,6 +81,10 @@ impl FrameScans for Interrupted {
         }
         self.native().scan(request, path, format)
     }
+
+    fn empty_frame(&self, request: &RequestContext) -> OperationResult<EngineFrame> {
+        self.native().empty_frame(request)
+    }
 }
 
 impl FrameColumns for Interrupted {

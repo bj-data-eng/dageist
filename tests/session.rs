@@ -31,6 +31,9 @@ mod worked_cache;
 #[path = "session/engine_stop.rs"]
 mod engine_stop;
 
+#[path = "session/start.rs"]
+mod start;
+
 fn engine() -> &'static InProcessEngine {
     static ENGINE: OnceLock<InProcessEngine> = OnceLock::new();
     ENGINE.get_or_init(InProcessEngine::new)
@@ -64,6 +67,10 @@ impl FrameScans for InsideTheDocument {
         format: FileFormat,
     ) -> OperationResult<EngineFrame> {
         engine().scan(request, path, format)
+    }
+
+    fn empty_frame(&self, request: &RequestContext) -> OperationResult<EngineFrame> {
+        engine().empty_frame(request)
     }
 }
 
@@ -540,7 +547,7 @@ fn a_transform_binds_tables_lists_and_values_to_the_names_its_steps_use() {
         .bindings
         .as_ref()
         .unwrap();
-    assert_eq!(bindings.table_name, "Orders");
+    assert_eq!(bindings.table_name.as_deref(), Some("Orders"));
     let working = working_rows(&bindings.table);
     let working = engine().working_rows_native(&working).unwrap();
     assert_eq!(working.height(), 4);

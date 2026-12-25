@@ -401,7 +401,7 @@ export type Takes = 'table' | 'value' | 'list';
  * A slot on a node that a reference fills. Mirrors `SlotView` in crates/dageist-tauri/src/graph.rs.
  */
 export type SlotView =
-  /** The table a transform's steps begin from. */
+  /** A transform's connected table. */
   | { readonly kind: 'table' }
   /** A named input of a transform. */
   | { readonly kind: 'input'; readonly name: string }
@@ -542,7 +542,8 @@ export type FilePurpose = 'open' | 'save';
 
 /** What a node is connected to. Mirrors `NodeView` in crates/dageist-tauri/src/node.rs. */
 export interface NodeView {
-  readonly source: SourceView;
+  /** The table the steps start from, or `null` where the query starts from no connected table. */
+  readonly source: SourceView | null;
   /** Every other input, in the order of their names. */
   readonly inputs: readonly InputView[];
 }
@@ -557,8 +558,13 @@ export interface RowsView {
   readonly rows: ReadonlyArray<ReadonlyArray<string | null>>;
 }
 
-/** One step of the way from a step of a document to the thing inside it. */
+/**
+ * One step of the way from a step of a document to the thing inside it, or from the document to
+ * the start of its query.
+ */
 export type SegmentView =
+  /** The start of the query. A way that begins with it stands in no step. */
+  | { readonly kind: 'start' }
   /** The argument for a parameter, by Python's name for it. */
   | { readonly kind: 'parameter'; readonly name: string }
   /** An item of a list. */
@@ -1108,8 +1114,16 @@ export interface DocumentStepView {
   readonly methods: readonly CallView[];
 }
 
-/** The steps of a document, in the order they run. */
+/** What a query starts from where it is not the connected table. Mirrors `StartView` in the host. */
+export interface StartView {
+  /** An empty table. */
+  readonly kind: 'empty';
+}
+
+/** The start of a query and its steps, in the order they run. */
 export interface DocumentView {
+  /** The start of the query, or `null` where it starts from the connected table. */
+  readonly start: StartView | null;
   readonly steps: readonly DocumentStepView[];
 }
 
@@ -1155,6 +1169,7 @@ export type ValueKindView = (typeof VALUE_KINDS)[number];
  */
 export const THING_KINDS = [
   'step',
+  'start',
   'call',
   'parameter',
   'item',
@@ -1757,8 +1772,8 @@ export interface Host {
    */
   readonly openWorkspace: (folder: string) => Promise<GraphView>;
   /**
-   * Reports what the transform `node` is connected to: the table its steps begin from and every
-   * other input.
+   * Reports what the transform `node` is connected to: the table its steps begin from, where that
+   * is a connected table, and every other input.
    */
   readonly nodeInputs: (node: string) => Promise<NodeView>;
   /**

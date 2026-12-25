@@ -178,7 +178,7 @@ A node has one of four kinds:
 | Kind | Holds | Reads | Gives |
 | --- | --- | --- | --- |
 | Source | a Parquet or CSV file | nothing | its table |
-| Transform | a step document | the table its steps start from, and named inputs | the table that its last step gives |
+| Transform | a step document | its connected table, and named inputs | the table that its last step gives |
 | Output | a file and its format | one table | nothing |
 | Parameters | named values, each a dtype and a literal | nothing | each value |
 
@@ -362,13 +362,18 @@ my-workspace/
     0198b1a0-4c21-7a10-9e01-3f5d2a7c0101/
       node.json       a source: its name and its file
     0198b1a0-4c21-7a10-9e01-3f5d2a7c0106/
-      node.json       a transform: its name, its start and its inputs
+      node.json       a transform: its name, its table and its inputs
       steps.json      its step document
 ```
 
 Each node has a folder under `nodes/` with the id of the node as its name. The
 id stays the same when you rename the node. The files are JSON. If a file does
 not agree with the format, dageist shows an error with the path of the file.
+
+By default, the steps of a transform start from its connected table. A `steps.json` with
+`"start": { "empty": {} }` beside its `version` starts from an empty table
+instead, and its `select` step makes the rows. Such a transform takes no
+connected table. The step editor has no control for the start.
 
 If a data file is inside the workspace, its path is relative to the workspace
 folder. The separator is `/`. This lets you move or clone a workspace. A path
@@ -380,7 +385,7 @@ the data.
 
 Each commit message tells what its edit did, with the names that the canvas
 shows. Examples are `Rename Orders to Order rows`,
-`Connect Orders to the start of Order lines` and
+`Connect Orders as the connected table of Order lines` and
 `Change the steps of Order lines`. The author of the commits is
 `dageist <workspace@dageist.invalid>`.
 

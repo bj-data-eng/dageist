@@ -23,6 +23,7 @@ mod concat;
 mod date_diff;
 mod datetime_constants;
 mod durations;
+mod empty_table;
 mod ewm;
 mod explode_elements;
 mod floor_division;

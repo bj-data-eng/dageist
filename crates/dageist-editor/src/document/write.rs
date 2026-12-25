@@ -3,7 +3,7 @@
 
 use super::VERSION;
 use super::json::Json;
-use super::model::{Document, Step};
+use super::model::{Document, Start, Step};
 use dageist_engine_contract::{Call, Expression, Root, Value};
 
 impl Document {
@@ -31,13 +31,25 @@ impl Document {
     }
 
     fn json(&self) -> Json {
-        Json::Object(vec![
-            ("version".to_owned(), Json::integer(VERSION.into())),
-            (
-                "steps".to_owned(),
-                Json::Array(self.steps().iter().map(step).collect()),
-            ),
-        ])
+        let mut fields = vec![("version".to_owned(), Json::integer(VERSION.into()))];
+        fields.extend(start(self.start()).map(|start| ("start".to_owned(), start)));
+        fields.push((
+            "steps".to_owned(),
+            Json::Array(self.steps().iter().map(step).collect()),
+        ));
+        Json::Object(fields)
+    }
+}
+
+/// The value of `start`, and `None` for the connected table, which a document writes no start
+/// for.
+fn start(start: &Start) -> Option<Json> {
+    match start {
+        Start::ConnectedTable => None,
+        Start::Empty => Some(Json::Object(vec![(
+            "empty".to_owned(),
+            Json::Object(Vec::new()),
+        )])),
     }
 }
 

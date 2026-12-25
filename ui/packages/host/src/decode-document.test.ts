@@ -259,3 +259,18 @@ describe('a document or an answer that is not what the host sends', () => {
     );
   });
 });
+
+describe('the start of a query in a document', () => {
+  it('is null for the connected table, and says where the query starts from an empty table', () => {
+    expect(decodeDocumentState(state).document.start).toBeNull();
+    const empty = replaced(state, ['document', 'start'], { kind: 'empty' });
+    expect(decodeDocumentState(empty).document.start).toEqual({ kind: 'empty' });
+  });
+
+  it('is refused where it is missing or is no start the contract has', () => {
+    const unknown = replaced(state, ['document', 'start'], { kind: 'reader' });
+    expect(refusal(decodeDocumentState, unknown).message).toContain('$.document.start');
+    const missing = without(state, ['document'], 'start');
+    expect(refusal(decodeDocumentState, missing).message).toContain('"start"');
+  });
+});

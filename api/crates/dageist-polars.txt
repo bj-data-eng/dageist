@@ -103,6 +103,7 @@ pub fn dageist_polars::InProcessEngine::columns(&self, request: &dageist_engine_
 impl dageist_engine_contract::engine::FrameRows for dageist_polars::InProcessEngine
 pub fn dageist_polars::InProcessEngine::working_rows(&self, request: &dageist_engine_contract::request::RequestContext, frame: &dageist_engine_contract::handles::Frame, rows: usize, stop: &dyn core::ops::function::Fn() -> bool) -> dageist_engine_contract::engine::OperationResult<core::option::Option<dageist_engine_contract::handles::WorkingRows>>
 impl dageist_engine_contract::engine::FrameScans for dageist_polars::InProcessEngine
+pub fn dageist_polars::InProcessEngine::empty_frame(&self, request: &dageist_engine_contract::request::RequestContext) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::handles::Frame>
 pub fn dageist_polars::InProcessEngine::scan(&self, request: &dageist_engine_contract::request::RequestContext, path: &std::path::Path, format: dageist_engine_contract::operation::FileFormat) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::handles::Frame>
 impl dageist_engine_contract::engine::FrameSchemas for dageist_polars::InProcessEngine
 pub fn dageist_polars::InProcessEngine::schema(&self, request: &dageist_engine_contract::request::RequestContext, frame: &dageist_engine_contract::handles::Frame) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::types::Schema>
