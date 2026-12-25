@@ -80,7 +80,8 @@ import { useListState, useContextPositions } from './contextPositions';
 import { usePreparedStep } from './engine';
 import { bracketsOf, isByPosition, isForEvery } from './model/arguments';
 import type { ColumnFollower, ColumnsChange } from './model/columns';
-import { columnFollowers, columnsAction, columnsHeld } from './model/columns';
+import { columnFollowers, columnsAction, columnsHeld, goesAwayEmpty } from './model/columns';
+import { countedWords } from './model/counted';
 import type { LiteralType, NewColumnKey } from './model/controls';
 import {
   controlOf,
@@ -567,7 +568,7 @@ export function TableDrawing({
               .flatMap((input) => (input.kind === 'table' ? [input] : []))
               .filter((input) => matches(typed, input.name))
               .map((input) =>
-                offer(input.name, 'table', `${String(input.columns.length)} columns`, () => {
+                offer(input.name, 'table', countedWords(input.columns.length, 'column'), () => {
                   onChange(input.name);
                 }),
               ),
@@ -1125,6 +1126,8 @@ function ManyDrawing({
   const items = argument?.kind === 'list' ? argument.items : [];
   const draftAt = draftKey('item', step.id, pathKey(path));
   const drafting = drafts.get(draftAt) !== undefined;
+  // An option that is given with nothing in it is not one that is not given, so it says so.
+  const givenEmpty = argument !== undefined && goesAwayEmpty(parameter);
   if (controlOf(parameter).shape === 'columns' && kind.kind === 'column') {
     // Columns stand on the line and fold to the room there is.
     const names = columnsHeld(argument);
@@ -1138,11 +1141,11 @@ function ManyDrawing({
       <ColumnsDrawing
         schema={around.schema}
         names={names}
-        empty="column"
+        empty={givenEmpty && names.length === 0 ? '[]' : 'column'}
         describedAs={describe(parameter)}
         openId={freshKey(step.id, path)}
         list={`fields:${step.id}:${pathKey(path)}`}
-        brackets={brackets}
+        brackets={names.length === 0 ? null : brackets}
         wrong={parameter.shape.shape === 'one' && isRequired(parameter) && names.length === 0}
         onMove={async (from, to) => change({ change: 'move', from, to })}
         onToggle={(name, held) => {
@@ -1154,6 +1157,7 @@ function ManyDrawing({
     );
   }
   const open = (at: number): string => freshKey(step.id, under(path, itemSegment(at)));
+  const drawnBrackets = givenEmpty && items.length === 0 ? 'list' : brackets;
   return (
     <Ordered
       list={`items:${step.id}:${pathKey(path)}`}
@@ -1165,7 +1169,7 @@ function ManyDrawing({
           : sendReordering(edits, reorderingOf('items', path, dropped.from, to));
       }}
     >
-      {brackets !== null && <OpenBracket kind={brackets} />}
+      {drawnBrackets !== null && <OpenBracket kind={drawnBrackets} />}
       {items.map((item, at) => (
         // The entries keep their indices: only the last can be added and any can be taken away.
         <DraggableThing key={at} index={at}>
@@ -1179,7 +1183,9 @@ function ManyDrawing({
             around={around}
             openId={open(at)}
             onRemove={() => {
-              void edits.removeItem(under(path, itemSegment(at)));
+              // The last item of an option takes the option with it, as the last column does.
+              if (items.length === 1 && goesAwayEmpty(parameter)) void edits.clearArgument(path);
+              else void edits.removeItem(under(path, itemSegment(at)));
             }}
             onSet={(request) => {
               void edits.setArgument(under(path, itemSegment(at)), request);
@@ -1210,7 +1216,7 @@ function ManyDrawing({
           />
         </span>
       )}
-      {brackets !== null && <CloseBracket kind={brackets} />}
+      {drawnBrackets !== null && <CloseBracket kind={drawnBrackets} />}
       {comma && <Comma />}
       <Token
         label="+"

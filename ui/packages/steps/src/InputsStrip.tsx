@@ -7,6 +7,7 @@
 import { Ground, Peek } from '@dageist/design';
 
 import { useNode } from './EngineProvider';
+import { countedWords } from './model/counted';
 import { inputDetail, inputLines, sourceLines } from './model/inputs';
 
 /** Lists the node's inputs, each with its kind and dtype. */
@@ -24,7 +25,9 @@ export function InputsStrip(): React.JSX.Element {
           <span data-tone="table" className="text-(--tone)">
             {node.source.name}
           </span>{' '}
-          <span className="text-[11px] text-muted">{`${String(node.source.columns.length)} columns`}</span>
+          <span className="text-[11px] text-muted">
+            {countedWords(node.source.columns.length, 'column')}
+          </span>
         </Peek>
       )}
       {node.inputs.map((input) => (

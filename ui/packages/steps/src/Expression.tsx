@@ -867,7 +867,7 @@ export function ExpressionBlocks({
           label={label}
           tone={tone}
           look={look}
-          wrong={rootWrong}
+          wrong={rootWrong || unset}
           names
           openNow={fresh.id === freshKey(step.id, path)}
           buttonRef={setRootWord}

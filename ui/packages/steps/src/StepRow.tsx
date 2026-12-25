@@ -94,6 +94,7 @@ import { chosenOptions } from './model/offers';
 import { landing, reorderingOf } from './model/ordering';
 import type { SideActionsOf } from './model/parts';
 import type { PreparedStep, ProblemPart, ProblemSaid } from './model/report';
+import { countedWords } from './model/counted';
 import { outputDtypeOf, rowEndOf, sayingOf } from './model/report';
 import { NO_CONTEXT_POSITIONS, within } from './model/insertionPoint';
 import { headParameters, offeredSteps, optionRowsOf } from './model/steps';
@@ -232,8 +233,8 @@ interface NamedWords {
   readonly begins: string;
   /** What the expression holds, said of `name`, which is empty where it is not typed yet. */
   readonly holds: (name: string) => string;
-  /** Whether the dtype the step gives the expression's column stands at the end of its line. */
-  readonly dtype: boolean;
+  /** Whether the dtype of its column shows the hint of the call, which says what that dtype can be. */
+  readonly hinted: boolean;
 }
 
 /**
@@ -278,6 +279,7 @@ function NamedExpression({
   // aggregate it is a list of each group's values, which the hint of the call says.
   const prepared = usePreparedStep();
   const dtype = prepared === null || name === '' ? null : outputDtypeOf(prepared, name);
+  const first = prepared?.first.get(name) ?? null;
   return (
     <Assigned
       name={
@@ -320,9 +322,15 @@ function NamedExpression({
           void edits.setArgument(valuePath, request);
         }}
       />
-      {words.dtype && dtype !== null && (
-        <Hint lines={called?.hint === undefined ? [] : [called.hint]} code={false}>
-          <Dtype>{dtype}</Dtype>
+      {dtype !== null && (
+        <Hint lines={words.hinted && called !== undefined ? [called.hint] : []} code={false}>
+          {first === null ? (
+            <Dtype>{dtype}</Dtype>
+          ) : (
+            <Peek describedAs={`${name} is ${dtype}: show its first values`} lines={[first]} code>
+              <Dtype>{dtype}</Dtype>
+            </Peek>
+          )}
         </Hint>
       )}
     </Assigned>
@@ -468,7 +476,7 @@ const NEW_COLUMN: NamedWords = {
   adds: '+ column',
   begins: 'new_column',
   holds: (name) => `Expression of ${name === '' ? 'the new column' : name}`,
-  dtype: false,
+  hinted: false,
 };
 
 function AddColumnHead({ call, schema }: HeadProps): React.JSX.Element {
@@ -569,7 +577,7 @@ const NAMED_KEY: NamedWords = {
   adds: '+ named key',
   begins: 'new_key',
   holds: (name) => (name === '' ? 'Expression of the key' : `Expression of the key ${name}`),
-  dtype: false,
+  hinted: false,
 };
 
 /** The words of the named aggregates of an `agg`. */
@@ -579,7 +587,7 @@ const NAMED_AGGREGATE: NamedWords = {
   adds: '+ named aggregate',
   begins: 'new_column',
   holds: (name) => `Expression of ${name === '' ? 'the aggregate' : `the aggregate ${name}`}`,
-  dtype: true,
+  hinted: true,
 };
 
 /** Draws the predicate of a `having` that keeps the groups it holds, and what takes it away. */
@@ -900,37 +908,30 @@ interface OutcomeProps {
   readonly result: PreparedStep;
 }
 
-/** Draws what stands at the end of a step's row: the dtype it returns, what it adds, or the rows it keeps. */
+/** Draws what stands at the end of a step's row: the table it gives, what it adds, or the rows it keeps. */
 function Outcome({ call, result }: OutcomeProps): React.JSX.Element | null {
   const end = rowEndOf(call, result);
   if (end === null) return null;
   switch (end.kind) {
-    case 'pivot':
+    case 'table': {
+      const given = countedWords(end.columns, 'column');
+      const table = end.rows === null ? given : `${countedWords(end.rows, 'row')}, ${given}`;
+      const words = (
+        <span className="text-xs text-muted">
+          gives <Dtype>{table}</Dtype>
+        </span>
+      );
+      if (end.changes.length === 0) return words;
       return (
         <Peek
-          describedAs="Columns the pivot returns: show the new ones"
-          lines={[
-            end.added.join(', '),
-            'The new columns are named by values of the connected table.',
-          ]}
+          describedAs={`The step gives ${table}: show the columns it changes`}
+          lines={end.changes.map(({ change, names }) => `${change}: ${names.join(', ')}`)}
           code={false}
         >
-          <Dtype>{String(end.columns)} columns</Dtype>
+          {words}
         </Peek>
       );
-    case 'column':
-      // The first values come from the rows the engine collected; without them the dtype is all
-      // there is.
-      if (end.first === null) return <Dtype>{end.dtype}</Dtype>;
-      return (
-        <Peek
-          describedAs={`${end.alias} is ${end.dtype}: show its first values`}
-          lines={[end.first]}
-          code
-        >
-          <Dtype>{end.dtype}</Dtype>
-        </Peek>
-      );
+    }
     case 'join': {
       const [only] = end.added;
       return (
@@ -947,7 +948,7 @@ function Outcome({ call, result }: OutcomeProps): React.JSX.Element | null {
             <Dtype>
               {end.added.length === 1 && only !== undefined
                 ? only.name
-                : `${String(end.added.length)} columns`}
+                : countedWords(end.added.length, 'column')}
             </Dtype>
           </span>
         </Peek>
@@ -956,7 +957,7 @@ function Outcome({ call, result }: OutcomeProps): React.JSX.Element | null {
     case 'kept':
       return (
         <span className="text-xs text-muted">
-          keeps <Dtype>{`${String(end.kept)} of ${String(end.received)} rows`}</Dtype>
+          keeps <Dtype>{`${String(end.kept)} of ${countedWords(end.received, 'row')}`}</Dtype>
         </span>
       );
     case 'grouped':
@@ -964,7 +965,7 @@ function Outcome({ call, result }: OutcomeProps): React.JSX.Element | null {
         <span className="text-xs text-muted">
           gives{' '}
           <Dtype>
-            {`${String(end.groups)} ${end.groups === 1 ? 'group' : 'groups'} of ${String(end.received)} rows`}
+            {`${countedWords(end.groups, 'group')} of ${countedWords(end.received, 'row')}`}
           </Dtype>
         </span>
       );

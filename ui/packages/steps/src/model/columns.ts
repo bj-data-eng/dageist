@@ -16,6 +16,7 @@ import type {
 import type { Action } from '../editSession';
 import type { Path } from './doc';
 import { itemSegment, namedArgumentOf, parameterSegment, under } from './doc';
+import { isRequired } from './controls';
 import { listArgument } from './requests';
 
 /** Returns the names of the columns that `argument` holds, in their order. */
@@ -126,6 +127,15 @@ export interface ChangesColumns {
   readonly clearArgument: (path: Path) => EditRequest;
 }
 
+/**
+ * Returns whether `parameter` is not given once it holds nothing: it is an option. An empty list is
+ * a value of its own there, such as an `on` of `unpivot` that names no column. A parameter that must
+ * be given keeps its empty list, and a starred one that is empty is one that is not given.
+ */
+export function goesAwayEmpty(parameter: ParameterView): boolean {
+  return !isRequired(parameter) && parameter.default.kind !== 'empty';
+}
+
 /** Returns the column `name` as an argument. */
 function column(name: string): ValueRequest {
   return { kind: 'columns', names: [name] };
@@ -149,6 +159,10 @@ export function columnsAction(
 ): Action {
   const path = under(callPath, parameterSegment(parameter.name));
   const held = columnsHeld(argument);
+  // The engine takes the values for each item away with the items of an argument that is cleared.
+  if (change.change === 'remove' && held.length === 1 && goesAwayEmpty(parameter)) {
+    return [make.clearArgument(path)];
+  }
   // Where each item of a list is one column, the change is the edit of an item.
   if (
     parameter.shape.shape === 'many' &&

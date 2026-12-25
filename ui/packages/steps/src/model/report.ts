@@ -8,9 +8,11 @@
  */
 
 import type {
+  ArgumentView,
   CallView,
   CaseView,
   CauseView,
+  ChangeView,
   ColumnChangeView,
   CountView,
   DocumentStepView,
@@ -20,14 +22,14 @@ import type {
   ResolutionView,
   RowsView,
   RunView,
+  SegmentView,
   StepReportView,
   StructView,
 } from '@dageist/host';
 import { HostError } from '@dageist/host';
 
-import { HEAD } from './catalogue';
-import type { Path } from './doc';
-import { namedArgumentOf, pathKey } from './doc';
+import type { Path, StepCalls } from './doc';
+import { callInStep, namedArgumentOf, pathKey } from './doc';
 import type { Schema } from './schema';
 import { findColumn } from './schema';
 import type { Outcome } from './latest';
@@ -270,42 +272,71 @@ function countOf(
   }
 }
 
+/** What is not set in an incomplete step, in words. */
+interface Unset {
+  /** What it is: a parameter, an item of its list, or the expression of a name. */
+  readonly what: string;
+  /** The named expression or the item it is inside, or `null` where it is inside neither. */
+  readonly inside: string | null;
+}
+
 /**
- * Returns the name of the parameter at `path`, the last one the way goes through, or `null` where
- * the way names none.
+ * Returns what the entry or the item of `argument` that `segment` reaches is called, or `null` where
+ * the parameter `parameter`, which holds `argument`, says enough: a list of one has no other item.
  */
-function parameterAt(path: Path): string | null {
-  let name: string | null = null;
-  for (const segment of path) {
-    if (segment.kind === 'parameter') name = segment.name;
+function partWords(
+  parameter: string,
+  argument: ArgumentView | undefined,
+  segment: SegmentView | undefined,
+): string | null {
+  if (segment?.kind === 'value' && argument?.kind === 'pairs') {
+    const key = argument.pairs[segment.index]?.key;
+    const name = key?.kind === 'columns' ? key.names[0] : undefined;
+    return name === undefined || name === '' ? null : `the expression of \`${name}\``;
   }
-  return name;
+  if (segment?.kind === 'item' && argument?.kind === 'list' && argument.items.length > 1) {
+    return `item ${String(segment.index + 1)} of parameter \`${parameter}\``;
+  }
+  return null;
+}
+
+/** Returns what is not set at `path` of `step`, or `null` where the way names no parameter. */
+function unsetAt(step: StepCalls, path: Path): Unset | null {
+  let inside: string | null = null;
+  let unset: Unset | null = null;
+  for (const [at, segment] of path.entries()) {
+    if (segment.kind !== 'parameter') continue;
+    const call = callInStep(step, path.slice(0, at));
+    const argument = call === null ? undefined : namedArgumentOf(call, segment.name);
+    const part = partWords(segment.name, argument, path[at + 1]);
+    unset = { what: part ?? `parameter \`${segment.name}\``, inside };
+    // The outermost name or item is where it is looked for.
+    inside ??= part;
+  }
+  return unset;
 }
 
 /**
  * What is said of a step that has to wait for the step called `blockedBy`: that step was refused,
- * or, where `unset` has it, the parameter `unset` gives for it is not set.
+ * or, where `incomplete` has it, what `incomplete` gives for it is not set.
  */
 function waitingWords(
   steps: readonly DocumentStepView[],
   blockedBy: string,
-  unset: ReadonlyMap<string, string | null>,
+  incomplete: ReadonlyMap<string, Unset | null>,
 ): string {
   const which = stepWords(steps, blockedBy);
-  if (!unset.has(blockedBy)) return `Not run: ${which} was refused.`;
-  const parameter = unset.get(blockedBy) ?? null;
-  return parameter === null
-    ? `Not run: an argument of ${which} is not set.`
-    : `Not run: parameter \`${parameter}\` of ${which} is not set.`;
+  if (!incomplete.has(blockedBy)) return `Not run: ${which} was refused.`;
+  const unset = incomplete.get(blockedBy) ?? null;
+  return `Not run: ${unset?.what ?? 'an argument'} of ${which} is not set.`;
 }
 
-/**
- * What is said of a step whose parameter `parameter` is not set, or one whose location names none.
- */
-function notSetWords(parameter: string | null): string {
-  return parameter === null
-    ? 'An argument of the step is not set.'
-    : `Parameter \`${parameter}\` is not set.`;
+/** What is said of a step in which `unset` is not set, or one whose location names no parameter. */
+function notSetWords(unset: Unset | null): string {
+  if (unset === null) return 'An argument of the step is not set.';
+  const { what, inside } = unset;
+  const where = inside === null ? '' : `, in ${inside}`;
+  return `${what.charAt(0).toUpperCase()}${what.slice(1)} is not set${where}.`;
 }
 
 /**
@@ -316,8 +347,8 @@ function notSetWords(parameter: string | null): string {
 export function prepareRun(steps: readonly DocumentStepView[], run: RunView): PreparedRun {
   const source: Schema = run.source;
   let before = source;
-  // The parameter that is not set in each incomplete step, by the step's identifier.
-  const incomplete = new Map<string, string | null>();
+  // What is not set in each incomplete step, by the step's identifier.
+  const incomplete = new Map<string, Unset | null>();
   const prepared: PreparedStep[] = [];
   for (const [index, report] of run.steps.entries()) {
     const base = {
@@ -355,7 +386,8 @@ export function prepareRun(steps: readonly DocumentStepView[], run: RunView): Pr
         };
         break;
       case 'incomplete': {
-        const unset = parameterAt(pathOf(outcome.location));
+        const step = steps[index];
+        const unset = step === undefined ? null : unsetAt(step, pathOf(outcome.location));
         incomplete.set(report.id, unset);
         result = {
           ...base,
@@ -429,16 +461,22 @@ export interface AddedColumn {
   readonly first: string | null;
 }
 
+/** The columns a step changed in one way, by name, in the order of the table. */
+export interface ColumnsChanged {
+  readonly change: ChangeView | 'removed';
+  readonly names: readonly string[];
+}
+
 /** What stands at the end of a step's row. */
 export type RowEnd =
-  /** A pivot: how many columns it returns, and which are new. */
-  | { readonly kind: 'pivot'; readonly columns: number; readonly added: readonly string[] }
-  /** An added column: its name, its dtype and its first values. */
+  /** The table the step gives: how many rows and columns it has, and what changed of its columns. */
   | {
-      readonly kind: 'column';
-      readonly alias: string;
-      readonly dtype: string;
-      readonly first: string | null;
+      readonly kind: 'table';
+      /** `null` where the engine did not count them. */
+      readonly rows: number | null;
+      readonly columns: number;
+      /** The ways in which columns changed; one that no column changed in is not listed. */
+      readonly changes: readonly ColumnsChanged[];
     }
   /** A join: the columns it adds. */
   | { readonly kind: 'join'; readonly added: readonly AddedColumn[] }
@@ -447,39 +485,38 @@ export type RowEnd =
   /** A step that groups: how many groups it gave from the rows it was given. */
   | { readonly kind: 'grouped'; readonly groups: number; readonly received: number };
 
-/** Returns the name of the column an `Add column` step adds. */
-function addedAlias(call: CallView): string | null {
-  const named = namedArgumentOf(call, HEAD.with_columns.named);
-  const key = named?.kind === 'pairs' ? named.pairs[0]?.key : undefined;
-  return key?.kind === 'columns' ? (key.names[0] ?? null) : null;
+/** Returns the columns that `result` added, replaced and removed. */
+function columnsChanged(result: PreparedStep): readonly ColumnsChanged[] {
+  const changed = (change: ChangeView): readonly string[] =>
+    result.changes.filter((column) => column.change === change).map((column) => column.name);
+  const removed = result.before
+    .map((column) => column.name)
+    .filter((name) => findColumn(result.after, name) === null);
+  const all: readonly ColumnsChanged[] = [
+    { change: 'added', names: changed('added') },
+    { change: 'replaced', names: changed('replaced') },
+    { change: 'removed', names: removed },
+  ];
+  return all.filter(({ names }) => names.length > 0);
 }
 
 /**
  * Returns what stands at the end of the row of the step `call`, which `result` reports, or `null`
- * where nothing does: the step was not accepted, or it is one that says nothing there.
+ * where nothing does: the step was not accepted, or the engine did not count the rows it speaks of.
  */
 export function rowEndOf(call: CallView, result: PreparedStep): RowEnd | null {
   if (result.status !== 'valid') return null;
-  const added = result.changes
-    .filter((change) => change.change === 'added')
-    .map((change) => change.name);
   switch (call.entry) {
-    case 'LazyFrame.pivot':
-      return { kind: 'pivot', columns: result.after.length, added };
-    case 'LazyFrame.with_columns': {
-      const alias = addedAlias(call);
-      const dtype = alias === null ? undefined : findColumn(result.after, alias)?.dtype;
-      if (alias === null || dtype === undefined) return null;
-      return { kind: 'column', alias, dtype, first: result.first.get(alias) ?? null };
-    }
     case 'LazyFrame.join':
       return {
         kind: 'join',
-        added: added.map((name) => ({
-          name,
-          dtype: findColumn(result.after, name)?.dtype ?? '',
-          first: result.first.get(name) ?? null,
-        })),
+        added: result.changes
+          .filter((change) => change.change === 'added')
+          .map(({ name }) => ({
+            name,
+            dtype: findColumn(result.after, name)?.dtype ?? '',
+            first: result.first.get(name) ?? null,
+          })),
       };
     case 'LazyFrame.filter':
       return result.rows === null
@@ -490,7 +527,12 @@ export function rowEndOf(call: CallView, result: PreparedStep): RowEnd | null {
         ? null
         : { kind: 'grouped', groups: result.rows.kept, received: result.rows.received };
     default:
-      return null;
+      return {
+        kind: 'table',
+        rows: result.rows?.kept ?? null,
+        columns: result.after.length,
+        changes: columnsChanged(result),
+      };
   }
 }
 
