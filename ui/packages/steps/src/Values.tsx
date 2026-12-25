@@ -47,6 +47,7 @@ import {
   rootFunctions,
   valueGroup,
 } from './engineLists';
+import type { Sent } from './editSession';
 import { markOpening } from './RootFunction';
 import { anyColumn, counted, columnOffers, matches, offer, titled } from './offers';
 import { useColumnHint } from './origins';
@@ -259,8 +260,10 @@ export function ValueSlot({
           path === null
             ? []
             : rootFunctions(catalogue, rootOffers, rootKnown, typed, (id) => {
-                markOpening(fresh, step.id, path, catalogue.entries.get(id) ?? null);
-                void edits.setRootFunction(path, id);
+                void edits.setRootFunction(path, id).then((sent) => {
+                  if (sent.status !== 'edited') return;
+                  markOpening(fresh, step.id, path, catalogue.entries.get(id) ?? null);
+                });
               }),
       },
     );
@@ -608,22 +611,25 @@ function useLineAdding(listPath: Path, lines: ArgumentView | undefined): LineAdd
     const group = groupOfKind(kind);
     // A new group opens at its first test, and any other line at itself.
     const opens = group === null ? itemPath : under(linesPath(itemPath), itemSegment(0));
-    fresh.mark(`${step.id}:${pathKey(opens)}`);
-    if (kind === 'expression') {
-      if (lines === undefined) void edits.setArgument(listPath, listArgument([HOLE]));
-      else void edits.insertItem(listPath, at, HOLE);
-      return;
-    }
-    if (lines === undefined) {
-      // The list is not in the document yet, so it is made first, and the line goes into it: one
-      // action.
+    const adds = async (): Promise<Sent> => {
+      if (kind === 'expression') {
+        return lines === undefined
+          ? edits.setArgument(listPath, listArgument([HOLE]))
+          : edits.insertItem(listPath, at, HOLE);
+      }
       const entry = group === null ? null : groupId(group);
-      void edits.together((make) => lineIntoNewListAction(make, listPath, at, entry));
-    } else if (group === null) {
-      void edits.insertPredicate(listPath, at);
-    } else {
-      void edits.insertGroup(listPath, at, groupId(group));
-    }
+      // A list that is not in the document yet is made first, and the line goes into it: one action.
+      if (lines === undefined) {
+        return edits.together((make) => lineIntoNewListAction(make, listPath, at, entry));
+      }
+      return entry === null
+        ? edits.insertPredicate(listPath, at)
+        : edits.insertGroup(listPath, at, entry);
+    };
+    // The lines are drawn by their indices: until the edit is made, the one at `at` is another.
+    void adds().then((sent) => {
+      if (sent.status === 'edited') fresh.mark(`${step.id}:${pathKey(opens)}`);
+    });
   };
   return {
     open: (at, anchor) => {

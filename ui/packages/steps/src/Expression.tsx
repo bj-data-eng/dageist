@@ -47,6 +47,7 @@ import {
   Seam,
   Picker,
   Word,
+  useOpen,
 } from '@dageist/design';
 
 import { useCandidateFits, useOffers, useOptions, useReadLiteral, useWraps } from './ask';
@@ -621,8 +622,10 @@ export function MethodInsertion({
                 ),
               wraps: () =>
                 wrapFunctions(catalogue, wrapping, insertionPoint !== null, typed, (id) => {
-                  markOpeningAfterWrap(fresh, step.id, path, catalogue.entries.get(id) ?? null);
-                  void edits.wrapExpression(wrapPathOf(path, at), id);
+                  void edits.wrapExpression(wrapPathOf(path, at), id).then((sent) => {
+                    if (sent.status !== 'edited') return;
+                    markOpeningAfterWrap(fresh, step.id, path, catalogue.entries.get(id) ?? null);
+                  });
                 }),
             },
           )
@@ -673,13 +676,11 @@ export function ExpressionBlocks({
   const [insertion, setInsertion] = useState<Insertion | null>(null);
   // An expression whose function must be given nothing opens its list of methods as soon as it is
   // shown.
-  const [opensMethods, setOpensMethods] = useState(
-    () => fresh.id === `${freshKey(step.id, path)}:method`,
-  );
+  const [opensMethods, setOpensMethods] = useOpen(fresh.id === `${freshKey(step.id, path)}:method`);
   const closeList = useCallback(() => {
     setInsertion(null);
     setOpensMethods(false);
-  }, []);
+  }, [setOpensMethods]);
   const { root, methods } = expression;
   const expressionBody = expressionBodyOf(expression);
   const when = expressionBody.body === 'when' ? expressionBody.layout : null;
@@ -775,8 +776,10 @@ export function ExpressionBlocks({
       values: () => [valueGroup(rows)],
       functions: () =>
         rootFunctions(catalogue, rootOffers, rootKnown, typed, (id) => {
-          markOpening(fresh, step.id, path, catalogue.entries.get(id) ?? null);
-          void edits.setRootFunction(path, id);
+          void edits.setRootFunction(path, id).then((sent) => {
+            if (sent.status !== 'edited') return;
+            markOpening(fresh, step.id, path, catalogue.entries.get(id) ?? null);
+          });
         }),
       inputs: () => [inputGroup(rows)],
       columns: () => [columnGroup(rows)],
@@ -978,17 +981,15 @@ export function ExpressionBlocks({
             waits
             describedAs={`Add a ${whenWord.text}/${thenWord.text} before ${otherwiseWord.text}`}
             onPress={() => {
-              fresh.mark(
-                `${step.id}:${pathKey(
-                  under(
-                    path,
-                    methodSegment(added.whenIndex),
-                    parameterSegment(CONDITION_PREDICATES),
-                    itemSegment(0),
-                  ),
-                )}`,
+              const first = under(
+                path,
+                methodSegment(added.whenIndex),
+                parameterSegment(CONDITION_PREDICATES),
+                itemSegment(0),
               );
-              void edits.insertCase(path, added.at);
+              void edits.insertCase(path, added.at).then((sent) => {
+                if (sent.status === 'edited') fresh.mark(freshKey(step.id, first));
+              });
             }}
           />
         </Line>

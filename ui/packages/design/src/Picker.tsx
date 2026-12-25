@@ -44,7 +44,7 @@ interface Listing {
  * Holds whether the list of a slot is open: as soon as the slot is shown where `openNow` says so, and
  * as soon as it says so for a slot that is shown already.
  */
-function useOpen(openNow: boolean): [boolean, (open: boolean) => void] {
+export function useOpen(openNow: boolean): [boolean, (open: boolean) => void] {
   const [open, setOpen] = useState(openNow);
   const [asked, setAsked] = useState(openNow);
   if (asked !== openNow) {
