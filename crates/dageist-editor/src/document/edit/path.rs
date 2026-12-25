@@ -141,11 +141,14 @@ pub(super) fn with_named_argument(
         let Some(default) = default_value(follower) else {
             continue;
         };
-        let start = offset.min(values.len());
+        // The values end before those of the keys that changed begin.
+        if values.len() < offset {
+            continue;
+        }
         let end = (offset + was).min(values.len());
-        let mut own = values[start..end].to_vec();
+        let mut own = values[offset..end].to_vec();
         own.resize(now, default);
-        let mut spliced = values[..start].to_vec();
+        let mut spliced = values[..offset].to_vec();
         spliced.extend(own);
         spliced.extend_from_slice(&values[end..]);
         made = with_named_argument_alone(&made, follower.name(), Some(Value::List(spliced)))?;

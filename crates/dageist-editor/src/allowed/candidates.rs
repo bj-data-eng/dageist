@@ -285,7 +285,8 @@ impl DefaultArgument {
 /// The first parameter of the method `entry` that it is added without, because a step need not
 /// give it and Polars leaves it to its default, when the first parameter is one: the `characters`
 /// of `str.strip_chars`, which then default to whitespace. `None` where the method takes no
-/// expression first, or its first parameter must be given or has a value of its own by default.
+/// expression first or a list of them, such as the keys of `over`, or where its first parameter
+/// must be given or has a value of its own by default.
 #[must_use]
 pub fn left_out_at_start(entry: &'static Entry) -> Option<&'static str> {
     let parameter = entry.parameters().first()?;
