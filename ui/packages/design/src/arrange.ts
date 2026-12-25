@@ -1,14 +1,21 @@
 /**
  * @file Arranges the code of a row on its lines. What the lines hold is measured once it is drawn: a
- * chain of methods that does not fit on one line has a line for each method, and a list that no
- * line has room for is folded, with a count of the rest. The chains are broken first, since a list
- * has more room in a line of its own.
+ * new name goes to the next line with what it holds, a chain of methods that does not fit on one
+ * line has a line for each method, and a list that no line has room for is folded, with a count of
+ * the rest. The chains are broken before the lists are folded, since a list has more room in a line
+ * of its own.
  */
 
 import { useLayoutEffect } from 'react';
 
+/** By how many pixels the widths of words that fill a line can add up to more than the line. */
+const INEXACT = 0.05;
+
 /** The flows that are arranged once what is being drawn is drawn. */
 const waiting = new WeakSet<Element>();
+
+/** The flows that are arranged once what is dragged in them is put down. */
+const dragged = new WeakSet<Element>();
 
 /**
  * Arranges the flow that `element` stands in, once everything that is being drawn with it is drawn
@@ -31,20 +38,95 @@ export function useArranged(element: Element | null): void {
   });
 }
 
-/** Breaks the chains of `flow` that do not fit on a line, and folds the lists that do not. */
+/**
+ * Arranges `flow`: moves the new names that a line parts from what they hold, breaks the chains that
+ * do not fit on a line, and folds the lists that do not.
+ */
 export function arrange(flow: Element): void {
-  // What is dragged stands beside its line, and what it was among keeps its order until it is put
+  // What is dragged stands beside its line, and what it was among keeps its order, until it is put
   // down.
-  if (flow.querySelector('[data-dnd-dragging]') !== null) return;
-  const chains = [...flow.querySelectorAll<HTMLElement>('.dg-chain')];
+  if (flow.querySelector('[data-dnd-dragging]') !== null) {
+    if (dragged.has(flow)) return;
+    dragged.add(flow);
+    requestAnimationFrame(() => {
+      dragged.delete(flow);
+      arrange(flow);
+    });
+    return;
+  }
+  const units = [...flow.querySelectorAll<HTMLElement>('.dg-assigned, .dg-chain')];
   const lists = [...flow.querySelectorAll<HTMLElement>('.dg-many')];
-  // A chain is measured with its lists whole, and a chain inside a method after the one it is in.
-  for (const chain of chains) delete chain.dataset.dgBroken;
+  const paired = [...flow.querySelectorAll<HTMLElement>('.dg-paired')];
+  for (const { dataset } of [...units, ...paired]) {
+    delete dataset.dgDown;
+    delete dataset.dgBroken;
+    delete dataset.dgUnder;
+  }
+  // The units are measured with their lists whole, from the first to the last, and one that is in
+  // another after the one it is in.
   for (const list of lists) showFirst(list, Number.POSITIVE_INFINITY);
-  for (const chain of chains) {
-    if (needsLines(chain)) chain.dataset.dgBroken = '';
+  for (const unit of units) {
+    if (unit.classList.contains('dg-chain')) {
+      if (needsLines(unit)) unit.dataset.dgBroken = '';
+    } else {
+      keepTogether(unit);
+    }
   }
   for (const list of lists) fold(list);
+  for (const pair of paired) {
+    if (!lacksRoom(pair, flow)) continue;
+    pair.dataset.dgUnder = '';
+    for (const list of lists) {
+      if (pair.contains(list)) fold(list);
+    }
+  }
+}
+
+/** Returns whether `element` is drawn. */
+function isDrawn(element: Element): boolean {
+  return element.getClientRects().length > 0;
+}
+
+/** Returns whether what `assigned` holds begins on a line below that of its name. */
+function isApart(assigned: HTMLElement): boolean {
+  const name = assigned.querySelector(':scope > .dg-name');
+  const first = [...assigned.querySelectorAll('.dg-token, .dg-token-input')].find(
+    (word) => name?.contains(word) !== true && isDrawn(word),
+  );
+  if (name === null || first === undefined) return false;
+  // What is set out on lines of its own begins below the name.
+  const lines = first.closest('.dg-lines');
+  if (lines !== null && assigned.contains(lines)) return false;
+  return first.getBoundingClientRect().top >= name.getBoundingClientRect().bottom - 2;
+}
+
+/**
+ * Moves the name of `assigned` to the next line where a line parts it from what it holds. A name that
+ * begins a line stays there: what it holds is then too long to stand beside it.
+ */
+function keepTogether(assigned: HTMLElement): void {
+  if (!isApart(assigned)) return;
+  assigned.dataset.dgDown = '';
+  if (isApart(assigned)) delete assigned.dataset.dgDown;
+}
+
+/**
+ * Returns whether the value of `pair` has too little room beside what says what it is: a word of it
+ * runs past the end of the line, or a list in it shows none of its entries.
+ */
+function lacksRoom(pair: HTMLElement, flow: Element): boolean {
+  const value = pair.lastElementChild;
+  if (value === null) return false;
+  const { right } = flow.getBoundingClientRect();
+  return (
+    [...value.querySelectorAll('.dg-token')].some(
+      (word) => isDrawn(word) && word.getBoundingClientRect().right > right + INEXACT,
+    ) ||
+    [...value.querySelectorAll('.dg-many')].some((list) => {
+      const entries = [...list.querySelectorAll('[data-dg-entry]')];
+      return entries.length > 0 && !entries.some(isDrawn);
+    })
+  );
 }
 
 /**
@@ -97,8 +179,8 @@ function roomFor(list: HTMLElement): number {
   if (flow === null) return Number.POSITIVE_INFINITY;
   const brackets = [...list.querySelectorAll(':scope > .dg-open, :scope > .dg-close')];
   const taken = brackets.reduce((sum, bracket) => sum + advanceOf(bracket), 0);
-  // Rounded up, so that a part of a pixel does not fold what fits.
-  return Math.ceil(flow.getBoundingClientRect().right - list.getBoundingClientRect().left - taken);
+  // The sums of widths are not exact, which does not fold what fits.
+  return flow.getBoundingClientRect().right - list.getBoundingClientRect().left - taken + INEXACT;
 }
 
 /**

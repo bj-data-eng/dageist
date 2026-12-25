@@ -79,16 +79,20 @@ form also leaves out the name of a further argument that Python needs, which the
   line of its own always has its name. Before keyword arguments, such as the constraints of a
   filter, the name of their parameter stands as a word.
 - **Commas:** A comma stands between two things on one line, directly after the first.
-- **Lists:** Several things that are given by name stand in square brackets. One thing stands alone.
-- **Dictionaries:** Pairs are `key: value`, and stand in curly brackets where they are given by name.
-  A value for each key of a sort is written so too, beside its key, though Python takes a list there.
-  One value for every key is written once.
+- **Brackets:** Several things of one argument stand in square brackets where the argument has its
+  name, or where another argument follows it on the line. One thing stands alone. The arguments of a
+  starred parameter without its name need no brackets.
+- **Dictionaries:** Pairs are `key: value`, and stand in curly brackets under the same rule. A value
+  for each key of a sort is written so too, beside its key, though Python takes a list there. One
+  value for every key is written once.
 - **Booleans:** They are `True` and `False`.
 - **An argument that is not given:** It is not written. The list of the name of the method adds it,
   and takes it away again. Where a method needs its first argument, or the engine refuses the method,
   a word waits in its place.
 
 The equals sign between a new name and its expression has a space on each side, as an assignment has.
+A name and its equals sign go to the next line with the value, where a line would part them. A value
+stands under its name where a word of the value has no room beside it.
 The words `by` and `on` of Sort table, Group table and Join table belong to the name of the step.
 [`arguments.ts`](../../../../ui/packages/steps/src/model/arguments.ts) holds the rules of names and
 brackets.

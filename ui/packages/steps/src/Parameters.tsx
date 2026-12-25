@@ -33,6 +33,7 @@ import type {
 import type { BracketKind, Entry, Offer, OfferGroup } from '@dageist/design';
 import {
   ArgumentName,
+  Assigned,
   CloseBracket,
   Colon,
   Comma,
@@ -1196,11 +1197,16 @@ function EntrySides({
   // A keyword argument is written as a new column is: a name, an equals sign and an expression.
   if (joiner === '=') {
     return (
-      <>
-        {keySide}
-        <Word>=</Word>
+      <Assigned
+        name={
+          <>
+            {keySide}
+            <Word>=</Word>
+          </>
+        }
+      >
         {value}
-      </>
+      </Assigned>
     );
   }
   return (
@@ -1641,6 +1647,8 @@ export interface ParameterDrawingProps {
   readonly named?: boolean;
   /** Whether another argument follows on the line, after a comma. */
   readonly comma?: boolean;
+  /** What is said of the argument after it, or `null` for nothing. */
+  readonly note?: React.ReactNode;
 }
 
 /**
@@ -1655,6 +1663,7 @@ export function ParameterDrawing({
   around,
   named = false,
   comma = false,
+  note = null,
 }: ParameterDrawingProps): React.JSX.Element {
   const edits = useStepEdits();
   const step = useStepAt();
@@ -1664,9 +1673,10 @@ export function ParameterDrawing({
     argument,
     path,
     around,
-    brackets: named ? bracketsOf(parameter, argument) : null,
+    brackets: bracketsOf(parameter, argument, { named, followed: comma }),
   };
-  // What ends in a faint `+` draws the comma before it.
+  // What ends in a faint `+` draws the comma before it, unless a note follows it.
+  const inside = comma && note === null;
   let endsInPlus = false;
   const notes = [`${parameter.shown} · ${parameter.hint}`];
   const control = controlOf(parameter);
@@ -1678,20 +1688,20 @@ export function ParameterDrawing({
     case 'pairs':
       endsInPlus = !takesBothForms(parameter) || formOf(argument) === 'pairs';
       drawing = !takesBothForms(parameter) ? (
-        <PairsDrawing {...several} comma={comma} />
+        <PairsDrawing {...several} comma={inside} />
       ) : formOf(argument) === 'one' ? (
         <EveryDrawing parameter={parameter} argument={argument} path={path} />
       ) : (
         <>
           <FormSlot parameter={parameter} argument={argument} path={path} />
-          <PairsDrawing {...several} comma={comma} />
+          <PairsDrawing {...several} comma={inside} />
         </>
       );
       break;
     case 'columns':
     case 'many':
       endsInPlus = control.shape === 'many';
-      drawing = <ManyDrawing {...several} comma={comma} />;
+      drawing = <ManyDrawing {...several} comma={inside} />;
       break;
     case 'one':
       drawing = (
@@ -1718,7 +1728,8 @@ export function ParameterDrawing({
       <Hint lines={notes} code={false}>
         {drawing}
       </Hint>
-      {comma && !endsInPlus && <Comma />}
+      {note}
+      {comma && !(endsInPlus && inside) && <Comma />}
     </>
   );
 }
@@ -1907,12 +1918,14 @@ export function OptionRows({
                 around={surroundingsOf(parameter)}
                 named={named}
                 comma={comma}
+                note={
+                  atDefault?.has(pathKey(path)) === true ? (
+                    <span className="pr-1.5 font-sans text-xs text-muted">same as the default</span>
+                  ) : null
+                }
               />
             )}
           </ReadTableContext.Provider>
-          {argument !== undefined && atDefault?.has(pathKey(path)) === true && (
-            <span className="pr-1.5 font-sans text-xs text-muted">same as the default</span>
-          )}
         </Row>
       );
     },

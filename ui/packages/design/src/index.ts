@@ -23,6 +23,7 @@ export type { BracketKind, Look, Tone, TokenProps } from './Token';
 export { FreshContext, Line, Lines, Note, Notes } from './Lists';
 export type { Fresh } from './Lists';
 export {
+  Assigned,
   Chain,
   Dragged,
   Dtype,

@@ -107,8 +107,9 @@
 /* It takes no room besides that, so it never goes to the next line without its word. */
 .dg-tight {
   display: inline-block;
-  margin-left: -7px;
+  margin-left: -6px;
   width: 6px;
+  text-indent: 0;
 }
 
 .dg-lead:has(> .dg-argument),
@@ -317,6 +318,27 @@
 
 .dg-paired > :last-child {
   min-width: 0;
+}
+
+.dg-paired[data-dg-under] {
+  flex-wrap: wrap;
+}
+
+.dg-paired[data-dg-under] > :last-child {
+  flex-basis: 100%;
+}
+
+/* A new name and its equals sign, which stay on one line. */
+.dg-name {
+  display: inline-block;
+  max-width: 100%;
+  text-indent: 0;
+}
+
+/* A name that a line would part from what it holds begins the next line. */
+.dg-assigned[data-dg-down]::before {
+  content: '\A';
+  white-space: pre;
 }
 
 /* ------------------------------------------------------------------ */

@@ -55,16 +55,26 @@ export function isArgumentDrawn(
 /** The brackets that a value stands in: those of a list, or those of a dictionary. */
 export type Brackets = 'list' | 'dictionary';
 
+/** How an argument stands among the others of its call. */
+export interface Standing {
+  /** Whether its name stands before it. */
+  readonly named: boolean;
+  /** Whether another argument follows it on its line. */
+  readonly followed: boolean;
+}
+
 /**
- * Returns the brackets that `argument` stands in where it is given for `parameter` by name, or
- * `null` where it stands in none: a list of one item is written as the item, and one value for
- * every item as the value.
+ * Returns the brackets that `argument` stands in for `parameter`, or `null` where it stands in none.
+ * It has them where its name stands before it or another argument follows it, which tell its items
+ * from the other arguments; the items of a starred parameter are arguments themselves. A list of
+ * one item is written as the item, and one value for every item as the value.
  */
 export function bracketsOf(
   parameter: ParameterView,
   argument: ArgumentView | undefined,
+  { named, followed }: Standing,
 ): Brackets | null {
-  if (argument === undefined) return null;
+  if (argument === undefined || (!named && (!followed || isStarred(parameter)))) return null;
   if (parameter.shape.shape === 'perItem') return isForEvery(argument) ? null : 'dictionary';
   if (parameter.kind.kind === 'pairs') {
     return parameter.default.kind === 'empty' || formOf(argument) === 'one' ? null : 'dictionary';

@@ -88,8 +88,8 @@ export function Method({
 
 /**
  * What says what a value is, such as the name of an argument or a key with its colon, and the value.
- * The two go to the next line together, and a value that is wider than the line wraps beside what
- * says what it is.
+ * The two go to the next line together. A value that is wider than the line wraps beside what says
+ * what it is, and stands under it where a word of the value has no room there.
  */
 export function Paired({
   lead,
@@ -102,6 +102,25 @@ export function Paired({
     <span className="dg-paired">
       <span className="dg-lead">{lead}</span>
       <span>{children}</span>
+    </span>
+  );
+}
+
+/**
+ * A new name with its equals sign, and what it holds. The name goes to the next line with what it
+ * holds where a line would part them.
+ */
+export function Assigned({
+  name,
+  children,
+}: {
+  readonly name: React.ReactNode;
+  readonly children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <span className="dg-assigned">
+      <span className="dg-name">{name}</span>
+      {children}
     </span>
   );
 }

@@ -13,6 +13,7 @@ import { Fragment, useCallback, useContext, useMemo, useRef, useState } from 're
 import type { Offer, OfferGroup, SideAction } from '@dageist/design';
 import type { CallView, DocumentStepView, EntryView, FrameRequest } from '@dageist/host';
 import {
+  Assigned,
   Token,
   cx,
   Dtype,
@@ -278,31 +279,36 @@ function NamedExpression({
   const prepared = usePreparedStep();
   const dtype = prepared === null || name === '' ? null : outputDtypeOf(prepared, name);
   return (
-    <>
-      <TokenInput
-        value={name}
-        kind="name"
-        label={`Name of the ${words.names}`}
-        wrong={name.trim() === ''}
-        focusNow={fresh}
-        accepts={(typed) => typed.trim() !== ''}
-        onCommit={(typed) => {
-          void edits.rename(under(namedPath, keySegment(at)), typed.trim());
-        }}
-      />
-      <PartUnit parts={[{ part: 'namedExpression', made }]}>
-        <Picker
-          label="="
-          tone="ink"
-          look="plain"
-          names
-          describedAs={`The ${words.named} ${name === '' ? String(at + 1) : name}: add one after it${made.move.length === 0 ? '' : ', move it'} or remove it`}
-          placeholder=""
-          offers={() => []}
-          actionsOnly
-          buttonRef={signRef}
-        />
-      </PartUnit>
+    <Assigned
+      name={
+        <>
+          <TokenInput
+            value={name}
+            kind="name"
+            label={`Name of the ${words.names}`}
+            wrong={name.trim() === ''}
+            focusNow={fresh}
+            accepts={(typed) => typed.trim() !== ''}
+            onCommit={(typed) => {
+              void edits.rename(under(namedPath, keySegment(at)), typed.trim());
+            }}
+          />
+          <PartUnit parts={[{ part: 'namedExpression', made }]}>
+            <Picker
+              label="="
+              tone="ink"
+              look="plain"
+              names
+              describedAs={`The ${words.named} ${name === '' ? String(at + 1) : name}: add one after it${made.move.length === 0 ? '' : ', move it'} or remove it`}
+              placeholder=""
+              offers={() => []}
+              actionsOnly
+              buttonRef={signRef}
+            />
+          </PartUnit>
+        </>
+      }
+    >
       <ValueSlot
         expression={expressionOf(entry.value)}
         path={valuePath}
@@ -319,7 +325,7 @@ function NamedExpression({
           <Dtype>{dtype}</Dtype>
         </Hint>
       )}
-    </>
+    </Assigned>
   );
 }
 
@@ -548,7 +554,7 @@ function JoinHead({ call, schema }: HeadProps): React.JSX.Element {
 function PivotHead({ call, schema }: HeadProps): React.JSX.Element {
   return (
     <>
-      <StepParameter call={call} name={HEAD.pivot.on} schema={schema} named comma />
+      <StepParameter call={call} name={HEAD.pivot.on} schema={schema} comma />
       <StepParameter call={call} name={HEAD.pivot.index} schema={schema} named comma />
       <StepParameter call={call} name={HEAD.pivot.values} schema={schema} named comma />
       <StepParameter call={call} name={HEAD.pivot.aggregate} schema={schema} named />

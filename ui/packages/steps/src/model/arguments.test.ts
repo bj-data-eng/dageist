@@ -90,25 +90,28 @@ describe('the first argument of a method', () => {
   });
 });
 
-describe('the brackets of an argument that is given by name', () => {
+/** An argument after its name, with none after it. */
+const NAMED = { named: true, followed: false };
+
+describe('the brackets of an argument', () => {
   it('are those of a list round more than one item, and none round one', () => {
     const orderBy = parameterOf('Expr.over', 'order_by');
-    expect(bracketsOf(orderBy, list(REGION, QUANTITY))).toBe('list');
-    expect(bracketsOf(orderBy, list(REGION))).toBeNull();
-    expect(bracketsOf(orderBy, undefined)).toBeNull();
+    expect(bracketsOf(orderBy, list(REGION, QUANTITY), NAMED)).toBe('list');
+    expect(bracketsOf(orderBy, list(REGION), NAMED)).toBeNull();
+    expect(bracketsOf(orderBy, undefined, NAMED)).toBeNull();
   });
 
   it('are those of a list round more than one column, also in one argument', () => {
     const on = parameterOf('LazyFrame.unpivot', 'on');
-    expect(bracketsOf(on, { kind: 'columns', names: ['region', 'quantity'] })).toBe('list');
-    expect(bracketsOf(on, { kind: 'columns', names: ['region'] })).toBeNull();
+    expect(bracketsOf(on, { kind: 'columns', names: ['region', 'quantity'] }, NAMED)).toBe('list');
+    expect(bracketsOf(on, { kind: 'columns', names: ['region'] }, NAMED)).toBeNull();
   });
 
   it('are those of a dictionary round a value for each item, and none round one for every item', () => {
     const descending = parameterOf('LazyFrame.sort', 'descending');
-    expect(bracketsOf(descending, list(boolean(true), boolean(false)))).toBe('dictionary');
-    expect(bracketsOf(descending, boolean(true))).toBeNull();
-    expect(bracketsOf(descending, list(boolean(true)))).toBeNull();
+    expect(bracketsOf(descending, list(boolean(true), boolean(false)), NAMED)).toBe('dictionary');
+    expect(bracketsOf(descending, boolean(true), NAMED)).toBeNull();
+    expect(bracketsOf(descending, list(boolean(true)), NAMED)).toBeNull();
   });
 
   it('are those of a dictionary round pairs, and none round keyword arguments or one dtype', () => {
@@ -119,13 +122,26 @@ describe('the brackets of an argument that is given by name', () => {
       ],
     };
     const dtypes = parameterOf('LazyFrame.cast', 'dtypes');
-    expect(bracketsOf(dtypes, pairs)).toBe('dictionary');
-    expect(bracketsOf(dtypes, { kind: 'dtype', name: 'String' })).toBeNull();
-    expect(bracketsOf(parameterOf('polars.struct', 'named_exprs'), pairs)).toBeNull();
+    expect(bracketsOf(dtypes, pairs, NAMED)).toBe('dictionary');
+    expect(bracketsOf(dtypes, { kind: 'dtype', name: 'String' }, NAMED)).toBeNull();
+    expect(bracketsOf(parameterOf('polars.struct', 'named_exprs'), pairs, NAMED)).toBeNull();
+  });
+
+  it('are those of a list without its name, where another argument follows it on its line', () => {
+    const on = parameterOf('LazyFrame.unpivot', 'on');
+    const columns: ArgumentView = { kind: 'columns', names: ['region', 'quantity'] };
+    expect(bracketsOf(on, columns, { named: false, followed: true })).toBe('list');
+    expect(bracketsOf(on, columns, { named: false, followed: false })).toBeNull();
+  });
+
+  it('are none round the arguments of a starred parameter without its name', () => {
+    const more = parameterOf('Expr.over', 'more_exprs');
+    expect(bracketsOf(more, list(REGION, QUANTITY), { named: false, followed: true })).toBeNull();
+    expect(bracketsOf(more, list(REGION, QUANTITY), NAMED)).toBe('list');
   });
 
   it('are none round one value', () => {
-    expect(bracketsOf(parameterOf('Expr.is_between', 'upper_bound'), REGION)).toBeNull();
+    expect(bracketsOf(parameterOf('Expr.is_between', 'upper_bound'), REGION, NAMED)).toBeNull();
   });
 });
 
