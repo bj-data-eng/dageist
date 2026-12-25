@@ -281,6 +281,9 @@ struct ParameterView {
     /// The table parameter of the same entry whose columns the parameter is picked from, or
     /// `None` where it is picked from the columns the step is given.
     columns_of: Option<&'static str>,
+    /// Whether Python takes the parameter only by its name. A starred or double-starred parameter
+    /// is not one.
+    keyword_only: bool,
     /// Whether the editor offers the parameter: it lists it among a method's options. One that is
     /// not is in Python's signature and changes nothing here.
     offered: bool,
@@ -525,6 +528,7 @@ fn parameter_view(
         context_position: ContextPosition::of_parameter(id.as_str(), parameter.name())
             .map(context_position_view),
         columns_of: parameter.columns_of(),
+        keyword_only: parameter.is_keyword_only(),
         offered: parameter.offered(),
     })
 }
@@ -701,6 +705,7 @@ mod tests {
                         "defaultSetting": { "kind": "integer", "value": 1, "shown": "1" },
                         "contextPosition": null,
                         "columnsOf": null,
+                        "keywordOnly": false,
                         "offered": true
                     },
                     {
@@ -713,6 +718,7 @@ mod tests {
                         "defaultSetting": null,
                         "contextPosition": null,
                         "columnsOf": null,
+                        "keywordOnly": true,
                         "offered": true
                     }
                 ]
@@ -738,6 +744,7 @@ mod tests {
                 "defaultSetting": { "kind": "word", "value": "inner" },
                 "contextPosition": null,
                 "columnsOf": null,
+                "keywordOnly": false,
                 "offered": true
             })
         );
@@ -759,6 +766,7 @@ mod tests {
                 "defaultSetting": { "kind": "boolean", "value": false },
                 "contextPosition": null,
                 "columnsOf": null,
+                "keywordOnly": true,
                 "offered": true
             })
         );

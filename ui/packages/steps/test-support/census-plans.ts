@@ -163,6 +163,7 @@ function parameterOf(shape: ShapeView, kind: ParameterKindView): ParameterView {
     defaultSetting: null,
     contextPosition: null,
     columnsOf: null,
+    keywordOnly: false,
     offered: true,
   };
 }
