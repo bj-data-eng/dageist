@@ -334,8 +334,10 @@
 /* ------------------------------------------------------------------ */
 
 /*
- * A list is written with commas. One too long for its line is truncated: as
- * many entries show as there is room for, then a count of the rest.
+ * A list is written with commas and stays on one line. One too long for a
+ * line is truncated: as many entries show as there is room for, but at least
+ * the first where a line has room for it and the count, then a count of the
+ * rest.
  */
 .dg-many {
   white-space: nowrap;
