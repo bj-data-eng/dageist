@@ -3,13 +3,14 @@
 use super::super::{Arguments, BuildError};
 use super::reading::{float, index, named_expressions};
 use dageist_catalog::choices::QUANTILE_METHOD;
+use dageist_catalog::{Entry, Variadic};
 use polars::lazy::frame::LazyGroupBy;
 use polars::prelude::{Expr, LazyFrame, QuantileMethod, col, lit};
 
 /// Python's `group_by`: the keys given by position, then those given by name, each named for its
 /// name, grouped by in a stable order where `maintain_order` is true.
 pub(super) fn group_by(frame: LazyFrame, arguments: &Arguments) -> Result<LazyGroupBy, BuildError> {
-    let keys = group_keys(arguments)?;
+    let keys = positional_and_named_by(arguments, "by", "named_by")?;
     Ok(if arguments.boolean("maintain_order", false)? {
         frame.group_by_stable(keys)
     } else {
@@ -17,9 +18,19 @@ pub(super) fn group_by(frame: LazyFrame, arguments: &Arguments) -> Result<LazyGr
     })
 }
 
-/// The keys a call of `group_by` groups by: those given by position, then those given by name.
-pub(crate) fn group_keys(arguments: &Arguments) -> Result<Vec<Expr>, BuildError> {
-    positional_and_named_by(arguments, "by", "named_by")
+/// The keys that the call of `entry`, which begins a step that groups, groups by: those of its key
+/// parameters in Python's order, those given by name each named for its name.
+pub(crate) fn group_keys(entry: &Entry, arguments: &Arguments) -> Result<Vec<Expr>, BuildError> {
+    let mut keys = Vec::new();
+    for parameter in entry.key_parameters() {
+        if parameter.variadic() == Some(Variadic::Kwargs) {
+            let named = named_expressions(arguments, parameter.name())?;
+            keys.extend(named.into_iter().map(|(name, key)| key.alias(name)));
+        } else {
+            keys.extend(arguments.expressions(parameter.name())?);
+        }
+    }
+    Ok(keys)
 }
 
 /// The conditions a call of `having` keeps the groups for.

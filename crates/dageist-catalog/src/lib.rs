@@ -672,6 +672,13 @@ pub enum Variadic {
     Kwargs,
 }
 
+/// The part a parameter of the call that begins a step that groups plays in its grouping.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Grouper {
+    /// Its expressions are keys of the grouping, those of pairs each named for its name.
+    Key,
+}
+
 /// One parameter of an entry, named as Python names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Parameter {
@@ -706,6 +713,7 @@ pub struct Parameter {
     broadcasts_in_a_window: bool,
     scalar_form: Option<ScalarForm>,
     decay: Option<Decay>,
+    grouper: Option<Grouper>,
 }
 
 impl Parameter {
@@ -742,6 +750,7 @@ impl Parameter {
             broadcasts_in_a_window: true,
             scalar_form: None,
             decay: None,
+            grouper: None,
         }
     }
 
@@ -859,6 +868,16 @@ impl Parameter {
             "only an expression or a column reads the columns of a table"
         );
         self.columns_of = Some(table);
+        self
+    }
+
+    /// The same parameter, whose expressions are keys of the grouping of its step.
+    const fn grouping_by_key(mut self) -> Self {
+        assert!(
+            matches!(self.kind, Kind::Expression(_) | Kind::Pairs(..)),
+            "only an expression, or a name and an expression, is a key"
+        );
+        self.grouper = Some(Grouper::Key);
         self
     }
 
@@ -1069,6 +1088,12 @@ impl Parameter {
     #[must_use]
     pub const fn default(&self) -> ParameterDefault {
         self.default
+    }
+
+    /// The part the parameter plays in the grouping of its step, if it plays one.
+    #[must_use]
+    pub const fn grouper(&self) -> Option<Grouper> {
+        self.grouper
     }
 
     /// The role of the parameter beside the receiver.
@@ -1342,6 +1367,14 @@ impl Entry {
     #[must_use]
     pub const fn parameters(&self) -> &'static [Parameter] {
         self.parameters
+    }
+
+    /// The parameters whose expressions are the keys of the grouping that a step of this entry
+    /// begins, in Python's order; none for any other entry.
+    pub fn key_parameters(&self) -> impl Iterator<Item = &'static Parameter> {
+        self.parameters
+            .iter()
+            .filter(|parameter| parameter.grouper() == Some(Grouper::Key))
     }
 
     /// Whether the entry can be part of a lazy plan.

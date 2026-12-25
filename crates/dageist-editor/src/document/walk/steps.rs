@@ -18,7 +18,7 @@ use dageist_catalog::allowed::{
     forbids_unpivot_name, forbids_update_fields, forbids_update_keys, is_a_pattern,
     unpivot_opaque_supertype, update_opaque_supertype,
 };
-use dageist_catalog::fill;
+use dageist_catalog::{Variadic, fill};
 use dageist_engine_contract::{
     Call, Dtype, EngineError, Expression, Field, Location, NamedArgument, Root, Rule, Schema,
     Segment, StepId, Value,
@@ -46,10 +46,18 @@ impl Walker<'_> {
             return Ok(());
         };
         let finish_at = step.methods().len() - 1;
-        let mut keys = self.items_named(step.call(), &[], "by");
-        keys.extend(self.pairs_named(step.call(), &[], "named_by"));
-        let mut given = self.columns_written(self.items_named(step.call(), &[], "by"), false);
-        given.extend(self.columns_written(self.pairs_named(step.call(), &[], "named_by"), true));
+        let mut keys = Vec::new();
+        let mut given = Vec::new();
+        for parameter in admitted_entry(step.call()).key_parameters() {
+            let named = parameter.variadic() == Some(Variadic::Kwargs);
+            let items = if named {
+                self.pairs_named(step.call(), &[], parameter.name())
+            } else {
+                self.items_named(step.call(), &[], parameter.name())
+            };
+            keys.extend(items.clone());
+            given.extend(self.columns_written(items, named));
+        }
         for (at, method) in step.methods().iter().enumerate() {
             if method.entry_id() == "LazyGroupBy.agg" {
                 let path = [Segment::Method(at)];
@@ -155,32 +163,34 @@ impl Walker<'_> {
         if self.methods.is_empty() {
             return Some(Vec::new());
         }
-        let at = |parameter: &str| {
-            self.base
-                .clone()
-                .then(Segment::Parameter(parameter.to_owned()))
-        };
         let mut keys = Vec::new();
-        match self.step.argument("by") {
-            Some(Value::List(items)) => {
-                for index in 0..items.len() {
-                    keys.extend(self.listed_names_at(&at("by").then(Segment::Item(index)))?);
+        for parameter in admitted_entry(self.step).key_parameters() {
+            let at = self
+                .base
+                .clone()
+                .then(Segment::Parameter(parameter.name().to_owned()));
+            match self.step.argument(parameter.name()) {
+                Some(Value::List(items)) => {
+                    for index in 0..items.len() {
+                        keys.extend(self.listed_names_at(&at.clone().then(Segment::Item(index)))?);
+                    }
                 }
-            }
-            Some(_) => keys.extend(self.listed_names_at(&at("by"))?),
-            None => {}
-        }
-        if let Some(Value::Pairs(pairs)) = self.step.argument("named_by") {
-            for (index, (name, _)) in pairs.iter().enumerate() {
-                let location = at("named_by").then(Segment::Value(index));
-                // A key that gives no expression gives no column, whatever name it is given.
-                if self.listed_names_at(&location)?.is_empty() {
-                    continue;
+                Some(Value::Pairs(pairs)) => {
+                    for (index, (name, _)) in pairs.iter().enumerate() {
+                        let location = at.clone().then(Segment::Value(index));
+                        // A key that gives no expression gives no column, whatever name it is
+                        // given.
+                        if self.listed_names_at(&location)?.is_empty() {
+                            continue;
+                        }
+                        match name {
+                            Value::Columns(names) => keys.extend(names.iter().cloned()),
+                            _ => return None,
+                        }
+                    }
                 }
-                match name {
-                    Value::Columns(names) => keys.extend(names.iter().cloned()),
-                    _ => return None,
-                }
+                Some(_) => keys.extend(self.listed_names_at(&at)?),
+                None => {}
             }
         }
         Some(keys)
@@ -253,7 +263,7 @@ impl Walker<'_> {
         let Some(names) = names else {
             self.path = vec![Segment::Method(finish_at)];
             self.blind(
-                "the names of the `group_by` keys are not known, so the columns `agg` aggregates are not",
+                "the names of the keys of the grouping are not known, so the columns `agg` aggregates are not",
             );
             self.path.clear();
             return Ok(());

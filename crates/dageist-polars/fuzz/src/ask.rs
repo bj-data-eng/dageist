@@ -33,6 +33,7 @@ use dageist_polars::catalog::{
     columns_of_a_join_where, counted_key,
 };
 use dageist_polars::polars_types::{from_polars_dtype, try_to_polars_dtype};
+use polars::lazy::frame::LazyGroupBy;
 use polars::prelude::{
     DataFrame, DataType, Engine, Expr, IdxSize, IntoLazy, LazyFrame, PolarsError, SchemaRef, lit,
 };
@@ -564,6 +565,19 @@ enum Built {
     Condition(Conditional),
 }
 
+/// The call that groups a step: how it is built and with what.
+struct Grouping {
+    build: fn(LazyFrame, &Arguments) -> Result<LazyGroupBy, BuildError>,
+    arguments: Arguments,
+}
+
+impl Grouping {
+    /// The grouping of `frame` by the call that groups, with the keys and the windows it has.
+    fn of(&self, frame: LazyFrame) -> Option<LazyGroupBy> {
+        (self.build)(frame, &self.arguments).ok()
+    }
+}
+
 struct Asking<'a> {
     tables: Tables<'a>,
     /// An empty table of the schema the step starts from, when the dtypes of expressions are
@@ -575,9 +589,9 @@ struct Asking<'a> {
     /// being built, outermost first.
     positions: Vec<ContextPosition>,
     traces: Vec<Traced>,
-    /// The keys of the group by the step makes, once its call is built: an aggregate and a
-    /// predicate after it are evaluated on the rows of each group.
-    grouping: Option<Vec<Expr>>,
+    /// The grouping the step makes, once its call is built: an aggregate and a predicate after it
+    /// are evaluated on the rows of each group.
+    grouping: Option<Grouping>,
     /// The dtypes of the expressions the call built last was given, by the names of its
     /// parameters.
     given: Vec<(String, DataType)>,
@@ -701,17 +715,10 @@ impl<'a> Asking<'a> {
             (EntryKind::Frame, Some(Build::Frame(build))) => self.built(build(input, &arguments)),
             // The calls of a group by follow it, the last of which gives the table.
             (EntryKind::Grouping, Some(Build::Grouping(build))) => {
-                // The keys by position, then those given by name, each named for its key.
-                let mut keys = self.built(arguments.expressions("by"))?;
-                for (name, key) in self.built(arguments.pairs("named_by"))? {
-                    if let Argument::Columns(names) = name
-                        && let [name] = names.as_slice()
-                        && let Argument::Expression(key) = key
-                    {
-                        keys.push(key.alias(name.as_str()));
-                    }
-                }
-                self.grouping = Some(keys);
+                self.grouping = Some(Grouping {
+                    build,
+                    arguments: arguments.clone(),
+                });
                 let mut group = self.built(build(input, &arguments))?;
                 for (at, method) in step.methods().iter().enumerate() {
                     self.path.push(Segment::Method(at));
@@ -1026,7 +1033,7 @@ impl<'a> Asking<'a> {
                     | dageist_catalog::allowed::Outer::Having
             )
         );
-        let (Some(keys), Some(probe), true, false) =
+        let (Some(grouping), Some(probe), true, false) =
             (&self.grouping, &self.probe, in_a_group, from_element)
         else {
             return self.resolve(state, from_element);
@@ -1038,15 +1045,14 @@ impl<'a> Asking<'a> {
                 Err(_) => return Some(Said::Unsaid),
             },
         };
-        let mut keyed = probe.clone().group_by(keys.clone()).agg(Vec::<Expr>::new());
+        let mut keyed = grouping.of(probe.clone())?.agg(Vec::<Expr>::new());
         let kept = match keyed.collect_schema() {
             Ok(schema) => schema.len(),
             Err(error) => return Some(Said::Refused(first_line(&error.to_string()))),
         };
         // Named apart from the keys, as a key that it reads would be named as the key is.
-        let mut frame = probe
-            .clone()
-            .group_by(keys.clone())
+        let mut frame = grouping
+            .of(probe.clone())?
             .agg([expr.name().prefix("traced ")]);
         Some(match frame.collect_schema() {
             Ok(schema) => {
@@ -1082,12 +1088,11 @@ impl<'a> Asking<'a> {
             Built::Expr(expr) => expr.clone(),
             Built::Condition(condition) => condition.clone().into_expr().ok()?,
         };
-        if let (true, Some(keys)) = (in_a_group, &self.grouping) {
-            let mut keyed = probe.clone().group_by(keys.clone()).agg(Vec::<Expr>::new());
+        if let (true, Some(grouping)) = (in_a_group, &self.grouping) {
+            let mut keyed = grouping.of(probe.clone())?.agg(Vec::<Expr>::new());
             let kept = keyed.collect_schema().ok()?.len();
-            let mut frame = probe
-                .clone()
-                .group_by(keys.clone())
+            let mut frame = grouping
+                .of(probe.clone())?
                 .agg([expr.name().prefix("traced ")]);
             let schema = frame.collect_schema().ok()?;
             return schema

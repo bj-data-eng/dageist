@@ -4247,9 +4247,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Steps,
         accepts: &[],
         parameters: &[
-            starred("by", EXPRESSION),
+            starred("by", EXPRESSION).grouping_by_key(),
             boolean("maintain_order", "False").keyword_only(),
-            double_starred("named_by"),
+            double_starred("named_by").grouping_by_key(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Grouping,
