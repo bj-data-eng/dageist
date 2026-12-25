@@ -165,7 +165,7 @@ function literalRoot(kind: RootKind): Root {
 /**
  * The first column of the table the steps begin from, the connected value and the connected list.
  */
-const COLUMN = node.source.columns[0];
+const COLUMN = node.source?.columns[0];
 const VALUE = node.inputs.find((connected) => connected.kind === 'value');
 const LIST = node.inputs.find((connected) => connected.kind === 'list');
 if (COLUMN === undefined || VALUE === undefined || LIST === undefined) {

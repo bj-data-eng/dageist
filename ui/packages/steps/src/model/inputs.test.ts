@@ -168,7 +168,9 @@ describe('the lines that describe the node’s inputs', () => {
   });
 
   it('say the table the first step is given, with where it comes from', () => {
-    expect(sourceLines(node)).toEqual([
+    const { source } = node;
+    if (source === null) throw new Error('the node fixture holds no table');
+    expect(sourceLines(source)).toEqual([
       'documents · table · the first step is given its rows',
       'from Documents',
       'document_id · String',

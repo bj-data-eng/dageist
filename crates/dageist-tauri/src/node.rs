@@ -94,8 +94,9 @@ pub enum InputView {
 /// What the node is connected to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct NodeView {
-    /// The table the steps start from.
-    source: SourceView,
+    /// The table the steps start from, and `None` where the query starts from an empty table,
+    /// which no node gives.
+    source: Option<SourceView>,
     /// Every other input, in the order of their names.
     inputs: Vec<InputView>,
 }
@@ -115,8 +116,7 @@ fn failed(what: &str, error: impl std::fmt::Display) -> ErrorView {
 ///
 /// # Errors
 ///
-/// When the graph has no such transform, or the table its steps start from is not connected or
-/// gives no table.
+/// When the graph has no such transform, or its steps cannot run.
 #[cfg(test)]
 pub(crate) fn bindings_of(
     session: &Session,
@@ -169,31 +169,39 @@ fn from_workings<T>(
             .map(ToString::to_string)
             .collect::<Vec<_>>()
             .join("; ");
-        ErrorView::new(format!("the steps have no table to start from: {why}"))
+        ErrorView::new(format!("the steps cannot run: {why}"))
     })?;
     Ok((bindings, stage))
 }
 
-/// What the transform `node` is connected to: the table its steps start from, and every other
-/// input with what supplies it and its columns, its value or its first values.
+/// What the transform `node` is connected to: the table its steps start from, where that is a
+/// connected table, and every other input with what supplies it and its columns, its value or its
+/// first values.
 ///
 /// # Errors
 ///
-/// When the graph has no such transform, or its steps have no table to start from.
+/// When the graph has no such transform, or its steps cannot run.
 pub fn node_view(workspace: &Workspace, node: &str) -> Result<NodeView, ErrorView> {
     let node = known_id(node)?;
     let editor_request = Work::Graph.request();
     let engine = workspace.engine_context(&editor_request);
     let snapshot = workspace.worked_snapshot();
     let (bindings, stage) = bindings_cached(&snapshot, &node, engine)?;
-    let columns = engine.engine.columns(engine.request, &bindings.table)?;
+    let source = bindings
+        .table_name
+        .as_ref()
+        .map(|table_name| -> Result<SourceView, ErrorView> {
+            let columns = engine.engine.columns(engine.request, &bindings.table)?;
+            Ok(SourceView {
+                // The table the steps start from is called as an input would be.
+                name: dageist_graph::InputName::made_from(table_name).to_string(),
+                from: origin_view(&Origin::Node(table_name.clone())),
+                columns: NamedDtypeView::of_columns(&columns),
+            })
+        })
+        .transpose()?;
     let view = NodeView {
-        source: SourceView {
-            // The table the steps start from is called as an input would be.
-            name: dageist_graph::InputName::made_from(&bindings.table_name).to_string(),
-            from: origin_view(&Origin::Node(bindings.table_name.clone())),
-            columns: NamedDtypeView::of_columns(&columns),
-        },
+        source,
         inputs: inputs_view(&bindings.inputs, engine)?,
     };
     snapshot.publish(workspace, stage);

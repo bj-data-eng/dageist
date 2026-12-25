@@ -401,7 +401,7 @@ export type Takes = 'table' | 'value' | 'list';
  * A slot on a node that a reference fills. Mirrors `SlotView` in crates/dageist-tauri/src/graph.rs.
  */
 export type SlotView =
-  /** The table a transform's steps begin from. */
+  /** A transform's connected table. */
   | { readonly kind: 'table' }
   /** A named input of a transform. */
   | { readonly kind: 'input'; readonly name: string }
@@ -542,7 +542,8 @@ export type FilePurpose = 'open' | 'save';
 
 /** What a node is connected to. Mirrors `NodeView` in crates/dageist-tauri/src/node.rs. */
 export interface NodeView {
-  readonly source: SourceView;
+  /** The table the steps start from, or `null` where the query starts from no connected table. */
+  readonly source: SourceView | null;
   /** Every other input, in the order of their names. */
   readonly inputs: readonly InputView[];
 }
@@ -1763,8 +1764,8 @@ export interface Host {
    */
   readonly openWorkspace: (folder: string) => Promise<GraphView>;
   /**
-   * Reports what the transform `node` is connected to: the table its steps begin from and every
-   * other input.
+   * Reports what the transform `node` is connected to: the table its steps begin from, where that
+   * is a connected table, and every other input.
    */
   readonly nodeInputs: (node: string) => Promise<NodeView>;
   /**

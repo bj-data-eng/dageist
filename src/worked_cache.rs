@@ -2,8 +2,9 @@
 //!
 //! A result belongs to one node and one engine generation. A lookup finds a result when the key of
 //! the node equals the key that made it. The key of a source holds its path, its format and the
-//! identity of its file. The key of a transform holds its document and its inputs, which carry the
-//! identity of each source file below it.
+//! identity of its file. The key of a transform holds its document, which holds the start of its
+//! query, and its inputs, which carry the identity of each source file below it. A transform whose
+//! query starts empty has no connected table, so its result also parks the frame it started from.
 //!
 //! The module `source_stamp` says what the identity of a file holds. A walk stages the results
 //! that it made. The workspace publishes them after the host checks the snapshot and observes the
@@ -18,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use dageist_editor::document::{Document, Report};
+use dageist_editor::document::{Document, Report, Start};
 use dageist_engine_contract::{
     ColumnDescription, EngineError, Frame, FrameCache, FrameCacheGeneration, FrameCaching,
     InputBinding, Inputs, ParkedFrame, Root, Scalar, Value,
@@ -247,7 +248,7 @@ impl<'a> CacheWalk<'a> {
                         NamedDependency::Table(table) => Some(table),
                         NamedDependency::Parameter { .. } => None,
                     });
-                    for table in std::iter::once(table).chain(named_tables) {
+                    for table in table.iter().chain(named_tables) {
                         if visited.insert(&table.node) {
                             pending.push(&self.predecessors.get(&table.node)?.key);
                         }
@@ -299,16 +300,20 @@ impl<'a> CacheWalk<'a> {
                     weight,
                 ))
             }
-            Body::Transform {
-                table: Some(table),
-                inputs,
-            } if inputs.len() <= 16 => {
+            Body::Transform { table, inputs } if inputs.len() <= 16 => {
                 let (document, _) = session.document(node)?;
                 if !cacheable(document) {
                     return None;
                 }
                 let document_weight = debug_weight(document, ENTRY_WEIGHT)?;
-                let (table, mut inherited) = self.dependency(session, table)?;
+                let (table, mut inherited) = match (document.start(), table) {
+                    (Start::ConnectedTable, Some(table)) => {
+                        let (table, weight) = self.dependency(session, table)?;
+                        (Some(table), weight)
+                    }
+                    (Start::Empty, None) => (None, 0),
+                    (Start::ConnectedTable, None) | (Start::Empty, Some(_)) => return None,
+                };
                 let mut named = Vec::with_capacity(inputs.len());
                 for (name, input) in inputs {
                     let (from, weight) =
@@ -385,10 +390,14 @@ impl<'a> CacheWalk<'a> {
         }
     }
 
-    pub(crate) fn restore(&self, node: &NodeId, key: &Key) -> Option<(Arc<Entry>, Frame)> {
+    pub(crate) fn restore(&self, node: &NodeId, key: &Key) -> Option<(Arc<Entry>, CachedFrames)> {
         let entry = self.cache.find(node, &self.generation, key)?;
         let output = self.frames.restore_frame(&self.generation, &entry.output)?;
-        Some((entry, output))
+        let start = match &entry.start {
+            Some(parked) => Some(self.frames.restore_frame(&self.generation, parked)?),
+            None => None,
+        };
+        Some((entry, CachedFrames { output, start }))
     }
 
     pub(crate) fn use_entry(&mut self, node: &NodeId, entry: &Arc<Entry>) {
@@ -430,6 +439,15 @@ impl<'a> CacheWalk<'a> {
         let Some(output) = self.frames.park_frame(&self.generation, output) else {
             return;
         };
+        let start = match (&key, &worked.bindings) {
+            (Key::Transform { table: None, .. }, Some(bindings)) => {
+                let Some(parked) = self.frames.park_frame(&self.generation, &bindings.table) else {
+                    return;
+                };
+                Some(parked)
+            }
+            _ => None,
+        };
         let entry = Arc::new(Entry {
             node: node.clone(),
             key,
@@ -437,6 +455,7 @@ impl<'a> CacheWalk<'a> {
             generation: self.generation.clone(),
             content: Content(Arc::new(())),
             output,
+            start,
             columns: columns.clone(),
             report: worked
                 .report
@@ -457,13 +476,28 @@ pub(crate) struct Entry {
     generation: FrameCacheGeneration,
     content: Content,
     output: ParkedFrame,
+    /// The empty table that a transform whose query starts empty started from.
+    start: Option<ParkedFrame>,
     columns: Vec<ColumnDescription>,
     report: Option<Report>,
     parameters: BTreeMap<InputName, Scalar>,
 }
 
+/// The frames of a cached result, restored for the walk that found it.
+pub(crate) struct CachedFrames {
+    output: Frame,
+    /// The empty table, for a transform whose query starts empty.
+    start: Option<Frame>,
+}
+
 impl Entry {
-    pub(crate) fn restore(&self, key: &Key, output: Frame, workings: &Workings) -> Option<Worked> {
+    pub(crate) fn restore(
+        &self,
+        key: &Key,
+        frames: CachedFrames,
+        workings: &Workings,
+    ) -> Option<Worked> {
+        let CachedFrames { output, start } = frames;
         let bindings = match key {
             Key::Source { .. } => None,
             Key::Transform { table, named, .. } => {
@@ -481,9 +515,16 @@ impl Entry {
                     }
                     .ok()?;
                 }
+                let (table_name, table) = match table {
+                    Some(table) => (
+                        Some(table.name.clone()),
+                        workings.frame(&table.node)?.clone(),
+                    ),
+                    None => (None, start?),
+                };
                 Some(Bindings {
-                    table_name: table.name.clone(),
-                    table: workings.frame(&table.node)?.clone(),
+                    table_name,
+                    table,
                     inputs,
                 })
             }
@@ -525,7 +566,8 @@ pub(crate) enum Key {
     },
     Transform {
         document: Document,
-        table: Dependency,
+        /// The connected table, and `None` where the query starts empty.
+        table: Option<Dependency>,
         named: Vec<(InputName, NamedDependency)>,
     },
 }
@@ -535,7 +577,9 @@ impl Key {
         let Self::Transform { table, named, .. } = self else {
             return true;
         };
-        present.contains(&table.content.address())
+        table
+            .as_ref()
+            .is_none_or(|table| present.contains(&table.content.address()))
             && named.iter().all(|(_, dependency)| match dependency {
                 NamedDependency::Table(dependency) => {
                     present.contains(&dependency.content.address())

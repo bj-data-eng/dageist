@@ -1,11 +1,18 @@
 /**
  * @file What the step editor's node is connected to, as the host reports it:
- * the table the steps begin from, and every other input by the name a step
- * uses for it. An input is a table, a value or a list, each with its dtypes.
- * The view keeps none of it; it asks the host.
+ * the table the steps begin from, where that is a connected table, and every
+ * other input by the name a step uses for it. An input is a table, a value or a
+ * list, each with its dtypes. The view keeps none of it; it asks the host.
  */
 
-import type { CallView, InputView, NodeView, OriginView, ParameterView } from '@dageist/host';
+import type {
+  CallView,
+  InputView,
+  NodeView,
+  OriginView,
+  ParameterView,
+  SourceView,
+} from '@dageist/host';
 
 import { namedArgumentOf } from './doc';
 import type { Column, Schema } from './schema';
@@ -129,11 +136,11 @@ export function inputLines(input: InputView): string[] {
   }
 }
 
-/** Returns the lines that describe the table the steps begin from. */
-export function sourceLines(node: NodeView): string[] {
+/** Returns the lines that describe `source`, the table the steps begin from. */
+export function sourceLines(source: SourceView): string[] {
   return [
-    `${node.source.name} · table · the first step is given its rows`,
-    `from ${originWords(node.source.from)}`,
-    ...node.source.columns.map((column) => `${column.name} · ${column.dtype}`),
+    `${source.name} · table · the first step is given its rows`,
+    `from ${originWords(source.from)}`,
+    ...source.columns.map((column) => `${column.name} · ${column.dtype}`),
   ];
 }

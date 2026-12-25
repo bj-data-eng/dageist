@@ -1003,7 +1003,7 @@ pub(crate) fn document_error(error: DocumentError) -> ErrorView {
 ///
 /// # Errors
 ///
-/// When the graph has no such transform, or its steps have no table to start from.
+/// When the graph has no such transform, or its steps cannot run.
 pub fn document_state_view(
     workspace: &Workspace,
     node: &str,

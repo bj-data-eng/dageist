@@ -380,7 +380,7 @@ the data.
 
 Each commit message tells what its edit did, with the names that the canvas
 shows. Examples are `Rename Orders to Order rows`,
-`Connect Orders to the start of Order lines` and
+`Connect Orders as the connected table of Order lines` and
 `Change the steps of Order lines`. The author of the commits is
 `dageist <workspace@dageist.invalid>`.
 

@@ -44,6 +44,7 @@ export const ReadTableContext = createContext<string | null>(null);
 export function useColumnHint(): (column: Column | null) => string[] {
   const origins = useContext(OriginsContext);
   const table = useContext(ReadTableContext);
-  const source = useNode().source.name;
+  // A query that starts empty has no table, and each of its columns is made by a step.
+  const source = useNode().source?.name ?? 'the start';
   return (column) => (column === null ? [] : [columnHint(column, table, origins, source)]);
 }

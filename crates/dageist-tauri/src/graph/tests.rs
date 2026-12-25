@@ -355,9 +355,10 @@ fn a_transform_with_nothing_to_start_from_says_so_and_a_stale_edit_on_it_is_stal
     let state = serde_json::to_value(&state).expect("a view");
     assert_eq!(state["kind"], "failed");
     assert!(
-        state["message"]
-            .as_str()
-            .is_some_and(|message| message.contains("no table to start from")),
+        state["message"].as_str().is_some_and(|message| {
+            message.contains("the steps cannot run")
+                && message.contains("the table the steps start from is not connected")
+        }),
         "{state}"
     );
     // The document starts at revision 0, so an edit made against another is stale before the

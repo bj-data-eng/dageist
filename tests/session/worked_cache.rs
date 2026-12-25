@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use dageist::WorkedCache;
-use dageist_editor::document::Outcome;
+use dageist_editor::document::{Outcome, Start};
 use dageist_engine_contract::polars::{
     DateParseError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
     QueryError, QuestionContext, RangeCount, RangeError, RangeRequest, TemporalDtype,
@@ -1289,4 +1289,89 @@ fn rewiring_a_named_table_or_editing_a_named_parameter_replans_only_their_consum
         fixture.session.document(&fixture.changed).unwrap().1,
         before
     );
+}
+
+#[test]
+fn a_query_that_starts_empty_reuses_its_work_until_its_start_changes() {
+    let engine = TestEngine::new();
+    let cache = WorkedCache::default();
+    let mut session = Session::new(1);
+    let add_transform = |session: &mut Session, follows: Option<NodeId>| {
+        edit(
+            session,
+            Edit::Add {
+                id: NodeId::mint(),
+                kind: Kind::Transform,
+                follows,
+                name: None,
+            },
+        )
+        .unwrap()
+    };
+    let made = add_transform(&mut session, None);
+    set_steps(
+        &mut session,
+        &made,
+        r#"{"version":1,"start":{"empty":{}},"steps":[{"id":"rows","call":{
+          "entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{
+            "root":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]
+          }}]}}
+        }}]}"#,
+    );
+    let after = add_transform(&mut session, Some(made.clone()));
+    let walk = |session: &Session| {
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
+        let (worked, mut stage) = session
+            .work_out_cached(EngineContext::new(&engine, &request), &cache)
+            .unwrap();
+        assert!(stage.revalidate_files());
+        cache.publish(&mut stage, &engine);
+        worked
+    };
+    let start_columns = |workings: &dageist::Workings| {
+        let bindings = workings.node(&made).unwrap().bindings.as_ref().unwrap();
+        assert_eq!(bindings.table_name, None);
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
+        engine.columns(&request, &bindings.table).unwrap()
+    };
+    let set_start = |session: &mut Session, start: Start| {
+        let revision = session.document(&made).unwrap().1;
+        session
+            .edit_document(&made, revision, |document| {
+                Ok::<_, std::convert::Infallible>(document.with_start(start))
+            })
+            .unwrap()
+            .unwrap();
+    };
+
+    let first = walk(&session);
+    assert_eq!(plans(&engine.take_observations()), [0, 0]);
+    assert_eq!(start_columns(&first), []);
+
+    let again = walk(&session);
+    assert_eq!(engine.take_observations(), [], "both transforms are reused");
+    assert_eq!(
+        start_columns(&again),
+        [],
+        "with the empty table they start from"
+    );
+    assert_eq!(
+        again.node(&after).unwrap().columns,
+        first.node(&after).unwrap().columns
+    );
+
+    set_start(&mut session, Start::ConnectedTable);
+    let connected = walk(&session);
+    for node in [&made, &after] {
+        assert!(connected.node(node).unwrap().columns.is_none());
+    }
+
+    set_start(&mut session, Start::Empty);
+    let back = walk(&session);
+    assert_eq!(
+        engine.take_observations(),
+        [],
+        "the first content still hits"
+    );
+    assert_eq!(start_columns(&back), []);
 }

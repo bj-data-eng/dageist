@@ -245,3 +245,9 @@ describe('the rows after a step', () => {
     );
   });
 });
+
+describe('the inputs of a node whose query starts from an empty table', () => {
+  it('hold no table for the steps to begin from', () => {
+    expect(decodeNode(replaced(node, ['source'], null)).source).toBeNull();
+  });
+});

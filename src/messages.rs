@@ -43,7 +43,7 @@ fn read(graph: &Graph, reference: &Reference) -> String {
 fn slot(graph: &Graph, node: &NodeId, slot: &Slot) -> String {
     let node = name(graph, node);
     match slot {
-        Slot::Table => format!("the start of {node}"),
+        Slot::Table => format!("the connected table of {node}"),
         Slot::Input(input) => format!("the input {} of {node}", short(input.as_str())),
         Slot::Written => node,
     }
@@ -76,8 +76,15 @@ pub fn graph_message(edit: &Edit, before: &Graph, after: &Graph) -> String {
             slot: filled,
             from,
         } => format!(
-            "Connect {} to {}",
+            "Connect {} {} {}",
             read(before, from),
+            // The table slot takes its table as the connected table of the node. A named input,
+            // whatever it takes, is connected to.
+            if matches!(filled, Slot::Table) {
+                "as"
+            } else {
+                "to"
+            },
             slot(before, node, filled)
         ),
         Edit::ConnectNew { node, from } => format!(
@@ -228,7 +235,7 @@ mod tests {
                         node: id(DOCUMENTS),
                     },
                 },
-                "Connect Documents to the start of Document timing",
+                "Connect Documents as the connected table of Document timing",
             ),
             (
                 Edit::ConnectNew {
@@ -306,7 +313,7 @@ mod tests {
                     node: id(TIMING),
                     slot: Slot::Table,
                 },
-                "Disconnect the start of Document timing",
+                "Disconnect the connected table of Document timing",
             ),
             (
                 Edit::Connect {
