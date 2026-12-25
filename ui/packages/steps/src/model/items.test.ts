@@ -25,7 +25,10 @@ const NOT_PICKED = expressionFrom(HOLE_ROOT);
 describe('the keys that an option of a step holds one value for each of', () => {
   it('are named by the column of a key, or else by the index of the key', () => {
     const sort = callOf('LazyFrame.sort', { by: { kind: 'list', items: [QUANTITY, ABSOLUTE] } });
-    expect(keyLabels(sort, 'by')).toEqual(['quantity', 'key 2']);
+    expect(keyLabels(sort, 'by')).toEqual([
+      { label: 'quantity', index: 0 },
+      { label: 'key 2', index: 1 },
+    ]);
   });
 
   it('are the columns of `set_sorted`, those of `more_columns` after that of `column`', () => {
@@ -33,12 +36,18 @@ describe('the keys that an option of a step holds one value for each of', () => 
       column: columns('order_id'),
       more_columns: { kind: 'list', items: [columns('quantity')] },
     });
-    expect(keyLabels(sorted, 'column')).toEqual(['order_id', 'quantity']);
+    expect(keyLabels(sorted, 'column')).toEqual([
+      { label: 'order_id', index: 0 },
+      { label: 'quantity', index: 1 },
+    ]);
   });
 
-  it('leave out a key that is not picked, and are none where the parameter is not given', () => {
+  it('leave out a key that is not picked, which the others are still counted with', () => {
     const sort = callOf('LazyFrame.sort', { by: { kind: 'list', items: [NOT_PICKED, QUANTITY] } });
-    expect(keyLabels(sort, 'by')).toEqual(['quantity']);
+    expect(keyLabels(sort, 'by')).toEqual([{ label: 'quantity', index: 1 }]);
+  });
+
+  it('are none where the parameter is not given', () => {
     expect(keyLabels(callOf('LazyFrame.sort', {}), 'by')).toEqual([]);
   });
 });
