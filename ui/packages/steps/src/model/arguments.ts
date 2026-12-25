@@ -1,0 +1,87 @@
+/**
+ * @file How the arguments of a call are written, by the conventions of Python: the first argument
+ * stands without its name where Python takes it so, any other is `name=value`, a list that is given
+ * by name stands in brackets, and an argument that is not given is not written.
+ */
+
+import type { ArgumentView, CallView, EntryView, ParameterView } from '@dageist/host';
+
+import { columnsHeld } from './columns';
+import { isRequired } from './controls';
+import { namedArgumentOf } from './doc';
+import { formOf } from './forms';
+
+/**
+ * Returns whether `parameter` takes any number of arguments after the others, as `*` does in
+ * Python: `more_by` takes the keys that follow `by`.
+ */
+function isStarred(parameter: ParameterView): boolean {
+  return parameter.default.kind === 'empty' && parameter.shape.shape === 'many';
+}
+
+/**
+ * Returns whether the argument of `call` for `parameter` is written without its name: the first of
+ * `entry`, unless Python takes that only by its name, and those of a starred parameter that follow
+ * others written so.
+ */
+export function isByPosition(entry: EntryView, call: CallView, parameter: ParameterView): boolean {
+  if (parameter.keywordOnly) return false;
+  const at = entry.parameters.findIndex((held) => held.name === parameter.name);
+  if (at === 0) return true;
+  return (
+    isStarred(parameter) &&
+    entry.parameters
+      .slice(0, at)
+      .every(
+        (before) =>
+          namedArgumentOf(call, before.name) !== undefined && isByPosition(entry, call, before),
+      )
+  );
+}
+
+/**
+ * Returns whether the first argument of a method, `parameter`, is drawn where the document holds
+ * `given`: where it is given, and where a slot has to wait for it, since the method needs it or the
+ * engine refused the method without it.
+ */
+export function isArgumentDrawn(
+  parameter: ParameterView,
+  given: ArgumentView | undefined,
+  refused: boolean,
+): boolean {
+  return given !== undefined || isRequired(parameter) || refused;
+}
+
+/** The brackets that a value stands in: those of a list, or those of a dictionary. */
+export type Brackets = 'list' | 'dictionary';
+
+/**
+ * Returns the brackets that `argument` stands in where it is given for `parameter` by name, or
+ * `null` where it stands in none: a list of one item is written as the item, and one value for
+ * every item as the value.
+ */
+export function bracketsOf(
+  parameter: ParameterView,
+  argument: ArgumentView | undefined,
+): Brackets | null {
+  if (argument === undefined) return null;
+  if (parameter.shape.shape === 'perItem') return isForEvery(argument) ? null : 'dictionary';
+  if (parameter.kind.kind === 'pairs') {
+    return parameter.default.kind === 'empty' || formOf(argument) === 'one' ? null : 'dictionary';
+  }
+  const items =
+    parameter.kind.kind === 'column'
+      ? columnsHeld(argument).length
+      : parameter.shape.shape === 'many' && argument.kind === 'list'
+        ? argument.items.length
+        : 1;
+  return items > 1 ? 'list' : null;
+}
+
+/**
+ * Returns whether `argument`, of a parameter that holds one value for each item of another, is one
+ * value for every item: a value alone, or a list of one, which `set_sorted` takes so.
+ */
+export function isForEvery(argument: ArgumentView): boolean {
+  return argument.kind !== 'list' || argument.items.length === 1;
+}

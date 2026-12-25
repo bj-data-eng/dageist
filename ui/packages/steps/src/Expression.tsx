@@ -33,12 +33,15 @@ import type {
 } from '@dageist/host';
 import {
   Token,
+  ArgumentName,
+  Chain,
   FreshContext,
   Hint,
   Line,
   Lines,
   Method,
   OfferList,
+  Paired,
   Popover,
   Seam,
   Picker,
@@ -80,7 +83,8 @@ import {
   contextPositionOfParameter,
 } from './model/catalogue';
 import { addedCase, casesOf, predicatesPathOf } from './model/cases';
-import { methodOptionParameters } from './model/controls';
+import { isArgumentDrawn, isByPosition } from './model/arguments';
+import { methodListParameters, methodOptionParameters } from './model/controls';
 import { keyLabels } from './model/items';
 import type { ExpressionView, Shape } from './model/doc';
 import {
@@ -329,7 +333,10 @@ function ArgumentSlot({
         tone={shown.tone}
         look={shown.look}
         wrong={wrong || shown.wrong}
-        openNow={fresh.id === freshKey(step.id, callPath)}
+        // It opens where the method was just added, and where the argument was added to it.
+        openNow={
+          fresh.id === freshKey(step.id, callPath) || fresh.id === freshKey(step.id, parameterPath)
+        }
         describedAs={`${rule.shown} ${parameter.name}: ${parameter.hint}`}
         placeholder="Type a value, or search the columns"
         offers={offers}
@@ -437,7 +444,24 @@ function MethodToken({
     void edits.swapMethod(path, picked.id, insertionPointRequestOf(insertionPoint));
   };
   const parameters = methodOptionParameters(entry);
+  const listed = methodListParameters(entry);
   const given = new Set(call.arguments.map((held) => held.parameter));
+  const argument =
+    entry !== null &&
+    rule !== null &&
+    isArgumentDrawn(rule.parameter, namedArgumentOf(call, rule.parameter.name), wrong)
+      ? { rule, named: !isByPosition(entry, call, rule.parameter) }
+      : null;
+  const argumentSlot = (drawn: NonNullable<typeof rule>): React.JSX.Element => (
+    <ArgumentSlot
+      call={call}
+      rule={drawn}
+      callPath={path}
+      insertionPoint={insertionPoint}
+      schema={schema}
+      wrong={wrong}
+    />
+  );
   return (
     <Method ref={ref}>
       <Seam />
@@ -477,9 +501,9 @@ function MethodToken({
             offers={(typed) =>
               // The parameters the method can be given, then the methods it can be swapped for.
               listedGroups(
-                { word: 'method', options: parameters.length > 0 },
+                { word: 'method', options: listed.length > 0 },
                 {
-                  options: () => [optionOffers(parameters, given, typed, toggle, optionsAsked)],
+                  options: () => [optionOffers(listed, given, typed, toggle, optionsAsked)],
                   methods: () =>
                     methodGroups(
                       catalogue,
@@ -498,16 +522,14 @@ function MethodToken({
             buttonRef={keepWord}
           />
         </Hint>
-        {rule !== null && (
-          <ArgumentSlot
-            call={call}
-            rule={rule}
-            callPath={path}
-            insertionPoint={insertionPoint}
-            schema={schema}
-            wrong={wrong}
-          />
-        )}
+        {argument !== null &&
+          (argument.named ? (
+            <Paired lead={<ArgumentName>{argument.rule.parameter.shown}</ArgumentName>}>
+              {argumentSlot(argument.rule)}
+            </Paired>
+          ) : (
+            argumentSlot(argument.rule)
+          ))}
         <OptionRows
           entry={entry}
           call={call}
@@ -526,6 +548,7 @@ function MethodToken({
                   },
           }}
           layout="inline"
+          follows={argument !== null}
         />
         {entry === null && (
           <span className="font-sans text-xs text-wrong">{`not in the catalogue as ${methodId(shown)}`}</span>
@@ -621,8 +644,8 @@ function wordOfCondition(
 }
 
 /**
- * Draws `expression` as its root and its methods. The parts sit directly in their row, so a long
- * expression breaks before a caret and never drops to a new line as a whole.
+ * Draws `expression` as its root and its methods. The parts sit directly in their row, so the root
+ * stays on its line where each method of a long expression goes to a line of its own.
  */
 export function ExpressionBlocks({
   expression,
@@ -766,26 +789,28 @@ export function ExpressionBlocks({
       ? null
       : edits.moveMethod(under(path, methodSegment(drop.from)), drop.to).then(() => false);
   });
-  const methodsDrawn = (
+  const methodsDrawn = otherMethods.length > 0 && (
     <DragDropProvider key={drags.round} {...partSettings} {...drags.handlers}>
-      {otherMethods.map((call, at) => {
-        const index = before + at;
-        return (
-          <MethodToken
-            key={index}
-            path={under(path, methodSegment(index))}
-            index={index}
-            groupIndex={at}
-            call={call}
-            dtypes={dtypes}
-            schema={schema}
-            group={group}
-            onAddAfter={addAt(index + 1)}
-            moves={movesOf(names, at).map((move) => ({ ...move, to: before + move.to }))}
-            words={methodWords}
-          />
-        );
-      })}
+      <Chain>
+        {otherMethods.map((call, at) => {
+          const index = before + at;
+          return (
+            <MethodToken
+              key={index}
+              path={under(path, methodSegment(index))}
+              index={index}
+              groupIndex={at}
+              call={call}
+              dtypes={dtypes}
+              schema={schema}
+              group={group}
+              onAddAfter={addAt(index + 1)}
+              moves={movesOf(names, at).map((move) => ({ ...move, to: before + move.to }))}
+              words={methodWords}
+            />
+          );
+        })}
+      </Chain>
     </DragDropProvider>
   );
   // What a condition holds stands in a position inside the expression: its predicates in one, its
@@ -975,7 +1000,7 @@ export function ExpressionBlocks({
             <span className="font-sans text-xs text-wrong">{`not in the catalogue as ${lacking.join(', ')}`}</span>
           </Line>
         )}
-        {otherMethods.length > 0 && <Line>{methodsDrawn}</Line>}
+        {methodsDrawn !== false && <Line>{methodsDrawn}</Line>}
       </Lines>
     );
   } else if (expressionBody.body === 'element') {
@@ -1024,7 +1049,7 @@ export function ExpressionBlocks({
           [`${rootEntry?.name ?? rootCall.entry} · ${rootEntry?.hint ?? 'not in the catalogue'}`],
           `Function ${rootEntry?.name ?? rootCall.entry}, the root of the expression`,
         )}
-        methods={otherMethods.length > 0 ? methodsDrawn : null}
+        methods={methodsDrawn === false ? null : methodsDrawn}
       />
     );
   } else if (expressionBody.body === 'literal') {

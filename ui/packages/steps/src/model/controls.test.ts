@@ -8,6 +8,7 @@ import {
   controlOf,
   defaultWordOf,
   isWrongColumn,
+  methodListParameters,
   methodOptionParameters,
   newColumnKeyOf,
   oneControlOf,
@@ -230,6 +231,26 @@ describe('the parameters of a method that are added as options', () => {
 
   it('are none for a method that is not in the catalogue', () => {
     expect(methodOptionParameters(null)).toEqual([]);
+  });
+});
+
+/** The names of the parameters that the list of the method `id` adds and takes away. */
+function listed(id: string): string[] {
+  return methodListParameters(entryOf(id)).map((parameter) => parameter.name);
+}
+
+describe('the parameters that the list of a method adds and takes away', () => {
+  it('begin with the argument, where the method can be called without it', () => {
+    expect(listed('Expr.str.strip_chars')).toEqual(['characters']);
+    expect(listed('Expr.shift')).toEqual(['n', 'fill_value']);
+  });
+
+  it('are the options alone, where the method needs its argument', () => {
+    expect(listed('Expr.is_between')).toEqual(['upper_bound', 'closed']);
+  });
+
+  it('are none for a method that is not in the catalogue', () => {
+    expect(methodListParameters(null)).toEqual([]);
   });
 });
 

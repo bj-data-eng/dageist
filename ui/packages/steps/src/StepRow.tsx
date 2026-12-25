@@ -25,6 +25,7 @@ import {
   Note,
   Notes,
   OfferList,
+  Paired,
   Peek,
   Popover,
   Picker,
@@ -37,6 +38,7 @@ import { useCatalogue, useNode } from './EngineProvider';
 import { listedGroups } from './engineLists';
 import type { Surroundings } from './Parameters';
 import {
+  NameOf,
   OptionRows,
   ParameterDrawing,
   TableDrawing,
@@ -175,7 +177,15 @@ function StepParameter({
   call,
   name,
   schema,
-}: HeadProps & { readonly name: string }): React.JSX.Element {
+  named = false,
+  comma = false,
+}: HeadProps & {
+  readonly name: string;
+  /** Whether the name of the parameter stands before what it holds. */
+  readonly named?: boolean;
+  /** Whether another parameter follows on the line, after a comma. */
+  readonly comma?: boolean;
+}): React.JSX.Element {
   const catalogue = useCatalogue();
   const node = useNode();
   const entry = catalogue.entries.get(call.entry);
@@ -187,19 +197,24 @@ function StepParameter({
       </span>
     );
   }
+  const drawing = (
+    <ParameterDrawing
+      parameter={parameter}
+      argument={namedArgumentOf(call, name)}
+      path={[parameterSegment(name)]}
+      around={{
+        schema: columnsReadBy(parameter, call, node, schema),
+        items: (of) => keyLabels(call, of),
+        newColumnKey: newColumnKeyOf(call, name),
+        followers: columnFollowers(entry, call, name),
+      }}
+      named={named}
+      comma={comma}
+    />
+  );
   return (
     <ReadTableContext.Provider value={tableReadBy(parameter, call, null)}>
-      <ParameterDrawing
-        parameter={parameter}
-        argument={namedArgumentOf(call, name)}
-        path={[parameterSegment(name)]}
-        around={{
-          schema: columnsReadBy(parameter, call, node, schema),
-          items: (of) => keyLabels(call, of),
-          newColumnKey: newColumnKeyOf(call, name),
-          followers: columnFollowers(entry, call, name),
-        }}
-      />
+      {named ? <Paired lead={<NameOf parameter={parameter} />}>{drawing}</Paired> : drawing}
     </ReadTableContext.Provider>
   );
 }
@@ -451,6 +466,13 @@ const NEW_COLUMN: NamedWords = {
 };
 
 function AddColumnHead({ call, schema }: HeadProps): React.JSX.Element {
+  const unnamed =
+    namedArgumentOf(call, HEAD.with_columns.exprs) === undefined ? undefined : (
+      <StepParameter call={call} name={HEAD.with_columns.exprs} schema={schema} />
+    );
+  // Expressions without a name stand on a line of their own under those with one.
+  const hasNamed = namedEntries(namedArgumentOf(call, HEAD.with_columns.named)).length > 0;
+  const exprs = unnamed !== undefined && hasNamed ? <Line>{unnamed}</Line> : unnamed;
   return (
     <NamedExpressions
       call={call}
@@ -461,9 +483,7 @@ function AddColumnHead({ call, schema }: HeadProps): React.JSX.Element {
       given={namesGiven([call])}
       onHeadLine
     >
-      {namedArgumentOf(call, HEAD.with_columns.exprs) === undefined ? undefined : (
-        <StepParameter call={call} name={HEAD.with_columns.exprs} schema={schema} />
-      )}
+      {exprs}
     </NamedExpressions>
   );
 }
@@ -528,14 +548,10 @@ function JoinHead({ call, schema }: HeadProps): React.JSX.Element {
 function PivotHead({ call, schema }: HeadProps): React.JSX.Element {
   return (
     <>
-      <Word>on</Word>
-      <StepParameter call={call} name={HEAD.pivot.on} schema={schema} />
-      <Word>index</Word>
-      <StepParameter call={call} name={HEAD.pivot.index} schema={schema} />
-      <Word>values</Word>
-      <StepParameter call={call} name={HEAD.pivot.values} schema={schema} />
-      <Word>aggregate_function</Word>
-      <StepParameter call={call} name={HEAD.pivot.aggregate} schema={schema} />
+      <StepParameter call={call} name={HEAD.pivot.on} schema={schema} named comma />
+      <StepParameter call={call} name={HEAD.pivot.index} schema={schema} named comma />
+      <StepParameter call={call} name={HEAD.pivot.values} schema={schema} named comma />
+      <StepParameter call={call} name={HEAD.pivot.aggregate} schema={schema} named />
     </>
   );
 }
@@ -709,6 +725,7 @@ function FinishingLine({
         parameters={parameters}
         around={around}
         layout="inline"
+        follows={listed !== null && named === null}
       />
     </Line>
   );
@@ -807,14 +824,22 @@ function PlainHead({
 }: HeadProps & { readonly entry: EntryView }): React.JSX.Element {
   return (
     <>
-      {headParameters(entry, call).map(({ parameter, label }) => (
+      {headParameters(entry, call).map(({ parameter, label }, at, all) => (
         <Fragment key={parameter.name}>
-          {label !== null && <Word>{label}</Word>}
           {parameter.name === CONDITION_PREDICATES ? (
-            // The tests of a condition are drawn as a filter draws them.
-            <FilterHead call={call} schema={schema} />
+            // The tests of a condition are drawn as a filter draws them, on lines of their own.
+            <>
+              {label !== null && <Word>{label}</Word>}
+              <FilterHead call={call} schema={schema} />
+            </>
           ) : (
-            <StepParameter call={call} name={parameter.name} schema={schema} />
+            <StepParameter
+              call={call}
+              name={parameter.name}
+              schema={schema}
+              named={label !== null}
+              comma={at < all.length - 1}
+            />
           )}
         </Fragment>
       ))}

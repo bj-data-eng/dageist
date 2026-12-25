@@ -106,6 +106,34 @@ export function Seam(): React.JSX.Element {
   );
 }
 
+/** The comma between two things, which stands directly after the first. */
+export function Comma(): React.JSX.Element {
+  return <i className="dg-quiet dg-tight">,</i>;
+}
+
+/** The colon between a key and its value, which stands directly after the key. */
+export function Colon(): React.JSX.Element {
+  return <i className="dg-quiet dg-tight">:</i>;
+}
+
+/** The name of an argument and its equals sign, which stand directly before the value. */
+export function ArgumentName({ children }: { readonly children: string }): React.JSX.Element {
+  return <i className="dg-quiet dg-argument">{`${children}=`}</i>;
+}
+
+/** The brackets that things stand in: square ones for a list, curly ones for a dictionary. */
+export type BracketKind = 'list' | 'dictionary';
+
+/** The bracket before the things of a list or a dictionary. */
+export function OpenBracket({ kind }: { readonly kind: BracketKind }): React.JSX.Element {
+  return <i className="dg-quiet dg-open">{kind === 'list' ? '[' : '{'}</i>;
+}
+
+/** The bracket after the things of a list or a dictionary. */
+export function CloseBracket({ kind }: { readonly kind: BracketKind }): React.JSX.Element {
+  return <i className="dg-quiet dg-close">{kind === 'list' ? ']' : '}'}</i>;
+}
+
 /** The equals sign between the name a step makes and what it holds. */
 export function Equals(): React.JSX.Element {
   return <i className="dg-quiet">=</i>;

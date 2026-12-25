@@ -61,12 +61,37 @@ value can. These places are what a new column holds, the position after `then` a
 and a line of a condition. A column becomes the root of an expression when a
 method is added after it.
 
-An expression that is too long for its row carries on set in, and it breaks before a caret. A method
-that is wider than the row wraps after its caret. A method that holds lines of its own, such as
-those of a `when`, starts on a new line, and the next method follows those lines. A drag of the name
-of a method moves the method. A function such as `when` is not called on a value, so it stands only
+The methods of an expression stand on one line with its root where all of them fit there. Where they
+do not, or where one of them holds lines of its own, such as those of a `when`, each method has a
+line of its own, set in. A method that is wider than the row wraps after its caret. A drag of the
+name of a method moves the method. A function such as `when` is not called on a value, so it stands only
 at the root of an expression.
 [`Expression.tsx`](../../../../ui/packages/steps/src/Expression.tsx) draws an expression.
+
+## Punctuation
+
+What a call is given is written by the conventions of Python, as in the text form of a step. The text
+form also leaves out the name of a further argument that Python needs, which the editor writes.
+
+- **Position and name:** The first argument stands without its name, unless Python takes it only by
+  its name. So do the arguments of a starred parameter that follow it, such as the further keys of
+  `over`. Every other argument is `name=value`, with no space around the equals sign. An option on a
+  line of its own always has its name. Before keyword arguments, such as the constraints of a
+  filter, the name of their parameter stands as a word.
+- **Commas:** A comma stands between two things on one line, directly after the first.
+- **Lists:** Several things that are given by name stand in square brackets. One thing stands alone.
+- **Dictionaries:** Pairs are `key: value`, and stand in curly brackets where they are given by name.
+  A value for each key of a sort is written so too, beside its key, though Python takes a list there.
+  One value for every key is written once.
+- **Booleans:** They are `True` and `False`.
+- **An argument that is not given:** It is not written. The list of the name of the method adds it,
+  and takes it away again. Where a method needs its first argument, or the engine refuses the method,
+  a word waits in its place.
+
+The equals sign between a new name and its expression has a space on each side, as an assignment has.
+The words `by` and `on` of Sort table, Group table and Join table belong to the name of the step.
+[`arguments.ts`](../../../../ui/packages/steps/src/model/arguments.ts) holds the rules of names and
+brackets.
 
 ## Lines Under A Step
 
@@ -76,9 +101,11 @@ values that they give, then the rest of the expression. A `when` holds one condi
 case is a `when` after `otherwise`.
 
 Several columns in one step, as in Sort table or Select, stay on the row. A list goes to the next
-line whole when only that line has room for it. A list that is wider than a line folds to the room
-there is, with a count of the rest. The first column shows beside the count, unless both together
-are wider than a line. These items are dragged to another position among those in view:
+line whole when only that line has room for it, together with its name where it has one. A list that
+is wider than a line folds to the room there is, with a count of the rest. The first column shows
+beside the count, unless both together are wider than a line.
+[`arrange.ts`](../../../../ui/packages/design/src/arrange.ts) breaks the long expressions and folds
+the lists after each drawing. These items are dragged to another position among those in view:
 
 - A column of such a list.
 - An item of a list of expressions.

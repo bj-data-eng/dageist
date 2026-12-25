@@ -845,7 +845,7 @@ function planFamilies(census: Census, found: Findings, dtypeShown: DtypeShown): 
     }
     const read = readOr(found, words, () => decodeCatalogue(withParameter('default', held)));
     const parameter = read?.entries[0]?.parameters[0];
-    if (parameter !== undefined && pairsJoiner(parameter) !== (word === 'empty' ? '=' : '→')) {
+    if (parameter !== undefined && pairsJoiner(parameter) !== (word === 'empty' ? '=' : ':')) {
       found.lacks(`${words}: joins pairs by the wrong word`);
     }
   }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ArgumentView } from '@dageist/host';
 
-import { LIST_ITEMS_SHOWN, NULL_DASH, cellText, shownOf, valuesLine } from './values';
+import { LIST_ITEMS_SHOWN, NULL_DASH, booleanWord, cellText, shownOf, valuesLine } from './values';
 
 describe('the values of a column as a line', () => {
   it('are the values the engine wrote, apart by commas', () => {
@@ -32,6 +32,13 @@ describe('a cell of the rows as a string', () => {
 
   it('is a dash for a null, since the engine writes no string for it', () => {
     expect(cellText(null)).toBe(NULL_DASH);
+  });
+});
+
+describe('the word of a Boolean', () => {
+  it('is that of Python', () => {
+    expect(booleanWord(true)).toBe('True');
+    expect(booleanWord(false)).toBe('False');
   });
 });
 

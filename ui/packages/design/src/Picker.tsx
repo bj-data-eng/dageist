@@ -6,17 +6,11 @@
  * more than a line has room for folds and counts the rest.
  */
 
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useState,
-} from 'react';
+import { useCallback, useContext, useEffect, useEffectEvent, useState } from 'react';
 
-import type { Look, Tone } from './Token';
-import { Token } from './Token';
+import { useArranged } from './arrange';
+import type { BracketKind, Look, Tone } from './Token';
+import { CloseBracket, Colon, Comma, OpenBracket, Token } from './Token';
 import { HintContext } from './Hint';
 import type { ListAction, OfferGroup } from './OfferList';
 import { OfferList } from './OfferList';
@@ -183,8 +177,8 @@ export interface MultiPickerProps extends Listing {
   readonly entryWrap?: React.ComponentType<EntryWrapProps> | undefined;
   /** What the slot says while it holds nothing. */
   readonly empty: string;
-  /** What stands between the two words of an entry, such as an arrow. A space when not given. */
-  readonly between?: string;
+  /** The brackets the entries stand in, which fold with them. */
+  readonly brackets?: BracketKind | null;
 }
 
 /**
@@ -199,81 +193,6 @@ export function entriesInView(element: Element | undefined): number | null {
 }
 
 /**
- * Returns the room of the slot `picker`, from where it starts to the end of the line of code. What
- * follows the slot takes none of it, since that can go to the next line.
- */
-function roomFor(picker: HTMLElement): number {
-  const flow = picker.closest('[data-dg-flow]');
-  if (flow === null) return Number.POSITIVE_INFINITY;
-  // Rounded up, so that a part of a pixel does not fold what fits.
-  return Math.ceil(flow.getBoundingClientRect().right - picker.getBoundingClientRect().left);
-}
-
-/**
- * Returns how many entries of `widths` fit in `room` before the count of the rest, which is as wide
- * as `countWidth` says for each count.
- */
-function fitting(
-  widths: readonly number[],
-  countWidth: (rest: number) => number,
-  room: number,
-): number {
-  let used = 0;
-  const over = widths.findIndex((width, at) => {
-    used += width;
-    return used + countWidth(widths.length - at - 1) > room;
-  });
-  return over === -1 ? widths.length : over;
-}
-
-/**
- * Folds `slot` where no line has room for all its entries. A slot that has
- * room on the next line goes there whole. One that folds shows as many of
- * its entries as fit on the line, and a count of the rest. The entries are
- * measured, not counted, so long names fold sooner than short ones. The first
- * entry shows beside the count, since a count alone says nothing of what the
- * slot holds, and takes the slot to the next line where this one has no room
- * for them. Only a first entry that is wider than a line together with the
- * count leaves the count alone.
- */
-function fold(picker: HTMLElement): void {
-  const entries = [...picker.querySelectorAll('[data-dg-entry]')];
-  const count = picker.querySelector('[data-dg-count]');
-  if (count === null) return;
-  let shown = entries.length;
-  const show = (now: number): void => {
-    shown = now;
-    for (const [at, entry] of entries.entries()) entry.classList.toggle('dg-extra', at >= now);
-    count.classList.toggle('dg-extra', now === entries.length);
-    count.textContent = `+${String(entries.length - now)}`;
-  };
-  const countWidth = (rest: number): number => {
-    count.textContent = `+${String(rest)}`;
-    return count.getBoundingClientRect().width;
-  };
-  // The slot stands on the line that has room for all of it, if there is one.
-  show(entries.length);
-  const widths = entries.map((entry) => entry.getBoundingClientRect().width);
-  if (widths.reduce((sum, width) => sum + width, 0) > roomFor(picker)) {
-    // A slot that folds starts with its first entry and the count.
-    show(Math.min(1, entries.length));
-    let room = roomFor(picker);
-    show(fitting(widths, countWidth, room));
-    // With more entries the method that holds the slot can go to the next line, where the slot
-    // has more room.
-    for (let next = roomFor(picker); next > room; next = roomFor(picker)) {
-      room = next;
-      show(fitting(widths, countWidth, room));
-    }
-  }
-  // A mistake that is folded away shows on the count that stands for it.
-  count.classList.toggle(
-    'dg-wrong',
-    entries.slice(shown).some((entry) => entry.querySelector('.dg-wrong') !== null),
-  );
-}
-
-/**
  * Shows what the slot holds as words with commas between them, as a list is
  * written, folded to the room on its line with a count of the rest. Any of
  * them opens the list, which takes several and stays open.
@@ -281,7 +200,7 @@ function fold(picker: HTMLElement): void {
 export function MultiPicker({
   entries,
   empty,
-  between = ' ',
+  brackets = null,
   describedAs,
   placeholder,
   offers,
@@ -307,32 +226,20 @@ export function MultiPicker({
     setOpen(!open);
   };
 
-  // What is drawn is folded after every drawing, and again whenever the line changes size.
-  useLayoutEffect(() => {
-    if (picker !== null) fold(picker);
-  });
-  useEffect(() => {
-    const flow = picker?.closest('[data-dg-flow]') ?? null;
-    if (picker === null || flow === null) return undefined;
-    const watcher = new ResizeObserver(() => {
-      fold(picker);
-    });
-    watcher.observe(flow);
-    return () => {
-      watcher.disconnect();
-    };
-  }, [picker]);
+  // The row it stands in is arranged after every drawing, which folds it to the room on its line.
+  useArranged(picker);
 
   return (
     <>
       <span ref={setPicker} className="dg-many">
+        {brackets !== null && <OpenBracket kind={brackets} />}
         {entries.map((entry, at) => {
           const drawn = (
             <span key={entry.id} data-dg-entry className="dg-entry">
               {entry.blocks.map((block, part) => (
                 // The words of an entry keep their indices.
                 <span key={part}>
-                  {part > 0 && <i className="dg-quiet">{between}</i>}
+                  {part > 0 && <Colon />}
                   <Token
                     label={block.label}
                     tone={block.tone}
@@ -344,7 +251,7 @@ export function MultiPicker({
                   />
                 </span>
               ))}
-              {at < entries.length - 1 && <i className="dg-quiet">,</i>}
+              {at < entries.length - 1 && <Comma />}
             </span>
           );
           const Wrap = entryWrap;
@@ -380,6 +287,7 @@ export function MultiPicker({
         >
           +
         </button>
+        {brackets !== null && <CloseBracket kind={brackets} />}
       </span>
       {open && picker !== null && (
         <Popover anchor={picker} onDismiss={close}>

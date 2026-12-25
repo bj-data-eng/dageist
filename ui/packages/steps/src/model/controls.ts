@@ -218,9 +218,21 @@ export function methodOptionParameters(entry: EntryView | null): readonly Parame
   return entry.parameters.filter((parameter) => settingOf(entry, parameter).by === 'option');
 }
 
-/** Returns the word between the key and the value of an entry of pairs: `=` for keyword arguments, which are named, `→` for a dictionary. */
-export function pairsJoiner(parameter: ParameterView): '=' | '→' {
-  return parameter.default.kind === 'empty' ? '=' : '→';
+/**
+ * Returns the parameters that the list of the method `entry` adds and takes away: its options, and
+ * first its argument, where the method can be called without it.
+ */
+export function methodListParameters(entry: EntryView | null): readonly ParameterView[] {
+  const argument = entry === null ? null : argumentOf(entry)?.parameter;
+  const options = methodOptionParameters(entry);
+  return argument === null || argument === undefined || isRequired(argument) || !argument.offered
+    ? options
+    : [argument, ...options];
+}
+
+/** Returns the sign between the key and the value of an entry of pairs: `=` for keyword arguments, which are named, `:` for a dictionary. */
+export function pairsJoiner(parameter: ParameterView): '=' | ':' {
+  return parameter.default.kind === 'empty' ? '=' : ':';
 }
 
 /**
