@@ -27,6 +27,7 @@ import type { Look, OfferGroup, SideAction, Tone } from '@dageist/design';
 import type {
   ArgumentView,
   CallView,
+  EntryView,
   LiteralView,
   InsertionPointView,
   ValueRequest,
@@ -108,13 +109,7 @@ import { chosenOptions } from './model/offers';
 import { insertionPointRequest, rootRequest, within } from './model/insertionPoint';
 import type { ExpressionDtypes } from './model/report';
 import { methodHint } from './model/report';
-import {
-  columnArgument,
-  inputArgument,
-  listArgument,
-  literalExpression,
-  literalRoot,
-} from './model/requests';
+import { columnArgument, inputArgument, literalExpression, literalRoot } from './model/requests';
 import { ROOT_FUNCTION_TONE, rootFunctionLayoutOf } from './model/rootFunctions';
 import { dropOf, movesOf } from './model/moves';
 import type { MoveOffer } from './model/moves';
@@ -261,11 +256,7 @@ function ArgumentSlot({
   const { parameter } = rule;
   const parameterPath = under(callPath, parameterSegment(parameter.name));
   const given = namedArgumentOf(call, parameter.name);
-  const many = parameter.shape.shape === 'many';
-  // The expression the argument is: a list of them holds the one the editor draws first.
-  const held = many ? (given?.kind === 'list' ? given.items[0] : undefined) : given;
-  const shape = argumentShapeOf(held);
-  const argumentPath = many ? under(parameterPath, itemSegment(0)) : parameterPath;
+  const shape = argumentShapeOf(given);
   const shown = shownArgument(shape, given !== undefined, parameter.shown);
   const column = shape?.kind === 'column' ? findColumn(schema, shape.name) : null;
   // The argument stands in the context of the expression, and is the argument of the method where
@@ -289,15 +280,8 @@ function ArgumentSlot({
   const readings = useReadLiteral(
     list.open ? { text: list.typed, target: { kind: 'expression' }, slot } : null,
   );
-  /** Puts what was picked where the argument is, or makes the argument if it was not given. */
   const set = (request: ValueRequest): void => {
-    if (given === undefined) {
-      void edits.setArgument(parameterPath, many ? listArgument([request]) : request);
-    } else if (many && given.kind === 'list' && given.items.length === 0) {
-      void edits.insertItem(parameterPath, 0, request);
-    } else {
-      void edits.setArgument(argumentPath, request);
-    }
+    void edits.setArgument(parameterPath, request);
   };
   const offers = (typed: string): OfferGroup[] => {
     const rows = {
@@ -333,10 +317,7 @@ function ArgumentSlot({
         tone={shown.tone}
         look={shown.look}
         wrong={wrong || shown.wrong}
-        // It opens where the method was just added, and where the argument was added to it.
-        openNow={
-          fresh.id === freshKey(step.id, callPath) || fresh.id === freshKey(step.id, parameterPath)
-        }
+        openNow={fresh.id === freshKey(step.id, parameterPath)}
         describedAs={`${rule.shown} ${parameter.name}: ${parameter.hint}`}
         placeholder="Type a value, or search the columns"
         offers={offers}
@@ -571,6 +552,17 @@ interface Insertion {
 }
 
 /**
+ * Returns the way to what a new method `entry` at `path` is given first, which opens as soon as the
+ * method is added: its first parameter, or the first item of it where it takes a list.
+ */
+function firstArgumentPath(entry: EntryView | null, path: Path): Path {
+  const first = entry?.parameters[0];
+  if (first === undefined) return path;
+  const parameterPath = under(path, parameterSegment(first.name));
+  return first.shape.shape === 'many' ? under(parameterPath, itemSegment(0)) : parameterPath;
+}
+
+/**
  * Draws the list of methods that may follow what stands before the index `at` of the expression
  * at `path`, as the engine says of the position its walk reported, and adds the one that is picked.
  */
@@ -608,13 +600,23 @@ export function MethodInsertion({
                   insertionPoint !== null,
                   typed,
                   (_name, picked) => {
-                    fresh.mark(freshKey(step.id, under(path, methodSegment(at))));
-                    void edits.insertMethod(
-                      path,
-                      at,
-                      picked.id,
-                      insertionPointRequestOf(insertionPoint),
-                    );
+                    void edits
+                      .insertMethod(path, at, picked.id, insertionPointRequestOf(insertionPoint))
+                      .then((sent) => {
+                        // The methods are drawn by their indices: until the edit is made, the one
+                        // at `at` is another, whose list is not to be opened.
+                        if (sent.status === 'edited') {
+                          fresh.mark(
+                            freshKey(
+                              step.id,
+                              firstArgumentPath(
+                                catalogue.entries.get(picked.id) ?? null,
+                                under(path, methodSegment(at)),
+                              ),
+                            ),
+                          );
+                        }
+                      });
                   },
                 ),
               wraps: () =>

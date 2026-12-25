@@ -1005,6 +1005,7 @@ function OneDrawing({
           openId={openId}
           item={item}
           optional={optional}
+          inMethod={around.method !== undefined}
           onSet={onSet}
         />
       );

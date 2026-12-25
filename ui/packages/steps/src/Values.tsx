@@ -10,7 +10,17 @@
 import { useCallback, useContext, useState } from 'react';
 
 import type { Look, OfferGroup, Tone } from '@dageist/design';
-import { FreshContext, Hint, Line, Lines, OfferList, Popover, Picker } from '@dageist/design';
+import {
+  CloseBracket,
+  FreshContext,
+  Hint,
+  Line,
+  Lines,
+  OfferList,
+  OpenBracket,
+  Popover,
+  Picker,
+} from '@dageist/design';
 import type {
   ArgumentRequest,
   ArgumentView,
@@ -83,6 +93,7 @@ import type { ValueDrawing, WordShape } from './model/words';
 import {
   OFFERED_INPUTS,
   columnInsertion,
+  expressionBodyOf,
   lineDrawing,
   listsExpressionRow,
   valueDrawing,
@@ -143,6 +154,8 @@ export interface ValueSlotProps {
   readonly item?: ItemPlace | undefined;
   /** Whether the slot may stay empty. An empty slot shows as a mistake otherwise. */
   readonly optional?: boolean | undefined;
+  /** Whether the value is given to a method, whose expression goes on after it. */
+  readonly inMethod?: boolean | undefined;
   /** Says what the person picked for it. */
   readonly onSet: (request: ValueRequest) => void;
 }
@@ -172,6 +185,7 @@ export function ValueSlot({
   openId,
   item,
   optional = false,
+  inMethod = false,
   onSet,
 }: ValueSlotProps): React.JSX.Element {
   const catalogue = useCatalogue();
@@ -254,6 +268,11 @@ export function ValueSlot({
 
   if (drawing.drawn === 'expression' && expression !== null && path !== null) {
     // An expression is written where it stands. Its root takes the whole expression away.
+    // Round brackets part the methods of an expression inside a method from the methods that follow
+    // it, as in Python. One that is set out on lines of its own needs none.
+    const { body } = expressionBodyOf(expression);
+    const grouped =
+      inMethod && expression.methods.length > 0 && body !== 'when' && body !== 'function';
     const remove = 'Remove the expression';
     const place: PlaceActions =
       item === undefined
@@ -271,7 +290,9 @@ export function ValueSlot({
         : { part: item.part, made: { remove: { label: remove, onPress: item.onRemove } } };
     return (
       <ContextPositionsContext.Provider value={contextPositions ?? NO_CONTEXT_POSITIONS}>
+        {grouped && <OpenBracket kind="group" />}
         <ExpressionBlocks expression={expression} path={path} schema={schema} place={place} />
+        {grouped && <CloseBracket kind="group" />}
       </ContextPositionsContext.Provider>
     );
   }

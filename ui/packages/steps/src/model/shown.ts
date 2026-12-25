@@ -113,12 +113,7 @@ class Walk {
     const entry = this.entryOf(call);
     const rule = argumentRule(entry);
     const given = rule === null ? undefined : namedArgumentOf(call, rule.parameter.name);
-    if (rule !== null && isArgumentDrawn(rule.parameter, given, false)) {
-      this.add('argument');
-      if (rule.parameter.shape.shape === 'many' && given?.kind === 'list') {
-        if (given.items.length > 0) this.add('argumentItem');
-      }
-    }
+    if (rule !== null && isArgumentDrawn(rule.parameter, given, false)) this.add('argument');
     this.options(methodOptionParameters(entry), call);
   }
 

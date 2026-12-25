@@ -40,6 +40,20 @@ interface Listing {
   readonly onType?: ((typed: string) => void) | undefined;
 }
 
+/**
+ * Holds whether the list of a slot is open: as soon as the slot is shown where `openNow` says so, and
+ * as soon as it says so for a slot that is shown already.
+ */
+function useOpen(openNow: boolean): [boolean, (open: boolean) => void] {
+  const [open, setOpen] = useState(openNow);
+  const [asked, setAsked] = useState(openNow);
+  if (asked !== openNow) {
+    setAsked(openNow);
+    if (openNow) setOpen(true);
+  }
+  return [open, setOpen];
+}
+
 /** What a slot that holds one thing shows and offers. */
 export interface PickerProps extends Listing {
   readonly label: string;
@@ -79,7 +93,7 @@ export function Picker({
   onType,
   buttonRef,
 }: PickerProps): React.JSX.Element {
-  const [open, setOpen] = useState(openNow);
+  const [open, setOpen] = useOpen(openNow);
   const reportOpen = useEffectEvent((now: boolean) => {
     onOpenChange?.(now);
   });
@@ -98,7 +112,7 @@ export function Picker({
   );
   const close = useCallback(() => {
     setOpen(false);
-  }, []);
+  }, [setOpen]);
   const actions: ListAction[] = [];
   if (names && button !== null) {
     for (const action of sideActions) {
@@ -211,7 +225,7 @@ export function MultiPicker({
   onOpenChange,
   onType,
 }: MultiPickerProps): React.JSX.Element {
-  const [open, setOpen] = useState(openNow);
+  const [open, setOpen] = useOpen(openNow);
   const reportOpen = useEffectEvent((now: boolean) => {
     onOpenChange?.(now);
   });
@@ -221,7 +235,7 @@ export function MultiPicker({
   const [picker, setPicker] = useState<HTMLSpanElement | null>(null);
   const close = useCallback(() => {
     setOpen(false);
-  }, []);
+  }, [setOpen]);
   const toggle = (): void => {
     setOpen(!open);
   };
