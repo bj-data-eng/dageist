@@ -203,6 +203,10 @@ impl FrameScans for RecoveringEngine {
             .push((std::ptr::from_ref(request).addr(), request.deadline()));
         Ok(frame)
     }
+
+    fn empty_frame(&self, request: &RequestContext) -> OperationResult<Frame> {
+        self.native[self.generation()].empty_frame(request)
+    }
 }
 
 impl FrameSchemas for RecoveringEngine {

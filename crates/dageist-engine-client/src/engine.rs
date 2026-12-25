@@ -29,6 +29,10 @@ impl FrameScans for EngineClient {
     ) -> OperationResult<Frame> {
         EngineClient::scan(self, request, path, format)
     }
+
+    fn empty_frame(&self, request: &RequestContext) -> OperationResult<Frame> {
+        EngineClient::empty_frame(self, request)
+    }
 }
 
 impl FrameSchemas for EngineClient {

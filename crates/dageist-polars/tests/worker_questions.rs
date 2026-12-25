@@ -23,8 +23,8 @@ use dageist_engine_contract::wire::{Capability, CompatibilityDigest, FrameKind, 
 use dageist_engine_contract::{
     Block, ColumnDescription, ColumnInfo, ConnectedColumn, DocumentDtype, Dtype, EngineError,
     FileFormat, FirstValues, Frame, InputDescription, InputError, InputKind, Inputs, ListOrigin,
-    LiteralValue, Origin, RequestContext, SampleSpec, Scalar, ScalarValue, TableMetadata, TableRef,
-    TimeUnit, TimeZonePolicy,
+    LiteralValue, Origin, RequestContext, SampleSpec, Scalar, ScalarValue, Schema, TableMetadata,
+    TableRef, TimeUnit, TimeZonePolicy,
 };
 use dageist_polars::InProcessEngine;
 use dageist_test_support::corpus::timing_table;
@@ -840,6 +840,22 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
             ("row_days", "Int64"),
         ]
     );
+
+    // The empty table has no column and no row, in the worker as in process.
+    for engine in [&local as &dyn PolarsEngine, portable] {
+        let empty = engine.empty_frame(&request).expect("plan the empty table");
+        assert_eq!(
+            engine.schema(&request, &empty).expect("its schema"),
+            Schema::default()
+        );
+        let rows = engine
+            .working_rows(&request, &empty, 10, &|| false)
+            .expect("read the empty table")
+            .expect("its rows");
+        let preview = engine.render_preview(&request, &rows).expect("its preview");
+        assert!(preview.columns().is_empty());
+        assert!(preview.rows().is_empty());
+    }
 
     let literal = LiteralValue::Integer(7);
     for engine in [&local as &dyn PolarsEngine, portable] {

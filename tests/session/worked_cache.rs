@@ -216,6 +216,10 @@ impl FrameScans for TestEngine {
         }
         Ok(frame)
     }
+
+    fn empty_frame(&self, request: &RequestContext) -> OperationResult<EngineFrame> {
+        self.native().empty_frame(request)
+    }
 }
 
 impl FrameColumns for TestEngine {

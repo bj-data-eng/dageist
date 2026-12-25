@@ -66,6 +66,10 @@ impl FrameScans for Recording {
         self.record(Operation::Scan);
         Ok(frame)
     }
+
+    fn empty_frame(&self, request: &RequestContext) -> OperationResult<Frame> {
+        self.native.empty_frame(request)
+    }
 }
 
 impl FrameColumns for Recording {

@@ -48,6 +48,7 @@ pub(super) enum Operation {
         path: PathBuf,
         format: FileFormat,
     },
+    EmptyFrame,
     Schema(Result<Frame, EngineError>),
     Columns(Result<Frame, EngineError>),
     WorkingRows {
@@ -90,6 +91,7 @@ pub(super) enum Operation {
 /// operation it refused.
 pub(super) enum Refusal {
     Scan(WireEngineError),
+    EmptyFrame(WireEngineError),
     /// The collection keeps the stop signal an admitted one has, as its caller settles it.
     WorkingRows(WireEngineError, StopSignal),
     ReadColumn(WireInputError),
@@ -111,6 +113,10 @@ impl Refusal {
                 .admit_lease()
                 .err()
                 .map(|error| Self::Scan(refused(error))),
+            WireOperation::EmptyFrame => resources
+                .admit_lease()
+                .err()
+                .map(|error| Self::EmptyFrame(refused(error))),
             WireOperation::WorkingRows { rows, .. } => Limit::WorkingRows
                 .check(*rows)
                 .and_then(|()| resources.admit_lease())
@@ -152,6 +158,7 @@ impl Refusal {
     fn reply(&self) -> WireReply {
         match self {
             Self::Scan(error) => WireReply::Scan(WireResult::Rejected(error.clone())),
+            Self::EmptyFrame(error) => WireReply::EmptyFrame(WireResult::Rejected(error.clone())),
             Self::WorkingRows(error, _) => {
                 WireReply::WorkingRows(WireResult::Rejected(error.clone()))
             }
@@ -171,6 +178,7 @@ impl Refusal {
         match self {
             Self::WorkingRows(_, stop) => Some(stop),
             Self::Scan(_)
+            | Self::EmptyFrame(_)
             | Self::ReadColumn(_)
             | Self::LoadKeys(_)
             | Self::OpenParquet(_)
@@ -182,6 +190,7 @@ impl Refusal {
     fn kind(&self) -> OperationKind {
         match self {
             Self::Scan(_) => OperationKind::Scan,
+            Self::EmptyFrame(_) => OperationKind::EmptyFrame,
             Self::WorkingRows(..) => OperationKind::WorkingRows,
             Self::ReadColumn(_) => OperationKind::ReadColumn,
             Self::LoadKeys(_) => OperationKind::LoadKeys,
@@ -244,6 +253,7 @@ impl Operation {
                 path: path.into_path().map_err(WorkerError::Model)?,
                 format: format.into(),
             }),
+            WireOperation::EmptyFrame => Ok(Self::EmptyFrame),
             WireOperation::Schema { frame } => Ok(Self::Schema(frames.frame(frame)?)),
             WireOperation::Columns { frame } => Ok(Self::Columns(frames.frame(frame)?)),
             WireOperation::WorkingRows { frame, rows } => {
@@ -313,6 +323,7 @@ impl Operation {
             | Self::Document(_)
             | Self::Ask(_)
             | Self::Scan { .. }
+            | Self::EmptyFrame
             | Self::Schema(_)
             | Self::Columns(_)
             | Self::WorkingRows { .. }
@@ -336,6 +347,7 @@ impl Operation {
             | Self::Ask(_)
             | Self::Memory
             | Self::Scan { .. }
+            | Self::EmptyFrame
             | Self::Schema(_)
             | Self::Columns(_)
             | Self::RenderPreview(_)
@@ -357,6 +369,7 @@ impl Operation {
             | Self::Ask(_)
             | Self::Memory
             | Self::Scan { .. }
+            | Self::EmptyFrame
             | Self::Schema(_)
             | Self::Columns(_)
             | Self::WorkingRows { .. }
@@ -382,6 +395,7 @@ impl Operation {
             Self::Refused(_) | Self::Memory => false,
             Self::Ask(_)
             | Self::Scan { .. }
+            | Self::EmptyFrame
             | Self::ParseParameter { .. }
             | Self::GenerateSample { .. }
             | Self::LoadKeys { .. }
@@ -411,6 +425,7 @@ impl Operation {
             Self::Ask(_) => OperationKind::Ask,
             Self::Memory => OperationKind::Memory,
             Self::Scan { .. } => OperationKind::Scan,
+            Self::EmptyFrame => OperationKind::EmptyFrame,
             Self::Schema(_) => OperationKind::Schema,
             Self::Columns(_) => OperationKind::Columns,
             Self::WorkingRows { .. } => OperationKind::WorkingRows,
@@ -458,6 +473,7 @@ impl Operation {
             Self::Scan { path, format } => {
                 return Ok(Outcome::Scanned(engine.scan(context, &path, format)));
             }
+            Self::EmptyFrame => return Ok(Outcome::EmptyFrame(engine.empty_frame(context))),
             Self::Schema(frame) => schema_reply(
                 frame
                     .map_err(QueryError::Rejected)
@@ -607,6 +623,7 @@ pub(super) enum Outcome {
     Reply(WireReply),
     Document(OperationResult<Option<dageist_engine_contract::DocumentExecution>>),
     Scanned(OperationResult<Frame>),
+    EmptyFrame(OperationResult<Frame>),
     Materialized(OperationResult<Option<WorkingRows>>),
     Connected(InputResult<ConnectedColumn>),
     LoadedKeys(OperationResult<Table>),
@@ -1030,6 +1047,12 @@ mod tests {
         let WireReply::Scan(WireResult::Rejected(error)) = refused_reply(admitted_scan(&resources))
         else {
             panic!("a scan past the lease limit must be refused");
+        };
+        assert!(error.into_model().to_string().contains("leases"));
+        let empty =
+            Operation::admit(WireOperation::EmptyFrame, &resources).expect("admit the empty table");
+        let WireReply::EmptyFrame(WireResult::Rejected(error)) = refused_reply(empty) else {
+            panic!("an empty table past the lease limit must be refused");
         };
         assert!(error.into_model().to_string().contains("leases"));
 

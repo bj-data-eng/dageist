@@ -34,6 +34,7 @@ impl FrameCaching for CountedFailure {}
 impl FrameScans for CountedFailure {
     unexpected_operations! {
         scan(_cx: &RequestContext, _path: &Path, _format: FileFormat) -> OperationResult<Frame>;
+        empty_frame(_cx: &RequestContext) -> OperationResult<Frame>;
     }
 }
 

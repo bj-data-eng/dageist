@@ -378,6 +378,7 @@ pub dageist_engine_contract::wire::OperationKind::Block
 pub dageist_engine_contract::wire::OperationKind::Columns
 pub dageist_engine_contract::wire::OperationKind::DescribeInputs
 pub dageist_engine_contract::wire::OperationKind::Document
+pub dageist_engine_contract::wire::OperationKind::EmptyFrame
 pub dageist_engine_contract::wire::OperationKind::GenerateSample
 pub dageist_engine_contract::wire::OperationKind::LoadKeys
 pub dageist_engine_contract::wire::OperationKind::Memory
@@ -634,6 +635,7 @@ pub dageist_engine_contract::wire::WireOperation::Columns
 pub dageist_engine_contract::wire::WireOperation::Columns::frame: dageist_engine_contract::wire::WireHandle
 pub dageist_engine_contract::wire::WireOperation::DescribeInputs(dageist_engine_contract::wire::WireInputs)
 pub dageist_engine_contract::wire::WireOperation::Document(dageist_engine_contract::wire::WireDocumentRequest)
+pub dageist_engine_contract::wire::WireOperation::EmptyFrame
 pub dageist_engine_contract::wire::WireOperation::GenerateSample
 pub dageist_engine_contract::wire::WireOperation::GenerateSample::directory: dageist_engine_contract::wire::NativePath
 pub dageist_engine_contract::wire::WireOperation::GenerateSample::spec: dageist_engine_contract::wire::WireSampleSpec
@@ -795,6 +797,7 @@ pub dageist_engine_contract::wire::WireReply::Block(dageist_engine_contract::wir
 pub dageist_engine_contract::wire::WireReply::Columns(dageist_engine_contract::wire::WireResult<alloc::vec::Vec<dageist_engine_contract::wire::WireColumnDescription>, dageist_engine_contract::wire::WireEngineError>)
 pub dageist_engine_contract::wire::WireReply::DescribeInputs(dageist_engine_contract::wire::WireResult<alloc::vec::Vec<dageist_engine_contract::wire::WireInputDescription>, dageist_engine_contract::wire::WireInputError>)
 pub dageist_engine_contract::wire::WireReply::Document(dageist_engine_contract::wire::WireResult<core::option::Option<dageist_engine_contract::wire::WireDocumentExecution>, dageist_engine_contract::wire::WireEngineError>)
+pub dageist_engine_contract::wire::WireReply::EmptyFrame(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireHandle, dageist_engine_contract::wire::WireEngineError>)
 pub dageist_engine_contract::wire::WireReply::GenerateSample(dageist_engine_contract::wire::WireResult<alloc::vec::Vec<dageist_engine_contract::wire::NativePath>, dageist_engine_contract::wire::WireEngineError>)
 pub dageist_engine_contract::wire::WireReply::LoadKeys(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireHandle, dageist_engine_contract::wire::WireEngineError>)
 pub dageist_engine_contract::wire::WireReply::Memory(dageist_engine_contract::wire::WireMemory)
@@ -2023,6 +2026,7 @@ pub fn dageist_engine_contract::FrameColumns::columns(&self, request: &dageist_e
 pub trait dageist_engine_contract::FrameRows
 pub fn dageist_engine_contract::FrameRows::working_rows(&self, request: &dageist_engine_contract::RequestContext, frame: &dageist_engine_contract::Frame, rows: usize, stop: &dyn core::ops::function::Fn() -> bool) -> dageist_engine_contract::OperationResult<core::option::Option<dageist_engine_contract::WorkingRows>>
 pub trait dageist_engine_contract::FrameScans
+pub fn dageist_engine_contract::FrameScans::empty_frame(&self, request: &dageist_engine_contract::RequestContext) -> dageist_engine_contract::OperationResult<dageist_engine_contract::Frame>
 pub fn dageist_engine_contract::FrameScans::scan(&self, request: &dageist_engine_contract::RequestContext, path: &std::path::Path, format: dageist_engine_contract::FileFormat) -> dageist_engine_contract::OperationResult<dageist_engine_contract::Frame>
 pub trait dageist_engine_contract::FrameSchemas
 pub fn dageist_engine_contract::FrameSchemas::schema(&self, request: &dageist_engine_contract::RequestContext, frame: &dageist_engine_contract::Frame) -> dageist_engine_contract::OperationResult<dageist_engine_contract::Schema>

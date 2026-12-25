@@ -65,6 +65,10 @@ impl FrameScans for InsideTheDocument {
     ) -> OperationResult<EngineFrame> {
         engine().scan(request, path, format)
     }
+
+    fn empty_frame(&self, request: &RequestContext) -> OperationResult<EngineFrame> {
+        engine().empty_frame(request)
+    }
 }
 
 impl FrameColumns for InsideTheDocument {
