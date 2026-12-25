@@ -55,13 +55,14 @@ const DRAWN_VALUES: [&str; 2] = ["Expr.sample", "Expr.list.sample"];
 
 /// The steps that give their rows in no order Polars keeps unless asked, each with what asks for
 /// it: a group by, a join, whose `maintain_order` is `none` unless a choice says otherwise, a
-/// `join_where`, which nothing asks an order of, and an update, whose `maintain_order` is `left`
-/// unless a choice says `none`.
-const UNORDERED_ROWS: [(&str, Asks); 4] = [
+/// `join_where` and a `union`, which nothing asks an order of, and an update, whose
+/// `maintain_order` is `left` unless a choice says `none`.
+const UNORDERED_ROWS: [(&str, Asks); 5] = [
     ("LazyFrame.group_by", Asks::Boolean("maintain_order")),
     ("LazyFrame.join", Asks::Choice("maintain_order")),
     ("LazyFrame.join_where", Asks::Nothing),
     ("LazyFrame.update", Asks::ChoiceOfNone("maintain_order")),
+    ("polars.union", Asks::Nothing),
 ];
 
 /// The sort, whose rows that tie on its keys come in any order unless `maintain_order` asks for

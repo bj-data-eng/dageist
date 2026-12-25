@@ -343,22 +343,24 @@ fn the_word_a_join_is_added_with_is_a_word_of_how_that_differs_from_its_default(
 }
 
 #[test]
-fn a_new_concat_takes_the_first_connected_table_or_none_and_fills_what_is_missing() {
-    for (tables, items) in [
-        (
-            &["lookup", "other"][..],
-            vec![Setting::Word("lookup".to_owned())],
-        ),
-        (&[][..], Vec::new()),
-    ] {
-        assert_eq!(
-            started("polars.concat", &["a"], tables),
-            [
-                ("items", Setting::List(items)),
-                ("how", Setting::Word("diagonal_relaxed".to_owned())),
-            ],
-            "{tables:?}"
-        );
+fn a_new_concat_and_union_take_the_first_connected_table_or_none_and_fill_what_is_missing() {
+    for id in ["polars.concat", "polars.union"] {
+        for (tables, items) in [
+            (
+                &["lookup", "other"][..],
+                vec![Setting::Word("lookup".to_owned())],
+            ),
+            (&[][..], Vec::new()),
+        ] {
+            assert_eq!(
+                started(id, &["a"], tables),
+                [
+                    ("items", Setting::List(items)),
+                    ("how", Setting::Word("diagonal_relaxed".to_owned())),
+                ],
+                "{id} {tables:?}"
+            );
+        }
     }
 }
 
@@ -497,8 +499,8 @@ fn every_argument_a_new_step_is_added_with_is_a_parameter_of_its_entry() {
         .iter()
         .filter_map(|entry| step_entry(entry, &frame).map(|added| (entry, added)))
         .collect();
-    // The fifty-three steps of the catalogue.
-    assert_eq!(steps.len(), 53);
+    // The fifty-four steps of the catalogue.
+    assert_eq!(steps.len(), 54);
     for (entry, added) in steps {
         for (name, _) in added.arguments() {
             assert!(

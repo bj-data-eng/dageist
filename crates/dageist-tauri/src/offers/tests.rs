@@ -1177,7 +1177,7 @@ fn every_step_of_the_list_that_can_be_added_is_named() {
     let named: Vec<String> = entries
         .iter()
         .map(|name| format!("LazyFrame.{name}"))
-        .chain(std::iter::once("polars.concat".to_owned()))
+        .chain(["polars.concat".to_owned(), "polars.union".to_owned()])
         .collect();
     assert_eq!(
         answer,

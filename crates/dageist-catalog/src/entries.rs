@@ -5644,6 +5644,20 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Function,
     },
     Entry {
+        id: EntryId("polars.union"),
+        family: Family::Steps,
+        accepts: &[],
+        // The table of the step is the first of the tables, and `items` holds those after it.
+        parameters: &[
+            required("items", Kind::Table, Shape::Many),
+            optional("how", Kind::Choice(CONCAT_HOW), Shape::One, "'vertical'").keyword_only(),
+            // Deprecated, so no step gives it: `omitted.rs` lists it.
+            boolean("strict", "None").keyword_only().not_offered(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
         id: EntryId("polars.when"),
         family: Family::Condition,
         accepts: &[],

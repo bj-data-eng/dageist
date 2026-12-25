@@ -1,7 +1,10 @@
 //! The steps that put several tables together, built through the catalogue. The expected values
-//! are what Python Polars 2.2.0 gives of `pl.concat` of the same tables, derived by hand.
+//! are what Python Polars 2.2.0 gives of `pl.concat` and `pl.union` of the same tables, derived by
+//! hand.
 
-use polars::prelude::{DataFrame, DataType, DslPlan, Engine, IntoLazy, LazyFrame, df};
+use polars::prelude::{
+    DataFrame, DataType, DslPlan, Engine, IntoLazy, LazyFrame, MaintainOrderJoin, df,
+};
 
 use crate::catalog::{Argument, Arguments};
 
@@ -150,21 +153,23 @@ fn one_table_is_given_back_whatever_the_options() {
 }
 
 #[test]
-fn a_concat_given_no_how_puts_the_rows_below_and_takes_one_schema() {
-    // `pl.concat([lf, other])` is `vertical`: the rows of `other` below those of `lf`. Python
-    // refuses a `k` of another dtype at schema resolution, and other names when it collects the
-    // rows.
-    let built = |other: LazyFrame| {
-        let arguments = Arguments::new().with("items", tables(vec![other]));
-        step("polars.concat", first(), &arguments).expect("a concat")
-    };
-    let mut rows = integers(&run(built(second())), "k");
-    rows.sort_unstable();
-    assert_eq!(rows, [1, 2, 3].map(Some));
-    let floats = df!("k" => [0.5_f64], "v" => ["c"]).expect("a table").lazy();
-    assert!(built(floats).collect_schema().is_err());
-    let renamed = df!("x" => [3_i64], "y" => ["c"]).expect("a table").lazy();
-    assert!(built(renamed).collect().is_err());
+fn a_concat_and_a_union_given_no_how_put_the_rows_below_and_take_one_schema() {
+    // `pl.concat([lf, other])` and `pl.union([lf, other])` are `vertical`: the rows of `other`
+    // below those of `lf`. Python refuses a `k` of another dtype at schema resolution, and
+    // other names when it collects the rows.
+    for entry in ["polars.concat", "polars.union"] {
+        let built = |other: LazyFrame| {
+            let arguments = Arguments::new().with("items", tables(vec![other]));
+            step(entry, first(), &arguments).expect("a step")
+        };
+        let mut rows = integers(&run(built(second())), "k");
+        rows.sort_unstable();
+        assert_eq!(rows, [1, 2, 3].map(Some), "{entry}");
+        let floats = df!("k" => [0.5_f64], "v" => ["c"]).expect("a table").lazy();
+        assert!(built(floats).collect_schema().is_err(), "{entry}");
+        let renamed = df!("x" => [3_i64], "y" => ["c"]).expect("a table").lazy();
+        assert!(built(renamed).collect().is_err(), "{entry}");
+    }
 }
 
 #[test]
@@ -436,5 +441,99 @@ fn the_joins_of_an_align_are_paired_as_python_pairs_them() {
     }
     for how in ["align_left", "align_right"] {
         assert_eq!(paired(4, how), "(((tt)t)t)", "{how}");
+    }
+}
+
+/// The step `polars.union` of [`first`] and `others`, with `how`.
+fn united(others: Vec<LazyFrame>, how: &str) -> LazyFrame {
+    let arguments = Arguments::new()
+        .with("items", tables(others))
+        .with("how", choice(how));
+    step("polars.union", first(), &arguments).expect("a union")
+}
+
+/// The rows of `frame` in the order of the strings of `v`, for a `union` keeps no order.
+fn by_v(frame: LazyFrame) -> DataFrame {
+    run(frame.sort_by_exprs([polars::prelude::col("v")], Default::default()))
+}
+
+#[test]
+fn a_union_puts_the_tables_together_as_concat_does_in_no_order() {
+    // The rows of `pl.union` of the same tables, sorted by `v`.
+    let result = by_v(united(vec![second()], "vertical"));
+    assert_eq!(integers(&result, "k"), [1, 2, 3].map(Some));
+    assert_eq!(strings(&result, "v"), some(&["a", "b", "c"]));
+    let other = df!("x" => [7_i64], "v" => ["d"]).expect("a table").lazy();
+    let result = by_v(united(vec![other], "diagonal"));
+    assert_eq!(column_names(&result), ["k", "v", "x"]);
+    assert_eq!(integers(&result, "x"), [None, None, Some(7)]);
+    let half = df!("k" => [2.5_f64], "v" => ["h"]).expect("a table").lazy();
+    let result = by_v(united(vec![half], "diagonal_relaxed"));
+    assert_eq!(floats(&result, "k"), [1.0, 2.0, 2.5].map(Some));
+    let other = df!("x" => [10_i64]).expect("a table").lazy();
+    let result = by_v(united(vec![other], "horizontal_extend"));
+    assert_eq!(integers(&result, "x"), [Some(10), None]);
+    let keys = df!("k" => [2_i64, 3], "w" => [20_i64, 30])
+        .expect("a table")
+        .lazy();
+    let result = by_v(united(vec![keys], "align_inner"));
+    assert_eq!(integers(&result, "k"), [Some(2)]);
+    assert_eq!(integers(&result, "w"), [Some(20)]);
+}
+
+#[test]
+fn a_union_asks_polars_for_no_order_and_computes_the_tables_in_parallel() {
+    for how in [
+        "vertical",
+        "vertical_relaxed",
+        "diagonal",
+        "diagonal_relaxed",
+    ] {
+        let DslPlan::Union { args, .. } = united(vec![second()], how).logical_plan else {
+            panic!("a union");
+        };
+        assert!(!args.maintain_order, "{how}");
+        assert!(args.parallel, "{how}");
+        assert!(!args.rechunk, "{how}");
+    }
+    for how in ["horizontal", "horizontal_extend"] {
+        let DslPlan::HConcat { options, .. } = united(vec![second()], how).logical_plan else {
+            panic!("a horizontal concat");
+        };
+        assert!(options.parallel, "{how}");
+    }
+    // An alignment asks its joins and its sort for no order, where `concat` asks for one.
+    let keys = || {
+        df!("k" => [2_i64], "w" => [20_i64])
+            .expect("a table")
+            .lazy()
+    };
+    for (built, ordered) in [
+        (united(vec![keys()], "align"), false),
+        (concatenated(vec![keys()], "align"), true),
+    ] {
+        let DslPlan::Select { input, .. } = built.logical_plan else {
+            panic!("a select");
+        };
+        let DslPlan::Sort {
+            input,
+            sort_options,
+            ..
+        } = input.as_ref()
+        else {
+            panic!("a sort");
+        };
+        assert_eq!(sort_options.maintain_order, ordered);
+        let DslPlan::Join { options, .. } = input.as_ref() else {
+            panic!("a join");
+        };
+        assert_eq!(
+            options.args.maintain_order,
+            if ordered {
+                MaintainOrderJoin::RightLeft
+            } else {
+                MaintainOrderJoin::None
+            }
+        );
     }
 }

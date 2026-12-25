@@ -25,7 +25,7 @@ the facts that span several steps and the facts of single steps that no rule or 
 
 ## Steps On Several Tables
 
-`polars.concat` is a function of tables, not a method of a `LazyFrame`. The table
+`polars.concat` and `polars.union` are functions of tables, not methods of a `LazyFrame`. The table
 of the step is the first table, and `items` holds the tables after it. An entry of `Applies::Frame`
 with an identifier that begins `polars.` is such a function. The text form writes one around the
 steps before it, as `is_of_tables` in [`names.rs`](../../../../crates/dageist-text/src/names.rs)

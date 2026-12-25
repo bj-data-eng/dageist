@@ -508,6 +508,7 @@ describe('which steps can be added', () => {
       'LazyFrame.with_columns_seq',
       'LazyFrame.with_row_index',
       'polars.concat',
+      'polars.union',
     ]);
   });
 

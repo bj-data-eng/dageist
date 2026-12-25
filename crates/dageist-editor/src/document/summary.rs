@@ -145,7 +145,7 @@ impl Step {
                 };
                 say.phrase(SummaryPhrase::PivotedOn { column: &column })
             }
-            "polars.concat" => say.tables(&keys(&["items"])),
+            "polars.concat" | "polars.union" => say.tables(&keys(&["items"])),
             // Any other step is said by the first thing it is given that is not a Boolean.
             _ => call
                 .arguments()

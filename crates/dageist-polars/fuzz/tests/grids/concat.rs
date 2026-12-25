@@ -1,6 +1,6 @@
-//! The grids of this file hold to Polars the step `polars.concat`, which puts the table of the
-//! step together with the tables of `items`. They check that the walk and Polars both allow or
-//! both refuse the step of each cell, with every word `how` offers.
+//! The grids of this file hold to Polars the steps `polars.concat` and `polars.union`, which put
+//! the table of the step together with the tables of `items`. They check that the walk and Polars
+//! both allow or both refuse the step of each cell, with every word `how` offers.
 //!
 //! Polars resolves the schema of the tables as the catalogue's words say: the vertical forms take
 //! tables of one width, the diagonal forms match columns by name, the relaxed forms cast each table
@@ -24,7 +24,7 @@
 //!   two, in every `how` that reads a dtype;
 //! - one to four tables that differ in the names, the order and the number of their columns, and in
 //!   their heights, in every `how`;
-//! - `rechunk`, `parallel` and `strict` in every `how`.
+//! - `rechunk`, `parallel` and `strict` of `concat`, and `strict` of `union`, in every `how`.
 //!
 //! The grids compare what is allowed and refused. The value tests of the builder hold the rows.
 
@@ -45,7 +45,10 @@ fn question() -> Question {
 
 /// The steps that put several tables together.
 fn entries() -> Choices<&'static str> {
-    Choices::of("entry", [("concat", "polars.concat")])
+    Choices::of(
+        "entry",
+        [("concat", "polars.concat"), ("union", "polars.union")],
+    )
 }
 
 /// Every word the catalogue offers for `how`.
@@ -656,6 +659,22 @@ fn concat_options_verdicts() -> Verdicts<Outcome> {
         })
 }
 
+/// The one option of `union`.
+fn union_options_verdicts() -> Verdicts<Outcome> {
+    Grid::<Options>::new("union-options")
+        .axis(option("strict"), |point, given| point.given[2] = *given)
+        .axis(shapes_of_the_options(), |point, shape| point.shape = shape)
+        .axis(heights(), |point, heights| point.heights = Some(*heights))
+        .axis(hows(), |point, how| point.how = how)
+        .axis(engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| {
+            judged_options(&Options {
+                entry: "polars.union",
+                ..point.clone()
+            })
+        })
+}
+
 /// The words of `how` that take the columns as they are.
 const AS_THEY_ARE: [&str; 2] = ["vertical", "diagonal"];
 
@@ -1119,7 +1138,7 @@ fn a_concat_of_each_pair_of_schemas_is_what_polars_says() {
     );
 }
 
-/// What the walk and Polars say of the options.
+/// What the walk and Polars say of the options, of either step.
 fn known_of_the_options() -> [Known<Kind>; 4] {
     [
         heights_differ(Pattern::new().is("shape", "columns apart")),
@@ -1138,4 +1157,9 @@ fn known_of_the_options() -> [Known<Kind>; 4] {
 #[test]
 fn a_concat_with_each_option_is_what_polars_says() {
     concat_options_verdicts().assert_agree(&known_of_the_options(), 100);
+}
+
+#[test]
+fn a_union_with_each_option_is_what_polars_says() {
+    union_options_verdicts().assert_agree(&known_of_the_options(), 50);
 }

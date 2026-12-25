@@ -3260,6 +3260,36 @@ hint = "raise an error for an out-of-bounds index instead of ignoring it"
 name = "element"
 hint = "element being evaluated in an eval or filter expression"
 
+[entries."polars.union"]
+name = "union"
+hint = "tables put together as concat puts them, with no order of the rows kept"
+head = "Union tables"
+
+[entries."polars.union".parameters.items]
+name = "items"
+hint = "tables after this table, in order"
+
+[entries."polars.union".parameters.how]
+name = "how"
+hint = "vertical forms put the rows below one another, horizontal forms the columns side by side, align forms join the tables by the columns every table has; relaxed forms cast to a supertype, diagonal forms fill missing columns with null"
+
+[entries."polars.union".parameters.how.choices]
+vertical = "vertical"
+vertical_relaxed = "vertical_relaxed"
+diagonal = "diagonal"
+diagonal_relaxed = "diagonal_relaxed"
+horizontal = "horizontal"
+horizontal_extend = "horizontal_extend"
+align = "align"
+align_full = "align_full"
+align_inner = "align_inner"
+align_left = "align_left"
+align_right = "align_right"
+
+[entries."polars.union".parameters.strict]
+name = "strict"
+hint = "deprecated: omit it, and use horizontal_extend to pad a shorter table"
+
 [entries."polars.when"]
 name = "when"
 hint = "start of a when-then-otherwise expression"

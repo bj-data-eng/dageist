@@ -50,7 +50,7 @@ describe('the steps the editor offers', () => {
       'LazyFrame.join',
       'LazyFrame.pivot',
     ]);
-    expect(plain).toHaveLength(45);
+    expect(plain).toHaveLength(46);
     expect(plain.slice(0, 6)).toEqual([
       // Add column sequentially, Add row index, Bottom k rows, Cast columns, Clear table,
       // Concatenate tables.
@@ -68,7 +68,7 @@ describe('the steps the editor offers', () => {
     const everyStep = catalogue.view.entries.filter(isStep).map((entry) => entry.id);
 
     expect(sorted([...headed, ...plain])).toEqual(sorted(everyStep));
-    expect(everyStep).toHaveLength(53);
+    expect(everyStep).toHaveLength(54);
     expect(isStep(entryOf('Expr.abs'))).toBe(false);
   });
 

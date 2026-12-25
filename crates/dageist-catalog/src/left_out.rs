@@ -174,12 +174,12 @@ pub fn left_out() -> &'static [LeftOut] {
 //
 // Forms of a catalogued parameter that wait:
 //
-// - `items` of `polars.concat` takes in Python any tables and in any order. A step holds the table
-//   it is given as the first one, and `items` holds the tables after it. That table in another
-//   position, or twice, waits for a way to write it among the items.
-// - `items` of `polars.concat` also takes in Python a list of expressions, which gives an
-//   expression whatever `how` is, except that the align words raise. A step of a table takes
-//   tables. The expression form waits for an entry that is a function of expressions.
+// - `items` of `polars.concat` and `polars.union` takes in Python any tables and in any order. A
+//   step holds the table it is given as the first one, and `items` holds the tables after it. That
+//   table in another position, or twice, waits for a way to write it among the items.
+// - `items` of `polars.concat` and `polars.union` also takes in Python a list of expressions, which
+//   gives an expression whatever `how` is, except that the align words raise. A step of a table
+//   takes tables. The expression form waits for an entry that is a function of expressions.
 // - `columns` and `more_columns` of `Expr.exclude` and `polars.exclude` take in Python a name or a
 //   dtype, and not both. The catalogue takes the names. A dtype, where a class such as
 //   `pl.Datetime` stands for every time unit and time zone, waits for a parameter that holds names
@@ -395,6 +395,5 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.struct_with_fields", Reason::NotYetCatalogued),
     LeftOut::new("polars.sum", Reason::NeverOffered),
     LeftOut::new("polars.tail", Reason::NeverOffered),
-    LeftOut::new("polars.union", Reason::NotYetCatalogued),
     LeftOut::new("polars.var", Reason::NeverOffered),
 ];

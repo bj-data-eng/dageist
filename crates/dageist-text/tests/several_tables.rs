@@ -155,6 +155,23 @@ fn every_other_form_of_a_concat_is_refused() {
 }
 
 #[test]
+fn a_union_is_written_as_a_concat_is() {
+    let union = step(
+        "union",
+        "polars.union",
+        r#""items":{"list":[{"table":"other"}]},"how":{"choice":"align"}"#,
+    );
+    written_as(
+        &document(&[head("head"), union]),
+        "pl.union([lf.head(5), other], how=\"align\")\n",
+    );
+    assert!(matches!(
+        refused("lf.union([other])").problem(),
+        Problem::UnknownName(name) if name == "lf.union"
+    ));
+}
+
+#[test]
 fn a_refusal_of_an_item_names_its_text() {
     // The second item of the list is the first of `items`.
     let text = "pl.concat([lf, 1])";
@@ -164,12 +181,14 @@ fn a_refusal_of_an_item_names_its_text() {
 }
 
 #[test]
-fn a_concat_given_no_items_is_not_written() {
+fn a_concat_or_union_given_no_items_is_not_written() {
     // A list is how the text form holds the table of the step, so that no text leaves `items` out.
-    let held = document(&[head("head"), step("together", "polars.concat", "")]);
-    let error = write(&held).expect_err("not written");
-    assert_eq!(error.problem(), &WriteProblem::NoItems);
-    let items = Location::of_step(1, Some(StepId::new("together").expect("an id")))
-        .then(Segment::Parameter("items".to_owned()));
-    assert_eq!(error.location(), &items);
+    for entry in ["polars.concat", "polars.union"] {
+        let held = document(&[head("head"), step("together", entry, "")]);
+        let error = write(&held).expect_err("not written");
+        assert_eq!(error.problem(), &WriteProblem::NoItems, "{entry}");
+        let items = Location::of_step(1, Some(StepId::new("together").expect("an id")))
+            .then(Segment::Parameter("items".to_owned()));
+        assert_eq!(error.location(), &items, "{entry}");
+    }
 }

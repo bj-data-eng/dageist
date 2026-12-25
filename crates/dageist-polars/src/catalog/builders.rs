@@ -1166,6 +1166,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "polars.time_ranges",
         Build::Function(functions::polars_time_ranges),
     ),
+    ("polars.union", Build::Frame(several_tables::union_tables)),
     ("polars.when", Build::Condition(conditions::polars_when)),
     (
         "polars.zeros",

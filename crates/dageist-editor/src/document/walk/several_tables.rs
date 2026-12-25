@@ -1,4 +1,4 @@
-//! The checks of a step that puts several tables together, `concat`.
+//! The checks of a step that puts several tables together, `concat` or `union`.
 
 use super::arguments::option_words;
 use super::{Walker, schema_of_the_table};
@@ -7,12 +7,12 @@ use dageist_catalog::allowed::{forbids_concat, forbids_conversion};
 use dageist_engine_contract::{EngineError, Schema, Segment, Value};
 
 impl Walker<'_> {
-    /// `concat` puts the table of the step before the tables of `items`, and the rules judge the
-    /// columns of them all. With no table in `items` Python gives the table of the step back, and
-    /// no rule reads the tables. `strict` is a form the catalogue omits, refused whatever the
-    /// tables.
+    /// `concat` and `union` put the table of the step before the tables of `items`, and the rules
+    /// judge the columns of them all. With no table in `items` Python gives the table of the
+    /// step back, and no rule reads the tables. `strict` is a form the catalogue omits, refused
+    /// whatever the tables.
     pub(super) fn tables_put_together(&mut self) -> Result<(), EngineError> {
-        if self.step.entry_id() != "polars.concat" {
+        if !matches!(self.step.entry_id(), "polars.concat" | "polars.union") {
             return Ok(());
         }
         self.strict_is_omitted();

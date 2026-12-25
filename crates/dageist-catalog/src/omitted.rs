@@ -99,4 +99,14 @@ const OMITTED: &[OmittedForm] = &[
         bug: None,
         rule: "concat-takes-no-strict",
     },
+    OmittedForm {
+        entry: "polars.union",
+        parameter: "strict",
+        form: "`True` or `False`",
+        deprecation: "the `strict` parameter for `union` is deprecated. `how='horizontal'` already \
+        requires equal heights; omit `strict`.",
+        issue: "pola-rs/polars#27965",
+        bug: None,
+        rule: "concat-takes-no-strict",
+    },
 ];

@@ -1,4 +1,5 @@
-//! Builders of the steps that put several tables together, as Python Polars builds `concat`.
+//! Builders of the steps that put several tables together, as Python Polars builds `concat` and
+//! `union`.
 
 use super::super::{Arguments, BuildError, backend_error};
 use super::reading::{optional_boolean, refused};
@@ -10,13 +11,40 @@ use polars::prelude::{
     SortMultipleOptions, UnionArgs, col, concat, concat_lf_diagonal, concat_lf_horizontal,
 };
 
+/// Which function puts the tables together: `concat` keeps the order of the rows, and takes
+/// `rechunk` and `parallel`; `union` asks no order of Polars.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Puts {
+    Concat,
+    Union,
+}
+
 /// The table of the step and the tables of `items` put together, as Python builds `concat` of a
-/// list whose first item is that table. A list of one table is that table as it is, whatever the
-/// options. An `align` word reads no other option. Python refuses `strict=False` for `horizontal`
-/// and any `strict` for `horizontal_extend`, and warns of the others.
+/// list whose first item is that table.
 pub(super) fn concat_tables(
     frame: LazyFrame,
     arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    put_together(frame, arguments, Puts::Concat)
+}
+
+/// The table of the step and the tables of `items` put together, as Python builds `union` of a
+/// list whose first item is that table: as `concat`, with no order of the rows asked of Polars, no
+/// rechunk and the tables computed in parallel.
+pub(super) fn union_tables(
+    frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    put_together(frame, arguments, Puts::Union)
+}
+
+/// A list of one table is that table as it is, whatever the options. An `align` word reads no
+/// other option. Python refuses `strict=False` for `horizontal` and any `strict` for
+/// `horizontal_extend`, and warns of the others.
+fn put_together(
+    frame: LazyFrame,
+    arguments: &Arguments,
+    puts: Puts,
 ) -> Result<LazyFrame, BuildError> {
     let others = arguments.tables("items")?;
     if others.is_empty() {
@@ -29,7 +57,7 @@ pub(super) fn concat_tables(
     tables.push(own_plan(frame));
     tables.extend(others);
     if how.starts_with("align") {
-        return aligned(tables, how);
+        return aligned(tables, how, puts == Puts::Concat);
     }
     match (how, optional_boolean(arguments, "strict")?) {
         ("horizontal", Some(false)) => {
@@ -44,15 +72,19 @@ pub(super) fn concat_tables(
         }
         _ => {}
     }
-    let parallel = arguments.boolean("parallel", true)?;
-    let union = |to_supertypes| {
-        Ok::<_, BuildError>(UnionArgs {
-            rechunk: arguments.boolean("rechunk", false)?,
-            parallel,
-            to_supertypes,
-            maintain_order: true,
-            ..Default::default()
-        })
+    let (rechunk, parallel) = match puts {
+        Puts::Concat => (
+            arguments.boolean("rechunk", false)?,
+            arguments.boolean("parallel", true)?,
+        ),
+        Puts::Union => (false, true),
+    };
+    let union = |to_supertypes| UnionArgs {
+        rechunk,
+        parallel,
+        to_supertypes,
+        maintain_order: puts == Puts::Concat,
+        ..Default::default()
     };
     let horizontal = |strict| {
         concat_lf_horizontal(
@@ -65,10 +97,10 @@ pub(super) fn concat_tables(
         )
     };
     match how {
-        "vertical" => concat(&tables, union(false)?),
-        "vertical_relaxed" => concat(&tables, union(true)?),
-        "diagonal" => concat_lf_diagonal(&tables, union(false)?),
-        "diagonal_relaxed" => concat_lf_diagonal(&tables, union(true)?),
+        "vertical" => concat(&tables, union(false)),
+        "vertical_relaxed" => concat(&tables, union(true)),
+        "diagonal" => concat_lf_diagonal(&tables, union(false)),
+        "diagonal_relaxed" => concat_lf_diagonal(&tables, union(true)),
         "horizontal" => horizontal(true),
         _ => horizontal(false),
     }
@@ -79,8 +111,10 @@ pub(super) fn concat_tables(
 /// `align` word. Each table is joined with the next on those columns, which the join coalesces:
 /// `full` and `inner` as a balanced tree, `left` and `right` as a chain. The rows are sorted by
 /// those columns, and every column is selected in the order of its first appearance. A name is
-/// read as `col` reads it, as Python's join and select read it.
-fn aligned(tables: Vec<LazyFrame>, how: &str) -> Result<LazyFrame, BuildError> {
+/// read as `col` reads it, as Python's join and select read it. `ordered`, which `concat` is,
+/// joins in the order of the right table and then the left and sorts stably, and `union` asks for
+/// neither.
+fn aligned(tables: Vec<LazyFrame>, how: &str, ordered: bool) -> Result<LazyFrame, BuildError> {
     let mut schemas = Vec::with_capacity(tables.len());
     let mut names: Vec<PlSmallStr> = Vec::new();
     for table in &tables {
@@ -115,7 +149,11 @@ fn aligned(tables: Vec<LazyFrame>, how: &str) -> Result<LazyFrame, BuildError> {
             .on(&common)
             .how(join_type.clone())
             .coalesce(JoinCoalesce::CoalesceColumns)
-            .maintain_order(MaintainOrderJoin::RightLeft)
+            .maintain_order(if ordered {
+                MaintainOrderJoin::RightLeft
+            } else {
+                MaintainOrderJoin::None
+            })
             .finish()
             .map_err(backend_error)
     };
@@ -130,7 +168,7 @@ fn aligned(tables: Vec<LazyFrame>, how: &str) -> Result<LazyFrame, BuildError> {
     Ok(joined
         .sort_by_exprs(
             common,
-            SortMultipleOptions::default().with_maintain_order(true),
+            SortMultipleOptions::default().with_maintain_order(ordered),
         )
         .select(selected))
 }

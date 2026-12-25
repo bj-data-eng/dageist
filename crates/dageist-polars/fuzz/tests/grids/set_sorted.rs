@@ -397,7 +397,7 @@ fn joined(claim: &Claim<'_>, how: &str) -> Value {
     )
 }
 
-/// The other table put together with the table of the cell by `entry`, a `concat`.
+/// The other table put together with the table of the cell by `entry`, a `concat` or a `union`.
 fn put_together(entry: &str, how: &str) -> Value {
     then(
         entry,
@@ -423,9 +423,9 @@ const JOIN_WHERE_STEPS: [&str; 2] = [
 
 /// The catalogued steps that follow a claim: every step of a table, a join of every `how`, and an
 /// asof join, a `join_where` by an inequality, a merge and an update by the column, the other
-/// table of each as it is and holding the claim too. A `concat` puts that table below the table of
-/// the cell, and aligns the two by `align` and by `align_right`, which join them on every
-/// column and sort the rows by those.
+/// table of each as it is and holding the claim too. A `concat` and a `union` put that table below
+/// the table of the cell, and align the two by `align` and by `align_right`, which join them on
+/// every column and sort the rows by those.
 fn afters() -> Vec<After> {
     let mut steps = vec![
         after("sort as claimed", |claim| {
@@ -714,6 +714,21 @@ fn afters() -> Vec<After> {
             |_| put_together("polars.concat", "align_right"),
         ),
         after_join(
+            "union, vertical",
+            "union, vertical, the other table marked",
+            |_| put_together("polars.union", "vertical"),
+        ),
+        after_join(
+            "union, align",
+            "union, align, the other table marked",
+            |_| put_together("polars.union", "align"),
+        ),
+        after_join(
+            "union, align_right",
+            "union, align_right, the other table marked",
+            |_| put_together("polars.union", "align_right"),
+        ),
+        after_join(
             "update on the column",
             "update on the column, the other table marked",
             |claim| {
@@ -748,21 +763,21 @@ fn after_axis() -> Choices<usize> {
          does depends on which columns the finish reads",
     )
     .leave_out(
-        "`concat` with `vertical_relaxed`, `diagonal` or `diagonal_relaxed`",
+        "`concat` and `union` with `vertical_relaxed`, `diagonal` or `diagonal_relaxed`",
         "the two tables have the same columns and dtypes, so that Polars plans these as \
          `vertical`",
     )
     .leave_out(
-        "`concat` with `horizontal` or `horizontal_extend`",
+        "`concat` and `union` with `horizontal` or `horizontal_extend`",
         "every column name of one table is in the other, which Polars refuses side by side \
          whatever the claim",
     )
     .leave_out(
-        "`concat` with `align_full`",
+        "`concat` and `union` with `align_full`",
         "it is built as `align` is, with a full join",
     )
     .leave_out(
-        "`concat` with `align_inner` or `align_left`",
+        "`concat` and `union` with `align_inner` or `align_left`",
         "the plan of each differs from that of `align` in the type of its join alone, on tables \
          with rows and with none. The join is on every column, more than a claim names, so that \
          no engine of Polars joins by the order of the claim",
@@ -1422,7 +1437,7 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
         );
     }
     if cfg!(debug_assertions) {
-        // A vertical `concat` appends the column of the other table, and `unpivot`
+        // A vertical `concat` and `union` append the column of the other table, and `unpivot`
         // repeats the index column by appending it to itself, a `Boolean` one too.
         let appended: Vec<String> = unordered
             .iter()
@@ -1439,6 +1454,7 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
                         "step",
                         [
                             "concat, vertical, the other table marked",
+                            "union, vertical, the other table marked",
                         ],
                     )
                     .is("engine", "in memory"),
@@ -1673,13 +1689,18 @@ fn known_of_a_lacking_column() -> Vec<Known<Kind>> {
                 [
                     "concat, align",
                     "concat, align, the other table marked",
+                    "union, align",
+                    "union, align, the other table marked",
                     "concat, align_right, the other table marked",
+                    "union, align_right",
+                    "union, align_right, the other table marked",
                 ],
             ),
             "on a table with no rows the streaming engine, which the one Polars picks may be, \
-             accepts a claim of a column the table lacks before an `align` of `concat` and \
-             before its `align_right` with the other table marked: the walk refuses the claim, \
-             which is wrong whatever the rows, stricter by design",
+             accepts a claim of a column the table lacks before an `align` of `concat` or \
+             `union`, before an `align_right` of `union` and before an `align_right` of \
+             `concat` whose other table is marked: the walk refuses the claim, which is wrong \
+             whatever the rows, stricter by design",
         ),
         Known::new(
             Kind::WalkRefusesOnly,

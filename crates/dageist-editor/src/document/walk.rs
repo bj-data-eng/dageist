@@ -12,7 +12,7 @@
 //! null. A join's keys are also asked whether they pair the same two output names twice, which
 //! Polars refuses, and `on` is walked against both tables, as Polars reads it. A predicate of
 //! `join_where` is walked against the columns of both tables, as `join_where` in this module says.
-//! The columns of the tables that `concat` puts together are asked of
+//! The columns of the tables that `concat` and `union` put together are asked of
 //! [`forbids_concat`](dageist_catalog::allowed::forbids_concat).
 //! The options a step is given are asked of [`dageist_catalog::allowed::options`].
 //!

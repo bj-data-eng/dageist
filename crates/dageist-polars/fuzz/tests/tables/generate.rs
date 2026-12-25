@@ -2422,9 +2422,9 @@ fn option_step(
             )]),
         )],
         "LazyFrame.explode" => vec![("columns", Argument::Columns(vec!["a".to_owned()]))],
-        // A `concat` is given the table that the form its `how` names takes: the table itself
-        // below it, or side by side a table of one other column of as many rows.
-        "polars.concat" => vec![(
+        // A `concat` or a `union` is given the table that the form its `how` names takes: the table
+        // itself below it, or side by side a table of one other column of as many rows.
+        "polars.concat" | "polars.union" => vec![(
             "items",
             Argument::Many(vec![Argument::Table(put_beside(frames, empty, &options))]),
         )],
@@ -2451,9 +2451,9 @@ fn option_step(
     step(id, left, given)
 }
 
-/// The second table of a `concat` given `options`: the columns of the table itself for the forms
-/// that put rows below one another, for the horizontal forms a column of another name, and for the
-/// align forms the other table, which has the columns `key` and `u` of the table.
+/// The second table of a `concat` or a `union` given `options`: the columns of the table itself for
+/// the forms that put rows below one another, for the horizontal forms a column of another name,
+/// and for the align forms the other table, which has the columns `key` and `u` of the table.
 fn put_beside(frames: &Frames, empty: bool, options: &[(&'static str, Argument)]) -> LazyFrame {
     let how = options.iter().find_map(|(name, argument)| match argument {
         Argument::Choice(word) if *name == "how" => Some(word.as_str()),

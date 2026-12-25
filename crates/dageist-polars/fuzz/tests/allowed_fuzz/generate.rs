@@ -176,10 +176,11 @@ enum Plain {
     MatchToSchema,
     Interpolate,
     Concat,
+    Union,
 }
 
 impl Plain {
-    const ALL: [Self; 38] = [
+    const ALL: [Self; 39] = [
         Self::Reverse,
         Self::Head,
         Self::Limit,
@@ -218,6 +219,7 @@ impl Plain {
         Self::MatchToSchema,
         Self::Interpolate,
         Self::Concat,
+        Self::Union,
     ];
 
     const fn id(self) -> &'static str {
@@ -260,6 +262,7 @@ impl Plain {
             Self::MatchToSchema => "LazyFrame.match_to_schema",
             Self::Interpolate => "LazyFrame.interpolate",
             Self::Concat => "polars.concat",
+            Self::Union => "polars.union",
         }
     }
 }
@@ -278,7 +281,7 @@ impl DrawnContext {
     /// `Boolean` or of an array of temporal values as the dtype of its schema, such as beside a
     /// null that stands before a value; whether it does depends on the engine and the count of
     /// threads. A campaign's random rows hold such values.
-    const ALL: [(usize, Self); 47] = [
+    const ALL: [(usize, Self); 48] = [
         (22, Self::Select),
         (8, Self::WithColumns),
         (16, Self::Filter),
@@ -323,6 +326,7 @@ impl DrawnContext {
         (PLAIN_WEIGHT, Self::Plain(Plain::Update)),
         (PLAIN_WEIGHT, Self::Plain(Plain::MatchToSchema)),
         (PLAIN_WEIGHT, Self::Plain(Plain::Concat)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Union)),
         (PLAIN_WEIGHT, Self::Remove),
         (PLAIN_WEIGHT, Self::SelectSeq),
         (PLAIN_WEIGHT, Self::WithColumnsSeq),
@@ -1383,7 +1387,7 @@ impl Gen<'_> {
                 ));
             }
             Plain::Explode => given.push(("columns", Value::Columns(vec!["a".to_owned()]))),
-            Plain::Concat => {
+            Plain::Concat | Plain::Union => {
                 // `how` is drawn here, beside the tables it takes. `strict` is not drawn: the walk
                 // refuses it by the rule of a form the catalogue omits, where Polars takes it, and
                 // the grids of the options hold it.
@@ -4708,7 +4712,7 @@ mod tests {
     }
 
     /// The identifiers of the steps drawn for themselves, as the generator knows them.
-    const ALL_STEPS: [&str; 38] = [
+    const ALL_STEPS: [&str; 39] = [
         "LazyFrame.reverse",
         "LazyFrame.head",
         "LazyFrame.limit",
@@ -4747,6 +4751,7 @@ mod tests {
         "LazyFrame.match_to_schema",
         "LazyFrame.interpolate",
         "polars.concat",
+        "polars.union",
     ];
 
     /// The steps of [`ALL_STEPS`] that the catalogue holds, which the generator draws.

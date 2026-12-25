@@ -3,8 +3,8 @@
 //! An entry's identifier is Python Polars' qualified name. A step `LazyFrame.sort` is written
 //! `.sort(...)` on `lf`; a function `polars.col` is `pl.col(...)`; a method `Expr.str.contains` is
 //! `.str.contains(...)`, and a method of a `pl.when` expression, `When.then`, is `.then(...)`. A
-//! step that is a function of tables, `polars.concat`, is `pl.concat([...])`, whose first item is
-//! the steps before it.
+//! step that is a function of tables, `polars.concat` or `polars.union`, is `pl.concat([...])` or
+//! `pl.union([...])`, whose first item is the steps before it.
 //! dageist's own functions are named as a Polars plugin names its own: `dageist.<name>` is
 //! written `dg.<name>(...)`, and a method in their namespace, `Expr.dg.<name>`, `.dg.<name>(...)`.
 

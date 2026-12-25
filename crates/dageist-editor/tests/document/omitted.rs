@@ -28,9 +28,9 @@ fn step_holding(form: &OmittedForm) -> Value {
                 vec![call("Expr.is_in", json!({ "other": column_argument("b") }))],
             )]) }),
         ),
-        ("polars.concat", "strict") => step(
+        (entry @ ("polars.concat" | "polars.union"), "strict") => step(
             "s",
-            "polars.concat",
+            entry,
             json!({ "items": { "list": [] }, "strict": { "boolean": true } }),
         ),
         (entry, parameter) => panic!(

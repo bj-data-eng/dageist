@@ -158,6 +158,9 @@
     },
     {
       "entry": "polars.concat"
+    },
+    {
+      "entry": "polars.union"
     }
   ]
 }
