@@ -106,6 +106,7 @@ pub struct dageist_syntax::SyntaxTree
 pub dageist_syntax::SyntaxTree::comments: alloc::vec::Vec<dageist_syntax::Comment>
 pub dageist_syntax::SyntaxTree::expression: dageist_syntax::Expr
 pub struct dageist_syntax::Trailed
+pub dageist_syntax::Trailed::comments: alloc::vec::Vec<dageist_syntax::Comment>
 pub dageist_syntax::Trailed::head: alloc::boxed::Box<dageist_syntax::Expr>
 pub dageist_syntax::Trailed::trailers: alloc::vec::Vec<dageist_syntax::Trailer>
 pub const dageist_syntax::KEYWORDS: [&str; 35]

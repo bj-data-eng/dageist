@@ -1,11 +1,11 @@
 # Frame Steps
 
-A frame step is a method of a `LazyFrame` that a step document offers under the name Polars gives
-it. This reference covers the frame steps that keep, number, fill, shift, clear, reshape or reduce
-the rows of a table, `set_sorted`, which claims their order, and `match_to_schema`, which gives a
-table a schema. [The catalogue reference](../../../../docs/reference/catalogue.md#steps) lists
-each step with its parameters. Each step is built as the Python wrapper of the pinned Polars release
-builds it.
+A frame step is a method of a `LazyFrame`, or a function of tables, that a step document offers
+under the name Polars gives it. This reference covers the frame steps that keep, number, fill,
+shift, clear, reshape or reduce the rows of a table, `set_sorted`, which claims their order, and
+`match_to_schema`, which gives a table a schema. [The catalogue
+reference](../../../../docs/reference/catalogue.md#steps) lists each step with its parameters. Each
+step is built as the Python wrapper of the pinned Polars release builds it.
 
 ## Where Each Part Lives
 
@@ -22,6 +22,22 @@ builds it.
 
 [Add entries](add-entries.md) gives the procedure for a new step. The rest of this reference holds
 the facts that span several steps and the facts of single steps that no rule or doc comment holds.
+
+## Steps On Several Tables
+
+`polars.concat` is a function of tables, not a method of a `LazyFrame`. The table
+of the step is the first table, and `items` holds the tables after it. An entry of `Applies::Frame`
+with an identifier that begins `polars.` is such a function. The text form writes one around the
+steps before it, as `is_of_tables` in [`names.rs`](../../../../crates/dageist-text/src/names.rs)
+reads that convention.
+
+| Part | Owner |
+| --- | --- |
+| Builders | [`builders/several_tables.rs`](../../../../crates/dageist-polars/src/catalog/builders/several_tables.rs) |
+| Checks of a step in the walk | [`walk/several_tables.rs`](../../../../crates/dageist-editor/src/document/walk/several_tables.rs) |
+| What the rules refuse of each `how` | [`allowed/several_tables.rs`](../../../../crates/dageist-catalog/src/allowed/several_tables.rs) |
+| Value tests of the builders | [`catalog/tests/several_tables.rs`](../../../../crates/dageist-polars/src/catalog/tests/several_tables.rs) |
+| Grids | [`concat.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/concat.rs) |
 
 ## What Python Does Before It Asks Polars
 

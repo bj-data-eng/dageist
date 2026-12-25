@@ -5,19 +5,20 @@ use dageist_editor::document::{Document, Step};
 use dageist_engine_contract::{Call, Expression, Location, Root, Segment, Value};
 use dageist_syntax::{Argument, ArgumentKind, Comment, Expr, ExprKind, KEYWORDS, Trailer, print};
 
-use crate::error::WriteError;
+use crate::error::{WriteError, WriteProblem};
 use crate::names::{self, FRAME};
 
 /// The document in the text form: method calls on `lf` with a step to a line, laid out by
-/// [`dageist_syntax::print`].
+/// [`dageist_syntax::print`]. A step that is a function of tables, such as `concat`, stands around
+/// the steps before it: `pl.concat([lf, other])`, whose first item holds them.
 ///
 /// A step is written without its name where reading gives it that name, as the step editor names
-/// a new step, and with a `# step:` comment on the line before its dot where it is named
-/// otherwise. Each call's arguments are written in the order the document holds them: the first,
-/// and those Python needs, by position as long as every one before them is, a starred parameter's
-/// items by position or after `*`, and the rest by name. A list of one for a parameter of many is
-/// written as its item, and an expression that is `pl.lit` of a numeric literal, `True` or `False`
-/// alone is written bare.
+/// a new step, and with a `# step:` comment on the line before its dot, or before the `pl` of a
+/// function of tables, where it is named otherwise. Each call's arguments are written in the order
+/// the document holds them: the first, and those Python needs, by position as long as every one
+/// before them is, a starred parameter's items by position or after `*`, and the rest by name. A
+/// list of one for a parameter of many is written as its item, and an expression that is `pl.lit`
+/// of a numeric literal, `True` or `False` alone is written bare.
 ///
 /// Reading the text gives a document equal to this one, with one exception: Python reads no `*`
 /// after a `**`, so where a call holds a starred parameter's items after pairs that are written as
@@ -27,14 +28,16 @@ use crate::names::{self, FRAME};
 /// # Errors
 ///
 /// When an input or a table is named by what is no Python identifier, or by `lf`, `pl`, `dg` or a
-/// Python keyword, which the text form cannot hold as a bare name.
+/// Python keyword, which the text form cannot hold as a bare name. When a function of tables is
+/// given no `items`.
 pub fn write(document: &Document) -> Result<String, WriteError> {
     let steps = document.steps();
     let named = named_steps(steps);
-    let mut methods = Vec::with_capacity(steps.len() * 2);
+    let mut written = Expr::name(FRAME);
     for (at, (step, named)) in steps.iter().zip(named).enumerate() {
         let location = Location::of_step(at, Some(step.id().clone()));
-        let (_, attributes) = names::written(names::entry_of(step.call()));
+        let entry = names::entry_of(step.call());
+        let (_, attributes) = names::written(entry);
         let comments = if named {
             vec![Comment::new(format!(
                 " step: {}",
@@ -43,37 +46,104 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
         } else {
             Vec::new()
         };
+        if names::is_of_tables(entry) {
+            written = of_tables(written, step.call(), attributes, comments, &location)?;
+            continue;
+        }
+        let mut methods = Vec::new();
         for (index, name) in attributes.into_iter().enumerate() {
-            methods.push(Trailer::Attribute {
-                dot: dageist_syntax::Span::default(),
-                name: name.to_owned(),
-                name_span: dageist_syntax::Span::default(),
-                comments: if index == 0 {
+            methods.push(attribute(
+                name,
+                if index == 0 {
                     comments.clone()
                 } else {
                     Vec::new()
                 },
-            });
+            ));
         }
         methods.push(Trailer::call(arguments(step.call(), &location)?));
         // The calls on a group by that a step that groups holds follow it, each a call of its own.
         for (at, call) in step.methods().iter().enumerate() {
             let (_, attributes) = names::written(names::entry_of(call));
             for name in attributes {
-                methods.push(Trailer::Attribute {
-                    dot: dageist_syntax::Span::default(),
-                    name: name.to_owned(),
-                    name_span: dageist_syntax::Span::default(),
-                    comments: Vec::new(),
-                });
+                methods.push(attribute(name, Vec::new()));
             }
             methods.push(Trailer::call(arguments(
                 call,
                 &location.clone().then(Segment::Method(at)),
             )?));
         }
+        written = Expr::trailed(written, methods);
     }
-    Ok(print(&Expr::trailed(Expr::name(FRAME), methods)))
+    Ok(print(&written))
+}
+
+fn attribute(name: &str, comments: Vec<Comment>) -> Trailer {
+    Trailer::Attribute {
+        dot: dageist_syntax::Span::default(),
+        name: name.to_owned(),
+        name_span: dageist_syntax::Span::default(),
+        comments,
+    }
+}
+
+/// A step that is a function of tables, such as `pl.concat([lf, other])`: the steps before it,
+/// written in `first`, are the first item of its list `items`, and `comments` stand before `pl`.
+/// The list is written by position where the document holds `items` first, and every other
+/// argument by name.
+fn of_tables(
+    first: Expr,
+    call: &Call,
+    attributes: Vec<&str>,
+    comments: Vec<Comment>,
+    location: &Location,
+) -> Result<Expr, WriteError> {
+    let at = under(location, Segment::Parameter("items".to_owned()));
+    let Some(given) = call.argument("items") else {
+        return Err(WriteError::new(at, WriteProblem::NoItems));
+    };
+    let mut list = vec![first];
+    if let Value::List(items) = given {
+        for (index, item) in items.iter().enumerate() {
+            list.push(value(item, &under(&at, Segment::Item(index)))?);
+        }
+    }
+    let list = Expr::new(ExprKind::List(list));
+    let entry = names::entry_of(call);
+    let mut list = Some(list);
+    let mut written = Vec::with_capacity(call.arguments().len() + 1);
+    for given in call.arguments() {
+        let Some(parameter) = entry
+            .parameters()
+            .iter()
+            .find(|parameter| parameter.name() == given.parameter())
+        else {
+            continue;
+        };
+        if parameter.name() == "items" {
+            let Some(list) = list.take() else {
+                continue;
+            };
+            written.push(if written.is_empty() {
+                Argument::new(ArgumentKind::Positional(list))
+            } else {
+                keyword(parameter, list)
+            });
+        } else {
+            let at = under(location, Segment::Parameter(parameter.name().to_owned()));
+            written.push(keyword(parameter, value_of(parameter, given.value(), &at)?));
+        }
+    }
+    let mut trailers: Vec<Trailer> = attributes
+        .into_iter()
+        .map(|name| attribute(name, Vec::new()))
+        .collect();
+    trailers.push(Trailer::call(written));
+    let mut called = Expr::trailed(Expr::name(names::POLARS), trailers);
+    if let ExprKind::Trailed(trailed) = &mut called.kind {
+        trailed.comments = comments;
+    }
+    Ok(called)
 }
 
 /// One expression as text on one line, as [`write()`] writes it inside a document. An integer or
@@ -361,7 +431,10 @@ fn free(name: &str, location: &Location) -> Result<Expr, WriteError> {
     if names::is_free(name) {
         Ok(Expr::name(name))
     } else {
-        Err(WriteError::new(location.clone(), name.to_owned()))
+        Err(WriteError::new(
+            location.clone(),
+            WriteProblem::Name(name.to_owned()),
+        ))
     }
 }
 

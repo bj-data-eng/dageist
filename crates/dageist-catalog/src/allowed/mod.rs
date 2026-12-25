@@ -9,6 +9,7 @@ mod eligibility;
 mod list_literal;
 mod measuring_frame;
 mod rules;
+mod several_tables;
 pub mod table;
 #[cfg(test)]
 mod tests;
@@ -59,6 +60,7 @@ pub use rules::{
     rule_needs_boolean_end, rule_statement, unpivot_opaque_supertype, update_opaque_supertype,
     width_of_an_array_slice,
 };
+pub use several_tables::{ConcatRefusal, forbids_concat};
 pub use table::{Outcome, Produces, Reason, ResultLength, dtype_name, unknown_dtype};
 
 #[cfg(test)]

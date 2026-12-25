@@ -208,7 +208,11 @@ impl Parser {
         };
         Ok(Expr {
             span,
-            kind: ExprKind::Trailed(Trailed { head, trailers }),
+            kind: ExprKind::Trailed(Trailed {
+                head,
+                trailers,
+                comments: Vec::new(),
+            }),
         })
     }
 

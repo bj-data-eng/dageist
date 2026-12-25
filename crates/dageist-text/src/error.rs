@@ -46,8 +46,11 @@ impl std::error::Error for ReadError {}
 pub enum Problem {
     /// The source text is not in the notation: see [`dageist_syntax::parse`].
     Syntax(SyntaxProblem),
-    /// The source text does not begin with `lf`, the table the steps run on.
+    /// The steps do not start from `lf`, the table they run on.
     NotOnTheFrame,
+    /// A function of tables, such as `pl.concat`, not given a list whose first item is `lf`, or
+    /// steps on it.
+    NotTheFirstTable,
     /// A step or a method named and not called, such as `lf.sort` or `.str` at the end.
     NotCalled,
     /// A call with no name before it, such as `abs(x)` or `f()()`.
@@ -92,7 +95,8 @@ pub enum Problem {
         /// What is written instead.
         found: &'static str,
     },
-    /// A `# step:` comment where it names no step: anywhere but on the line before a step's dot.
+    /// A `# step:` comment where it names no step: anywhere but on the line before a step's dot,
+    /// or before the `pl` of a function of tables.
     MisplacedStepName,
     /// Two `# step:` comments for one step.
     TwoStepNames,
@@ -115,6 +119,10 @@ impl fmt::Display for Problem {
             Self::NotOnTheFrame => {
                 formatter.write_str("the steps start from `lf`, the table they run on")
             }
+            Self::NotTheFirstTable => formatter.write_str(
+                "a function of tables takes a list whose first item is `lf`, the table of the \
+                 step, or steps on it",
+            ),
             Self::NotCalled => formatter.write_str("a step or a method is called, with brackets"),
             Self::CallWithoutName => formatter
                 .write_str("a call names what it calls: `pl.name(...)` or a method `.name(...)`"),
@@ -157,8 +165,10 @@ impl fmt::Display for Problem {
             Self::Form { expects, found } => {
                 write!(formatter, "{expects} goes here, not {found}")
             }
-            Self::MisplacedStepName => formatter
-                .write_str("a `# step:` comment names the step whose dot is on the line after it"),
+            Self::MisplacedStepName => formatter.write_str(
+                "a `# step:` comment stands on the line before a step's dot or the `pl` of a \
+                 function of tables",
+            ),
             Self::TwoStepNames => formatter.write_str("the step is named twice"),
             Self::EmptyStepName => formatter.write_str("a `# step:` comment names no step"),
             Self::Dtype(error) => write!(formatter, "{error}"),
@@ -180,40 +190,54 @@ const fn reason_words(reason: Reason) -> &'static str {
     }
 }
 
-/// A document that was not written in the text form: a name in it that the text form cannot hold
-/// as a bare name.
+/// A document that was not written in the text form: where, and why.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WriteError {
     location: Location,
-    name: String,
+    problem: WriteProblem,
+}
+
+/// Why a document was not written in the text form.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WriteProblem {
+    /// An input or a table named by what the text form cannot hold as a bare name.
+    Name(String),
+    /// A function of tables, such as `concat`, given no `items`: the step is incomplete, and the
+    /// text form has no way to leave the list out.
+    NoItems,
 }
 
 impl WriteError {
-    pub(crate) const fn new(location: Location, name: String) -> Self {
-        Self { location, name }
+    pub(crate) const fn new(location: Location, problem: WriteProblem) -> Self {
+        Self { location, problem }
     }
 
-    /// Where the name stands in the document.
+    /// Where in the document the problem stands.
     #[must_use]
     pub const fn location(&self) -> &Location {
         &self.location
     }
 
-    /// The name.
+    /// Why the document is not written.
     #[must_use]
-    pub fn name(&self) -> &str {
-        &self.name
+    pub const fn problem(&self) -> &WriteProblem {
+        &self.problem
     }
 }
 
 impl fmt::Display for WriteError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}: the input `{}` cannot be written bare: it is no Python name, or it is `lf`, `pl`, \
-             `dg` or a word of Python's own",
-            self.location, self.name
-        )
+        write!(formatter, "{}: ", self.location)?;
+        match &self.problem {
+            WriteProblem::Name(name) => write!(
+                formatter,
+                "the input `{name}` cannot be written bare: it is no Python name, or it is `lf`, \
+                 `pl`, `dg` or a word of Python's own"
+            ),
+            WriteProblem::NoItems => formatter.write_str(
+                "the step is given no `items`, the tables that it puts after its own table",
+            ),
+        }
     }
 }
 

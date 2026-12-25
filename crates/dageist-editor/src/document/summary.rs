@@ -145,6 +145,7 @@ impl Step {
                 };
                 say.phrase(SummaryPhrase::PivotedOn { column: &column })
             }
+            "polars.concat" => say.tables(&keys(&["items"])),
             // Any other step is said by the first thing it is given that is not a Boolean.
             _ => call
                 .arguments()
@@ -185,6 +186,18 @@ impl Say<'_> {
             0 => self.phrase(SummaryPhrase::NoColumns),
             count if count <= NAMED => self.listed(names),
             count => self.phrase(SummaryPhrase::Columns { count }),
+        }
+    }
+
+    /// The tables a step puts after its own, as a short list or how many there
+    /// are, and nothing where it has none.
+    fn tables(&self, tables: &[&Value]) -> String {
+        match tables.len() {
+            count if count <= NAMED => {
+                let names: Vec<String> = tables.iter().map(|table| self.key(table)).collect();
+                self.listed(&names)
+            }
+            count => self.phrase(SummaryPhrase::Tables { count }),
         }
     }
 

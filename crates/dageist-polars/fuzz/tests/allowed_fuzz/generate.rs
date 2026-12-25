@@ -175,10 +175,11 @@ enum Plain {
     Update,
     MatchToSchema,
     Interpolate,
+    Concat,
 }
 
 impl Plain {
-    const ALL: [Self; 37] = [
+    const ALL: [Self; 38] = [
         Self::Reverse,
         Self::Head,
         Self::Limit,
@@ -216,6 +217,7 @@ impl Plain {
         Self::Update,
         Self::MatchToSchema,
         Self::Interpolate,
+        Self::Concat,
     ];
 
     const fn id(self) -> &'static str {
@@ -257,6 +259,7 @@ impl Plain {
             Self::Update => "LazyFrame.update",
             Self::MatchToSchema => "LazyFrame.match_to_schema",
             Self::Interpolate => "LazyFrame.interpolate",
+            Self::Concat => "polars.concat",
         }
     }
 }
@@ -275,7 +278,7 @@ impl DrawnContext {
     /// `Boolean` or of an array of temporal values as the dtype of its schema, such as beside a
     /// null that stands before a value; whether it does depends on the engine and the count of
     /// threads. A campaign's random rows hold such values.
-    const ALL: [(usize, Self); 46] = [
+    const ALL: [(usize, Self); 47] = [
         (22, Self::Select),
         (8, Self::WithColumns),
         (16, Self::Filter),
@@ -319,6 +322,7 @@ impl DrawnContext {
         (PLAIN_WEIGHT, Self::Plain(Plain::MergeSorted)),
         (PLAIN_WEIGHT, Self::Plain(Plain::Update)),
         (PLAIN_WEIGHT, Self::Plain(Plain::MatchToSchema)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Concat)),
         (PLAIN_WEIGHT, Self::Remove),
         (PLAIN_WEIGHT, Self::SelectSeq),
         (PLAIN_WEIGHT, Self::WithColumnsSeq),
@@ -1379,6 +1383,33 @@ impl Gen<'_> {
                 ));
             }
             Plain::Explode => given.push(("columns", Value::Columns(vec!["a".to_owned()]))),
+            Plain::Concat => {
+                // `how` is drawn here, beside the tables it takes. `strict` is not drawn: the walk
+                // refuses it by the rule of a form the catalogue omits, where Polars takes it, and
+                // the grids of the options hold it.
+                options.retain(|(name, _)| !matches!(*name, "how" | "strict"));
+                // A table of the same schema, whose columns the vertical and diagonal forms take,
+                // or the other table, whose columns have other names but for `key` and `u`, for
+                // the diagonal forms. No horizontal form is drawn: each of the two tables has a
+                // column name of the step's table, which those forms refuse.
+                let how = self.draw.pick(&[
+                    "vertical",
+                    "vertical_relaxed",
+                    "diagonal",
+                    "diagonal_relaxed",
+                ]);
+                let table = if how.starts_with("diagonal") {
+                    self.draw.pick(&[SAME, OTHER])
+                } else {
+                    SAME
+                };
+                let mut items = vec![Value::Table(table.to_owned())];
+                if self.draw.chance(30) {
+                    items.push(Value::Table(SAME.to_owned()));
+                }
+                given.push(("items", Value::List(items)));
+                given.push(("how", Value::Choice(how.to_owned())));
+            }
             Plain::MergeSorted => {
                 // A table of the same schema, and a key of the columns every case holds: the
                 // columns of the case can be of the dtype Null, which alone as the key Polars
@@ -4669,7 +4700,7 @@ mod tests {
     }
 
     /// The identifiers of the steps drawn for themselves, as the generator knows them.
-    const ALL_STEPS: [&str; 37] = [
+    const ALL_STEPS: [&str; 38] = [
         "LazyFrame.reverse",
         "LazyFrame.head",
         "LazyFrame.limit",
@@ -4707,6 +4738,7 @@ mod tests {
         "LazyFrame.update",
         "LazyFrame.match_to_schema",
         "LazyFrame.interpolate",
+        "polars.concat",
     ];
 
     /// The steps of [`ALL_STEPS`] that the catalogue holds, which the generator draws.

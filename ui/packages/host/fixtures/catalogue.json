@@ -20247,6 +20247,146 @@
       ]
     },
     {
+      "id": "polars.concat",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "concat",
+      "hint": "tables put together one below another or side by side, as how says",
+      "head": "Concatenate tables",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "items",
+          "shown": "items",
+          "hint": "tables after this table, in order",
+          "kind": {
+            "kind": "table"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "how",
+          "shown": "how",
+          "hint": "vertical forms put the rows below one another, horizontal forms the columns side by side; relaxed forms cast to a supertype, diagonal forms fill missing columns with null",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "vertical",
+                "shown": "vertical"
+              },
+              {
+                "word": "vertical_relaxed",
+                "shown": "vertical_relaxed"
+              },
+              {
+                "word": "diagonal",
+                "shown": "diagonal"
+              },
+              {
+                "word": "diagonal_relaxed",
+                "shown": "diagonal_relaxed"
+              },
+              {
+                "word": "horizontal",
+                "shown": "horizontal"
+              },
+              {
+                "word": "horizontal_extend",
+                "shown": "horizontal_extend"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "vertical"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "vertical"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "rechunk",
+          "shown": "rechunk",
+          "hint": "put the result in contiguous memory",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "parallel",
+          "shown": "parallel",
+          "hint": "allow the tables to be computed in parallel",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": true
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": true
+        },
+        {
+          "name": "strict",
+          "shown": "strict",
+          "hint": "deprecated: omit it, and use horizontal_extend to pad a shorter table",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "offered": false
+        }
+      ]
+    },
+    {
       "id": "polars.concat_arr",
       "applies": "function",
       "grouped": null,

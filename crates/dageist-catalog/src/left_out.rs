@@ -154,8 +154,7 @@ pub fn left_out() -> &'static [LeftOut] {
 //   `step`, `dtype` and `eager` with the same defaults and returns `int_range` of them, so offering
 //   both would show one operation twice.
 // - `polars.merge_sorted` takes the tables as a list and merges them two at a time by
-//   `LazyFrame.merge_sorted`, which is the step: a step is a method of the table before it, and
-//   each further table is merged by a further step.
+//   `LazyFrame.merge_sorted`, which is the step: each further table is merged by a further step.
 //
 // Items marked `NotYetCatalogued` that wait for something, and what:
 //
@@ -172,12 +171,15 @@ pub fn left_out() -> &'static [LeftOut] {
 //   - `list.agg`, `eval` and `filter` and `arr.agg` and `eval` take a body whose `element()` is one
 //     list's elements, a position that no table is measured in and that gives what its body gives;
 //   - `list.to_map` gives a dtype that is not a class.
-// - `polars.concat` takes several tables, which are no receiver of a step: a step is a method of
-//   the table before it, and a function that gives a table from a list of them is not an entry of
-//   any applies-to the catalogue has.
 //
 // Forms of a catalogued parameter that wait:
 //
+// - `items` of `polars.concat` takes in Python any tables and in any order. A step holds the table
+//   it is given as the first one, and `items` holds the tables after it. That table in another
+//   position, or twice, waits for a way to write it among the items.
+// - `items` of `polars.concat` also takes in Python a list of expressions, which gives an
+//   expression whatever `how` is, except that the align words raise. A step of a table takes
+//   tables. The expression form waits for an entry that is a function of expressions.
 // - `columns` and `more_columns` of `Expr.exclude` and `polars.exclude` take in Python a name or a
 //   dtype, and not both. The catalogue takes the names. A dtype, where a class such as
 //   `pl.Datetime` stands for every time unit and time zone, waits for a parameter that holds names
@@ -350,7 +352,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.arange", Reason::NeverOffered),
     LeftOut::new("polars.collect_all", Reason::NeverOffered),
     LeftOut::new("polars.collect_all_async", Reason::NeverOffered),
-    LeftOut::new("polars.concat", Reason::NotYetCatalogued),
     LeftOut::new("polars.count", Reason::NeverOffered),
     LeftOut::new("polars.cum_count", Reason::NeverOffered),
     LeftOut::new("polars.cum_fold", Reason::TakesPythonFunction),

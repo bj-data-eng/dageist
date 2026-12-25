@@ -227,6 +227,11 @@ const PIVOT_AGGREGATE: &str = "first";
 /// keeps them.
 const JOIN_HOW: &str = "left";
 
+/// The word a new `concat` is added with for `how`. Polars takes `vertical` unless it is asked,
+/// which refuses tables of other column names; `diagonal_relaxed` matches the columns by name and
+/// casts them to a supertype.
+const CONCAT_STARTS_HOW: &str = "diagonal_relaxed";
+
 /// What a new `fill_null` step fills nulls with: the value before each, which every dtype has.
 const FILL_BY: &str = "forward";
 
@@ -254,7 +259,8 @@ impl Setting {
 /// where the engine cannot pick it: the keys of a sort or a join, the columns of
 /// a pivot and what a new column holds. What can be picked is picked: a select
 /// keeps every column, a filter is added with an equality of a column and a value
-/// still to be given, a join and a pivot take the first connected table, a join
+/// still to be given, a join and a pivot take the first connected table, a `concat` takes it
+/// where there is one, matching the columns by name, a join
 /// keeps the rows of the left table that have no match, which Polars does not
 /// unless it is asked, and a pivot's cells hold their first value.
 #[must_use]
@@ -317,6 +323,20 @@ pub fn step_entry(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepEntry> {
         "LazyFrame.merge_sorted" => vec![("other", first_table()), setting_of("key")?],
         // `update` with no key matches the rows by row index.
         "LazyFrame.update" => vec![("other", first_table())],
+        "polars.concat" => vec![
+            (
+                "items",
+                Setting::List(
+                    frame
+                        .tables
+                        .first()
+                        .map(|name| Setting::Word(name.clone()))
+                        .into_iter()
+                        .collect(),
+                ),
+            ),
+            ("how", Setting::Word(CONCAT_STARTS_HOW.to_owned())),
+        ],
         "LazyFrame.pivot" => vec![
             ("on", Setting::ToGive),
             ("on_columns", first_table()),

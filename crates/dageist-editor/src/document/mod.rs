@@ -2,9 +2,9 @@
 //! catalogue.
 //!
 //! A [`Document`] is a list of steps. Each step is a call of a method of a lazy frame, such as
-//! `LazyFrame.with_columns`. The step builds on the table that the step before it gives. The call
-//! has its arguments by the Python name of each parameter, and a parameter that is left out takes
-//! its default: see [`is_default`].
+//! `LazyFrame.with_columns`, or of a function of tables, such as `polars.concat`. The step builds
+//! on the table that the step before it gives. The call has its arguments by the Python name of
+//! each parameter, and a parameter that is left out takes its default: see [`is_default`].
 //!
 //! An argument that is an expression holds its root. The methods that follow are a
 //! list of calls, one for each method or part of a condition. The methods of a `pl.when` expression

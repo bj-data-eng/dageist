@@ -2422,6 +2422,12 @@ fn option_step(
             )]),
         )],
         "LazyFrame.explode" => vec![("columns", Argument::Columns(vec!["a".to_owned()]))],
+        // A `concat` is given the table that the form its `how` names takes: the table itself
+        // below it, or side by side a table of one other column of as many rows.
+        "polars.concat" => vec![(
+            "items",
+            Argument::Many(vec![Argument::Table(put_beside(frames, empty, &options))]),
+        )],
         // A match is given the columns and dtypes of the table as they are, which Polars gives
         // back whatever the options say: whether an option refuses a table is what its columns
         // and dtypes decide, which no option decides, and the grids hold it.
@@ -2443,6 +2449,22 @@ fn option_step(
         left
     };
     step(id, left, given)
+}
+
+/// The second table of a `concat` given `options`: the columns of the table itself for the forms
+/// that put rows below one another, and for the horizontal forms a column of another name.
+fn put_beside(frames: &Frames, empty: bool, options: &[(&'static str, Argument)]) -> LazyFrame {
+    let horizontal = options.iter().any(|(name, argument)| {
+        *name == "how"
+            && matches!(argument, Argument::Choice(word) if word.starts_with("horizontal"))
+    });
+    if horizontal {
+        frames
+            .left(empty)
+            .select([polars::prelude::col("u").alias("v")])
+    } else {
+        frames.left(empty)
+    }
 }
 
 /// The columns of `frame` and their dtypes, as the `schema` of a `match_to_schema` holds them.

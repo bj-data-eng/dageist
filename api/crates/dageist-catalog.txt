@@ -292,6 +292,10 @@ pub dageist_catalog::allowed::AsofNames::by_right: core::option::Option<&'names 
 pub dageist_catalog::allowed::AsofNames::left_on: bool
 pub dageist_catalog::allowed::AsofNames::on: bool
 pub dageist_catalog::allowed::AsofNames::right_on: bool
+pub struct dageist_catalog::allowed::ConcatRefusal
+pub dageist_catalog::allowed::ConcatRefusal::column: core::option::Option<alloc::string::String>
+pub dageist_catalog::allowed::ConcatRefusal::refused: (dageist_engine_contract::refusal::Rule, alloc::string::String)
+pub dageist_catalog::allowed::ConcatRefusal::table: usize
 pub struct dageist_catalog::allowed::Context
 impl dageist_catalog::allowed::Context
 pub fn dageist_catalog::allowed::Context::all() -> alloc::vec::Vec<Self>
@@ -378,6 +382,7 @@ pub fn dageist_catalog::allowed::forbids_asof_key(key: dageist_catalog::allowed:
 pub fn dageist_catalog::allowed::forbids_asof_keys(given: dageist_catalog::allowed::AsofNames<'_>) -> core::option::Option<(core::option::Option<&'static str>, dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_asof_nested_by(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_asof_tolerance(tolerance: dageist_catalog::allowed::AsofTolerance<'_>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_concat(how: &str, tables: &[&dageist_engine_contract::types::Schema]) -> core::option::Option<dageist_catalog::allowed::ConcatRefusal>
 pub fn dageist_catalog::allowed::forbids_constants(entry: &str, constants: &[(&str, dageist_catalog::call::Constant)], options: &[(&str, &str)], width: core::option::Option<usize>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_conversion(entry: &str, names: &[(&str, &str)], numbers: &[(&str, i64)], constants: &[(&str, dageist_catalog::call::Constant)], options: &[(&str, &str)], time_zones: &[(&str, core::option::Option<&str>)], parsed_dtype: core::option::Option<&dageist_engine_contract::types::Dtype>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_decay(entry: &str, floats: core::option::Option<&[(&str, f64)]>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
@@ -546,6 +551,7 @@ pub const dageist_catalog::choices::BUILD_SIDE: &[&str]
 pub const dageist_catalog::choices::BUSINESS_ROLL: &[&str]
 pub const dageist_catalog::choices::CLOSED: &[&str]
 pub const dageist_catalog::choices::COLUMN_NAMING: &[&str]
+pub const dageist_catalog::choices::CONCAT_HOW: &[&str]
 pub const dageist_catalog::choices::CORRELATION_METHOD: &[&str]
 pub const dageist_catalog::choices::DATE_DIFF_UNIT: &[&str]
 pub const dageist_catalog::choices::EPOCH_UNIT: &[&str]

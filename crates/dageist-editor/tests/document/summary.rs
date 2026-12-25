@@ -267,6 +267,22 @@ fn a_merge_and_an_update_say_their_table_and_their_keys() {
 }
 
 #[test]
+fn a_concat_names_its_tables_up_to_three_and_otherwise_counts_them() {
+    let of = |tables: &[&str]| {
+        let tables: Vec<Value> = tables.iter().map(|name| json!({ "table": name })).collect();
+        summary(step(
+            "s",
+            "polars.concat",
+            json!({ "how": { "choice": "diagonal" }, "items": many(tables) }),
+        ))
+    };
+    assert_eq!(of(&[]), "");
+    assert_eq!(of(&["lookup"]), "lookup");
+    assert_eq!(of(&["a", "b", "c"]), "a, b, c");
+    assert_eq!(of(&["a", "b", "c", "d"]), "4 tables");
+}
+
+#[test]
 fn a_column_that_is_added_is_named_and_several_are_listed() {
     let added = |names: &[&str]| {
         summary(step(

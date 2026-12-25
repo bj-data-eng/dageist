@@ -458,9 +458,8 @@ impl Walker<'_> {
             .step_id()
             .cloned()
             .unwrap_or_else(|| StepId::new("step").expect("nonempty step ID"));
-        // `Step::new` refuses a call that is no catalogued method of a lazy frame and a group by
-        // that is not finished. A select is neither, so the select of the columns picked is
-        // always a step.
+        // `Step::new` refuses a call that cannot begin a step and a group by that is not
+        // finished. A select is neither, so the select of the columns picked is always a step.
         let step = Step::new(id, select).expect("a select of columns is a step");
         let index = self.base.step_index().unwrap_or(0);
         let walk = step.walk(index, self.source, self.inputs, self.questions)?;
@@ -524,9 +523,8 @@ impl Walker<'_> {
             .step_id()
             .cloned()
             .unwrap_or_else(|| StepId::new("step").expect("nonempty step ID"));
-        // `Step::new` refuses a call that is no catalogued method of a lazy frame and a group by
-        // that is not finished. A select is neither, so a select of columns is always a
-        // step.
+        // `Step::new` refuses a call that cannot begin a step and a group by that is not
+        // finished. A select is neither, so a select of columns is always a step.
         let step = Step::new(id, select).expect("a select of columns is a step");
         let index = self.base.step_index().unwrap_or(0);
         step.walk(index, source, self.inputs, self.questions)

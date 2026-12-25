@@ -129,6 +129,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
     cases.extend(item_cases());
     cases.extend(update_cases());
     cases.extend(join_where_cases());
+    cases.extend(concat_cases());
     cases.extend(match_cases());
     cases.extend(asof_cases());
     cases.extend(holidays_cases());
@@ -492,6 +493,91 @@ fn update_cases() -> Vec<Case> {
         Case {
             name: "an update given a key twice".to_owned(),
             document: update(vec![("on", twice)]),
+        },
+    ]
+}
+
+/// The documents of the tables a `concat` does not put together, each refused by a rule that the
+/// step, not a context, holds: other column names in `vertical`, two decimals of one column, a
+/// column that does not cast to its supertype, and `strict`.
+fn concat_cases() -> Vec<Case> {
+    let expression = |name: &str, methods: Vec<Call>| {
+        let root = call(
+            "polars.col",
+            vec![("name", Value::Columns(vec![name.to_owned()]))],
+        );
+        Value::Expression(checked_expression(Root::Call(root), methods).expect("an expression"))
+    };
+    // A step that makes the columns `given`, and a `concat` of its table with `other`.
+    let concatenated = |given: Vec<(String, Value)>, how: &str, strict: Option<bool>| {
+        let pairs = given
+            .into_iter()
+            .map(|(name, value)| (Value::Columns(vec![name]), value))
+            .collect();
+        let made = Step::new(
+            StepId::new("select").expect("an identifier"),
+            call(
+                "LazyFrame.select",
+                vec![("named_exprs", Value::Pairs(pairs))],
+            ),
+        )
+        .expect("a step of a lazy frame");
+        let mut arguments = vec![
+            ("items", Value::List(vec![Value::Table(OTHER.to_owned())])),
+            ("how", Value::Choice(how.to_owned())),
+        ];
+        if let Some(strict) = strict {
+            arguments.push(("strict", Value::Boolean(Some(strict))));
+        }
+        let concat = Step::new(
+            StepId::new("concat").expect("an identifier"),
+            call("polars.concat", arguments),
+        )
+        .expect("a step of a lazy frame");
+        Document::new(vec![made, concat]).expect("two steps")
+    };
+    let integer = column_of(Representative::Int64);
+    let decimal = column_of(Representative::Decimal);
+    let duration = column_of(Representative::Duration);
+    vec![
+        Case {
+            name: "a vertical concat of tables of other columns".to_owned(),
+            document: concatenated(
+                vec![(integer.clone(), expression(&integer, vec![]))],
+                "vertical",
+                None,
+            ),
+        },
+        // The sum of a `Decimal` column has another precision than the column of the other table.
+        Case {
+            name: "a diagonal concat of two decimals of one column".to_owned(),
+            document: concatenated(
+                vec![(
+                    right_column_of(Representative::Decimal),
+                    expression(&decimal, vec![call("Expr.sum", vec![])]),
+                )],
+                "diagonal",
+                None,
+            ),
+        },
+        Case {
+            name: "a relaxed concat of a duration and a string of one column".to_owned(),
+            document: concatenated(
+                vec![(
+                    right_column_of(Representative::String),
+                    expression(&duration, vec![]),
+                )],
+                "diagonal_relaxed",
+                None,
+            ),
+        },
+        Case {
+            name: "a concat given strict".to_owned(),
+            document: concatenated(
+                vec![(integer.clone(), expression(&integer, vec![]))],
+                "horizontal",
+                Some(true),
+            ),
         },
     ]
 }

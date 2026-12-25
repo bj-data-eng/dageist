@@ -155,6 +155,9 @@
     },
     {
       "entry": "LazyFrame.with_row_index"
+    },
+    {
+      "entry": "polars.concat"
     }
   ]
 }

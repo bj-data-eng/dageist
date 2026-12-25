@@ -109,7 +109,7 @@ pub enum EditProblem {
     },
     /// An identifier that is no entry of the catalogue.
     UnknownEntry(String),
-    /// An entry that is a method of a lazy frame but cannot be added as a step:
+    /// An entry that can begin a step but cannot be added as one:
     /// the engine holds no initial settings for a new step of it.
     NotAStep {
         /// The entry's identifier.

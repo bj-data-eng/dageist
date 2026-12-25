@@ -2,6 +2,7 @@
 
 dageist_polars::declare_polars_allocator!();
 
+mod concat;
 mod counted;
 mod counts;
 mod dates;

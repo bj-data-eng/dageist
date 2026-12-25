@@ -28,6 +28,11 @@ fn step_holding(form: &OmittedForm) -> Value {
                 vec![call("Expr.is_in", json!({ "other": column_argument("b") }))],
             )]) }),
         ),
+        ("polars.concat", "strict") => step(
+            "s",
+            "polars.concat",
+            json!({ "items": { "list": [] }, "strict": { "boolean": true } }),
+        ),
         (entry, parameter) => panic!(
             "teach this test to build a step that holds the omitted form of {parameter} of {entry}"
         ),

@@ -2,13 +2,15 @@
 //!
 //! An entry's identifier is Python Polars' qualified name. A step `LazyFrame.sort` is written
 //! `.sort(...)` on `lf`; a function `polars.col` is `pl.col(...)`; a method `Expr.str.contains` is
-//! `.str.contains(...)`, and a method of a `pl.when` expression, `When.then`, is `.then(...)`.
+//! `.str.contains(...)`, and a method of a `pl.when` expression, `When.then`, is `.then(...)`. A
+//! step that is a function of tables, `polars.concat`, is `pl.concat([...])`, whose first item is
+//! the steps before it.
 //! dageist's own functions are named as a Polars plugin names its own: `dageist.<name>` is
 //! written `dg.<name>(...)`, and a method in their namespace, `Expr.dg.<name>`, `.dg.<name>(...)`.
 
 use std::collections::{HashMap, HashSet};
 
-use dageist_catalog::{Entry, LeftOut, entry};
+use dageist_catalog::{Applies, Entry, LeftOut, entry};
 use dageist_engine_contract::Call;
 use dageist_syntax::KEYWORDS;
 
@@ -80,6 +82,12 @@ fn candidates(owner: Owner<'_>, path: &str) -> Vec<String> {
         }
     }
     names
+}
+
+/// Whether `entry` is a step that is a function of tables, such as `pl.concat`: it is written
+/// around the steps before it, which give the first of its tables.
+pub(crate) fn is_of_tables(entry: &Entry) -> bool {
+    entry.applies() == Applies::Frame && entry.id().as_str().starts_with("polars.")
 }
 
 /// The entry `path` names after `owner`, or the left-out item it names, or neither.

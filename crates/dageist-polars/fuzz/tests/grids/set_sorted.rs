@@ -397,6 +397,17 @@ fn joined(claim: &Claim<'_>, how: &str) -> Value {
     )
 }
 
+/// The other table put together with the table of the cell by `entry`, a `concat`.
+fn put_together(entry: &str, how: &str) -> Value {
+    then(
+        entry,
+        json!({
+            "items": many(vec![json!({ "table": "other" })]),
+            "how": doc::choice(how),
+        }),
+    )
+}
+
 fn filled(strategy: &str) -> Value {
     then(
         "LazyFrame.fill_null",
@@ -412,7 +423,8 @@ const JOIN_WHERE_STEPS: [&str; 2] = [
 
 /// The catalogued steps that follow a claim: every step of a table, a join of every `how`, and an
 /// asof join, a `join_where` by an inequality, a merge and an update by the column, the other
-/// table of each as it is and holding the claim too.
+/// table of each as it is and holding the claim too. A `concat` puts that table below the table of
+/// the cell.
 fn afters() -> Vec<After> {
     let mut steps = vec![
         after("sort as claimed", |claim| {
@@ -686,6 +698,11 @@ fn afters() -> Vec<After> {
             },
         ),
         after_join(
+            "concat, vertical",
+            "concat, vertical, the other table marked",
+            |_| put_together("polars.concat", "vertical"),
+        ),
+        after_join(
             "update on the column",
             "update on the column, the other table marked",
             |claim| {
@@ -718,6 +735,16 @@ fn after_axis() -> Choices<usize> {
          and `tail`",
         "the keys of the `group_by` read the claim and are crossed, and what a lacking column \
          does depends on which columns the finish reads",
+    )
+    .leave_out(
+        "`concat` with `vertical_relaxed`, `diagonal` or `diagonal_relaxed`",
+        "the two tables have the same columns and dtypes, so that Polars plans these as \
+         `vertical`",
+    )
+    .leave_out(
+        "`concat` with `horizontal` or `horizontal_extend`",
+        "every column name of one table is in the other, which Polars refuses side by side \
+         whatever the claim",
     )
 }
 
@@ -1374,12 +1401,34 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
         );
     }
     if cfg!(debug_assertions) {
-        // `unpivot` repeats the index column by appending it to itself, a `Boolean` one too.
+        // A vertical `concat` appends the column of the other table, and `unpivot`
+        // repeats the index column by appending it to itself, a `Boolean` one too.
         let appended: Vec<String> = unordered
             .iter()
             .cloned()
             .chain(["Boolean".to_owned()])
             .collect();
+        known.push(
+            Known::new(
+                Kind::PolarsPanicked,
+                Pattern::new()
+                    .one_of("column", appended.clone())
+                    .is("data", "a null between two values")
+                    .one_of(
+                        "step",
+                        [
+                            "concat, vertical, the other table marked",
+                        ],
+                    )
+                    .is("engine", "in memory"),
+                "a debug build of Polars asserts, where the in-memory engine appends a column that \
+                 is marked as sorted to another, that the row the mark takes for its last value \
+                 that is no null holds one; rows with a null between two values, which a claim of \
+                 an order is false of, break it; a release build does not check it, so that a claim \
+                 that is false of the rows is the data's",
+            )
+            .saying("incorrect sorted flag"),
+        );
         known.extend(by_in_memory_engine(
             move || {
                 Pattern::new()

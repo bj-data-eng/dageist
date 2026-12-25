@@ -1,6 +1,16 @@
 //! Choice words shared by the metadata and backend argument readers.
 
 pub const HOW: &[&str] = &["inner", "left", "right", "full", "semi", "anti", "cross"];
+/// The words Python's `concat` and `union` take for `how`, but those that align the rows of the
+/// tables by the columns every table has.
+pub const CONCAT_HOW: &[&str] = &[
+    "vertical",
+    "vertical_relaxed",
+    "diagonal",
+    "diagonal_relaxed",
+    "horizontal",
+    "horizontal_extend",
+];
 /// The words Python's `join_where` takes for `how`: the rows without a match that it keeps.
 pub const JOIN_WHERE_HOW: &[&str] = &["inner", "left", "right", "full"];
 pub const VALIDATE: &[&str] = &["m:m", "m:1", "1:m", "1:1"];

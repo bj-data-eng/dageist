@@ -128,6 +128,8 @@ pub enum SummaryWord {
     NoColumns,
     /// A list of more columns than are named, by how many there are.
     Columns,
+    /// A list of more tables than are named, by how many there are.
+    Tables,
     /// What a sort orders by.
     SortedBy,
     /// What a grouping groups by.
@@ -174,9 +176,10 @@ pub enum SummaryWord {
 
 impl SummaryWord {
     /// Every word, in the order a language file lists them.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::NoColumns,
         Self::Columns,
+        Self::Tables,
         Self::SortedBy,
         Self::GroupedBy,
         Self::JoinedOn,
@@ -206,6 +209,7 @@ impl SummaryWord {
         match self {
             Self::NoColumns => "no_columns",
             Self::Columns => "columns",
+            Self::Tables => "tables",
             Self::SortedBy => "sorted_by",
             Self::GroupedBy => "grouped_by",
             Self::JoinedOn => "joined_on",
@@ -234,7 +238,7 @@ impl SummaryWord {
     #[must_use]
     pub const fn placeholders(self) -> &'static [&'static str] {
         match self {
-            Self::Columns | Self::AllOf => &["count"],
+            Self::Columns | Self::Tables | Self::AllOf => &["count"],
             Self::SortedBy | Self::GroupedBy => &["columns"],
             Self::JoinedOn | Self::MergedBy => &["table", "columns"],
             Self::PivotedOn => &["column"],
@@ -268,6 +272,11 @@ pub enum SummaryPhrase<'a> {
     /// See [`SummaryWord::Columns`].
     Columns {
         /// How many columns there are.
+        count: usize,
+    },
+    /// See [`SummaryWord::Tables`].
+    Tables {
+        /// How many tables there are.
         count: usize,
     },
     /// See [`SummaryWord::SortedBy`].
@@ -358,6 +367,7 @@ impl SummaryPhrase<'_> {
         match self {
             Self::NoColumns => SummaryWord::NoColumns,
             Self::Columns { .. } => SummaryWord::Columns,
+            Self::Tables { .. } => SummaryWord::Tables,
             Self::SortedBy { .. } => SummaryWord::SortedBy,
             Self::GroupedBy { .. } => SummaryWord::GroupedBy,
             Self::JoinedOn { .. } => SummaryWord::JoinedOn,
@@ -385,7 +395,7 @@ impl SummaryPhrase<'_> {
     /// What fills each placeholder of the word's template, by the placeholder's name.
     pub(super) fn fill(self) -> Vec<(&'static str, String)> {
         match self {
-            Self::Columns { count } | Self::AllOf { count } => {
+            Self::Columns { count } | Self::Tables { count } | Self::AllOf { count } => {
                 vec![("count", count.to_string())]
             }
             Self::SortedBy { columns } | Self::GroupedBy { columns } => {

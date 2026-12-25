@@ -10,7 +10,7 @@ use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
     Location, RequestContext, Root, Segment, StepId, TimeZonePolicy, Value,
 };
-use dageist_text::{Problem, read, write};
+use dageist_text::{Problem, WriteProblem, read, write};
 
 use dageist_test_support::authored::{self, added};
 use dageist_test_support::questions::FixtureQuestions;
@@ -124,7 +124,7 @@ fn an_input_named_by_no_free_python_identifier_is_not_written() {
         )
         .expect("the input is set");
         let error = write(&document).expect_err("not written");
-        assert_eq!(error.name(), name);
+        assert_eq!(error.problem(), &WriteProblem::Name(name.to_owned()));
     }
 }
 
@@ -413,13 +413,13 @@ fn a_step_name_where_it_names_no_step_is_refused() {
         "lf.filter(\n    # step: here\n    pl.col(\"a\"),\n)",
         (2, 5, 17),
         |problem| matches!(problem, Problem::MisplacedStepName),
-        "the step whose dot",
+        "before a step's dot",
     );
     refused(
         "lf.filter(\n    pl.col(\"a\")\n    # step: here\n    .is_null(),\n)",
         (3, 5, 17),
         |problem| matches!(problem, Problem::MisplacedStepName),
-        "the step whose dot",
+        "before a step's dot",
     );
     refused(
         "(\n    lf\n    # step: one\n    # step: two\n    .head()\n)",

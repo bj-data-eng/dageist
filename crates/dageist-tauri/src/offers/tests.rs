@@ -1173,9 +1173,11 @@ fn every_step_of_the_list_that_can_be_added_is_named() {
     ]
     .into_iter()
     .collect();
+    // The functions of tables come after the methods of `LazyFrame`.
     let named: Vec<String> = entries
         .iter()
         .map(|name| format!("LazyFrame.{name}"))
+        .chain(std::iter::once("polars.concat".to_owned()))
         .collect();
     assert_eq!(
         answer,

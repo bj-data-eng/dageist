@@ -50,16 +50,16 @@ describe('the steps the editor offers', () => {
       'LazyFrame.join',
       'LazyFrame.pivot',
     ]);
-    expect(plain).toHaveLength(44);
+    expect(plain).toHaveLength(45);
     expect(plain.slice(0, 6)).toEqual([
-      // Add column sequentially, Add row index, Bottom k rows, Cast columns, Clear table, Count
-      // non-null values.
+      // Add column sequentially, Add row index, Bottom k rows, Cast columns, Clear table,
+      // Concatenate tables.
       'LazyFrame.with_columns_seq',
       'LazyFrame.with_row_index',
       'LazyFrame.bottom_k',
       'LazyFrame.cast',
       'LazyFrame.clear',
-      'LazyFrame.count',
+      'polars.concat',
     ]);
   });
 
@@ -68,7 +68,7 @@ describe('the steps the editor offers', () => {
     const everyStep = catalogue.view.entries.filter(isStep).map((entry) => entry.id);
 
     expect(sorted([...headed, ...plain])).toEqual(sorted(everyStep));
-    expect(everyStep).toHaveLength(52);
+    expect(everyStep).toHaveLength(53);
     expect(isStep(entryOf('Expr.abs'))).toBe(false);
   });
 
