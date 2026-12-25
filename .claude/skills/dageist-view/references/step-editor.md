@@ -61,8 +61,8 @@ value can. These places are what a new column holds, the position after `then` a
 and a line of a condition. A column becomes the root of an expression when a
 method is added after it.
 
-An expression that is too long for its row carries on set in, and it breaks before a caret. A drag
-of the name of a method moves the method. A function such as `when` is not called on a value, so
+An expression that is too long for its row carries on set in, and it breaks before a caret. A method
+that is wider than the row wraps after its caret. A drag of the name of a method moves the method. A function such as `when` is not called on a value, so
 it stands only at the root of an expression.
 [`Expression.tsx`](../../../../ui/packages/steps/src/Expression.tsx) draws an expression.
 
@@ -74,7 +74,7 @@ values that they give, then the rest of the expression. A `when` holds one condi
 case is a `when` after `otherwise`.
 
 Several columns in one step, as in Sort table or Select, stay on the row. They fold to the room that
-there is, with a count of the rest. These items are dragged to another position among those in view:
+there is, with a count of the rest. The first column always shows. These items are dragged to another position among those in view:
 
 - A column of such a list.
 - An item of a list of expressions.
@@ -87,8 +87,14 @@ document. Ticking or unticking leaves every row where it is.
 The new columns of Add column, and the named keys and named aggregates of Group table, are dragged to
 another position by their `=`.
 
-Each drop is one edit of the engine, `moveItem` or `movePair`. What a sort keeps for each key, such
-as its `descending` value, moves with the key.
+Each drop is one action. In a list, the action is one edit of the engine, `moveItem` or `movePair`.
+What a sort keeps for each key, such as its `descending` value, moves with the key.
+
+Some parameters hold several columns in one argument, such as `on` of `unpivot`. The view sets all the
+names of such an argument when a column is added, removed or moved. When a column is removed or moved,
+the same action sets the values for each column, such as `descending` of `set_sorted`.
+[`columns.ts`](../../../../ui/packages/steps/src/model/columns.ts) makes these edits.
+
 [`Ordered.tsx`](../../../../ui/packages/steps/src/Ordered.tsx) holds the lists that are dragged.
 
 While a thing is dragged, its list shows an order that no document holds. The list keeps that order

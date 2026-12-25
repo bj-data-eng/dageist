@@ -138,12 +138,11 @@ export function controlOf(parameter: ParameterView): ParameterControl {
       orOne: kind.orOne === null ? null : oneControlOf(kind.orOne),
     };
   }
-  if (shape.shape === 'many') {
-    return kind.kind === 'column'
-      ? { shape: 'columns' }
-      : { shape: 'many', each: oneControlOf(kind) };
-  }
-  return { shape: 'one', one: oneControlOf(kind) };
+  // One argument of columns holds several names too, so a parameter of columns is never one column.
+  if (kind.kind === 'column') return { shape: 'columns' };
+  return shape.shape === 'many'
+    ? { shape: 'many', each: oneControlOf(kind) }
+    : { shape: 'one', one: oneControlOf(kind) };
 }
 
 /** Returns whether `control` is drawn as a pick among the fields of a struct, one or several. */

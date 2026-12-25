@@ -23,6 +23,7 @@ import {
   stepOptionParameters,
   verbOf,
 } from './catalogue';
+import { columnsHeld } from './columns';
 import type { ConditionLayout } from './conditions';
 import { conditionLayoutOf, itemsOf } from './conditions';
 import type { OneControl } from './controls';
@@ -168,7 +169,7 @@ class Walk {
         return;
       }
       case 'columns':
-        if (itemsOf(argument).length > 0) this.add('column');
+        if (columnsHeld(argument).length > 0) this.add('column');
         return;
       case 'many':
         for (const item of itemsOf(argument)) this.one(control.each, item, 'item');
