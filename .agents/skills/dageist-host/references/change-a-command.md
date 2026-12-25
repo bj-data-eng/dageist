@@ -40,8 +40,10 @@ together.
    refresh steps.
 7. **The requests of the view.** Add the request to
    [requests.test.ts](../../../../ui/packages/host/src/requests.test.ts). The
-   type check fails until this test sends each command, kind and field of the
-   contract. Then refresh `requests.json`, as the
+   type check fails until this test sends each command, each field and each kind
+   of the unions that have an `everyKind` list there. Give a new union a list of
+   its own, and send an object that can be null at least once as an object. Then
+   refresh `requests.json`, as the
    [host snapshots page](../../../../docs/reference/host-snapshots.md#requests-of-the-view)
    says.
 

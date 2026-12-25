@@ -4,8 +4,9 @@
  * contract. It writes what the transports sent to `fixtures/requests.json`, and the tests of the
  * host read each request there with the types that serve it.
  *
- * The contract types make the calls complete. A command, a kind or a field that the contract gains
- * or renames fails the type check here until a request holds it.
+ * The type check refuses this file while a command, a kind of a union in an `everyKind` list or a
+ * field has no request. It does not find a new union by itself. Give each union that the contract
+ * gains a list of its own, and send an object that can be null at least once as an object.
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -58,7 +59,8 @@ type Complete<Request> = { readonly [Field in keyof Request]-?: Complete<Request
 
 /**
  * Returns a function that gives back the requests it is called with. The type check refuses the
- * call when a kind of `Request` is in none of them.
+ * call when a kind of `Request` is in none of them. It names the kind when the requests written out
+ * come before the ones spread from another list.
  */
 function everyKind<Request>() {
   return <const Listed extends ReadonlyArray<Complete<Request>>>(
@@ -133,7 +135,6 @@ const ROOTS = everyKind<RootRequest>()([
 const VALUE: ValueRequest = { kind: 'integer', value: 1 };
 
 const VALUES = everyKind<ValueRequest>()([
-  ...EXPRESSIONS.map((expression) => ({ kind: 'expression', expression }) as const),
   { kind: 'columns', names: ['quantity'] },
   { kind: 'field', name: 'city' },
   VALUE,
@@ -151,6 +152,7 @@ const VALUES = everyKind<ValueRequest>()([
   { kind: 'path', value: '/orders.parquet' },
   { kind: 'pairs', pairs: [{ key: VALUE, value: VALUE }] },
   { kind: 'list', items: [VALUE] },
+  ...EXPRESSIONS.map((expression) => ({ kind: 'expression', expression }) as const),
 ]);
 
 const EDITS = everyKind<EditRequest>()([
@@ -158,7 +160,6 @@ const EDITS = everyKind<EditRequest>()([
   { kind: 'swapStep', step: LOCATION, entry: 'LazyFrame.select', frame: FRAME },
   { kind: 'removeStep', step: LOCATION },
   { kind: 'moveStep', step: LOCATION, to: 1 },
-  ...VALUES.map((value) => ({ kind: 'setArgument', location: LOCATION, value }) as const),
   { kind: 'clearArgument', location: LOCATION },
   { kind: 'addOption', call: LOCATION, parameter: 'descending' },
   { kind: 'setForItem', call: LOCATION, parameter: 'descending', item: 0, value: VALUE },
@@ -175,9 +176,15 @@ const EDITS = everyKind<EditRequest>()([
   { kind: 'insertPair', pairs: LOCATION, at: 0, key: VALUE, value: VALUE },
   { kind: 'removePair', pair: LOCATION },
   { kind: 'movePair', pair: LOCATION, to: 1 },
-  ...ROOTS.map((root) => ({ kind: 'setRoot', expression: LOCATION, root }) as const),
   { kind: 'setRootFunction', expression: LOCATION, entry: 'polars.coalesce' },
   { kind: 'wrapExpression', location: LOCATION, entry: 'polars.coalesce' },
+  { kind: 'removeMethod', method: LOCATION },
+  { kind: 'moveMethod', method: LOCATION, to: 1 },
+  { kind: 'insertGroupCall', step: LOCATION, at: 0, entry: 'GroupBy.having' },
+  { kind: 'swapGroupCall', call: LOCATION, entry: 'GroupBy.agg' },
+  { kind: 'removeGroupCall', call: LOCATION },
+  ...VALUES.map((value) => ({ kind: 'setArgument', location: LOCATION, value }) as const),
+  ...ROOTS.map((root) => ({ kind: 'setRoot', expression: LOCATION, root }) as const),
   ...[INSERTION_POINT, null].flatMap(
     (insertionPoint) =>
       [
@@ -185,11 +192,6 @@ const EDITS = everyKind<EditRequest>()([
         { kind: 'swapMethod', method: LOCATION, entry: 'Expr.abs', insertionPoint },
       ] as const,
   ),
-  { kind: 'removeMethod', method: LOCATION },
-  { kind: 'moveMethod', method: LOCATION, to: 1 },
-  { kind: 'insertGroupCall', step: LOCATION, at: 0, entry: 'GroupBy.having' },
-  { kind: 'swapGroupCall', call: LOCATION, entry: 'GroupBy.agg' },
-  { kind: 'removeGroupCall', call: LOCATION },
 ]);
 
 const NODE_KINDS = everyKind<NodeKind>()(['source', 'transform', 'output', 'parameters']);
@@ -213,21 +215,21 @@ const REFERENCES = everyKind<ReferenceView>()([
 ]);
 
 const GRAPH_EDITS = everyKind<GraphEdit>()([
-  ...NODE_KINDS.map((kind) => ({ edit: 'add', kind, follows: NODE, name: 'orders' }) as const),
   { edit: 'add', kind: 'source', follows: null, name: null },
   { edit: 'remove', node: NODE },
   { edit: 'rename', node: NODE, name: 'orders' },
-  ...FORMATS.map(
-    (format) => ({ edit: 'setFile', node: NODE, file: { path: '/orders', format } }) as const,
-  ),
   { edit: 'setFile', node: NODE, file: null },
-  ...SLOTS.map((slot) => ({ edit: 'connect', node: NODE, slot, from: REFERENCE }) as const),
-  ...REFERENCES.map((from) => ({ edit: 'connectNew', node: NODE, from }) as const),
   { edit: 'disconnect', node: NODE, slot: { kind: 'table' } },
-  ...TAKES.map((takes) => ({ edit: 'addInput', node: NODE, name: 'rate', takes }) as const),
   { edit: 'removeInput', node: NODE, name: 'rate' },
   { edit: 'setParameter', node: NODE, name: 'rate', dtype: 'Int64', value: '1' },
   { edit: 'removeParameter', node: NODE, name: 'rate' },
+  ...NODE_KINDS.map((kind) => ({ edit: 'add', kind, follows: NODE, name: 'orders' }) as const),
+  ...FORMATS.map(
+    (format) => ({ edit: 'setFile', node: NODE, file: { path: '/orders', format } }) as const,
+  ),
+  ...SLOTS.map((slot) => ({ edit: 'connect', node: NODE, slot, from: REFERENCE }) as const),
+  ...REFERENCES.map((from) => ({ edit: 'connectNew', node: NODE, from }) as const),
+  ...TAKES.map((takes) => ({ edit: 'addInput', node: NODE, name: 'rate', takes }) as const),
 ]);
 
 const ARGUMENT: ArgumentRequest = {
@@ -243,11 +245,11 @@ const CANDIDATES = everyKind<CandidateRequest>()([
 
 const TARGETS = everyKind<LiteralTargetKind>()([
   { kind: 'expression' },
-  ...VALUE_TYPES.map((type) => ({ kind: 'value', type }) as const),
   { kind: 'duration' },
   { kind: 'pattern' },
   { kind: 'timeZone' },
   { kind: 'path' },
+  ...VALUE_TYPES.map((type) => ({ kind: 'value', type }) as const),
 ]);
 
 /** The functions of the host that send a command. The windows of the view exchange the messages. */

@@ -21,7 +21,8 @@ what each check covers and how to run the checks that need more than a command.
   `ui/packages/host/fixtures/requests.json`. The bridge reads each request with
   the types that serve it. Tauri ignores an argument that a command does not
   read, so another test requires that each command reads each argument by its
-  name. The
+  name. Serde ignores a field that the view adds to a variant without fields,
+  such as `hole`, so no test of the host finds that field. The
   [host snapshots page](../../../../docs/reference/host-snapshots.md#requests-of-the-view)
   lists the tests.
 - **Bridge tests.** The tests in

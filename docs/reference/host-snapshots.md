@@ -114,7 +114,7 @@ After a change to a request in the view, do these steps:
 2. Examine the diff.
 3. Run the tests of the host.
 
-If a test of the host fails, change the command or its request in `crates/dageist-tauri/src/` to agree with the view.
+If a test of the host fails, the two sides differ. Change the side that is wrong: the command or its request in `crates/dageist-tauri/src/`, or the view in `ui/packages/host/src/`. After a change to the view, do the steps again.
 
 ## View Tests That Follow
 

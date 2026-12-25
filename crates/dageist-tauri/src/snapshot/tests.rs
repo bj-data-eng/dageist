@@ -389,8 +389,9 @@ fn page() -> String {
     line("3. Run the tests of the host.");
     line("");
     line(
-        "If a test of the host fails, change the command or its request in \
-         `crates/dageist-tauri/src/` to agree with the view.",
+        "If a test of the host fails, the two sides differ. Change the side that is wrong: the \
+         command or its request in `crates/dageist-tauri/src/`, or the view in \
+         `ui/packages/host/src/`. After a change to the view, do the steps again.",
     );
 
     line("");

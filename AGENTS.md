@@ -491,8 +491,9 @@ importing another feature and everything outside the host from importing Tauri.
 
 `test` is Vitest. It tests the view's data layers only: the decoders in
 `ui/packages/host` and pure preparation functions. These tests use the fixtures
-written from Rust, with expectations written by hand. React components have no
-tests. The lint denies warnings and reports unused suppressions.
+written from Rust, with expectations written by hand. One test goes the other
+way and writes the requests of the view for the host's tests. React components
+have no tests. The lint denies warnings and reports unused suppressions.
 `npm --prefix ui run format` rewrites files. `format:check` only reports.
 
 Fuzz framework checks from the repository root. The crate is a workspace member
