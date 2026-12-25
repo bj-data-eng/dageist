@@ -860,19 +860,73 @@ fn a_request_that_names_a_dtype_the_engine_has_no_word_for_is_a_failed_command()
         1,
         json!({ "kind": "setArgument",
             "location": location(0, "sort", json!([{ "kind": "parameter", "name": "descending" }])),
-            "value": { "kind": "dtype", "name": "Quark" } }),
+            "value": { "kind": "dtype", "dtype": { "kind": "simple", "name": "Quark" } } }),
     )
     .expect_err("a rejection");
     assert_eq!(failed["kind"], "unknownName");
 }
 
 #[test]
+fn a_dtype_is_sent_and_read_by_its_parts() {
+    let text = json!({ "version": 1, "steps": [
+        { "id": "cast", "call": { "entry": "LazyFrame.cast", "arguments": {
+            "dtypes": { "dtype": "Int64" }
+        } } }
+    ] })
+    .to_string();
+    let int = json!({ "kind": "simple", "name": "Int64" });
+    let datetime = json!({ "kind": "datetime", "timeUnit": "ms", "timeZone": "Europe/Paris" });
+    for dtype in [
+        int.clone(),
+        datetime.clone(),
+        json!({ "kind": "datetime", "timeUnit": "ns", "timeZone": null }),
+        json!({ "kind": "duration", "timeUnit": "us" }),
+        json!({ "kind": "list", "inner": int }),
+        json!({ "kind": "list", "inner": { "kind": "list", "inner": datetime } }),
+    ] {
+        let value = json!({ "kind": "dtype", "dtype": dtype });
+        let answer = edit(
+            documents_of(&text),
+            1,
+            json!({ "kind": "setArgument",
+                "location": location(0, "cast", json!([{ "kind": "parameter", "name": "dtypes" }])),
+                "value": value }),
+        )
+        .expect("an answer");
+        assert_eq!(answer["status"], "edited", "{answer}");
+        assert_eq!(
+            answer["document"]["steps"][0]["call"]["arguments"][0]["value"], value,
+            "{answer}"
+        );
+    }
+}
+
+#[test]
+fn a_dtype_with_parameters_is_not_read_from_the_name_of_a_simple_one() {
+    for name in [
+        "List(Int64)",
+        "Datetime(time_unit='us', time_zone=None)",
+        "Datetime",
+    ] {
+        let failed = edit(
+            documents_of(&small_text()),
+            1,
+            json!({ "kind": "setArgument",
+                "location": location(0, "sort", json!([{ "kind": "parameter", "name": "by" }])),
+                "value": { "kind": "dtype", "dtype": { "kind": "simple", "name": name } } }),
+        )
+        .expect_err("a rejection");
+        assert_eq!(failed["kind"], "unknownName", "{name}");
+    }
+}
+
+#[test]
 fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_policy_the_engine_was_launched_under() {
-    let zone = "Datetime(time_unit='us', time_zone='Not/AZone')";
+    let dtype = json!({ "kind": "datetime", "timeUnit": "us", "timeZone": "Not/AZone" });
     let request: EditRequest = serde_json::from_value(json!({
         "kind": "setArgument",
         "location": location(0, "sort", json!([{ "kind": "parameter", "name": "descending" }])),
-        "value": { "kind": "dtype", "name": zone },
+        "value": { "kind": "dtype", "dtype": dtype },
     }))
     .expect("an edit");
     let document = Document::read(&small_text(), TimeZonePolicy::Validate).expect("a document");

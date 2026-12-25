@@ -164,7 +164,7 @@ mod dtypes {
             assert!(
                 matches!(
                     DocumentDtype::new(expected, TimeZonePolicy::Validate),
-                    Err(DtypeError::Unsupported(_))
+                    Err(DtypeError::TimeZone { .. })
                 ),
                 "{spelling}"
             );
@@ -221,7 +221,7 @@ mod dtypes {
     }
 
     #[test]
-    fn the_dtypes_a_list_offers_are_those_with_no_parameters_and_read_back_as_themselves() {
+    fn the_dtypes_a_list_offers_are_each_dtype_of_a_document_and_read_back_as_themselves() {
         let listed: Vec<String> = DocumentDtype::listed()
             .iter()
             .map(ToString::to_string)
@@ -229,16 +229,37 @@ mod dtypes {
         assert_eq!(
             listed,
             [
-                "Boolean", "Date", "Time", "Null", "String", "Float16", "Float32", "Float64",
-                "Int8", "Int16", "Int32", "Int64", "Int128", "UInt8", "UInt16", "UInt32", "UInt64",
+                "Boolean",
+                "Date",
+                "Time",
+                "Datetime(time_unit='us', time_zone=None)",
+                "Duration(time_unit='us')",
+                "Null",
+                "String",
+                "Float16",
+                "Float32",
+                "Float64",
+                "Int8",
+                "Int16",
+                "Int32",
+                "Int64",
+                "Int128",
+                "UInt8",
+                "UInt16",
+                "UInt32",
+                "UInt64",
                 "UInt128",
+                "List(String)",
             ]
         );
-        // Each is one of the spellings the document reads.
-        let spelled: Vec<&str> = spellings().iter().map(|(string, _)| *string).collect();
         for name in &listed {
-            assert!(spelled.contains(&name.as_str()), "{name}");
             assert_eq!(read(name).expect("it reads").to_string(), *name);
+        }
+        // Every spelling the document reads is of a dtype that the list offers.
+        let head = |spelling: &str| spelling.split('(').next().unwrap_or_default().to_owned();
+        let offered: Vec<String> = listed.iter().map(|name| head(name)).collect();
+        for (spelling, _) in spellings() {
+            assert!(offered.contains(&head(spelling)), "{spelling}");
         }
     }
 }

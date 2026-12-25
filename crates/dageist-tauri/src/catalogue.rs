@@ -1041,16 +1041,23 @@ mod tests {
     }
 
     #[test]
-    fn the_catalogue_lists_the_dtypes_a_document_names_by_one_word() {
+    fn the_catalogue_lists_each_dtype_of_a_document_by_its_parts() {
         let listed = view()["listedDtypes"].clone();
-        assert_eq!(
-            listed,
-            json!([
-                "Boolean", "Date", "Time", "Null", "String", "Float16", "Float32", "Float64",
-                "Int8", "Int16", "Int32", "Int64", "Int128", "UInt8", "UInt16", "UInt32", "UInt64",
-                "UInt128"
-            ])
+        let simple = |name: &str| json!({ "kind": "simple", "name": name });
+        let mut expected: Vec<Value> = ["Boolean", "Date", "Time"].map(simple).to_vec();
+        // A dtype with parameters is listed as Python makes it where they are not given: a unit of
+        // microseconds and no time zone. A list needs an inner dtype.
+        expected.push(json!({ "kind": "datetime", "timeUnit": "us", "timeZone": null }));
+        expected.push(json!({ "kind": "duration", "timeUnit": "us" }));
+        expected.extend(
+            [
+                "Null", "String", "Float16", "Float32", "Float64", "Int8", "Int16", "Int32",
+                "Int64", "Int128", "UInt8", "UInt16", "UInt32", "UInt64", "UInt128",
+            ]
+            .map(simple),
         );
+        expected.push(json!({ "kind": "list", "inner": simple("String") }));
+        assert_eq!(listed, json!(expected));
     }
 
     #[test]
