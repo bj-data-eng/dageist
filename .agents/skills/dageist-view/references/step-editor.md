@@ -64,8 +64,9 @@ method is added after it.
 The methods of an expression stand on one line with its root where all of them fit there. Where they
 do not, or where one of them holds lines of its own, such as those of a `when`, each method has a
 line of its own, set in. A method that is wider than the row wraps after its caret. A drag of the
-name of a method moves the method. A function such as `when` is not called on a value, so it stands only
-at the root of an expression.
+name of a method moves the method. An expression with methods that is written inside what a method
+is given, such as a key of `over`, stands in round brackets. A function such as `when` is not called
+on a value, so it stands only at the root of an expression.
 [`Expression.tsx`](../../../../ui/packages/steps/src/Expression.tsx) draws an expression.
 
 ## Punctuation
@@ -87,8 +88,10 @@ form also leaves out the name of a further argument that Python needs, which the
   value for every key is written once.
 - **Booleans:** They are `True` and `False`.
 - **An argument that is not given:** It is not written. The list of the name of the method adds it,
-  and takes it away again. A word waits in the place of the first argument where a method needs it,
-  or where the engine puts the problem of the step at the method itself.
+  and takes it away again. An option also goes away with its last item or column. An option that is
+  given with no items is `[]`, which Polars does not read as an option that is not given. A word
+  waits in the place of the first argument where a method needs it, or where the engine puts the
+  problem of the step at the method itself.
 
 The equals sign between a new name and its expression has a space on each side, as an assignment has.
 A name and its equals sign go to the next line with the value, where a line would part them. A value
@@ -96,6 +99,20 @@ stands under its name where a word of the value has no room beside it.
 The words `by` and `on` of Sort table, Group table and Join table belong to the name of the step.
 [`arguments.ts`](../../../../ui/packages/steps/src/model/arguments.ts) holds the rules of names and
 brackets.
+
+## A Row With Little Room
+
+A word goes to the next line whole. A word that is wider than a line wraps within itself, and a name
+that is typed ends with an ellipsis until it is edited. What the step gives, at the end of its row,
+goes to a line of its own where the code would have less than 320 pixels beside it.
+
+## What A Step Gives
+
+The end of a row says how many rows and columns the step gives, and lists the columns that it adds,
+replaces and removes when it is pressed. A filter says how many rows it keeps instead, a step that
+groups how many groups it gives, and a join which columns it adds. Each new column, named key and
+named aggregate has its dtype beside it, which shows the first values of the column when it is
+pressed. [`report.ts`](../../../../ui/packages/steps/src/model/report.ts) prepares these.
 
 ## Lines Under A Step
 
@@ -173,8 +190,8 @@ reading of a condition, and [`Values.tsx`](../../../../ui/packages/steps/src/Val
 
 ## Missing Parts
 
-The step says what it lacks. In most places, a part that must be picked and is not has the color of
-a mistake as soon as it exists. An expression that can be left out has the color of a value while it
+The step says what it lacks, by the name of the column or the index of the item that holds the part.
+A part that must be picked and is not has the color of a mistake as soon as it exists. An expression that can be left out has the color of a value while it
 is not given. A condition with no predicate has the color of a mistake in a `when` that has no
 keyword constraint, and where the engine refuses the call that takes it. A filter and a `having` run
 without a predicate.
