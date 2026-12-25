@@ -22,7 +22,7 @@ const QUANTITY = expressionFrom(calls(col('quantity')));
 const ABSOLUTE = expressionFrom(calls(col('order_id')), [bare('Expr.abs')]);
 const NOT_PICKED = expressionFrom(HOLE_ROOT);
 
-describe('the keys that an option of a step holds one value for each of', () => {
+describe('the keys that an option holds one value for each of', () => {
   it('are named by the column of a key, or else by the index of the key', () => {
     const sort = callOf('LazyFrame.sort', { by: { kind: 'list', items: [QUANTITY, ABSOLUTE] } });
     expect(keyLabels(sort, 'by')).toEqual([
@@ -39,6 +39,18 @@ describe('the keys that an option of a step holds one value for each of', () => 
     expect(keyLabels(sorted, 'column')).toEqual([
       { label: 'order_id', index: 0 },
       { label: 'quantity', index: 1 },
+    ]);
+  });
+
+  it('are the keys of a method, those of `more_by` after those of `by`', () => {
+    const sorted = callOf('Expr.sort_by', {
+      by: { kind: 'list', items: [QUANTITY, ABSOLUTE] },
+      more_by: { kind: 'list', items: [NOT_PICKED, QUANTITY] },
+    });
+    expect(keyLabels(sorted, 'by')).toEqual([
+      { label: 'quantity', index: 0 },
+      { label: 'key 2', index: 1 },
+      { label: 'quantity', index: 3 },
     ]);
   });
 

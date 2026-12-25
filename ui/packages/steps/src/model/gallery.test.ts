@@ -64,10 +64,10 @@ describe('the parts a step draws', () => {
     expect(parts).not.toContain('comparisonLine');
   });
 
-  it('tell a value for each key of a step from one for each key of a method', () => {
+  it('include a value for each key of a step, and of a method alike', () => {
     expect(partsOf('Lists and options: a sort by three keys')).toContain('valueForItem');
     expect(partsOf('Lists and options: a method with a value for each key')).toContain(
-      'valueForMethodItem',
+      'valueForItem',
     );
   });
 
