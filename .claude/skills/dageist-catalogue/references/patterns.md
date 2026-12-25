@@ -78,7 +78,8 @@ items with no entry.
 
 ## Check A Change To A Pattern Method
 
-Run these targets. The grids run at quick scale, as [SKILL.md](../SKILL.md) says.
+These targets check such a change. The grids run at quick scale.
+[SKILL.md](../SKILL.md#review-before-the-long-checks) tells when each target runs.
 
 - `grids`, whose [str_many.rs](../../../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) covers
   the methods that match many patterns.

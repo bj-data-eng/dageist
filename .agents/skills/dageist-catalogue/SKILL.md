@@ -53,6 +53,39 @@ The references of this skill hold these procedures and facts:
 A batch is a group of Polars operations that are catalogued together under one
 issue and that land as one pull request.
 
+## Review Before The Long Checks
+
+This order applies to each change that gets a review, a batch or a single fix.
+The short checks are those of step 2. Each other check that the change affects
+is a long check, and so is each mutation. A long check runs one time, after a
+review accepts the change.
+
+1. **Implement.** Run a grid or a test when the code, a `Known` line or an
+   expected value needs its result. Limit the run to that grid or test. Before
+   you change an existing grid, run it to get its earlier tally. The failing
+   grid of a test-only commit also runs in this step.
+2. **Run the short checks.** These are:
+   - Clippy of each changed package and `cargo fmt --all -- --check`
+   - the commands that write the generated files again. The test runs that follow
+     them in a refresh procedure are long checks.
+   - the tests of `dageist-catalog`, `dageist-editor` and `dageist-text`, if the
+     change affects them. These packages build without Polars.
+3. **List the long checks.** Put them in the report, under "Checks after the
+   review". Name each mutation with the grid or the test that must fail on it.
+4. **Review and correct.** A fresh reviewer reads the change and each round of
+   corrections, until a review accepts the change. A long check that is missing
+   from the list is a finding. At this point, the missing log of a long check is
+   no finding.
+5. **Run the list.** First, rebase the branch onto `origin/main`. Run again each
+   short check that the corrections or the rebase affect. If the rebase has a
+   conflict, reviewers read its resolution until a review accepts it. Then run
+   each check of the list. A mutation passes when the grid or the test named for
+   it fails. A changed grid passes when its tally also shows no loss of coverage.
+6. **Land or correct.** If each check passes, land the change. If a check fails,
+   correct the fault. Reviewers read that correction only, until a review accepts
+   it. Then run each check that the correction affects again. The other results
+   stay the evidence.
+
 ## Verify A Change
 
 - **A grid that Polars judges is the evidence.** Each rule has a grid in
@@ -89,17 +122,18 @@ issue and that land as one pull request.
 - **Edge cases wait.** A batch fixes what its own entries need. A disagreement
   beyond these entries gets a `Known` line that cites the issue that tracks it.
   The batch continues. The fix is later work.
-- **Run what the change touches.** After each edit, run the grids and the tests
-  that it affects, at quick scale. A grid file affects one grid. Shared code,
-  for example an axis or `known.rs`, affects all of them. If a change affects
-  the host, the view, the API or their generated files, run the checks of each.
-  Also run Clippy of each changed package and `cargo fmt --all -- --check`.
+- **Run what the change touches.** The long checks hold the affected grids, at
+  quick scale, and each affected test that is no short check. A grid file
+  affects one grid. Shared code, for example an axis or `known.rs`, affects all
+  of them. If a change affects the host, the view, the API or their generated
+  files, the list holds the checks of each. Leave out each check that the change
+  does not affect.
 - **The last run of each affected check is the evidence.** The author runs the
   checks. The coordinator runs no checks. This includes a repeat of a run.
 
-  A reviewer reads the logs of these runs. A gap or a failure in these logs is a
-  finding. The author fixes each finding. After the fix, the author runs each
-  check that it affects.
+  Before the long checks, a reviewer reads the source, the list of these checks
+  and the logs that exist. A failure in a log that the change does not intend is
+  a finding. The author fixes each finding.
 - **A change of text alone keeps the earlier runs.** These instructions apply to
   a fix round that changes text: the reason of a `Known` line or of a
   leave-out, a comment or a document. The round keeps each pattern, `.saying`
@@ -180,10 +214,10 @@ issue and that land as one pull request.
 
 - For each new or changed entry, rule or builder, apply two mutations in
   place. Examples are a wrong result dtype in one builder and one new rule
-  that you disable. Run the grids at quick scale on each mutation. Keep its
-  diff beside its log, with the number of failing cells and tests. Before the
-  runs of the final code, revert it with `git checkout` of the files that it
-  changed. Never commit a mutation.
+  that you disable. The mutations are long checks. Run the grids at quick scale
+  on each one. Keep its diff beside its log, with the number of failing cells
+  and tests. Before the next run, revert it with `git checkout` of the files
+  that it changed. Never commit a mutation.
 - Grids compare what is allowed, refused and planned, but not values. For this
   reason, give each new builder a value test in
   `crates/dageist-polars/src/catalog/tests/`. Derive the expected values
@@ -210,10 +244,11 @@ issue and that land as one pull request.
   source.
 - The `Refs:` lines of a commit name only the issue that it serves and each
   one that its own added lines cite.
-- The last run of each affected check exits 0, and no later change affects it.
-  In the report, list each command with its exit code, its log path and the
-  commit that it ran on. Quote the tally counts from these logs
-  (`-- --nocapture` for the `grids` target).
+- When a change lands, the last run of each affected check exits 0, and no
+  later change affects it. A mutation run exits with a failure. In the report,
+  list each command with its exit code, its log path and the commit that it ran
+  on. Quote the tally counts from these logs (`-- --nocapture` for the `grids`
+  target).
 - After the last refresh, use the refreshed fixtures to recount every number
   in `docs/` that the change moves (entries, rules, contexts, classes, the
   corpus's documents and its size, grids). In the report, give the command of
@@ -262,7 +297,8 @@ timeout ends it.
 ## What Review Rounds Have Found
 
 - A new entry reaches every grid that iterates the catalogue, so it affects the
-  whole `grids` and `tables` targets and the host. Run them with no filter.
+  whole `grids` and `tables` targets and the host. The long checks run them with
+  no filter.
 - A check that fails once and passes on a rerun is a finding, not a pass.
 - New walk state reaches calls that the batch does not name. The first brief
   lists every reader of this state, each with a grid axis or a test. The
