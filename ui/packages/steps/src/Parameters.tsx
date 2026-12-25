@@ -72,6 +72,7 @@ import type { LiteralType, NewColumnKey } from './model/controls';
 import {
   controlOf,
   defaultWordOf,
+  isRequired,
   isWrongColumn,
   newColumnKeyOf,
   oneControlOf,
@@ -772,6 +773,8 @@ interface OneProps {
   readonly openId?: string | undefined;
   /** What an expression is one of, where it is one of several, and what takes it from there. */
   readonly item?: ItemPlace | undefined;
+  /** Whether the slot of an expression may stay empty. */
+  readonly optional?: boolean | undefined;
   /** Says what the person picked for it. */
   readonly onSet: (request: ValueRequest) => void;
 }
@@ -816,6 +819,7 @@ function OneDrawing({
   openId,
   newColumnKey,
   item,
+  optional,
   onSet,
 }: OneProps): React.JSX.Element {
   const common = { describedAs, names, openId };
@@ -847,6 +851,7 @@ function OneDrawing({
           argument={asked}
           openId={openId}
           item={item}
+          optional={optional}
           onSet={onSet}
         />
       );
@@ -1566,6 +1571,7 @@ export function ParameterDrawing({
           describedAs={describe(parameter)}
           around={around}
           openId={freshKey(step.id, path)}
+          optional={argument === undefined && !isRequired(parameter)}
           onSet={(request) => {
             void edits.setArgument(path, request);
           }}

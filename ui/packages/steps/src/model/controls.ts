@@ -271,6 +271,11 @@ export function typedNewColumn(
   return typed;
 }
 
+/** Returns whether a call must be given `parameter`. */
+export function isRequired(parameter: ParameterView): boolean {
+  return parameter.default.kind === 'required';
+}
+
 /** Returns whether a column drawn as `value` is wrong: none, or one the table lacks and keeps lacking. */
 export function isWrongColumn(
   schema: Schema,

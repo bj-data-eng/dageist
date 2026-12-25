@@ -139,6 +139,8 @@ export interface ValueSlotProps {
   readonly openId?: string | undefined;
   /** What the value is one of, and what takes it away from there, where it is one of several. */
   readonly item?: ItemPlace | undefined;
+  /** Whether the slot may stay empty. An empty slot shows as a mistake otherwise. */
+  readonly optional?: boolean | undefined;
   /** Says what the person picked for it. */
   readonly onSet: (request: ValueRequest) => void;
 }
@@ -167,6 +169,7 @@ export function ValueSlot({
   argument,
   openId,
   item,
+  optional = false,
   onSet,
 }: ValueSlotProps): React.JSX.Element {
   const catalogue = useCatalogue();
@@ -301,8 +304,9 @@ export function ValueSlot({
       lines: [],
     };
   } else {
-    // No value is picked yet, so the slot says what goes there, in the colour of what is missing.
-    shown = { label: 'value', tone: 'value', look: 'none', wrong: true, lines: [] };
+    // No value is picked, so the slot says what goes there, in the colour of what is missing where
+    // it must be given.
+    shown = { label: 'value', tone: 'value', look: 'none', wrong: !optional, lines: [] };
   }
   return (
     <>

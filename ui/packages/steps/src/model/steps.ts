@@ -14,6 +14,7 @@ import type { CallView, EntryView, ParameterView } from '@dageist/host';
 
 import type { Catalogue } from './catalogue';
 import { CONDITION_PREDICATES, VERBS, verbId, verbOf } from './catalogue';
+import { isRequired } from './controls';
 
 /** The family the catalogue keeps the steps of a table in. */
 const STEP_FAMILY = 'steps';
@@ -47,11 +48,6 @@ export function offeredSteps(catalogue: Catalogue): OfferedSteps {
   );
   const plain = steps.map((entry) => entry.id);
   return { headed, plain };
-}
-
-/** Returns whether `parameter` is one a step cannot be run without. */
-function isRequired(parameter: ParameterView): boolean {
-  return parameter.default.kind === 'required';
 }
 
 /**
