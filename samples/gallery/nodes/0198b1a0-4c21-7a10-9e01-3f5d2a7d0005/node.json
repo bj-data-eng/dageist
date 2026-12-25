@@ -1,0 +1,14 @@
+{
+  "kind": "parameters",
+  "name": "Parameters",
+  "values": {
+    "min_quantity": {
+      "dtype": "Int64",
+      "value": "2"
+    },
+    "smallest_quantity_of_a_large_order": {
+      "dtype": "Int64",
+      "value": "5"
+    }
+  }
+}

@@ -167,12 +167,6 @@ const METHOD_SENSORS = [
   }),
 ];
 
-/**
- * The word of each method now drawn, by its group and index, for putting focus on a method that was
- * moved.
- */
-const METHOD_BUTTONS = new Map<string, HTMLButtonElement>();
-
 /** Returns what the methods of an expression are called where the person sees them. */
 function methodNames(catalogue: Catalogue, calls: readonly CallView[]): readonly string[] {
   return calls.map(
@@ -374,6 +368,11 @@ interface MethodTokenProps {
    * The moves its list offers, to the indices they put it at among the methods of its expression.
    */
   readonly moves: readonly MoveOffer[];
+  /**
+   * The word of each method that is drawn, by its index among the methods of its expression, for
+   * putting focus on a method that was moved.
+   */
+  readonly words: Map<number, HTMLButtonElement>;
 }
 
 /** Draws one method of an expression as a word behind its caret. */
@@ -387,6 +386,7 @@ function MethodToken({
   onAddAfter,
   group,
   moves,
+  words,
 }: MethodTokenProps): React.JSX.Element {
   const catalogue = useCatalogue();
   const edits = useStepEdits();
@@ -429,16 +429,15 @@ function MethodToken({
       void edits.moveMethod(path, move.to).then((sent) => {
         if (sent.status !== 'edited') return;
         requestAnimationFrame(() => {
-          METHOD_BUTTONS.get(`${group}:${String(move.to)}`)?.focus();
+          words.get(move.to)?.focus();
         });
       });
     },
   }));
   const keepWord = (element: HTMLButtonElement | null): void => {
     handleRef(element);
-    const key = `${group}:${String(index)}`;
-    if (element === null) METHOD_BUTTONS.delete(key);
-    else METHOD_BUTTONS.set(key, element);
+    if (element === null) words.delete(index);
+    else words.set(index, element);
   };
   const swap = (picked: PreparedOffer): void => {
     void edits.swapMethod(path, picked.id, insertionPointRequestOf(insertionPoint));
@@ -765,6 +764,7 @@ export function ExpressionBlocks({
   // Each expression sorts its own methods, so a method cannot leave its expression.
   const group = `expression:${step.id}:${pathKey(path)}`;
   const names = methodNames(catalogue, otherMethods);
+  const [methodWords] = useState(() => new Map<number, HTMLButtonElement>());
   const drags = useDrags(({ from, to }) => {
     const drop = dropOf(before, from, to);
     // The methods are drawn by their indices, so React does not move the elements a drag moved.
@@ -788,6 +788,7 @@ export function ExpressionBlocks({
             group={group}
             onAddAfter={addAt(index + 1)}
             moves={movesOf(names, at).map((move) => ({ ...move, to: before + move.to }))}
+            words={methodWords}
           />
         );
       })}

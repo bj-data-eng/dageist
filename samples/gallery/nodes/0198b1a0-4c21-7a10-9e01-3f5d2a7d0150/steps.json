@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "new_column"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "hole": null
+                    },
+                    "methods": []
+                  }
+                }
+              ],
+              [
+                {
+                  "columns": [
+                    "doubled"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.col",
+                      "arguments": {
+                        "name": {
+                          "columns": [
+                            "quantity"
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.mul",
+                        "arguments": {
+                          "other": {
+                            "expression": {
+                              "root": {
+                                "hole": null
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              [
+                {
+                  "columns": [
+                    "rounded"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "hole": null
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.round",
+                        "arguments": {
+                          "decimals": {
+                            "integer": 2
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "sort",
+      "call": {
+        "entry": "LazyFrame.sort",
+        "arguments": {
+          "by": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "order_id"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

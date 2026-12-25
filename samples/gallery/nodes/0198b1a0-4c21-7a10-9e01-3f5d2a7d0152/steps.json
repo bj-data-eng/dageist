@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "sort",
+      "call": {
+        "entry": "LazyFrame.sort",
+        "arguments": {
+          "by": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "region"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              },
+              {
+                "expression": {
+                  "root": {
+                    "hole": null
+                  },
+                  "methods": []
+                }
+              },
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "line_total"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              }
+            ]
+          },
+          "descending": {
+            "list": [
+              {
+                "boolean": false
+              },
+              {
+                "boolean": false
+              },
+              {
+                "boolean": true
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

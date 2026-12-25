@@ -46,6 +46,21 @@ at a time, as the user names it.
 - When the browser pane is shared, run hover and click checks of the page in a
   separate background tab.
 
+## The Gallery
+
+The gallery, at `http://localhost:5173/#gallery`, draws the step editor itself. It shows each
+transform of the open workspace in an editor that works, one group at a time. Use it to see how
+the parts of the editor look, how they work and how they fit together. The page is in the
+development server only, because it names the actions that the editor lacks.
+
+- The examples are the workspace [samples/gallery/](../../../samples/gallery/workspace.json).
+  Serve it as
+  [the checks reference](references/check-and-run-the-view.md#open-the-gallery) says.
+- After a change to a component of the step editor, look at each group that draws the part.
+- Give each new part or state of the editor an example. `gallery.test.ts` fails for a part of
+  [the table of parts](references/what-the-editor-cannot-express.md#the-table-of-parts) that no
+  example draws.
+
 ## Libraries And Faces
 
 - In the packages of the view, place each popover, dropdown, tooltip and arrow

@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "drop",
+      "call": {
+        "entry": "LazyFrame.drop",
+        "arguments": {
+          "columns": {
+            "list": []
+          }
+        }
+      }
+    },
+    {
+      "id": "rename",
+      "call": {
+        "entry": "LazyFrame.rename",
+        "arguments": {
+          "mapping": {
+            "pairs": []
+          }
+        }
+      }
+    },
+    {
+      "id": "group_by",
+      "call": {
+        "entry": "LazyFrame.group_by",
+        "arguments": {
+          "by": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "region"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              }
+            ]
+          }
+        }
+      },
+      "methods": [
+        {
+          "entry": "LazyGroupBy.agg",
+          "arguments": {}
+        }
+      ]
+    }
+  ]
+}

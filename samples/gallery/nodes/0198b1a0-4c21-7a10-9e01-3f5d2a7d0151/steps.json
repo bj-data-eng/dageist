@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "filter",
+      "call": {
+        "entry": "LazyFrame.filter",
+        "arguments": {
+          "predicates": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "hole": null
+                  },
+                  "methods": [
+                    {
+                      "entry": "Expr.gt",
+                      "arguments": {
+                        "other": {
+                          "expression": {
+                            "root": {
+                              "hole": null
+                            },
+                            "methods": []
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "quantity"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": [
+                    {
+                      "entry": "Expr.ge",
+                      "arguments": {
+                        "other": {
+                          "expression": {
+                            "root": {
+                              "hole": null
+                            },
+                            "methods": []
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "expression": {
+                  "root": {
+                    "hole": null
+                  },
+                  "methods": [
+                    {
+                      "entry": "Expr.eq",
+                      "arguments": {
+                        "other": {
+                          "expression": {
+                            "root": {
+                              "entry": "polars.lit",
+                              "arguments": {
+                                "value": {
+                                  "string": "North"
+                                }
+                              }
+                            },
+                            "methods": []
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

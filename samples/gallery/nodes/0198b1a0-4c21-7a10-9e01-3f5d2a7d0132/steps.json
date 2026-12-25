@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "group_by",
+      "call": {
+        "entry": "LazyFrame.group_by",
+        "arguments": {
+          "by": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "region"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              },
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "category"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              }
+            ]
+          },
+          "maintain_order": {
+            "boolean": true
+          }
+        }
+      },
+      "methods": [
+        {
+          "entry": "LazyGroupBy.agg",
+          "arguments": {
+            "aggs": {
+              "list": [
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.col",
+                      "arguments": {
+                        "name": {
+                          "columns": [
+                            "quantity"
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.sum",
+                        "arguments": {}
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "named_aggs": {
+              "pairs": [
+                [
+                  {
+                    "columns": [
+                      "revenue"
+                    ]
+                  },
+                  {
+                    "expression": {
+                      "root": {
+                        "entry": "polars.col",
+                        "arguments": {
+                          "name": {
+                            "columns": [
+                              "line_total"
+                            ]
+                          }
+                        }
+                      },
+                      "methods": [
+                        {
+                          "entry": "Expr.sum",
+                          "arguments": {}
+                        }
+                      ]
+                    }
+                  }
+                ],
+                [
+                  {
+                    "columns": [
+                      "orders"
+                    ]
+                  },
+                  {
+                    "expression": {
+                      "root": {
+                        "entry": "polars.len",
+                        "arguments": {}
+                      },
+                      "methods": []
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

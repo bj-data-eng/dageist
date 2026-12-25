@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "select",
+      "call": {
+        "entry": "LazyFrame.select",
+        "arguments": {
+          "exprs": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "quantity"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": [
+                    {
+                      "entry": "Expr.hist",
+                      "arguments": {
+                        "bins": {
+                          "list": [
+                            {
+                              "integer": 0
+                            },
+                            {
+                              "integer": 5
+                            },
+                            {
+                              "integer": 10
+                            },
+                            {
+                              "integer": 25
+                            }
+                          ]
+                        },
+                        "include_breakpoint": {
+                          "boolean": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

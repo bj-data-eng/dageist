@@ -1,0 +1,166 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "group_by",
+      "call": {
+        "entry": "LazyFrame.group_by",
+        "arguments": {
+          "named_by": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "week"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.col",
+                      "arguments": {
+                        "name": {
+                          "columns": [
+                            "ordered_at"
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.dt.truncate",
+                        "arguments": {
+                          "every": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "string": "1w"
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "methods": [
+        {
+          "entry": "LazyGroupBy.having",
+          "arguments": {
+            "predicates": {
+              "list": [
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.len",
+                      "arguments": {}
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.gt",
+                        "arguments": {
+                          "other": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "integer": 2
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.col",
+                      "arguments": {
+                        "name": {
+                          "columns": [
+                            "quantity"
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.sum",
+                        "arguments": {}
+                      },
+                      {
+                        "entry": "Expr.gt",
+                        "arguments": {
+                          "other": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "integer": 10
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "entry": "LazyGroupBy.agg",
+          "arguments": {
+            "named_aggs": {
+              "pairs": [
+                [
+                  {
+                    "columns": [
+                      "products"
+                    ]
+                  },
+                  {
+                    "expression": {
+                      "root": {
+                        "entry": "polars.col",
+                        "arguments": {
+                          "name": {
+                            "columns": [
+                              "product"
+                            ]
+                          }
+                        }
+                      },
+                      "methods": []
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

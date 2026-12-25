@@ -66,6 +66,11 @@ export interface EngineProviderProps {
   readonly graph: number;
   /** What the window is called while the parts are not there. */
   readonly title: string;
+  /**
+   * Whether the editor is one of several on a page, which say that their parts are not there in a
+   * line and not in a panel of their own.
+   */
+  readonly inline?: boolean;
   readonly children: React.ReactNode;
 }
 
@@ -79,6 +84,7 @@ export function EngineProvider({
   node: id,
   graph,
   title,
+  inline = false,
   children,
 }: EngineProviderProps): React.JSX.Element {
   const [fetched, setFetched] = useState<Fetched | null>(null);
@@ -151,6 +157,13 @@ export function EngineProvider({
   const outcome = fetched?.host === host ? fetched.outcome : null;
   if (outcome?.state === 'ready') {
     return <PartsContext.Provider value={outcome.parts}>{children}</PartsContext.Provider>;
+  }
+  if (inline) {
+    return outcome === null ? (
+      <p className="m-0 text-xs text-muted">Loading…</p>
+    ) : (
+      <FailureNotice failure={outcome.failure} onRetry={retry} className="m-0 text-xs text-wrong" />
+    );
   }
   if (outcome === null) {
     return (

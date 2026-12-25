@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "quantity_by_time"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.col",
+                      "arguments": {
+                        "name": {
+                          "columns": [
+                            "quantity"
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.sort_by",
+                        "arguments": {
+                          "by": {
+                            "list": [
+                              {
+                                "expression": {
+                                  "root": {
+                                    "entry": "polars.col",
+                                    "arguments": {
+                                      "name": {
+                                        "columns": [
+                                          "ordered_at"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "methods": []
+                                }
+                              },
+                              {
+                                "expression": {
+                                  "root": {
+                                    "entry": "polars.col",
+                                    "arguments": {
+                                      "name": {
+                                        "columns": [
+                                          "order_id"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "methods": []
+                                }
+                              }
+                            ]
+                          },
+                          "descending": {
+                            "list": [
+                              {
+                                "boolean": true
+                              },
+                              {
+                                "boolean": false
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

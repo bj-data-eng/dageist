@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "group_by",
+      "call": {
+        "entry": "LazyFrame.group_by",
+        "arguments": {
+          "by": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "region"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              }
+            ]
+          }
+        }
+      },
+      "methods": [
+        {
+          "entry": "LazyGroupBy.agg",
+          "arguments": {
+            "named_aggs": {
+              "pairs": [
+                [
+                  {
+                    "columns": [
+                      "large_total"
+                    ]
+                  },
+                  {
+                    "expression": {
+                      "root": {
+                        "entry": "polars.col",
+                        "arguments": {
+                          "name": {
+                            "columns": [
+                              "line_total"
+                            ]
+                          }
+                        }
+                      },
+                      "methods": [
+                        {
+                          "entry": "Expr.filter",
+                          "arguments": {
+                            "predicates": {
+                              "list": [
+                                {
+                                  "expression": {
+                                    "root": {
+                                      "entry": "polars.any_horizontal",
+                                      "arguments": {
+                                        "exprs": {
+                                          "list": [
+                                            {
+                                              "expression": {
+                                                "root": {
+                                                  "entry": "polars.col",
+                                                  "arguments": {
+                                                    "name": {
+                                                      "columns": [
+                                                        "quantity"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "methods": [
+                                                  {
+                                                    "entry": "Expr.gt",
+                                                    "arguments": {
+                                                      "other": {
+                                                        "expression": {
+                                                          "root": {
+                                                            "entry": "polars.lit",
+                                                            "arguments": {
+                                                              "value": {
+                                                                "integer": 5
+                                                              }
+                                                            }
+                                                          },
+                                                          "methods": []
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "expression": {
+                                                "root": {
+                                                  "entry": "polars.col",
+                                                  "arguments": {
+                                                    "name": {
+                                                      "columns": [
+                                                        "unit_price"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "methods": [
+                                                  {
+                                                    "entry": "Expr.gt",
+                                                    "arguments": {
+                                                      "other": {
+                                                        "expression": {
+                                                          "root": {
+                                                            "entry": "polars.lit",
+                                                            "arguments": {
+                                                              "value": {
+                                                                "integer": 100
+                                                              }
+                                                            }
+                                                          },
+                                                          "methods": []
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "methods": []
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "entry": "Expr.sum",
+                          "arguments": {}
+                        }
+                      ]
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

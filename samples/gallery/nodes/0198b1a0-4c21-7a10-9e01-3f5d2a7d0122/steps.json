@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "promised"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.date",
+                      "arguments": {
+                        "year": {
+                          "expression": {
+                            "root": {
+                              "entry": "polars.lit",
+                              "arguments": {
+                                "value": {
+                                  "integer": 2026
+                                }
+                              }
+                            },
+                            "methods": []
+                          }
+                        },
+                        "month": {
+                          "expression": {
+                            "root": {
+                              "entry": "polars.lit",
+                              "arguments": {
+                                "value": {
+                                  "integer": 3
+                                }
+                              }
+                            },
+                            "methods": []
+                          }
+                        },
+                        "day": {
+                          "expression": {
+                            "root": {
+                              "entry": "polars.col",
+                              "arguments": {
+                                "name": {
+                                  "columns": [
+                                    "quantity"
+                                  ]
+                                }
+                              }
+                            },
+                            "methods": []
+                          }
+                        }
+                      }
+                    },
+                    "methods": []
+                  }
+                }
+              ],
+              [
+                {
+                  "columns": [
+                    "sentence"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.format",
+                      "arguments": {
+                        "f_string": {
+                          "string": "{} from {}"
+                        },
+                        "args": {
+                          "list": [
+                            {
+                              "expression": {
+                                "root": {
+                                  "entry": "polars.col",
+                                  "arguments": {
+                                    "name": {
+                                      "columns": [
+                                        "product"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "methods": []
+                              }
+                            },
+                            {
+                              "expression": {
+                                "root": {
+                                  "entry": "polars.col",
+                                  "arguments": {
+                                    "name": {
+                                      "columns": [
+                                        "customer"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "methods": []
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "methods": []
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

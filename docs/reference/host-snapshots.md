@@ -17,6 +17,7 @@ The column "Snapshot" gives the module of each test. The other tables use this s
 | `catalogue` | [`catalogue::tests::the_snapshot_is_what_the_command_returns`](../../crates/dageist-tauri/src/catalogue.rs) | `DAGEIST_REFRESH_CATALOGUE` | 1 | the catalogue, its language file or its view |
 | `corpus` | [`corpus::tests::the_snapshot_is_what_the_host_reports`](../../crates/dageist-tauri/src/corpus/tests.rs) | `DAGEIST_REFRESH_CORPUS` | 5 | the catalogue, the tables of allowed combinations, a part that an edit of the engine adds to a document, the walk or a report |
 | `document` | [`document::tests::the_snapshots_are_what_the_commands_return`](../../crates/dageist-tauri/src/document/tests.rs) | `DAGEIST_REFRESH_EDITS` | 2 | the edits of the engine, their requests, or the views of a document and of the answer of `edit_document` |
+| `gallery` | [`gallery::tests::the_snapshot_is_what_the_host_reports_of_each_example`](../../crates/dageist-tauri/src/gallery.rs) | `DAGEIST_REFRESH_GALLERY` | 1 | an example in `samples/gallery`, the view of a document, or whether a step of an example runs |
 | `graph` | [`graph::tests::the_snapshot_is_what_the_command_returns`](../../crates/dageist-tauri/src/graph/tests.rs) | `DAGEIST_REFRESH_GRAPH` | 1 | the timing corpus, working a graph out or the graph view |
 | `memory` | [`memory::tests::the_snapshot_is_what_the_host_reports`](../../crates/dageist-tauri/src/memory.rs) | `DAGEIST_REFRESH_MEMORY` | 1 | what the host writes of the memory of the machine and of the engine worker, the string of a size, or the command `engine_memory` |
 | `node` | [`node::tests::the_snapshots_are_what_the_commands_return`](../../crates/dageist-tauri/src/node/tests.rs) | `DAGEIST_REFRESH_STEP_REPORTS` | 8 | the timing corpus, the step document or its run, the walk of the tables, the laziness of the catalogue, or the views of what they report |
@@ -41,6 +42,7 @@ The tests of the view decode these files.
 | [`edit-refused.json`](../../ui/packages/host/fixtures/edit-refused.json) | `document` | The answer of `edit_document` to a list of two edits. The engine refuses the second one. |
 | [`fits-argument.json`](../../ui/packages/host/fixtures/fits-argument.json) | `offers` | What `candidate_fits` returns for columns and an input as the argument `by` of `Expr.dt.offset_by`. |
 | [`fits-root.json`](../../ui/packages/host/fixtures/fits-root.json) | `offers` | What `candidate_fits` returns for three columns and two inputs, one of them a list, as the root of an expression in `filter`. |
+| [`gallery.json`](../../ui/packages/host/fixtures/gallery.json) | `gallery` | The document of each transform of the gallery workspace in `samples/gallery`, and how each of its steps ends. The gallery page of the view draws these examples. |
 | [`graph.json`](../../ui/packages/host/fixtures/graph.json) | `graph` | The graph view of the timing corpus in `crates/dageist-test-support/corpus/timing`, as the command `graph` returns it. The test writes the folder of each file as `/sample`, so the snapshot is the same on each machine. |
 | [`literal-boolean.json`](../../ui/packages/host/fixtures/literal-boolean.json) | `offers` | What `read_literal` reads from `True`. In a parameter that takes an integer, a float or a string, the result is a Boolean and a string. |
 | [`literal-date.json`](../../ui/packages/host/fixtures/literal-date.json) | `offers` | What `read_literal` reads from `10-03-2026` as a `Date` value. |
@@ -88,6 +90,7 @@ Do not edit a fixture file by hand.
 | `catalogue` | `DAGEIST_REFRESH_CATALOGUE=1 cargo test --offline --locked -p dageist-tauri catalogue::tests::the_snapshot_is_what_the_command_returns` | `npm --prefix ui run format`<br>`npm --prefix ui run test` |
 | `corpus` | `DAGEIST_REFRESH_CORPUS=1 cargo test --offline --locked -p dageist-tauri corpus::tests::the_snapshot_is_what_the_host_reports` | `npm --prefix ui run test` |
 | `document` | `DAGEIST_REFRESH_EDITS=1 cargo test --offline --locked -p dageist-tauri document::tests::the_snapshots_are_what_the_commands_return` | `npm --prefix ui run format`<br>`npm --prefix ui run test` |
+| `gallery` | `DAGEIST_REFRESH_GALLERY=1 cargo test --offline --locked -p dageist-tauri gallery::tests::the_snapshot_is_what_the_host_reports_of_each_example` | `npm --prefix ui run test` |
 | `graph` | `DAGEIST_REFRESH_GRAPH=1 cargo test --offline --locked -p dageist-tauri graph::tests::the_snapshot_is_what_the_command_returns` | `npm --prefix ui run format`<br>`npm --prefix ui run test` |
 | `memory` | `DAGEIST_REFRESH_MEMORY=1 cargo test --offline --locked -p dageist-tauri memory::tests::the_snapshot_is_what_the_host_reports` | `npm --prefix ui run format`<br>`npm --prefix ui run test` |
 | `node` | `DAGEIST_REFRESH_STEP_REPORTS=1 cargo test --offline --locked -p dageist-tauri node::tests::the_snapshots_are_what_the_commands_return` | `npm --prefix ui run format`<br>`npm --prefix ui run test` |
@@ -96,6 +99,8 @@ Do not edit a fixture file by hand.
 | `sample_table` | `DAGEIST_REFRESH_TABLE_SNAPSHOTS=1 cargo test --offline --locked -p dageist-tauri sample_table::tests::the_snapshots_are_what_the_commands_return` | `npm --prefix ui run format`<br>`npm --prefix ui run test` |
 
 The files of `corpus` have one document on each line. The view's formatter ignores them, because [`ui/.oxfmtrc.json`](../../ui/.oxfmtrc.json) lists them.
+
+The files of `gallery` have one document on each line. The view's formatter ignores them, because [`ui/.oxfmtrc.json`](../../ui/.oxfmtrc.json) lists them.
 
 ## Requests Of The View
 
@@ -123,6 +128,7 @@ After a refresh, these tests can fail until the view follows the change.
 | Snapshot | View test | Fails when | Until |
 | --- | --- | --- | --- |
 | `corpus` | [`corpus.test.ts`](../../ui/packages/steps/src/model/corpus.test.ts) | the corpus gets a document with a part that the editor cannot build | the editor draws the part, or `ui/packages/steps/src/model/limits.ts` declares it as a gap with its reason |
+| `gallery` | [`gallery.test.ts`](../../ui/packages/steps/src/model/gallery.test.ts) | a part has no example left, an example stands in no group, or an example that does not run stands in a group of examples that do | an example draws each part of `ui/packages/steps/src/model/parts.ts`, and each example stands in the group that says how it ends |
 | `node` | [`vocabulary.test.ts`](../../ui/packages/host/src/vocabulary.test.ts) | the engine adds a variant to a closed list in `vocabulary.json` | the contract and the decoders in `ui/packages/host/src/` name the variant |
 | `offers` | [`grid.test.ts`](../../ui/packages/steps/src/model/grid.test.ts) | `offers-grid.json` changes | the declared gaps in `ui/packages/steps/src/model/limits.ts` follow the change, or the editor draws what the engine allows |
 | `report::census` | [`census.test.ts`](../../ui/packages/steps/src/model/census.test.ts) | the census gets a variant that the editor does not draw | the editor draws the variant, or `ui/packages/steps/src/model/limits.ts` declares it as a gap with its reason |

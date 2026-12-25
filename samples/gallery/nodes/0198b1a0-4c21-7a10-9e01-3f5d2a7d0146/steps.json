@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "pivot",
+      "call": {
+        "entry": "LazyFrame.pivot",
+        "arguments": {
+          "on": {
+            "columns": [
+              "category"
+            ]
+          },
+          "on_columns": {
+            "table": "categories"
+          },
+          "index": {
+            "columns": [
+              "order_id"
+            ]
+          },
+          "values": {
+            "columns": [
+              "quantity"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "unpivot",
+      "call": {
+        "entry": "LazyFrame.unpivot",
+        "arguments": {
+          "on": {
+            "columns": [
+              "unit_price",
+              "line_total"
+            ]
+          },
+          "index": {
+            "columns": [
+              "order_id",
+              "product"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

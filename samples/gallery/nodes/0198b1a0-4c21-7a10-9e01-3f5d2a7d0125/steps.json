@@ -1,0 +1,204 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "size"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.when",
+                      "arguments": {
+                        "predicates": {
+                          "list": [
+                            {
+                              "expression": {
+                                "root": {
+                                  "entry": "polars.col",
+                                  "arguments": {
+                                    "name": {
+                                      "columns": [
+                                        "line_total"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "methods": [
+                                  {
+                                    "entry": "Expr.gt",
+                                    "arguments": {
+                                      "other": {
+                                        "expression": {
+                                          "root": {
+                                            "entry": "polars.lit",
+                                            "arguments": {
+                                              "value": {
+                                                "integer": 500
+                                              }
+                                            }
+                                          },
+                                          "methods": []
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "When.then",
+                        "arguments": {
+                          "statement": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "string": "large"
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "entry": "Then.when",
+                        "arguments": {
+                          "predicates": {
+                            "list": [
+                              {
+                                "expression": {
+                                  "root": {
+                                    "entry": "polars.col",
+                                    "arguments": {
+                                      "name": {
+                                        "columns": [
+                                          "line_total"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "methods": [
+                                    {
+                                      "entry": "Expr.gt",
+                                      "arguments": {
+                                        "other": {
+                                          "expression": {
+                                            "root": {
+                                              "entry": "polars.lit",
+                                              "arguments": {
+                                                "value": {
+                                                  "integer": 100
+                                                }
+                                              }
+                                            },
+                                            "methods": []
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "expression": {
+                                  "root": {
+                                    "entry": "polars.col",
+                                    "arguments": {
+                                      "name": {
+                                        "columns": [
+                                          "region"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "methods": [
+                                    {
+                                      "entry": "Expr.eq",
+                                      "arguments": {
+                                        "other": {
+                                          "expression": {
+                                            "root": {
+                                              "entry": "polars.lit",
+                                              "arguments": {
+                                                "value": {
+                                                  "string": "North"
+                                                }
+                                              }
+                                            },
+                                            "methods": []
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "entry": "ChainedWhen.then",
+                        "arguments": {
+                          "statement": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "string": "medium"
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "entry": "ChainedThen.otherwise",
+                        "arguments": {
+                          "statement": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "string": "small"
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

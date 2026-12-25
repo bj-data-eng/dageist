@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "line_total_after_the_discount_for_orders_of_five_or_more_units"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.when",
+                      "arguments": {
+                        "predicates": {
+                          "list": [
+                            {
+                              "expression": {
+                                "root": {
+                                  "entry": "polars.col",
+                                  "arguments": {
+                                    "name": {
+                                      "columns": [
+                                        "quantity"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "methods": [
+                                  {
+                                    "entry": "Expr.ge",
+                                    "arguments": {
+                                      "other": {
+                                        "expression": {
+                                          "root": {
+                                            "input": "smallest_quantity_of_a_large_order"
+                                          },
+                                          "methods": []
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "When.then",
+                        "arguments": {
+                          "statement": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.col",
+                                "arguments": {
+                                  "name": {
+                                    "columns": [
+                                      "line_total"
+                                    ]
+                                  }
+                                }
+                              },
+                              "methods": [
+                                {
+                                  "entry": "Expr.mul",
+                                  "arguments": {
+                                    "other": {
+                                      "expression": {
+                                        "root": {
+                                          "entry": "polars.lit",
+                                          "arguments": {
+                                            "value": {
+                                              "float": 0.95
+                                            }
+                                          }
+                                        },
+                                        "methods": []
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "entry": "Then.otherwise",
+                        "arguments": {
+                          "statement": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.col",
+                                "arguments": {
+                                  "name": {
+                                    "columns": [
+                                      "line_total"
+                                    ]
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              [
+                {
+                  "columns": [
+                    "description_of_the_customer_and_the_region_of_the_order"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.lit",
+                      "arguments": {
+                        "value": {
+                          "string": "an order of a customer of the orders sample, with the region of that customer"
+                        }
+                      }
+                    },
+                    "methods": []
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -159,6 +159,28 @@ pub(crate) const CORPUS: Snapshot = Snapshot {
     }),
 };
 
+/// The test of the gallery of the step editor.
+pub(crate) const GALLERY: Snapshot = Snapshot {
+    name: "GALLERY",
+    test: "gallery::tests::the_snapshot_is_what_the_host_reports_of_each_example",
+    refresh: "DAGEIST_REFRESH_GALLERY",
+    fails_after: "an example in `samples/gallery`, the view of a document, or whether a step of an \
+                  example runs",
+    files: &[Fixture {
+        name: "gallery.json",
+        holds: "The document of each transform of the gallery workspace in `samples/gallery`, and \
+                how each of its steps ends. The gallery page of the view draws these examples.",
+    }],
+    layout: Layout::DocumentLines,
+    follow: Some(Follow {
+        test: "ui/packages/steps/src/model/gallery.test.ts",
+        when: "a part has no example left, an example stands in no group, or an example that does \
+               not run stands in a group of examples that do",
+        until: "an example draws each part of `ui/packages/steps/src/model/parts.ts`, and each \
+                example stands in the group that says how it ends",
+    }),
+};
+
 /// The test of the answers to edits of a step document.
 pub(crate) const EDITS: Snapshot = Snapshot {
     name: "EDITS",
@@ -406,11 +428,12 @@ pub(crate) const TABLES: Snapshot = Snapshot {
 };
 
 /// Every snapshot test of the host.
-pub(crate) const SNAPSHOTS: [&Snapshot; 9] = [
+pub(crate) const SNAPSHOTS: [&Snapshot; 10] = [
     &CATALOGUE,
     &CENSUS,
     &CORPUS,
     &EDITS,
+    &GALLERY,
     &GRAPH,
     &MEMORY,
     &STEP_REPORTS,

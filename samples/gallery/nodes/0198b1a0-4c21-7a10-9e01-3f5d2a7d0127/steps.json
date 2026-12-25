@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "group_by",
+      "call": {
+        "entry": "LazyFrame.group_by",
+        "arguments": {
+          "by": {
+            "list": [
+              {
+                "expression": {
+                  "root": {
+                    "entry": "polars.col",
+                    "arguments": {
+                      "name": {
+                        "columns": [
+                          "region"
+                        ]
+                      }
+                    }
+                  },
+                  "methods": []
+                }
+              }
+            ]
+          }
+        }
+      },
+      "methods": [
+        {
+          "entry": "LazyGroupBy.agg",
+          "arguments": {
+            "named_aggs": {
+              "pairs": [
+                [
+                  {
+                    "columns": [
+                      "size"
+                    ]
+                  },
+                  {
+                    "expression": {
+                      "root": {
+                        "entry": "polars.when",
+                        "arguments": {
+                          "predicates": {
+                            "list": [
+                              {
+                                "expression": {
+                                  "root": {
+                                    "entry": "polars.col",
+                                    "arguments": {
+                                      "name": {
+                                        "columns": [
+                                          "line_total"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "methods": [
+                                    {
+                                      "entry": "Expr.sum",
+                                      "arguments": {}
+                                    },
+                                    {
+                                      "entry": "Expr.gt",
+                                      "arguments": {
+                                        "other": {
+                                          "expression": {
+                                            "root": {
+                                              "entry": "polars.lit",
+                                              "arguments": {
+                                                "value": {
+                                                  "integer": 500
+                                                }
+                                              }
+                                            },
+                                            "methods": []
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "methods": [
+                        {
+                          "entry": "When.then",
+                          "arguments": {
+                            "statement": {
+                              "expression": {
+                                "root": {
+                                  "entry": "polars.lit",
+                                  "arguments": {
+                                    "value": {
+                                      "string": "large"
+                                    }
+                                  }
+                                },
+                                "methods": []
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "entry": "Then.otherwise",
+                          "arguments": {
+                            "statement": {
+                              "expression": {
+                                "root": {
+                                  "entry": "polars.lit",
+                                  "arguments": {
+                                    "value": {
+                                      "string": "small"
+                                    }
+                                  }
+                                },
+                                "methods": []
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

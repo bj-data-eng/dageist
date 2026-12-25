@@ -1,0 +1,8 @@
+{
+  "kind": "source",
+  "name": "Order lines",
+  "file": {
+    "path": "data/order_lines.parquet",
+    "format": "parquet"
+  }
+}

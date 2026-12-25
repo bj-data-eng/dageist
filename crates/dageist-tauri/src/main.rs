@@ -11,9 +11,10 @@
 //!
 //! The one binary runs a job that its command line chooses. The jobs are the application and the
 //! `bridge` subcommand, which serves the same commands to a browser without a window. Both jobs
-//! open the sample workspace through the same supervised engine worker. The window, the bundle and
-//! the content security policy of the application are in `tauri.conf.json`. The permissions of its
-//! windows are in `capabilities/`, and [`windows`] opens the windows besides the main one.
+//! open the sample workspace through the same supervised engine worker. With `--from <folder>`, the
+//! bridge serves a new copy of the workspace files in that folder instead. The window, the bundle
+//! and the content security policy of the application are in `tauri.conf.json`. The permissions of
+//! its windows are in `capabilities/`, and [`windows`] opens the windows besides the main one.
 //!
 //! On Windows, a build with the `embedded-polars` feature keeps the console subsystem, because the
 //! engine worker that it starts as `dageist engine polars` talks over redirected pipes. A build
@@ -41,6 +42,8 @@ mod document;
 mod failure;
 mod figures;
 mod folders;
+#[cfg(test)]
+mod gallery;
 mod graph;
 mod identity;
 mod memory;
@@ -104,7 +107,7 @@ fn main() -> ExitCode {
     // both find the application's data folder, where the sample workspace is kept, from it.
     let context = tauri::generate_context!();
     // The application opens on the sample workspace in its data folder, which the window and
-    // the bridge share, as they share its cache.
+    // the bridge share, as they share its cache. The bridge can be given another folder to serve.
     let Some(data) = folders::application_data(&context.config().identifier) else {
         eprintln!("dageist: the platform's folder for applications' data is not known");
         return ExitCode::FAILURE;
@@ -139,14 +142,29 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let workspace = match graph::workspace::Workspace::sample_with_worker(
-        &data,
-        document::first_revision(SystemTime::now()),
-        worker,
-    ) {
+    let first_revision = document::first_revision(SystemTime::now());
+    let opened = if let cli::Invocation::Bridge {
+        from: Some(folder), ..
+    } = &invocation
+    {
+        // The copy is one of the system's temporary files: it is for one run of the bridge.
+        let copy = std::env::temp_dir().join(format!(
+            "dageist-copy-{}-{first_revision}",
+            std::process::id()
+        ));
+        eprintln!(
+            "dageist: serving a copy of {} in {}",
+            folder.display(),
+            copy.display()
+        );
+        graph::workspace::Workspace::copied_with_worker(folder, &copy, first_revision, worker)
+    } else {
+        graph::workspace::Workspace::sample_with_worker(&data, first_revision, worker)
+    };
+    let workspace = match opened {
         Ok(workspace) => workspace,
         Err(error) => {
-            eprintln!("dageist: the sample workspace cannot be opened: {error:?}");
+            eprintln!("dageist: the workspace cannot be opened: {error:?}");
             return ExitCode::FAILURE;
         }
     };
@@ -155,7 +173,7 @@ fn main() -> ExitCode {
             0 => ExitCode::SUCCESS,
             code => ExitCode::from(u8::try_from(code).unwrap_or(1)),
         },
-        cli::Invocation::Bridge { port } => {
+        cli::Invocation::Bridge { port, .. } => {
             match bridge::run(port, &context.config().identifier, workspace) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {

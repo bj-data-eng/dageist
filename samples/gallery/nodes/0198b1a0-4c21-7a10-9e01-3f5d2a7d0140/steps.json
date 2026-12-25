@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "cast",
+      "call": {
+        "entry": "LazyFrame.cast",
+        "arguments": {
+          "dtypes": {
+            "dtype": "String"
+          }
+        }
+      }
+    }
+  ]
+}

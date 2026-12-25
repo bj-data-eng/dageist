@@ -6,22 +6,28 @@
 
 use std::ffi::OsString;
 use std::fmt;
+use std::path::PathBuf;
 
 /// The port the bridge listens on unless it is given one.
 pub const DEFAULT_BRIDGE_PORT: u16 = 7878;
 
 /// What the usage message says, after the problem.
-pub const USAGE: &str = "usage: dageist [bridge [--port <port>]]\n\
+pub const USAGE: &str = "usage: dageist [bridge [--port <port>] [--from <folder>]]\n\
     \n  dageist                    open the application\
-    \n  dageist bridge [--port N]  serve the host's commands to a browser on 127.0.0.1 (default port 7878)";
+    \n  dageist bridge [--port N]  serve the host's commands to a browser on 127.0.0.1 (default port 7878)\
+    \n    --from <folder>          serve a new copy of the workspace files in <folder>, and not the sample";
 
 /// What the binary was asked to do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Invocation {
     /// Open the application window.
     Application,
     /// Serve the host's commands over HTTP on the loopback address, without a window.
-    Bridge { port: u16 },
+    Bridge {
+        port: u16,
+        /// The folder whose workspace files are copied and served, or `None` for the sample.
+        from: Option<PathBuf>,
+    },
 }
 
 /// Why the arguments are not a command the binary knows.
@@ -39,6 +45,10 @@ pub enum UsageError {
     InvalidPort(String),
     /// `--port` given twice.
     RepeatedPort,
+    /// `--from` without a folder.
+    MissingFolder,
+    /// `--from` given twice.
+    RepeatedFolder,
 }
 
 impl fmt::Display for UsageError {
@@ -52,6 +62,8 @@ impl fmt::Display for UsageError {
                 write!(formatter, "`{value}` is not a port number from 0 to 65535")
             }
             Self::RepeatedPort => write!(formatter, "`--port` is given more than once"),
+            Self::MissingFolder => write!(formatter, "`--from` needs a folder"),
+            Self::RepeatedFolder => write!(formatter, "`--from` is given more than once"),
         }
     }
 }
@@ -76,7 +88,22 @@ pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Invocation
         return Err(UsageError::UnknownCommand(first));
     }
     let mut port = None;
+    let mut from = None;
     while let Some(argument) = arguments.next().transpose()? {
+        let folder = if argument == "--from" {
+            Some(arguments.next().transpose()?.unwrap_or_default())
+        } else {
+            argument.strip_prefix("--from=").map(str::to_owned)
+        };
+        if let Some(folder) = folder {
+            if folder.is_empty() {
+                return Err(UsageError::MissingFolder);
+            }
+            if from.replace(PathBuf::from(folder)).is_some() {
+                return Err(UsageError::RepeatedFolder);
+            }
+            continue;
+        }
         let value = if argument == "--port" {
             arguments
                 .next()
@@ -96,12 +123,14 @@ pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Invocation
     }
     Ok(Invocation::Bridge {
         port: port.unwrap_or(DEFAULT_BRIDGE_PORT),
+        from,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use std::ffi::OsString;
+    use std::path::PathBuf;
 
     use super::{DEFAULT_BRIDGE_PORT, Invocation, UsageError, parse};
 
@@ -119,14 +148,18 @@ mod tests {
         assert_eq!(
             parse(arguments(&["bridge"])),
             Ok(Invocation::Bridge {
-                port: DEFAULT_BRIDGE_PORT
+                port: DEFAULT_BRIDGE_PORT,
+                from: None,
             })
         );
     }
 
     #[test]
     fn the_bridge_takes_a_port_as_a_separate_argument_or_after_an_equals_sign() {
-        let expected = Ok(Invocation::Bridge { port: 9000 });
+        let expected = Ok(Invocation::Bridge {
+            port: 9000,
+            from: None,
+        });
 
         assert_eq!(parse(arguments(&["bridge", "--port", "9000"])), expected);
         assert_eq!(parse(arguments(&["bridge", "--port=9000"])), expected);
@@ -136,7 +169,48 @@ mod tests {
     fn port_zero_asks_the_system_for_a_free_port() {
         assert_eq!(
             parse(arguments(&["bridge", "--port", "0"])),
-            Ok(Invocation::Bridge { port: 0 })
+            Ok(Invocation::Bridge {
+                port: 0,
+                from: None,
+            })
+        );
+    }
+
+    #[test]
+    fn the_bridge_takes_a_folder_beside_a_port_in_either_order() {
+        let expected = Ok(Invocation::Bridge {
+            port: 9000,
+            from: Some(PathBuf::from("samples/a folder")),
+        });
+
+        assert_eq!(
+            parse(arguments(&[
+                "bridge",
+                "--port",
+                "9000",
+                "--from",
+                "samples/a folder"
+            ])),
+            expected
+        );
+        assert_eq!(
+            parse(arguments(&[
+                "bridge",
+                "--from=samples/a folder",
+                "--port=9000"
+            ])),
+            expected
+        );
+    }
+
+    #[test]
+    fn a_folder_option_without_a_folder_or_given_twice_is_refused() {
+        for lacking in [&["bridge", "--from"][..], &["bridge", "--from="][..]] {
+            assert_eq!(parse(arguments(lacking)), Err(UsageError::MissingFolder));
+        }
+        assert_eq!(
+            parse(arguments(&["bridge", "--from", "a", "--from=b"])),
+            Err(UsageError::RepeatedFolder)
         );
     }
 

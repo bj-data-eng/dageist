@@ -264,10 +264,74 @@ impl Workspace {
             dageist::workspace::Options::default(),
         )
         .map_err(|error| ErrorView::new(format!("opening {}: {error}", root.display())))?;
+        Self::holding(kept, saved, &root, first_revision, backend)
+    }
+
+    /// The workspace `kept` on disk, which was read from `root` as `saved`.
+    fn holding(
+        kept: dageist::workspace::Workspace,
+        saved: dageist::workspace::Saved,
+        root: &Path,
+        first_revision: u64,
+        backend: Backend,
+    ) -> Result<Self, ErrorView> {
         let policy = backend.engine().time_zone_policy();
         let session = Session::from_saved(saved, first_revision, policy)
             .map_err(|error| ErrorView::new(format!("opening {}: {error}", root.display())))?;
         Ok(Self::made(session, backend, Keeping::In(Box::new(kept))))
+    }
+
+    /// A new workspace in `copy`, an empty folder or none, made from the workspace files in
+    /// `folder`. The files in `folder` are read and never written, so each start on them begins
+    /// from the same workspace. Every revision of its session starts at `first_revision`.
+    ///
+    /// # Errors
+    ///
+    /// When `folder` does not hold the files of a workspace, or `copy` cannot be made one.
+    fn copied_on(
+        folder: &Path,
+        copy: &Path,
+        first_revision: u64,
+        backend: Backend,
+    ) -> Result<Self, ErrorView> {
+        let (kept, saved) = dageist::workspace::Workspace::create_from_folder(
+            folder,
+            copy,
+            dageist::unsigned_author(),
+            dageist::workspace::Options::default(),
+        )
+        .map_err(|error| ErrorView::new(format!("copying {}: {error}", folder.display())))?;
+        Self::holding(kept, saved, folder, first_revision, backend)
+    }
+
+    /// A copy of the workspace files in `folder` on an engine that a test supplies.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::copied_on`] gives.
+    #[cfg(test)]
+    pub fn copied(
+        folder: &Path,
+        copy: &Path,
+        first_revision: u64,
+        engine: Arc<dyn PolarsEngine>,
+    ) -> Result<Self, ErrorView> {
+        Self::copied_on(folder, copy, first_revision, Backend::fixture(engine))
+    }
+
+    /// A copy of the workspace files in `folder` on the supervised `worker`, which is how the
+    /// bridge serves a folder it is given.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::copied_on`] gives.
+    pub(crate) fn copied_with_worker(
+        folder: &Path,
+        copy: &Path,
+        first_revision: u64,
+        worker: Arc<EngineClient>,
+    ) -> Result<Self, ErrorView> {
+        Self::copied_on(folder, copy, first_revision, Backend::Worker(worker))
     }
 
     /// The sample workspace on an engine that a test supplies.

@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "rank"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.arg_sort_by",
+                      "arguments": {
+                        "exprs": {
+                          "expression": {
+                            "root": {
+                              "entry": "polars.col",
+                              "arguments": {
+                                "name": {
+                                  "columns": [
+                                    "region"
+                                  ]
+                                }
+                              }
+                            },
+                            "methods": []
+                          }
+                        },
+                        "more_exprs": {
+                          "list": [
+                            {
+                              "expression": {
+                                "root": {
+                                  "entry": "polars.col",
+                                  "arguments": {
+                                    "name": {
+                                      "columns": [
+                                        "quantity"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "methods": []
+                              }
+                            }
+                          ]
+                        },
+                        "descending": {
+                          "list": [
+                            {
+                              "boolean": false
+                            },
+                            {
+                              "boolean": true
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "methods": []
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

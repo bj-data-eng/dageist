@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "share"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.when",
+                      "arguments": {
+                        "predicates": {
+                          "list": [
+                            {
+                              "expression": {
+                                "root": {
+                                  "entry": "polars.col",
+                                  "arguments": {
+                                    "name": {
+                                      "columns": [
+                                        "region"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "methods": [
+                                  {
+                                    "entry": "Expr.eq",
+                                    "arguments": {
+                                      "other": {
+                                        "expression": {
+                                          "root": {
+                                            "entry": "polars.lit",
+                                            "arguments": {
+                                              "value": {
+                                                "string": "North"
+                                              }
+                                            }
+                                          },
+                                          "methods": []
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "When.then",
+                        "arguments": {
+                          "statement": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.col",
+                                "arguments": {
+                                  "name": {
+                                    "columns": [
+                                      "line_total"
+                                    ]
+                                  }
+                                }
+                              },
+                              "methods": [
+                                {
+                                  "entry": "Expr.truediv",
+                                  "arguments": {
+                                    "other": {
+                                      "expression": {
+                                        "root": {
+                                          "entry": "polars.col",
+                                          "arguments": {
+                                            "name": {
+                                              "columns": [
+                                                "line_total"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "methods": [
+                                          {
+                                            "entry": "Expr.sum",
+                                            "arguments": {}
+                                          },
+                                          {
+                                            "entry": "Expr.over",
+                                            "arguments": {
+                                              "partition_by": {
+                                                "list": [
+                                                  {
+                                                    "expression": {
+                                                      "root": {
+                                                        "entry": "polars.col",
+                                                        "arguments": {
+                                                          "name": {
+                                                            "columns": [
+                                                              "region"
+                                                            ]
+                                                          }
+                                                        }
+                                                      },
+                                                      "methods": []
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "entry": "Then.otherwise",
+                        "arguments": {
+                          "statement": {
+                            "expression": {
+                              "root": {
+                                "entry": "polars.lit",
+                                "arguments": {
+                                  "value": {
+                                    "float": 0.0
+                                  }
+                                }
+                              },
+                              "methods": []
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
