@@ -856,6 +856,10 @@ export const RULE_NAMES = [
   'path-has-no-parent-part',
   'relative-path-has-plain-parts',
   'relative-path-needs-a-workspace',
+  'row-count-is-unsigned',
+  'row-index-offset-fits-the-index',
+  'schema-columns-are-named-once',
+  'row-index-name-is-no-schema-column',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

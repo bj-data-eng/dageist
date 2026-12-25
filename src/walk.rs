@@ -43,7 +43,7 @@ pub enum Problem {
     TableBesideStart,
     /// The reader of the start of a transform's query is refused, at its location in the start.
     StartRefused(ReaderRefusal),
-    /// A source's file could not be read; the message says why.
+    /// Reading the file of a source or of a reader failed; the message says why.
     FileUnreadable(String),
     /// A value of a Parameters node is not a value of its dtype.
     ParameterUnreadable {
@@ -99,7 +99,8 @@ impl fmt::Display for Problem {
                 Location::of_start()
             ),
             Self::StartRefused(refusal) => refusal.fmt(formatter),
-            Self::FileUnreadable(reason) => write!(formatter, "the file cannot be read: {reason}"),
+            // The reason can be a fault of an argument of a reader and not of the file.
+            Self::FileUnreadable(reason) => write!(formatter, "reading the file failed: {reason}"),
             Self::ParameterUnreadable { name, reason } => write!(formatter, "{name}: {reason}"),
             Self::NoTableGiven { slot: read, from } => {
                 write!(

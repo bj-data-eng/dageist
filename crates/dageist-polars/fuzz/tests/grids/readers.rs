@@ -1,7 +1,7 @@
-//! The grid of this file holds `polars.scan_parquet` to Polars. dageist judges the path of the
-//! reader, opens the file and reads the opened file. The harness asks Polars by a scan of its own
-//! of the path, as Python's `pl.scan_parquet` with `glob=False` scans it. The two agree where both
-//! refuse before the rows, or both give the same schema and the same rows.
+//! The grid of this file holds `polars.scan_parquet` to Polars. dageist judges the path and each
+//! argument of the reader, opens the file and reads the opened file. The harness asks Polars by a
+//! scan of its own of the path, as Python's `pl.scan_parquet` with `glob=False` scans it. The two
+//! agree where both refuse before the rows, or both give the same schema and the same rows.
 //!
 //! The grid is named `reader-scan-parquet`. What it crosses, each in the in-memory and the
 //! streaming engine and in the one Polars picks:
@@ -856,7 +856,7 @@ fn asks() -> Choices<Asked> {
     )
 }
 
-fn known() -> Vec<Known<Kind>> {
+fn known_of_a_path() -> Vec<Known<Kind>> {
     let readable = [
         "rows",
         "a header alone",
@@ -910,6 +910,170 @@ fn known() -> Vec<Known<Kind>> {
             "a reader reads one file, and Polars reads each file of a folder",
         ),
     ]
+}
+
+/// The label part of the call that gives [`EXACT`] as its `schema`, which each form of a path is
+/// crossed with.
+const EXACT_PART: &str = "schema={n: Int64; s: String}";
+
+/// The files that Polars cannot read, and whose schema it gives from a `schema` alone.
+const BROKEN: [&str; 3] = ["an empty file", "another format", "a cut file"];
+
+/// The files whose rows Polars refuses by [`EXACT`]: the [`BROKEN`] ones, and the one with a
+/// column that the schema lacks. A file with no row gives no row, whatever its columns are.
+const ROWS_REFUSED_BY_EXACT: [&str; 4] = [
+    "an empty file",
+    "another format",
+    "a cut file",
+    "a column named `index`",
+];
+
+/// The lines of the forms of a path that are crossed with a `schema`, where Polars answers from
+/// the schema what dageist refuses.
+fn known_of_a_path_with_a_schema() -> Vec<Known<Kind>> {
+    let refused_forms: [(&[&str], &str); 7] = [
+        (
+            &["a `.` part", "an empty part"],
+            "A relative path must be names joined by `/`",
+        ),
+        (
+            &["a `..` part", "an absolute path with a `..` part"],
+            "A path must have no `..` part",
+        ),
+        (&["a `file:` URL"], "A path must name a local file"),
+        (
+            &["a name that begins with `~`"],
+            "A path must not begin with `~`",
+        ),
+        (&["a name with `:`"], "A path must name a local file"),
+        (
+            &["the folder of the file"],
+            "a reader reads one regular file",
+        ),
+        (&["an empty path"], "A path must not be empty"),
+    ];
+    let mut lines = Vec::new();
+    for (forms, rule) in refused_forms {
+        let pattern = |files: &[&str]| {
+            Pattern::new()
+                .has_one_of("call", forms.iter().copied())
+                .has_one_of("call", [EXACT_PART])
+                .one_of("file", files.iter().copied())
+        };
+        // An empty path names no file of the cell, so each file is the same there.
+        let (given, refused): (&[&str], &[&str]) = if forms == ["an empty path"] {
+            (&[], &[])
+        } else {
+            (&BROKEN, &ROWS_REFUSED_BY_EXACT)
+        };
+        let of = |kind, files: &[&str], reason| {
+            let pattern = if files.is_empty() {
+                Pattern::new()
+                    .has_one_of("call", forms.iter().copied())
+                    .has_one_of("call", [EXACT_PART])
+            } else {
+                pattern(files)
+            };
+            Known::new(kind, pattern, reason).saying(rule)
+        };
+        // In a folder, Polars answers for the rows of an empty file too: it skips that file.
+        let answered = if forms == ["the folder of the file"] {
+            "dageist refuses the path, and with `schema` Polars gives the schema of the folder \
+             without reading a file; it skips an empty file there and gives no row"
+        } else {
+            "dageist refuses the path, and with `schema` Polars gives the schema of it without \
+             reading a file"
+        };
+        lines.push(of(Kind::DageistRefusesOnly, given, answered));
+        lines.push(of(
+            Kind::Differ,
+            refused,
+            "dageist refuses the path before the rows, and with `schema` Polars refuses only the \
+             rows of what it cannot read by the schema",
+        ));
+    }
+    let missing = || {
+        Pattern::new()
+            .has_one_of("call", ["no file"])
+            .has_one_of("call", [EXACT_PART])
+    };
+    lines.push(
+        Known::new(
+            Kind::DageistRefusesOnly,
+            missing(),
+            "a missing file is a problem of the node, since dageist opens the file before it asks \
+             for a schema, and with `schema` Polars gives the schema without opening it",
+        )
+        .saying("No such file"),
+    );
+    lines.push(
+        Known::new(
+            Kind::Differ,
+            missing(),
+            "dageist refuses a missing file when it opens it, and with `schema` Polars refuses it \
+             only at the rows",
+        )
+        .saying("No such file"),
+    );
+    lines
+}
+
+/// The lines of the rules on the arguments of a reader that Polars does not check.
+fn known_of_the_arguments() -> Vec<Known<Kind>> {
+    let twice = || Pattern::new().has_one_of("call", ["schema={n: Int64; s: String; n: Int64}"]);
+    let index_of_schema = || {
+        Pattern::new()
+            .has_one_of(
+                "call",
+                [
+                    "row_index_name=\"n\"",
+                    "row_index_name=\"s\"",
+                    "row_index_name=\"y\"",
+                ],
+            )
+            .contains_one_of("call", ["schema="])
+    };
+    vec![
+        Known::new(
+            Kind::DageistRefusesOnly,
+            twice(),
+            "a Python `dict` holds a key once, so Python cannot pass a `schema` that names a column \
+             twice; Polars, asked of the `dict` that keeps the last dtype, answers",
+        )
+        .saying("`schema` must name each column once"),
+        Known::new(
+            Kind::Differ,
+            twice(),
+            "dageist refuses a column that `schema` names twice before the rows, and Polars, asked \
+             of the `dict` that keeps the last dtype, refuses the rows of a file that it cannot \
+             read by it",
+        )
+        .saying("`schema` must name each column once"),
+        Known::new(
+            Kind::DageistRefusesOnly,
+            index_of_schema(),
+            "Polars does not check a row index named as a column of `schema`: it puts the row index \
+             in the place of that column and gives the schema, and it gives the rows where no column \
+             of the file is then left over, as with `extra_columns` at `ignore`, a file with no row \
+             or a key that the file lacks; a Polars bug candidate (#292)",
+        )
+        .saying("must not be a column of `schema`"),
+        Known::new(
+            Kind::Differ,
+            index_of_schema(),
+            "dageist refuses a row index named as a column of `schema` before the rows, and Polars \
+             refuses only the rows: the column of the file is then an extra one, or the file cannot \
+             be read",
+        )
+        .saying("must not be a column of `schema`"),
+    ]
+}
+
+fn known() -> Vec<Known<Kind>> {
+    let mut lines = known_of_a_path();
+    lines.extend(known_of_a_path_with_a_schema());
+    lines.extend(known_of_the_arguments());
+    lines
 }
 
 /// The path that a cell's reader reads, and what Python reads it as, written once for each file

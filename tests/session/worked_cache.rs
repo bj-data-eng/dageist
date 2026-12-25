@@ -1496,6 +1496,15 @@ fn a_query_that_starts_from_a_reader_reuses_its_work_until_its_file_or_its_path_
         "the file is still the one read"
     );
 
+    // Another argument of the reader changes the columns, and no earlier work stays.
+    set_steps(
+        &mut session,
+        &made,
+        &from_reader_with("data.parquet", r#","row_index_name":{"string":"i"}"#),
+    );
+    assert_eq!(walk(&session), ["i", "customer", "region"]);
+    assert_eq!(read(&engine.take_observations()), [file("data.parquet")]);
+
     // A file that changes before the work is published is not retained.
     set_steps(&mut session, &made, &from_reader("copy.parquet"));
     fs::copy(corpus("customers.parquet"), file("staged.parquet")).unwrap();
@@ -1515,9 +1524,15 @@ fn a_query_that_starts_from_a_reader_reuses_its_work_until_its_file_or_its_path_
 
 /// A query that starts from a reader of `path` and takes its first rows.
 fn from_reader(path: &str) -> String {
+    from_reader_with(path, "")
+}
+
+/// [`from_reader`], whose reader is given `arguments` beside its source, each written with a comma
+/// before it.
+fn from_reader_with(path: &str, arguments: &str) -> String {
     format!(
         r#"{{"version":1,"start":{{"reader":{{"id":"scan_parquet","call":{{
-          "entry":"polars.scan_parquet","arguments":{{"source":{{"path":"{path}"}}}}}}}}}},
+          "entry":"polars.scan_parquet","arguments":{{"source":{{"path":"{path}"}}{arguments}}}}}}}}},
           "steps":[{{"id":"head","call":{{"entry":"LazyFrame.head","arguments":{{}}}}}}]}}"#
     )
 }

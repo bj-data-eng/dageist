@@ -6085,9 +6085,17 @@ hint = "name of a column of the paths of the source files"
 name = "missing_columns"
 hint = "columns of the schema that the file lacks: inserted or refused"
 
+[entries."polars.scan_parquet".parameters.missing_columns.choices]
+insert = "insert"
+raise = "raise"
+
 [entries."polars.scan_parquet".parameters.extra_columns]
 name = "extra_columns"
 hint = "columns of the file that the schema lacks: ignored or refused"
+
+[entries."polars.scan_parquet".parameters.extra_columns.choices]
+ignore = "ignore"
+raise = "raise"
 
 [entries."polars.scan_parquet".parameters.cast_options]
 name = "cast_options"

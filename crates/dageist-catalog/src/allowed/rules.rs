@@ -767,6 +767,27 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::RelativePathHasPlainParts => {
             "A relative path must be names joined by `/`, with no `.` part and no empty part. Write the folder names and the file name, with one `/` between them."
         }
+        // Python takes `n_rows` as an unsigned integer, and raises for a negative one when the
+        // scan is built.
+        Rule::RowCountIsUnsigned => {
+            "`n_rows` must not be negative, because it is a count of rows. Write `0` or a larger integer, or remove `n_rows`."
+        }
+        // Python takes the offset of a named row index as an unsigned integer of the row index,
+        // and raises for one out of its range when the scan is built.
+        Rule::RowIndexOffsetFitsTheIndex => {
+            "`row_index_offset` beside `row_index_name` must be `0 <= n <= 2^32 - 1`, the range of the row index, a `UInt32`. Write an integer in that range."
+        }
+        // A Python `dict` holds a key once, so Python cannot pass a column twice.
+        Rule::SchemaColumnsAreNamedOnce => {
+            "`schema` must name each column once, as a Python `dict` holds a key once. Remove one of the two entries of the column."
+        }
+        // Polars inserts the row index into the schema of the scan by its name, without a check:
+        // the column of `schema` becomes the row index, with no error where Polars finds no column
+        // of the file left over, such as with `extra_columns` at `ignore`, on a file with no row
+        // or with a key that the file lacks.
+        Rule::RowIndexNameIsNoSchemaColumn => {
+            "`row_index_name` must not be a column of `schema`, because Polars puts the row index in the place of that column. Give the row index a name that `schema` does not have."
+        }
         // A session without a workspace has no folder that a relative path is inside.
         Rule::RelativePathNeedsAWorkspace => {
             "A relative path is inside the workspace folder, and this session has none. Write an absolute path."
@@ -1004,6 +1025,10 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::PathHasNoParentPart
         | Rule::RelativePathHasPlainParts
         | Rule::RelativePathNeedsAWorkspace
+        | Rule::RowCountIsUnsigned
+        | Rule::RowIndexOffsetFitsTheIndex
+        | Rule::SchemaColumnsAreNamedOnce
+        | Rule::RowIndexNameIsNoSchemaColumn
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
         | Rule::ReshapeDimensionsAreValid
@@ -2864,6 +2889,10 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::PathHasNoParentPart
         | Rule::RelativePathHasPlainParts
         | Rule::RelativePathNeedsAWorkspace
+        | Rule::RowCountIsUnsigned
+        | Rule::RowIndexOffsetFitsTheIndex
+        | Rule::SchemaColumnsAreNamedOnce
+        | Rule::RowIndexNameIsNoSchemaColumn
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
         | Rule::ReshapeDimensionsAreValid

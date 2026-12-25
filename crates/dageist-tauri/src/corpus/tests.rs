@@ -509,6 +509,22 @@ const NOT_HELD: &[(&str, &str)] = &[
         "a rule of the path of a reader refuses a start, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
     ),
     (
+        "row-count-is-unsigned",
+        "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grid of the reader entries hold each rule of a reader",
+    ),
+    (
+        "row-index-name-is-no-schema-column",
+        "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grid of the reader entries hold each rule of a reader",
+    ),
+    (
+        "row-index-offset-fits-the-index",
+        "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grid of the reader entries hold each rule of a reader",
+    ),
+    (
+        "schema-columns-are-named-once",
+        "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grid of the reader entries hold each rule of a reader",
+    ),
+    (
         "array-width-is-a-literal",
         "no document the corpus plans gives `linear_spaces` with `as_array` a `num_samples` that is no integer literal; the grid of the numbers of samples of `linear_spaces` holds each cell of it to Polars",
     ),

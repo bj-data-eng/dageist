@@ -13,7 +13,7 @@ use polars::prelude::{
 
 use crate::catalog::{Argument, Arguments, Build, builder};
 use crate::execution::admit_reader;
-use crate::polars_types::from_polars_schema;
+use crate::polars_types::{from_polars_schema, try_to_polars_dtype};
 
 /// The empty table, of zero columns and zero rows, as `pl.LazyFrame()` gives.
 pub(crate) fn empty() -> LazyFrame {
@@ -43,8 +43,8 @@ pub(crate) fn read(reader: &Call, path: &Path) -> Result<LazyFrame, EngineError>
     Ok(frame)
 }
 
-/// The arguments that the builder of the reader entry of `reader` is given. Each parameter that
-/// a reader entry offers takes a path.
+/// The arguments that the builder of the reader entry of `reader` is given: each literal that a
+/// parameter of a reader entry takes.
 ///
 /// An argument of another value is an error that names its parameter, so that no argument is left
 /// out of the scan.
@@ -52,18 +52,46 @@ fn arguments_of(reader: &Call) -> Result<Vec<(&str, Argument)>, EngineError> {
     reader
         .arguments()
         .iter()
-        .map(|given| match given.value() {
-            Value::Path(path) => Ok((given.parameter(), Argument::Path(path.clone()))),
-            _ => Err(EngineError::request(
-                "",
-                format!(
-                    "the engine cannot give the argument `{}` to the builder of `{}`",
-                    given.parameter(),
-                    reader.entry_id()
-                ),
-            )),
+        .map(|given| {
+            let argument = literal(given.value())?.ok_or_else(|| {
+                EngineError::request(
+                    "",
+                    format!(
+                        "the engine cannot give the argument `{}` to the builder of `{}`",
+                        given.parameter(),
+                        reader.entry_id()
+                    ),
+                )
+            })?;
+            Ok((given.parameter(), argument))
         })
         .collect()
+}
+
+/// The argument of a literal `value` of a reader, or `None` for a value that no parameter of a
+/// reader entry takes.
+fn literal(value: &Value) -> Result<Option<Argument>, EngineError> {
+    Ok(Some(match value {
+        Value::Path(path) => Argument::Path(path.clone()),
+        Value::Integer(integer) => Argument::Integer(*integer),
+        Value::String(string) => Argument::String(string.clone()),
+        Value::Choice(word) => Argument::Choice(word.clone()),
+        Value::Columns(names) => Argument::Columns(names.clone()),
+        Value::Dtype(dtype) => {
+            Argument::Dtype(try_to_polars_dtype(dtype.as_dtype()).map_err(EngineError::backend)?)
+        }
+        Value::Pairs(pairs) => {
+            let mut built = Vec::with_capacity(pairs.len());
+            for (key, value) in pairs {
+                let (Some(key), Some(value)) = (literal(key)?, literal(value)?) else {
+                    return Ok(None);
+                };
+                built.push((key, value));
+            }
+            Argument::Pairs(built)
+        }
+        _ => return Ok(None),
+    }))
 }
 
 /// Opens the regular file at `path`.
@@ -258,12 +286,12 @@ mod tests {
             "polars.scan_parquet",
             vec![
                 NamedArgument::new("source", Value::Path("/data.parquet".to_owned())),
-                NamedArgument::new("n_rows", Value::Integer(1)),
+                NamedArgument::new("n_rows", Value::Boolean(Some(true))),
             ],
         );
         let error = arguments_of(&call)
             .err()
-            .expect("an integer is not given to a builder");
+            .expect("a Boolean is not given to a builder");
         assert!(
             error.to_string().contains(
                 "the engine cannot give the argument `n_rows` to the builder of \

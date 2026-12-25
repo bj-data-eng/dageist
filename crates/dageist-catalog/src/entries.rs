@@ -5586,15 +5586,39 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: &[],
         parameters: &[
             required("source", Kind::Path, Shape::One),
-            held("n_rows", "None", Held::NotYetOffered),
-            held("row_index_name", "None", Held::NotYetOffered),
-            held("row_index_offset", "0", Held::NotYetOffered),
+            optional(
+                "n_rows",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            optional(
+                "row_index_name",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            optional(
+                "row_index_offset",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "0",
+            )
+            .keyword_only(),
             held("parallel", "'auto'", Held::RunChoice),
             held("use_statistics", "True", Held::RunChoice),
             held("hive_partitioning", "None", Held::NotYetOffered),
             held("glob", "True", Held::SeveralFiles),
             held("hidden_file_prefix", "None", Held::SeveralFiles),
-            held("schema", "None", Held::NotYetOffered),
+            optional(
+                "schema",
+                Kind::Pairs(&Kind::Column, &Kind::Dtype),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
             held("hive_schema", "None", Held::NotYetOffered),
             held("try_parse_hive_dates", "True", Held::NotYetOffered),
             held("low_memory", "False", Held::RunChoice),
@@ -5602,8 +5626,20 @@ pub(super) const ENTRIES: &[Entry] = &[
             held("storage_options", "None", Held::Credential),
             held("credential_provider", "'auto'", Held::Credential),
             held("include_file_paths", "None", Held::MachinePath),
-            held("missing_columns", "'raise'", Held::NotYetOffered),
-            held("extra_columns", "'raise'", Held::NotYetOffered),
+            optional(
+                "missing_columns",
+                Kind::Choice(MISSING_COLUMNS),
+                Shape::One,
+                "'raise'",
+            )
+            .keyword_only(),
+            optional(
+                "extra_columns",
+                Kind::Choice(EXTRA_COLUMNS),
+                Shape::One,
+                "'raise'",
+            )
+            .keyword_only(),
             held("cast_options", "None", Held::PythonObject),
             held("decryption", "None", Held::PythonObject),
             held("_expand_paths", "True", Held::Private),

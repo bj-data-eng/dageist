@@ -5,7 +5,7 @@
 //! expected strings are written by hand from the form the crate documents.
 
 use dageist_editor::document::{Document, Start};
-use dageist_engine_contract::TimeZonePolicy;
+use dageist_engine_contract::{NamedArgument, TimeZonePolicy};
 use dageist_text::{Problem, ReadError, read, write};
 
 /// A step of `entry` given `arguments`, as a document's JSON holds it.
@@ -244,6 +244,34 @@ fn a_query_that_starts_from_a_reader_is_written_from_the_call_of_the_reader() {
 }
 
 #[test]
+fn each_argument_of_a_reader_is_written_by_its_name_and_read_back() {
+    let text = "pl.scan_parquet(\n    \"a.parquet\",\n    n_rows=2,\n    row_index_name=\"i\",\n    row_index_offset=1,\n    schema={\"n\": pl.Int64, \"s\": pl.String},\n    missing_columns=\"insert\",\n    extra_columns=\"ignore\",\n)\n";
+    let held = read_back(text);
+    let Start::Reader(reader) = held.start() else {
+        panic!("a reader");
+    };
+    let given: Vec<&str> = reader
+        .call()
+        .arguments()
+        .iter()
+        .map(NamedArgument::parameter)
+        .collect();
+    assert_eq!(
+        given,
+        [
+            "source",
+            "n_rows",
+            "row_index_name",
+            "row_index_offset",
+            "schema",
+            "missing_columns",
+            "extra_columns",
+        ]
+    );
+    assert_eq!(write(&held).expect("written"), text);
+}
+
+#[test]
 fn a_reader_is_read_from_the_forms_that_python_takes() {
     let held = from_reader("scan_parquet", "a.parquet", &[]);
     for text in [
@@ -278,11 +306,14 @@ fn a_reader_that_python_reads_otherwise_is_refused() {
             "{text}: {error}"
         );
     }
-    let held = refused("pl.scan_parquet(\"a.parquet\", n_rows=1)");
-    assert_eq!(
-        held.to_string(),
-        "line 1, columns 37 to 38: `n_rows` stays at its default: dageist does not offer it yet. \
-         Remove the argument"
+    let held = refused("pl.scan_parquet(\"a.parquet\", cache=False)");
+    let held = held.to_string();
+    assert!(
+        held.ends_with(
+            "`cache` stays at its default: the engine chooses how it reads the file. Remove the \
+             argument"
+        ),
+        "{held}"
     );
     for text in [
         "lf.scan_parquet(\"a.parquet\")",

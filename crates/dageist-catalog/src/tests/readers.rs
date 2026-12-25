@@ -15,7 +15,8 @@ impl ArgumentValue for Given {
     }
 }
 
-/// Whether a value of `kind` is a literal, which names no column, table or other input.
+/// Whether a value of `kind` is a literal, which names no column of the step's input, no table and
+/// no other input. The keys of a `schema` name columns of the file that the reader reads.
 fn is_a_literal(kind: Kind) -> bool {
     match kind {
         Kind::Value(_)
@@ -26,6 +27,7 @@ fn is_a_literal(kind: Kind) -> bool {
         | Kind::Pattern
         | Kind::TimeZone
         | Kind::Path => true,
+        Kind::Pairs(Kind::Column, value) => is_a_literal(*value),
         Kind::Pairs(key, value) => is_a_literal(*key) && is_a_literal(*value),
         Kind::Expression(_)
         | Kind::Column
@@ -55,17 +57,22 @@ fn each_parameter_a_reader_entry_offers_takes_a_literal() {
 }
 
 #[test]
-fn scan_parquet_offers_its_source_and_refuses_each_argument_it_holds_with_the_reason() {
+fn scan_parquet_offers_what_it_reads_and_refuses_each_argument_it_holds_with_the_reason() {
+    let expected = [
+        "source",
+        "n_rows",
+        "row_index_name",
+        "row_index_offset",
+        "schema",
+        "missing_columns",
+        "extra_columns",
+    ];
     let held = [
-        ("n_rows", Held::NotYetOffered),
-        ("row_index_name", Held::NotYetOffered),
-        ("row_index_offset", Held::NotYetOffered),
         ("parallel", Held::RunChoice),
         ("use_statistics", Held::RunChoice),
         ("hive_partitioning", Held::NotYetOffered),
         ("glob", Held::SeveralFiles),
         ("hidden_file_prefix", Held::SeveralFiles),
-        ("schema", Held::NotYetOffered),
         ("hive_schema", Held::NotYetOffered),
         ("try_parse_hive_dates", Held::NotYetOffered),
         ("low_memory", Held::RunChoice),
@@ -73,8 +80,6 @@ fn scan_parquet_offers_its_source_and_refuses_each_argument_it_holds_with_the_re
         ("storage_options", Held::Credential),
         ("credential_provider", Held::Credential),
         ("include_file_paths", Held::MachinePath),
-        ("missing_columns", Held::NotYetOffered),
-        ("extra_columns", Held::NotYetOffered),
         ("cast_options", Held::PythonObject),
         ("decryption", Held::PythonObject),
         ("_expand_paths", Held::Private),
@@ -95,8 +100,8 @@ fn scan_parquet_offers_its_source_and_refuses_each_argument_it_holds_with_the_re
         .filter(|parameter| parameter.offered())
         .map(crate::Parameter::name)
         .collect();
-    assert_eq!(offered, ["source"]);
-    assert_eq!(entry.parameters().len(), 1 + held.len());
+    assert_eq!(offered, expected);
+    assert_eq!(entry.parameters().len(), expected.len() + held.len());
     for (name, why) in held {
         let refused = validate_arguments(entry, &[(name, Given)]).expect_err(name);
         let error = BuildError::from(refused);

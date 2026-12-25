@@ -307,6 +307,37 @@ fn a_path_that_a_rule_refuses_is_a_problem_of_the_node_and_the_engine_is_not_ask
 }
 
 #[test]
+fn an_argument_of_a_reader_that_a_rule_refuses_is_a_problem_of_the_node_and_the_file_is_not_read() {
+    let mut session = Session::new(1).in_folder(corpus_folder());
+    let made = transform(&mut session, None);
+    set_steps(
+        &mut session,
+        &made,
+        &from_reader("orders.parquet", "")
+            .replace(r#""source""#, r#""n_rows":{"integer":-1},"source""#),
+    );
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    let recording = InsideTheDocument::default();
+    let (workings, _) = session
+        .work_out_cached(
+            EngineContext::new(&recording, &request),
+            &dageist::WorkedCache::default(),
+        )
+        .expect("the local graph engine answers");
+    assert_eq!(recording.files_read(), 0);
+    let worked = workings.node(&made).expect("the transform");
+    let [Problem::StartRefused(refused)] = worked.problems.as_slice() else {
+        panic!("{:?}", worked.problems);
+    };
+    assert_eq!(
+        refused.refusal().source(),
+        RefusalSource::Rule(Rule::RowCountIsUnsigned)
+    );
+    assert_eq!(refused.location().to_string(), "the start, n_rows");
+    assert!(worked.bindings.is_none() && worked.columns.is_none());
+}
+
+#[test]
 fn a_table_connected_beside_a_reader_start_is_refused_and_the_file_is_not_read() {
     let mut session = Session::new(1).in_folder(corpus_folder());
     let orders = source(&mut session, "Orders", "orders.csv");
