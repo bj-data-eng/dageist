@@ -50,7 +50,7 @@ const FOUND_IN_THE_EDITOR: Readonly<Record<Part, string>> = {
   comparisonSign: 'choose offered, set none, append missing, add missing, remove none, move none',
   groupExpression: 'choose elsewhere, set none, extend missing, wrap missing, unwrap elsewhere',
   argument:
-    'choose offered, set missing, extend missing, wrap missing, unwrap missing, fill elsewhere, remove missing',
+    'choose offered, set missing, extend missing, wrap missing, unwrap missing, fill elsewhere, remove elsewhere',
   argumentItem: 'append missing, add missing, remove missing, move missing',
   unset: 'choose offered',
   kindValue: 'choose sometimes, fill elsewhere, remove none',

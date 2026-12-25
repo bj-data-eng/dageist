@@ -247,9 +247,9 @@ describe('the words drawn from what a parameter holds by default', () => {
     ).toBe('');
   });
 
-  it('joins the key and the value of pairs with = for keyword arguments and → for a dictionary', () => {
+  it('joins the key and the value of pairs with = for keyword arguments and : for a dictionary', () => {
     expect(pairsJoiner({ ...descending, default: { kind: 'empty' } })).toBe('=');
-    expect(pairsJoiner({ ...descending, default: { kind: 'pythonNone' } })).toBe('→');
+    expect(pairsJoiner({ ...descending, default: { kind: 'pythonNone' } })).toBe(':');
   });
 });
 
