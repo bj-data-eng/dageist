@@ -1431,6 +1431,66 @@ fn the_application_starts_on_the_sample_workspace_and_keeps_it_from_one_start_to
 }
 
 #[test]
+fn a_copy_of_a_workspace_folder_is_edited_and_the_folder_stays_as_it_was() {
+    let data = folder();
+    let files = data.join("files");
+    let made = |copy: &str, revision| {
+        Workspace::copied(
+            &files,
+            &data.join(copy),
+            revision,
+            crate::test_support::fixture_engine().clone(),
+        )
+    };
+    // The folder holds a workspace's files and no history, as a sample in the repository does.
+    std::fs::create_dir_all(files.join("nodes").join(NODE)).expect("a folder");
+    for (file, text) in [
+        ("workspace.json", "{\n  \"version\": 1\n}\n"),
+        ("layout.json", "{}\n"),
+        (
+            &*format!("nodes/{NODE}/node.json"),
+            "{\n  \"kind\": \"parameters\",\n  \"name\": \"Limits\",\n  \"values\": {}\n}\n",
+        ),
+    ] {
+        std::fs::write(files.join(file), text).expect("written");
+    }
+    let before = std::fs::read(files.join("nodes").join(NODE).join("node.json")).expect("read");
+
+    let first = made("first", 5).expect("a copy");
+    let rename: super::GraphEditRequest =
+        serde_json::from_value(json!({ "edit": "rename", "node": NODE, "name": "Edited" }))
+            .expect("a request");
+    super::edit_graph_view(&first, 5, &rename).expect("renamed");
+
+    let after = std::fs::read(files.join("nodes").join(NODE).join("node.json")).expect("read");
+    assert_eq!(after, before);
+    let mut held: Vec<_> = std::fs::read_dir(&files)
+        .expect("the folder")
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    held.sort();
+    assert_eq!(held, ["layout.json", "nodes", "workspace.json"]);
+
+    // The next copy begins from the folder again, beside the one that is still held.
+    let second = made("second", 9).expect("another copy");
+    let shown = |workspace: &Workspace| {
+        names(&serde_json::to_value(graph_view(workspace).expect("the graph")).expect("a view"))
+    };
+    assert_eq!(shown(&first), ["Edited"]);
+    assert_eq!(shown(&second), ["Limits"]);
+    first.close().expect("closed");
+    second.close().expect("closed");
+    Workspace::copied(
+        &data.join("missing"),
+        &data.join("none"),
+        0,
+        crate::test_support::fixture_engine().clone(),
+    )
+    .expect_err("no such folder");
+    let _ = std::fs::remove_dir_all(&data);
+}
+
+#[test]
 fn a_sample_folder_with_files_but_no_workspace_is_not_overwritten() {
     let data = folder();
     let root = data.join("samples").join("orders");
