@@ -252,3 +252,42 @@ fn a_tolerance_is_a_duration_string_without_a_month_and_not_negative() {
         }
     }
 }
+
+/// Every use of a duration of a window grouping.
+const WINDOW_USES: [DurationUse; 2] = [DurationUse::RollingPeriod, DurationUse::RollingOffset];
+
+#[test]
+fn a_window_is_refused_what_polars_drops_or_misreads() {
+    use polars::prelude::TimeUnit;
+    let ms = DataType::Datetime(TimeUnit::Milliseconds, None);
+    let refused = |duration: &str, using, on: &DataType| {
+        check_duration(duration, using, on)
+            .expect_err(duration)
+            .reason()
+            .to_owned()
+    };
+    for using in WINDOW_USES {
+        let said = refused("1i1d", using, &DataType::Int64);
+        assert!(said.contains("stands alone"), "{using:?}: {said}");
+        for (duration, on) in [("1500us", &ms), ("1ns", &DataType::Date)] {
+            let said = refused(duration, using, on);
+            assert!(
+                said.contains("is not an integer count"),
+                "{using:?}: {said}"
+            );
+        }
+        assert_eq!(
+            check_duration("2i", using, &DataType::Int64),
+            Ok(()),
+            "{using:?}"
+        );
+        assert_eq!(
+            check_duration("2d", using, &DataType::Date),
+            Ok(()),
+            "{using:?}"
+        );
+    }
+    // What Polars refuses on one row is refused in its words.
+    let said = refused("0i", DurationUse::RollingPeriod, &DataType::Int64);
+    assert!(said.contains("strictly positive"), "{said}");
+}

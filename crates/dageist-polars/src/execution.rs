@@ -526,7 +526,7 @@ struct Builder<'a> {
     schema: SchemaRef,
 }
 
-/// What a step's call after `group_by` is, where another call is given.
+/// What a step's call after the call that groups is, where another call is given.
 const GROUPED_METHOD: &str = "a `LazyGroupBy` method, such as `having` or `agg`";
 /// What ends a step that groups, where its last call is another.
 const GROUPED_END: &str = "a `LazyGroupBy` method such as `agg` to end the step";
@@ -671,7 +671,11 @@ impl Builder<'_> {
                             // as the sum, the first values and the head, aggregate every column
                             // that is no key, which is a column read, so no window is in a
                             // group by they finish without a column of the table to size it by.
-                            match Finish::of(method_entry) {
+                            // Neither panic is one of a grouping by windows: with keys, Polars does
+                            // not lower it to the streaming group by, and without keys it uses
+                            // window nodes of its own.
+                            let by_values = !entry.groups_by_windows();
+                            match Finish::of(method_entry).filter(|_| by_values) {
                                 Some(Finish::Rows) => {
                                     self.keys_make_values(positional)?;
                                     self.window_reads_no_column(positional, &[], &arguments)?;
@@ -1603,7 +1607,7 @@ mod tests {
             (
                 &group,
                 &methods[..],
-                "method 2: LazyGroupBy.having needs `group_by`",
+                "method 2: LazyGroupBy.having needs a call that groups",
             ),
         ] {
             let result = run(call, methods, 0);

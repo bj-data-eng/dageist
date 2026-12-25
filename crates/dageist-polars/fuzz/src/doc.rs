@@ -149,6 +149,13 @@ pub fn grouping(id: &str, arguments: Value, then: Vec<Value>) -> Value {
     json!({ "id": id, "call": call("LazyFrame.group_by", arguments), "methods": then })
 }
 
+/// A step that groups by windows: the call of `entry` with `arguments`, and the calls `then`, the
+/// last of which finishes the grouping.
+#[must_use]
+pub fn window_grouping(id: &str, entry: &str, arguments: Value, then: Vec<Value>) -> Value {
+    json!({ "id": id, "call": call(entry, arguments), "methods": then })
+}
+
 /// The JSON of a document of `steps`.
 #[must_use]
 pub fn document(steps: Vec<Value>) -> String {

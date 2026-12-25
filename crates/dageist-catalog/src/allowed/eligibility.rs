@@ -543,7 +543,8 @@ pub fn rule_forbids_a_datetime_nanoseconds_do_not_hold(said: &str) -> Result<(),
 
 /// Whether the refusal is about how many values an expression gives: the table of counts refused
 /// it, or a rule of counts did.
-fn is_about_counts(refusal: &Refusal) -> bool {
+#[must_use]
+pub fn is_about_counts(refusal: &Refusal) -> bool {
     match refusal.source() {
         RefusalSource::Rule(rule) => matches!(
             rule,

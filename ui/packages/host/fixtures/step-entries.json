@@ -103,6 +103,9 @@
       "entry": "LazyFrame.reverse"
     },
     {
+      "entry": "LazyFrame.rolling"
+    },
+    {
       "entry": "LazyFrame.select"
     },
     {

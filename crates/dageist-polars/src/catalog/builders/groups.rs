@@ -1,11 +1,14 @@
 //! Builders of the calls of a group by.
 
-use super::super::{Arguments, BuildError};
-use super::reading::{float, index, named_expressions};
-use dageist_catalog::choices::QUANTILE_METHOD;
-use dageist_catalog::{Entry, Variadic};
+use super::super::{Argument, Arguments, BuildError, TOO_LARGE, fits_polars};
+use super::reading::{float, index, named_expressions, refused};
+use dageist_catalog::choices::{CLOSED, QUANTILE_METHOD};
+use dageist_catalog::interval::negated_duration;
+use dageist_catalog::{Entry, KindName, Variadic};
 use polars::lazy::frame::LazyGroupBy;
-use polars::prelude::{Expr, LazyFrame, QuantileMethod, col, lit};
+use polars::prelude::{
+    ClosedWindow, Duration, Expr, LazyFrame, QuantileMethod, RollingGroupOptions, col, lit,
+};
 
 /// Python's `group_by`: the keys given by position, then those given by name, each named for its
 /// name, grouped by in a stable order where `maintain_order` is true.
@@ -16,6 +19,63 @@ pub(super) fn group_by(frame: LazyFrame, arguments: &Arguments) -> Result<LazyGr
     } else {
         frame.group_by(keys)
     })
+}
+
+/// Python's `rolling`: one window for each row over the `index_column`, of length `period` at
+/// `offset` from the row, grouped by the keys of `group_by` as well. As Python does, an `offset`
+/// that is not given is the negated `period`. The binding reads `closed` before it parses
+/// `period` and then `offset`.
+pub(super) fn rolling(frame: LazyFrame, arguments: &Arguments) -> Result<LazyGroupBy, BuildError> {
+    let index = index_column(arguments)?;
+    let period = arguments.duration("period")?;
+    let offset = match arguments.get("offset") {
+        None => negated_duration(&period),
+        Some(_) => arguments.duration("offset")?,
+    };
+    let keys = arguments.expressions("group_by")?;
+    let closed_window = closed(arguments, "right")?;
+    let options = RollingGroupOptions {
+        index_column: "".into(),
+        period: duration(&period)?,
+        offset: duration(&offset)?,
+        closed_window,
+    };
+    Ok(frame.rolling(index, keys, options))
+}
+
+/// The `index_column` of a window grouping, which Python reads as the name of a column.
+fn index_column(arguments: &Arguments) -> Result<Expr, BuildError> {
+    match arguments.get("index_column") {
+        Some(Argument::Columns(names)) if let [name] = names.as_slice() => Ok(col(name.as_str())),
+        Some(other) => Err(Arguments::wrong(
+            "index_column",
+            KindName::ColumnNames.name(),
+            other,
+        )),
+        None => Err(BuildError::Missing {
+            parameter: "index_column".into(),
+        }),
+    }
+}
+
+/// The sides of a window that hold their bound, `default` where `closed` is not given.
+fn closed(arguments: &Arguments, default: &'static str) -> Result<ClosedWindow, BuildError> {
+    Ok(match arguments.choice("closed", CLOSED, default)? {
+        "left" => ClosedWindow::Left,
+        "right" => ClosedWindow::Right,
+        "both" => ClosedWindow::Both,
+        _ => ClosedWindow::None,
+    })
+}
+
+/// A duration string as Polars parses it where Python builds a window grouping. Polars adds its
+/// amounts up unchecked, so a string whose amounts it cannot hold is refused here, in the words
+/// the editor refuses it in.
+fn duration(text: &str) -> Result<Duration, BuildError> {
+    if !fits_polars(text) {
+        return Err(refused(TOO_LARGE));
+    }
+    Duration::try_parse(text).map_err(super::super::backend_error)
 }
 
 /// The keys that the call of `entry`, which begins a step that groups, groups by: those of its key

@@ -1153,6 +1153,7 @@ fn every_step_of_the_list_that_can_be_added_is_named() {
         "remove",
         "rename",
         "reverse",
+        "rolling",
         "select",
         "select_seq",
         "set_sorted",

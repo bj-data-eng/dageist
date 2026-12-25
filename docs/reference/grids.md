@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 84 grid files with 505 grids. The engine worker judges the cells of 468 of them.
+The folder has 85 grid files with 516 grids. The engine worker judges the cells of 479 of them.
 
 ## Grid files
 
@@ -97,6 +97,7 @@ The folder has 84 grid files with 505 grids. The engine worker judges the cells 
 | [`value_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_methods.rs) | 7 | Yes | The grids of this file hold to Polars ten string and numeric methods that give a value of their own. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`value_reads.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_reads.rs) | 9 | Yes | The grids of this file hold five methods to Polars. These methods ask what the values are, read one of them, shorten them or cast them. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`window_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/window_keys.rs) | 1 | No | The grid of this file asks about the keys of a group by that are a window over a numeric literal. |
+| [`windows.rs`](../../crates/dageist-polars/fuzz/tests/grids/windows.rs) | 11 | Yes | The grids of this file hold to Polars the step `LazyFrame.rolling`, which groups a table by windows over an index column, and the calls on its group by. They check that the walk and Polars both allow or both refuse the step of each cell, in each of Polars' engines. |
 | [`zfill_width.rs`](../../crates/dageist-polars/fuzz/tests/grids/zfill_width.rs) | 1 | Yes | The grid of this file asks about a string padded with zeros to a width. The widths are at and past the largest that Polars writes, and each is a literal or a value read from the table. The grid asks in every context, with zero rows and with three rows. |
 
 ## Grids
@@ -606,7 +607,18 @@ The folder has 84 grid files with 505 grids. The engine worker judges the cells 
 | `value-reads-receivers` | [`value_reads.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_reads.rs) | Yes |
 | `value-reads-stored-elements` | [`value_reads.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_reads.rs) | Yes |
 | `value-reads-structs` | [`value_reads.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_reads.rs) | Yes |
+| `window-grouping-root-keys` | [`windows.rs`](../../crates/dageist-polars/fuzz/tests/grids/windows.rs) | Yes |
+| `window-index-dtypes` | [`windows.rs`](../../crates/dageist-polars/fuzz/tests/grids/windows.rs) | Yes |
 | `window-keys` | [`window_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/window_keys.rs) | No |
+| `window-rolling-aggregates` | [`windows.rs`](../../crates/dageist-polars/fuzz/tests/grids/windows.rs) | Yes |
+| `window-rolling-durations` | [`windows.rs`](../../crates/dageist-polars/fuzz/tests/grids/windows.rs) | Yes |
+| `window-rolling-finishing` | [`windows.rs`](../../crates/dageist-polars/fuzz/tests/grids/windows.rs) | Yes |
+| `window-rolling-having` | [`windows.rs`](../../crates/dageist-polars/fuzz/tests/grids/windows.rs) | Yes |
+| `window-rolling-keys` | [`windows.rs`](../../crates/dageist-polars/fuzz/tests/grids/windows.rs) | Yes |
+| `window-rolling-lists` | [`windows.rs`](../../crates/dageist-polars/fuzz/tests/grids/windows.rs) | Yes |
+| `window-rolling-names` | [`windows.rs`](../../crates/dageist-polars/fuzz/tests/grids/windows.rs) | Yes |
+| `window-rolling-options` | [`windows.rs`](../../crates/dageist-polars/fuzz/tests/grids/windows.rs) | Yes |
+| `window-rolling-order` | [`windows.rs`](../../crates/dageist-polars/fuzz/tests/grids/windows.rs) | Yes |
 | `zfill-width` | [`zfill_width.rs`](../../crates/dageist-polars/fuzz/tests/grids/zfill_width.rs) | Yes |
 
 ## Support files

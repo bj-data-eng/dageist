@@ -165,9 +165,21 @@ pub(super) fn grouped(
     methods: Vec<(&str, Vec<(&'static str, Argument)>)>,
     finish: (&str, Vec<(&'static str, Argument)>),
 ) -> Result<LazyFrame, BuildError> {
-    let root = entry("LazyFrame.group_by");
+    grouped_by("LazyFrame.group_by", frame, given, methods, finish)
+}
+
+/// The group by of `frame` that the call `id` begins, given `given`, continued with the calls of
+/// `methods` and finished by `finish`, each given its arguments.
+pub(super) fn grouped_by(
+    id: &str,
+    frame: LazyFrame,
+    given: Vec<(&'static str, Argument)>,
+    methods: Vec<(&str, Vec<(&'static str, Argument)>)>,
+    finish: (&str, Vec<(&'static str, Argument)>),
+) -> Result<LazyFrame, BuildError> {
+    let root = entry(id);
     let Build::Grouping(start_build) = builder_for(root) else {
-        panic!("group_by does not group");
+        panic!("{id} does not group");
     };
     let mut group = start_build(frame, &arguments(root, given)?)?;
     for (id, given) in methods {

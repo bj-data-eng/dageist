@@ -31,7 +31,7 @@ pub(super) fn by_structure(
         }
         (Applies::Grouped, _) => {
             return Some(Refusal::structure(format!(
-                "`{id}` follows `group_by`, not an expression"
+                "`{id}` follows a call that groups a table, not an expression"
             )));
         }
         (Applies::Reader, _) => {

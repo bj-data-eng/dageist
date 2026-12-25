@@ -296,18 +296,21 @@ struct ParameterView {
 enum AppliesView {
     Expression,
     Frame,
-    /// A call on a group by, after `group_by`: `having`, or one that finishes the grouping.
+    /// A call on a group by, after the call that groups: `having`, or one that finishes the
+    /// grouping.
     Grouped,
     Function,
     /// One call of a `when`, `then` and `otherwise` expression.
     Condition,
 }
 
-/// What a call on a group by is there: the predicate of the groups it keeps, or the call that
-/// finishes the grouping and gives the table.
+/// What an entry is on a group by: the call that begins a step that groups, or one on the group
+/// by, the predicate of the groups it keeps or the call that finishes the grouping and gives the
+/// table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 enum GroupedView {
+    Begins,
     Having,
     Finishes,
 }
@@ -317,7 +320,7 @@ enum GroupedView {
 struct EntryView {
     id: &'static str,
     applies: AppliesView,
-    /// What the entry is on a group by, `null` for an entry that is not a call on one.
+    /// What the entry is on a group by, `null` for an entry that is not of one.
     grouped: Option<GroupedView>,
     family: &'static str,
     name: String,
@@ -549,6 +552,7 @@ fn entry_view(
         id: id.as_str(),
         applies,
         grouped: match entry.kind() {
+            EntryKind::Grouping => Some(GroupedView::Begins),
             EntryKind::GroupedStep => Some(GroupedView::Having),
             EntryKind::GroupedEnd => Some(GroupedView::Finishes),
             _ => None,
@@ -847,12 +851,16 @@ mod tests {
                 "{finishing}"
             );
         }
-        // Only a call on a group by is either, and each says so: the calls that apply to a group
-        // by are those that are.
+        for beginning in ["LazyFrame.group_by", "LazyFrame.rolling"] {
+            assert_eq!(entry(&view, beginning)["grouped"], "begins", "{beginning}");
+        }
+        // Only a call that begins a grouping or a call on a group by is any of them, and each
+        // says so: the calls that apply to a group by are those that keep groups or finish it.
         for entry in view["entries"].as_array().expect("entries") {
+            let on_a_group_by = matches!(entry["grouped"].as_str(), Some("having" | "finishes"));
             assert_eq!(
-                entry["grouped"].is_null(),
-                entry["applies"] != "grouped",
+                on_a_group_by,
+                entry["applies"] == "grouped",
                 "{}",
                 entry["id"]
             );

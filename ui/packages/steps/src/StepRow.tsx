@@ -692,7 +692,7 @@ function FinishingLine({
           tone="verb"
           look="verb"
           names
-          describedAs={`Method ${entry?.name ?? call.entry} of the group_by: swap it for another method, or set its parameters`}
+          describedAs={`Method ${entry?.name ?? call.entry} of the grouping: swap it for another method, or set its parameters`}
           placeholder="Search the methods"
           offers={(typed) =>
             listedGroups(
@@ -771,7 +771,7 @@ function ParameterOf({
   );
 }
 
-/** Draws a step that groups: its keys, the predicate that keeps some groups, and the call that finishes it. */
+/** Draws a step that groups by `group_by`: its keys, and the calls on its group by. */
 function GroupHead({
   step,
   schema,
@@ -779,11 +779,7 @@ function GroupHead({
   readonly step: DocumentStepView;
   readonly schema: Schema;
 }): React.JSX.Element {
-  const catalogue = useCatalogue();
-  const edits = useStepEdits();
   const { call } = step;
-  const layout = groupLayoutOf(catalogue, step);
-  const having = havingEntry(catalogue);
   const given = namesGiven([call, ...step.methods]);
   return (
     <>
@@ -797,6 +793,26 @@ function GroupHead({
         given={given}
         schema={schema}
       />
+      <GroupedCalls step={step} schema={schema} />
+    </>
+  );
+}
+
+/** Draws the calls on the group by of a step: the predicate that keeps some groups, and the call that finishes it. */
+function GroupedCalls({
+  step,
+  schema,
+}: {
+  readonly step: DocumentStepView;
+  readonly schema: Schema;
+}): React.JSX.Element {
+  const catalogue = useCatalogue();
+  const edits = useStepEdits();
+  const layout = groupLayoutOf(catalogue, step);
+  const having = havingEntry(catalogue);
+  const given = namesGiven([step.call, ...step.methods]);
+  return (
+    <>
       {layout.having === null && having !== null && (
         <Line>
           <Token
@@ -891,7 +907,13 @@ function Head({
       return <PivotHead call={call} schema={schema} />;
     case null: {
       const entry = catalogue.entries.get(call.entry);
-      return entry === undefined ? null : <PlainHead entry={entry} call={call} schema={schema} />;
+      if (entry === undefined) return null;
+      return (
+        <>
+          <PlainHead entry={entry} call={call} schema={schema} />
+          {entry.grouped === 'begins' && <GroupedCalls step={step} schema={schema} />}
+        </>
+      );
     }
     default:
       return verb satisfies never;

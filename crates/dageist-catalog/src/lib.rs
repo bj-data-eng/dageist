@@ -91,12 +91,12 @@ pub enum Applies {
     /// are included, such as `dt.offset_by`.
     Expression,
     /// A method of a `LazyFrame`, or a function of tables such as `polars.concat`, which begins a
-    /// step on a table. It gives a `LazyFrame`, or a `LazyGroupBy` as `group_by` does. A
-    /// [`Grouped`](Self::Grouped) call finishes the `LazyGroupBy`.
+    /// step on a table. It gives a `LazyFrame`, or a `LazyGroupBy` as `group_by` and `rolling` do.
+    /// A [`Grouped`](Self::Grouped) call finishes the `LazyGroupBy`.
     Frame,
-    /// A method of the `LazyGroupBy` that `group_by` gives. `having` filters the groups. `agg`, its
-    /// shortcuts, `head` and `tail` finish the `LazyGroupBy`. The call comes after the `group_by`
-    /// that begins its step.
+    /// A method of the `LazyGroupBy` that a call that groups gives, such as `group_by`. `having`
+    /// filters the groups. `agg`, its shortcuts, `head` and `tail` finish the `LazyGroupBy`. The
+    /// call comes after the call that groups, which begins its step.
     Grouped,
     /// A function that makes an expression from its arguments, such as `col`.
     Function,
@@ -187,8 +187,8 @@ pub enum Family {
     Search,
     /// Window functions within groups: `over`.
     Window,
-    /// The calls after `group_by`. `having` filters the groups. `agg`, its shortcuts, `head` and
-    /// `tail` finish the grouping.
+    /// The calls after the call that groups. `having` filters the groups. `agg`, its shortcuts,
+    /// `head` and `tail` finish the grouping.
     Grouped,
     /// Comparisons and tests that give a Boolean, such as `eq`, `gt`, `eq_missing`, `is_between`,
     /// `is_close`, `is_null`, `str.starts_with` and `str.contains`.
@@ -677,6 +677,8 @@ pub enum Variadic {
 pub enum Grouper {
     /// Its expressions are keys of the grouping, those of pairs each named for its name.
     Key,
+    /// The column it names is the index that the grouping makes its windows over.
+    Index,
 }
 
 /// One parameter of an entry, named as Python names it.
@@ -868,6 +870,17 @@ impl Parameter {
             "only an expression or a column reads the columns of a table"
         );
         self.columns_of = Some(table);
+        self
+    }
+
+    /// The same parameter, which names the index column that the grouping of its step makes its
+    /// windows over.
+    const fn indexing_windows(mut self) -> Self {
+        assert!(
+            matches!(self.kind, Kind::Column),
+            "the index of a window grouping is a column"
+        );
+        self.grouper = Some(Grouper::Index);
         self
     }
 
@@ -1299,7 +1312,7 @@ pub enum EntryKind {
     Expression,
     /// A step on a frame.
     Frame,
-    /// The `group_by` call that begins a grouped step.
+    /// The call that groups, which begins a grouped step.
     Grouping,
     /// A call within a grouped step.
     GroupedStep,
@@ -1375,6 +1388,21 @@ impl Entry {
         self.parameters
             .iter()
             .filter(|parameter| parameter.grouper() == Some(Grouper::Key))
+    }
+
+    /// The parameter that names the index column of the windows that a step of this entry groups
+    /// by, if it groups a table by windows.
+    #[must_use]
+    pub fn index_parameter(&self) -> Option<&'static Parameter> {
+        self.parameters
+            .iter()
+            .find(|parameter| parameter.grouper() == Some(Grouper::Index))
+    }
+
+    /// Whether a step of this entry groups a table by windows over an index column.
+    #[must_use]
+    pub fn groups_by_windows(&self) -> bool {
+        self.index_parameter().is_some()
     }
 
     /// Whether the entry can be part of a lazy plan.

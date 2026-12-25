@@ -217,7 +217,10 @@ fn receivers() -> Choices<Receiver> {
 fn methods() -> Choices<(&'static Entry, DurationUse)> {
     Choices::of(
         "method",
-        dageist_catalog::entries().iter().filter_map(|entry| {
+        dageist_catalog::entries()
+            .iter()
+            .filter(|entry| !entry.groups_by_windows())
+            .filter_map(|entry| {
             entry
                 .parameters()
                 .iter()
@@ -225,6 +228,11 @@ fn methods() -> Choices<(&'static Entry, DurationUse)> {
                 .filter(|using| !using.follows_a_key())
                 .map(|using| (entry.id().as_str(), (entry, using)))
         }),
+    )
+    .leave_out(
+        "the window grouping, `rolling`",
+        "its durations follow the index column of the step, which the grids of the window \
+         groupings hold them on",
     )
     .leave_out(
         "the rolling methods with a duration string",
@@ -261,6 +269,9 @@ fn polars_says(using: DurationUse, dtype: &DataType, string: &str) -> Polars {
             }
             DurationUse::Tolerance => {
                 unreachable!("the `tolerance` of `join_asof` is a value, not a method's duration")
+            }
+            DurationUse::RollingPeriod | DurationUse::RollingOffset => {
+                unreachable!("the window groupings are left out of this grid")
             }
         };
         frame

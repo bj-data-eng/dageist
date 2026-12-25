@@ -19,7 +19,8 @@ fn only_the_duration_of_a_method_that_parses_a_string_as_one_is_a_duration_strin
     named.sort_by_key(|(id, _, _)| *id);
     // The signatures of `api/polars/python.txt`: `str | timedelta | Expr` for the duration of the
     // period a `Datetime` is truncated or rounded to, and the amount `offset_by` moves it by, and
-    // the `str | timedelta` of the window of each rolling method of `_by`.
+    // the `str | timedelta` of the window of each rolling method of `_by` and of the `period` and
+    // the `offset` of `rolling`.
     let windows = [
         "Expr.rolling_max_by",
         "Expr.rolling_mean_by",
@@ -46,6 +47,10 @@ fn only_the_duration_of_a_method_that_parses_a_string_as_one_is_a_duration_strin
             .into_iter()
             .map(|id| (id, "half_life", DurationUse::HalfLife)),
     );
+    expected.extend([
+        ("LazyFrame.rolling", "period", DurationUse::RollingPeriod),
+        ("LazyFrame.rolling", "offset", DurationUse::RollingOffset),
+    ]);
     expected.sort_by_key(|(id, _, _)| *id);
     assert_eq!(named, expected);
 }

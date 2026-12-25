@@ -19,8 +19,8 @@
 
 use dageist_engine_contract::polars::{DurationError, DurationUse};
 use polars::prelude::{
-    AsOfOptions, AsofStrategy, ClosedWindow, DataType, Duration, IntoLazy, JoinType,
-    RollingOptionsDynamicWindow, TimeUnit, TimeZone, col, df, lit,
+    AsOfOptions, AsofStrategy, ClosedWindow, DataType, Duration, IntoLazy, JoinType, LazyFrame,
+    RollingGroupOptions, RollingOptionsDynamicWindow, TimeUnit, TimeZone, col, df, lit,
 };
 
 /// The dtype of a key that a window counts rows of, which Polars parses a window written in `i`
@@ -71,6 +71,12 @@ pub fn check_duration(
     }
     if using == DurationUse::Tolerance {
         return check_tolerance(duration);
+    }
+    if matches!(
+        using,
+        DurationUse::RollingPeriod | DurationUse::RollingOffset
+    ) {
+        return check_window(duration, using, on);
     }
     ask_polars(duration, using, on).map_err(DurationError::new)
 }
@@ -182,12 +188,110 @@ fn ask_polars(duration: &str, using: DurationUse, on: &DataType) -> Result<(), S
             Duration::try_parse(duration).map_err(|error| error.to_string())?,
         ),
         DurationUse::Tolerance => return resolve_asof_join(duration),
+        DurationUse::RollingPeriod | DurationUse::RollingOffset => {
+            return Err("a duration of a window grouping is asked of its step".to_owned());
+        }
     };
     df!("v" => [1_i64], "t" => [0_i64])
         .map_err(|error| error.to_string())?
         .lazy()
         .select([col("v"), col("t").cast(on.clone())])
         .select([asked.alias("asked")])
+        .collect()
+        .map(drop)
+        .map_err(|error| first_paragraph(&error.to_string()).to_owned())
+}
+
+/// What Polars says of `duration` as a duration of a window grouping over an index of the dtype
+/// `on`, or the engine's own refusal where Polars gives none: one that names a part below one time
+/// unit of the index, which Polars drops, so that a row can be in no window with no error, and `i`
+/// beside another unit, which Polars reads as a count of nanoseconds.
+///
+/// Polars is asked on a table of one row, never on an empty one, which it answers nothing of, and
+/// with a window that holds the row once, so that the question makes one window whatever the
+/// duration is.
+fn check_window(duration: &str, using: DurationUse, on: &DataType) -> Result<(), DurationError> {
+    let parsed =
+        Duration::try_parse(duration).map_err(|error| DurationError::new(error.to_string()))?;
+    let units = units_of(duration);
+    if units.contains(&"i") && units.iter().any(|unit| *unit != "i") {
+        return Err(DurationError::new(format!(
+            "`i` counts the integers of the index and stands alone, in {duration}"
+        )));
+    }
+    let time_unit = match on {
+        DataType::Date => Some((span::MICROSECOND, "us")),
+        DataType::Datetime(unit, _) => Some(nanoseconds_of(*unit)),
+        _ => None,
+    };
+    if let Some((unit, word)) = time_unit
+        && !parsed.parsed_int
+        && parsed.nanoseconds() % unit != 0
+    {
+        return Err(DurationError::new(format!(
+            "{duration} is not an integer count of the time unit {word} of the index, and Polars drops the rest"
+        )));
+    }
+    ask_of_a_window(parsed, using, on).map_err(DurationError::new)
+}
+
+/// The units of the amounts of a duration string, in the order written.
+fn units_of(duration: &str) -> Vec<&str> {
+    duration
+        .split(|character: char| !character.is_ascii_alphabetic())
+        .filter(|unit| !unit.is_empty())
+        .collect()
+}
+
+/// The nanoseconds of one time unit, and the word a duration string writes it as.
+const fn nanoseconds_of(unit: TimeUnit) -> (i64, &'static str) {
+    match unit {
+        TimeUnit::Nanoseconds => (1, "ns"),
+        TimeUnit::Microseconds => (span::MICROSECOND, "us"),
+        TimeUnit::Milliseconds => (span::MILLISECOND, "ms"),
+    }
+}
+
+/// The table of one row that a duration of a window grouping is asked on: a column `v` of one
+/// integer and the index `t` of the dtype `on`, a hundred years before 1970 for a temporal index
+/// and `-2^62` for an integer one, or as far after 1970 where the duration is negative, so that no
+/// window of one duration leaves `Int64`.
+fn one_row(on: &DataType, negative: bool) -> Result<LazyFrame, String> {
+    let before: i64 = match on {
+        DataType::Date => -36_524,
+        DataType::Datetime(unit, _) => -36_524 * unit.from_nsecs(span::DAY),
+        _ => -(1 << 62),
+    };
+    let at = if negative { -before } else { before };
+    df!("v" => [1_i64], "t" => [at])
+        .map(|frame| frame.lazy().with_column(col("t").cast(on.clone())))
+        .map_err(|error| error.to_string())
+}
+
+/// What Polars says when the rolling grouping of one row is collected with `duration` as the
+/// `period`, or as the `offset` of a `period` of one unit of the index, up to its first blank
+/// line.
+fn ask_of_a_window(duration: Duration, using: DurationUse, on: &DataType) -> Result<(), String> {
+    crate::startup::ensure();
+    let one = Duration::parse(if matches!(on, DataType::Int64) {
+        "1i"
+    } else {
+        "1d"
+    });
+    let (period, offset) = if using == DurationUse::RollingPeriod {
+        (duration, Duration::parse("0ns"))
+    } else {
+        (one, duration)
+    };
+    let options = RollingGroupOptions {
+        index_column: "".into(),
+        period,
+        offset,
+        closed_window: ClosedWindow::Right,
+    };
+    one_row(on, offset.negative())?
+        .rolling(col("t"), [], options)
+        .agg([col("v")])
         .collect()
         .map(drop)
         .map_err(|error| first_paragraph(&error.to_string()).to_owned())

@@ -199,6 +199,13 @@ pub fn left_out() -> &'static [LeftOut] {
 //   `replace_time_zone` and `polars.datetime`, takes in Python one of its words or an expression,
 //   which reads a word for each row. The catalogue takes the word, a choice, and the expression
 //   waits for a way to give a column of words where a choice stands.
+// - `index_column` of `LazyFrame.rolling` takes in Python a column name or an expression. The
+//   catalogue takes the name: an expression needs a `with_columns` step before. An expression there
+//   waits for a parameter that holds one, as Polars panics on a pattern or a missing column in it
+//   while it builds the step.
+// - `period` and `offset` of `LazyFrame.rolling` take in Python a duration string or a `timedelta`.
+//   The catalogue takes the duration string, which says the same; a `timedelta` waits for a
+//   parameter that holds one.
 const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.__abs__", Reason::NeverOffered),
     LeftOut::new("Expr.__add__", Reason::NeverOffered),
@@ -334,7 +341,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.pipe", Reason::TakesPythonFunction),
     LeftOut::new("LazyFrame.pipe_with_schema", Reason::TakesPythonFunction),
     LeftOut::new("LazyFrame.remote", Reason::NeverOffered),
-    LeftOut::new("LazyFrame.rolling", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.schema", Reason::NeverOffered),
     LeftOut::new("LazyFrame.serialize", Reason::NeverOffered),
     LeftOut::new("LazyFrame.show", Reason::NeverOffered),

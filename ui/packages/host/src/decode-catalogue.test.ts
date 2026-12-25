@@ -132,16 +132,20 @@ describe('the catalogue the host sends', () => {
     });
   });
 
-  it('is read with what each call on a group by is there, and nothing of that for any other entry', () => {
+  it('is read with what each call of a grouping is there, and nothing of that for any other entry', () => {
     const entries = decodeCatalogue(catalogue).entries;
     const roles = (grouped: string | null) =>
       entries.filter((entry) => entry.grouped === grouped).map((entry) => entry.id);
+    expect(roles('begins')).toEqual(['LazyFrame.group_by', 'LazyFrame.rolling']);
     expect(roles('having')).toEqual(['LazyGroupBy.having']);
     expect(roles('finishes')).toContain('LazyGroupBy.agg');
     expect(roles('finishes')).not.toContain('LazyGroupBy.having');
-    // A call on a group by is one or the other, and no other entry is either.
+    // A call on a group by keeps its groups or finishes it, and no other entry does either.
+    const onGroupBy = ['having', 'finishes'];
     expect(
-      entries.filter((entry) => (entry.grouped === null) !== (entry.applies !== 'grouped')),
+      entries.filter(
+        (entry) => onGroupBy.includes(entry.grouped ?? '') !== (entry.applies === 'grouped'),
+      ),
     ).toEqual([]);
   });
 

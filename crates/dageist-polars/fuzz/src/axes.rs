@@ -805,8 +805,9 @@ pub fn engines() -> Choices<Engine> {
 }
 
 /// The rows of the table a cell runs on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum TableRows {
+    #[default]
     AsTheyAre,
     None,
     AllNull,

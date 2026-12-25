@@ -2178,6 +2178,37 @@ name = "reverse"
 hint = "rows in reverse order"
 head = "Reverse rows"
 
+[entries."LazyFrame.rolling"]
+name = "rolling"
+hint = "one window for each row, over a sorted index column, whose rows the following methods aggregate"
+head = "Group by rolling windows"
+
+[entries."LazyFrame.rolling".parameters.index_column]
+name = "index_column"
+hint = "Date, Datetime, Int32, Int64, UInt32 or UInt64 column the windows are over, sorted ascending, within each group_by group where group_by is given"
+
+[entries."LazyFrame.rolling".parameters.period]
+name = "period"
+hint = "length of each window, as a duration string such as 2d, or 3i of an integer index_column"
+
+[entries."LazyFrame.rolling".parameters.offset]
+name = "offset"
+hint = "offset of each window from its row; -period where it is not given"
+
+[entries."LazyFrame.rolling".parameters.closed]
+name = "closed"
+hint = "which sides of each window are closed (inclusive)"
+
+[entries."LazyFrame.rolling".parameters.closed.choices]
+both = "both"
+left = "left"
+right = "right"
+none = "none"
+
+[entries."LazyFrame.rolling".parameters.group_by]
+name = "group_by"
+hint = "columns to group by as well, each giving one value per row"
+
 [entries."LazyFrame.select"]
 name = "select"
 hint = "columns selected from the frame"

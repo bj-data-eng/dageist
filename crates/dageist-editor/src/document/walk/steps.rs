@@ -18,7 +18,7 @@ use dageist_catalog::allowed::{
     forbids_unpivot_name, forbids_update_fields, forbids_update_keys, is_a_pattern,
     unpivot_opaque_supertype, update_opaque_supertype,
 };
-use dageist_catalog::{Variadic, fill};
+use dageist_catalog::{Finish, Variadic, fill};
 use dageist_engine_contract::{
     Call, Dtype, EngineError, Expression, Field, Location, NamedArgument, Root, Rule, Schema,
     Segment, StepId, Value,
@@ -36,6 +36,13 @@ impl Selected {
     fn has_a_pattern(&self) -> bool {
         self.names.iter().any(|(_, name)| is_a_pattern(name))
     }
+}
+
+/// Whether the call that finishes a grouping aggregates every column that is no key, each result
+/// named for its column.
+fn aggregates_every_column(finish: &Call) -> bool {
+    dageist_catalog::entry(finish.entry_id())
+        .is_some_and(|entry| Finish::of(entry) == Some(Finish::EveryColumn))
 }
 
 impl Walker<'_> {
@@ -57,6 +64,15 @@ impl Walker<'_> {
             };
             keys.extend(items.clone());
             given.extend(self.columns_written(items, named));
+        }
+        // After the keys, a grouping by windows gives the index column.
+        if let Some(index) = self.index_name() {
+            let location = self
+                .base
+                .clone()
+                .then(Segment::Parameter("index_column".to_owned()));
+            given.push((location.clone(), Some(index.clone())));
+            keys.push((location, Some(index)));
         }
         for (at, method) in step.methods().iter().enumerate() {
             if method.entry_id() == "LazyGroupBy.agg" {
@@ -104,6 +120,22 @@ impl Walker<'_> {
                     column: None,
                 });
             }
+        }
+        // A call that aggregates every column that is no key names each result for its column. A
+        // key can name several columns. Where the names of the keys are not known, neither are the
+        // columns that are no key.
+        if admitted_entry(step.call()).groups_by_windows()
+            && aggregates_every_column(finish)
+            && let Some(mut held) = self.output_names_of_the_keys()
+        {
+            held.extend(self.index_name());
+            let location = self.base.clone().then(Segment::Method(finish_at));
+            given.extend(
+                self.source
+                    .iter()
+                    .filter(|field| !held.iter().any(|name| name == field.name()))
+                    .map(|field| (location.clone(), Some(field.name().to_owned()))),
+            );
         }
         let mut seen: Vec<&String> = Vec::new();
         for (location, name) in &given {

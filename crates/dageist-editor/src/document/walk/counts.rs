@@ -156,6 +156,7 @@ impl Walker<'_> {
         for part in parts {
             match broadcast_pair(broadcast, part) {
                 Some(next) => broadcast = next,
+                None if !self.a_length_may_refuse() => return broadcast,
                 None => {
                     let refusal = rule_refusal(Rule::ValuesMeetInCount);
                     let refusal = if of_a_list {
@@ -184,7 +185,7 @@ impl Walker<'_> {
         let mut broadcast = (ResultLength::Scalar, Count::NotKnown);
         for at in 0..self.selected.len() {
             let (location, result_length, count) = self.selected[at].clone();
-            if result_length == ResultLength::Scalar {
+            if result_length == ResultLength::Scalar || !self.lengths_are_told_at(&location) {
                 continue;
             }
             // Each item of a step that adds columns is broadcast to the table's rows.

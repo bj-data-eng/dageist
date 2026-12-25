@@ -130,8 +130,8 @@ pub struct StepFrame<'a> {
     pub tables: &'a [String],
 }
 
-/// What a new call of a group by is given, as a method after `group_by` or as the call that
-/// finishes it: the entry and the arguments it is added with.
+/// What a new call of a group by is given, as a method after the call that groups or as the call
+/// that finishes it: the entry and the arguments it is added with.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MethodStart {
     entry: &'static str,
@@ -154,7 +154,7 @@ impl MethodStart {
 }
 
 /// What a new step of an entry is given: the arguments it is added with, and, for a step that
-/// groups, the calls after `group_by` that it cannot be built without.
+/// groups, the calls after the call that groups that it cannot be built without.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StepEntry {
     arguments: Vec<(&'static str, Setting)>,
@@ -170,8 +170,8 @@ impl StepEntry {
         &self.arguments
     }
 
-    /// The calls after the call of the step that it is added with: for `group_by`, the call that
-    /// finishes the grouping. Empty for any other step.
+    /// The calls after the call of the step that it is added with: for a step that groups, the call
+    /// that finishes the grouping. Empty for any other step.
     #[must_use]
     pub fn methods(&self) -> &[MethodStart] {
         &self.methods
@@ -347,6 +347,13 @@ pub fn step_entry(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepEntry> {
         "LazyFrame.group_by" => {
             return Some(StepEntry {
                 arguments: vec![setting_of("by")?],
+                methods: vec![start_method(catalog_entry(GROUP_FINISH)?)?],
+            });
+        }
+        // No default duration suits both an index of dates and one of integers.
+        "LazyFrame.rolling" => {
+            return Some(StepEntry {
+                arguments: vec![setting_of("index_column")?, setting_of("period")?],
                 methods: vec![start_method(catalog_entry(GROUP_FINISH)?)?],
             });
         }

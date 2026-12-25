@@ -44,7 +44,8 @@ pub enum Build {
     Expression(fn(Expr, &Arguments) -> Result<Expr, BuildError>),
     /// Applies a step to the frame it follows.
     Frame(fn(LazyFrame, &Arguments) -> Result<LazyFrame, BuildError>),
-    /// Begins a group by from the frame it follows: `group_by`. The calls on it are finished by
+    /// Begins a group by from the frame it follows: `group_by` or `rolling`. The calls on it are
+    /// finished by
     /// one call of [`Build::GroupedEnd`], which gives a lazy frame.
     Grouping(fn(LazyFrame, &Arguments) -> Result<LazyGroupBy, BuildError>),
     /// Continues the group by it follows: `having`.
@@ -955,6 +956,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("LazyFrame.remove", Build::Frame(frames::remove)),
     ("LazyFrame.rename", Build::Frame(frames::rename)),
     ("LazyFrame.reverse", Build::Frame(frames::frame_reverse)),
+    ("LazyFrame.rolling", Build::Grouping(groups::rolling)),
     ("LazyFrame.select", Build::Frame(frames::select)),
     ("LazyFrame.select_seq", Build::Frame(frames::select_seq)),
     (

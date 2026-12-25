@@ -382,6 +382,19 @@ fn grouped(keys: &[&str], finish: Value) -> Value {
     )
 }
 
+/// `rolling` over `index` by windows of `period`, the maximum of `n` in each.
+fn rolled(index: &str, period: &str) -> Value {
+    doc::window_grouping(
+        "t",
+        "LazyFrame.rolling",
+        json!({ "index_column": { "columns": [index] }, "period": { "duration": period } }),
+        vec![call(
+            "LazyGroupBy.agg",
+            json!({ "aggs": many(vec![column_then("n", vec![call("Expr.max", json!({}))])]) }),
+        )],
+    )
+}
+
 fn one_column(name: &str) -> Value {
     json!({ "columns": [name] })
 }
@@ -456,6 +469,12 @@ fn afters() -> Vec<After> {
                     json!({ "aggs": many(vec![column_then("n", vec![call("Expr.max", json!({}))])]) }),
                 ),
             )
+        }),
+        after("rolling over the column, windows of 2i", |claim| {
+            rolled(claim.column, "2i")
+        }),
+        after("rolling over the column, windows of 2d", |claim| {
+            rolled(claim.column, "2d")
         }),
         after("unique by the column", |claim| {
             then(
@@ -1228,6 +1247,20 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
     // The data of a table that holds no value to cast.
     let no_values = ["no rows", "every column all null"];
     let mut known = vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of(
+                "step",
+                [
+                    "rolling over the column, windows of 2i",
+                    "rolling over the column, windows of 2d",
+                ],
+            ),
+            "`rolling` refuses each of these cells, whose index holds a null on a table with rows, as \
+             the data decide. Polars names the null, or says first that the index is not sorted \
+             (#292)",
+        )
+        .saying_one_of(&["null values in `rolling`", "is not sorted", "input data is not sorted"]),
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new()

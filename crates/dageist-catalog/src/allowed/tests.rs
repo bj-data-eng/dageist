@@ -875,7 +875,10 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::WeekMaskHasABusinessDay => Some(Rule::WeekMaskIsSevenFlags),
         Rule::WeekMaskIsSevenFlags => Some(Rule::WindowInputIsNotCounted),
         Rule::WindowInputIsNotCounted => Some(Rule::WindowInputIsNotWidened),
-        Rule::WindowInputIsNotWidened => Some(Rule::WrittenNamesAreDistinct),
+        Rule::WindowInputIsNotWidened => Some(Rule::WindowIndexIsAColumn),
+        Rule::WindowIndexIsAColumn => Some(Rule::WindowIndexIsADateOrInteger),
+        Rule::WindowIndexIsADateOrInteger => Some(Rule::WindowKeyGivesEachRowAValue),
+        Rule::WindowKeyGivesEachRowAValue => Some(Rule::WrittenNamesAreDistinct),
         Rule::WrittenNamesAreDistinct => Some(Rule::ZfillWidthFits),
         Rule::ZfillWidthFits => None,
     }

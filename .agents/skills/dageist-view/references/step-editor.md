@@ -244,8 +244,9 @@ Beneath the keys stand these parts:
   `ignore_nulls` of `first` and `last`, the `quantile` and `interpolation` of `quantile`, and the
   `n` of `head` and `tail`.
 
-The view decides none of this. The engine makes the three edits that add a method after `group_by`,
-replace it and take it away. The engine also offers and refuses what stands in each location.
+The view decides none of this. The engine makes the three edits that add a method after the call
+that groups, replace it and take it away. The engine also offers and refuses what stands in each
+location.
 [The step that groups](../../dageist-catalogue/references/the-step-that-groups.md) names the owner
 of each of these facts.
 

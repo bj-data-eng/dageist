@@ -18,7 +18,7 @@ This table lists the families in the order that the step editor offers them. A s
 
 | Family | Title in the step editor | Entries |
 | --- | --- | --- |
-| [`Steps`](#steps) | Steps · select, filter, with_columns, join | 54 |
+| [`Steps`](#steps) | Steps · select, filter, with_columns, join | 55 |
 | [`Rows`](#rows) | Rows · filter, gather, slice, shift, diff | 56 |
 | [`Order`](#order) | Order · sort, reverse, rank | 12 |
 | [`Cumulative`](#cumulative) | Cumulative | 5 |
@@ -89,6 +89,7 @@ The step editor shows this family as "Steps · select, filter, with_columns, joi
 | [`LazyFrame.remove`](../../crates/dageist-catalog/src/entries.rs) | Remove rows | `remove(*predicates: expr[Boolean], **constraints: expr)` | frame without the rows where the predicates are true |
 | [`LazyFrame.rename`](../../crates/dageist-catalog/src/entries.rs) | Rename | `rename(mapping: dict[column, str], *, strict: bool = True)` | columns renamed by mapping |
 | [`LazyFrame.reverse`](../../crates/dageist-catalog/src/entries.rs) | Reverse rows | `reverse()` | rows in reverse order |
+| [`LazyFrame.rolling`](../../crates/dageist-catalog/src/entries.rs) | Group by rolling windows | `rolling(index_column: column, *, period: duration, offset: duration = None, closed: Literal['both', 'left', 'right', 'none'] = 'right', group_by: list[expr] = None)` | one window for each row, over a sorted index column, whose rows the following methods aggregate |
 | [`LazyFrame.select`](../../crates/dageist-catalog/src/entries.rs) | Select | `select(*exprs: expr, **named_exprs: expr)` | columns selected from the frame |
 | [`LazyFrame.select_seq`](../../crates/dageist-catalog/src/entries.rs) | Select sequentially | `select_seq(*exprs: expr, **named_exprs: expr)` | columns selected from the frame, the expressions run sequentially |
 | [`LazyFrame.set_sorted`](../../crates/dageist-catalog/src/entries.rs) | Mark columns sorted | `set_sorted(column: column, *more_columns: column, descending: bool \| list[bool] = False, nulls_last: bool \| list[bool] = False)` | columns marked as sorted; Polars does not check it |
@@ -540,7 +541,7 @@ The step editor shows this family as "Window".
 
 ### Grouped
 
-The calls after `group_by`. `having` filters the groups. `agg`, its shortcuts, `head` and `tail` finish the grouping.
+The calls after the call that groups. `having` filters the groups. `agg`, its shortcuts, `head` and `tail` finish the grouping.
 
 The step editor shows this family as "Group by · having, agg".
 
@@ -798,9 +799,9 @@ What an entry is applied to.
 | --- | --- | --- |
 | [`Condition`](../../crates/dageist-catalog/src/lib.rs) | 7 | A call of a `when-then-otherwise` expression: `when`, `then` or `otherwise`. The call begins, continues or ends the condition. Of these calls, `otherwise` alone gives an expression. |
 | [`Expression`](../../crates/dageist-catalog/src/lib.rs) | 378 | A method of an expression, such as `shift`. The methods of the namespaces of an expression are included, such as `dt.offset_by`. |
-| [`Frame`](../../crates/dageist-catalog/src/lib.rs) | 54 | A method of a `LazyFrame`, or a function of tables such as `polars.concat`, which begins a step on a table. It gives a `LazyFrame`, or a `LazyGroupBy` as `group_by` does. A `Grouped` call finishes the `LazyGroupBy`. |
+| [`Frame`](../../crates/dageist-catalog/src/lib.rs) | 55 | A method of a `LazyFrame`, or a function of tables such as `polars.concat`, which begins a step on a table. It gives a `LazyFrame`, or a `LazyGroupBy` as `group_by` and `rolling` do. A `Grouped` call finishes the `LazyGroupBy`. |
 | [`Function`](../../crates/dageist-catalog/src/lib.rs) | 51 | A function that makes an expression from its arguments, such as `col`. |
-| [`Grouped`](../../crates/dageist-catalog/src/lib.rs) | 15 | A method of the `LazyGroupBy` that `group_by` gives. `having` filters the groups. `agg`, its shortcuts, `head` and `tail` finish the `LazyGroupBy`. The call comes after the `group_by` that begins its step. |
+| [`Grouped`](../../crates/dageist-catalog/src/lib.rs) | 15 | A method of the `LazyGroupBy` that a call that groups gives, such as `group_by`. `having` filters the groups. `agg`, its shortcuts, `head` and `tail` finish the `LazyGroupBy`. The call comes after the call that groups, which begins its step. |
 | [`Reader`](../../crates/dageist-catalog/src/lib.rs) | 4 | A reader entry, such as `polars.scan_parquet`, which a reader calls. A reader gives the table of the start of a query. The entry is no step and stands in no expression. |
 
 ## Dtype groups
@@ -880,7 +881,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | --- | --- | --- |
 | [`Deprecated`](../../crates/dageist-catalog/src/left_out.rs) | 2 | Polars marks the item deprecated. |
 | [`NeverOffered`](../../crates/dageist-catalog/src/left_out.rs) | 110 | The item is not an operation that a step can use. It always raises an error, is Python's syntax for an operation with its own entry, returns its input, sets state of the Python process, gives several tables, or runs, reads or shows a query or an expression. The host runs, reads and shows queries and expressions itself. The comment before `LEFT_OUT` gives the reason for each item. |
-| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 54 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
+| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 53 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
 | [`PythonObject`](../../crates/dageist-catalog/src/left_out.rs) | 10 | The item needs an object that exists in Python alone, such as a pyarrow dataset or a Delta table. |
 | [`TakesPythonFunction`](../../crates/dageist-catalog/src/left_out.rs) | 19 | A parameter takes a Python function. The item belongs to the custom expression language, and not to an entry. |
 
@@ -1020,7 +1021,6 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`LazyFrame.pipe`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
 | [`LazyFrame.pipe_with_schema`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
 | [`LazyFrame.remote`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
-| [`LazyFrame.rolling`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`LazyFrame.schema`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`LazyFrame.serialize`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`LazyFrame.show`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |

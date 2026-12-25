@@ -68,7 +68,7 @@ pub enum Cause {
     },
     /// A step that groups and stops before a call finishes the grouping.
     UnfinishedGrouping {
-        /// What the step has reached, such as `` `group_by` ``.
+        /// What the step has reached, such as `` `having` ``.
         found: &'static str,
     },
     /// An expression that ends where a condition still lacks its `then`.
@@ -137,7 +137,7 @@ impl fmt::Display for Cause {
             }
             Self::UnfinishedGrouping { found } => write!(
                 formatter,
-                "the step ends at {found}: finish `group_by` with `agg`, an aggregation such as \
+                "the step ends at {found}: finish the grouping with `agg`, an aggregation such as \
                  `len` or `sum`, `head` or `tail`"
             ),
             Self::EmptyStepId => formatter.write_str("the `id` of a step must not be empty"),

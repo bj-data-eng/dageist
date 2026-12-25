@@ -489,6 +489,7 @@ describe('which steps can be added', () => {
       'LazyFrame.remove',
       'LazyFrame.rename',
       'LazyFrame.reverse',
+      'LazyFrame.rolling',
       'LazyFrame.select',
       'LazyFrame.select_seq',
       'LazyFrame.set_sorted',

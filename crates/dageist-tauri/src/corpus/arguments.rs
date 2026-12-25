@@ -8,6 +8,7 @@ use dageist_editor::allowed::{self, Literal};
 use dageist_editor::document::Document;
 use dageist_editor::document::{checked_call, checked_expression, column_root, literal_expression};
 use dageist_engine_contract::DocumentDtype;
+use dageist_engine_contract::polars::DurationUse;
 use dageist_engine_contract::{Call, Location, Root, Segment, TimeZonePolicy, Value};
 
 use super::documents::{call_at, column, column_name, entry, hole};
@@ -53,6 +54,13 @@ pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
     // Polars by the grids of the lists, and the corpus sets `as_array=False`, which gives a `List`.
     if parameter.name() == "as_array" {
         return Value::Boolean(Some(false));
+    }
+    // A window over the sample's index column, an `Int64`, takes a length in integers of it.
+    if matches!(
+        parameter.duration_string(),
+        Some(DurationUse::RollingPeriod | DurationUse::RollingOffset)
+    ) {
+        return Value::Duration("2i".to_owned());
     }
     // A path of JSON that Polars can compile, which it refuses to build the method of without.
     if parameter.name() == "json_path" {

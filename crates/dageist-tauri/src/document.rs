@@ -120,8 +120,8 @@ pub enum ArgumentView {
 }
 
 /// One step of the document: its call, and, for a step that groups, the calls on the group by that
-/// follow `group_by`, which an expression holds as its `methods`. A step that does not group has
-/// none.
+/// follow the call that groups, which an expression holds as its `methods`. A step that does not
+/// group has none.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct StepView {
     id: String,

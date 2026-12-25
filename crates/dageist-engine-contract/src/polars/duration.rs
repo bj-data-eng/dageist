@@ -88,6 +88,12 @@ pub enum DurationUse {
     /// `Datetime`, `Duration` or `Time`. Polars reads it without a month, quarter or year and
     /// takes the absolute value of a negative one, which the engine refuses.
     Tolerance,
+    /// `LazyFrame.rolling`: the `period`, the length of each window of a `Date`, `Datetime` or
+    /// integer index. It is positive and an integer count of the time units of the index.
+    RollingPeriod,
+    /// `LazyFrame.rolling`: the `offset` of each window from its row, of any sign and an integer
+    /// count of the time units of the index.
+    RollingOffset,
 }
 
 impl DurationUse {

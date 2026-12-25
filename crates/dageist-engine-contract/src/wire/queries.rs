@@ -269,6 +269,10 @@ pub enum WireDurationUse {
     HalfLife,
     /// The `tolerance` of an asof join.
     Tolerance,
+    /// The `period` of a rolling grouping.
+    RollingPeriod,
+    /// The `offset` of a rolling grouping.
+    RollingOffset,
 }
 
 impl From<DurationUse> for WireDurationUse {
@@ -280,6 +284,8 @@ impl From<DurationUse> for WireDurationUse {
             DurationUse::Window => Self::Window,
             DurationUse::HalfLife => Self::HalfLife,
             DurationUse::Tolerance => Self::Tolerance,
+            DurationUse::RollingPeriod => Self::RollingPeriod,
+            DurationUse::RollingOffset => Self::RollingOffset,
         }
     }
 }
@@ -293,6 +299,8 @@ impl From<WireDurationUse> for DurationUse {
             WireDurationUse::Window => Self::Window,
             WireDurationUse::HalfLife => Self::HalfLife,
             WireDurationUse::Tolerance => Self::Tolerance,
+            WireDurationUse::RollingPeriod => Self::RollingPeriod,
+            WireDurationUse::RollingOffset => Self::RollingOffset,
         }
     }
 }

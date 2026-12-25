@@ -16715,7 +16715,7 @@
     {
       "id": "LazyFrame.group_by",
       "applies": "frame",
-      "grouped": null,
+      "grouped": "begins",
       "family": "steps",
       "name": "group_by",
       "hint": "group by operation on the columns of by",
@@ -18524,6 +18524,138 @@
       "head": "Reverse rows",
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "LazyFrame.rolling",
+      "applies": "frame",
+      "grouped": "begins",
+      "family": "steps",
+      "name": "rolling",
+      "hint": "one window for each row, over a sorted index column, whose rows the following methods aggregate",
+      "head": "Group by rolling windows",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "index_column",
+          "shown": "index_column",
+          "hint": "Date, Datetime, Int32, Int64, UInt32 or UInt64 column the windows are over, sorted ascending, within each group_by group where group_by is given",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        },
+        {
+          "name": "period",
+          "shown": "period",
+          "hint": "length of each window, as a duration string such as 2d, or 3i of an integer index_column",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "offset",
+          "shown": "offset",
+          "hint": "offset of each window from its row; -period where it is not given",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "closed",
+          "shown": "closed",
+          "hint": "which sides of each window are closed (inclusive)",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "both",
+                "shown": "both"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "right"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "right"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "group_by",
+          "shown": "group_by",
+          "hint": "columns to group by as well, each giving one value per row",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": {
+            "kind": "outer",
+            "name": "group_key"
+          },
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "LazyFrame.select",

@@ -93,7 +93,7 @@
 #   csv-byte-is-one-byte: `separator` and `eol_char` must be one byte each, and `quote_char` one byte or empty, because Polars splits a CSV file at single bytes. Write one ASCII character.
 #   date-diff-takes-dates-or-times: `date_diff` takes two `Time` values, or two values that are each a `Date` or a `Datetime`, and counts `Time` values only in units shorter than a day. Cast one value, or count in `hour` or a shorter unit.
 #   decimal-scale-is-in-range: `scale` of `str.to_decimal` must be `0 <= scale <= 38`. Set `scale` to an integer in that range.
-#   duration-is-valid: A duration must be a valid duration string, such as `1d` or `2h30m`, in bounds and accepted by its method; `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit. Correct it.
+#   duration-is-valid: A duration must be a valid duration string, such as `1d`, `2h30m` or `3i`, in bounds and accepted by its method, and `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit: correct it. In a window grouping, a duration must also be an integer count of the time unit of `index_column`, and the `period` of `rolling` must be positive.
 #   element-dtype-is-implemented: On an `Array`, `arr.min`, `arr.max` and `reverse` need an integer or float inner dtype; `list.mean` takes no `List(Float16)`; and `list.set_union` and the other set methods take no inner dtypes with a `Struct` supertype, nor `Null` beside `Null`, `List` or `Array`. Cast the inner dtype.
 #   element-dtype-is-measured: This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Date` or `Datetime` only. Cast the inner dtype to one of them.
 #   element-only-in-pivot-aggregate: `pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.
@@ -114,7 +114,7 @@
 #   gather-indices-are-whole-numbers: The indices of `gather` must be of an integer dtype. Cast them to an integer dtype such as `Int64`.
 #   group-keys-depend-on-the-table: A `group_by` finished by `len` needs a key that reads the table, or keys that are all scalars. Use a key that reads a column, or add the values in a step before the `group_by`.
 #   group-window-reads-the-table: A `group_by` whose keys, `having` predicates and aggregations read no column takes a window function (`over`) only where every key is a scalar. Use a key or an aggregation that reads a column.
-#   grouped-names-are-distinct: The output columns of `group_by` must have distinct names, keys and aggregations together. Rename one with `alias`.
+#   grouped-names-are-distinct: The output columns of a grouping must have distinct names: keys, aggregations and, in a window grouping, the index column. Rename one with `alias`.
 #   having-casts-to-boolean: A `having` predicate must be `Boolean`, or an integer, a float, a `Decimal` or null when it is the only predicate. Cast it to `Boolean`, or compare it with a value.
 #   having-gives-one-value: A `having` predicate must be one value per group. Use an aggregation such as `sum`, `first` or `all`.
 #   hist-bins-are-no-string-or-struct: `bins` of `hist` takes no `String` or `Struct` expression. Cast `bins` to a numeric dtype, or give a list of edges.
@@ -210,6 +210,9 @@
 #   week-mask-is-seven-flags: `week_mask` must be seven Booleans, Monday first, with no null. Give one Boolean for each day of the week.
 #   window-input-is-not-counted: The expression before `over` must be as long as its group. Use an elementwise expression, or set `mapping_strategy` to `join` or `explode`.
 #   window-input-is-not-widened: The expression before `over` must not apply `dt.replace` to a scalar with any of `year` to `microsecond` as long as the table. Give each of these parameters a scalar, or apply `dt.replace` to a column.
+#   window-index-is-a-column: `index_column` must be the name of one column of the table, not a pattern. Pick a column, or add it with `with_columns` first.
+#   window-index-is-a-date-or-integer: The `index_column` of `rolling` must be a `Date`, `Datetime`, `Int32`, `Int64`, `UInt32` or `UInt64` column. Cast it, or pick another column.
+#   window-key-gives-each-row-a-value: Each `group_by` key beside `index_column` must give one value per row. Use a column, or an elementwise expression of columns.
 #   written-names-are-distinct: The output columns of `select` and `with_columns` must have distinct names, the fields that `struct.unnest` and `struct.field` write included. Rename one with `alias`.
 #   zfill-width-fits: `length` of `str.zfill` must be `<= 65535`. Decrease `length`.
 #

@@ -11,8 +11,8 @@
 //!
 //! An argument that is an expression holds its root. The methods that follow are a
 //! list of calls, one for each method or part of a condition. The methods of a `pl.when` expression
-//! are among them. A step that groups, a call of `group_by`, holds the calls on the group by in the
-//! same way. At most one is a `having`, and exactly one finishes the grouping.
+//! are among them. A step that groups, a call of `group_by` or `rolling`, holds the calls on the
+//! group by in the same way. At most one is a `having`, and exactly one finishes the grouping.
 //! [`Step::with_methods`] checks this and refuses with the reason where it is not so.
 //!
 //! # The format
@@ -126,8 +126,8 @@
 //!   [`Segment::Method`](dageist_engine_contract::Segment::Method): the root of an expression, and
 //!   one of the methods after it.
 //! - [`Segment::Method`](dageist_engine_contract::Segment::Method) is also first in the way into a
-//!   step that groups. It is one of the calls after `group_by`, counted from the first. The way
-//!   after it goes into the arguments of that call.
+//!   step that groups. It is one of the calls after the call that groups, counted from the first.
+//!   The way after it goes into the arguments of that call.
 //!
 //! ## What a `Location` does not guard against
 //!

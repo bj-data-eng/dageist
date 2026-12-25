@@ -43,7 +43,7 @@ except the cells that a `Known` line names.
 | `moment-is-not-shifted-in-an-open-number` | `shift` of a `Date`, `Datetime`, `Duration` or `Time` with a fill that is a numeric literal without an explicit dtype. | [`shift_fill.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/shift_fill.rs), [`shift_contexts.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/shift_contexts.rs) |
 | `shift-fill-meets-the-shifted-dtype` | `shift` with a fill that has no supertype with the shifted dtype, such as a numeric literal without an explicit dtype as the fill of a `Struct`. | [`literal.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/literal.rs), [`frame_fills.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) |
 | `struct-is-no-bound-of-a-literal` | `clip` of a literal with a `Struct` as a bound. | [`struct_clip.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/struct_clip.rs) |
-| `struct-key-is-not-filled-with-a-number` | `fill_null` of a `Struct` key of a `group_by` with a numeric literal without an explicit dtype. | [`struct_fill_key.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/struct_fill_key.rs) |
+| `struct-key-is-not-filled-with-a-number` | `fill_null` of a `Struct` key of a grouping with a numeric literal without an explicit dtype. | [`struct_fill_key.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/struct_fill_key.rs) |
 
 The tables never run the form that `is-in-takes-a-list` refuses. They measure
 the current form: a list or an array given to the value. The fuzz target draws

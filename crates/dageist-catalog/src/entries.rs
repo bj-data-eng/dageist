@@ -4572,6 +4572,26 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Frame,
     },
     Entry {
+        id: EntryId("LazyFrame.rolling"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            required("index_column", Kind::Column, Shape::One).indexing_windows(),
+            required("period", Kind::Duration, Shape::One)
+                .keyword_only()
+                .holding_a_duration_string(DurationUse::RollingPeriod),
+            optional("offset", Kind::Duration, Shape::One, "None")
+                .keyword_only()
+                .holding_a_duration_string(DurationUse::RollingOffset),
+            optional("closed", Kind::Choice(CLOSED), Shape::One, "'right'").keyword_only(),
+            optional("group_by", EXPRESSION, Shape::Many, "None")
+                .keyword_only()
+                .grouping_by_key(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Grouping,
+    },
+    Entry {
         id: EntryId("LazyFrame.select"),
         family: Family::Steps,
         accepts: &[],

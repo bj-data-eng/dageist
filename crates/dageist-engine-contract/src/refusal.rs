@@ -113,9 +113,9 @@ pub enum Rule {
     /// predicate, which Polars combines it with as it combines a filter's predicates, it must
     /// be a `Boolean`.
     HavingCastsToBoolean,
-    /// The columns a group by gives have distinct names: its keys and its aggregations, each named
-    /// by the column its expression reads or by the name it is given, and Polars refuses a name
-    /// given twice.
+    /// The columns a group by gives have distinct names: its keys, its aggregations and, in a
+    /// window grouping, the index column, each named by the column its expression reads or by the
+    /// name it is given, and Polars refuses a name given twice.
     GroupedNamesAreDistinct,
     /// A filter's only predicate is one column: an expression that gives several, as the unnest of
     /// a `Struct` of several fields does, or zero, as the unnest of a `Struct` of no field does, is
@@ -930,11 +930,24 @@ pub enum Rule {
     /// reader of the file reads. The CSV reader reads no value of `Null`, `Duration` or `List`,
     /// and refuses the rows of a file that has one.
     ReaderReadsTheDtype,
+    /// `index_column` of `rolling` names one column of the table. Polars panics on a pattern there
+    /// as it builds the step, and refuses a name that the table lacks at schema resolution, in
+    /// the in-memory and the streaming engine.
+    WindowIndexIsAColumn,
+    /// The index column of `rolling` is a `Date`, a `Datetime`, an `Int32`, an `Int64`, a
+    /// `UInt32` or a `UInt64`. Polars refuses another dtype at execution, whether the table has
+    /// rows or not, in the in-memory and the streaming engine.
+    WindowIndexIsADateOrInteger,
+    /// Each key of `group_by` beside the index of `rolling` gives one value for each row. Polars
+    /// does not broadcast these keys: on a table with rows a scalar key or a key of another count
+    /// gives wrong rows, a `ShapeError` or a panic. The rule also refuses such a key where Polars
+    /// takes it, as on a table with no rows.
+    WindowKeyGivesEachRowAValue,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 150] = [
+    pub const ALL: [Self; 153] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -1083,6 +1096,9 @@ impl Rule {
         Self::WeekMaskIsSevenFlags,
         Self::WindowInputIsNotCounted,
         Self::WindowInputIsNotWidened,
+        Self::WindowIndexIsAColumn,
+        Self::WindowIndexIsADateOrInteger,
+        Self::WindowKeyGivesEachRowAValue,
         Self::WrittenNamesAreDistinct,
         Self::ZfillWidthFits,
     ];
@@ -1233,6 +1249,9 @@ impl Rule {
             Self::WeekMaskIsSevenFlags => "week-mask-is-seven-flags",
             Self::WindowInputIsNotCounted => "window-input-is-not-counted",
             Self::WindowInputIsNotWidened => "window-input-is-not-widened",
+            Self::WindowIndexIsAColumn => "window-index-is-a-column",
+            Self::WindowIndexIsADateOrInteger => "window-index-is-a-date-or-integer",
+            Self::WindowKeyGivesEachRowAValue => "window-key-gives-each-row-a-value",
             Self::WrittenNamesAreDistinct => "written-names-are-distinct",
             Self::ZfillWidthFits => "zfill-width-fits",
             Self::StructKeyIsNotFilledWithANumber => "struct-key-is-not-filled-with-a-number",

@@ -274,17 +274,21 @@ export interface ParameterView {
 
 /**
  * What an entry is applied to, mirroring `Applies` in the engine's catalogue; `condition` is one
- * method of `when`, `then` and `otherwise`, and `grouped` one call on a group by, after `group_by`.
+ * method of `when`, `then` and `otherwise`, and `grouped` one call on a group by, after the call
+ * that begins a step that groups.
  */
 export const APPLIES = ['expression', 'frame', 'grouped', 'function', 'condition'] as const;
 
 /** What an entry is applied to. */
 export type AppliesView = (typeof APPLIES)[number];
 
-/** What a call on a group by is: the predicate of the groups it keeps, or the call that finishes the grouping. */
-export const GROUPED_ROLES = ['having', 'finishes'] as const;
+/**
+ * What an entry is on a group by: the call that begins a step that groups, or one on the group by,
+ * the predicate of the groups it keeps or the call that finishes the grouping.
+ */
+export const GROUPED_ROLES = ['begins', 'having', 'finishes'] as const;
 
-/** What a call on a group by is there. */
+/** What an entry is on a group by. */
 export type GroupedRoleView = (typeof GROUPED_ROLES)[number];
 
 /** Mirrors `EntryView` in crates/dageist-tauri/src/catalogue.rs. */
@@ -293,7 +297,7 @@ export interface EntryView {
   readonly id: string;
   /** `condition` is one method of `when`, `then` and `otherwise`. */
   readonly applies: AppliesView;
-  /** What the entry is on a group by; `null` for an entry that is not a call on one. */
+  /** What the entry is on a group by; `null` for an entry that is not of one. */
   readonly grouped: GroupedRoleView | null;
   /** The key of the family it is swapped within. */
   readonly family: string;
@@ -870,6 +874,9 @@ export const RULE_NAMES = [
   'ignored-extra-columns-are-truncated',
   'reader-reads-the-dtype',
   'row-index-name-is-no-line-column',
+  'window-index-is-a-column',
+  'window-index-is-a-date-or-integer',
+  'window-key-gives-each-row-a-value',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */
@@ -1153,8 +1160,8 @@ export type ArgumentView =
   | { readonly kind: 'pythonNone' };
 
 /**
- * One step of the document: its name, and the call it makes. A step that groups makes `group_by`
- * and holds the calls on the group by that follow it as its `methods`, as an expression holds its
+ * One step of the document: its name, and the call it makes. A step that groups, such as one of
+ * `group_by`, holds the calls on the group by that follow that call as its `methods`, as an expression holds its
  * methods: at most one `having`, then the call that finishes the grouping. A step that does not
  * group has none. A location in one of those calls begins with a `method` segment.
  */
@@ -1482,16 +1489,16 @@ export type EditRequest =
     }
   | { readonly kind: 'removeMethod'; readonly method: EditLocation }
   | { readonly kind: 'moveMethod'; readonly method: EditLocation; readonly to: number }
-  /** A call of a group by, such as `having`, put into a step that groups, as the `at`th after `group_by`. */
+  /** A call of a group by, such as `having`, put into a step that groups, as the `at`th after the call that groups. */
   | {
       readonly kind: 'insertGroupCall';
       readonly step: EditLocation;
       readonly at: number;
       readonly entry: string;
     }
-  /** A call after `group_by` made a call of another entry. */
+  /** A call after the call that groups made a call of another entry. */
   | { readonly kind: 'swapGroupCall'; readonly call: EditLocation; readonly entry: string }
-  /** A call after `group_by` taken away. */
+  /** A call after the call that groups taken away. */
   | { readonly kind: 'removeGroupCall'; readonly call: EditLocation };
 
 /**

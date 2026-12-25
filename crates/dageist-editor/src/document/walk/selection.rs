@@ -27,10 +27,10 @@
 //!   every column. `polars.exclude` is `col("*").exclude`.
 //! - `nth` takes the columns at the indices in the order written. `first()` takes the first column
 //!   and `last()` the last.
-//! - In `agg` and `having` of a `group_by`, `*` and a pattern leave out each column that an output
-//!   name of a key names. A column given by its name or its index stays. This holds for the names
-//!   that `exclude` is given as well: `*` and a pattern there match no key, so a key that the
-//!   selection holds by its name or its index stays.
+//! - In `agg` and `having` of a grouping, `*` and a pattern leave out each column that an output
+//!   name of a key names, and in a window grouping the index column too. A column given by its name
+//!   or its index stays. This holds for the names that `exclude` is given as well: `*` and a
+//!   pattern there match no key, so a key that the selection holds by its name or its index stays.
 //!
 //! If a selection picks one column, the walk gives the name and the dtype in full, as `col` of
 //! that column does. If it picks several columns, the walk gives each its name and leaves the dtype
@@ -97,7 +97,7 @@ pub(super) enum Picked {
 }
 
 /// The names that each pattern of a step matches, among the columns of the tables it reads.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub(super) struct Patterns {
     matched: HashMap<String, Result<HashSet<String>, Refusal>>,
 }

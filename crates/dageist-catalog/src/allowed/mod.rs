@@ -25,8 +25,8 @@ pub use count::Count;
 pub use dtype::{Inner, Representative, ResultDtype};
 pub use eligibility::{
     ReasonParts, ReceiverFit, argument_dtypes, check_casts, check_options, count_refusal,
-    default_word, measured_as_of, on_receiver, options, reason_parts, recorded_refusal,
-    refusal_of_a_connected_list, refuse_a_call_the_tables_refuse_after_lists,
+    default_word, is_about_counts, measured_as_of, on_receiver, options, reason_parts,
+    recorded_refusal, refusal_of_a_connected_list, refuse_a_call_the_tables_refuse_after_lists,
     refuse_a_count_that_may_not_end, refuse_a_receiver_not_judged, refuse_an_argument_not_judged,
     rule_forbids, rule_forbids_a_column_index_the_table_lacks,
     rule_forbids_a_column_read_in_a_pivot, rule_forbids_a_datetime_nanoseconds_do_not_hold,
@@ -56,9 +56,9 @@ pub use rules::{
     forbids_sample_given, forbids_shift_fill, forbids_sorted_booleans,
     forbids_unique_key_without_dtype, forbids_unique_keys, forbids_unnest_name, forbids_unnest_of,
     forbids_unpivot_name, forbids_update_fields, forbids_update_keys, forbids_week_mask,
-    format_refusal, governing, is_a_having_predicate, is_a_pattern, key_count_rule, rule_governs,
-    rule_needs_boolean_end, rule_statement, unpivot_opaque_supertype, update_opaque_supertype,
-    width_of_an_array_slice,
+    forbids_window_index, forbids_window_key, format_refusal, governing, is_a_having_predicate,
+    is_a_pattern, key_count_rule, rule_governs, rule_needs_boolean_end, rule_statement,
+    unpivot_opaque_supertype, update_opaque_supertype, width_of_an_array_slice,
 };
 pub use several_tables::{ConcatRefusal, forbids_concat};
 pub use table::{Outcome, Produces, Reason, ResultLength, dtype_name, unknown_dtype};

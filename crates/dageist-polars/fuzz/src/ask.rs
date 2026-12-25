@@ -731,7 +731,10 @@ impl<'a> Asking<'a> {
                         (EntryKind::GroupedEnd, Some(Build::GroupedEnd(build))) => {
                             return self.built(build(group, &arguments));
                         }
-                        _ => return self.refused("a call of a group by follows group_by"),
+                        _ => {
+                            return self
+                                .refused("a call of a group by follows the call that groups");
+                        }
                     }
                     self.path.pop();
                 }

@@ -1323,6 +1323,31 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         document: named(&step(&ordered, finishing)),
     });
 
+    // A window grouping is refused an index that is no column, one of another dtype and a key
+    // beside the index of one value.
+    let rolling = |index: &str, keys: &str| {
+        format!(
+            r#"{{"entry":"LazyFrame.rolling","arguments":{{"index_column":{{"columns":["{index}"]}},"period":{{"duration":"2i"}}{keys}}}}}"#
+        )
+    };
+    let one = r#"{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}"#;
+    for (name, call) in [
+        ("a rolling over a pattern", rolling("*", "")),
+        (
+            "a rolling over a column of strings",
+            rolling(&column_of(Representative::String), ""),
+        ),
+        (
+            "a rolling with a key of one value",
+            rolling(&integer, &format!(r#","group_by":{{"list":[{one}]}}"#)),
+        ),
+    ] {
+        cases.push(Case {
+            name: name.to_owned(),
+            document: named(&step(&call, finishing)),
+        });
+    }
+
     // Two keys of each side that read the same columns pair the same two names twice.
     let right = right_column_of(Representative::Int64);
     cases.push(Case {

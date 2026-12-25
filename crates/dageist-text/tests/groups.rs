@@ -387,3 +387,23 @@ fn a_call_on_a_group_by_that_stands_on_the_table_is_refused_with_the_catalogues_
         )
     });
 }
+
+#[test]
+fn a_rolling_is_written_as_the_index_column_by_position_and_the_rest_by_name() {
+    let arguments = format!(
+        r#""index_column":{{"columns":["t"]}},"period":{{"duration":"2d"}},"offset":{{"duration":"-1d"}},"closed":{{"choice":"both"}},"group_by":{}"#,
+        many(&[column("k", &[])])
+    );
+    let held = document(&[format!(
+        r#"{{"id":"rolling","call":{},"methods":[{}]}}"#,
+        call("LazyFrame.rolling", &arguments),
+        call("LazyGroupBy.len", "")
+    )]);
+    written_as(
+        &held,
+        &[
+            r#"rolling("t", period="2d", offset="-1d", closed="both", group_by=pl.col("k"))"#,
+            "len()",
+        ],
+    );
+}

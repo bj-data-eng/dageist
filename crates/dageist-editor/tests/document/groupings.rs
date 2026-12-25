@@ -72,7 +72,9 @@ fn an_expression_that_stops_before_a_finishing_call_is_refused_with_the_reason()
     for then in [vec![], vec![having()]] {
         let refusal = refused(vec![grouping("g", json!({ "by": by_k() }), then)]);
         assert!(
-            refusal.to_string().contains("finish `group_by` with `agg`"),
+            refusal
+                .to_string()
+                .contains("finish the grouping with `agg`"),
             "{refusal}"
         );
     }
@@ -89,17 +91,13 @@ fn an_expression_that_stops_before_a_finishing_call_is_refused_with_the_reason()
 #[test]
 fn a_call_that_cannot_follow_the_one_before_it_is_refused_at_its_location() {
     let cases: [(Vec<Value>, usize, &str); 4] = [
-        (vec![len(), len()], 1, "a finished `group_by`"),
-        (vec![len(), having()], 1, "a finished `group_by`"),
-        (
-            vec![having(), having(), len()],
-            1,
-            "`group_by` with `having`",
-        ),
+        (vec![len(), len()], 1, "a finished grouping"),
+        (vec![len(), having()], 1, "a finished grouping"),
+        (vec![having(), having(), len()], 1, "not `having`"),
         (
             vec![having(), len(), finish("LazyGroupBy.sum", json!({}))],
             2,
-            "a finished `group_by`",
+            "a finished grouping",
         ),
     ];
     for (then, at, found) in cases {
@@ -116,7 +114,7 @@ fn a_call_that_cannot_follow_the_one_before_it_is_refused_at_its_location() {
 
 #[test]
 fn only_a_step_that_groups_holds_calls_after_its_own() {
-    // The calls of a group by follow `group_by` and no other call.
+    // The calls of a group by follow the call that groups and no other call.
     let sorted = json!({
         "id": "s",
         "call": call("LazyFrame.sort", json!({ "by": json!({ "list": [column_argument("k")] }) })),
@@ -128,7 +126,7 @@ fn only_a_step_that_groups_holds_calls_after_its_own() {
         &location_of("s", vec![Segment::Method(0)])
     );
     assert!(
-        refusal.to_string().contains("a step without `group_by`"),
+        refusal.to_string().contains("a step that does not group"),
         "{refusal}"
     );
     // A method of an expression is no call of a group by.
