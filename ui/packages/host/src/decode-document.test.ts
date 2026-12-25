@@ -267,8 +267,23 @@ describe('the start of a query in a document', () => {
     expect(decodeDocumentState(empty).document.start).toEqual({ kind: 'empty' });
   });
 
+  it('says where the query starts from a reader, by its identifier and its call', () => {
+    const reader = {
+      kind: 'reader',
+      id: 'scan_parquet',
+      call: {
+        entry: 'polars.scan_parquet',
+        arguments: [{ parameter: 'source', value: { kind: 'path', value: 'data/a.parquet' } }],
+      },
+    };
+    const held = replaced(state, ['document', 'start'], reader);
+    expect(decodeDocumentState(held).document.start).toEqual(reader);
+    const unnamed = replaced(state, ['document', 'start'], { kind: 'reader', call: reader.call });
+    expect(refusal(decodeDocumentState, unnamed).message).toContain('"id"');
+  });
+
   it('is refused where it is missing or is no start the contract has', () => {
-    const unknown = replaced(state, ['document', 'start'], { kind: 'reader' });
+    const unknown = replaced(state, ['document', 'start'], { kind: 'connectedTable' });
     expect(refusal(decodeDocumentState, unknown).message).toContain('$.document.start');
     const missing = without(state, ['document'], 'start');
     expect(refusal(decodeDocumentState, missing).message).toContain('"start"');

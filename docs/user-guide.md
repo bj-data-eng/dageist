@@ -381,6 +381,43 @@ outside the workspace stays absolute. Put the data files of a workspace in its
 `data/` folder. git ignores this folder, so the history holds the graph and not
 the data.
 
+A `start` with a `reader` reads a Parquet file. The reader has an `id` that no
+step has, and a call of `polars.scan_parquet`:
+
+```json
+{
+  "version": 1,
+  "start": {
+    "reader": {
+      "id": "scan_parquet",
+      "call": {
+        "entry": "polars.scan_parquet",
+        "arguments": { "source": { "path": "data/orders.parquet" } }
+      }
+    }
+  },
+  "steps": []
+}
+```
+
+The `source` is the only argument of a reader. It is the path of one file,
+relative to the workspace folder or absolute, and dageist keeps it as you write
+it. A relative path has `/` between its names, with no `.` part and no empty
+part. dageist refuses an empty path, a URL, a `~` at the start and a `..` part.
+It takes a letter and then one or more letters, digits, `+`, `-` or `.` before a
+`:` at the start, as in `sales:q1.parquet` or `q1:sales.parquet`, for the scheme
+of a URL. Polars reads no pattern in the path. Such a transform takes no
+connected table.
+
+No command and no control writes a reader, and the step editor does not draw
+one. To give a transform a reader, do these steps:
+
+1. Close the application, or open another workspace in it.
+2. Write the `steps.json` of the transform.
+3. Commit the file with git in the folder of the workspace. dageist writes each
+   file that differs from the latest commit again when it opens a workspace.
+4. Open the workspace.
+
 ### The History Of A Workspace
 
 Each commit message tells what its edit did, with the names that the canvas

@@ -4,8 +4,8 @@
 use dageist_catalog::allowed::{Outer, Representative};
 use dageist_catalog::{Applies, EntryKind, Kind};
 use dageist_editor::catalog::StepFrame;
-use dageist_editor::document::{Document, Start, checked_expression};
-use dageist_engine_contract::{Field, Location, Root, Schema, Segment, Value};
+use dageist_editor::document::{Document, Reader, Start, checked_expression};
+use dageist_engine_contract::{Field, Location, Root, Schema, Segment, StepId, Value};
 
 use super::Case;
 use super::arguments::{give, sample, sample_for, with_required};
@@ -123,6 +123,7 @@ pub(super) fn step_cases() -> Vec<Case> {
     }
     cases.push(joined_on_both_tables());
     cases.push(selected_from_an_empty_table());
+    cases.push(selected_from_a_reader());
     cases.extend(group_call_cases());
     cases
 }
@@ -187,6 +188,32 @@ fn selected_from_an_empty_table() -> Case {
         )
         .with_start(Start::Empty)
         .expect("an empty table has no identifier"),
+    }
+}
+
+/// The document of a query that starts from a reader: its `select` reads a column of the
+/// reader's table. The path names no file of a machine, since no report reads it.
+fn selected_from_a_reader() -> Case {
+    let id = "LazyFrame.select";
+    let reader = Reader::new(
+        StepId::new("scan_parquet").expect("an identifier"),
+        call(
+            "polars.scan_parquet",
+            vec![("source", Value::Path("data/orders.parquet".to_owned()))],
+        ),
+    )
+    .expect("a reader of a path");
+    Case {
+        name: format!("{id} from a reader"),
+        document: one_step(
+            id,
+            vec![(
+                "exprs",
+                Value::List(vec![column(&column_of(Representative::Int64))]),
+            )],
+        )
+        .with_start(Start::Reader(reader))
+        .expect("a reader and a step of different identifiers"),
     }
 }
 

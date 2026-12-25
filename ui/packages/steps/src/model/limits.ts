@@ -225,6 +225,11 @@ export const GAPS: readonly Gap[] = [
     reason:
       'the editor does not draw a query that starts from an empty table: its inputs show no table, and no control sets the start',
   },
+  {
+    cover: { kind: 'start', start: 'reader' },
+    reason:
+      'the editor does not draw a reader of a file: its inputs show no table, and no control sets the reader or its path',
+  },
   { cover: { kind: 'shown', what: 'resolution several' }, reason: SEVERAL_NOT_SHOWN },
   // The actions on the parts, which the table of parts declares where it lacks them.
   ...missingActions().map(({ part, action, reason }): Gap => ({

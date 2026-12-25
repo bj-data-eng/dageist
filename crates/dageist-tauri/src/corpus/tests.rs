@@ -11,7 +11,7 @@ use std::sync::OnceLock;
 use dageist_catalog::Applies;
 use dageist_catalog::allowed::{Context, Representative, ResultLength};
 use dageist_editor::allowed::{After, Unknown};
-use dageist_editor::document::Document;
+use dageist_editor::document::{Document, Start};
 use dageist_engine_contract::{Call, Root, TimeZonePolicy, Value};
 use dageist_engine_contract::{RefusalSource, Rule, Stage};
 use serde_json::Value as Json;
@@ -138,8 +138,8 @@ fn held() -> &'static [Fact] {
     FACTS.get_or_init(|| facts(&documents()))
 }
 
-/// The calls of a document: its steps, and each root call and method of every expression inside
-/// them.
+/// The calls of a document: the reader of its start, its steps, and each root call and method
+/// of every expression inside them.
 fn calls_of(document: &Document) -> Vec<&Call> {
     fn in_value<'a>(value: &'a Value, found: &mut Vec<&'a Call>) {
         match value {
@@ -168,6 +168,9 @@ fn calls_of(document: &Document) -> Vec<&Call> {
         }
     }
     let mut found = Vec::new();
+    if let Start::Reader(reader) = document.start() {
+        in_call(reader.call(), &mut found);
+    }
     for step in document.steps() {
         for call in step.calls() {
             in_call(call, &mut found);
@@ -357,11 +360,7 @@ fn every_parameter_the_engine_offers_is_given_in_a_document_that_calls_its_entry
         }
     }
     let mut missing = Vec::new();
-    // No document of the corpus starts from a reader, so no reader's parameter is given.
-    for entry in dageist_catalog::entries()
-        .iter()
-        .filter(|entry| entry.applies() != Applies::Reader)
-    {
+    for entry in dageist_catalog::entries() {
         for parameter in entry.parameters().iter().filter(|held| held.offered()) {
             if !given.contains(&(entry.id().as_str(), parameter.name())) {
                 missing.push(format!("{} {}", entry.id().as_str(), parameter.name()));
