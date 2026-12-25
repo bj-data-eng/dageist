@@ -83,23 +83,23 @@ describe('the words that stand at a context position', () => {
   });
 
   it('give the argument only where the context position that holds the expression is held by an argument', () => {
-    // The first parameter of a step is its argument: select's expressions, a filter's predicates and
-    // the keys of a sort. A join's keys come after the table it joins, and a pivot's aggregate after
-    // its columns, so they are options.
+    // An argument is a first parameter that takes one expression, such as the value of the step
+    // `fill_null`, which stands as an expression of select does. A filter's predicates and the keys
+    // of a sort are lists, and a join's keys and a pivot's aggregate come after other parameters.
     expect([holds('select', null), holds('filter', null), holds('sort', null)]).toEqual([
       true,
-      true,
-      true,
+      false,
+      false,
     ]);
     expect([
       holds('join_left', null),
       holds('join_right', null),
       holds('pivot_aggregate', null),
     ]).toEqual([false, false, false]);
-    // Inside an expression the keys of a window and the value of a case of a condition are
-    // arguments; how a window is ordered is an option, and a condition's predicates are its own.
-    expect(holds('select', 'over.partition_by')).toBe(true);
+    // Inside an expression the value of a case of a condition is an argument; the keys of a window
+    // are a list, how it is ordered is an option, and a condition's predicates are its own.
     expect(holds('select', 'condition.value')).toBe(true);
+    expect(holds('select', 'over.partition_by')).toBe(false);
     expect(holds('select', 'over.order_by')).toBe(false);
     expect(holds('select', 'condition.predicate')).toBe(false);
   });
