@@ -2307,6 +2307,15 @@ fn option_step(
             ("other", Argument::Table(frames.other(empty))),
             ("on", expressions(vec![column("u")])),
         ],
+        // A predicate reads a column of each table: `u` is in both, so that of the other table is
+        // `u_right`.
+        "LazyFrame.join_where" => vec![
+            ("other", Argument::Table(frames.other(empty))),
+            (
+                "predicates",
+                expressions(vec![column("u").lt(column("u_right"))]),
+            ),
+        ],
         // An asof join matches by a key that is sorted in both tables, which `u` is.
         "LazyFrame.join_asof" => vec![
             ("other", Argument::Table(frames.other(empty))),

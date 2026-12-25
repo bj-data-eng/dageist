@@ -35,6 +35,7 @@ const RULES: &[(&str, &[u8])] = &[
     ("datetime.rs", include_bytes!("datetime.rs")),
     ("fill.rs", include_bytes!("fill.rs")),
     ("interval.rs", include_bytes!("interval.rs")),
+    ("joined.rs", include_bytes!("joined.rs")),
     ("parsing.rs", include_bytes!("parsing.rs")),
     ("allowed/adapt.rs", include_bytes!("allowed/adapt.rs")),
     ("allowed/context.rs", include_bytes!("allowed/context.rs")),

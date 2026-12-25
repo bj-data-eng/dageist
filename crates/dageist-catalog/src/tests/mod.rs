@@ -11,6 +11,7 @@ mod fill;
 mod group_values;
 mod grouping;
 mod inventory;
+mod joined;
 mod list_literal;
 mod other_tables;
 mod ownership_starting;

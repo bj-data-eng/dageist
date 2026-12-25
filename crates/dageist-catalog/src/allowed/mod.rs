@@ -38,6 +38,7 @@ pub use eligibility::{
 };
 pub use list_literal::{ListElement, list_literal_dtype};
 pub use measuring_frame::without_the_measuring_frame;
+pub(crate) use rules::is_made_with_an_alias;
 pub use rules::{
     AsofKey, AsofNames, AsofTolerance, FillGiven, Opaque, ReinterpretGiven, SampleGiven, ShiftFill,
     Shifted, StringListLiteral, boolean_needed, clause_quotes_polars, forbids,

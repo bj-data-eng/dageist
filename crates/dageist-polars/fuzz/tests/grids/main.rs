@@ -37,6 +37,7 @@ mod histograms;
 mod horizontal;
 mod join_asof;
 mod join_keys;
+mod join_where;
 mod json_decode;
 mod kernels;
 mod keys_and_boolean_parameters;

@@ -19,7 +19,8 @@
 //! the end to the finest, which can only raise the count. `polars.datetime` truncates what it makes
 //! to its time unit, and a bound of one is read after that. A `Time` is in one day, so a range of
 //! `Time` values is bounded by the day whatever its bounds are. The call
-//! evaluates at most once for each element of the tables and connected lists, once for each pair of
+//! evaluates at most once for each element of the tables and connected lists, or, in a
+//! `join_where`, for each pair of a row of each of its two tables, once for each pair of
 //! them where the document holds a window or a pivot, and once more for each column where the
 //! document holds a root that reads several columns, which Polars expands the call over, or a step
 //! that runs an argument on each column, such as the value of `fill_null` ([`EACH_COLUMN`]). A join
@@ -97,6 +98,20 @@ const EACH_COLUMN: [(&str, &str); 5] = [
     ("LazyFrame.shift", "fill_value"),
     ("LazyFrame.shift", "n"),
 ];
+
+/// The step that evaluates its expressions on every pair of a row of each of two tables.
+const PAIRING: &str = "LazyFrame.join_where";
+
+/// The pairs of a row of the first of `tables` and a row of the largest of the others, which a
+/// predicate of a `join_where` of `found` is evaluated on, whatever it reads; `None` where `found`
+/// holds no `join_where`. A table of no rows counts as one.
+pub(crate) fn pairs_of_rows(found: &[(&str, &Value)], tables: &[&DataFrame]) -> Option<u128> {
+    found.iter().any(|(entry, _)| *entry == PAIRING).then(|| {
+        let first = tables.first().map_or(1, |table| table.height().max(1));
+        let second = tables.iter().skip(1).map(|table| table.height()).max();
+        (first as u128).saturating_mul(second.unwrap_or(1).max(1) as u128)
+    })
+}
 
 /// The calls after a column that keep a subset of its values.
 pub(crate) const SUBSETS: [&str; 8] = [
@@ -590,6 +605,13 @@ impl<'a> Tables<'a> {
         self
     }
 
+    /// The same tables, on whose pairs of rows a `join_where` of `found` evaluates its
+    /// predicates, as [`pairs_of_rows`] counts them.
+    pub(crate) fn paired(self, found: &[(&str, &Value)]) -> Self {
+        let pairs = pairs_of_rows(found, self.frames);
+        self.widened(pairs.unwrap_or(0))
+    }
+
     /// What the columns of the name `name` hold.
     fn column(&self, name: &str) -> Operand {
         let mut read = Operand::default();
@@ -932,7 +954,7 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     let Some(rows) = shape_size::rows_made(&found) else {
         return true;
     };
-    let tables = Tables::of(tables, lists).widened(rows);
+    let tables = Tables::of(tables, lists).paired(&found).widened(rows);
     let evaluations = evaluations(&found, &tables, &[&MANY_EVALUATIONS]);
     let mut total = 0_u128;
     for (entry, arguments) in found {

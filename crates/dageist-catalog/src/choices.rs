@@ -1,6 +1,8 @@
 //! Choice words shared by the metadata and backend argument readers.
 
 pub const HOW: &[&str] = &["inner", "left", "right", "full", "semi", "anti", "cross"];
+/// The words Python's `join_where` takes for `how`: the rows without a match that it keeps.
+pub const JOIN_WHERE_HOW: &[&str] = &["inner", "left", "right", "full"];
 pub const VALIDATE: &[&str] = &["m:m", "m:1", "1:m", "1:1"];
 pub const MAINTAIN_ORDER: &[&str] = &["none", "left", "right", "left_right", "right_left"];
 /// The words Python's `update` takes for `how`, the join strategy it matches the rows by.

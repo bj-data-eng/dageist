@@ -1,18 +1,19 @@
 /**
  * @file The one list of what the step editor does not yet express of what the engine allows. Each
  * declared gap names what it covers, an entry, a position, the root of an expression, a
- * parameter, a step, a parameter of a step, an expression the walk gives no context, a kind of
- * literal, something a document or a report holds that the editor does not show, or an action on a
- * part, and says why. The gaps of the actions are those that the table in `parts.ts` states. Three
- * tests find the others, each of the kinds that `FOUND_BY` names for it, and fail on a gap that is
- * found and not declared, and on a gap that is declared and not found. The grid test runs the
+ * parameter, a step, a parameter of a step, the columns of a second table of a step, an expression
+ * the walk gives no context, a kind of literal, something a document or a report holds that the
+ * editor does not show, or an action on a part, and says why. The gaps of the actions are those
+ * that the table in `parts.ts` states. Three tests find the others, each of the kinds that
+ * `FOUND_BY` names for it, and fail on a gap that is found and not declared, and on a gap that is
+ * declared and not found. The grid test runs the
  * model's functions for every position the engine was asked about; the census test holds every
  * variant the host lists against what the editor can draw; and the corpus test rebuilds every part
- * of every document the engine made, and finds the steps, the parameters of steps and the
- * expressions without a context that the grid does not reach. The corpus test accepts any gap
- * declared of a kind another test finds, for a part it cannot build: it only names the part. A
- * change of the engine or of the catalogue that adds something the editor cannot draw, or a change
- * of the editor that draws it, changes this list.
+ * of every document the engine made, and finds the steps, the parameters of steps, the columns of a
+ * second table and the expressions without a context that the grid does not reach. The corpus test
+ * accepts any gap declared of a kind another test finds, for a part it cannot build: it only names
+ * the part. A change of the engine or of the catalogue that adds something the editor cannot draw,
+ * or a change of the editor that draws it, changes this list.
  *
  * A list shows an entry that is declared here as disabled, with the reason, where it lists the
  * entry at all.
@@ -66,6 +67,11 @@ export type Cover =
   /** A parameter of a step that the editor draws neither in the step's head nor as an option. */
   | { readonly kind: 'stepParameter'; readonly entry: string; readonly parameter: string }
   /**
+   * A parameter of a step whose expressions read the columns of a second table that the step
+   * names, where the editor does not offer them.
+   */
+  | { readonly kind: 'secondTable'; readonly entry: string; readonly parameter: string }
+  /**
    * A kind of numeric, string or Boolean literal a document holds, which the editor has no way to
    * type.
    */
@@ -88,6 +94,7 @@ export const FOUND_BY = {
   noContext: 'corpus',
   step: 'corpus',
   stepParameter: 'corpus',
+  secondTable: 'corpus',
   literal: 'census',
   shown: 'census',
   action: 'parts',
@@ -118,6 +125,8 @@ export function coverKey(cover: Cover): string {
       return `step ${cover.entry}`;
     case 'stepParameter':
       return `stepParameter ${cover.entry} ${cover.parameter}`;
+    case 'secondTable':
+      return `secondTable ${cover.entry} ${cover.parameter}`;
     case 'literal':
       return `literal ${cover.literal}`;
     case 'shown':
@@ -156,6 +165,12 @@ export const GAPS: readonly Gap[] = [
     cover: { kind: 'stepParameter', entry: 'LazyFrame.join', parameter: 'on' },
     reason:
       'the join keys of each table are given in `left_on` and `right_on`, so `on`, the keys both tables share, is not offered by design',
+  },
+  // The columns of the second table of a step (#638).
+  {
+    cover: { kind: 'secondTable', entry: 'LazyFrame.join_where', parameter: 'predicates' },
+    reason:
+      'the columns offered in a predicate of `join_where` are those of the table the step is given; those of the second table are not offered',
   },
   // An expression the walk gives no context.
   {

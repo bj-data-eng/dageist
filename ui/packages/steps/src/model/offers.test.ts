@@ -576,7 +576,7 @@ describe('how the engine parsed entered input', () => {
         ends: {
           kind: 'refused',
           reason:
-            'A `filter` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value.',
+            'A `filter` or `join_where` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value.',
         },
       });
     }

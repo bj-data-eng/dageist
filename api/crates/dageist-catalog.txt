@@ -501,6 +501,8 @@ pub fn dageist_catalog::call::GroupStage::after(self, entry: &dageist_catalog::E
 pub fn dageist_catalog::call::GroupStage::from_step_call(entry: &dageist_catalog::Entry) -> Self
 pub const fn dageist_catalog::call::GroupStage::is_unfinished(self) -> bool
 pub const fn dageist_catalog::call::GroupStage::name(self) -> &'static str
+pub const dageist_catalog::call::JOIN_WHERE: &str
+pub fn dageist_catalog::call::adds_an_alias(call: &dageist_engine_contract::call::Call) -> bool
 pub fn dageist_catalog::call::constants(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, dageist_catalog::call::Constant)>
 pub fn dageist_catalog::call::datetime_parts(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<dageist_catalog::datetime::Parts>
 pub fn dageist_catalog::call::durations<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str, dageist_engine_contract::polars::duration::DurationUse)>
@@ -513,6 +515,7 @@ pub fn dageist_catalog::call::hist_list_null_refused(call: &dageist_engine_contr
 pub fn dageist_catalog::call::hist_list_type_refused(call: &dageist_engine_contract::call::Call) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::call::integers(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, i64)>
 pub fn dageist_catalog::call::items_of(call: &dageist_engine_contract::call::Call, name: &str) -> usize
+pub fn dageist_catalog::call::join_where_suffix(call: &dageist_engine_contract::call::Call) -> &str
 pub fn dageist_catalog::call::json_paths<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str)>
 pub fn dageist_catalog::call::key_count(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry, of: &str) -> usize
 pub fn dageist_catalog::call::names<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str)>
@@ -527,6 +530,7 @@ pub fn dageist_catalog::call::reshape_dimensions(call: &dageist_engine_contract:
 pub fn dageist_catalog::call::reshape_dimensions_refused(call: &dageist_engine_contract::call::Call) -> core::option::Option<(&'static str, dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::call::reshape_keeps_the_count(dimensions: &[i64]) -> bool
 pub fn dageist_catalog::call::sample_given_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(core::option::Option<&'static str>, dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::call::selects_columns(call: &dageist_engine_contract::call::Call) -> bool
 pub fn dageist_catalog::call::starred_after(entry: &dageist_catalog::Entry, of: &str) -> core::option::Option<&'static str>
 pub fn dageist_catalog::call::time_zones<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, core::option::Option<&'a str>)>
 pub fn dageist_catalog::call::unique_keys_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(&'static str, dageist_engine_contract::refusal::Rule, alloc::string::String)>
@@ -548,6 +552,7 @@ pub const dageist_catalog::choices::ERROR_TIGHTNESS: &[&str]
 pub const dageist_catalog::choices::EXTRA_COLUMNS: &[&str]
 pub const dageist_catalog::choices::FILL_STRATEGY: &[&str]
 pub const dageist_catalog::choices::HOW: &[&str]
+pub const dageist_catalog::choices::JOIN_WHERE_HOW: &[&str]
 pub const dageist_catalog::choices::MAINTAIN_ORDER: &[&str]
 pub const dageist_catalog::choices::MAPPING_STRATEGY: &[&str]
 pub const dageist_catalog::choices::MISSING_COLUMNS: &[&str]
@@ -939,6 +944,7 @@ impl dageist_catalog::ArgumentValue for dageist_engine_contract::call::Value
 pub fn dageist_engine_contract::call::Value::is_null(&self) -> bool
 pub fn dageist_engine_contract::call::Value::view(&self) -> dageist_catalog::ArgumentView<'_, Self>
 pub fn dageist_catalog::alpha_of(given: &[(dageist_catalog::Decay, f64)]) -> core::result::Result<f64, alloc::string::String>
+pub fn dageist_catalog::columns_of_both<T>(first: impl core::iter::traits::collect::IntoIterator<Item = (alloc::string::String, T)>, second: impl core::iter::traits::collect::IntoIterator<Item = (alloc::string::String, T)>, suffix: &str) -> core::option::Option<alloc::vec::Vec<(alloc::string::String, T)>>
 pub fn dageist_catalog::compatibility_digest() -> dageist_engine_contract::wire::compatibility::CompatibilityDigest
 pub fn dageist_catalog::entries() -> &'static [dageist_catalog::Entry]
 pub fn dageist_catalog::entry(id: &str) -> core::option::Option<&'static dageist_catalog::Entry>

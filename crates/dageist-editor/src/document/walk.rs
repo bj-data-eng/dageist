@@ -10,8 +10,9 @@
 //! or literal it reads. Every expression that a position holds is asked whether it may end there,
 //! and a join's key whether it holds an aggregate beside a column, or a column compared with a
 //! null. A join's keys are also asked whether they pair the same two output names twice, which
-//! Polars refuses, and `on` is walked against both tables, as Polars reads it. The options a step
-//! is given are asked of [`dageist_catalog::allowed::options`].
+//! Polars refuses, and `on` is walked against both tables, as Polars reads it. A predicate of
+//! `join_where` is walked against the columns of both tables, as `join_where` in this module says.
+//! The options a step is given are asked of [`dageist_catalog::allowed::options`].
 //!
 //! The tables are measured, so what they cannot say is not guessed: an expression
 //! whose dtype is not known where a method follows it is not asked from there
@@ -34,6 +35,7 @@ mod holidays;
 #[cfg(test)]
 mod input_facts_tests;
 mod integers;
+mod join_where;
 mod literals;
 mod nulls;
 mod output_names;
@@ -293,6 +295,7 @@ impl Step {
             Some(Value::Table(name)) => inputs.table_schema(name)?,
             _ => None,
         };
+        let of_both = join_where::columns_of_the_predicates(self.call(), source, other.as_ref());
         let patterns = selection::Patterns::ask(
             std::iter::once(self.call()).chain(self.methods()),
             [Some(source), other.as_ref()],
@@ -322,6 +325,7 @@ impl Step {
             source,
             inputs,
             other,
+            of_both,
             questions,
             base: Location::of_step(index, Some(self.id().clone())),
             path: Vec::new(),
@@ -330,6 +334,7 @@ impl Step {
             refusal: None,
             not_known: None,
         };
+        walker.join_where_takes_a_predicate();
         let given = walker.arguments(self.call(), false)?;
         walker.group_keys = walker.output_names_of_the_keys();
         // The calls on a group by follow the call that groups, each at the index of its call.
@@ -614,6 +619,9 @@ struct Walker<'a> {
     source: &'a Schema,
     inputs: &'a dyn InputFacts,
     other: Option<Schema>,
+    /// The columns of both tables, which the predicates of a `join_where` read, where they are
+    /// known.
+    of_both: Option<Schema>,
     questions: QuestionContext<'a>,
     base: Location,
     path: Vec<Segment>,

@@ -4,13 +4,13 @@
 use dageist_catalog::allowed::{Outer, Representative};
 use dageist_catalog::{Applies, EntryKind, Kind};
 use dageist_editor::catalog::StepFrame;
-use dageist_editor::document::Document;
-use dageist_engine_contract::{Field, Location, Schema, Segment};
+use dageist_editor::document::{Document, checked_expression};
+use dageist_engine_contract::{Field, Location, Root, Schema, Segment, Value};
 
 use super::Case;
 use super::arguments::{give, sample, sample_for, with_required};
-use super::documents::{call_at, filled};
-use super::source::{ON_COLUMNS, OTHER, column_of};
+use super::documents::{call, call_at, column, filled, one_step};
+use super::source::{ON_COLUMNS, OTHER, column_of, right_column_of};
 
 /// The classes of the columns a new step is given to start from.
 const STARTING: [Representative; 3] = [
@@ -121,8 +121,40 @@ pub(super) fn step_cases() -> Vec<Case> {
             });
         }
     }
+    cases.push(joined_on_both_tables());
     cases.extend(group_call_cases());
     cases
+}
+
+/// The document of a `join_where` whose predicate compares a column of each table, which no
+/// parameter given on its own does.
+fn joined_on_both_tables() -> Case {
+    let id = "LazyFrame.join_where";
+    let integer = Representative::Int64;
+    let predicate = checked_expression(
+        Root::Call(call(
+            "polars.col",
+            vec![("name", Value::Columns(vec![column_of(integer)]))],
+        )),
+        vec![call(
+            "Expr.lt",
+            vec![("other", column(&right_column_of(integer)))],
+        )],
+    )
+    .expect("a comparison of two columns");
+    Case {
+        name: format!("{id} on a column of each table"),
+        document: one_step(
+            id,
+            vec![
+                ("other", Value::Table(OTHER.to_owned())),
+                (
+                    "predicates",
+                    Value::List(vec![Value::Expression(predicate)]),
+                ),
+            ],
+        ),
+    }
 }
 
 /// The documents of every call of a group by: each as it is put into a step that groups, with what

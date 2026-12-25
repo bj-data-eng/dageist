@@ -321,3 +321,20 @@ fn a_document_of_several_steps_and_one_that_cannot_be_read_are_held() {
     let other = selecting(vec![column("a")]);
     assert!(!past_what_is_asked(&other, &[&three()], &[]));
 }
+
+#[test]
+fn a_predicate_of_join_where_is_counted_on_every_pair_of_rows() {
+    // Three rows beside three make nine pairs: 111,111 copies of one value on each are 999,999,
+    // and one more on each is 1,000,008.
+    let joining = |count: i64| {
+        let predicate = repeated(column_call("a"), integer_literal(count), Vec::new());
+        document(vec![step(
+            "s",
+            "LazyFrame.join_where",
+            json!({ "other": { "table": "other" }, "predicates": many(vec![predicate]) }),
+        )])
+    };
+    let tables = [&three(), &three()];
+    assert!(!past_what_is_asked(&joining(111_111), &tables, &[]));
+    assert!(past_what_is_asked(&joining(111_112), &tables, &[]));
+}

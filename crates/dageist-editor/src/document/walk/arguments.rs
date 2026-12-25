@@ -281,10 +281,15 @@ impl Walker<'_> {
 
     /// The schema of the table the expression being walked reads its columns
     /// from: the other table's for a join's `right_on`, and for `on`, which is
-    /// read against it as well, and the table the step begins with otherwise.
-    /// `None` where it is the other table and that is not known.
+    /// read against it as well, the columns of both tables for a predicate of
+    /// `join_where`, and the table the step begins with otherwise.
+    /// `None` where it reads the other table and that is not known, or where two columns of the two
+    /// tables of a `join_where` take one name.
     pub(super) fn read_against(&self) -> Option<&Schema> {
-        if self.context_positions.first() == Some(&ContextPosition::Outer(Outer::JoinRight)) {
+        if self.in_a_predicate_of_join_where() {
+            self.of_both.as_ref()
+        } else if self.context_positions.first() == Some(&ContextPosition::Outer(Outer::JoinRight))
+        {
             self.other.as_ref()
         } else {
             Some(self.source)

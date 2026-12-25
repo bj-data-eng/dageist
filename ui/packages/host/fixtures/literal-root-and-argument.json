@@ -22,8 +22,8 @@
                 "by": "rule",
                 "rule": "filter-predicate-is-boolean"
               },
-              "reason": "A `filter` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
-              "statement": "A `filter` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
+              "reason": "A `filter` or `join_where` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
+              "statement": "A `filter` or `join_where` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
               "detail": null,
               "polars": null
             }
@@ -53,8 +53,8 @@
                 "by": "rule",
                 "rule": "filter-predicate-is-boolean"
               },
-              "reason": "A `filter` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
-              "statement": "A `filter` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
+              "reason": "A `filter` or `join_where` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
+              "statement": "A `filter` or `join_where` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
               "detail": null,
               "polars": null
             }

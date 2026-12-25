@@ -605,6 +605,9 @@ impl Walker<'_> {
                 {
                     verdict = Verdict::Refused(refusal);
                 }
+                if let Some(refusal) = self.refused_in_a_join(root, context)? {
+                    verdict = Verdict::Refused(refusal);
+                }
                 match &verdict {
                     Verdict::Refused(refusal) => self.refuse(refusal, false),
                     Verdict::Allowed(allowance) => {
@@ -895,6 +898,19 @@ impl Walker<'_> {
                     && matches!(expression.root(), Root::Call(root) if may_be_excluded_from(root)))
             {
                 let refusal = rule_refusal(Rule::ExcludeFollowsASelection);
+                self.refuse(&refusal, false);
+                calls.push(WalkedCall {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                });
+                held_fields.push(None);
+                held_names.push(None);
+                cur = Cur::Dead;
+                last_end = None;
+                self.path.pop();
+                continue;
+            }
+            if let Some(refusal) = self.refused_in_a_join(method, context)? {
                 self.refuse(&refusal, false);
                 calls.push(WalkedCall {
                     follows: None,

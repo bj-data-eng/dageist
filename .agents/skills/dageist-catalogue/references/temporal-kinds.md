@@ -111,7 +111,8 @@ Python builds the call.
   holds the `Datetime` literals that `polars.datetime` makes in each time unit, and the dates that a
   `Datetime` in nanoseconds cannot hold.
 - Polars folds a `Datetime` or a `Duration` of numeric literals into a literal and names it by an
-  alias. The rule `folded-function-is-no-join-key` refuses such a call as a join key.
+  alias. The rule `folded-function-is-no-join-key` refuses such a call as a join key or in a
+  predicate of `join_where`.
   [output_names.rs](../../../../crates/dageist-editor/src/document/walk/output_names.rs) says how
   the walk names these calls.
 

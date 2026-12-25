@@ -127,6 +127,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
     cases.extend(reshape_cases());
     cases.extend(claim_cases());
     cases.extend(update_cases());
+    cases.extend(join_where_cases());
     cases.extend(match_cases());
     cases.extend(asof_cases());
     cases.extend(holidays_cases());
@@ -473,6 +474,56 @@ fn update_cases() -> Vec<Case> {
         Case {
             name: "an update given a key twice".to_owned(),
             document: update(vec![("on", twice)]),
+        },
+    ]
+}
+
+/// The documents of the predicates a `join_where` does not take, each refused by a rule that the
+/// step, not a context, holds: none at all, a selection of columns, and one that is not
+/// elementwise.
+fn join_where_cases() -> Vec<Case> {
+    let right = right_column_of(Representative::Int64);
+    let predicate = |root: Call, methods: Vec<Call>| {
+        Value::Expression(checked_expression(Root::Call(root), methods).expect("an expression"))
+    };
+    let joined = |predicates: Vec<Value>| {
+        one_step(
+            "LazyFrame.join_where",
+            vec![
+                ("other", Value::Table(OTHER.to_owned())),
+                ("predicates", Value::List(predicates)),
+            ],
+        )
+    };
+    let greatest = predicate(
+        call(
+            "polars.col",
+            vec![(
+                "name",
+                Value::Columns(vec![column_of(Representative::Int64)]),
+            )],
+        ),
+        vec![
+            call("Expr.max", vec![]),
+            call("Expr.gt", vec![("other", column(&right))]),
+        ],
+    );
+    let first = predicate(
+        call("polars.first", vec![]),
+        vec![call("Expr.lt", vec![("other", column(&right))])],
+    );
+    vec![
+        Case {
+            name: "a join_where of no predicate".to_owned(),
+            document: joined(vec![]),
+        },
+        Case {
+            name: "a predicate of join_where that selects a column".to_owned(),
+            document: joined(vec![first]),
+        },
+        Case {
+            name: "a predicate of join_where that is not elementwise".to_owned(),
+            document: joined(vec![greatest]),
         },
     ]
 }

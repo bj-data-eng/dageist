@@ -427,6 +427,80 @@ pub fn week_mask_refused(call: &Call, entry: &Entry) -> Option<(Rule, String)> {
     crate::allowed::forbids_week_mask(Some(&mask))
 }
 
+/// Whether `call` is built with an alias: an `alias`, a function that Polars or Python makes with
+/// one, and `polars.struct` given a field by name. Polars refuses an alias anywhere in a join key.
+#[must_use]
+pub fn adds_an_alias(call: &Call) -> bool {
+    crate::allowed::is_made_with_an_alias(call.entry_id())
+        || (call.entry_id() == "polars.struct"
+            && matches!(call.argument("named_exprs"), Some(Value::Pairs(pairs)) if !pairs.is_empty()))
+}
+
+/// The step whose predicates read the columns of two tables.
+pub const JOIN_WHERE: &str = "LazyFrame.join_where";
+
+/// What `join_where` puts after the name of a column of its second table where the first table has
+/// that name: the `suffix` the call is given, or `_right`.
+#[must_use]
+pub fn join_where_suffix(call: &Call) -> &str {
+    match call.argument("suffix") {
+        Some(Value::String(suffix)) => suffix,
+        _ => "_right",
+    }
+}
+
+/// Whether `call` selects columns, as Polars writes a selection, which a predicate of `join_where`
+/// may not hold: `col`, `all`, `first` and `last` of no name, of several names, of `*` or of a
+/// pattern, `exclude`, `nth`, and the fields of a `Struct` that `struct.unnest`, `struct.field` of
+/// several names, of `*` or of a pattern, and `struct[index]` give.
+#[must_use]
+pub fn selects_columns(call: &Call) -> bool {
+    match call.entry_id() {
+        "polars.col" => selects(&names_given(call, &["name", "more_names"])),
+        "polars.all" => selects(&names_given(call, &["names"])),
+        "polars.first" | "polars.last" => selects(&names_given(call, &["columns"])),
+        "polars.exclude"
+        | "polars.nth"
+        | "Expr.exclude"
+        | "Expr.struct.unnest"
+        | "Expr.struct.__getitem__" => true,
+        "Expr.struct.field" => {
+            matches!(call.argument("name"), Some(Value::Field(name)) if names_several(name))
+                || matches!(call.argument("more_names"), Some(Value::List(more)) if !more.is_empty())
+        }
+        _ => false,
+    }
+}
+
+/// Whether the names that a call is given select columns: no name, several, `*` or a pattern.
+fn selects(names: &[&str]) -> bool {
+    names.len() != 1 || names.iter().any(|name| names_several(name))
+}
+
+/// Whether Polars reads `name` as a selection: `*`, or a pattern.
+fn names_several(name: &str) -> bool {
+    name == "*" || crate::allowed::is_a_pattern(name)
+}
+
+/// The column names that the parameters of `call` give, in order.
+fn names_given<'a>(call: &'a Call, parameters: &[&str]) -> Vec<&'a str> {
+    let mut found = Vec::new();
+    for parameter in parameters {
+        match call.argument(parameter) {
+            Some(Value::Columns(names)) => found.extend(names.iter().map(String::as_str)),
+            Some(Value::List(items)) => {
+                for item in items {
+                    if let Value::Columns(names) = item {
+                        found.extend(names.iter().map(String::as_str));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
 /// The most values a column of Polars holds in the build of the engine, which is the limit of a
 /// range too: no leading part of the dimensions of `reshape` may multiply past it.
 const MOST_VALUES: u64 = u32::MAX as u64;

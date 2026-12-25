@@ -296,7 +296,7 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     let Some(rows) = shape_size::rows_made(&found) else {
         return true;
     };
-    let tables = Tables::of(tables, lists).widened(rows);
+    let tables = Tables::of(tables, lists).paired(&found).widened(rows);
     let mut evaluations =
         range_size::evaluations(&found, &tables, &[&MANY_EVALUATIONS, &EVALUATES_ELEMENTS]);
     // `evaluations` doubles a join given `on`. A join by `left_on` and `right_on` has calls of its

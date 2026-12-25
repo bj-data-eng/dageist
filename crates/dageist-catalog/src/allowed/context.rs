@@ -171,6 +171,9 @@ impl ContextPosition {
             // `remove` that is numeric or a string, where it refuses one of a filter
             // (#292).
             ("LazyFrame.filter" | "LazyFrame.remove", "predicates") => Self::Outer(Outer::Filter),
+            // A predicate of `join_where` is judged as a filter's, against the columns of both
+            // tables, which the step, not the context, tells the walk.
+            ("LazyFrame.join_where", "predicates") => Self::Outer(Outer::Filter),
             // Python builds `gather` as a select of its indices, which Polars takes the one column
             // of.
             ("LazyFrame.gather", "indices") => Self::Outer(Outer::Select),

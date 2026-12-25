@@ -13,8 +13,8 @@ use crate::polars_types::try_to_polars_dtype;
 use dageist_catalog::KindName;
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::choices::{
-    BUILD_SIDE, COLUMN_NAMING, EXTRA_COLUMNS, HOW, MAINTAIN_ORDER, MISSING_COLUMNS, UNIQUE_KEEP,
-    UPCAST, VALIDATE,
+    BUILD_SIDE, COLUMN_NAMING, EXTRA_COLUMNS, HOW, JOIN_WHERE_HOW, MAINTAIN_ORDER, MISSING_COLUMNS,
+    UNIQUE_KEEP, UPCAST, VALIDATE,
 };
 use dageist_catalog::fill;
 use polars::error::PolarsError;
@@ -678,6 +678,30 @@ pub(super) fn rename(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFram
         });
     }
     Ok(frame.rename(existing, new, arguments.boolean("strict", true)?))
+}
+
+/// `join_where` as Python builds it: the native join of the table with `other` on the predicates,
+/// which keeps the rows without a match that `how` says, with `suffix` after the name of each
+/// column of `other` that the table has too. Polars splits a predicate of `&` and an `is_between`
+/// into their parts before it checks them, and keeps no order of the rows.
+pub(super) fn join_where(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
+    let other = arguments.table("other")?;
+    let predicates = arguments.expressions("predicates")?;
+    let how = match arguments.choice("how", JOIN_WHERE_HOW, "inner")? {
+        "left" => JoinType::Left,
+        "right" => JoinType::Right,
+        "full" => JoinType::Full,
+        _ => JoinType::Inner,
+    };
+    let suffix = arguments
+        .string("suffix")?
+        .unwrap_or_else(|| "_right".to_owned());
+    Ok(frame
+        .join_builder()
+        .with(other)
+        .how(how)
+        .suffix(suffix)
+        .join_where(predicates))
 }
 
 pub(super) fn join(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {

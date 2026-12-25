@@ -282,3 +282,19 @@ fn a_root_of_every_column_and_an_exclusion_count_the_columns_too() {
         assert!(held(item.clone()), "{item}");
     }
 }
+
+#[test]
+fn a_predicate_of_join_where_is_counted_on_every_pair_of_rows() {
+    // Three rows beside three make nine pairs: 1,111 bins on each are 9,999, and one more on each
+    // is 10,008.
+    let joining = |count: i64| {
+        let text = document(vec![step(
+            "s",
+            "LazyFrame.join_where",
+            json!({ "other": { "table": "other" }, "predicates": many(vec![counting(count)]) }),
+        )]);
+        past_what_is_asked(&text, &[&three(), &three()], &[])
+    };
+    assert!(!joining(1_111));
+    assert!(joining(1_112));
+}

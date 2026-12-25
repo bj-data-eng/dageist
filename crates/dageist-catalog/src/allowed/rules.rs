@@ -106,9 +106,10 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         }
         // Polars refuses an alias anywhere in a join key at schema resolution, whether the table
         // has rows or not, with "'alias' is not allowed in a join key, use 'with_columns' first";
-        // Python builds `row_index`, `ones` and `zeros` with an alias.
+        // Polars or Python makes these functions, and a field of `pl.struct` given by name, with an
+        // alias: `arg_sort_by` gets it from Polars' own Rust function.
         Rule::AliasIsNoJoinKey => {
-            "A join key must not hold `alias`, nor `pl.row_index`, `pl.ones` or `pl.zeros`, which add one. Add the column with `with_columns` in a step before the join, or rename it with a `name` method."
+            "A join key or a `join_where` predicate must not hold `alias`, nor what adds one: `pl.row_index`, `pl.ones`, `pl.zeros`, `pl.date`, `pl.time`, `pl.cum_sum_horizontal`, `pl.arg_sort_by` or a field of `pl.struct` given by name. Add the column with `with_columns` in a step before the join, rename it with a `name` method, or remove the alias from a predicate."
         }
         // Polars keeps the name of the first column the expression reads, and refuses one that
         // reads none, such as a literal, `pl.len()` or an `int_range` of literals, with
@@ -136,7 +137,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "A `pivot` aggregate reads its values with `pl.element()`, `first()` or `nth(0)` only. Replace the column with `pl.element()`."
         }
         Rule::FilterPredicateIsBoolean => {
-            "A `filter` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value."
+            "A `filter` or `join_where` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value."
         }
         // Polars refuses list.gather and arr.dot of it at schema resolution, as a scalar where a
         // List of integers or an Array is expected ("indices must be a list of integers, not a flat
@@ -168,7 +169,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         }
         // Polars folds such a call into a literal named by an alias, which a join key may not hold.
         Rule::FoldedFunctionIsNoJoinKey => {
-            "A join key must not hold `pl.datetime` or `pl.duration` of literals only. Read a column in one of its arguments, or add the column with `with_columns` in a step before the join."
+            "A join key or a `join_where` predicate must not hold `pl.datetime` or `pl.duration` of literals only. Read a column in one of its arguments, or add the column with `with_columns` in a step before the join."
         }
         // Polars plans such a `group_by` from a table pruned to no column and sizes the window
         // from it: with the window in an aggregation or a `having` predicate and more groups than
@@ -247,6 +248,21 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // distinct names, is taken.
         Rule::JoinKeyNamesAreNotRepeated => {
             "A join must not pair the same two key names twice. Remove the repeated pair, or add a renamed column with `with_columns` in a step before the join."
+        }
+        // Polars takes such a predicate, whose rows can depend on `how`, its engine and the thread
+        // count, as the variant of the rule says.
+        Rule::JoinWherePredicateIsElementwise => {
+            "A predicate of `join_where` must be elementwise: it may not aggregate, sort, filter or explode values, nor read other rows. Compute such a value with `with_columns` in a step before the join, or filter the rows in a step after it."
+        }
+        // Polars refuses a selection in a predicate at schema resolution, "not allowed in this
+        // context/location".
+        Rule::JoinWherePredicateIsNoSelection => {
+            "A predicate of `join_where` must not select columns, as `pl.first()`, `pl.nth`, `pl.all()`, `pl.exclude`, a pattern, `pl.col` of several names, `struct.unnest` and a field by its index do. Write `pl.col` of one name, or `struct.field` of one name, for each column."
+        }
+        // Polars refuses a `join_where` of no predicate at schema resolution, "expected join
+        // keys/predicates".
+        Rule::JoinWhereTakesAPredicate => {
+            "`join_where` takes at least one predicate. Add one over a column of each table, or use `join` with `how=\"cross\"` for every pair of rows."
         }
         // Polars refuses a key whose length depends on the data, as `head`, `filter` and
         // `drop_nulls` give, as of another length.
@@ -869,6 +885,9 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::NanosecondMomentHasAYear
         | Rule::SampleTakesNOrAFraction
         | Rule::SeedIsUnsigned
+        | Rule::JoinWherePredicateIsElementwise
+        | Rule::JoinWherePredicateIsNoSelection
+        | Rule::JoinWhereTakesAPredicate
         | Rule::JsonPathIsValid
         | Rule::FieldIndexIsInTheStruct
         | Rule::FieldIsOfTheStruct
@@ -977,12 +996,22 @@ pub fn forbids(entry: &str, context: Context) -> Option<Rule> {
         .then_some(Rule::AliasIsNoJoinKey)
 }
 
-/// Whether the entry is an `alias` or a function that Python makes with one: `row_index`, `ones`
-/// and `zeros` write the name they give it by an alias, which Polars refuses in a join's key.
-fn is_made_with_an_alias(entry: &str) -> bool {
+/// Whether the entry is an `alias` or a function that Polars or Python makes with one: each writes
+/// the name it gives by an alias, which Polars refuses in a join's key. `arg_sort_by` gets its
+/// alias from Polars' own Rust function. `polars.struct` gives one only to a
+/// field given by name, which the entry does not say: [`adds_an_alias`](crate::call::adds_an_alias)
+/// does.
+pub(crate) fn is_made_with_an_alias(entry: &str) -> bool {
     matches!(
         entry,
-        "Expr.alias" | "polars.row_index" | "polars.ones" | "polars.zeros"
+        "Expr.alias"
+            | "polars.arg_sort_by"
+            | "polars.cum_sum_horizontal"
+            | "polars.date"
+            | "polars.ones"
+            | "polars.row_index"
+            | "polars.time"
+            | "polars.zeros"
     )
 }
 
@@ -2775,6 +2804,9 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::NanosecondMomentHasAYear
         | Rule::SampleTakesNOrAFraction
         | Rule::SeedIsUnsigned
+        | Rule::JoinWherePredicateIsElementwise
+        | Rule::JoinWherePredicateIsNoSelection
+        | Rule::JoinWhereTakesAPredicate
         | Rule::JsonPathIsValid
         | Rule::FieldIndexIsInTheStruct
         | Rule::FieldIsOfTheStruct

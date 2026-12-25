@@ -78,8 +78,9 @@
 //! # Rules
 //!
 //! - `alias-is-no-join-key`: the rule refuses `alias` in a join key, whatever the rows. It refuses
-//!   `row_index`, `ones` and `zeros` too, which Python builds with an alias. The methods of `name`
-//!   are no alias, so a key can hold them after a column that it reads.
+//!   `row_index`, `ones`, `zeros`, `date`, `time`, `cum_sum_horizontal`, `arg_sort_by` and a field
+//!   of `struct` given by name too, which Polars or Python builds with an alias. The methods of
+//!   `name` are no alias, so a key can hold them after a column that it reads.
 //! - `name-keep-needs-a-column`: `name.keep` follows an expression that reads a column. Numeric
 //!   literals, string literals, the count of rows and a range of numeric literals read no column.
 //! - `pattern-is-valid`: the pattern of `name.replace` is a regular expression that Polars can

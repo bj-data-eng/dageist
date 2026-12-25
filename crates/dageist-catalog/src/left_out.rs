@@ -348,7 +348,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.group_by_dynamic", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.inspect", Reason::NeverOffered),
     LeftOut::new("LazyFrame.interpolate", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.join_where", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.lazy", Reason::NeverOffered),
     LeftOut::new("LazyFrame.map_batches", Reason::TakesPythonFunction),
     LeftOut::new("LazyFrame.pipe", Reason::TakesPythonFunction),

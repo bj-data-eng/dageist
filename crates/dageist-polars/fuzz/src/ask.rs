@@ -19,14 +19,16 @@
 
 use crate::entry_of;
 use dageist_catalog::allowed::{Context, ContextPosition, Representative};
+use dageist_catalog::call::{JOIN_WHERE, join_where_suffix};
 use dageist_catalog::{DefaultValue, EntryKind, Kind};
 use dageist_editor::allowed;
 use dageist_editor::document::{Step, WalkedExpression};
 use dageist_engine_contract::polars::{DurationUse, PatternError, TemporalDtype};
 use dageist_engine_contract::{BuildError, EngineError};
-use dageist_engine_contract::{Call, Expression, Location, Root, Segment, Value};
+use dageist_engine_contract::{Call, Expression, Location, Root, Rule, Segment, Value};
 use dageist_polars::catalog::{
-    Argument, Arguments, Build, Conditional, any_datetime, builder, check_duration, counted_key,
+    Argument, Arguments, Build, Conditional, any_datetime, builder, check_duration,
+    columns_of_a_join_where, counted_key,
 };
 use dageist_polars::polars_types::{from_polars_dtype, try_to_polars_dtype};
 use polars::prelude::{
@@ -661,14 +663,16 @@ impl<'a> Asking<'a> {
 
     /// Whether the root function of an expression may stand in the named positions that hold
     /// the expression: `element` stands only in a pivot's aggregate, and Polars panics where it
-    /// stands anywhere else.
+    /// stands anywhere else. No other rule keeps a call from Polars.
     fn allowed_in_context(&self, call: &Call) -> Result<(), Stop> {
         let Some(context) = Context::from_context_positions(&self.positions) else {
             return Ok(());
         };
-        match dageist_catalog::allowed::rule_forbids(entry_of(call), context) {
-            Ok(()) => Ok(()),
-            Err(refusal) => self.refused(refusal),
+        match dageist_catalog::allowed::forbids(entry_of(call).id().as_str(), context) {
+            Some(rule @ Rule::ElementOnlyInPivotAggregate) => {
+                self.refused(dageist_catalog::allowed::rule_refusal(rule))
+            }
+            _ => Ok(()),
         }
     }
 
@@ -713,6 +717,23 @@ impl<'a> Asking<'a> {
         }
     }
 
+    /// Where the dtypes are wanted and the columns of both tables of `call`, a `join_where`, are
+    /// known, makes the probe an empty table of them, and gives the probe it replaces.
+    fn probe_of_both(&mut self, call: &Call) -> Option<LazyFrame> {
+        let mut first = self.probe.clone()?;
+        let Some(Value::Table(name)) = call.argument("other") else {
+            return None;
+        };
+        let mut second = (self.tables.tables)(name)?;
+        let both = columns_of_a_join_where(
+            first.collect_schema().ok()?.as_ref(),
+            second.collect_schema().ok()?.as_ref(),
+            join_where_suffix(call),
+        )?;
+        self.probe
+            .replace(DataFrame::empty_with_schema(&both).lazy())
+    }
+
     /// The arguments of `call`, built.
     fn arguments(&mut self, call: &Call) -> Result<Arguments, Stop> {
         let entry = call.entry_id();
@@ -723,6 +744,12 @@ impl<'a> Asking<'a> {
                 .push(Segment::Parameter(argument.parameter().to_owned()));
             let position = ContextPosition::of_parameter(entry, argument.parameter());
             self.positions.extend(position);
+            // A predicate of `join_where` sees the columns of both tables.
+            let before_both = if entry == JOIN_WHERE && argument.parameter() == "predicates" {
+                self.probe_of_both(call)
+            } else {
+                None
+            };
             // An expression in a position that is evaluated against another table's columns, as a
             // join's `right_on` is, sees that table's.
             let table = match position {
@@ -750,6 +777,9 @@ impl<'a> Asking<'a> {
                     self.resolve(&Built::Expr(expression.clone()), false)
             {
                 dtypes_given.push((argument.parameter().to_owned(), dtype));
+            }
+            if let Some(before) = before_both {
+                self.probe = Some(before);
             }
             given.push((argument.parameter(), built));
             if position.is_some() {

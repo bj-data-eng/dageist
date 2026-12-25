@@ -1962,6 +1962,33 @@ hint = "allow both frames to be computed in parallel up to the join"
 name = "force_parallel"
 hint = "force both frames to be computed in parallel up to the join"
 
+[entries."LazyFrame.join_where"]
+name = "join_where"
+hint = "frame joined with another LazyFrame on predicates, such as inequalities"
+head = "Join table where"
+
+[entries."LazyFrame.join_where".parameters.other]
+name = "other"
+hint = "LazyFrame to join with"
+
+[entries."LazyFrame.join_where".parameters.predicates]
+name = "predicates"
+hint = "Boolean expressions over the columns of both frames, combined with &"
+
+[entries."LazyFrame.join_where".parameters.how]
+name = "how"
+hint = "join strategy"
+
+[entries."LazyFrame.join_where".parameters.how.choices]
+inner = "inner"
+left = "left"
+right = "right"
+full = "full"
+
+[entries."LazyFrame.join_where".parameters.suffix]
+name = "suffix"
+hint = "suffix for columns of other with a duplicate name"
+
 [entries."LazyFrame.join_asof"]
 name = "join_asof"
 hint = "each row joined with the row of other whose sorted key is nearest, in the direction of strategy; keys that are not sorted can give wrong matches without an error"

@@ -1136,6 +1136,7 @@ fn every_step_of_the_list_that_can_be_added_is_named() {
         "head",
         "join",
         "join_asof",
+        "join_where",
         "last",
         "limit",
         "match_to_schema",

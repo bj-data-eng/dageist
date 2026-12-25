@@ -311,6 +311,13 @@ pub fn changes_it_beyond_a_group_by(text: &str) -> bool {
     calls_any(text, is_another_context)
 }
 
+/// Whether the document `text` calls `join_where`, whose predicates are evaluated on the pairs of
+/// rows of two tables, so that a column there is that of either table.
+#[must_use]
+pub fn reads_two_tables(text: &str) -> bool {
+    calls_any(text, |entry| entry == "LazyFrame.join_where")
+}
+
 /// Whether the document `text` has more than one step. A count of `extend_constant` is read over
 /// the table the document starts from, which only its first step reads: a step after it reads what
 /// the steps before it leave, rows filtered or a column changed.
