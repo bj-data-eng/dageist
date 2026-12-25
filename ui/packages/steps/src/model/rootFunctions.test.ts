@@ -298,7 +298,7 @@ describe('the values of a list', () => {
       { label: 'a', index: 0 },
       { label: 'value 2', index: 1 },
     ]);
-    // A value with no pick is not a key yet.
+    // A value with no pick is not listed.
     expect(
       valueLabels(
         entry,
