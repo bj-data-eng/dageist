@@ -65,7 +65,7 @@ describe('the methods the engine offers after a timestamp', () => {
 
   it('are grouped by family, the shortest group first, and those of a length in the catalogue order', () => {
     // The methods of each family, by its key: `window` one, `cumulative` and `rounding` five,
-    // `structs` eight, `maths`, `search` and `nulls` nine, `logic` and `names` ten, `order`,
+    // `structs` eight, `maths` and `search` nine, `logic`, `nulls` and `names` ten, `order`,
     // `arithmetic` and `checks` twelve, `substrings` thirteen, `trigonometry` fifteen, `strings`
     // seventeen, `conversion` nineteen, `compare` twenty-three, `rolling` twenty-six, `temporal`
     // forty-five, `rows` fifty-six, and `aggregate` sixty.
@@ -76,8 +76,8 @@ describe('the methods the engine offers after a timestamp', () => {
       ['structs', 8],
       ['maths', 9],
       ['search', 9],
-      ['nulls', 9],
       ['logic', 10],
+      ['nulls', 10],
       ['names', 10],
       ['order', 12],
       ['arithmetic', 12],

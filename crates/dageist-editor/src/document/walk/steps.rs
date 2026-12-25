@@ -390,18 +390,20 @@ impl Walker<'_> {
         Ok(())
     }
 
-    /// Walks the method of an expression that Python runs over the columns of the table for `shift`
-    /// and `fill_null`: a select of `col(name).method(...)` of each column it picks, with the
-    /// arguments the step is given. Python's `shift` takes every column, and its `fill_null`
-    /// the columns of the dtypes that the Python type of its value lists where that is a numeric
-    /// or Boolean literal written alone, and every column where it is any other expression or a
-    /// strategy. What the tables say of the method for the dtype of each column, and what the
-    /// walk of an expression says of the arguments it meets there, is said of the step, at the
-    /// argument that is refused.
+    /// Walks the method of an expression that Python runs over the columns of the table for
+    /// `shift`, `fill_null` and `interpolate`: a select of `col(name).method(...)` of each column
+    /// it picks, with the arguments the step is given. Python's `shift` takes every column, and
+    /// its `interpolate` runs the linear method over every column, with no argument. Its
+    /// `fill_null` takes the columns of the dtypes that the Python type of its value lists where
+    /// that is a numeric or Boolean literal written alone, and every column where it is any other
+    /// expression or a strategy. What the tables say of the method for the dtype of each column,
+    /// and what the walk of an expression says of the arguments it meets there, is said of the
+    /// step, at the argument that is refused.
     pub(super) fn run_over_columns(&mut self) -> Result<(), EngineError> {
         let (method, parameters): (&str, &[&str]) = match self.step.entry_id() {
             "LazyFrame.shift" => ("Expr.shift", &["n", "fill_value"]),
             "LazyFrame.fill_null" => ("Expr.fill_null", &["value", "strategy", "limit"]),
+            "LazyFrame.interpolate" => ("Expr.interpolate", &[]),
             _ => return Ok(()),
         };
         let scalar = (self.step.entry_id() == "LazyFrame.fill_null")

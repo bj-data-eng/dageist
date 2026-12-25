@@ -4,9 +4,9 @@ use super::super::{Argument, Arguments, BuildError};
 use super::functions::series_of;
 use super::reading::{integer, optional_boolean, optional_dtype, optional_unsigned, refused};
 use dageist_catalog::KindName;
-use dageist_catalog::choices::FILL_STRATEGY;
+use dageist_catalog::choices::{FILL_STRATEGY, INTERPOLATION};
 use polars::chunked_array::cast::CastOptions;
-use polars::prelude::{Expr, FillNullStrategy, lit};
+use polars::prelude::{Expr, FillNullStrategy, InterpolationMethod, lit};
 
 /// As Python's `fill_null` takes its arguments: a value or a strategy, and not both, and a limit
 /// only with the strategy `forward` or `backward`; each refusal is Python's own.
@@ -69,6 +69,16 @@ pub(super) fn backward_fill(expr: Expr, arguments: &Arguments) -> Result<Expr, B
         expr.fill_null_with_strategy(FillNullStrategy::Backward(optional_unsigned(
             arguments, "limit",
         )?)),
+    )
+}
+
+/// `interpolate` with the method of Python's word, `linear` where none is given.
+pub(super) fn interpolate(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(
+        expr.interpolate(match arguments.choice("method", INTERPOLATION, "linear")? {
+            "nearest" => InterpolationMethod::Nearest,
+            _ => InterpolationMethod::Linear,
+        }),
     )
 }
 

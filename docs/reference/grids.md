@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 75 grid files with 483 grids. The engine worker judges the cells of 451 of them.
+The folder has 76 grid files with 487 grids. The engine worker judges the cells of 455 of them.
 
 ## Grid files
 
@@ -32,6 +32,7 @@ The folder has 75 grid files with 483 grids. The engine worker judges the cells 
 | [`group_window.rs`](../../crates/dageist-polars/fuzz/tests/grids/group_window.rs) | 2 | No | The grids of this file ask about a window in the aggregates of a group by, or in the condition of its `having`. The keys make as many groups as the table has rows, or fewer, or more. |
 | [`histograms.rs`](../../crates/dageist-polars/fuzz/tests/grids/histograms.rs) | 7 | Yes | The grids of this file hold `Expr.hist` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell, and that the walk gives the dtype that Polars gives at the end of the expression, the fields of the `Struct` included. |
 | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | 12 | Yes | The grids of this file hold to Polars nine functions that combine several expressions. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`interpolate.rs`](../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs) | 4 | Yes | The grids of this file hold to Polars `Expr.interpolate` and the step `LazyFrame.interpolate`. They check that the walk and Polars both allow or both refuse the step of each cell, that the walk gives the dtype of a call of `Expr.interpolate` as Polars does, with its unit, its zone, its width and its precision, and that the rows Polars gives are of the dtypes its schema says. |
 | [`join_asof.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) | 9 | Yes | The grids of this file hold to Polars the step `LazyFrame.join_asof`. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`join_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_keys.rs) | 1 | No | The grid of this file asks Polars alone about each join-key case, at schema resolution. The engine tests of the same join keys check the walk's refusal paths, rules and contexts. |
 | [`join_where.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_where.rs) | 8 | Partly | The grids of this file hold to Polars the step `LazyFrame.join_where`, and the refusal of an alias in a key of `join` and of `join_asof`. |
@@ -174,6 +175,7 @@ The folder has 75 grid files with 483 grids. The engine worker judges the cells 
 | `frame-gather-class` | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | Yes |
 | `frame-gather-expression` | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | Yes |
 | `frame-gather-indices` | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | Yes |
+| `frame-interpolate` | [`interpolate.rs`](../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs) | Yes |
 | `frame-remove-constraint` | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | Yes |
 | `frame-remove-pair` | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | Yes |
 | `frame-remove-predicate` | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | Yes |
@@ -266,6 +268,9 @@ The folder has 75 grid files with 483 grids. The engine worker judges the cells 
 | `horizontal-zones` | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | Yes |
 | `implode` | [`membership.rs`](../../crates/dageist-polars/fuzz/tests/grids/membership.rs) | Yes |
 | `integers-without-dtype` | [`literals_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/literals_without_dtype.rs) | Yes |
+| `interpolate-in-contexts` | [`interpolate.rs`](../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs) | Yes |
+| `interpolate-receivers` | [`interpolate.rs`](../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs) | Yes |
+| `interpolate-then-a-call` | [`interpolate.rs`](../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs) | Yes |
 | `is-in` | [`membership.rs`](../../crates/dageist-polars/fuzz/tests/grids/membership.rs) | Yes |
 | `is-in-original-operands` | [`membership.rs`](../../crates/dageist-polars/fuzz/tests/grids/membership.rs) | Yes |
 | `item-counts-in-contexts` | [`single_value.rs`](../../crates/dageist-polars/fuzz/tests/grids/single_value.rs) | Yes |

@@ -174,10 +174,11 @@ enum Plain {
     MergeSorted,
     Update,
     MatchToSchema,
+    Interpolate,
 }
 
 impl Plain {
-    const ALL: [Self; 36] = [
+    const ALL: [Self; 37] = [
         Self::Reverse,
         Self::Head,
         Self::Limit,
@@ -214,6 +215,7 @@ impl Plain {
         Self::MergeSorted,
         Self::Update,
         Self::MatchToSchema,
+        Self::Interpolate,
     ];
 
     const fn id(self) -> &'static str {
@@ -254,6 +256,7 @@ impl Plain {
             Self::MergeSorted => "LazyFrame.merge_sorted",
             Self::Update => "LazyFrame.update",
             Self::MatchToSchema => "LazyFrame.match_to_schema",
+            Self::Interpolate => "LazyFrame.interpolate",
         }
     }
 }
@@ -267,7 +270,11 @@ impl DrawnContext {
     /// only where `DAGEIST_FUZZ_FOCUS` names `LazyFrame.group_by`, for a campaign without a
     /// focus finds disagreements that the grids and the limits of the grouping do not settle. The
     /// step `set_sorted` is drawn only where a focus names it, as `Expr.set_sorted` is: a
-    /// campaign's random rows make its claim false.
+    /// campaign's random rows make its claim false. So is the step `interpolate`, as
+    /// `Expr.interpolate` is: Polars panics where it reads the values of such a call of a
+    /// `Boolean` or of an array of temporal values as the dtype of its schema, such as beside a
+    /// null that stands before a value; whether it does depends on the engine and the count of
+    /// threads. A campaign's random rows hold such values.
     const ALL: [(usize, Self); 46] = [
         (22, Self::Select),
         (8, Self::WithColumns),
@@ -573,6 +580,9 @@ fn methods() -> Vec<&'static Entry> {
 /// `item` is one as well: the rows of a campaign decide whether it follows one value, and three
 /// rows are not one, so that the rows refuse nearly every case; the grids of `item` cross it on
 /// tables of each count. `list.item` is held back with the other methods of nested dtypes.
+/// `interpolate` is one too: the rows, the engine and the count of threads decide whether Polars
+/// panics, such as on a `Boolean` with a null that stands before a value, which a campaign's rows
+/// hold; the grids of `interpolate` cross it on each kind of rows.
 fn is_held_back(entry: &Entry) -> bool {
     dageist_catalog::Counting::of(entry, &[]).is_some()
         || is_a_range_for_each_row(entry.id().as_str())
@@ -584,6 +594,7 @@ fn is_held_back(entry: &Entry) -> bool {
                 | "Expr.exclude"
                 | "Expr.str.json_decode"
                 | "Expr.item"
+                | "Expr.interpolate"
         )
         || is_of_nested_dtypes(entry.id().as_str())
         || makes_or_reads_structs(entry)
@@ -1278,7 +1289,8 @@ impl Gen<'_> {
             | Plain::Median
             | Plain::Sum
             | Plain::NullCount
-            | Plain::Count => {}
+            | Plain::Count
+            | Plain::Interpolate => {}
             Plain::Std | Plain::Var => {
                 if self.draw.chance(60) {
                     let ddof = self.draw.pick(&[0_i64, 1, 2, 3, 255]);
@@ -2769,14 +2781,18 @@ impl Gen<'_> {
         held: (Option<&Fields>, Option<&str>),
     ) -> Option<(Call, Next)> {
         let (fields, output_name) = held;
-        // The methods of lists and arrays, `json_decode` and `item` are drawn only where a focus
-        // names them, and are not in the pool otherwise, so that they take no draw from the cases
-        // of a campaign without one.
+        // The methods of lists and arrays, `json_decode`, `item` and `interpolate` are drawn only
+        // where a focus names them, and are not in the pool otherwise, so that they take no draw
+        // from the cases of a campaign without one.
         let methods: Vec<&Entry> = methods()
             .into_iter()
             .filter(|entry| {
                 let id = entry.id().as_str();
-                !(is_of_nested_dtypes(id) || matches!(id, "Expr.str.json_decode" | "Expr.item"))
+                !(is_of_nested_dtypes(id)
+                    || matches!(
+                        id,
+                        "Expr.str.json_decode" | "Expr.item" | "Expr.interpolate"
+                    ))
                     || self.focus.is_some_and(|focus| focus.holds(entry))
             })
             .collect();
@@ -4647,7 +4663,7 @@ mod tests {
     }
 
     /// The identifiers of the steps drawn for themselves, as the generator knows them.
-    const ALL_STEPS: [&str; 36] = [
+    const ALL_STEPS: [&str; 37] = [
         "LazyFrame.reverse",
         "LazyFrame.head",
         "LazyFrame.limit",
@@ -4684,6 +4700,7 @@ mod tests {
         "LazyFrame.merge_sorted",
         "LazyFrame.update",
         "LazyFrame.match_to_schema",
+        "LazyFrame.interpolate",
     ];
 
     /// The steps of [`ALL_STEPS`] that the catalogue holds, which the generator draws.
@@ -4712,7 +4729,7 @@ mod tests {
     }
 
     #[test]
-    fn every_step_that_is_drawn_for_itself_but_set_sorted_is_drawn_without_a_focus() {
+    fn every_step_that_is_drawn_for_itself_but_those_a_focus_names_is_drawn_without_one() {
         let mut drawn = std::collections::BTreeSet::new();
         for offset in 0..4000_u64 {
             let Some(case) = generate(&entropy(offset), None) else {
@@ -4727,7 +4744,7 @@ mod tests {
         }
         assert_eq!(drawn.into_iter().collect::<Vec<_>>(), {
             let mut every = steps();
-            every.retain(|id| *id != "LazyFrame.set_sorted");
+            every.retain(|id| !["LazyFrame.set_sorted", "LazyFrame.interpolate"].contains(id));
             every.sort_unstable();
             every
         });
@@ -4742,6 +4759,20 @@ mod tests {
                 case.document
                     .write()
                     .contains("\"entry\":\"LazyFrame.set_sorted\"")
+            })
+            .count();
+        assert!(drawn > 50, "{drawn} of 200 focused cases");
+    }
+
+    #[test]
+    fn a_focus_on_the_step_interpolate_draws_it() {
+        let focus = Focus::parse("LazyFrame.interpolate").unwrap().unwrap();
+        let drawn = (0..200_u64)
+            .filter_map(|offset| generate(&entropy(offset), Some(&focus)))
+            .filter(|case| {
+                case.document
+                    .write()
+                    .contains("\"entry\":\"LazyFrame.interpolate\"")
             })
             .count();
         assert!(drawn > 50, "{drawn} of 200 focused cases");

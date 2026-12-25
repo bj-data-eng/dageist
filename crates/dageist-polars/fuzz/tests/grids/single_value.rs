@@ -471,7 +471,7 @@ fn list_item_of_no_list_verdicts() -> Verdicts<Outcome> {
 
 /// The columns whose dtype, or whose values' dtype, has a unit, a zone or a precision that the
 /// walk does not follow, but gives the dtype of the class that the tables measured.
-const UNFOLLOWED_PARTS: [&str; 21] = [
+pub(super) const UNFOLLOWED_PARTS: [&str; 21] = [
     "Datetime(ms)",
     "Datetime(ns)",
     "Datetime(ms, UTC)",

@@ -21,7 +21,7 @@ use dageist_catalog::allowed::{
     Context, Nested, Outer, forbids_argument_of_classes, forbids_conversion, forbids_receiver,
     governing, rule_needs_boolean_end,
 };
-use dageist_catalog::allowed::{Inner, Representative};
+use dageist_catalog::allowed::{Inner, Representative, ResultDtype};
 use dageist_catalog::{
     Applies, Counting, Entry, Kind, Parameter, ParameterDefault, Shape as ParamShape,
 };
@@ -1650,6 +1650,22 @@ fn context_lines(
     })
 }
 
+/// The candidate of `interpolate` where the expression ends and the context needs a `Boolean`: a
+/// `Boolean` receiver by the method `nearest`, which keeps it. The method that the dtype table
+/// measures, `linear`, gives no `Boolean`: its schema says `Float64` of a `Boolean` and of an
+/// integer, and every other dtype keeps itself.
+fn nearest_boolean(id: &str, context: Context, expression_end: ExpressionEnd) -> Option<Candidate> {
+    (id == "Expr.interpolate" && expression_end == ExpressionEnd::Ends && needs_boolean(context))
+        .then_some(Candidate {
+            receiver: Representative::Boolean,
+            arguments: Vec::new(),
+            produces: Some(Produces {
+                result: ResultDtype::of_class(Representative::Boolean),
+                result_length: ResultLength::FrameLength,
+            }),
+        })
+}
+
 fn context_line(
     entry: &'static Entry,
     form: Option<Form>,
@@ -1680,7 +1696,10 @@ fn context_line(
             // Where the expression ends, a context that needs a `Boolean` is given a method that
             // gives one. Where it goes on, a test for a value follows, so the method that fits best
             // is measured.
-            let chosen = if expression_end == ExpressionEnd::Ends && needs_boolean(context) {
+            let nearest = nearest_boolean(id, context, expression_end);
+            let chosen = if let Some(candidate) = &nearest {
+                Some(candidate)
+            } else if expression_end == ExpressionEnd::Ends && needs_boolean(context) {
                 all.iter()
                     .find(|candidate| {
                         candidate.produces.as_ref().is_some_and(|produces| {
@@ -1711,6 +1730,9 @@ fn context_line(
                 .into_iter()
                 .map(|(name, word)| (name, Argument::Choice(word.to_owned())))
                 .collect();
+            if nearest.is_some() {
+                given.push(("method", Argument::Choice("nearest".to_owned())));
+            }
             // `json_decode` gives the dtype it is given, whatever it follows: where the
             // expression ends and the context needs a `Boolean`, it is given that dtype, as no
             // receiver of the dtype table gives it one.

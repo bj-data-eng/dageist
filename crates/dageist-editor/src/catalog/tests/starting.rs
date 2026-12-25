@@ -228,6 +228,7 @@ fn a_step_that_subsets_or_numbers_a_table_is_added_with_only_what_it_cannot_do_w
         "LazyFrame.drop_nulls",
         "LazyFrame.first",
         "LazyFrame.head",
+        "LazyFrame.interpolate",
         "LazyFrame.last",
         "LazyFrame.limit",
         "LazyFrame.reverse",
@@ -476,8 +477,8 @@ fn every_argument_a_new_step_is_added_with_is_a_parameter_of_its_entry() {
         .iter()
         .filter_map(|entry| step_entry(entry, &frame).map(|added| (entry, added)))
         .collect();
-    // The fifty-one steps of the catalogue.
-    assert_eq!(steps.len(), 51);
+    // The fifty-two steps of the catalogue.
+    assert_eq!(steps.len(), 52);
     for (entry, added) in steps {
         for (name, _) in added.arguments() {
             assert!(

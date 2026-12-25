@@ -159,16 +159,8 @@ pub fn left_out() -> &'static [LeftOut] {
 //
 // Items marked `NotYetCatalogued` that wait for something, and what:
 //
-// - `Expr.interpolate` gives as many values as it follows, but whether Polars takes a column
-//   depends on its rows: it interpolates a column of `Boolean` that holds no null to a `Float64`
-//   and panics on one that holds a null, and the method `nearest` does the same for strings and
-//   arrays, where the tables measured the sample's rows, which hold a null, and refuse them. A
-//   column that holds no null is accepted by Polars and refused by the tables, so it waits for a
-//   way to say that a column holds no null.
 // - `Expr.interpolate_by` refuses a key that holds a null at execution, with "null values in `by`
-//   column are not yet supported", which no dtype tells, and `Expr.interpolate` is accepted or
-//   refused by the rows alike, as the note before it says: they wait for a way to say that a column
-//   holds no null.
+//   column are not yet supported", which no dtype tells.
 // - `Expr.struct.with_fields`, `Expr.struct.eval` and `polars.field` take a body whose `field(...)`
 //   reads the fields of the one struct it is a body of, the shape that `list.eval` is of lists: a
 //   position that no table is measured in and that gives what its body gives. They wait for the
@@ -266,7 +258,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.ext.storage", Reason::NotYetCatalogued),
     LeftOut::new("Expr.ext.to", Reason::NotYetCatalogued),
     LeftOut::new("Expr.inspect", Reason::NeverOffered),
-    LeftOut::new("Expr.interpolate", Reason::NotYetCatalogued),
     LeftOut::new("Expr.interpolate_by", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.__getitem__", Reason::NeverOffered),
     LeftOut::new("Expr.list.agg", Reason::NotYetCatalogued),
@@ -336,7 +327,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.from_lazyframe_resolver", Reason::PythonObject),
     LeftOut::new("LazyFrame.group_by_dynamic", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.inspect", Reason::NeverOffered),
-    LeftOut::new("LazyFrame.interpolate", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.lazy", Reason::NeverOffered),
     LeftOut::new("LazyFrame.map_batches", Reason::TakesPythonFunction),
     LeftOut::new("LazyFrame.pipe", Reason::TakesPythonFunction),

@@ -1134,6 +1134,7 @@ fn every_step_of_the_list_that_can_be_added_is_named() {
         "gather_every",
         "group_by",
         "head",
+        "interpolate",
         "join",
         "join_asof",
         "join_where",

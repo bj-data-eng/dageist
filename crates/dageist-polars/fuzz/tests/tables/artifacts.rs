@@ -180,10 +180,11 @@ enum RowsSaid {
 }
 
 /// The entries that are measured on rows of their own, as the headers of the tables name them.
-const OWN_ROWS_SAID: [&str; 3] = [
+const OWN_ROWS_SAID: [&str; 4] = [
     "Where Polars refuses a dtype of an entry on the three rows, the entry is measured on rows of",
-    "its own: `str.json_decode` on the JSON `null`, `item` on the first value of the column, which",
-    "is one value on each table, the empty one too, and `list.item` on lists of one value.",
+    "its own: `str.json_decode` on the JSON `null`, `interpolate` on a column with no null,",
+    "`item` on the first value of the column, which is one value on each table, the empty one too,",
+    "and `list.item` on lists of one value.",
 ];
 
 fn file(header: &str, mut lines: Vec<String>) -> String {
@@ -258,7 +259,8 @@ pub(super) fn files(generated: &Generated, release: &Release) -> [(&'static str,
         "how many values a column that holds one gives is for the rows to say. The result of an allowed",
         "method is what it gives on its own. `col` and `lit` are measured, where the expression ends and",
         "a `Boolean` is needed, on a `Boolean` column and literal, and on a column of integers",
-        "and the literal `1` otherwise. Where the expression ends in a join key, the other table's key",
+        "and the literal `1` otherwise. `interpolate` is measured there on a `Boolean` column by",
+        "`method=nearest`, which keeps it. Where the expression ends in a join key, the other table's key",
         "has the dtype the key has. `join_right` is evaluated against the other table, whose",
         "columns are named differently from the left table's; `pivot_aggregate` starts from",
         "`element()`, and a method's arguments there are nulls of their dtype. `group_key`,",

@@ -407,6 +407,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.hist", Build::Expression(values::hist)),
     ("Expr.implode", Build::Expression(ordering::implode)),
     ("Expr.index_of", Build::Expression(ordering::index_of)),
+    ("Expr.interpolate", Build::Expression(values::interpolate)),
     ("Expr.is_between", Build::Expression(arithmetic::is_between)),
     ("Expr.is_close", Build::Expression(arithmetic::is_close)),
     (
@@ -908,6 +909,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ),
     ("LazyFrame.group_by", Build::Grouping(groups::group_by)),
     ("LazyFrame.head", Build::Frame(frames::frame_head)),
+    (
+        "LazyFrame.interpolate",
+        Build::Frame(frames::frame_interpolate),
+    ),
     ("LazyFrame.join", Build::Frame(frames::join)),
     (
         "LazyFrame.join_asof",

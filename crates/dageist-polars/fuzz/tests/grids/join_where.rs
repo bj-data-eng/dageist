@@ -2483,7 +2483,7 @@ fn the_engine_takes_the_elementwise_predicates_of_join_where() {
 
 /// The calls that the engine refuses as not elementwise with the arguments of the receiver's
 /// class.
-const NOT_ELEMENTWISE_CALLS: [&str; 118] = [
+const NOT_ELEMENTWISE_CALLS: [&str; 119] = [
     "Expr.all",
     "Expr.any",
     "Expr.append",
@@ -2527,6 +2527,7 @@ const NOT_ELEMENTWISE_CALLS: [&str; 118] = [
     "Expr.head",
     "Expr.hist",
     "Expr.implode",
+    "Expr.interpolate",
     "Expr.is_duplicated",
     "Expr.is_empty",
     "Expr.is_first_distinct",

@@ -2909,6 +2909,24 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.interpolate",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.interpolate` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.is_between",
       "verdict": {
         "kind": "refused",

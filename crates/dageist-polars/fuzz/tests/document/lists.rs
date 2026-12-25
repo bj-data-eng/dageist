@@ -442,6 +442,17 @@ fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
                     {
                         continue;
                     }
+                    // The linear `interpolate` of a `Boolean`, which `all` and `any` give, or of
+                    // an `Array` of dates gives the values under the dtype of the schema, on which
+                    // Polars can panic (a Polars bug candidate, #292), which the grids of
+                    // `interpolate` name for each such dtype: it is no panic of these methods.
+                    if follower == "Expr.interpolate"
+                        && (matches!(name, "all" | "any")
+                            || class == Representative::Array(Inner::Date)
+                                && matches!(name, "reverse" | "sort"))
+                    {
+                        continue;
+                    }
                     asked += 1;
                     let methods = vec![base.clone(), method.clone()];
                     let (value, _) = step_of(context, &column, methods);
@@ -823,6 +834,16 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
                         // order (a Polars bug candidate, #292), which the grids of `value_reads`
                         // name for every class: it is no panic of a receiver of two levels.
                         if label == "Expr.rle" && after.is_some() {
+                            continue;
+                        }
+                        // The linear `interpolate` of an array of lists of dates gives the dates
+                        // as integers under the dtype of the schema, on which Polars can panic (a
+                        // Polars bug candidate, #292): the grids of `interpolate` name it for
+                        // arrays of dates.
+                        if label == "Expr.interpolate"
+                            && root == "alone"
+                            && column == "two_alist_Date"
+                        {
                             continue;
                         }
                         asked += 1;

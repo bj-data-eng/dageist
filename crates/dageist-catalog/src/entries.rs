@@ -7,10 +7,10 @@
 use crate::choices::{
     AMBIGUOUS, APPROX_QUANTILE_METHOD, ASOF_STRATEGY, BUILD_SIDE, BUSINESS_ROLL, CLOSED,
     COLUMN_NAMING, CORRELATION_METHOD, DATE_DIFF_UNIT, EPOCH_UNIT, ERROR_TIGHTNESS, EXTRA_COLUMNS,
-    FILL_STRATEGY, HOW, JOIN_WHERE_HOW, MAINTAIN_ORDER, MAPPING_STRATEGY, MISSING_COLUMNS,
-    NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE,
-    SEARCH_SIDE, STRING_ENCODING, TIME_UNIT, UNICODE_FORM, UNIQUE_KEEP, UPCAST, UPDATE_HOW,
-    VALIDATE,
+    FILL_STRATEGY, HOW, INTERPOLATION, JOIN_WHERE_HOW, MAINTAIN_ORDER, MAPPING_STRATEGY,
+    MISSING_COLUMNS, NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD,
+    ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, STRING_ENCODING, TIME_UNIT, UNICODE_FORM,
+    UNIQUE_KEEP, UPCAST, UPDATE_HOW, VALIDATE,
 };
 
 use super::{
@@ -256,6 +256,14 @@ const EWM_HALF_LIFE: Parameter = required("half_life", Kind::Duration, Shape::On
 
 /// `allow_empty` of `item`: whether no value gives a null and not an error.
 const ALLOW_EMPTY: Parameter = boolean("allow_empty", "False").keyword_only();
+
+/// `method` of `interpolate`.
+const INTERPOLATION_METHOD: Parameter = optional(
+    "method",
+    Kind::Choice(INTERPOLATION),
+    Shape::One,
+    "'linear'",
+);
 
 /// `ddof` of a rolling standard deviation and variance: Python takes it by its name only there.
 const ROLLING_DDOF: Parameter = DDOF.keyword_only();
@@ -1877,6 +1885,14 @@ pub(super) const ENTRIES: &[Entry] = &[
             .with_role(Role::Filler)
             .not_broadcasting()
             .reading_a_scalar(ScalarForm::Scalar)],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.interpolate"),
+        family: Family::Nulls,
+        accepts: ANY,
+        parameters: &[INTERPOLATION_METHOD],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -4215,6 +4231,14 @@ pub(super) const ENTRIES: &[Entry] = &[
             Shape::One,
             "5",
         )],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.interpolate"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
     },

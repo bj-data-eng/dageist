@@ -604,6 +604,10 @@ fn keys_known() -> Vec<Known<Kind>> {
         known_a_float_key("form"),
         known_a_key_without_dtype_beside_an_ewm_by_method("form"),
         known_cast_target_the_document_cannot_write("form"),
+        super::interpolate::known_of_a_group(Pattern::new().one_of(
+            "form",
+            ["Expr.interpolate", "Expr.interpolate and n, two keys"],
+        )),
         super::business_days::a_date_that_is_no_business_day(
             Kind::PolarsRefusesOnly,
             methods("form", &["Expr.dt.add_business_days"]).is("class", "Date"),
@@ -1030,6 +1034,14 @@ fn what_does_not_aggregate_in_agg_is_what_polars_says_and_gives_a_list_of_its_dt
     ];
     known.extend(known_measured_in_a_select());
     known.extend(known_group_arguments("then"));
+    known.push(super::interpolate::known_of_a_group(Pattern::new().one_of(
+        "then",
+        [
+            "Expr.interpolate",
+            "Expr.first, Expr.interpolate",
+            "Expr.interpolate, Expr.first",
+        ],
+    )));
     listed_verdicts().assert_agree(&known, 300);
 }
 
@@ -1491,6 +1503,10 @@ fn predicates_known() -> Vec<Known<Kind>> {
         known_a_duration_window_beside_an_integer_key("predicate"),
         known_a_float_key("predicate"),
         known_a_key_without_dtype_beside_an_ewm_by_method("predicate"),
+        super::interpolate::known_of_a_group(Pattern::new().one_of(
+            "predicate",
+            ["the first, Expr.interpolate", "the values, Expr.interpolate"],
+        )),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().starts("predicate", "a null of"),

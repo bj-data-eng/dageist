@@ -2165,6 +2165,11 @@ hint = "pairs that map an old column name to a new name"
 name = "strict"
 hint = "raise an error if a column name is not in the schema"
 
+[entries."LazyFrame.interpolate"]
+name = "interpolate"
+hint = "nulls between two values filled by linear interpolation"
+head = "Interpolate"
+
 [entries."LazyFrame.reverse"]
 name = "reverse"
 hint = "rows in reverse order"
@@ -3395,6 +3400,18 @@ hint = "number of consecutive nulls to forward fill"
 [entries."Expr.has_nulls"]
 name = "has_nulls"
 hint = "true if the column contains a null"
+
+[entries."Expr.interpolate"]
+name = "interpolate"
+hint = "nulls between two values filled by interpolation"
+
+[entries."Expr.interpolate".parameters.method]
+name = "method"
+hint = "linear values, or the nearest value"
+
+[entries."Expr.interpolate".parameters.method.choices]
+linear = "linear"
+nearest = "nearest"
 
 [entries."Expr.is_between"]
 name = "is_between"

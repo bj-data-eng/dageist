@@ -20,6 +20,7 @@ mod frame_rows;
 mod gathering;
 mod grouping;
 mod horizontal;
+mod interpolation;
 mod json_decode;
 mod list_literals;
 mod list_pairs;
