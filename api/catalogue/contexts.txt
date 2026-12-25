@@ -63,6 +63,8 @@
 # The rules column names the rules that govern the line, which dageist holds and Polars
 # does not. The outcome is Polars' alone, whatever the rules say. The rules are:
 #   alias-is-no-join-key: A join key or a `join_where` predicate must not hold `alias`, nor what adds one: `pl.row_index`, `pl.ones`, `pl.zeros`, `pl.date`, `pl.time`, `pl.cum_sum_horizontal`, `pl.arg_sort_by` or a field of `pl.struct` given by name. Add the column with `with_columns` in a step before the join, rename it with a `name` method, or remove the alias from a predicate.
+#   align-shared-columns-are-keys: An `align` word of `how` takes a column of two tables or more only where every table has it, as a key of the alignment. Rename or remove the column in a step before, or add it to the tables that lack it.
+#   align-takes-a-common-column: An `align` word of `how` takes tables that have a column in common, which it aligns their rows by. Give each table that column, or use another `how`.
 #   angle-is-not-of-a-struct: `arctan2` does not take a `Struct` as `y` or `x`. Apply it to a field, as `struct.field("a")` does, or to another column.
 #   append-without-upcast-meets-one-dtype: The expression and `other` of `append` with `upcast=False` must have one dtype. Cast them to one dtype, or set `upcast=True`.
 #   array-cut-is-of-a-constant: `n`, `offset` and `length` of `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` must be integer constants: an integer literal, a literal with an integer dtype, a cast of one to an integer dtype, or a difference of them. Write an integer literal, or set `as_array=False`.

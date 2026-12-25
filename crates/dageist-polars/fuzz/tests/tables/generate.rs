@@ -2452,18 +2452,19 @@ fn option_step(
 }
 
 /// The second table of a `concat` given `options`: the columns of the table itself for the forms
-/// that put rows below one another, and for the horizontal forms a column of another name.
+/// that put rows below one another, for the horizontal forms a column of another name, and for the
+/// align forms the other table, which has the columns `key` and `u` of the table.
 fn put_beside(frames: &Frames, empty: bool, options: &[(&'static str, Argument)]) -> LazyFrame {
-    let horizontal = options.iter().any(|(name, argument)| {
-        *name == "how"
-            && matches!(argument, Argument::Choice(word) if word.starts_with("horizontal"))
+    let how = options.iter().find_map(|(name, argument)| match argument {
+        Argument::Choice(word) if *name == "how" => Some(word.as_str()),
+        _ => None,
     });
-    if horizontal {
-        frames
+    match how {
+        Some(word) if word.starts_with("horizontal") => frames
             .left(empty)
-            .select([polars::prelude::col("u").alias("v")])
-    } else {
-        frames.left(empty)
+            .select([polars::prelude::col("u").alias("v")]),
+        Some(word) if word.starts_with("align") => frames.other(empty),
+        _ => frames.left(empty),
     }
 }
 

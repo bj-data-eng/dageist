@@ -774,6 +774,14 @@
       "statement": "A join key or a `join_where` predicate must not hold `alias`, nor what adds one: `pl.row_index`, `pl.ones`, `pl.zeros`, `pl.date`, `pl.time`, `pl.cum_sum_horizontal`, `pl.arg_sort_by` or a field of `pl.struct` given by name. Add the column with `with_columns` in a step before the join, rename it with a `name` method, or remove the alias from a predicate."
     },
     {
+      "name": "align-shared-columns-are-keys",
+      "statement": "An `align` word of `how` takes a column of two tables or more only where every table has it, as a key of the alignment. Rename or remove the column in a step before, or add it to the tables that lack it."
+    },
+    {
+      "name": "align-takes-a-common-column",
+      "statement": "An `align` word of `how` takes tables that have a column in common, which it aligns their rows by. Give each table that column, or use another `how`."
+    },
+    {
       "name": "angle-is-not-of-a-struct",
       "statement": "`arctan2` does not take a `Struct` as `y` or `x`. Apply it to a field, as `struct.field(\"a\")` does, or to another column."
     },

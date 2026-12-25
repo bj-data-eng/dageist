@@ -20277,7 +20277,7 @@
         {
           "name": "how",
           "shown": "how",
-          "hint": "vertical forms put the rows below one another, horizontal forms the columns side by side; relaxed forms cast to a supertype, diagonal forms fill missing columns with null",
+          "hint": "vertical forms put the rows below one another, horizontal forms the columns side by side, align forms join the tables by the columns every table has; relaxed forms cast to a supertype, diagonal forms fill missing columns with null",
           "kind": {
             "kind": "choice",
             "words": [
@@ -20304,6 +20304,26 @@
               {
                 "word": "horizontal_extend",
                 "shown": "horizontal_extend"
+              },
+              {
+                "word": "align",
+                "shown": "align"
+              },
+              {
+                "word": "align_full",
+                "shown": "align_full"
+              },
+              {
+                "word": "align_inner",
+                "shown": "align_inner"
+              },
+              {
+                "word": "align_left",
+                "shown": "align_left"
+              },
+              {
+                "word": "align_right",
+                "shown": "align_right"
               }
             ]
           },

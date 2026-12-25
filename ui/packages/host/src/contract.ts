@@ -755,6 +755,8 @@ export const RULE_NAMES = [
   'angle-is-not-of-a-struct',
   'append-without-upcast-meets-one-dtype',
   'concat-arr-meets-one-dtype',
+  'align-shared-columns-are-keys',
+  'align-takes-a-common-column',
   'concat-casts-to-the-supertype',
   'concat-decimals-are-one-dtype',
   'concat-takes-no-strict',

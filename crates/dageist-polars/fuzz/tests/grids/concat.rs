@@ -7,7 +7,8 @@
 //! to the supertype of all of them, and the horizontal forms put the columns side by side. The walk
 //! refuses, by rules, other column names or orders in `vertical`, two `Decimal` precisions or
 //! scales of a column in `vertical` and `diagonal`, a column that does not cast to the supertype in
-//! a relaxed form, and `strict`. It leaves every other refusal of Polars to Polars.
+//! a relaxed form, `strict`, and in an align form tables with no column in common and a column of
+//! two tables or more that some table lacks. It leaves every other refusal of Polars to Polars.
 //!
 //! What the grids cross, each on tables with rows and with none, in Polars' in-memory and streaming
 //! engines:
@@ -17,12 +18,12 @@
 //!   column in three tables can differ from those of its pairs;
 //! - three tables of a `Boolean`, a number and a struct of one field, a cast that two tables do not
 //!   give;
-//! - three tables of which one lacks the column or has no columns, in the diagonal forms, for every
-//!   pair of that set of dtypes in the other two;
+//! - three tables of which one lacks the column or has no columns, in the diagonal and the align
+//!   forms, for every pair of that set of dtypes in the other two;
 //! - two tables with a `Decimal` column inside a list, an array and a struct, of one scale and of
 //!   two, in every `how` that reads a dtype;
-//! - one, two and three tables that differ in the names, the order and the number of their columns,
-//!   and in their heights, in every `how`;
+//! - one to four tables that differ in the names, the order and the number of their columns, and in
+//!   their heights, in every `how`;
 //! - `rechunk`, `parallel` and `strict` in every `how`.
 //!
 //! The grids compare what is allowed and refused. The value tests of the builder hold the rows.
@@ -388,7 +389,7 @@ fn triples_verdicts() -> Verdicts<Outcome> {
 }
 
 // ---------------------------------------------------------------------------
-// A table that lacks the column, in the diagonal forms
+// A table that lacks the column, in the diagonal and the align forms
 
 #[derive(Default, Clone)]
 struct Lacking {
@@ -423,7 +424,7 @@ fn lacking_verdicts() -> Verdicts<Outcome> {
         )
         .axis(
             hows_of_dtypes().keep_unless(|_, how| {
-                (!how.starts_with("diagonal")).then(|| {
+                how.starts_with("vertical").then(|| {
                     "it takes no table that lacks a column; the grid of the schemas holds it"
                         .to_owned()
                 })
@@ -462,7 +463,7 @@ fn lacking_verdicts() -> Verdicts<Outcome> {
 type Shape = &'static [&'static [&'static str]];
 
 fn shapes() -> Choices<Shape> {
-    let shapes: [(&str, Shape); 19] = [
+    let shapes: [(&str, Shape); 20] = [
         ("one table", &[&["k", "v"]]),
         ("the same", &[&["k", "v"], &["k", "v"]]),
         ("another order", &[&["k", "v"], &["v", "k"]]),
@@ -491,6 +492,10 @@ fn shapes() -> Choices<Shape> {
         ("three, one of no column", &[&["k"], &[], &["v"]]),
         ("three, two of no column", &[&["k", "v"], &[], &[]]),
         ("a name of the form ^...$", &[&["k", "^k$"], &["k", "^k$"]]),
+        (
+            "four, the same",
+            &[&["k", "v"], &["k", "v"], &["k", "v"], &["k", "v"]],
+        ),
     ];
     Choices::of("shape", shapes)
 }
@@ -657,6 +662,38 @@ const AS_THEY_ARE: [&str; 2] = ["vertical", "diagonal"];
 /// The words of `how` that cast each column to its supertype.
 const RELAXED: [&str; 2] = ["vertical_relaxed", "diagonal_relaxed"];
 
+/// The words of `how` that align the rows by the columns every table has.
+const ALIGN: [&str; 5] = [
+    "align",
+    "align_full",
+    "align_inner",
+    "align_left",
+    "align_right",
+];
+
+/// The cells Polars refuses because the dtypes of a key of an alignment differ, under `pattern`.
+fn keys_of_two_dtypes(pattern: Pattern) -> Known<Kind> {
+    Known::new(
+        Kind::PolarsRefusesOnly,
+        pattern.one_of("how", ALIGN),
+        "Polars refuses a join of a key of two dtypes that it does not cast to one another, at \
+         schema resolution, and the walk leaves the dtypes of the keys of an alignment to Polars",
+    )
+    .saying("datatypes of join keys don't match")
+}
+
+/// The cells the walk refuses for a column of two tables that some table lacks, under `pattern`.
+fn a_column_is_no_key(pattern: Pattern) -> Known<Kind> {
+    Known::new(
+        Kind::WalkRefusesOnly,
+        pattern.one_of("how", ALIGN),
+        "stricter by design: Polars joins the tables on the columns every table has, and keeps of \
+         a column that two of the three tables have the values of the earlier one alone, with no \
+         error (a Polars bug candidate, #292)",
+    )
+    .saying("align-shared-columns-are-keys")
+}
+
 /// The cells Polars refuses because the dtypes of a column differ, under `pattern`.
 fn dtypes_differ(pattern: Pattern) -> Known<Kind> {
     Known::new(
@@ -712,6 +749,7 @@ fn a_concat_of_every_pair_of_dtypes_is_what_polars_says() {
         &[
             dtypes_differ(unequal()),
             no_supertype(unequal()),
+            keys_of_two_dtypes(unequal()),
             no_value_is_cast(unequal().one_of(
                 "rows",
                 [
@@ -733,6 +771,7 @@ fn a_concat_of_three_dtypes_is_what_polars_says() {
         &[
             dtypes_differ(Pattern::new()),
             no_supertype(Pattern::new()),
+            keys_of_two_dtypes(Pattern::new()),
             no_value_is_cast(Pattern::new().is("rows", "no rows")),
             decimals_of_two_dtypes(Pattern::new()),
         ],
@@ -747,6 +786,7 @@ fn a_concat_of_tables_that_lack_a_column_is_what_polars_says() {
             dtypes_differ(Pattern::new()),
             no_supertype(Pattern::new()),
             decimals_of_two_dtypes(Pattern::new()),
+            a_column_is_no_key(Pattern::new().is("it has", "the key alone")),
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
@@ -898,7 +938,13 @@ fn nested_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn a_concat_of_decimals_inside_another_dtype_is_what_polars_says() {
-    nested_verdicts().assert_agree(&[decimals_of_two_dtypes(Pattern::new())], 150);
+    nested_verdicts().assert_agree(
+        &[
+            decimals_of_two_dtypes(Pattern::new()),
+            keys_of_two_dtypes(Pattern::new()),
+        ],
+        150,
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -949,6 +995,7 @@ fn a_concat_of_a_boolean_a_number_and_a_struct_is_what_polars_says() {
     through_verdicts().assert_agree(
         &[
             dtypes_differ(Pattern::new()),
+            keys_of_two_dtypes(Pattern::new()),
             no_value_is_cast(Pattern::new().is("rows", "no rows")),
         ],
         16,
@@ -1013,6 +1060,23 @@ fn a_concat_of_each_pair_of_schemas_is_what_polars_says() {
         &[
             a_name_stands_twice(Pattern::new()),
             relaxed_schemas_differ(Pattern::new()),
+            a_column_is_no_key(Pattern::new().one_of(
+                "shape",
+                [
+                    "three, a column in two of them",
+                    "three, a column in the first and the third",
+                ],
+            )),
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new()
+                    .one_of("how", ALIGN)
+                    .is("shape", "a name of the form ^...$"),
+                "Polars reads a key named as the form `^...$` as a pattern, as Python's join of \
+                 that name does, so that the key `^k$` stands for `k` a second time, which Polars \
+                 refuses at schema resolution; the walk reads names as they are written",
+            )
+            .saying("joining with repeated key names"),
             heights_differ(Pattern::new().one_of("shape", of_other_names)),
             Known::new(
                 Kind::PolarsRefusesOnly,

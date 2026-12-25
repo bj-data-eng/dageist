@@ -562,6 +562,15 @@ pub enum Rule {
     ConcatCastsToTheSupertype,
     /// `concat` and `union` take no `strict`, which Polars deprecates.
     ConcatTakesNoStrict,
+    /// `concat` and `union` with an `align` word, of two tables or more, take tables that have a
+    /// column in common: Python refuses them otherwise as it builds the call, with "'align'
+    /// strategy requires at least one common column".
+    AlignTakesACommonColumn,
+    /// `concat` and `union` with an `align` word take a column that two tables or more have in
+    /// every table, so that it is a key of the alignment: Python joins the tables on the columns
+    /// every table has, and Polars drops the values of a later table in a column that is no key,
+    /// with no error, or refuses the join for a duplicate column name.
+    AlignSharedColumnsAreKeys,
     /// The columns an `unpivot` turns into the one column of values have a supertype, as Polars
     /// finds it by taking each after the ones before: a `Binary`, a `Categorical` or an `Enum` has
     /// one with a `String`, the dtype `Null` and its own dtype, and with no other. Polars 2.2.0 and
@@ -850,8 +859,10 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 128] = [
+    pub const ALL: [Self; 130] = [
         Self::AliasIsNoJoinKey,
+        Self::AlignSharedColumnsAreKeys,
+        Self::AlignTakesACommonColumn,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
         Self::ArrayCutIsOfAConstant,
@@ -998,6 +1009,8 @@ impl Rule {
             Self::ElementDtypeIsImplemented => "element-dtype-is-implemented",
             Self::ElementDtypeIsMeasured => "element-dtype-is-measured",
             Self::AliasIsNoJoinKey => "alias-is-no-join-key",
+            Self::AlignSharedColumnsAreKeys => "align-shared-columns-are-keys",
+            Self::AlignTakesACommonColumn => "align-takes-a-common-column",
             Self::NameKeepNeedsAColumn => "name-keep-needs-a-column",
             Self::AngleIsNotOfAStruct => "angle-is-not-of-a-struct",
             Self::AppendWithoutUpcastMeetsOneDtype => "append-without-upcast-meets-one-dtype",

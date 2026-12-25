@@ -1366,6 +1366,8 @@ pub dageist_engine_contract::Root::Hole
 pub dageist_engine_contract::Root::Input(alloc::string::String)
 pub enum dageist_engine_contract::Rule
 pub dageist_engine_contract::Rule::AliasIsNoJoinKey
+pub dageist_engine_contract::Rule::AlignSharedColumnsAreKeys
+pub dageist_engine_contract::Rule::AlignTakesACommonColumn
 pub dageist_engine_contract::Rule::AngleIsNotOfAStruct
 pub dageist_engine_contract::Rule::AppendWithoutUpcastMeetsOneDtype
 pub dageist_engine_contract::Rule::ArrayCutIsOfAConstant
@@ -1494,7 +1496,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 128]
+pub const dageist_engine_contract::Rule::ALL: [Self; 130]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

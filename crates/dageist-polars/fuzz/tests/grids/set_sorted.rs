@@ -424,7 +424,8 @@ const JOIN_WHERE_STEPS: [&str; 2] = [
 /// The catalogued steps that follow a claim: every step of a table, a join of every `how`, and an
 /// asof join, a `join_where` by an inequality, a merge and an update by the column, the other
 /// table of each as it is and holding the claim too. A `concat` puts that table below the table of
-/// the cell.
+/// the cell, and aligns the two by `align` and by `align_right`, which join them on every
+/// column and sort the rows by those.
 fn afters() -> Vec<After> {
     let mut steps = vec![
         after("sort as claimed", |claim| {
@@ -703,6 +704,16 @@ fn afters() -> Vec<After> {
             |_| put_together("polars.concat", "vertical"),
         ),
         after_join(
+            "concat, align",
+            "concat, align, the other table marked",
+            |_| put_together("polars.concat", "align"),
+        ),
+        after_join(
+            "concat, align_right",
+            "concat, align_right, the other table marked",
+            |_| put_together("polars.concat", "align_right"),
+        ),
+        after_join(
             "update on the column",
             "update on the column, the other table marked",
             |claim| {
@@ -745,6 +756,16 @@ fn after_axis() -> Choices<usize> {
         "`concat` with `horizontal` or `horizontal_extend`",
         "every column name of one table is in the other, which Polars refuses side by side \
          whatever the claim",
+    )
+    .leave_out(
+        "`concat` with `align_full`",
+        "it is built as `align` is, with a full join",
+    )
+    .leave_out(
+        "`concat` with `align_inner` or `align_left`",
+        "the plan of each differs from that of `align` in the type of its join alone, on tables \
+         with rows and with none. The join is on every column, more than a claim names, so that \
+         no engine of Polars joins by the order of the claim",
     )
 }
 
@@ -1644,6 +1665,33 @@ fn known_of_a_lacking_column() -> Vec<Known<Kind>> {
             "`clear` takes no row of the plan, and Polars accepts it after a claim of a column the \
              table lacks, on a table with rows and on one with none: the walk refuses the claim, \
              which is wrong whatever the rows, stricter by design",
+        ),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            streaming().is("data", "no rows").one_of(
+                "step",
+                [
+                    "concat, align",
+                    "concat, align, the other table marked",
+                    "concat, align_right, the other table marked",
+                ],
+            ),
+            "on a table with no rows the streaming engine, which the one Polars picks may be, \
+             accepts a claim of a column the table lacks before an `align` of `concat` and \
+             before its `align_right` with the other table marked: the walk refuses the claim, \
+             which is wrong whatever the rows, stricter by design",
+        ),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            streaming()
+                .is("data", "no rows")
+                .is("column", "Null")
+                .is("step", "concat, align_right"),
+            "where the column that the claim names beside the missing one is of the `Null` dtype, \
+             the streaming engine, which the one Polars picks may be, also takes a table with no \
+             rows through an `align_right` of `concat` with the other table as it is, which it \
+             refuses for other dtypes: the walk refuses the claim, which is wrong whatever the \
+             rows, stricter by design",
         ),
         Known::new(
             Kind::WalkRefusesOnly,

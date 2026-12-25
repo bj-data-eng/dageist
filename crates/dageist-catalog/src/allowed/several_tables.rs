@@ -31,6 +31,9 @@ pub fn forbids_concat(how: &str, tables: &[&Schema]) -> Option<ConcatRefusal> {
         "diagonal" => other_decimals(tables),
         "vertical_relaxed" if other_columns(tables).is_none() => uncastable(tables),
         "diagonal_relaxed" => uncastable(tables),
+        "align" | "align_full" | "align_inner" | "align_left" | "align_right" => {
+            no_common_column(tables).or_else(|| a_shared_column_that_is_no_key(tables))
+        }
         _ => None,
     }
 }
@@ -62,6 +65,44 @@ fn other_columns(tables: &[&Schema]) -> Option<ConcatRefusal> {
                 listed(other)
             ),
         ),
+    })
+}
+
+/// Tables that have no column in common, which an `align` word aligns their rows by.
+fn no_common_column(tables: &[&Schema]) -> Option<ConcatRefusal> {
+    let common = all_names(tables)
+        .into_iter()
+        .any(|name| tables.iter().all(|table| table.get(name).is_some()));
+    (!common).then(|| ConcatRefusal {
+        table: 0,
+        column: None,
+        refused: (
+            Rule::AlignTakesACommonColumn,
+            "no column is in every table".to_owned(),
+        ),
+    })
+}
+
+/// A column that two tables or more have and some table lacks: it is no key of the alignment, and
+/// is refused at the second table that has it.
+fn a_shared_column_that_is_no_key(tables: &[&Schema]) -> Option<ConcatRefusal> {
+    all_names(tables).into_iter().find_map(|name| {
+        let held: Vec<usize> = tables
+            .iter()
+            .enumerate()
+            .filter_map(|(at, table)| table.get(name).map(|_| at))
+            .collect();
+        let &[_, second, ..] = held.as_slice() else {
+            return None;
+        };
+        (held.len() < tables.len()).then(|| ConcatRefusal {
+            table: second,
+            column: Some(name.to_owned()),
+            refused: (
+                Rule::AlignSharedColumnsAreKeys,
+                format!("column \"{name}\" is in some tables and not in all"),
+            ),
+        })
     })
 }
 

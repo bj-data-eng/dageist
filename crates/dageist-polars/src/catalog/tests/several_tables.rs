@@ -292,3 +292,149 @@ fn a_concat_that_polars_cannot_resolve_leaves_its_tables_usable() {
         assert_eq!(integers(&run(other), "k"), [Some(1)], "{how}");
     }
 }
+
+/// A table of the key `k` and a column `name` of its values.
+fn keyed(name: &str, keys: &[i64], values: &[i64]) -> LazyFrame {
+    df!("k" => keys, name => values).expect("a table").lazy()
+}
+
+/// The columns of an aligned `concat` of `tables`, the first of which is the table of the step.
+fn aligned_columns(tables_of: &[LazyFrame], how: &str) -> Vec<(String, Vec<Option<i64>>)> {
+    let arguments = Arguments::new()
+        .with("items", tables(tables_of[1..].to_vec()))
+        .with("how", choice(how));
+    let built = step("polars.concat", tables_of[0].clone(), &arguments).expect("aligned");
+    let result = run(built);
+    column_names(&result)
+        .into_iter()
+        .map(|name| {
+            let values = integers(&result, &name);
+            (name, values)
+        })
+        .collect()
+}
+
+#[test]
+fn the_align_forms_join_the_tables_by_the_columns_every_table_has() {
+    // The example of Python's docstring of `concat`: tables of the key `id`, here `k`, with a
+    // column each, aligned by it and sorted by it.
+    let tables_of = [
+        keyed("x", &[1, 2], &[3, 4]),
+        keyed("y", &[2, 3], &[5, 6]),
+        keyed("z", &[3, 1], &[8, 7]),
+    ];
+    let columns = |expected: [(&str, &[Option<i64>]); 4]| {
+        expected
+            .into_iter()
+            .map(|(name, values)| (name.to_owned(), values.to_vec()))
+            .collect::<Vec<_>>()
+    };
+    let full = columns([
+        ("k", &[Some(1), Some(2), Some(3)]),
+        ("x", &[Some(3), Some(4), None]),
+        ("y", &[None, Some(5), Some(6)]),
+        ("z", &[Some(7), None, Some(8)]),
+    ]);
+    assert_eq!(aligned_columns(&tables_of, "align"), full);
+    assert_eq!(aligned_columns(&tables_of, "align_full"), full);
+    assert_eq!(
+        aligned_columns(&tables_of, "align_left"),
+        columns([
+            ("k", &[Some(1), Some(2)]),
+            ("x", &[Some(3), Some(4)]),
+            ("y", &[None, Some(5)]),
+            ("z", &[Some(7), None]),
+        ])
+    );
+    assert_eq!(
+        aligned_columns(&tables_of, "align_right"),
+        columns([
+            ("k", &[Some(1), Some(3)]),
+            ("x", &[None, None]),
+            ("y", &[None, Some(6)]),
+            ("z", &[Some(7), Some(8)]),
+        ])
+    );
+    assert_eq!(
+        aligned_columns(&tables_of, "align_inner"),
+        columns([("k", &[]), ("x", &[]), ("y", &[]), ("z", &[])])
+    );
+}
+
+#[test]
+fn align_full_and_inner_join_in_a_balanced_tree_and_sort_by_every_common_column() {
+    // Five tables of the keys `k` and `l`: the balanced tree joins the first three and then the
+    // last two. Each table holds every pair of keys, so that the rows are sorted by `k` and then
+    // by `l`, with each column of its own table.
+    let table = |name: &str, base: i64| {
+        df!(
+            "k" => [2_i64, 1, 1],
+            "l" => [1_i64, 2, 1],
+            name => [base, base + 1, base + 2],
+        )
+        .expect("a table")
+        .lazy()
+    };
+    let tables_of: Vec<LazyFrame> = ["a", "b", "c", "d", "e"]
+        .iter()
+        .zip([10_i64, 20, 30, 40, 50])
+        .map(|(name, base)| table(name, base))
+        .collect();
+    for how in ["align", "align_inner", "align_left", "align_right"] {
+        let result = aligned_columns(&tables_of, how);
+        assert_eq!(result[0].1, [1, 1, 2].map(Some), "{how}");
+        assert_eq!(result[1].1, [1, 2, 1].map(Some), "{how}");
+        assert_eq!(result[2], ("a".to_owned(), [12, 11, 10].map(Some).to_vec()));
+        assert_eq!(result[6], ("e".to_owned(), [52, 51, 50].map(Some).to_vec()));
+    }
+}
+
+#[test]
+fn an_align_of_tables_with_no_column_in_common_is_refused_as_python_refuses_it() {
+    let arguments = Arguments::new()
+        .with(
+            "items",
+            tables(vec![df!("x" => [1_i64]).expect("a table").lazy()]),
+        )
+        .with("how", choice("align"));
+    let refused = step("polars.concat", first(), &arguments);
+    let Err(error) = refused else {
+        panic!("no common column")
+    };
+    assert!(
+        error
+            .to_string()
+            .contains("requires at least one common column"),
+        "{error}"
+    );
+}
+
+/// How the joins of `plan` pair its tables, as brackets: a table is `t`.
+fn pairing(plan: &DslPlan) -> String {
+    match plan {
+        DslPlan::Join {
+            input_left,
+            input_right,
+            ..
+        } => format!("({}{})", pairing(input_left), pairing(input_right)),
+        DslPlan::Select { input, .. } | DslPlan::Sort { input, .. } => pairing(input),
+        _ => "t".to_owned(),
+    }
+}
+
+#[test]
+fn the_joins_of_an_align_are_paired_as_python_pairs_them() {
+    // `reduce_balanced` of four tables pairs the first two and the last two, and of five the
+    // first three, two and then one, and the last two. `left` and `right` take one after another.
+    let paired = |count: usize, how: &str| {
+        let others = (1..count).map(|_| second()).collect();
+        pairing(&concatenated(others, how).logical_plan)
+    };
+    for how in ["align", "align_full", "align_inner"] {
+        assert_eq!(paired(4, how), "((tt)(tt))", "{how}");
+        assert_eq!(paired(5, how), "(((tt)t)(tt))", "{how}");
+    }
+    for how in ["align_left", "align_right"] {
+        assert_eq!(paired(4, how), "(((tt)t)t)", "{how}");
+    }
+}

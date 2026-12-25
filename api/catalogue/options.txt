@@ -43,7 +43,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 35866 combinations: 13375 allowed; 14048 refused when Polars resolved the schema, 8443 when it ran the rows, 0 when it ran the empty table.
+# 35901 combinations: 13400 allowed; 14058 refused when Polars resolved the schema, 8443 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.all | Array(Int64, 2) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got array[i64, 2])
 Expr.all | Array(Int64, 2) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
@@ -25771,6 +25771,41 @@ polars.coalesce | UInt64 | eager=false | allowed UInt64 many
 polars.coalesce | UInt64 | eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 polars.coalesce | UInt8 | eager=false | allowed UInt8 many
 polars.coalesce | UInt8 | eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+polars.concat | - | how=align, parallel=false | allowed -
+polars.concat | - | how=align, parallel=true | allowed -
+polars.concat | - | how=align, rechunk=false | allowed -
+polars.concat | - | how=align, rechunk=true | allowed -
+polars.concat | - | how=align, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align, strict=unset | allowed -
+polars.concat | - | how=align_full, parallel=false | allowed -
+polars.concat | - | how=align_full, parallel=true | allowed -
+polars.concat | - | how=align_full, rechunk=false | allowed -
+polars.concat | - | how=align_full, rechunk=true | allowed -
+polars.concat | - | how=align_full, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align_full, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align_full, strict=unset | allowed -
+polars.concat | - | how=align_inner, parallel=false | allowed -
+polars.concat | - | how=align_inner, parallel=true | allowed -
+polars.concat | - | how=align_inner, rechunk=false | allowed -
+polars.concat | - | how=align_inner, rechunk=true | allowed -
+polars.concat | - | how=align_inner, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align_inner, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align_inner, strict=unset | allowed -
+polars.concat | - | how=align_left, parallel=false | allowed -
+polars.concat | - | how=align_left, parallel=true | allowed -
+polars.concat | - | how=align_left, rechunk=false | allowed -
+polars.concat | - | how=align_left, rechunk=true | allowed -
+polars.concat | - | how=align_left, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align_left, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align_left, strict=unset | allowed -
+polars.concat | - | how=align_right, parallel=false | allowed -
+polars.concat | - | how=align_right, parallel=true | allowed -
+polars.concat | - | how=align_right, rechunk=false | allowed -
+polars.concat | - | how=align_right, rechunk=true | allowed -
+polars.concat | - | how=align_right, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align_right, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+polars.concat | - | how=align_right, strict=unset | allowed -
 polars.concat | - | how=diagonal, parallel=false | allowed -
 polars.concat | - | how=diagonal, parallel=true | allowed -
 polars.concat | - | how=diagonal, rechunk=false | allowed -

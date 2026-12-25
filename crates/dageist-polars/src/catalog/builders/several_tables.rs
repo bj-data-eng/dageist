@@ -4,14 +4,16 @@ use super::super::{Arguments, BuildError, backend_error};
 use super::reading::{optional_boolean, refused};
 use crate::execution::own_plan;
 use dageist_catalog::choices::CONCAT_HOW;
+use polars::error::PolarsError;
 use polars::prelude::{
-    HConcatOptions, LazyFrame, UnionArgs, concat, concat_lf_diagonal, concat_lf_horizontal,
+    Expr, HConcatOptions, JoinCoalesce, JoinType, LazyFrame, MaintainOrderJoin, PlSmallStr,
+    SortMultipleOptions, UnionArgs, col, concat, concat_lf_diagonal, concat_lf_horizontal,
 };
 
 /// The table of the step and the tables of `items` put together, as Python builds `concat` of a
 /// list whose first item is that table. A list of one table is that table as it is, whatever the
-/// options. Python refuses `strict=False` for `horizontal` and any `strict` for
-/// `horizontal_extend`, and warns of the others.
+/// options. An `align` word reads no other option. Python refuses `strict=False` for `horizontal`
+/// and any `strict` for `horizontal_extend`, and warns of the others.
 pub(super) fn concat_tables(
     frame: LazyFrame,
     arguments: &Arguments,
@@ -21,6 +23,14 @@ pub(super) fn concat_tables(
         return Ok(frame);
     }
     let how = arguments.choice("how", CONCAT_HOW, "vertical")?;
+    // Polars gives the result the cached arenas of its first table, which a schema resolution that
+    // fails leaves unusable, so that the table of the step gets a plan of its own.
+    let mut tables = Vec::with_capacity(others.len() + 1);
+    tables.push(own_plan(frame));
+    tables.extend(others);
+    if how.starts_with("align") {
+        return aligned(tables, how);
+    }
     match (how, optional_boolean(arguments, "strict")?) {
         ("horizontal", Some(false)) => {
             return Err(refused(
@@ -34,11 +44,6 @@ pub(super) fn concat_tables(
         }
         _ => {}
     }
-    // Polars gives the result the cached arenas of its first table, which a schema resolution that
-    // fails leaves unusable, so that the table of the step gets a plan of its own.
-    let mut tables = Vec::with_capacity(others.len() + 1);
-    tables.push(own_plan(frame));
-    tables.extend(others);
     let parallel = arguments.boolean("parallel", true)?;
     let union = |to_supertypes| {
         Ok::<_, BuildError>(UnionArgs {
@@ -68,4 +73,82 @@ pub(super) fn concat_tables(
         _ => horizontal(false),
     }
     .map_err(backend_error)
+}
+
+/// The rows of `tables` aligned by the columns every table has, as Python builds `concat` with an
+/// `align` word. Each table is joined with the next on those columns, which the join coalesces:
+/// `full` and `inner` as a balanced tree, `left` and `right` as a chain. The rows are sorted by
+/// those columns, and every column is selected in the order of its first appearance. A name is
+/// read as `col` reads it, as Python's join and select read it.
+fn aligned(tables: Vec<LazyFrame>, how: &str) -> Result<LazyFrame, BuildError> {
+    let mut schemas = Vec::with_capacity(tables.len());
+    let mut names: Vec<PlSmallStr> = Vec::new();
+    for table in &tables {
+        let schema = table.clone().collect_schema().map_err(backend_error)?;
+        for name in schema.iter_names() {
+            if !names.contains(name) {
+                names.push(name.clone());
+            }
+        }
+        schemas.push(schema);
+    }
+    let common: Vec<Expr> = names
+        .iter()
+        .filter(|name| schemas.iter().all(|schema| schema.contains(name)))
+        .map(|name| col(name.clone()))
+        .collect();
+    if common.is_empty() {
+        return Err(backend_error(PolarsError::InvalidOperation(
+            format!("'{how}' strategy requires at least one common column").into(),
+        )));
+    }
+    let join_type = match how {
+        "align_inner" => JoinType::Inner,
+        "align_left" => JoinType::Left,
+        "align_right" => JoinType::Right,
+        _ => JoinType::Full,
+    };
+    let join = |first: LazyFrame, second: LazyFrame| {
+        first
+            .join_builder()
+            .with(second)
+            .on(&common)
+            .how(join_type.clone())
+            .coalesce(JoinCoalesce::CoalesceColumns)
+            .maintain_order(MaintainOrderJoin::RightLeft)
+            .finish()
+            .map_err(backend_error)
+    };
+    let joined = if matches!(join_type, JoinType::Full | JoinType::Inner) {
+        balanced(tables, &join)?
+    } else {
+        let mut tables = tables.into_iter();
+        let first = tables.next().ok_or_else(no_table)?;
+        tables.try_fold(first, join)?
+    };
+    let selected: Vec<Expr> = names.into_iter().map(col).collect();
+    Ok(joined
+        .sort_by_exprs(
+            common,
+            SortMultipleOptions::default().with_maintain_order(true),
+        )
+        .select(selected))
+}
+
+/// `tables` joined by `join` in a balanced tree, as Python's `reduce_balanced` pairs them: the
+/// first half, rounded up, and then the rest.
+fn balanced(
+    mut tables: Vec<LazyFrame>,
+    join: &impl Fn(LazyFrame, LazyFrame) -> Result<LazyFrame, BuildError>,
+) -> Result<LazyFrame, BuildError> {
+    if tables.len() == 1 {
+        return tables.pop().ok_or_else(no_table);
+    }
+    let rest = tables.split_off(tables.len().div_ceil(2));
+    join(balanced(tables, join)?, balanced(rest, join)?)
+}
+
+/// The refusal of Python for no table, which a `concat` of the table of the step never gives.
+fn no_table() -> BuildError {
+    refused("cannot concat empty list")
 }

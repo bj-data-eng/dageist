@@ -189,6 +189,46 @@ fn a_concat_of_one_table_asks_no_rule_and_an_unconnected_table_is_not_known() {
 }
 
 #[test]
+fn an_align_takes_a_common_column_and_a_shared_column_in_every_table() {
+    let other = schema([("x", Dtype::Int64)]);
+    let walk = walked(&[other], &["t0"], how("align"));
+    assert_eq!(
+        refused(&walk),
+        Some((vec![items()], Rule::AlignTakesACommonColumn, None))
+    );
+    // `k` is in two of three tables, so that no column is common to them all.
+    let key = schema([("k", Dtype::Int64)]);
+    let without = schema([("x", Dtype::Int64)]);
+    let walk = walked(&[key, without], &["t0", "t1"], how("align"));
+    assert_eq!(
+        refused(&walk),
+        Some((vec![items()], Rule::AlignTakesACommonColumn, None))
+    );
+    // `k` is in every table, and `x` in the second and third alone: it is refused at the third.
+    let keyed = schema([("k", Dtype::Int64), ("x", Dtype::Int64)]);
+    for word in [
+        "align",
+        "align_full",
+        "align_inner",
+        "align_left",
+        "align_right",
+    ] {
+        let walk = walked(std::slice::from_ref(&keyed), &["t0", "t0"], how(word));
+        assert_eq!(
+            refused(&walk),
+            Some((
+                vec![items(), Segment::Item(1)],
+                Rule::AlignSharedColumnsAreKeys,
+                Some("x".to_owned())
+            )),
+            "{word}"
+        );
+        let walk = walked(std::slice::from_ref(&keyed), &["t0"], how(word));
+        assert_eq!(refused(&walk), None, "{word}");
+    }
+}
+
+#[test]
 fn strict_is_refused_as_a_form_the_catalogue_omits() {
     let walk = walked(&[], &[], json!({ "strict": { "boolean": false } }));
     assert_eq!(

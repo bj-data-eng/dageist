@@ -608,6 +608,12 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ConcatArrMeetsOneDtype => {
             "The expressions of `concat_arr` must have one inner dtype, time unit and `Decimal` precision, and a literal without an explicit dtype stands only beside such literals, all integers or all floats. Cast them to one dtype."
         }
+        Rule::AlignSharedColumnsAreKeys => {
+            "An `align` word of `how` takes a column of two tables or more only where every table has it, as a key of the alignment. Rename or remove the column in a step before, or add it to the tables that lack it."
+        }
+        Rule::AlignTakesACommonColumn => {
+            "An `align` word of `how` takes tables that have a column in common, which it aligns their rows by. Give each table that column, or use another `how`."
+        }
         Rule::ConcatCastsToTheSupertype => {
             "Each column must cast to its supertype in all the tables, which `how=\"vertical_relaxed\"` and `how=\"diagonal_relaxed\"` cast it to. Cast the column to a dtype of the other tables in a step before."
         }
@@ -881,6 +887,8 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::ConcatCastsToTheSupertype
         | Rule::ConcatDecimalsAreOneDtype
         | Rule::ConcatTakesNoStrict
+        | Rule::AlignSharedColumnsAreKeys
+        | Rule::AlignTakesACommonColumn
         | Rule::DateDiffTakesDatesOrTimes
         | Rule::ArrayWidthIsALiteral
         | Rule::TimeRangeBoundIsNoStruct
@@ -2797,6 +2805,8 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::ConcatCastsToTheSupertype
         | Rule::ConcatDecimalsAreOneDtype
         | Rule::ConcatTakesNoStrict
+        | Rule::AlignSharedColumnsAreKeys
+        | Rule::AlignTakesACommonColumn
         | Rule::DateDiffTakesDatesOrTimes
         | Rule::ArrayWidthIsALiteral
         | Rule::TimeRangeBoundIsNoStruct

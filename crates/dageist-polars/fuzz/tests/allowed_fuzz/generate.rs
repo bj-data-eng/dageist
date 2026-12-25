@@ -1390,21 +1390,29 @@ impl Gen<'_> {
                 options.retain(|(name, _)| !matches!(*name, "how" | "strict"));
                 // A table of the same schema, whose columns the vertical and diagonal forms take,
                 // or the other table, whose columns have other names but for `key` and `u`, for
-                // the diagonal forms. No horizontal form is drawn: each of the two tables has a
-                // column name of the step's table, which those forms refuse.
+                // the diagonal and align forms. No horizontal form is drawn: each of the two tables
+                // has a column name of the step's table, which those forms refuse.
                 let how = self.draw.pick(&[
                     "vertical",
                     "vertical_relaxed",
                     "diagonal",
                     "diagonal_relaxed",
+                    "align",
+                    "align_full",
+                    "align_inner",
+                    "align_left",
+                    "align_right",
                 ]);
                 let table = if how.starts_with("diagonal") {
                     self.draw.pick(&[SAME, OTHER])
+                } else if how.starts_with("align") {
+                    OTHER
                 } else {
                     SAME
                 };
                 let mut items = vec![Value::Table(table.to_owned())];
-                if self.draw.chance(30) {
+                // A second table would give some columns to two tables of the three.
+                if !how.starts_with("align") && self.draw.chance(30) {
                     items.push(Value::Table(SAME.to_owned()));
                 }
                 given.push(("items", Value::List(items)));

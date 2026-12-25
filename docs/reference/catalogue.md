@@ -106,7 +106,7 @@ The step editor shows this family as "Steps · select, filter, with_columns, joi
 | [`LazyFrame.with_columns`](../../crates/dageist-catalog/src/entries.rs) | Add column | `with_columns(*exprs: expr, **named_exprs: expr)` | columns added, replacing existing columns of the same name |
 | [`LazyFrame.with_columns_seq`](../../crates/dageist-catalog/src/entries.rs) | Add column sequentially | `with_columns_seq(*exprs: expr, **named_exprs: expr)` | columns added, the expressions run sequentially |
 | [`LazyFrame.with_row_index`](../../crates/dageist-catalog/src/entries.rs) | Add row index | `with_row_index(name: str = 'index', offset: int = 0)` | row index added as the first column |
-| [`polars.concat`](../../crates/dageist-catalog/src/entries.rs) | Concatenate tables | `concat(items: list[table], *, how: Literal['vertical', 'vertical_relaxed', 'diagonal', 'diagonal_relaxed', 'horizontal', 'horizontal_extend'] = 'vertical', rechunk: bool = False, parallel: bool = True, strict: bool = None)` | tables put together one below another or side by side, as how says |
+| [`polars.concat`](../../crates/dageist-catalog/src/entries.rs) | Concatenate tables | `concat(items: list[table], *, how: Literal['vertical', 'vertical_relaxed', 'diagonal', 'diagonal_relaxed', 'horizontal', 'horizontal_extend', 'align', 'align_full', 'align_inner', 'align_left', 'align_right'] = 'vertical', rechunk: bool = False, parallel: bool = True, strict: bool = None)` | tables put together one below another or side by side, as how says |
 
 ### Rows
 
