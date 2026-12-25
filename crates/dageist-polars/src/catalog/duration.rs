@@ -19,8 +19,9 @@
 
 use dageist_engine_contract::polars::{DurationError, DurationUse};
 use polars::prelude::{
-    AsOfOptions, AsofStrategy, ClosedWindow, DataType, Duration, IntoLazy, JoinType, LazyFrame,
-    RollingGroupOptions, RollingOptionsDynamicWindow, TimeUnit, TimeZone, col, df, lit,
+    AsOfOptions, AsofStrategy, ClosedWindow, DataType, Duration, DynamicGroupOptions, Engine,
+    IntoLazy, JoinType, Label, LazyFrame, RollingGroupOptions, RollingOptionsDynamicWindow,
+    StartBy, TimeUnit, TimeZone, col, df, lit,
 };
 
 /// The dtype of a key that a window counts rows of, which Polars parses a window written in `i`
@@ -74,7 +75,11 @@ pub fn check_duration(
     }
     if matches!(
         using,
-        DurationUse::RollingPeriod | DurationUse::RollingOffset
+        DurationUse::RollingPeriod
+            | DurationUse::RollingOffset
+            | DurationUse::DynamicEvery { .. }
+            | DurationUse::DynamicPeriod
+            | DurationUse::DynamicOffset
     ) {
         return check_window(duration, using, on);
     }
@@ -188,7 +193,11 @@ fn ask_polars(duration: &str, using: DurationUse, on: &DataType) -> Result<(), S
             Duration::try_parse(duration).map_err(|error| error.to_string())?,
         ),
         DurationUse::Tolerance => return resolve_asof_join(duration),
-        DurationUse::RollingPeriod | DurationUse::RollingOffset => {
+        DurationUse::RollingPeriod
+        | DurationUse::RollingOffset
+        | DurationUse::DynamicEvery { .. }
+        | DurationUse::DynamicPeriod
+        | DurationUse::DynamicOffset => {
             return Err("a duration of a window grouping is asked of its step".to_owned());
         }
     };
@@ -203,9 +212,11 @@ fn ask_polars(duration: &str, using: DurationUse, on: &DataType) -> Result<(), S
 }
 
 /// What Polars says of `duration` as a duration of a window grouping over an index of the dtype
-/// `on`, or the engine's own refusal where Polars gives none: one that names a part below one time
-/// unit of the index, which Polars drops, so that a row can be in no window with no error, and `i`
-/// beside another unit, which Polars reads as a count of nanoseconds.
+/// `on`, or the engine's own refusal where Polars gives none, or none on one row: a zero `every`
+/// and a negative `period` of `group_by_dynamic`, on which Polars panics, does not end or gives no
+/// window; a part below one time unit of the index, which Polars drops, so that a row can be in no
+/// window with no error; and `i` beside another unit, which Polars reads as a count of
+/// nanoseconds.
 ///
 /// Polars is asked on a table of one row, never on an empty one, which it answers nothing of, and
 /// with a window that holds the row once, so that the question makes one window whatever the
@@ -217,6 +228,16 @@ fn check_window(duration: &str, using: DurationUse, on: &DataType) -> Result<(),
     if units.contains(&"i") && units.iter().any(|unit| *unit != "i") {
         return Err(DurationError::new(format!(
             "`i` counts the integers of the index and stands alone, in {duration}"
+        )));
+    }
+    if matches!(using, DurationUse::DynamicEvery { .. }) && parsed.is_zero() {
+        return Err(DurationError::new(format!(
+            "`every` must be positive, and {duration} is zero"
+        )));
+    }
+    if using == DurationUse::DynamicPeriod && parsed.negative() && !parsed.is_zero() {
+        return Err(DurationError::new(format!(
+            "`period` must not be negative, and {duration} is"
         )));
     }
     let time_unit = match on {
@@ -268,33 +289,72 @@ fn one_row(on: &DataType, negative: bool) -> Result<LazyFrame, String> {
         .map_err(|error| error.to_string())
 }
 
-/// What Polars says when the rolling grouping of one row is collected with `duration` as the
-/// `period`, or as the `offset` of a `period` of one unit of the index, up to its first blank
-/// line.
+/// What Polars says when the window grouping of one row that `using` names is collected with
+/// `duration`, up to its first blank line, in the in-memory engine.
+///
+/// The other durations make one window: the `period` of a rolling grouping given its `offset` is
+/// one unit of the index, the `period` of a dynamic grouping given its `every` is that `every`, and
+/// the `every` of one given its `period` or its `offset` is a hundred years, or `2^62` integers. A
+/// duration that adds past the end of `Int64` is Polars' to refuse on the rows.
 fn ask_of_a_window(duration: Duration, using: DurationUse, on: &DataType) -> Result<(), String> {
     crate::startup::ensure();
-    let one = Duration::parse(if matches!(on, DataType::Int64) {
-        "1i"
+    let counted = matches!(on, DataType::Int64);
+    let one = Duration::parse(if counted { "1i" } else { "1d" });
+    let zero = Duration::parse("0ns");
+    let long = Duration::parse(if counted {
+        "4611686018427387904i"
     } else {
-        "1d"
+        "100y"
     });
-    let (period, offset) = if using == DurationUse::RollingPeriod {
-        (duration, Duration::parse("0ns"))
-    } else {
-        (one, duration)
+    let dynamic = |every, period, offset, start_by| DynamicGroupOptions {
+        index_column: "".into(),
+        every,
+        period,
+        offset,
+        label: Label::Left,
+        include_boundaries: false,
+        closed_window: ClosedWindow::Left,
+        start_by,
     };
-    let options = RollingGroupOptions {
+    let rolling = |period, offset| RollingGroupOptions {
         index_column: "".into(),
         period,
         offset,
         closed_window: ClosedWindow::Right,
     };
-    one_row(on, offset.negative())?
-        .rolling(col("t"), [], options)
-        .agg([col("v")])
-        .collect()
-        .map(drop)
-        .map_err(|error| first_paragraph(&error.to_string()).to_owned())
+    let rows = one_row(
+        on,
+        using == DurationUse::RollingOffset && duration.negative(),
+    )?;
+    let grouped = match using {
+        DurationUse::RollingPeriod => rows.rolling(col("t"), [], rolling(duration, zero)),
+        DurationUse::RollingOffset => rows.rolling(col("t"), [], rolling(one, duration)),
+        DurationUse::DynamicEvery { aligned } => {
+            let start_by = if aligned {
+                StartBy::WindowBound
+            } else {
+                StartBy::DataPoint
+            };
+            rows.group_by_dynamic(col("t"), [], dynamic(duration, duration, zero, start_by))
+        }
+        DurationUse::DynamicPeriod => {
+            let options = dynamic(long, duration, zero, StartBy::DataPoint);
+            rows.group_by_dynamic(col("t"), [], options)
+        }
+        _ => {
+            let options = dynamic(long, one, duration, StartBy::WindowBound);
+            rows.group_by_dynamic(col("t"), [], options)
+        }
+    };
+    let collected = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        grouped
+            .agg([col("v")])
+            .collect_with_engine(Engine::InMemory)
+            .map(drop)
+            .map_err(|error| first_paragraph(&error.to_string()).to_owned())
+    }));
+    // A panic is one that the rows would give too, which Polars decides as the step runs.
+    collected.unwrap_or(Ok(()))
 }
 
 /// The durations Polars converts the components of a duration with, in nanoseconds.

@@ -65,14 +65,22 @@ impl Walker<'_> {
             keys.extend(items.clone());
             given.extend(self.columns_written(items, named));
         }
-        // After the keys, a grouping by windows gives the index column.
+        // After the keys, a grouping by windows gives the bounds of each window where it is asked
+        // for them, and then the index column.
         if let Some(index) = self.index_name() {
-            let location = self
-                .base
-                .clone()
-                .then(Segment::Parameter("index_column".to_owned()));
-            given.push((location.clone(), Some(index.clone())));
-            keys.push((location, Some(index)));
+            let at = |parameter: &str| {
+                self.base
+                    .clone()
+                    .then(Segment::Parameter(parameter.to_owned()))
+            };
+            if step.call().argument("include_boundaries") == Some(&Value::Boolean(Some(true))) {
+                let location = at("include_boundaries");
+                for bound in ["_lower_boundary", "_upper_boundary"] {
+                    given.push((location.clone(), Some(bound.to_owned())));
+                }
+            }
+            given.push((at("index_column"), Some(index.clone())));
+            keys.push((at("index_column"), Some(index)));
         }
         for (at, method) in step.methods().iter().enumerate() {
             if method.entry_id() == "LazyGroupBy.agg" {
@@ -121,9 +129,9 @@ impl Walker<'_> {
                 });
             }
         }
-        // A call that aggregates every column that is no key names each result for its column. A
-        // key can name several columns. Where the names of the keys are not known, neither are the
-        // columns that are no key.
+        // A call that aggregates every column that is no key names each result for its column,
+        // which a column of the bounds may be named as. A key can name several columns. Where the
+        // names of the keys are not known, neither are the columns that are no key.
         if admitted_entry(step.call()).groups_by_windows()
             && aggregates_every_column(finish)
             && let Some(mut held) = self.output_names_of_the_keys()

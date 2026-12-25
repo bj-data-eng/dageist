@@ -1341,6 +1341,12 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             "a rolling with a key of one value",
             rolling(&integer, &format!(r#","group_by":{{"list":[{one}]}}"#)),
         ),
+        (
+            "a group by of time windows starting on a weekday over integers",
+            format!(
+                r#"{{"entry":"LazyFrame.group_by_dynamic","arguments":{{"index_column":{{"columns":["{integer}"]}},"every":{{"duration":"2i"}},"start_by":{{"choice":"monday"}}}}}}"#
+            ),
+        ),
     ] {
         cases.push(Case {
             name: name.to_owned(),

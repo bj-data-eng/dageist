@@ -2,12 +2,13 @@
 
 use super::super::{Argument, Arguments, BuildError, TOO_LARGE, fits_polars};
 use super::reading::{float, index, named_expressions, refused};
-use dageist_catalog::choices::{CLOSED, QUANTILE_METHOD};
+use dageist_catalog::choices::{CLOSED, LABEL, QUANTILE_METHOD, START_BY};
 use dageist_catalog::interval::negated_duration;
 use dageist_catalog::{Entry, KindName, Variadic};
 use polars::lazy::frame::LazyGroupBy;
 use polars::prelude::{
-    ClosedWindow, Duration, Expr, LazyFrame, QuantileMethod, RollingGroupOptions, col, lit,
+    ClosedWindow, Duration, DynamicGroupOptions, Expr, Label, LazyFrame, QuantileMethod,
+    RollingGroupOptions, StartBy, col, lit,
 };
 
 /// Python's `group_by`: the keys given by position, then those given by name, each named for its
@@ -41,6 +42,55 @@ pub(super) fn rolling(frame: LazyFrame, arguments: &Arguments) -> Result<LazyGro
         closed_window,
     };
     Ok(frame.rolling(index, keys, options))
+}
+
+/// Python's `group_by_dynamic`: windows of `period` at each `every` of the `index_column`, placed
+/// by `start_by` and `offset`, grouped by the keys of `group_by` as well. As Python does, a
+/// `period` that is not given is `every` and an `offset` is zero. The binding reads the words of
+/// `label`, `closed` and `start_by` before it parses `every`, `period` and `offset`.
+pub(super) fn group_by_dynamic(
+    frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyGroupBy, BuildError> {
+    let index = index_column(arguments)?;
+    let every = arguments.duration("every")?;
+    let period = match arguments.get("period") {
+        None => every.clone(),
+        Some(_) => arguments.duration("period")?,
+    };
+    let offset = match arguments.get("offset") {
+        None => "0ns".to_owned(),
+        Some(_) => arguments.duration("offset")?,
+    };
+    let label = match arguments.choice("label", LABEL, "left")? {
+        "right" => Label::Right,
+        "datapoint" => Label::DataPoint,
+        _ => Label::Left,
+    };
+    let closed_window = closed(arguments, "left")?;
+    let start_by = match arguments.choice("start_by", START_BY, "window")? {
+        "datapoint" => StartBy::DataPoint,
+        "monday" => StartBy::Monday,
+        "tuesday" => StartBy::Tuesday,
+        "wednesday" => StartBy::Wednesday,
+        "thursday" => StartBy::Thursday,
+        "friday" => StartBy::Friday,
+        "saturday" => StartBy::Saturday,
+        "sunday" => StartBy::Sunday,
+        _ => StartBy::WindowBound,
+    };
+    let keys = arguments.expressions("group_by")?;
+    let options = DynamicGroupOptions {
+        index_column: "".into(),
+        every: duration(&every)?,
+        period: duration(&period)?,
+        offset: duration(&offset)?,
+        label,
+        include_boundaries: arguments.boolean("include_boundaries", false)?,
+        closed_window,
+        start_by,
+    };
+    Ok(frame.group_by_dynamic(index, keys, options))
 }
 
 /// The `index_column` of a window grouping, which Python reads as the name of a column.

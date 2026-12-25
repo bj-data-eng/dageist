@@ -46,6 +46,9 @@
       "entry": "LazyFrame.group_by"
     },
     {
+      "entry": "LazyFrame.group_by_dynamic"
+    },
+    {
       "entry": "LazyFrame.head"
     },
     {

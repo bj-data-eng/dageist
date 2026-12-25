@@ -94,6 +94,19 @@ pub enum DurationUse {
     /// `LazyFrame.rolling`: the `offset` of each window from its row, of any sign and an integer
     /// count of the time units of the index.
     RollingOffset,
+    /// `LazyFrame.group_by_dynamic`: the `every`, the interval between the starts of its windows.
+    /// It is positive and an integer count of the time units of the index.
+    DynamicEvery {
+        /// Whether the windows start where `every` truncates the index, as where `start_by` is
+        /// `window`, which refuses `every` of months, weeks, days and shorter units together.
+        aligned: bool,
+    },
+    /// `LazyFrame.group_by_dynamic`: the `period`, the length of each window. It is not negative
+    /// and an integer count of the time units of the index.
+    DynamicPeriod,
+    /// `LazyFrame.group_by_dynamic`: the `offset` of the window starts, of any sign and an integer
+    /// count of the time units of the index.
+    DynamicOffset,
 }
 
 impl DurationUse {

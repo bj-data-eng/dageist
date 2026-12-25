@@ -202,7 +202,8 @@ impl ContextPosition {
             }
             ("LazyFrame.join" | "LazyFrame.join_asof", "right_on") => Self::Outer(Outer::JoinRight),
             ("LazyFrame.pivot", "aggregate_function") => Self::Outer(Outer::PivotAggregate),
-            ("LazyFrame.group_by", "by" | "named_by") | ("LazyFrame.rolling", "group_by") => {
+            ("LazyFrame.group_by", "by" | "named_by")
+            | ("LazyFrame.rolling" | "LazyFrame.group_by_dynamic", "group_by") => {
                 Self::Outer(Outer::GroupKey)
             }
             ("LazyGroupBy.agg", "aggs" | "named_aggs") => Self::Outer(Outer::Aggregate),

@@ -254,10 +254,17 @@ fn a_tolerance_is_a_duration_string_without_a_month_and_not_negative() {
 }
 
 /// Every use of a duration of a window grouping.
-const WINDOW_USES: [DurationUse; 2] = [DurationUse::RollingPeriod, DurationUse::RollingOffset];
+const WINDOW_USES: [DurationUse; 6] = [
+    DurationUse::RollingPeriod,
+    DurationUse::RollingOffset,
+    DurationUse::DynamicEvery { aligned: true },
+    DurationUse::DynamicEvery { aligned: false },
+    DurationUse::DynamicPeriod,
+    DurationUse::DynamicOffset,
+];
 
 #[test]
-fn a_window_is_refused_what_polars_drops_or_misreads() {
+fn a_window_is_refused_what_polars_drops_misreads_panics_on_or_does_not_end_on() {
     use polars::prelude::TimeUnit;
     let ms = DataType::Datetime(TimeUnit::Milliseconds, None);
     let refused = |duration: &str, using, on: &DataType| {
@@ -266,6 +273,29 @@ fn a_window_is_refused_what_polars_drops_or_misreads() {
             .reason()
             .to_owned()
     };
+    // The engine refuses a zero `every` before it asks Polars, which panics or does not end.
+    for aligned in [true, false] {
+        let every = DurationUse::DynamicEvery { aligned };
+        for (duration, on) in [
+            ("0i", &DataType::Int64),
+            ("0i", &ms),
+            ("0d", &DataType::Date),
+            ("0ns", &ms),
+        ] {
+            let said = refused(duration, every, on);
+            assert!(
+                said.contains("`every` must be positive"),
+                "{duration}: {said}"
+            );
+        }
+    }
+    for (duration, on) in [("-1i", &DataType::Int64), ("-1d", &DataType::Date)] {
+        let said = refused(duration, DurationUse::DynamicPeriod, on);
+        assert!(
+            said.contains("`period` must not be negative"),
+            "{duration}: {said}"
+        );
+    }
     for using in WINDOW_USES {
         let said = refused("1i1d", using, &DataType::Int64);
         assert!(said.contains("stands alone"), "{using:?}: {said}");
@@ -290,4 +320,8 @@ fn a_window_is_refused_what_polars_drops_or_misreads() {
     // What Polars refuses on one row is refused in its words.
     let said = refused("0i", DurationUse::RollingPeriod, &DataType::Int64);
     assert!(said.contains("strictly positive"), "{said}");
+    assert_eq!(
+        check_duration("0i", DurationUse::DynamicPeriod, &DataType::Int64),
+        Ok(())
+    );
 }

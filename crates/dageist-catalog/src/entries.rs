@@ -7,10 +7,10 @@
 use crate::choices::{
     AMBIGUOUS, APPROX_QUANTILE_METHOD, ASOF_STRATEGY, BUILD_SIDE, BUSINESS_ROLL, CLOSED,
     COLUMN_NAMING, CONCAT_HOW, CORRELATION_METHOD, CSV_ENCODING, DATE_DIFF_UNIT, EPOCH_UNIT,
-    ERROR_TIGHTNESS, EXTRA_COLUMNS, FILL_STRATEGY, HOW, INTERPOLATION, JOIN_WHERE_HOW,
+    ERROR_TIGHTNESS, EXTRA_COLUMNS, FILL_STRATEGY, HOW, INTERPOLATION, JOIN_WHERE_HOW, LABEL,
     MAINTAIN_ORDER, MAPPING_STRATEGY, MISSING_COLUMNS, NON_EXISTENT, NULL_BEHAVIOR,
-    QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, STRING_ENCODING,
-    TIME_UNIT, UNICODE_FORM, UNIQUE_KEEP, UPCAST, UPDATE_HOW, VALIDATE,
+    QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, START_BY,
+    STRING_ENCODING, TIME_UNIT, UNICODE_FORM, UNIQUE_KEEP, UPCAST, UPDATE_HOW, VALIDATE,
 };
 
 use super::{
@@ -4250,6 +4250,32 @@ pub(super) const ENTRIES: &[Entry] = &[
             starred("by", EXPRESSION).grouping_by_key(),
             boolean("maintain_order", "False").keyword_only(),
             double_starred("named_by").grouping_by_key(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Grouping,
+    },
+    Entry {
+        id: EntryId("LazyFrame.group_by_dynamic"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            required("index_column", Kind::Column, Shape::One).indexing_windows(),
+            required("every", Kind::Duration, Shape::One)
+                .keyword_only()
+                .holding_a_duration_string(DurationUse::DynamicEvery { aligned: true }),
+            optional("period", Kind::Duration, Shape::One, "None")
+                .keyword_only()
+                .holding_a_duration_string(DurationUse::DynamicPeriod),
+            optional("offset", Kind::Duration, Shape::One, "None")
+                .keyword_only()
+                .holding_a_duration_string(DurationUse::DynamicOffset),
+            boolean("include_boundaries", "False").keyword_only(),
+            optional("closed", Kind::Choice(CLOSED), Shape::One, "'left'").keyword_only(),
+            optional("label", Kind::Choice(LABEL), Shape::One, "'left'").keyword_only(),
+            optional("group_by", EXPRESSION, Shape::Many, "None")
+                .keyword_only()
+                .grouping_by_key(),
+            optional("start_by", Kind::Choice(START_BY), Shape::One, "'window'").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Grouping,

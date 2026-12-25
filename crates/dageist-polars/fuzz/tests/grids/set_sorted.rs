@@ -382,6 +382,19 @@ fn grouped(keys: &[&str], finish: Value) -> Value {
     )
 }
 
+/// `group_by_dynamic` over `index` by windows at each `every`, the maximum of `n` in each.
+fn dynamic(index: &str, every: &str) -> Value {
+    doc::window_grouping(
+        "t",
+        "LazyFrame.group_by_dynamic",
+        json!({ "index_column": { "columns": [index] }, "every": { "duration": every } }),
+        vec![call(
+            "LazyGroupBy.agg",
+            json!({ "aggs": many(vec![column_then("n", vec![call("Expr.max", json!({}))])]) }),
+        )],
+    )
+}
+
 /// `rolling` over `index` by windows of `period`, the maximum of `n` in each.
 fn rolled(index: &str, period: &str) -> Value {
     doc::window_grouping(
@@ -469,6 +482,12 @@ fn afters() -> Vec<After> {
                     json!({ "aggs": many(vec![column_then("n", vec![call("Expr.max", json!({}))])]) }),
                 ),
             )
+        }),
+        after("group_by_dynamic over the column, every 2i", |claim| {
+            dynamic(claim.column, "2i")
+        }),
+        after("group_by_dynamic over the column, every 2d", |claim| {
+            dynamic(claim.column, "2d")
         }),
         after("rolling over the column, windows of 2i", |claim| {
             rolled(claim.column, "2i")
@@ -1254,13 +1273,21 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
                 [
                     "rolling over the column, windows of 2i",
                     "rolling over the column, windows of 2d",
+                    "group_by_dynamic over the column, every 2i",
+                    "group_by_dynamic over the column, every 2d",
                 ],
             ),
-            "`rolling` refuses each of these cells, whose index holds a null on a table with rows, as \
-             the data decide. Polars names the null, or says first that the index is not sorted \
-             (#292)",
+            "`rolling` and `group_by_dynamic` refuse each of these cells, whose index holds a null on \
+             a table with rows, as the data decide. Polars names the null, or says first that the \
+             index is not sorted. The streaming engine of `group_by_dynamic` checks the null, and \
+             skips the order (#292)",
         )
-        .saying_one_of(&["null values in `rolling`", "is not sorted", "input data is not sorted"]),
+        .saying_one_of(&[
+            "null values in `rolling`",
+            "null values in dynamic group_by",
+            "null values in `group_by_dynamic`",
+            "is not sorted",
+        ]),
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new()

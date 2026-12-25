@@ -407,3 +407,23 @@ fn a_rolling_is_written_as_the_index_column_by_position_and_the_rest_by_name() {
         ],
     );
 }
+
+#[test]
+fn a_group_by_dynamic_is_written_with_its_words_and_booleans_by_name() {
+    let arguments = concat!(
+        r#""index_column":{"columns":["t"]},"every":{"duration":"1w"},"#,
+        r#""include_boundaries":{"boolean":true},"label":{"choice":"right"}"#
+    );
+    let held = document(&[format!(
+        r#"{{"id":"group_by_dynamic","call":{},"methods":[{}]}}"#,
+        call("LazyFrame.group_by_dynamic", arguments),
+        call("LazyGroupBy.len", "")
+    )]);
+    written_as(
+        &held,
+        &[
+            r#"group_by_dynamic("t", every="1w", include_boundaries=True, label="right")"#,
+            "len()",
+        ],
+    );
+}

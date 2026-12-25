@@ -1,9 +1,9 @@
 # The Step That Groups
 
-`LazyFrame.group_by` and `rolling` give a `LazyGroupBy`, not a table. A step that groups is
-therefore a sequence of calls, as Python Polars writes it:
+`LazyFrame.group_by`, `rolling` and `group_by_dynamic` give a `LazyGroupBy`, not a table. A step
+that groups is therefore a sequence of calls, as Python Polars writes it:
 
-1. The call that groups, `group_by` or `rolling`, which begins the step.
+1. The call that groups, `group_by`, `rolling` or `group_by_dynamic`, which begins the step.
 2. At most one `having`.
 3. Exactly one call that finishes the grouping: `agg`, a shortcut such as `sum` or `len`, `head`
    or `tail`.
@@ -15,7 +15,7 @@ names, parameters and defaults. `maintain_order` keeps Polars' default of false.
 
 | Fact | Owner |
 | --- | --- |
-| The calls, their parameters and defaults | the entries `LazyFrame.group_by`, `LazyFrame.rolling` and `LazyGroupBy.*` in [entries.rs](../../../../crates/dageist-catalog/src/entries.rs) |
+| The calls, their parameters and defaults | the entries `LazyFrame.group_by`, `LazyFrame.rolling`, `LazyFrame.group_by_dynamic` and `LazyGroupBy.*` in [entries.rs](../../../../crates/dageist-catalog/src/entries.rs) |
 | The parameters that hold the keys and the index of a window grouping | `Grouper` in [lib.rs](../../../../crates/dageist-catalog/src/lib.rs) |
 | Which call may follow which | `GroupStage` in [call.rs](../../../../crates/dageist-catalog/src/call.rs) |
 | The step as a model, and the refusal of a call out of order | `Step::with_methods` in [model.rs](../../../../crates/dageist-editor/src/document/model.rs) |
@@ -73,8 +73,9 @@ not known.
 
 ## Window Groupings
 
-`rolling` makes one window for each row over its `index_column`, and the calls after it aggregate
-each window. Its keys are those of `group_by`, which stand in the context of the keys of a group by.
+`rolling` makes one window for each row over its `index_column`. `group_by_dynamic` makes a window
+at each `every`, and no window is empty. The calls after aggregate each window. Their keys are
+those of `group_by`, which stand in the context of the keys of a group by.
 
 - A window grouping has the aggregation context of a grouping with keys, whatever its keys are:
   `has_no_key` is false for it. Polars' two engines differ where it has no key: the streaming
@@ -89,13 +90,21 @@ each window. Its keys are those of `group_by`, which stand in the context of the
   constraint on a column of no known dtype is a use of such a value.
 - `*` and a pattern in `agg` and `having` leave out the index column, as they leave out the keys.
   `first`, `last` and `nth` take it.
-- The columns of the result are the keys, the index column and the aggregations. The walk refuses
+- The columns of the result are the keys, the bounds of `include_boundaries`, the index column and
+  the aggregations. The walk refuses
   a name that two of them would have, since the streaming engine of a release build gives a table
   of two columns of one name, with no error, where the plan has no key.
 - A duration of a window is asked of Polars on one row (`check_window` in
-  [duration.rs](../../../../crates/dageist-polars/src/catalog/duration.rs)). The engine refuses by
-  itself a part below one time unit of the index, which Polars drops, and `i` beside another unit,
-  which Polars reads as nanoseconds.
+  [duration.rs](../../../../crates/dageist-polars/src/catalog/duration.rs)). The question on `every`
+  carries whether `start_by` is `window`. The engine refuses by itself a zero `every` and a negative
+  `period` of `group_by_dynamic`, on which Polars panics, does not end or gives no window, a part
+  below one time unit of the index, which Polars drops, and `i` beside another unit, which Polars
+  reads as nanoseconds.
+- The walk refuses a weekday `start_by` beside an integer index.
+- Polars can give wrong windows for an unsorted index, and raise no error. This happens where the
+  step has no `group_by` keys. The streaming engine of `group_by_dynamic` skips the check of the
+  order. The in-memory engine trusts a `set_sorted` that claims an ascending order, for `rolling`
+  too. With keys, both engines refuse such an index.
 - In a key of a window grouping, a condition whose predicates and values are each a scalar is a
   scalar, with or without `otherwise`. The walk refuses it unless the key is left to Polars, as
   above.

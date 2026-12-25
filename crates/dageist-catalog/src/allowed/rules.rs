@@ -194,7 +194,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // A key is named by the column it reads or its `alias`, an aggregation likewise; Polars
         // refuses two of one name, as a key and an aggregation of the same column are.
         Rule::GroupedNamesAreDistinct => {
-            "The output columns of a grouping must have distinct names: keys, aggregations and, in a window grouping, the index column. Rename one with `alias`."
+            "The output columns of a grouping must have distinct names: keys, aggregations and, in a window grouping, the index column and the bounds of the windows. Rename one with `alias`."
         }
         // The values of the group are a `List`, which Polars cannot cast to `Boolean` at execution.
         Rule::HavingGivesOneValue => {
@@ -567,13 +567,13 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // rounded by days and hours together. A duration whose length Int64 nanoseconds cannot
         // hold is refused before Polars is asked, as Polars adds its amounts up unchecked.
         // A window grouping drops what is less than one time unit of its index, so that a row can
-        // be in no window.
+        // be in no window, and panics or does not end on an `every` of zero in that unit.
         // `dt.round` of a naive or UTC Datetime divides by `every` in the time unit and panics at
         // execution where it is zero, so a zero length is refused there, and an `every` that is
         // not a literal, which may be zero. A zero length elsewhere, as `dt.offset_by("0d")`, is
         // allowed.
         Rule::DurationIsValid => {
-            "A duration must be a valid duration string, such as `1d`, `2h30m` or `3i`, in bounds and accepted by its method, and `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit: correct it. In a window grouping, a duration must also be an integer count of the time unit of `index_column`, and the `period` of `rolling` must be positive."
+            "A duration must be a valid duration string, such as `1d`, `2h30m` or `3i`, in bounds and accepted by its method, and `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit: correct it. In a window grouping, a duration must also be an integer count of the time unit of `index_column`, `every` and the `period` of `rolling` must be positive, and the `period` of `group_by_dynamic` must not be negative."
         }
         // Polars reads y as numeric and overflows its stack at execution where a row of the Struct
         // holds a value, which ends the process in the in-memory and the streaming engine, whatever
@@ -741,7 +741,12 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         }
         // Polars refuses every other dtype at execution, with rows and with none.
         Rule::WindowIndexIsADateOrInteger => {
-            "The `index_column` of `rolling` must be a `Date`, `Datetime`, `Int32`, `Int64`, `UInt32` or `UInt64` column. Cast it, or pick another column."
+            "`index_column` must be a `Date`, `Datetime`, `Int32` or `Int64` column, or for `rolling` also `UInt32` or `UInt64`. Cast it, or pick another column."
+        }
+        // Polars adds the days of the weekday to the start as nanoseconds, which an integer index
+        // counts as that many integers.
+        Rule::WeekdayStartNeedsADate => {
+            "A weekday `start_by` needs a `Date` or `Datetime` `index_column`. Use `window` or `datapoint` beside an integer index."
         }
         // Polars does not broadcast these keys: wrong rows, `ShapeError` or a panic.
         Rule::WindowKeyGivesEachRowAValue => {
@@ -1139,6 +1144,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::WindowIndexIsAColumn
         | Rule::WindowIndexIsADateOrInteger
         | Rule::WindowKeyGivesEachRowAValue
+        | Rule::WeekdayStartNeedsADate
         | Rule::WrittenNamesAreDistinct
         | Rule::ZfillWidthFits => false,
         Rule::ConditionPredicateIsBoolean
@@ -2261,6 +2267,20 @@ pub fn forbids_window_index(
     })
 }
 
+/// The rule that forbids `group_by_dynamic` the word `start_by` beside an index column of
+/// `dtype`, if one does: a weekday places the windows of a `Date` or a `Datetime` alone.
+#[must_use]
+pub fn forbids_weekday_start(start_by: &str, dtype: &Dtype) -> Option<(Rule, String)> {
+    (!matches!(start_by, "window" | "datapoint")
+        && !matches!(dtype, Dtype::Date | Dtype::Datetime(..)))
+    .then(|| {
+        (
+            Rule::WeekdayStartNeedsADate,
+            format!("`start_by` is `{start_by}` beside {}", dtype_name(dtype)),
+        )
+    })
+}
+
 /// The rule that forbids a window grouping a key of the result length `result_length`, if one
 /// does: each key gives one value for each row.
 #[must_use]
@@ -3075,6 +3095,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::WindowIndexIsAColumn
         | Rule::WindowIndexIsADateOrInteger
         | Rule::WindowKeyGivesEachRowAValue
+        | Rule::WeekdayStartNeedsADate
         | Rule::WrittenNamesAreDistinct
         | Rule::ZfillWidthFits => false,
     }

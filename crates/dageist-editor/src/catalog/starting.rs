@@ -351,6 +351,12 @@ pub fn step_entry(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepEntry> {
             });
         }
         // No default duration suits both an index of dates and one of integers.
+        "LazyFrame.group_by_dynamic" => {
+            return Some(StepEntry {
+                arguments: vec![setting_of("index_column")?, setting_of("every")?],
+                methods: vec![start_method(catalog_entry(GROUP_FINISH)?)?],
+            });
+        }
         "LazyFrame.rolling" => {
             return Some(StepEntry {
                 arguments: vec![setting_of("index_column")?, setting_of("period")?],

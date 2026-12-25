@@ -851,7 +851,11 @@ mod tests {
                 "{finishing}"
             );
         }
-        for beginning in ["LazyFrame.group_by", "LazyFrame.rolling"] {
+        for beginning in [
+            "LazyFrame.group_by",
+            "LazyFrame.rolling",
+            "LazyFrame.group_by_dynamic",
+        ] {
             assert_eq!(entry(&view, beginning)["grouped"], "begins", "{beginning}");
         }
         // Only a call that begins a grouping or a call on a group by is any of them, and each

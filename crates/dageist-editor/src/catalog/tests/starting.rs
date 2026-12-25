@@ -487,6 +487,29 @@ fn a_new_group_by_is_added_with_the_call_that_finishes_it_and_every_group_by_cal
 }
 
 #[test]
+fn a_new_group_by_dynamic_is_added_with_its_index_and_every_to_be_given_and_an_aggregation() {
+    let columns = names(&["a", "b"]);
+    let frame = StepFrame {
+        schema: None,
+        columns: &columns,
+        tables: &[],
+    };
+    let entry = dageist_catalog::entry("LazyFrame.group_by_dynamic").expect("an entry");
+    let added = step_entry(entry, &frame).expect("a step that starts");
+    assert_eq!(
+        added.arguments(),
+        [
+            ("index_column", Setting::ToGive),
+            ("every", Setting::ToGive)
+        ]
+    );
+    let [finishing] = added.methods() else {
+        panic!("one call that finishes the grouping")
+    };
+    assert_eq!(finishing.entry(), "LazyGroupBy.agg");
+}
+
+#[test]
 fn a_new_rolling_is_added_with_its_index_and_period_to_be_given_and_an_aggregation() {
     let columns = names(&["a", "b"]);
     let frame = StepFrame {
@@ -522,8 +545,8 @@ fn every_argument_a_new_step_is_added_with_is_a_parameter_of_its_entry() {
         .iter()
         .filter_map(|entry| step_entry(entry, &frame).map(|added| (entry, added)))
         .collect();
-    // The fifty-five steps of the catalogue.
-    assert_eq!(steps.len(), 55);
+    // The fifty-six steps of the catalogue.
+    assert_eq!(steps.len(), 56);
     for (entry, added) in steps {
         for (name, _) in added.arguments() {
             assert!(

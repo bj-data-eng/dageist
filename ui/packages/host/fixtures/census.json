@@ -895,7 +895,7 @@
     },
     {
       "name": "duration-is-valid",
-      "statement": "A duration must be a valid duration string, such as `1d`, `2h30m` or `3i`, in bounds and accepted by its method, and `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit: correct it. In a window grouping, a duration must also be an integer count of the time unit of `index_column`, and the `period` of `rolling` must be positive."
+      "statement": "A duration must be a valid duration string, such as `1d`, `2h30m` or `3i`, in bounds and accepted by its method, and `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit: correct it. In a window grouping, a duration must also be an integer count of the time unit of `index_column`, `every` and the `period` of `rolling` must be positive, and the `period` of `group_by_dynamic` must not be negative."
     },
     {
       "name": "element-dtype-is-implemented",
@@ -979,7 +979,7 @@
     },
     {
       "name": "grouped-names-are-distinct",
-      "statement": "The output columns of a grouping must have distinct names: keys, aggregations and, in a window grouping, the index column. Rename one with `alias`."
+      "statement": "The output columns of a grouping must have distinct names: keys, aggregations and, in a window grouping, the index column and the bounds of the windows. Rename one with `alias`."
     },
     {
       "name": "having-casts-to-boolean",
@@ -1354,6 +1354,10 @@
       "statement": "`week_mask` must be seven Booleans, Monday first, with no null. Give one Boolean for each day of the week."
     },
     {
+      "name": "weekday-start-needs-a-date",
+      "statement": "A weekday `start_by` needs a `Date` or `Datetime` `index_column`. Use `window` or `datapoint` beside an integer index."
+    },
+    {
       "name": "window-input-is-not-counted",
       "statement": "The expression before `over` must be as long as its group. Use an elementwise expression, or set `mapping_strategy` to `join` or `explode`."
     },
@@ -1367,7 +1371,7 @@
     },
     {
       "name": "window-index-is-a-date-or-integer",
-      "statement": "The `index_column` of `rolling` must be a `Date`, `Datetime`, `Int32`, `Int64`, `UInt32` or `UInt64` column. Cast it, or pick another column."
+      "statement": "`index_column` must be a `Date`, `Datetime`, `Int32` or `Int64` column, or for `rolling` also `UInt32` or `UInt64`. Cast it, or pick another column."
     },
     {
       "name": "window-key-gives-each-row-a-value",

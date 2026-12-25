@@ -1,15 +1,19 @@
-//! The grids of this file hold to Polars the step `LazyFrame.rolling`, which groups a table by
-//! windows over an index column, and the calls on its group by. They check that the walk and Polars
-//! both allow or both refuse the step of each cell, in each of Polars' engines.
+//! The grids of this file hold to Polars the steps `LazyFrame.rolling` and
+//! `LazyFrame.group_by_dynamic`, which group a table by windows over an index column, and the calls
+//! on their group by. They check that the walk and Polars both allow or both refuse the step of
+//! each cell, in each of Polars' engines.
 //!
 //! Every cell is run on its rows:
 //!
-//! - an index of every column of the world, holding three sorted values of its dtype where they can
-//!   be made from integers, with and without a key, on three rows, one row and none;
-//! - every duration string of `period` and `offset`, at and below one time unit of the index, of
-//!   each sign, of each unit and mix of units, too large and malformed, beside every dtype and time
-//!   unit of an index;
-//! - every setting of `closed` and `offset`, which give windows of one, of several and of no rows;
+//! - an index of every column of the world, for both groupings, holding three sorted values of its
+//!   dtype where they can be made from integers, with and without a key, on three rows, one row and
+//!   none;
+//! - every duration string of the `period` and `offset` of `rolling`, and of the `every`, `period`
+//!   and `offset` of `group_by_dynamic` with each `start_by` that aligns or not, at and below one
+//!   time unit of the index, of each sign, of each unit and mix of units, too large and malformed,
+//!   beside every dtype and time unit of an index;
+//! - every setting of `closed` and `offset` of `rolling`, which give windows of one, of several and
+//!   of no rows;
 //! - an index that is sorted, unsorted, descending, with nulls, repeated and with gaps, with and
 //!   without a key;
 //! - every class of column and every form of a key beside the index, and, as a key, every function
@@ -23,12 +27,18 @@
 //!   gives such a name once;
 //! - every finishing call of a group by with its options, and `having`, over every class;
 //! - every aggregate, every call that does not aggregate and every predicate of `having` over every
-//!   class, in windows of several rows and in windows of none.
+//!   class, in windows of several rows, in windows of none and in more windows than rows;
+//! - every setting of `closed`, `label`, `include_boundaries`, `start_by` and `offset` of
+//!   `group_by_dynamic`, and the names of the columns of the bounds of its windows.
 //!
 //! In a build without debug assertions, such as the profile `measure`, the grids of the keys hold
 //! back each case where a key gives more values than the table has rows, and more than one, because
 //! such a key can make Polars read outside the table. Those cases include the ones where Polars
 //! panics before it reads, or gives no row. A build with debug assertions asks each of them.
+//!
+//! `group_by_dynamic` makes no window of no rows. The harness holds back a zero `every`, on which
+//! Polars panics or does not end, so that no grid asks it: the engine refuses it itself, which a
+//! test of the adapter's checks of durations holds.
 
 use std::collections::HashSet;
 
@@ -47,6 +57,7 @@ use serde_json::{Value, json};
 use super::group;
 
 const ROLLING: &str = "LazyFrame.rolling";
+const DYNAMIC: &str = "LazyFrame.group_by_dynamic";
 
 fn duration(text: &str) -> Value {
     json!({ "duration": text })
@@ -178,6 +189,7 @@ fn rows_of(frame: DataFrame, rows: Rows) -> DataFrame {
 
 #[derive(Default)]
 struct Indexed {
+    entry: &'static str,
     column: Option<Column>,
     keyed: bool,
     rows: Rows,
@@ -203,18 +215,28 @@ fn index_of(column: &Column) -> Result<Series, String> {
 
 fn index_case(point: &Indexed) -> Result<Case, String> {
     let held = point.column.as_ref().ok_or("no column")?;
-    let period = units(&held.dtype, "2");
+    let length = units(&held.dtype, "2");
     let table = rows_of(table(index_of(held)?)?, point.rows);
-    rolled(
-        json!({ "period": duration(&period) }),
-        keys_of(point.keyed),
+    let given = if point.entry == ROLLING {
+        json!({ "period": duration(&length) })
+    } else {
+        json!({ "every": duration(&length) })
+    };
+    Case::of_windows(
+        point.entry,
+        arguments(given, keys_of(point.keyed)),
         vec![agg(vec![column("v")])],
         table,
+        Connections::new(),
     )
 }
 
 fn index_verdicts() -> Verdicts<Outcome> {
     Grid::<Indexed>::new("window-index-dtypes")
+        .axis(
+            Choices::of("window", [("rolling", ROLLING), ("dynamic", DYNAMIC)]),
+            |point, entry| point.entry = *entry,
+        )
         .axis(World::get().columns("index"), |point, column| {
             point.column = Some(column.clone());
         })
@@ -396,9 +418,10 @@ fn timed_verdicts() -> Verdicts<Outcome> {
         .judge(|point| question(point.engine.unwrap_or(Engine::Auto)).judge(timed_case(point)))
 }
 
-#[test]
-fn every_duration_of_rolling_is_what_polars_says() {
-    let mut known = vec![
+/// The lines of the durations of a window grouping that Polars drops a part of, or reads another
+/// way than written.
+fn known_of_window_durations() -> Vec<Known<Kind>> {
+    vec![
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
@@ -428,7 +451,12 @@ fn every_duration_of_rolling_is_what_polars_says() {
              counts as that many integers: no count means it, so the walk refuses it (#292)",
         )
         .saying("`i` counts the integers of the index and stands alone"),
-    ];
+    ]
+}
+
+#[test]
+fn every_duration_of_rolling_is_what_polars_says() {
+    let mut known = known_of_window_durations();
     // A release build adds past the end of `Int64` without a panic.
     if cfg!(debug_assertions) {
         known.push(
@@ -601,6 +629,37 @@ fn ordered_case(point: &Ordered) -> Result<Case, String> {
     )
 }
 
+/// The lines of the grids of an index in every order.
+fn known_of_every_order() -> [Known<Kind>; 2] {
+    [
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of(
+                "data",
+                ["a null first", "a null between", "a null last", "all null"],
+            ),
+            "Polars refuses an index that holds a null, which the data decide",
+        )
+        .saying_one_of(&[
+            "null values in `rolling`",
+            "null values in dynamic group_by",
+            "null values in `group_by_dynamic`",
+            "is not sorted",
+        ]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of(
+                "data",
+                ["unsorted", "descending", "sorted in each group alone"],
+            ),
+            "Polars refuses an index that is not sorted, within each key where there is one, \
+             which the data decide; the streaming engine of `group_by_dynamic` without keys does \
+             not check it (#292)",
+        )
+        .saying("is not sorted"),
+    ]
+}
+
 #[test]
 fn an_index_in_every_order_is_what_polars_says() {
     Grid::<Ordered>::new("window-rolling-order")
@@ -611,38 +670,319 @@ fn an_index_in_every_order_is_what_polars_says() {
         .axis(keys_axis(), |point, keyed| point.keyed = *keyed)
         .axis(both_engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| question(point.engine.unwrap_or(Engine::Auto)).judge(ordered_case(point)))
-        .assert_agree(
-            &[
-                Known::new(
-                    Kind::PolarsRefusesOnly,
-                    Pattern::new().one_of(
-                        "data",
-                        ["a null first", "a null between", "a null last", "all null"],
-                    ),
-                    "Polars refuses an index that holds a null, which the data decide",
-                )
-                .saying_one_of(&["null values in `rolling`", "is not sorted"]),
-                Known::new(
-                    Kind::PolarsRefusesOnly,
-                    Pattern::new().one_of(
-                        "data",
-                        ["unsorted", "descending", "sorted in each group alone"],
-                    ),
-                    "Polars refuses an index that is not sorted, within each key where there is \
-                     one, which the data decide (#292)",
-                )
-                .saying_one_of(&["is not sorted"]),
-            ],
-            100,
-        );
+        .assert_agree(&known_of_every_order(), 100);
 }
 
 // ---------------------------------------------------------------------------
-// The grids of a group by, held after a `rolling`
+// The durations and the options of `group_by_dynamic`
 
-/// The windows of the grids of a group by: of one or two rows, and of none.
+#[derive(Default)]
+struct Spaced {
+    parameter: &'static str,
+    text: &'static str,
+    start_by: &'static str,
+    index: Option<Index>,
+    engine: Option<Engine>,
+}
+
+fn spaced_case(point: &Spaced) -> Result<Case, String> {
+    let index = point.index.as_ref().ok_or("no index")?;
+    let mut given = json!({
+        "every": duration(&units(&index.dtype, "2")),
+        "start_by": doc::choice(point.start_by),
+    });
+    given[point.parameter] = duration(point.text);
+    spaced(
+        given,
+        Vec::new(),
+        vec![agg(vec![column("v")])],
+        close_index(&index.dtype)?,
+    )
+}
+
+fn spaced(
+    given: Value,
+    keys: Vec<Value>,
+    then: Vec<Value>,
+    table: DataFrame,
+) -> Result<Case, String> {
+    Case::of_windows(
+        DYNAMIC,
+        arguments(given, keys),
+        then,
+        table,
+        Connections::new(),
+    )
+}
+
+#[test]
+fn every_duration_of_group_by_dynamic_is_what_polars_says() {
+    Grid::<Spaced>::new("window-dynamic-durations")
+        .axis(
+            Choices::of(
+                "parameter",
+                [
+                    ("every", "every"),
+                    ("period", "period"),
+                    ("offset", "offset"),
+                ],
+            ),
+            |point, parameter| point.parameter = *parameter,
+        )
+        .axis(durations_axis(), |point, text| point.text = *text)
+        .axis(
+            Choices::of(
+                "start_by",
+                [("window", "window"), ("datapoint", "datapoint")],
+            ),
+            |point, start_by| point.start_by = *start_by,
+        )
+        .axis(index_dtypes(), |point, index| {
+            point.index = Some(index.clone());
+        })
+        .axis(both_engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| question(point.engine.unwrap_or(Engine::Auto)).judge(spaced_case(point)))
+        .assert_agree(&known_of_spaced_durations(), 1_000);
+}
+
+/// The lines of the grid of the durations of `group_by_dynamic`.
+fn known_of_spaced_durations() -> Vec<Known<Kind>> {
+    let mut known = known_of_window_durations();
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("parameter", "period").one_of(
+                "duration",
+                ["\"-1i\"", "\"-2i\"", "\"-1d\"", "\"-1w\"", "\"-1mo\""],
+            ),
+            "a negative `period` makes no window of a row: Polars panics on it where `start_by` is \
+             `window`, and elsewhere gives no window whatever the rows (#292)",
+        )
+        .saying("must not be negative"),
+    );
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("parameter", "period")
+                .is("duration", "\"-1ns\""),
+            "a `period` of -1ns makes no window of a row: Polars panics on it on a \
+             `Datetime(ns)` index where `start_by` is `window`, and on the other temporal cells \
+             gives no window (#292)",
+        )
+        .saying("must not be negative"),
+    );
+    known.push(
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().one_of(
+                "duration",
+                [
+                    "\"\"",
+                    "\"0d\"",
+                    "\"0i\"",
+                    "\"0ns\"",
+                    "\"1ns\"",
+                    "\"1us\"",
+                    "\"999us\"",
+                    "\"1500us\"",
+                    "\"1ms\"",
+                    "\"1500ms\"",
+                    "\"1s\"",
+                    "\"1i1d\"",
+                    "\"106751d\"",
+                    "\"9223372036854775807ns\"",
+                    "\"9223372036854775806i\"",
+                    "\"9223372036854775807i\"",
+                    "\"99999999999999999999d\"",
+                ],
+            ),
+            "the harness does not ask a `group_by_dynamic` of an `every` that is zero, or zero in \
+             the time unit of the index, of more than 10,000 windows, or of amounts that can pass \
+             `Int64`: Polars panics or does not end, or reserves memory for the windows before it \
+             refuses anything",
+        )
+        .saying("reserves memory for them before it refuses anything"),
+    );
+    // A release build gives the one window of every row.
+    if cfg!(debug_assertions) {
+        known.push(
+            Known::new(
+                Kind::PolarsPanicked,
+                Pattern::new().is("parameter", "every").one_of(
+                    "duration",
+                    [
+                        "\"9223372036854775806i\"",
+                        "\"9223372036854775807i\"",
+                        "\"9223372036854775807ns\"",
+                    ],
+                ),
+                "an `every` at the end of `Int64` adds past it as Polars places the first window: a \
+                 debug build of Polars panics and a release build gives one window of every row",
+            )
+            .saying("attempt to add with overflow"),
+        );
+    }
+    known
+}
+
+#[derive(Default)]
+struct Bounded {
+    closed: Option<&'static str>,
+    label: Option<&'static str>,
+    boundaries: Option<bool>,
+    start_by: Option<&'static str>,
+    offset: Option<&'static str>,
+    index: Option<Index>,
+    rows: Rows,
+    engine: Option<Engine>,
+}
+
+/// The case of `group_by_dynamic` of windows of three units at each two units of an index of
+/// 0, 1 and 3, given each option of `point` that is set.
+fn bounded_case(point: &Bounded) -> Result<Case, String> {
+    let index = point.index.as_ref().ok_or("no index")?;
+    let mut given = json!({
+        "every": duration(&units(&index.dtype, "2")),
+        "period": duration(&units(&index.dtype, "3")),
+    });
+    if let Some(word) = point.closed {
+        given["closed"] = doc::choice(word);
+    }
+    if let Some(word) = point.label {
+        given["label"] = doc::choice(word);
+    }
+    if let Some(boundaries) = point.boundaries {
+        given["include_boundaries"] = doc::boolean(boundaries);
+    }
+    if let Some(word) = point.start_by {
+        given["start_by"] = doc::choice(word);
+    }
+    if let Some(offset) = point.offset {
+        given["offset"] = duration(&units(&index.dtype, offset));
+    }
+    let values = of_dtype(&[Some(0), Some(1), Some(3)], &index.dtype)?;
+    spaced(
+        given,
+        Vec::new(),
+        vec![agg(vec![column("v")])],
+        rows_of(table(values)?, point.rows),
+    )
+}
+
+/// The line of a weekday `start_by` beside an integer index.
+fn known_a_weekday_beside_an_integer_index() -> Known<Kind> {
+    Known::new(
+        Kind::WalkRefusesOnly,
+        Pattern::new().is("index", "Int64").one_of(
+            "start_by",
+            [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday",
+                "sunday",
+            ],
+        ),
+        "Polars adds the days of a weekday to the start as nanoseconds, which an integer index \
+         counts as that many integers: the windows are wrong with no error, and the walk refuses \
+         the word (#292)",
+    )
+    .saying("rule weekday-start-needs-a-date")
+}
+
+fn bounded_verdicts(name: &'static str, axes: impl FnOnce(Grid<Bounded>) -> Grid<Bounded>) {
+    axes(Grid::<Bounded>::new(name))
+        .axis(option_indexes(), |point, index| {
+            point.index = Some(index.clone());
+        })
+        .axis(both_engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| {
+            question(point.engine.unwrap_or(Engine::Auto))
+                .with_dtypes()
+                .judge(bounded_case(point))
+        })
+        .assert_agree(&[known_a_weekday_beside_an_integer_index()], 500);
+}
+
+#[test]
+fn every_option_of_group_by_dynamic_is_what_polars_says() {
+    bounded_verdicts("window-dynamic-options", |grid| {
+        grid.axis(
+            optional_words("closed", dageist_catalog::choices::CLOSED),
+            |point, word| point.closed = *word,
+        )
+        .axis(
+            optional_words("label", dageist_catalog::choices::LABEL),
+            |point, word| point.label = *word,
+        )
+        .axis(
+            Choices::of(
+                "include_boundaries",
+                [
+                    ("omitted", None),
+                    ("false", Some(false)),
+                    ("true", Some(true)),
+                ],
+            ),
+            |point, boundaries| point.boundaries = *boundaries,
+        )
+        .axis(
+            optional_words("start_by", dageist_catalog::choices::START_BY),
+            |point, word| point.start_by = *word,
+        )
+    });
+}
+
+#[test]
+fn every_start_and_offset_of_group_by_dynamic_is_what_polars_says() {
+    bounded_verdicts("window-dynamic-starts", |grid| {
+        grid.axis(
+            optional_words("start_by", dageist_catalog::choices::START_BY),
+            |point, word| point.start_by = *word,
+        )
+        .axis(
+            optional_words("offset", &["-1", "0", "1"]),
+            |point, offset| point.offset = *offset,
+        )
+        .axis(rows_axis(), |point, rows| point.rows = *rows)
+    });
+}
+
+#[test]
+fn an_index_of_group_by_dynamic_in_every_order_is_what_polars_says() {
+    Grid::<Ordered>::new("window-dynamic-order")
+        .axis(orders(), |point, data| point.data = Some(*data))
+        .axis(option_indexes(), |point, index| {
+            point.index = Some(index.clone());
+        })
+        .axis(keys_axis(), |point, keyed| point.keyed = *keyed)
+        .axis(both_engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| {
+            let case = || {
+                let index = point.index.as_ref().ok_or("no index")?;
+                let data = point.data.ok_or("no data")?;
+                spaced(
+                    json!({ "every": duration(&units(&index.dtype, "2")) }),
+                    keys_of(point.keyed),
+                    vec![agg(vec![column("v")])],
+                    table(of_dtype(data.0, &index.dtype)?)?,
+                )
+            };
+            question(point.engine.unwrap_or(Engine::Auto)).judge(case())
+        })
+        .assert_agree(&known_of_every_order(), 100);
+}
+
+// ---------------------------------------------------------------------------
+// The grids of a group by, held after a window grouping
+
+/// The windows of the grids of a group by: of one or two rows, of none, and more windows than rows.
 #[derive(Clone, Copy)]
 struct Window {
+    entry: &'static str,
     given: fn() -> Value,
 }
 
@@ -653,12 +993,14 @@ fn windows() -> Choices<Window> {
             (
                 "rolling of 2i",
                 Window {
+                    entry: ROLLING,
                     given: || json!({ "period": duration("2i") }),
                 },
             ),
             (
                 "rolling of empty windows",
                 Window {
+                    entry: ROLLING,
                     given: || {
                         json!({
                             "period": duration("1i"),
@@ -668,13 +1010,33 @@ fn windows() -> Choices<Window> {
                     },
                 },
             ),
+            (
+                "dynamic of every 2i",
+                Window {
+                    entry: DYNAMIC,
+                    given: || json!({ "every": duration("2i") }),
+                },
+            ),
+            (
+                "dynamic of more windows than rows",
+                Window {
+                    entry: DYNAMIC,
+                    given: || {
+                        json!({
+                            "every": duration("1i"),
+                            "period": duration("3i"),
+                            "offset": duration("-2i"),
+                        })
+                    },
+                },
+            ),
         ],
     )
 }
 
-/// `case`, a case of a `group_by`, as a case of a `rolling` over the column `i` of the integers 0,
-/// 1 and 2, which the table gains: its keys become the keys of `group_by` where `keyed`, and are
-/// left out otherwise, and its calls stay.
+/// `case`, a case of a `group_by`, as a case of the window grouping of `window` over the column `i`
+/// of the integers 0, 1 and 2, which the table gains: its keys become the keys of `group_by` where
+/// `keyed`, and are left out otherwise, and its calls stay.
 fn windowed(
     case: Result<Case, String>,
     window: Option<Window>,
@@ -697,8 +1059,8 @@ fn windowed(
     if !keyed {
         keys.clear();
     }
-    let given = (window.ok_or("no window")?.given)();
-    step["call"] = call(ROLLING, arguments(given, keys));
+    let window = window.ok_or("no window")?;
+    step["call"] = call(window.entry, arguments((window.given)(), keys));
     let mut working = case.working.clone();
     let rows_of_index = working.height();
     let index = Series::new(
@@ -926,10 +1288,10 @@ fn window_classes() -> Choices<Column> {
 }
 
 /// The grid named `name` of the cells of the grid of a group by whose axes `axes` sets on its
-/// point, held after each `rolling` of the windows, with and without the key of the cell, in each
-/// of Polars' engines, the cell of a group by given by `case`. The grid runs on the rows of the
-/// cell's table: a refusal that rows cause is none of a table without them.
-fn after_a_rolling<P: Default + Send + Sync + 'static>(
+/// point, held after each window grouping of the windows, with and without the key of the cell, in
+/// each of Polars' engines, the cell of a group by given by `case`. The grid runs on the rows of
+/// the cell's table: a refusal that rows cause is none of a table without them.
+fn after_a_window<P: Default + Send + Sync + 'static>(
     name: &'static str,
     axes: impl FnOnce(Grid<Windowed<P>>) -> Grid<Windowed<P>>,
     case: fn(&P) -> Result<Case, String>,
@@ -957,8 +1319,8 @@ fn after_a_rolling<P: Default + Send + Sync + 'static>(
 
 #[test]
 fn every_aggregate_over_every_class_is_what_polars_says_in_windows() {
-    after_a_rolling(
-        "window-rolling-aggregates",
+    after_a_window(
+        "window-aggregates",
         |grid| {
             grid.axis(axes::aggregates("method"), |point, entry| {
                 point.point.entry = Some(entry);
@@ -987,8 +1349,8 @@ fn every_aggregate_over_every_class_is_what_polars_says_in_windows() {
 
 #[test]
 fn what_does_not_aggregate_is_what_polars_says_in_windows() {
-    after_a_rolling(
-        "window-rolling-lists",
+    after_a_window(
+        "window-lists",
         |grid| {
             grid.axis(window_classes(), |point, column| {
                 point.point.column = Some(column.clone());
@@ -1019,8 +1381,8 @@ fn what_does_not_aggregate_is_what_polars_says_in_windows() {
 
 #[test]
 fn a_having_predicate_of_every_class_is_what_polars_says_in_windows() {
-    after_a_rolling(
-        "window-rolling-having",
+    after_a_window(
+        "window-having",
         |grid| {
             grid.axis(window_classes(), |point, column| {
                 point.point.column = Some(column.clone());
@@ -1106,8 +1468,8 @@ fn finished_case(point: &Finished) -> Result<Case, String> {
 
 #[test]
 fn every_finishing_call_over_every_class_is_what_polars_says_in_windows() {
-    after_a_rolling(
-        "window-rolling-finishing",
+    after_a_window(
+        "window-finishing",
         |grid| {
             grid.axis(group::shortcuts(), |point, (entry, given)| {
                 point.point.shortcut.entry = Some(entry);
@@ -1329,7 +1691,7 @@ const KEYS_NOT_OF_EACH_ROW: [&str; 34] = [
 
 #[test]
 fn every_form_of_a_key_beside_the_index_is_what_polars_says() {
-    Grid::<Windowed<group::Key>>::new("window-rolling-keys")
+    Grid::<Windowed<group::Key>>::new("window-grouping-keys")
         .axis(window_classes(), |point, column| {
             point.point.column = Some(column.clone());
         })
@@ -1337,14 +1699,14 @@ fn every_form_of_a_key_beside_the_index_is_what_polars_says() {
             point.point.form = Some(form.clone());
         })
         .axis(rows_shaped(), |point, rows| point.rows = *rows)
+        .axis(windows_of_a_key(), |point, window| {
+            point.window = Some(*window);
+        })
         .axis(both_engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| {
-            let window = Window {
-                given: || json!({ "period": duration("2i") }),
-            };
             let built = windowed(
                 group::key_case(&point.point),
-                Some(window),
+                point.window,
                 true,
                 point.rows,
             );
@@ -1962,12 +2324,14 @@ struct Rooted {
     key: Option<Value>,
     /// Whether the walk may stop at the key.
     untold: bool,
+    window: Option<Window>,
     rows: TableRows,
     engine: Option<Engine>,
 }
 
 fn rooted_case(point: &Rooted) -> Result<Case, String> {
     let key = point.key.clone().ok_or("no key")?;
+    let window = point.window.ok_or("no window")?;
     let mut table = table(of_dtype(&[Some(0), Some(1), Some(3)], &DataType::Int64)?)?;
     table
         .with_column(Series::new("n".into(), [1_i64, 2, 3]).into())
@@ -1998,8 +2362,8 @@ fn rooted_case(point: &Rooted) -> Result<Case, String> {
         Connections::new()
     };
     Case::of_windows(
-        ROLLING,
-        arguments(json!({ "period": duration("2i") }), vec![key]),
+        window.entry,
+        arguments((window.given)(), vec![key]),
         vec![agg(vec![column("v")])],
         shaped(&table, point.rows),
         connections,
@@ -2060,6 +2424,9 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
             point.key = Some(key.clone());
             point.untold = *untold;
         })
+        .axis(windows_of_a_key(), |point, window| {
+            point.window = Some(*window);
+        })
         .axis(rows_shaped(), |point, rows| point.rows = *rows)
         .axis(both_engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| {
@@ -2106,8 +2473,9 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
                     Kind::WalkRefusesOnly,
                     Pattern::new().one_of("root", over_each_unclassed(&A_FILTER_OF_A_CONSTRAINT)),
                     "the tables hold no line for the value of a constraint of `filter`, so the walk \
-                     refuses it by the structure of the call; on a table with no rows Polars takes \
-                     the key (#179)",
+                     refuses it by the structure of the call; Polars takes the key on a table with no \
+                     rows, and `group_by_dynamic` takes it on three rows too and drops rows with \
+                     no error (#179)",
                 )
                 .saying("`Expr.filter` is not supported"),
                 Known::new(
@@ -2115,7 +2483,8 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
                     Pattern::new().is("root", UNTOLD_LITERAL_SUM),
                     "the walk does not tell the dtype of a literal without an explicit dtype beside \
                      a condition of such literals, so it leaves the key to Polars, which does not \
-                     broadcast it beside the index (#292)",
+                     broadcast it beside the index: on a table of several rows `rolling` refuses \
+                     it, and `group_by_dynamic` drops rows with no error (#292)",
                 )
                 .saying("the dtype of the expression before"),
                 Known::new(
@@ -2123,7 +2492,8 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
                     Pattern::new().is("root", UNTOLD_STRUCTS),
                     "the values of the condition are structs of other fields, whose supertype the \
                      walk does not have, so it leaves the key to Polars, which does not broadcast \
-                     it beside the index (#292)",
+                     it beside the index: on a table of several rows `rolling` refuses it, and \
+                     `group_by_dynamic` drops rows with no error (#292)",
                 )
                 .saying("whether the key gives one value for each row is not known"),
                 Known::new(
@@ -2144,14 +2514,25 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
         );
 }
 
+/// The windows of the grids of the keys: one of each grouping.
+fn windows_of_a_key() -> Choices<Window> {
+    windows().keep_unless(|label, _| {
+        (!matches!(label, "rolling of 2i" | "dynamic of every 2i")).then(|| {
+            "what a key is judged by does not depend on the rows of the windows".to_owned()
+        })
+    })
+}
+
 // ---------------------------------------------------------------------------
 // The names of the columns of the result
 
-/// The keys and the finishing call of one cell of the names.
+/// The keys and the finishing call of one cell of the names, and a column of one more name that
+/// the table holds, where it holds one.
 #[derive(Clone)]
 struct Named {
     keys: fn() -> Vec<Value>,
     finish: fn() -> Value,
+    column: Option<&'static str>,
     /// Whether a root of the call selects several columns, which the walk may stop at.
     several: bool,
 }
@@ -2191,16 +2572,19 @@ fn named_shapes() -> Choices<Named> {
     let shape = |finish: fn() -> Value| Named {
         keys: Vec::new,
         finish,
+        column: None,
         several: false,
     };
     let keyed = |finish: fn() -> Value| Named {
         keys: key_g,
         finish,
+        column: None,
         several: false,
     };
     let keys = |keys: fn() -> Vec<Value>| Named {
         keys,
         finish: || agg(vec![column("v")]),
+        column: None,
         several: false,
     };
     Choices::of(
@@ -2305,6 +2689,7 @@ fn named_shapes() -> Choices<Named> {
                         ]
                     },
                     finish: || call("LazyGroupBy.sum", json!({})),
+                    column: None,
                     several: false,
                 }),
             ),
@@ -2320,6 +2705,8 @@ fn named_shapes() -> Choices<Named> {
 #[derive(Default)]
 struct Naming {
     shape: Option<Named>,
+    entry: &'static str,
+    boundaries: bool,
     rows: TableRows,
     engine: Option<Engine>,
 }
@@ -2327,11 +2714,27 @@ struct Naming {
 fn named_case(point: &Naming) -> Result<Case, String> {
     let shape = point.shape.as_ref().ok_or("no shape")?;
     let values = of_dtype(&[Some(0), Some(1), Some(3)], &DataType::Int64)?;
-    rolled(
-        json!({ "period": duration("2i") }),
-        (shape.keys)(),
+    let mut table = table(values)?;
+    if let Some(name) = shape.column {
+        table
+            .with_column(Series::new(name.into(), [1_i64, 2, 3]).into())
+            .map_err(|error| error.to_string())?;
+    }
+    let table = shaped(&table, point.rows);
+    let mut given = if point.entry == ROLLING {
+        json!({ "period": duration("2i") })
+    } else {
+        json!({ "every": duration("2i") })
+    };
+    if point.boundaries {
+        given["include_boundaries"] = doc::boolean(true);
+    }
+    Case::of_windows(
+        point.entry,
+        arguments(given, (shape.keys)()),
         vec![(shape.finish)()],
-        shaped(&table(values)?, point.rows),
+        table,
+        Connections::new(),
     )
 }
 
@@ -2382,12 +2785,98 @@ fn with_collected_names(judged: Judged<Outcome>, case: &Case, engine: Engine) ->
     }
 }
 
+/// The names of the columns of the bounds of the windows.
+fn boundary_shapes() -> Choices<Named> {
+    let shape = |finish: fn() -> Value| Named {
+        keys: Vec::new,
+        finish,
+        column: None,
+        several: false,
+    };
+    let of_a_bound = |finish: fn() -> Value| Named {
+        keys: Vec::new,
+        finish,
+        column: Some("_lower_boundary"),
+        several: false,
+    };
+    Choices::of(
+        "names",
+        [
+            (
+                "agg v as _lower_boundary",
+                shape(|| agg(vec![aliased("v", "_lower_boundary")])),
+            ),
+            (
+                "agg v as _upper_boundary",
+                shape(|| agg(vec![aliased("v", "_upper_boundary")])),
+            ),
+            (
+                "len as _lower_boundary",
+                shape(|| {
+                    call(
+                        "LazyGroupBy.len",
+                        json!({ "name": { "string": "_lower_boundary" } }),
+                    )
+                }),
+            ),
+            (
+                "key g as _upper_boundary",
+                Named {
+                    keys: || vec![aliased("g", "_upper_boundary")],
+                    finish: || agg(vec![column("v")]),
+                    column: None,
+                    several: false,
+                },
+            ),
+            (
+                "sum of a column _lower_boundary",
+                of_a_bound(|| call("LazyGroupBy.sum", json!({}))),
+            ),
+            (
+                "all of a column _lower_boundary",
+                of_a_bound(|| call("LazyGroupBy.all", json!({}))),
+            ),
+            (
+                "first of a column _lower_boundary",
+                of_a_bound(|| call("LazyGroupBy.first", json!({}))),
+            ),
+            ("agg v", shape(|| agg(vec![column("v")]))),
+        ],
+    )
+}
+
 #[test]
-fn two_columns_of_one_name_in_a_result_are_what_polars_says() {
-    Grid::<Naming>::new("window-rolling-names")
-        .axis(named_shapes(), |point, shape| {
+fn a_column_of_the_bounds_of_the_windows_is_named_as_polars_names_it() {
+    named_verdicts("window-dynamic-boundary-names", |grid| {
+        grid.axis(boundary_shapes(), |point, shape| {
             point.shape = Some(shape.clone());
         })
+        .axis(
+            Choices::of("include_boundaries", [("omitted", false), ("true", true)]),
+            |point, boundaries| point.boundaries = *boundaries,
+        )
+        .axis(
+            Choices::of("window", [("dynamic", DYNAMIC)]),
+            |point, entry| point.entry = *entry,
+        )
+    });
+}
+
+#[test]
+fn two_columns_of_one_name_in_a_result_are_what_polars_says() {
+    named_verdicts("window-names", |grid| {
+        grid.axis(named_shapes(), |point, shape| {
+            point.shape = Some(shape.clone());
+        })
+        .axis(
+            Choices::of("window", [("rolling", ROLLING), ("dynamic", DYNAMIC)]),
+            |point, entry| point.entry = *entry,
+        )
+    });
+}
+
+fn named_verdicts(name: &'static str, axes: impl FnOnce(Grid<Naming>) -> Grid<Naming>) {
+    axes(Grid::<Naming>::new(name))
         .axis(rows_shaped(), |point, rows| point.rows = *rows)
         .axis(both_engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| {
@@ -2412,14 +2901,16 @@ fn two_columns_of_one_name_in_a_result_are_what_polars_says() {
                      name, and no error; the walk refuses the name whatever the rows",
                 )
                 .saying("rule grouped-names-are-distinct"),
+                // The grid of the bounds holds no such shape.
                 Known::new(
                     Kind::CannotTellPolarsAllows,
                     Pattern::new().one_of("names", OF_SEVERAL_COLUMNS),
                     "the root selects several columns, by `*`, a pattern or a list of names, and \
                      the walk has no one dtype for it",
                 )
-                .saying("the dtype of the root of the expression is not known"),
+                .saying("the dtype of the root of the expression is not known")
+                .shared(),
             ],
-            50,
+            30,
         );
 }

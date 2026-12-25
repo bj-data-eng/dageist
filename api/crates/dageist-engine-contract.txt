@@ -47,6 +47,10 @@ pub fn dageist_engine_contract::limits::check_working_rows(rows: usize) -> core:
 pub fn dageist_engine_contract::limits::check_working_window_keys(keys: u32) -> core::result::Result<(), dageist_engine_contract::EngineError>
 pub mod dageist_engine_contract::polars
 pub enum dageist_engine_contract::polars::DurationUse
+pub dageist_engine_contract::polars::DurationUse::DynamicEvery
+pub dageist_engine_contract::polars::DurationUse::DynamicEvery::aligned: bool
+pub dageist_engine_contract::polars::DurationUse::DynamicOffset
+pub dageist_engine_contract::polars::DurationUse::DynamicPeriod
 pub dageist_engine_contract::polars::DurationUse::HalfLife
 pub dageist_engine_contract::polars::DurationUse::Offset
 pub dageist_engine_contract::polars::DurationUse::RollingOffset
@@ -527,6 +531,10 @@ pub dageist_engine_contract::wire::WireDocumentMode::Preview::source: dageist_en
 pub dageist_engine_contract::wire::WireDocumentMode::SchemaResolution
 pub dageist_engine_contract::wire::WireDocumentMode::SchemaResolution::source: dageist_engine_contract::wire::WireHandle
 pub enum dageist_engine_contract::wire::WireDurationUse
+pub dageist_engine_contract::wire::WireDurationUse::DynamicEvery
+pub dageist_engine_contract::wire::WireDurationUse::DynamicEvery::aligned: bool
+pub dageist_engine_contract::wire::WireDurationUse::DynamicOffset
+pub dageist_engine_contract::wire::WireDurationUse::DynamicPeriod
 pub dageist_engine_contract::wire::WireDurationUse::HalfLife
 pub dageist_engine_contract::wire::WireDurationUse::Offset
 pub dageist_engine_contract::wire::WireDurationUse::RollingOffset
@@ -1529,6 +1537,7 @@ pub dageist_engine_contract::Rule::ValuesMeetInCount
 pub dageist_engine_contract::Rule::VerticalConcatColumnsMatch
 pub dageist_engine_contract::Rule::WeekMaskHasABusinessDay
 pub dageist_engine_contract::Rule::WeekMaskIsSevenFlags
+pub dageist_engine_contract::Rule::WeekdayStartNeedsADate
 pub dageist_engine_contract::Rule::WindowIndexIsAColumn
 pub dageist_engine_contract::Rule::WindowIndexIsADateOrInteger
 pub dageist_engine_contract::Rule::WindowInputIsNotCounted
@@ -1537,7 +1546,7 @@ pub dageist_engine_contract::Rule::WindowKeyGivesEachRowAValue
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 153]
+pub const dageist_engine_contract::Rule::ALL: [Self; 154]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

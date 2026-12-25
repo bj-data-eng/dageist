@@ -414,6 +414,7 @@ pub fn dageist_catalog::allowed::forbids_unpivot_name(name: &str) -> (dageist_en
 pub fn dageist_catalog::allowed::forbids_update_fields(right: &dageist_engine_contract::types::Dtype, left: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_update_keys(on: core::option::Option<&[alloc::string::String]>, left_on: core::option::Option<&[alloc::string::String]>, right_on: core::option::Option<&[alloc::string::String]>) -> core::option::Option<(&'static str, dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_week_mask(mask: core::option::Option<&[core::option::Option<bool>]>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_weekday_start(start_by: &str, dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_window_index(entry: &str, index: &str, dtype: core::option::Option<&dageist_engine_contract::types::Dtype>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_window_key(result_length: dageist_catalog::allowed::table::ResultLength) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::format_refusal(template: &str, arguments: usize) -> core::option::Option<alloc::string::String>
@@ -568,6 +569,7 @@ pub const dageist_catalog::choices::FILL_STRATEGY: &[&str]
 pub const dageist_catalog::choices::HOW: &[&str]
 pub const dageist_catalog::choices::INTERPOLATION: &[&str]
 pub const dageist_catalog::choices::JOIN_WHERE_HOW: &[&str]
+pub const dageist_catalog::choices::LABEL: &[&str]
 pub const dageist_catalog::choices::MAINTAIN_ORDER: &[&str]
 pub const dageist_catalog::choices::MAPPING_STRATEGY: &[&str]
 pub const dageist_catalog::choices::MISSING_COLUMNS: &[&str]
@@ -578,6 +580,7 @@ pub const dageist_catalog::choices::RANK_METHOD: &[&str]
 pub const dageist_catalog::choices::ROLLING_RANK_METHOD: &[&str]
 pub const dageist_catalog::choices::ROUND_MODE: &[&str]
 pub const dageist_catalog::choices::SEARCH_SIDE: &[&str]
+pub const dageist_catalog::choices::START_BY: &[&str]
 pub const dageist_catalog::choices::STRING_ENCODING: &[&str]
 pub const dageist_catalog::choices::TIME_UNIT: &[&str]
 pub const dageist_catalog::choices::UNICODE_FORM: &[&str]

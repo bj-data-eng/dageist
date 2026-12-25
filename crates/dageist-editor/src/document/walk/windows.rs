@@ -1,4 +1,5 @@
-//! The checks of a step that groups a table by windows over an index column: `rolling`.
+//! The checks of a step that groups a table by windows over an index column: `rolling` and
+//! `group_by_dynamic`.
 //!
 //! The keys of `group_by` beside the index are walked as the keys of a `group_by` are, in the same
 //! context, and the calls after the step are walked as after a `group_by` with keys, whatever the
@@ -6,7 +7,7 @@
 //! column, of the durations, which the engine is asked on the dtype of the index, and of the keys.
 
 use dageist_catalog::allowed::{
-    Context, Outer, Representative, forbids_window_index, forbids_window_key,
+    Context, Outer, Representative, forbids_weekday_start, forbids_window_index, forbids_window_key,
 };
 use dageist_catalog::interval::negated_duration;
 use dageist_engine_contract::polars::{DurationUse, QueryError, TemporalDtype};
@@ -29,9 +30,10 @@ impl Walker<'_> {
         }
     }
 
-    /// Refuses the index column and the durations of a window grouping: a pattern or a name the
-    /// table lacks, then a dtype that Polars does not take, then each duration in the order Python
-    /// reads them, as the engine says of it on the dtype of the index.
+    /// Refuses the index column, the durations and the `start_by` of a window grouping: a pattern
+    /// or a name the table lacks, then a dtype that Polars does not take, then each duration in the
+    /// order Python reads them, as the engine says of it on the dtype of the index, and then a
+    /// weekday `start_by` beside an integer index.
     pub(super) fn window_index_and_durations(&mut self) -> Result<(), EngineError> {
         let entry = admitted_entry(self.step);
         let Some(index_parameter) = entry.index_parameter() else {
@@ -49,9 +51,17 @@ impl Walker<'_> {
         let Some(on) = TemporalDtype::of_a_window_key(dtype.as_ref()) else {
             return Ok(());
         };
+        let start_by = match self.step.argument("start_by") {
+            Some(Value::Choice(word)) => word.as_str(),
+            _ => "window",
+        };
         for parameter in entry.parameters() {
-            let Some(using) = parameter.duration_string() else {
-                continue;
+            let using = match parameter.duration_string() {
+                Some(DurationUse::DynamicEvery { .. }) => DurationUse::DynamicEvery {
+                    aligned: start_by == "window",
+                },
+                Some(using) => using,
+                None => continue,
             };
             // Where `rolling` is given no `offset`, Python gives it the negated `period`, which
             // Polars refuses at the `period` it is made of.
@@ -76,6 +86,12 @@ impl Walker<'_> {
                 }
                 Err(QueryError::Engine(error)) => return Err(error),
             }
+        }
+        if let Some(refused) = dtype
+            .as_ref()
+            .and_then(|dtype| forbids_weekday_start(start_by, dtype))
+        {
+            self.refuse_rule(vec![Segment::Parameter("start_by".to_owned())], refused);
         }
         Ok(())
     }

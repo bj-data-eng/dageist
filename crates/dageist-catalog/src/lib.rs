@@ -91,8 +91,8 @@ pub enum Applies {
     /// are included, such as `dt.offset_by`.
     Expression,
     /// A method of a `LazyFrame`, or a function of tables such as `polars.concat`, which begins a
-    /// step on a table. It gives a `LazyFrame`, or a `LazyGroupBy` as `group_by` and `rolling` do.
-    /// A [`Grouped`](Self::Grouped) call finishes the `LazyGroupBy`.
+    /// step on a table. It gives a `LazyFrame`, or a `LazyGroupBy` as `group_by`, `rolling` and
+    /// `group_by_dynamic` do. A [`Grouped`](Self::Grouped) call finishes the `LazyGroupBy`.
     Frame,
     /// A method of the `LazyGroupBy` that a call that groups gives, such as `group_by`. `having`
     /// filters the groups. `agg`, its shortcuts, `head` and `tail` finish the `LazyGroupBy`. The

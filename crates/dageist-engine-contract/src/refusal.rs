@@ -114,8 +114,8 @@ pub enum Rule {
     /// be a `Boolean`.
     HavingCastsToBoolean,
     /// The columns a group by gives have distinct names: its keys, its aggregations and, in a
-    /// window grouping, the index column, each named by the column its expression reads or by the
-    /// name it is given, and Polars refuses a name given twice.
+    /// window grouping, the index column and the bounds of its windows, each named by the column
+    /// its expression reads or by the name it is given, and Polars refuses a name given twice.
     GroupedNamesAreDistinct,
     /// A filter's only predicate is one column: an expression that gives several, as the unnest of
     /// a `Struct` of several fields does, or zero, as the unnest of a `Struct` of no field does, is
@@ -930,24 +930,29 @@ pub enum Rule {
     /// reader of the file reads. The CSV reader reads no value of `Null`, `Duration` or `List`,
     /// and refuses the rows of a file that has one.
     ReaderReadsTheDtype,
-    /// `index_column` of `rolling` names one column of the table. Polars panics on a pattern there
-    /// as it builds the step, and refuses a name that the table lacks at schema resolution, in
-    /// the in-memory and the streaming engine.
+    /// `index_column` of `rolling` and `group_by_dynamic` names one column of the table. Polars
+    /// panics on a pattern there as it builds the step, and refuses a name that the table lacks
+    /// at schema resolution, in the in-memory and the streaming engine.
     WindowIndexIsAColumn,
-    /// The index column of `rolling` is a `Date`, a `Datetime`, an `Int32`, an `Int64`, a
-    /// `UInt32` or a `UInt64`. Polars refuses another dtype at execution, whether the table has
-    /// rows or not, in the in-memory and the streaming engine.
+    /// The index column of `rolling` and `group_by_dynamic` is a `Date`, a `Datetime`, an `Int32`
+    /// or an `Int64`, and that of `rolling` also a `UInt32` or a `UInt64`. Polars refuses another
+    /// dtype at execution, whether the table has rows or not, in the in-memory and the streaming
+    /// engine.
     WindowIndexIsADateOrInteger,
-    /// Each key of `group_by` beside the index of `rolling` gives one value for each row. Polars
-    /// does not broadcast these keys: on a table with rows a scalar key or a key of another count
-    /// gives wrong rows, a `ShapeError` or a panic. The rule also refuses such a key where Polars
-    /// takes it, as on a table with no rows.
+    /// Each key of `group_by` beside the index of a window grouping gives one value for each row.
+    /// Polars does not broadcast these keys: on a table with rows a scalar key or a key of
+    /// another count gives wrong rows, a `ShapeError` or a panic. The rule also refuses such a
+    /// key where Polars takes it, as on a table with no rows.
     WindowKeyGivesEachRowAValue,
+    /// A weekday as `start_by` of `group_by_dynamic` needs a `Date` or a `Datetime` index. Beside
+    /// an integer index Polars places the windows at a count that no weekday names, in the
+    /// in-memory and the streaming engine.
+    WeekdayStartNeedsADate,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 153] = [
+    pub const ALL: [Self; 154] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -1094,6 +1099,7 @@ impl Rule {
         Self::VerticalConcatColumnsMatch,
         Self::WeekMaskHasABusinessDay,
         Self::WeekMaskIsSevenFlags,
+        Self::WeekdayStartNeedsADate,
         Self::WindowInputIsNotCounted,
         Self::WindowInputIsNotWidened,
         Self::WindowIndexIsAColumn,
@@ -1247,6 +1253,7 @@ impl Rule {
             Self::ValuesMeetInCount => "values-meet-in-count",
             Self::WeekMaskHasABusinessDay => "week-mask-has-a-business-day",
             Self::WeekMaskIsSevenFlags => "week-mask-is-seven-flags",
+            Self::WeekdayStartNeedsADate => "weekday-start-needs-a-date",
             Self::WindowInputIsNotCounted => "window-input-is-not-counted",
             Self::WindowInputIsNotWidened => "window-input-is-not-widened",
             Self::WindowIndexIsAColumn => "window-index-is-a-column",

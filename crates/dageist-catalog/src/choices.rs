@@ -78,6 +78,20 @@ pub const DATE_DIFF_UNIT: &[&str] = &[
 /// The words Python's `is_between` takes for `closed`, which sides of the interval hold their
 /// bound.
 pub const CLOSED: &[&str] = &["both", "left", "right", "none"];
+/// The words of `label` of `group_by_dynamic`.
+pub const LABEL: &[&str] = &["left", "right", "datapoint"];
+/// The words of `start_by` of `group_by_dynamic`.
+pub const START_BY: &[&str] = &[
+    "window",
+    "datapoint",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+];
 /// The words Python's `fill_null` takes for `strategy`, which `parse_fill_null_strategy` in the
 /// binding reads. `forward` and `backward` are the strategies `limit` bounds.
 pub const FILL_STRATEGY: &[&str] = &["forward", "backward", "min", "max", "mean", "zero", "one"];

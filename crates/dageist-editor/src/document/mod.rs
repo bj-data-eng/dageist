@@ -11,9 +11,9 @@
 //!
 //! An argument that is an expression holds its root. The methods that follow are a
 //! list of calls, one for each method or part of a condition. The methods of a `pl.when` expression
-//! are among them. A step that groups, a call of `group_by` or `rolling`, holds the calls on the
-//! group by in the same way. At most one is a `having`, and exactly one finishes the grouping.
-//! [`Step::with_methods`] checks this and refuses with the reason where it is not so.
+//! are among them. A step that groups, a call of `group_by`, `rolling` or `group_by_dynamic`, holds
+//! the calls on the group by in the same way. At most one is a `having`, and exactly one finishes
+//! the grouping. [`Step::with_methods`] checks this and refuses with the reason where it is not so.
 //!
 //! # The format
 //!

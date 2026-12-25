@@ -1637,7 +1637,7 @@ fn every_function_in_a_pivots_aggregate_is_what_polars_says() {
 /// of a pivot's aggregate build themselves: the context of a select, `with_columns`, a filter, a
 /// sort, a join's two keys, a group's key and a pivot's aggregate. The two keys of `join_asof`
 /// that `on` stands for are built as its `on` is.
-const BUILT_ELSEWHERE: [(&str, &str); 11] = [
+const BUILT_ELSEWHERE: [(&str, &str); 12] = [
     ("LazyFrame.select", "exprs"),
     ("LazyFrame.with_columns", "exprs"),
     ("LazyFrame.filter", "predicates"),
@@ -1649,6 +1649,7 @@ const BUILT_ELSEWHERE: [(&str, &str); 11] = [
     ("LazyFrame.group_by", "by"),
     ("LazyFrame.pivot", "aggregate_function"),
     ("LazyFrame.rolling", "group_by"),
+    ("LazyFrame.group_by_dynamic", "group_by"),
 ];
 
 /// Whether the parameter holds expressions in pairs, each under a name that is made up:

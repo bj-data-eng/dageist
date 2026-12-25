@@ -230,8 +230,8 @@ fn methods() -> Choices<(&'static Entry, DurationUse)> {
         }),
     )
     .leave_out(
-        "the window grouping, `rolling`",
-        "its durations follow the index column of the step, which the grids of the window \
+        "the window groupings, `rolling` and `group_by_dynamic`",
+        "their durations follow the index column of the step, which the grids of the window \
          groupings hold them on",
     )
     .leave_out(
@@ -270,7 +270,11 @@ fn polars_says(using: DurationUse, dtype: &DataType, string: &str) -> Polars {
             DurationUse::Tolerance => {
                 unreachable!("the `tolerance` of `join_asof` is a value, not a method's duration")
             }
-            DurationUse::RollingPeriod | DurationUse::RollingOffset => {
+            DurationUse::RollingPeriod
+            | DurationUse::RollingOffset
+            | DurationUse::DynamicEvery { .. }
+            | DurationUse::DynamicPeriod
+            | DurationUse::DynamicOffset => {
                 unreachable!("the window groupings are left out of this grid")
             }
         };

@@ -75,8 +75,8 @@
 //!
 //! # Groups
 //!
-//! A step that groups is `.group_by(…)` or `.rolling(…)` and the calls on the group by that
-//! follow it, as Polars writes them:
+//! A step that groups is `.group_by(…)`, `.rolling(…)` or `.group_by_dynamic(…)` and the calls on
+//! the group by that follow it, as Polars writes them:
 //! `.group_by(pl.col("k")).having(…).agg(total=pl.col("x").sum())`. The calls that
 //! follow a group by and are calls on one, `LazyGroupBy.<name>`, belong to the step. They continue
 //! as far as the call that finishes the grouping. That call is an `agg`, a shortcut such as `len`

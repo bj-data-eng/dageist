@@ -56,9 +56,9 @@ pub use rules::{
     forbids_sample_given, forbids_shift_fill, forbids_sorted_booleans,
     forbids_unique_key_without_dtype, forbids_unique_keys, forbids_unnest_name, forbids_unnest_of,
     forbids_unpivot_name, forbids_update_fields, forbids_update_keys, forbids_week_mask,
-    forbids_window_index, forbids_window_key, format_refusal, governing, is_a_having_predicate,
-    is_a_pattern, key_count_rule, rule_governs, rule_needs_boolean_end, rule_statement,
-    unpivot_opaque_supertype, update_opaque_supertype, width_of_an_array_slice,
+    forbids_weekday_start, forbids_window_index, forbids_window_key, format_refusal, governing,
+    is_a_having_predicate, is_a_pattern, key_count_rule, rule_governs, rule_needs_boolean_end,
+    rule_statement, unpivot_opaque_supertype, update_opaque_supertype, width_of_an_array_slice,
 };
 pub use several_tables::{ConcatRefusal, forbids_concat};
 pub use table::{Outcome, Produces, Reason, ResultLength, dtype_name, unknown_dtype};

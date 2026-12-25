@@ -2336,10 +2336,15 @@ fn option_step(
 ) -> Result<LazyFrame, BuildError> {
     // A window grouping is given the sorted column `u` as its index and windows of two of its
     // values, and finished by an aggregation of nothing, which gives the index.
-    if id == "LazyFrame.rolling" {
+    if matches!(id, "LazyFrame.rolling" | "LazyFrame.group_by_dynamic") {
+        let length = if id == "LazyFrame.rolling" {
+            "period"
+        } else {
+            "every"
+        };
         let mut given = vec![
             ("index_column", Argument::Columns(vec!["u".to_owned()])),
-            ("period", Argument::Duration("2i".to_owned())),
+            (length, Argument::Duration("2i".to_owned())),
         ];
         given.extend(options);
         return grouped_by(

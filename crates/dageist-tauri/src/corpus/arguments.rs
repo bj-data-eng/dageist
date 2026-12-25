@@ -58,7 +58,13 @@ pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
     // A window over the sample's index column, an `Int64`, takes a length in integers of it.
     if matches!(
         parameter.duration_string(),
-        Some(DurationUse::RollingPeriod | DurationUse::RollingOffset)
+        Some(
+            DurationUse::RollingPeriod
+                | DurationUse::RollingOffset
+                | DurationUse::DynamicEvery { .. }
+                | DurationUse::DynamicPeriod
+                | DurationUse::DynamicOffset
+        )
     ) {
         return Value::Duration("2i".to_owned());
     }

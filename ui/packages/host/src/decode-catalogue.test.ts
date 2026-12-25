@@ -136,7 +136,11 @@ describe('the catalogue the host sends', () => {
     const entries = decodeCatalogue(catalogue).entries;
     const roles = (grouped: string | null) =>
       entries.filter((entry) => entry.grouped === grouped).map((entry) => entry.id);
-    expect(roles('begins')).toEqual(['LazyFrame.group_by', 'LazyFrame.rolling']);
+    expect(roles('begins')).toEqual([
+      'LazyFrame.group_by',
+      'LazyFrame.group_by_dynamic',
+      'LazyFrame.rolling',
+    ]);
     expect(roles('having')).toEqual(['LazyGroupBy.having']);
     expect(roles('finishes')).toContain('LazyGroupBy.agg');
     expect(roles('finishes')).not.toContain('LazyGroupBy.having');

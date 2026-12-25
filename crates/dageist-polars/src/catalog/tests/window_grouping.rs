@@ -1,6 +1,6 @@
-//! The window grouping `rolling`, built through the catalogue's own functions and executed on a
-//! table small enough to write the answer by hand, as Python's documentation of each call gives
-//! it.
+//! The window groupings `rolling` and `group_by_dynamic`, built through the catalogue's own
+//! functions and executed on a table small enough to write the answer by hand, as Python's
+//! documentation of each call gives it. The released Python Polars gives the same values.
 
 use polars::prelude::{DataFrame, DataType, IntoLazy, LazyFrame, SortMultipleOptions, col, df};
 
@@ -8,7 +8,7 @@ use crate::catalog::{Argument, Arguments, Build};
 use dageist_catalog::entry;
 use dageist_engine_contract::BuildError;
 
-use super::build::{builder_for, choice, expression_arg, many, run};
+use super::build::{boolean, builder_for, choice, expression_arg, many, run};
 
 /// Three rows: the index `t` of 0, 1 and 3, the values `v` of 10, 20 and 30, and the key `g`,
 /// whose first two rows share a group.
@@ -160,4 +160,148 @@ fn a_duration_polars_cannot_hold_is_refused_as_the_step_is_built() {
     .map(drop)
     .expect_err("amounts past an i64");
     assert!(refused.to_string().contains("2^63 - 1"), "{refused}");
+}
+
+/// The index values and the sums of `v` of the windows of `group_by_dynamic` of `frame`, at each
+/// `every`, with the other arguments `given`.
+fn spaced_of(frame: LazyFrame, every: &str, given: Vec<(&str, Argument)>) -> DataFrame {
+    let mut given = given;
+    given.push(("every", duration(every)));
+    run(summed(frame, "LazyFrame.group_by_dynamic", given).expect("a grouping"))
+}
+
+fn spaced(given: Vec<(&str, Argument)>) -> (Vec<i64>, Vec<i64>) {
+    let index = df!("t" => [0_i64, 2, 3], "v" => [10_i64, 20, 30])
+        .expect("a table")
+        .lazy();
+    let frame = spaced_of(index, "2i", given);
+    assert_eq!(names(&frame), ["t", "v"]);
+    (integers(&frame, "t"), integers(&frame, "v"))
+}
+
+#[test]
+fn group_by_dynamic_gives_the_rows_of_each_window_and_each_side_of_closed_its_bound() {
+    // The windows of `[0, 2)`, `[2, 4)`: the row 0, then 2 and 3.
+    assert_eq!(spaced(Vec::new()), (vec![0, 2], vec![10, 50]));
+    assert_eq!(
+        spaced(vec![("closed", choice("left"))]),
+        (vec![0, 2], vec![10, 50])
+    );
+    // `(-2, 0]`, `(0, 2]`, `(2, 4]`: one row each.
+    assert_eq!(
+        spaced(vec![("closed", choice("right"))]),
+        (vec![-2, 0, 2], vec![10, 20, 30])
+    );
+    // `[0, 2]`, `[2, 4]`: 0 and 2, then 2 and 3.
+    assert_eq!(
+        spaced(vec![("closed", choice("both"))]),
+        (vec![0, 2], vec![30, 50])
+    );
+    // `(0, 2)` is empty and left out, `(2, 4)` holds 3.
+    assert_eq!(
+        spaced(vec![("closed", choice("none"))]),
+        (vec![2], vec![30])
+    );
+}
+
+#[test]
+fn group_by_dynamic_labels_places_and_lengthens_each_window() {
+    // The first row of the window of `[0, 2)` is at 1, so each label gives its own index.
+    let labelled = |word: &str| {
+        let index = df!("t" => [1_i64, 2, 3], "v" => [10_i64, 20, 30])
+            .expect("a table")
+            .lazy();
+        integers(&spaced_of(index, "2i", vec![("label", choice(word))]), "t")
+    };
+    assert_eq!(labelled("left"), [0, 2]);
+    assert_eq!(labelled("right"), [2, 4]);
+    assert_eq!(labelled("datapoint"), [1, 2]);
+    // Windows of `[-1, 1)`, `[1, 3)`, `[3, 5)`.
+    assert_eq!(
+        spaced(vec![("offset", duration("1i"))]),
+        (vec![-1, 1, 3], vec![10, 20, 30])
+    );
+    // Windows of three units at each two: `[0, 3)` holds 0 and 2, `[2, 5)` holds 2 and 3.
+    assert_eq!(
+        spaced(vec![("period", duration("3i"))]),
+        (vec![0, 2], vec![30, 50])
+    );
+}
+
+#[test]
+fn group_by_dynamic_adds_the_bounds_of_each_window_before_the_index() {
+    let index = df!("t" => [0_i64, 2, 3], "v" => [10_i64, 20, 30])
+        .expect("a table")
+        .lazy();
+    let frame = spaced_of(index, "2i", vec![("include_boundaries", boolean(true))]);
+    assert_eq!(
+        names(&frame),
+        ["_lower_boundary", "_upper_boundary", "t", "v"]
+    );
+    assert_eq!(integers(&frame, "_lower_boundary"), [0, 2]);
+    assert_eq!(integers(&frame, "_upper_boundary"), [2, 4]);
+}
+
+#[test]
+fn group_by_dynamic_starts_its_windows_where_start_by_says() {
+    let index = || {
+        df!("t" => [1_i64, 2, 4], "v" => [10_i64, 20, 30])
+            .expect("a table")
+            .lazy()
+    };
+    let windows = |given: Vec<(&str, Argument)>| {
+        let frame = spaced_of(index(), "2i", given);
+        (integers(&frame, "t"), integers(&frame, "v"))
+    };
+    // `window` truncates the first value by `every`: windows from 0.
+    assert_eq!(windows(Vec::new()), (vec![0, 2, 4], vec![10, 20, 30]));
+    // `datapoint` starts at the first value, and Polars ignores `offset` there.
+    assert_eq!(
+        windows(vec![
+            ("start_by", choice("datapoint")),
+            ("offset", duration("1i"))
+        ]),
+        (vec![1, 3], vec![30, 30])
+    );
+    // 2024-01-03, day 19,725, is a Wednesday, and 2024-01-10 the next: a week starts on the
+    // weekday named that is no later than the first value.
+    let weeks = |every: &str, start: &str| {
+        let days = df!("t" => [19_725_i32, 19_732], "v" => [10_i64, 20])
+            .expect("a table")
+            .lazy()
+            .with_column(col("t").cast(DataType::Date));
+        let frame = spaced_of(days, every, vec![("start_by", choice(start))]);
+        integers(&frame, "t")
+    };
+    for (word, starts) in [
+        ("monday", [19_723, 19_730]),
+        ("tuesday", [19_724, 19_731]),
+        ("wednesday", [19_725, 19_732]),
+        ("thursday", [19_719, 19_726]),
+        ("friday", [19_720, 19_727]),
+        ("saturday", [19_721, 19_728]),
+        ("sunday", [19_722, 19_729]),
+    ] {
+        assert_eq!(weeks("1w", word), starts, "{word}");
+    }
+    // Windows of two weeks starting on a Monday hold both values. Aligned by `every`, as where
+    // `start_by` is `window`, they start a week earlier and hold one each.
+    assert_eq!(weeks("2w", "window"), [19_716, 19_730]);
+    assert_eq!(weeks("2w", "monday"), [19_723]);
+}
+
+#[test]
+fn group_by_dynamic_windows_the_rows_of_each_key_of_group_by_alone() {
+    let frame = spaced_of(
+        table(),
+        "2i",
+        vec![("group_by", many(vec![expression_arg(col("g"))]))],
+    );
+    assert_eq!(names(&frame), ["g", "t", "v"]);
+    let frame = frame
+        .sort(["g", "t"], SortMultipleOptions::default())
+        .expect("sorted by the key and the index");
+    // The group of `a` holds the rows 0 and 1, in the window from 0, and that of `b` the row 3.
+    assert_eq!(integers(&frame, "t"), [0, 2]);
+    assert_eq!(integers(&frame, "v"), [30, 30]);
 }

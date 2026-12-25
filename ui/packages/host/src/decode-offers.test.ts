@@ -470,6 +470,7 @@ describe('which steps can be added', () => {
       'LazyFrame.gather',
       'LazyFrame.gather_every',
       'LazyFrame.group_by',
+      'LazyFrame.group_by_dynamic',
       'LazyFrame.head',
       'LazyFrame.interpolate',
       'LazyFrame.join',

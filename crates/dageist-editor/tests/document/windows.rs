@@ -26,6 +26,15 @@ fn agg(aggs: Vec<Value>) -> Value {
     call("LazyGroupBy.agg", json!({ "aggs": many(aggs) }))
 }
 
+/// The step `group_by_dynamic` over `arguments`, finished by the sum of `v`.
+fn dynamic(arguments: Value) -> Value {
+    json!({
+        "id": "w",
+        "call": call("LazyFrame.group_by_dynamic", arguments),
+        "methods": [agg(vec![col_then("v", vec![call("Expr.sum", json!({}))])])],
+    })
+}
+
 /// The step `rolling` over `arguments`, finished by the sum of `v`.
 fn rolling(arguments: Value) -> Value {
     rolling_of(
@@ -280,6 +289,67 @@ fn a_step_of_a_rolling_that_holds_no_grouping_call_is_refused() {
             .contains("finish the grouping with `agg`"),
         "{refused}"
     );
+}
+
+#[test]
+fn the_index_of_a_group_by_dynamic_is_signed_and_a_weekday_needs_a_date() {
+    let over = |column: &str, start_by: &str| {
+        rule_of(dynamic(json!({
+            "index_column": index(column),
+            "every": duration("2i"),
+            "start_by": { "choice": start_by },
+        })))
+    };
+    for name in ["i", "d", "t"] {
+        assert_eq!(over(name, "datapoint"), None, "{name}");
+    }
+    for name in ["u", "f"] {
+        assert_eq!(
+            over(name, "datapoint"),
+            at(
+                "window-index-is-a-date-or-integer",
+                &[parameter("index_column")]
+            )
+        );
+    }
+    for name in ["d", "t"] {
+        assert_eq!(over(name, "monday"), None, "{name}");
+    }
+    assert_eq!(over("i", "window"), None);
+    assert_eq!(
+        over("i", "monday"),
+        at("weekday-start-needs-a-date", &[parameter("start_by")])
+    );
+}
+
+#[test]
+fn the_every_of_a_group_by_dynamic_is_asked_with_whether_it_aligns() {
+    fn reply(_: &str, using: DurationUse, _: &TemporalDtype) -> Result<(), DurationError> {
+        match using {
+            DurationUse::DynamicEvery { aligned: true } => {
+                Err(DurationError::new("aligned".to_owned()))
+            }
+            DurationUse::DynamicEvery { aligned: false } => {
+                Err(DurationError::new("not aligned".to_owned()))
+            }
+            _ => Ok(()),
+        }
+    }
+    let refused = |start_by: Option<&str>| {
+        let mut given = json!({ "index_column": index("d"), "every": duration("2d") });
+        if let Some(word) = start_by {
+            given["start_by"] = json!({ "choice": word });
+        }
+        let walk =
+            walked_by(&FixtureEngine::with_duration(reply), dynamic(given)).expect("answers");
+        walk.refusal().expect("a refusal").refusal().to_string()
+    };
+    assert!(refused(None).contains("aligned"), "{}", refused(None));
+    assert!(!refused(None).contains("not aligned"));
+    assert!(refused(Some("window")).contains("aligned"));
+    assert!(!refused(Some("window")).contains("not aligned"));
+    assert!(refused(Some("datapoint")).contains("not aligned"));
+    assert!(refused(Some("monday")).contains("not aligned"));
 }
 
 /// `when(predicates).then(statement)`, with the calls of `then` after it.
@@ -966,6 +1036,93 @@ fn walked_over_unclassed(key: Value) -> (bool, bool) {
         assert_eq!(rule, "window-key-gives-each-row-a-value");
     }
     (refused.is_some(), not_known)
+}
+
+#[test]
+fn a_column_of_a_bound_is_refused_where_every_column_is_aggregated() {
+    let finished = |include_boundaries: bool, call_of: &str| {
+        let text = document(vec![json!({
+            "id": "w",
+            "call": call("LazyFrame.group_by_dynamic", json!({
+                "index_column": index("i"),
+                "every": duration("2i"),
+                "include_boundaries": { "boolean": include_boundaries },
+            })),
+            "methods": [call(call_of, json!({}))],
+        })]);
+        let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
+        let table = schema([("i", Dtype::Int64), ("_lower_boundary", Dtype::Int64)]);
+        let engine = FixtureEngine::with_duration(taken);
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
+        let context = engine.context(&request);
+        let inputs = Inputs::new();
+        let walk = document.steps()[0]
+            .walk(
+                0,
+                &table,
+                &inputs.facts(context.engine, context.request),
+                context.questions(),
+            )
+            .expect("answers");
+        walk.refusal().map(|found| match found.refusal().source() {
+            RefusalSource::Rule(rule) => rule.name().to_owned(),
+            other => format!("{other:?}"),
+        })
+    };
+    for call_of in ["LazyGroupBy.sum", "LazyGroupBy.first", "LazyGroupBy.all"] {
+        assert_eq!(
+            finished(true, call_of),
+            Some("grouped-names-are-distinct".to_owned()),
+            "{call_of}"
+        );
+        assert_eq!(finished(false, call_of), None, "{call_of}");
+    }
+}
+
+#[test]
+fn a_key_of_several_columns_leaves_the_other_columns_named_beside_the_bounds() {
+    // The key names `g` and `v`, and `sum` names every other column for itself, so that the column
+    // `_lower_boundary` of the table has the name of a bound of the windows. Python Polars 2.2.0
+    // raises `DuplicateError` for it.
+    let both = json!({ "expression": { "root": call("polars.col", json!({ "name": { "columns": ["g", "v"] } })), "methods": [] } });
+    let text = document(vec![json!({
+        "id": "w",
+        "call": call("LazyFrame.group_by_dynamic", json!({
+            "index_column": index("i"),
+            "every": duration("2i"),
+            "include_boundaries": { "boolean": true },
+            "group_by": many(vec![both]),
+        })),
+        "methods": [call("LazyGroupBy.sum", json!({}))],
+    })]);
+    let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
+    let table = schema([
+        ("i", Dtype::Int64),
+        ("g", Dtype::Int64),
+        ("v", Dtype::Int64),
+        ("_lower_boundary", Dtype::Int64),
+    ]);
+    let engine = FixtureEngine::with_duration(taken);
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    let context = engine.context(&request);
+    let inputs = Inputs::new();
+    let walk = document.steps()[0]
+        .walk(
+            0,
+            &table,
+            &inputs.facts(context.engine, context.request),
+            context.questions(),
+        )
+        .expect("answers");
+    assert_eq!(
+        walk.refusal().map(|found| found.refusal().to_string()),
+        Some(
+            "The output columns of a grouping must have distinct names: keys, aggregations and, in \
+             a window grouping, the index column and the bounds of the windows. Rename one with \
+             `alias`. column `_lower_boundary`"
+                .to_owned()
+        )
+    );
 }
 
 #[test]
