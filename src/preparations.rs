@@ -2,10 +2,11 @@
 //!
 //! A workspace's host holds one [`Preparations`] beside the session it works on. The host
 //! tells it of each accepted save, and the preparations decide which targets are affected, keep
-//! each target's capped working rows ready under a key that names the source file, the lineage
-//! and its documents, and reject any rows a later save, a replaced file or a reopened workspace
-//! has made stale. The host asks for the rows of a transform through a [`Request`] and
-//! publishes what a foreground read collected through a [`Seed`].
+//! each target's capped working rows ready under a key that names the file that gives the rows,
+//! with the reader that reads it where a query starts from one, the lineage and its documents,
+//! and reject any rows a later save, a replaced file or a reopened workspace has made stale. The
+//! host asks for the rows of a transform through a [`Request`] and publishes what a foreground read
+//! collected through a [`Seed`].
 
 use std::collections::{BTreeSet, VecDeque};
 use std::fmt;
