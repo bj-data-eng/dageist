@@ -1220,7 +1220,7 @@ fn the_calls_after_group_by_are_edited_by_their_locations_in_the_step() {
     assert!(
         refused["message"]
             .as_str()
-            .is_some_and(|words| words.contains("finish `group_by` with `agg`")),
+            .is_some_and(|words| words.contains("finish the grouping with `agg`")),
         "{refused}"
     );
 }

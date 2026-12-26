@@ -26,8 +26,8 @@ impl Document {
     /// of one key, which says what the query starts from: `empty`, an empty table, given `{}`,
     /// or `reader`, given `{ "id": …, "call": … }`, a reader of a file, whose identifier no
     /// step has.
-    /// A step is `{ "id": …, "call": … }`, and, for a step that groups, whose call is
-    /// `group_by`, `{ "id": …, "call": …, "methods": [<call>, …] }` with the calls on the group by
+    /// A step is `{ "id": …, "call": … }`, and, for a step that groups, such as by `group_by`,
+    /// `{ "id": …, "call": …, "methods": [<call>, …] }` with the calls on the group by
     /// that follow it, the last of which finishes the grouping. A call is
     /// `{ "entry": "<catalogue identifier>", "arguments": { "<parameter>": <argument> } }`.
     /// An argument is an object of one key, which says what it is: `expression`,
@@ -174,7 +174,7 @@ fn read_step(index: usize, json: &Json, policy: TimeZonePolicy) -> Result<Step, 
         policy,
     )
     .map_err(at)?;
-    // The calls on a group by that follow `group_by`, which no other step has.
+    // The calls on a group by that follow the call that groups, which no other step has.
     let methods = match find(entries, "methods") {
         None => Vec::new(),
         Some(methods) => array("methods", methods)

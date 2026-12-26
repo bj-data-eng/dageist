@@ -100,6 +100,7 @@ refusals and errors, documentation, comments, test names and identifiers.
 | dynamic | Polars' `dyn int` and `dyn float`: the dtype a literal without an explicit dtype keeps through calls until a supertype settles it. |
 | context position | A parameter of a step, or a parameter inside an expression, that holds an expression and sets its context. |
 | result length | Whether an expression gives a scalar, one value per row or a counted number of values. |
+| window grouping | A grouping by `rolling` or `group_by_dynamic` over an index column, and the step that holds it. |
 | working window | The rows of a table the engine holds in memory for the view to page through. |
 | rule | A named constraint dageist enforces on a step document. |
 | refusal | dageist's answer that a step, expression or argument is not valid, with its reason. |

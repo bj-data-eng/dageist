@@ -1,8 +1,8 @@
-//! Edits of the calls that follow `group_by` in a step that groups: filtering the groups with
-//! `having`, and which call finishes the grouping.
+//! Edits of the calls that follow the call that groups, in a step that groups: filtering the
+//! groups with `having`, and which call finishes the grouping.
 //!
 //! The `Location` of a call is the `Location` of its step and one more segment, the call's: a
-//! [`Segment::Method`], counted from the first call after `group_by`. The calls of a step are held
+//! [`Segment::Method`], counted from the first call after the call that groups. The calls are held
 //! as the methods of an expression are, so the arguments of a call are edited at the `Location` of
 //! the call and the way down into them, by the edits of arguments.
 
@@ -15,8 +15,8 @@ use super::steps::entry_named;
 
 impl Document {
     /// The document with a call of the group by, `entry`, put into the step at `step`, so that it
-    /// is the `at`th call after `group_by`, counted from zero, and the calls from there on follow
-    /// it. `at` is the number of calls to add it at the end.
+    /// is the `at`th call after the call that groups, counted from zero, and the calls from there
+    /// on follow it. `at` is the number of calls to add it at the end.
     ///
     /// The call is added as the catalogue says a new call of a group by is: see
     /// [`start_method`](crate::catalog::start_method). `having` is added before the call that
@@ -94,7 +94,7 @@ impl Document {
     }
 
     /// The step `call` is a call of, where it is, and the call's position among the calls after
-    /// `group_by`.
+    /// the call that groups.
     fn group_call_named(&self, call: &Location) -> Result<(usize, &Step, usize), EditError> {
         let wrong = |found| {
             EditError::new(

@@ -156,11 +156,43 @@ impl Case {
         )
     }
 
-    fn of_document(
+    /// The case of the step that groups by windows by the call of `entry` with `arguments` and
+    /// goes on with the calls `then`, the last of which finishes the grouping, run on `working`.
+    ///
+    /// # Errors
+    ///
+    /// The words of why the document cannot be read, which makes the cell unbuildable.
+    pub fn of_windows(
+        entry: &str,
+        arguments: Value,
+        then: Vec<Value>,
+        working: DataFrame,
+        connections: Connections,
+    ) -> Result<Self, String> {
+        Self::of_document(
+            &doc::document(vec![doc::window_grouping("s", entry, arguments, then)]),
+            working,
+            connections,
+        )
+    }
+
+    /// The case of the document `text`, run on `working`.
+    ///
+    /// # Errors
+    ///
+    /// The words of why the case is not run: what a guard holds back, or why the document cannot
+    /// be read.
+    pub fn of_document(
         text: &str,
         working: DataFrame,
         connections: Connections,
     ) -> Result<Self, String> {
+        // A window grouping of more windows than the grids and the campaigns ask for is no cell to
+        // run: Polars reserves memory for its windows, and can fail to end. The guards after it
+        // count an expression once for each window.
+        if crate::window_size::of_connections(text, &working, &connections) {
+            return Err(crate::doc::WINDOW_NOT_ASKED.to_owned());
+        }
         // A sample with replacement that asks Polars for more values than the grids and the
         // campaigns count is no cell to run. It is the first thing read: it needs no entry of the
         // catalogue, and Polars is asked of nothing before it.

@@ -75,8 +75,9 @@
 //!
 //! # Groups
 //!
-//! A step that groups is `.group_by(…)` and the calls on the group by that follow it, as Polars
-//! writes them: `.group_by(pl.col("k")).having(…).agg(total=pl.col("x").sum())`. The calls that
+//! A step that groups is `.group_by(…)`, `.rolling(…)` or `.group_by_dynamic(…)` and the calls on
+//! the group by that follow it, as Polars writes them:
+//! `.group_by(pl.col("k")).having(…).agg(total=pl.col("x").sum())`. The calls that
 //! follow a group by and are calls on one, `LazyGroupBy.<name>`, belong to the step. They continue
 //! as far as the call that finishes the grouping. That call is an `agg`, a shortcut such as `len`
 //! or `sum`, `head` or `tail`. Python gives a table again there, so a call after it is a step of
@@ -84,9 +85,9 @@
 //!
 //! An unfinished group by is refused as the document refuses it. The refusal is at the last call on
 //! the group by. Where a `having` is the last call, the refusal is at that `having`. Where the
-//! group by has no call of its own, the refusal is at the `group_by`. A call on a group by that is
-//! out of order, such as a second `having`, is refused at that call. A call on a group by that
-//! stands on the table, as `lf.agg(…)` does, is refused with the reason that the catalogue
+//! group by has no call of its own, the refusal is at the call that groups. A call on a group by
+//! that is out of order, such as a second `having`, is refused at that call. A call on a group by
+//! that stands on the table, as `lf.agg(…)` does, is refused with the reason that the catalogue
 //! records.
 //!
 //! # Arguments
@@ -130,7 +131,7 @@
 //! out each name that reading gives back.
 //!
 //! A name that is no bare word is written as one string. For a step that groups, the comment is
-//! before `.group_by`. A comment before a call on the group by is refused.
+//! before the call that groups. A comment before a call on the group by is refused.
 //!
 //! # Bare names
 //!

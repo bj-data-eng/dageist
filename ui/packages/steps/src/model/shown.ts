@@ -268,6 +268,7 @@ class Walk {
             this.head(call, parameter.name);
           }
         }
+        if (entry.grouped === 'begins') this.grouping(step);
         return;
       }
       default:

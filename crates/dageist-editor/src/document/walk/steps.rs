@@ -18,7 +18,7 @@ use dageist_catalog::allowed::{
     forbids_unpivot_name, forbids_update_fields, forbids_update_keys, is_a_pattern,
     unpivot_opaque_supertype, update_opaque_supertype,
 };
-use dageist_catalog::fill;
+use dageist_catalog::{Finish, Variadic, fill};
 use dageist_engine_contract::{
     Call, Dtype, EngineError, Expression, Field, Location, NamedArgument, Root, Rule, Schema,
     Segment, StepId, Value,
@@ -38,6 +38,13 @@ impl Selected {
     }
 }
 
+/// Whether the call that finishes a grouping aggregates every column that is no key, each result
+/// named for its column.
+fn aggregates_every_column(finish: &Call) -> bool {
+    dageist_catalog::entry(finish.entry_id())
+        .is_some_and(|entry| Finish::of(entry) == Some(Finish::EveryColumn))
+}
+
 impl Walker<'_> {
     /// The checks of a step that groups: the columns it gives are named differently, and a
     /// shortcut that finishes it is asked of the tables for each column it aggregates.
@@ -46,10 +53,35 @@ impl Walker<'_> {
             return Ok(());
         };
         let finish_at = step.methods().len() - 1;
-        let mut keys = self.items_named(step.call(), &[], "by");
-        keys.extend(self.pairs_named(step.call(), &[], "named_by"));
-        let mut given = self.columns_written(self.items_named(step.call(), &[], "by"), false);
-        given.extend(self.columns_written(self.pairs_named(step.call(), &[], "named_by"), true));
+        let mut keys = Vec::new();
+        let mut given = Vec::new();
+        for parameter in admitted_entry(step.call()).key_parameters() {
+            let named = parameter.variadic() == Some(Variadic::Kwargs);
+            let items = if named {
+                self.pairs_named(step.call(), &[], parameter.name())
+            } else {
+                self.items_named(step.call(), &[], parameter.name())
+            };
+            keys.extend(items.clone());
+            given.extend(self.columns_written(items, named));
+        }
+        // After the keys, a grouping by windows gives the bounds of each window where it is asked
+        // for them, and then the index column.
+        if let Some(index) = self.index_name() {
+            let at = |parameter: &str| {
+                self.base
+                    .clone()
+                    .then(Segment::Parameter(parameter.to_owned()))
+            };
+            if step.call().argument("include_boundaries") == Some(&Value::Boolean(Some(true))) {
+                let location = at("include_boundaries");
+                for bound in ["_lower_boundary", "_upper_boundary"] {
+                    given.push((location.clone(), Some(bound.to_owned())));
+                }
+            }
+            given.push((at("index_column"), Some(index.clone())));
+            keys.push((at("index_column"), Some(index)));
+        }
         for (at, method) in step.methods().iter().enumerate() {
             if method.entry_id() == "LazyGroupBy.agg" {
                 let path = [Segment::Method(at)];
@@ -96,6 +128,22 @@ impl Walker<'_> {
                     column: None,
                 });
             }
+        }
+        // A call that aggregates every column that is no key names each result for its column,
+        // which a column of the bounds may be named as. A key can name several columns. Where the
+        // names of the keys are not known, neither are the columns that are no key.
+        if admitted_entry(step.call()).groups_by_windows()
+            && aggregates_every_column(finish)
+            && let Some(mut held) = self.output_names_of_the_keys()
+        {
+            held.extend(self.index_name());
+            let location = self.base.clone().then(Segment::Method(finish_at));
+            given.extend(
+                self.source
+                    .iter()
+                    .filter(|field| !held.iter().any(|name| name == field.name()))
+                    .map(|field| (location.clone(), Some(field.name().to_owned()))),
+            );
         }
         let mut seen: Vec<&String> = Vec::new();
         for (location, name) in &given {
@@ -155,32 +203,34 @@ impl Walker<'_> {
         if self.methods.is_empty() {
             return Some(Vec::new());
         }
-        let at = |parameter: &str| {
-            self.base
-                .clone()
-                .then(Segment::Parameter(parameter.to_owned()))
-        };
         let mut keys = Vec::new();
-        match self.step.argument("by") {
-            Some(Value::List(items)) => {
-                for index in 0..items.len() {
-                    keys.extend(self.listed_names_at(&at("by").then(Segment::Item(index)))?);
+        for parameter in admitted_entry(self.step).key_parameters() {
+            let at = self
+                .base
+                .clone()
+                .then(Segment::Parameter(parameter.name().to_owned()));
+            match self.step.argument(parameter.name()) {
+                Some(Value::List(items)) => {
+                    for index in 0..items.len() {
+                        keys.extend(self.listed_names_at(&at.clone().then(Segment::Item(index)))?);
+                    }
                 }
-            }
-            Some(_) => keys.extend(self.listed_names_at(&at("by"))?),
-            None => {}
-        }
-        if let Some(Value::Pairs(pairs)) = self.step.argument("named_by") {
-            for (index, (name, _)) in pairs.iter().enumerate() {
-                let location = at("named_by").then(Segment::Value(index));
-                // A key that gives no expression gives no column, whatever name it is given.
-                if self.listed_names_at(&location)?.is_empty() {
-                    continue;
+                Some(Value::Pairs(pairs)) => {
+                    for (index, (name, _)) in pairs.iter().enumerate() {
+                        let location = at.clone().then(Segment::Value(index));
+                        // A key that gives no expression gives no column, whatever name it is
+                        // given.
+                        if self.listed_names_at(&location)?.is_empty() {
+                            continue;
+                        }
+                        match name {
+                            Value::Columns(names) => keys.extend(names.iter().cloned()),
+                            _ => return None,
+                        }
+                    }
                 }
-                match name {
-                    Value::Columns(names) => keys.extend(names.iter().cloned()),
-                    _ => return None,
-                }
+                Some(_) => keys.extend(self.listed_names_at(&at)?),
+                None => {}
             }
         }
         Some(keys)
@@ -253,7 +303,7 @@ impl Walker<'_> {
         let Some(names) = names else {
             self.path = vec![Segment::Method(finish_at)];
             self.blind(
-                "the names of the `group_by` keys are not known, so the columns `agg` aggregates are not",
+                "the names of the keys of the grouping are not known, so the columns `agg` aggregates are not",
             );
             self.path.clear();
             return Ok(());

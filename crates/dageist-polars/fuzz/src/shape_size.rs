@@ -24,8 +24,8 @@
 //!
 //! What the calls of a document make together, each evaluated once for each element of the tables
 //! and connected lists, or for each pair of rows of a `join_where`, and more as
-//! [`range_size::evaluations`] counts it, is held to
-//! [`doc::MOST_SHAPED_VALUES`]. A document of more than one step that holds a call that makes
+//! [`range_size::evaluations`] counts it, and once for each window of a dynamic grouping, is held
+//! to [`doc::MOST_SHAPED_VALUES`]. A document of more than one step that holds a call that makes
 //! values is held back, because a step before it can make any number of rows. A dimension or a
 //! count that cannot be read is held back, as is a string that may name one of the calls and cannot
 //! be read. A case that is held back is no cell to run, and `Case` makes it unbuildable.
@@ -45,6 +45,7 @@ use crate::judge::{Case, Connections};
 use crate::range_size::{self, EVALUATES_ELEMENTS, MANY_EVALUATIONS, RANGES, Tables};
 use crate::repeat_size::MAKES_LONGER;
 use crate::sample::{fragments, is_one_step};
+use crate::window_size;
 
 /// The entry that gives values another shape.
 const RESHAPE: &str = "Expr.reshape";
@@ -160,9 +161,14 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     if !is_one_step(text) {
         return true;
     }
+    // A dynamic grouping evaluates its expressions once for each window.
+    let Some(windows) = window_size::dynamic_windows(&found, tables) else {
+        return true;
+    };
     let tables = Tables::of(tables, lists).paired(&found);
     let evaluations =
-        range_size::evaluations(&found, &tables, &[&MANY_EVALUATIONS, &EVALUATES_ELEMENTS]);
+        range_size::evaluations(&found, &tables, &[&MANY_EVALUATIONS, &EVALUATES_ELEMENTS])
+            .saturating_mul(windows);
     made.saturating_mul(evaluations) > MOST_SHAPED_VALUES
 }
 

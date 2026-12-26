@@ -338,3 +338,26 @@ fn a_predicate_of_join_where_is_counted_on_every_pair_of_rows() {
     assert!(!past_what_is_asked(&joining(111_111), &tables, &[]));
     assert!(past_what_is_asked(&joining(111_112), &tables, &[]));
 }
+
+#[test]
+fn a_repeat_in_a_dynamic_grouping_is_counted_once_for_each_window() {
+    // `i` spans 100, so `every` of 1i makes 103 windows, and the guard counts the call once for
+    // each pair of the three rows in each: 1,078 copies are 999,306, and 1,079 are 1,000,233.
+    let table = df!("i" => [0_i64, 1, 100]).expect("a table");
+    let held = |every: &str, count: i64| {
+        let one = call("polars.lit", json!({ "value": { "integer": 1 } }));
+        let item = repeated(one, integer_literal(count), Vec::new());
+        let grouping = json!({
+            "index_column": { "columns": ["i"] },
+            "every": { "duration": every },
+        });
+        let then = vec![call("LazyGroupBy.agg", json!({ "aggs": many(vec![item]) }))];
+        let text = document(vec![
+            json!({ "id": "s", "call": call("LazyFrame.group_by_dynamic", grouping), "methods": then }),
+        ]);
+        past_what_is_asked(&text, &[&table], &[])
+    };
+    assert!(!held("1i", 1_078));
+    assert!(held("1i", 1_079));
+    assert!(held("0i", 1));
+}

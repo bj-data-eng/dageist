@@ -98,6 +98,7 @@ use super::structs::struct_inputs;
 use super::time::{DATETIME_PARTS, DURATION_PARTS, all_parts_fold};
 use super::{WalkRefusal, WalkedCall, Walker};
 use crate::allowed::{Ending, Fields, column_at};
+use crate::document::model::admitted_entry;
 use dageist_catalog::allowed::{
     Context, Outer, rule_forbids_a_name_written_twice, rule_forbids_a_repeated_pair_of_key_names,
     rule_refusal_because,
@@ -791,11 +792,19 @@ impl Walker<'_> {
 
     /// Whether the step groups by no key: the table is one group, and Polars evaluates what the
     /// calls after the group by are given as it evaluates the items of a select, which it does
-    /// not for the groups of a key, as the grid of the kernels of a group shows.
+    /// not for the groups of a key, as the grid of the kernels of a group shows. A grouping by
+    /// windows has groups whatever its keys are.
     pub(super) fn has_no_key(&self) -> bool {
         !self.methods.is_empty()
-            && !matches!(self.step.argument("by"), Some(Value::List(items)) if !items.is_empty())
-            && !matches!(self.step.argument("named_by"), Some(Value::Pairs(pairs)) if !pairs.is_empty())
+            && !admitted_entry(self.step).groups_by_windows()
+            && admitted_entry(self.step).key_parameters().all(|parameter| {
+                match self.step.argument(parameter.name()) {
+                    Some(Value::List(items)) => items.is_empty(),
+                    Some(Value::Pairs(pairs)) => pairs.is_empty(),
+                    Some(_) => false,
+                    None => true,
+                }
+            })
     }
 
     /// The output names of the keys the parameter `parameter` of the join holds, before the first

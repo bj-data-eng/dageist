@@ -31,6 +31,8 @@
 //!   holds one, which draws all its values at once.
 //! - [`shape_size`] reads the size of the rows that `reshape` and `hist` make before Polars is
 //!   asked of a case that holds one.
+//! - [`window_size`] reads the size of what `rolling` and `group_by_dynamic` of a table make before
+//!   Polars is asked of a case that holds one.
 //! - [`timezones`] are the strings a time zone is written as: every name of the zone database the
 //!   contract pins, its misspellings, and the fixed offsets by the rule that writes one.
 //! - [`axes`] are what the catalogue and the tables give a grid to cross: methods, parameters by
@@ -69,6 +71,7 @@ pub mod sample;
 pub mod shape_size;
 pub mod timezones;
 pub mod two_tables;
+pub mod window_size;
 pub mod world;
 
 /// Supplies the production editor's in-process questions for one fuzz operation.

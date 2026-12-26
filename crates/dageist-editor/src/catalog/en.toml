@@ -1702,6 +1702,69 @@ hint = "keep the order of the groups consistent with the input"
 name = "named_by"
 hint = "more columns to group by, each named by its keyword"
 
+[entries."LazyFrame.group_by_dynamic"]
+name = "group_by_dynamic"
+hint = "windows of a set length at each every over a sorted index column, whose rows the following methods aggregate"
+head = "Group by time windows"
+
+[entries."LazyFrame.group_by_dynamic".parameters.index_column]
+name = "index_column"
+hint = "Date, Datetime, Int32 or Int64 column the windows are over, sorted ascending, within each group_by group where group_by is given"
+
+[entries."LazyFrame.group_by_dynamic".parameters.every]
+name = "every"
+hint = "interval between the starts of windows, such as 1d or 10i; the count of windows is the span of index_column divided by every"
+
+[entries."LazyFrame.group_by_dynamic".parameters.period]
+name = "period"
+hint = "length of each window; every where it is not given"
+
+[entries."LazyFrame.group_by_dynamic".parameters.offset]
+name = "offset"
+hint = "offset of the window starts; no effect where start_by is datapoint"
+
+[entries."LazyFrame.group_by_dynamic".parameters.include_boundaries]
+name = "include_boundaries"
+hint = "add the bounds of each window as the columns _lower_boundary and _upper_boundary"
+
+[entries."LazyFrame.group_by_dynamic".parameters.closed]
+name = "closed"
+hint = "which sides of each window are closed (inclusive)"
+
+[entries."LazyFrame.group_by_dynamic".parameters.closed.choices]
+both = "both"
+left = "left"
+right = "right"
+none = "none"
+
+[entries."LazyFrame.group_by_dynamic".parameters.label]
+name = "label"
+hint = "the value of index_column of each window: its lower bound, its upper bound or its first row"
+
+[entries."LazyFrame.group_by_dynamic".parameters.label.choices]
+left = "left"
+right = "right"
+datapoint = "datapoint"
+
+[entries."LazyFrame.group_by_dynamic".parameters.group_by]
+name = "group_by"
+hint = "columns to group by as well, each giving one value per row"
+
+[entries."LazyFrame.group_by_dynamic".parameters.start_by]
+name = "start_by"
+hint = "where the first window starts: every truncated, the first value, or a weekday"
+
+[entries."LazyFrame.group_by_dynamic".parameters.start_by.choices]
+window = "window"
+datapoint = "datapoint"
+monday = "monday"
+tuesday = "tuesday"
+wednesday = "wednesday"
+thursday = "thursday"
+friday = "friday"
+saturday = "saturday"
+sunday = "sunday"
+
 [entries."LazyFrame.head"]
 name = "head"
 hint = "first n rows"
@@ -2177,6 +2240,37 @@ head = "Interpolate"
 name = "reverse"
 hint = "rows in reverse order"
 head = "Reverse rows"
+
+[entries."LazyFrame.rolling"]
+name = "rolling"
+hint = "one window for each row, over a sorted index column, whose rows the following methods aggregate"
+head = "Group by rolling windows"
+
+[entries."LazyFrame.rolling".parameters.index_column]
+name = "index_column"
+hint = "Date, Datetime, Int32, Int64, UInt32 or UInt64 column the windows are over, sorted ascending, within each group_by group where group_by is given"
+
+[entries."LazyFrame.rolling".parameters.period]
+name = "period"
+hint = "length of each window, as a duration string such as 2d, or 3i of an integer index_column"
+
+[entries."LazyFrame.rolling".parameters.offset]
+name = "offset"
+hint = "offset of each window from its row; -period where it is not given"
+
+[entries."LazyFrame.rolling".parameters.closed]
+name = "closed"
+hint = "which sides of each window are closed (inclusive)"
+
+[entries."LazyFrame.rolling".parameters.closed.choices]
+both = "both"
+left = "left"
+right = "right"
+none = "none"
+
+[entries."LazyFrame.rolling".parameters.group_by]
+name = "group_by"
+hint = "columns to group by as well, each giving one value per row"
 
 [entries."LazyFrame.select"]
 name = "select"

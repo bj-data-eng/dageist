@@ -751,7 +751,9 @@ fn drawn_contexts() -> Vec<(usize, DrawnContext)> {
 /// no expression, which `LazyFrame.` names together, the pivot, whose aggregate has the values
 /// of a group as its root, and the grouping, whose keys, aggregates and predicates are expressions
 /// and whose shortcuts are steps of their own: each of the two is named by its own identifier
-/// alone.
+/// alone. No campaign draws `LazyFrame.rolling` or `LazyFrame.group_by_dynamic`: the generator
+/// draws no `index_column` and no window duration for them, and the grids of the window groupings
+/// cross the two steps.
 fn focus_steps() -> Vec<&'static Entry> {
     plains()
         .iter()

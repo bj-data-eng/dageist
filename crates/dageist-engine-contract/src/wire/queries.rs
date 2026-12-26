@@ -269,6 +269,19 @@ pub enum WireDurationUse {
     HalfLife,
     /// The `tolerance` of an asof join.
     Tolerance,
+    /// The `period` of a rolling grouping.
+    RollingPeriod,
+    /// The `offset` of a rolling grouping.
+    RollingOffset,
+    /// The `every` of a dynamic grouping.
+    DynamicEvery {
+        /// Whether `every` aligns the window starts.
+        aligned: bool,
+    },
+    /// The `period` of a dynamic grouping.
+    DynamicPeriod,
+    /// The `offset` of a dynamic grouping.
+    DynamicOffset,
 }
 
 impl From<DurationUse> for WireDurationUse {
@@ -280,6 +293,11 @@ impl From<DurationUse> for WireDurationUse {
             DurationUse::Window => Self::Window,
             DurationUse::HalfLife => Self::HalfLife,
             DurationUse::Tolerance => Self::Tolerance,
+            DurationUse::RollingPeriod => Self::RollingPeriod,
+            DurationUse::RollingOffset => Self::RollingOffset,
+            DurationUse::DynamicEvery { aligned } => Self::DynamicEvery { aligned },
+            DurationUse::DynamicPeriod => Self::DynamicPeriod,
+            DurationUse::DynamicOffset => Self::DynamicOffset,
         }
     }
 }
@@ -293,6 +311,11 @@ impl From<WireDurationUse> for DurationUse {
             WireDurationUse::Window => Self::Window,
             WireDurationUse::HalfLife => Self::HalfLife,
             WireDurationUse::Tolerance => Self::Tolerance,
+            WireDurationUse::RollingPeriod => Self::RollingPeriod,
+            WireDurationUse::RollingOffset => Self::RollingOffset,
+            WireDurationUse::DynamicEvery { aligned } => Self::DynamicEvery { aligned },
+            WireDurationUse::DynamicPeriod => Self::DynamicPeriod,
+            WireDurationUse::DynamicOffset => Self::DynamicOffset,
         }
     }
 }

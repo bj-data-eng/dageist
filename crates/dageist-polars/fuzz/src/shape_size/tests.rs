@@ -298,3 +298,27 @@ fn a_predicate_of_join_where_is_counted_on_every_pair_of_rows() {
     assert!(!joining(1_111));
     assert!(joining(1_112));
 }
+
+#[test]
+fn a_shape_in_a_dynamic_grouping_is_counted_once_for_each_window() {
+    // `i` spans 100, so `every` of 1i makes 103 windows, and the guard counts the call once for
+    // each pair of the three rows in each: 10 rows are 9,270 values, and 11 are 10,197.
+    let table = df!("i" => [0_i64, 1, 100]).expect("a table");
+    let held = |every: &str, rows: i64| {
+        let grouping = json!({
+            "index_column": { "columns": ["i"] },
+            "every": { "duration": every },
+        });
+        let then = vec![call(
+            "LazyGroupBy.agg",
+            json!({ "aggs": many(vec![reshaping(&[rows, 0])]) }),
+        )];
+        let text = document(vec![
+            json!({ "id": "s", "call": call("LazyFrame.group_by_dynamic", grouping), "methods": then }),
+        ]);
+        past_what_is_asked(&text, &[&table], &[])
+    };
+    assert!(!held("1i", 10));
+    assert!(held("1i", 11));
+    assert!(held("0i", 1));
+}

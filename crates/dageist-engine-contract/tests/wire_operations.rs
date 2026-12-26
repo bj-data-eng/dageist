@@ -304,6 +304,34 @@ fn a_tolerance_question_names_its_use_and_round_trips() {
     assert_eq!(DurationUse::from(using), DurationUse::Tolerance);
 }
 
+#[test]
+fn a_question_of_a_window_names_its_use_and_round_trips() {
+    for (using, word) in [
+        (DurationUse::RollingPeriod, json!("rolling_period")),
+        (DurationUse::RollingOffset, json!("rolling_offset")),
+        (
+            DurationUse::DynamicEvery { aligned: false },
+            json!({ "dynamic_every": { "aligned": false } }),
+        ),
+        (DurationUse::DynamicPeriod, json!("dynamic_period")),
+        (DurationUse::DynamicOffset, json!("dynamic_offset")),
+    ] {
+        let question = WireQuery::CheckDuration {
+            duration: "2i".into(),
+            using: using.into(),
+            on: WireTemporalDtype::from(&TemporalDtype::Counted),
+        };
+        let encoded = serde_json::to_value(&question).unwrap();
+        assert_eq!(encoded["check_duration"]["using"], word);
+        let decoded: WireQuery = serde_json::from_value(encoded.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&decoded).unwrap(), encoded);
+        let WireQuery::CheckDuration { using: read, .. } = decoded else {
+            panic!("a duration question");
+        };
+        assert_eq!(DurationUse::from(read), using);
+    }
+}
+
 fn constant(integer: i64) -> Box<TemporalConstant> {
     Box::new(TemporalConstant::Literal {
         value: LiteralValue::Integer(integer),

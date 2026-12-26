@@ -296,8 +296,12 @@ const RESTARTED: &str = "the worker was started again for the cell";
 /// outcome already, and what the worker answers is not held to what a panic left.
 #[must_use]
 pub fn second_judge(case: &Case, depth: Depth, crashed: bool) -> Second {
-    // The worker is a second way to ask Polars of a case, so the sample's guard stands here too:
-    // no run asks for the worker, and this is a net.
+    // The worker is a second way to ask Polars of a case, so the guard of the window groupings
+    // stands here too: no run asks for the worker, and this is a net.
+    if crate::window_size::of_case(case) {
+        return Second::without(crate::doc::WINDOW_NOT_ASKED);
+    }
+    // So does the guard of the samples.
     if crate::sample::of_case(case) {
         return Second::without(crate::doc::SAMPLE_NOT_ASKED);
     }

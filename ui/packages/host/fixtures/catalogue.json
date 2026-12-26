@@ -16715,7 +16715,7 @@
     {
       "id": "LazyFrame.group_by",
       "applies": "frame",
-      "grouped": null,
+      "grouped": "begins",
       "family": "steps",
       "name": "group_by",
       "hint": "group by operation on the columns of by",
@@ -16794,6 +16794,278 @@
           },
           "columnsOf": null,
           "keywordOnly": false,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "LazyFrame.group_by_dynamic",
+      "applies": "frame",
+      "grouped": "begins",
+      "family": "steps",
+      "name": "group_by_dynamic",
+      "hint": "windows of a set length at each every over a sorted index column, whose rows the following methods aggregate",
+      "head": "Group by time windows",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "index_column",
+          "shown": "index_column",
+          "hint": "Date, Datetime, Int32 or Int64 column the windows are over, sorted ascending, within each group_by group where group_by is given",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        },
+        {
+          "name": "every",
+          "shown": "every",
+          "hint": "interval between the starts of windows, such as 1d or 10i; the count of windows is the span of index_column divided by every",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "period",
+          "shown": "period",
+          "hint": "length of each window; every where it is not given",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "offset",
+          "shown": "offset",
+          "hint": "offset of the window starts; no effect where start_by is datapoint",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "include_boundaries",
+          "shown": "include_boundaries",
+          "hint": "add the bounds of each window as the columns _lower_boundary and _upper_boundary",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "closed",
+          "shown": "closed",
+          "hint": "which sides of each window are closed (inclusive)",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "both",
+                "shown": "both"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "left"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "left"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "label",
+          "shown": "label",
+          "hint": "the value of index_column of each window: its lower bound, its upper bound or its first row",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "datapoint",
+                "shown": "datapoint"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "left"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "left"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "group_by",
+          "shown": "group_by",
+          "hint": "columns to group by as well, each giving one value per row",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": {
+            "kind": "outer",
+            "name": "group_key"
+          },
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "start_by",
+          "shown": "start_by",
+          "hint": "where the first window starts: every truncated, the first value, or a weekday",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "window",
+                "shown": "window"
+              },
+              {
+                "word": "datapoint",
+                "shown": "datapoint"
+              },
+              {
+                "word": "monday",
+                "shown": "monday"
+              },
+              {
+                "word": "tuesday",
+                "shown": "tuesday"
+              },
+              {
+                "word": "wednesday",
+                "shown": "wednesday"
+              },
+              {
+                "word": "thursday",
+                "shown": "thursday"
+              },
+              {
+                "word": "friday",
+                "shown": "friday"
+              },
+              {
+                "word": "saturday",
+                "shown": "saturday"
+              },
+              {
+                "word": "sunday",
+                "shown": "sunday"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "window"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "window"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
           "offered": true
         }
       ]
@@ -18524,6 +18796,138 @@
       "head": "Reverse rows",
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "LazyFrame.rolling",
+      "applies": "frame",
+      "grouped": "begins",
+      "family": "steps",
+      "name": "rolling",
+      "hint": "one window for each row, over a sorted index column, whose rows the following methods aggregate",
+      "head": "Group by rolling windows",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "index_column",
+          "shown": "index_column",
+          "hint": "Date, Datetime, Int32, Int64, UInt32 or UInt64 column the windows are over, sorted ascending, within each group_by group where group_by is given",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        },
+        {
+          "name": "period",
+          "shown": "period",
+          "hint": "length of each window, as a duration string such as 2d, or 3i of an integer index_column",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "offset",
+          "shown": "offset",
+          "hint": "offset of each window from its row; -period where it is not given",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "closed",
+          "shown": "closed",
+          "hint": "which sides of each window are closed (inclusive)",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "both",
+                "shown": "both"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "right"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "right"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "group_by",
+          "shown": "group_by",
+          "hint": "columns to group by as well, each giving one value per row",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": {
+            "kind": "outer",
+            "name": "group_key"
+          },
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "LazyFrame.select",

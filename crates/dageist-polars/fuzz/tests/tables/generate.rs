@@ -32,8 +32,8 @@ use dageist_polars::catalog::{Argument, Arguments};
 
 use super::build::{
     boolean, builder_for, column, condition_with, element, entry, expression, expressions,
-    function, grouped, integer, integer_of, method, null_of, one_of, patterns, required_choices,
-    required_values, step, string_list,
+    function, grouped, grouped_by, integer, integer_of, method, null_of, one_of, patterns,
+    required_choices, required_values, step, string_list,
 };
 use super::probe::{Plan, measure, outcome};
 use super::sample::{Frames, followed};
@@ -2334,6 +2334,27 @@ fn option_step(
     empty: bool,
     options: Vec<(&'static str, Argument)>,
 ) -> Result<LazyFrame, BuildError> {
+    // A window grouping is given the sorted column `u` as its index and windows of two of its
+    // values, and finished by an aggregation of nothing, which gives the index.
+    if matches!(id, "LazyFrame.rolling" | "LazyFrame.group_by_dynamic") {
+        let length = if id == "LazyFrame.rolling" {
+            "period"
+        } else {
+            "every"
+        };
+        let mut given = vec![
+            ("index_column", Argument::Columns(vec!["u".to_owned()])),
+            (length, Argument::Duration("2i".to_owned())),
+        ];
+        given.extend(options);
+        return grouped_by(
+            id,
+            frames.left(empty),
+            given,
+            Vec::new(),
+            ("LazyGroupBy.agg", Vec::new()),
+        );
+    }
     // A group by is given the key it needs and finished by an aggregation of nothing, which gives
     // the keys.
     if id == "LazyFrame.group_by" {

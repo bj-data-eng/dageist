@@ -24,7 +24,7 @@ pub enum CallPosition {
     Root,
     /// A method after the root function of an expression.
     Method,
-    /// A call after a step begins with a `group_by`.
+    /// A call after a call that groups.
     Grouped,
     /// The reader of the start of a query.
     Reader,
@@ -57,7 +57,7 @@ impl CallPosition {
             Self::Step => "a step",
             Self::Root => "the root of an expression",
             Self::Method => "a method of an expression",
-            Self::Grouped => "a method after `group_by`",
+            Self::Grouped => "a method after the call that groups",
             Self::Reader => "the reader of a start",
         }
     }
@@ -188,10 +188,10 @@ impl GroupStage {
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            Self::Ungrouped => "a step without `group_by`",
-            Self::Grouped => "`group_by`",
-            Self::Having => "`group_by` with `having`",
-            Self::Finished => "a finished `group_by`",
+            Self::Ungrouped => "a step that does not group",
+            Self::Grouped => "a call that groups",
+            Self::Having => "`having`",
+            Self::Finished => "a finished grouping",
         }
     }
 
@@ -212,7 +212,8 @@ impl GroupStage {
             (Self::Grouped, EntryKind::GroupedStep) => Ok(Self::Having),
             (Self::Having | Self::Finished, EntryKind::GroupedStep) => Err(Self::Grouped),
             (Self::Grouped | Self::Having, _) => Ok(Self::Finished),
-            // A finishing call follows `group_by`, with or without its `having`, and one only.
+            // A finishing call follows the call that groups, with or without its `having`, and one
+            // only.
             (Self::Finished, _) => Err(Self::Grouped),
         }
     }

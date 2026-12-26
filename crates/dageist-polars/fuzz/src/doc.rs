@@ -149,6 +149,13 @@ pub fn grouping(id: &str, arguments: Value, then: Vec<Value>) -> Value {
     json!({ "id": id, "call": call("LazyFrame.group_by", arguments), "methods": then })
 }
 
+/// A step that groups by windows: the call of `entry` with `arguments`, and the calls `then`, the
+/// last of which finishes the grouping.
+#[must_use]
+pub fn window_grouping(id: &str, entry: &str, arguments: Value, then: Vec<Value>) -> Value {
+    json!({ "id": id, "call": call(entry, arguments), "methods": then })
+}
+
 /// The JSON of a document of `steps`.
 #[must_use]
 pub fn document(steps: Vec<Value>) -> String {
@@ -170,6 +177,10 @@ pub const MOST_SAMPLES_WITH_REPLACEMENT: usize = 2;
 /// draw together: the product of their sizes, each at least 1. It is also the largest value the
 /// guard reads as a size.
 pub const MOST_GROWTH_OF_SAMPLES: f64 = 16.0;
+
+/// The most values that the product of the sizes of the samples with replacement times the windows
+/// of a grouping may come to, which a window samples the values it holds.
+pub const MOST_SAMPLED_IN_WINDOWS: f64 = 100_000.0;
 
 /// The words of why a case is not asked: it holds samples with replacement that can draw more than
 /// [`MOST_GROWTH_OF_SAMPLES`] times the values they follow, a fraction above
@@ -198,6 +209,18 @@ pub const MOST_SHAPED_VALUES: u128 = 10_000;
 /// Why a case that holds a `reshape` or a `hist` of more than [`MOST_SHAPED_VALUES`], or that the
 /// guard cannot bound, is not asked of Polars.
 pub const SHAPE_NOT_ASKED: &str = "Polars makes the rows of a `reshape` with a zero dimension and the bins of a `hist` before it refuses anything, so a document whose calls of them can make more than 10,000 values, or have a size the guard cannot read, is no cell to run";
+
+/// The most windows that `group_by_dynamic` may make in one group, as
+/// [`window_size`](crate::window_size) counts them: its in-memory engine reserves memory for that
+/// many before it makes the first.
+pub const MOST_WINDOWS: u128 = 10_000;
+
+/// The most rows that the windows of one `rolling` or `group_by_dynamic` may hold together.
+pub const MOST_ROWS_IN_WINDOWS: u128 = 100_000;
+
+/// Why a case that holds a window grouping of more, or one that the guard cannot bound, is not
+/// asked of Polars.
+pub const WINDOW_NOT_ASKED: &str = "Polars makes the windows of `rolling` and `group_by_dynamic` and reserves memory for them before it refuses anything, so a document whose windows can be more than 10,000 in a group, hold more than 100,000 rows together, have no end or have a size the guard cannot read is no cell to run";
 
 /// The first integer that no count of `extend_constant` reads: 2^64, which is cast to null.
 pub const PAST_COUNTS: f64 = 18_446_744_073_709_551_616.0;

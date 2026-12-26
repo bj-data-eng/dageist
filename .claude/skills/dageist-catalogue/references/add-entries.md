@@ -125,7 +125,7 @@ the step is in the list of `Plain` steps of `allowed_fuzz/generate.rs`, with the
 arguments that Polars takes for it. The facts of the existing frame steps are in
 [frame-steps.md](frame-steps.md).
 
-A call of a group by follows `group_by`. [The step that groups](the-step-that-groups.md) lists
+A call of a group by follows the call that groups. [The step that groups](the-step-that-groups.md) lists
 where each part of such a call lives, the shortcuts included.
 
 A campaign over the new entries runs only when the user asks for it, [as the

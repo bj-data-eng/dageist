@@ -387,3 +387,43 @@ fn a_call_on_a_group_by_that_stands_on_the_table_is_refused_with_the_catalogues_
         )
     });
 }
+
+#[test]
+fn a_rolling_is_written_as_the_index_column_by_position_and_the_rest_by_name() {
+    let arguments = format!(
+        r#""index_column":{{"columns":["t"]}},"period":{{"duration":"2d"}},"offset":{{"duration":"-1d"}},"closed":{{"choice":"both"}},"group_by":{}"#,
+        many(&[column("k", &[])])
+    );
+    let held = document(&[format!(
+        r#"{{"id":"rolling","call":{},"methods":[{}]}}"#,
+        call("LazyFrame.rolling", &arguments),
+        call("LazyGroupBy.len", "")
+    )]);
+    written_as(
+        &held,
+        &[
+            r#"rolling("t", period="2d", offset="-1d", closed="both", group_by=pl.col("k"))"#,
+            "len()",
+        ],
+    );
+}
+
+#[test]
+fn a_group_by_dynamic_is_written_with_its_words_and_booleans_by_name() {
+    let arguments = concat!(
+        r#""index_column":{"columns":["t"]},"every":{"duration":"1w"},"#,
+        r#""include_boundaries":{"boolean":true},"label":{"choice":"right"}"#
+    );
+    let held = document(&[format!(
+        r#"{{"id":"group_by_dynamic","call":{},"methods":[{}]}}"#,
+        call("LazyFrame.group_by_dynamic", arguments),
+        call("LazyGroupBy.len", "")
+    )]);
+    written_as(
+        &held,
+        &[
+            r#"group_by_dynamic("t", every="1w", include_boundaries=True, label="right")"#,
+            "len()",
+        ],
+    );
+}

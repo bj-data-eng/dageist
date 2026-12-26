@@ -238,10 +238,10 @@ fn check_expression(root: &Root, methods: &[Call]) -> Result<(), DocumentRefusal
 }
 
 /// One step of the document: a method of a lazy frame or a function of tables, such as
-/// `polars.concat`, under a name, and, where the call is
-/// `group_by`, which gives a group by and not a table, the calls on the group by that follow it:
-/// at most one `having`, then exactly one call that finishes the grouping in a table. A step is
-/// held as an expression is, a call that begins it and the calls after it.
+/// `polars.concat`, under a name, and, where the method groups, giving a group by and not a table,
+/// the calls on the group by that follow it: at most one `having`, then exactly one call that
+/// finishes the grouping in a table. A step is held as an expression is, a call that begins it and
+/// the calls after it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Step {
     id: StepId,
@@ -256,23 +256,22 @@ impl Step {
     /// # Errors
     ///
     /// When the call's entry is neither a method of a lazy frame nor a function of tables, or it
-    /// is `group_by`, which needs
-    /// the calls that finish it: see [`with_methods`](Self::with_methods).
+    /// groups, which needs the calls that finish it: see [`with_methods`](Self::with_methods).
     pub fn new(id: StepId, call: Call) -> Result<Self, DocumentRefusal> {
         Self::with_methods(id, call, Vec::new())
     }
 
     /// The step `id` that makes `call` and the calls in `methods` after it, which are calls on a
-    /// group by, which only `group_by` gives: no call follows another call that begins a step.
+    /// group by, which only a call that groups gives: no call follows another call that begins a
+    /// step.
     ///
     /// # Errors
     ///
     /// When the call's entry is neither a method of a lazy frame nor a function of tables, a call
-    /// in `methods` is not a call of
-    /// a group by, those calls do not follow one another as Python's calls do, with at most one
-    /// `having` and then exactly one call that finishes the grouping, or `group_by` is not
-    /// finished. The `Location` is that call, or the last call when the step stops before it is
-    /// finished.
+    /// in `methods` is not a call of a group by, those calls do not follow one another as Python's
+    /// calls do, with at most one `having` and then exactly one call that finishes the
+    /// grouping, or the grouping is not finished. The `Location` is that call, or the last call
+    /// when the step stops before it is finished.
     pub fn with_methods(
         id: StepId,
         call: Call,
@@ -312,7 +311,7 @@ impl Step {
         &self.id
     }
 
-    /// What the step does, or, for a step that groups, what it begins with: `group_by`.
+    /// What the step does, or, for a step that groups, the call that groups.
     #[must_use]
     pub const fn call(&self) -> &Call {
         &self.call

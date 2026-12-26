@@ -1,9 +1,9 @@
 # The Step That Groups
 
-`LazyFrame.group_by` gives a `LazyGroupBy`, not a table. A step that groups is therefore a sequence
-of calls, as Python Polars writes it:
+`LazyFrame.group_by`, `rolling` and `group_by_dynamic` give a `LazyGroupBy`, not a table. A step
+that groups is therefore a sequence of calls, as Python Polars writes it:
 
-1. `group_by`, which begins the step.
+1. The call that groups, `group_by`, `rolling` or `group_by_dynamic`, which begins the step.
 2. At most one `having`.
 3. Exactly one call that finishes the grouping: `agg`, a shortcut such as `sum` or `len`, `head`
    or `tail`.
@@ -15,7 +15,8 @@ names, parameters and defaults. `maintain_order` keeps Polars' default of false.
 
 | Fact | Owner |
 | --- | --- |
-| The calls, their parameters and defaults | the entries `LazyFrame.group_by` and `LazyGroupBy.*` in [entries.rs](../../../../crates/dageist-catalog/src/entries.rs) |
+| The calls, their parameters and defaults | the entries `LazyFrame.group_by`, `LazyFrame.rolling`, `LazyFrame.group_by_dynamic` and `LazyGroupBy.*` in [entries.rs](../../../../crates/dageist-catalog/src/entries.rs) |
+| The parameters that hold the keys and the index of a window grouping | `Grouper` in [lib.rs](../../../../crates/dageist-catalog/src/lib.rs) |
 | Which call may follow which | `GroupStage` in [call.rs](../../../../crates/dageist-catalog/src/call.rs) |
 | The step as a model, and the refusal of a call out of order | `Step::with_methods` in [model.rs](../../../../crates/dageist-editor/src/document/model.rs) |
 | The text form of the step | [write.rs](../../../../crates/dageist-editor/src/document/write.rs), which writes `methods` only for a step that groups |
@@ -24,9 +25,9 @@ names, parameters and defaults. `maintain_order` keeps Polars' default of false.
 | The builders of the calls | `Build::Grouping`, `Build::GroupedMethod` and `Build::GroupedEnd` in [builders.rs](../../../../crates/dageist-polars/src/catalog/builders.rs) |
 | The contexts of the keys, the aggregations and the predicates | `Outer::GroupKey`, `Outer::Aggregate` and `Outer::Having` in [context.rs](../../../../crates/dageist-catalog/src/allowed/context.rs) |
 | The rules of a group by | the `Rule` variants of [refusal.rs](../../../../crates/dageist-engine-contract/src/refusal.rs) that name a group, a `having` or a kept order, and their statements in [rules.rs](../../../../crates/dageist-catalog/src/allowed/rules.rs) |
-| The walk of a step that groups | `grouping` and `shortcut_columns` in [steps.rs](../../../../crates/dageist-editor/src/document/walk/steps.rs) |
+| The walk of a step that groups | `grouping` and `shortcut_columns` in [steps.rs](../../../../crates/dageist-editor/src/document/walk/steps.rs), and the index, the durations and the keys of a window grouping in [windows.rs](../../../../crates/dageist-editor/src/document/walk/windows.rs) |
 | The dtype that the report gives inside a group | `traced` in [execution.rs](../../../../crates/dageist-polars/src/execution.rs) |
-| The grids that hold the step to Polars | [group.rs](../../../../crates/dageist-polars/fuzz/tests/grids/group.rs), [group_keys.rs](../../../../crates/dageist-polars/fuzz/tests/grids/group_keys.rs), [group_window.rs](../../../../crates/dageist-polars/fuzz/tests/grids/group_window.rs) |
+| The grids that hold the step to Polars | [group.rs](../../../../crates/dageist-polars/fuzz/tests/grids/group.rs), [group_keys.rs](../../../../crates/dageist-polars/fuzz/tests/grids/group_keys.rs), [group_window.rs](../../../../crates/dageist-polars/fuzz/tests/grids/group_window.rs), [windows.rs](../../../../crates/dageist-polars/fuzz/tests/grids/windows.rs) |
 | The limits of a campaign that draws the step | `AGroupAggregate` and its neighbours in [limits.rs](../../../../crates/dageist-polars/fuzz/tests/allowed_fuzz/limits.rs) |
 
 ## The Aggregation Context
@@ -69,6 +70,52 @@ tables about the method that the shortcut stands for, for each such column, with
 that the shortcut was given. Where Polars refuses the method for one column, the walk refuses
 the shortcut in the words of the method. Where a key's name is not known, the walk reports that the columns of the shortcut are
 not known.
+
+## Window Groupings
+
+`rolling` makes one window for each row over its `index_column`. `group_by_dynamic` makes a window
+at each `every`, and no window is empty. The calls after aggregate each window. Their keys are
+those of `group_by`, which stand in the context of the keys of a group by.
+
+- A window grouping has the aggregation context of a grouping with keys, whatever its keys are:
+  `has_no_key` is false for it. Polars' two engines differ where it has no key: the streaming
+  engine takes a literal beside the values of a window where the in-memory engine refuses it.
+- Each key gives one value for each row, as Polars does not broadcast these keys. The walk
+  refuses a key that it takes to give one value or a count of values.
+- A key that holds a call on, or with, a value of no known dtype, or a condition whose values are
+  `Struct`s of other fields, is left to Polars, and no length or count in it refuses anything
+  (`find_untold_keys` in
+  [windows.rs](../../../../crates/dageist-editor/src/document/walk/windows.rs)). A column is no
+  such call, nor is a function that reads a column by its name, such as `pl.first("c")`. A
+  constraint on a column of no known dtype is a use of such a value.
+- `*` and a pattern in `agg` and `having` leave out the index column, as they leave out the keys.
+  `first`, `last` and `nth` take it.
+- The columns of the result are the keys, the bounds of `include_boundaries`, the index column and
+  the aggregations. The walk refuses
+  a name that two of them would have, since the streaming engine of a release build gives a table
+  of two columns of one name, with no error, where the plan has no key.
+- A duration of a window is asked of Polars on one row (`check_window` in
+  [duration.rs](../../../../crates/dageist-polars/src/catalog/duration.rs)). The question on `every`
+  carries whether `start_by` is `window`. The engine refuses by itself a zero `every` and a negative
+  `period` of `group_by_dynamic`, on which Polars panics, does not end or gives no window, a part
+  below one time unit of the index, which Polars drops, and `i` beside another unit, which Polars
+  reads as nanoseconds.
+- The walk refuses a weekday `start_by` beside an integer index.
+- Polars can give wrong windows for an unsorted index, and raise no error. This happens where the
+  step has no `group_by` keys. The streaming engine of `group_by_dynamic` skips the check of the
+  order. The in-memory engine trusts a `set_sorted` that claims an ascending order, for `rolling`
+  too. With keys, both engines refuse such an index.
+- In a key of a window grouping, a condition whose predicates and values are each a scalar is a
+  scalar, with or without `otherwise`. The walk refuses it unless the key is left to Polars, as
+  above.
+- A constraint compares a column with its value. A condition that holds one is not such a
+  condition: its predicate gives one value for each row.
+- A condition whose values are one expression is there as long as its predicate, as Polars keeps
+  the predicate.
+- `head` and `tail` fail on a table with rows: Polars explodes the index column. The walk allows
+  them, and a `Known` line of the grid names the cells.
+- Polars makes the windows of a grouping before it refuses anything, so the harness counts them
+  before it asks ([window_size.rs](../../../../crates/dageist-polars/fuzz/src/window_size.rs)).
 
 ## Facts That Other References Hold
 

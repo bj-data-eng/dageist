@@ -12,6 +12,7 @@ use dageist_engine_contract::{
     Inputs, Location, NativeOutcome, NativeStep, OperationResult, RequestContext, Resolution, Root,
     Rule, RunCause, Segment, StepDecision, StepId, StepRefusal, StepRows, Value, WalkTurn,
 };
+use polars::lazy::frame::LazyGroupBy;
 use polars::prelude::{
     DataFrame, DataType, Expr, Field, IdxSize, IntoLazy, LazyFrame, PolarsError,
     Schema as NativeSchema, SchemaRef, col,
@@ -476,6 +477,20 @@ enum Built {
     Condition(Conditional),
 }
 
+/// The call that groups a step: how it is built, with what, and the keys it groups by.
+struct Grouping {
+    build: fn(LazyFrame, &Arguments) -> Result<LazyGroupBy, BuildError>,
+    arguments: Arguments,
+    keys: Vec<Expr>,
+}
+
+impl Grouping {
+    /// The grouping of `frame` by the call that groups, with the keys and the windows it has.
+    fn of(&self, frame: LazyFrame) -> Option<LazyGroupBy> {
+        (self.build)(frame, &self.arguments).ok()
+    }
+}
+
 struct Builder<'a> {
     engine: &'a InProcessEngine,
     inputs: &'a Inputs,
@@ -500,9 +515,9 @@ struct Builder<'a> {
     traces: Vec<ExpressionDtypes>,
     /// The expressions the step writes as columns, named as they are written.
     written: Vec<Expr>,
-    /// The keys of the group by the step makes, once its call is built: the aggregates and the
-    /// predicates after it are evaluated on the rows of each group.
-    grouping: Option<Vec<Expr>>,
+    /// The grouping the step makes, once its call is built: the aggregates and the predicates
+    /// after it are evaluated on the rows of each group.
+    grouping: Option<Grouping>,
     /// The conditions the calls of `having` after the group by keep its groups for, each with the
     /// path to the call it was given in.
     conditions: Vec<(Vec<Segment>, Expr)>,
@@ -511,7 +526,7 @@ struct Builder<'a> {
     schema: SchemaRef,
 }
 
-/// What a step's call after `group_by` is, where another call is given.
+/// What a step's call after the call that groups is, where another call is given.
 const GROUPED_METHOD: &str = "a `LazyGroupBy` method, such as `having` or `agg`";
 /// What ends a step that groups, where its last call is another.
 const GROUPED_END: &str = "a `LazyGroupBy` method such as `agg` to end the step";
@@ -628,7 +643,11 @@ impl Builder<'_> {
                 self.built(build(input, &arguments))
             }
             Build::Grouping(build) => {
-                self.grouping = Some(self.built(group_keys(&arguments))?);
+                self.grouping = Some(Grouping {
+                    build,
+                    keys: self.built(group_keys(entry, &arguments))?,
+                    arguments: arguments.clone(),
+                });
                 let positional = match arguments.get("by") {
                     None => 0,
                     Some(Argument::Many(items)) => items.len(),
@@ -652,7 +671,11 @@ impl Builder<'_> {
                             // as the sum, the first values and the head, aggregate every column
                             // that is no key, which is a column read, so no window is in a
                             // group by they finish without a column of the table to size it by.
-                            match Finish::of(method_entry) {
+                            // Neither panic is one of a grouping by windows: with keys, Polars does
+                            // not lower it to the streaming group by, and without keys it uses
+                            // window nodes of its own.
+                            let by_values = !entry.groups_by_windows();
+                            match Finish::of(method_entry).filter(|_| by_values) {
                                 Some(Finish::Rows) => {
                                     self.keys_make_values(positional)?;
                                     self.window_reads_no_column(positional, &[], &arguments)?;
@@ -737,7 +760,7 @@ impl Builder<'_> {
         aggregates: &[Expr],
         finishing: &Arguments,
     ) -> Result<(), Stop> {
-        let Some(keys) = &self.grouping else {
+        let Some(Grouping { keys, .. }) = &self.grouping else {
             return Ok(());
         };
         let conditions: Vec<Expr> = self
@@ -800,7 +823,7 @@ impl Builder<'_> {
     /// the step reads. `positional` is how many keys are given by position, which are placed
     /// under `by`, and the rest under `named_by`.
     fn keys_make_values(&self, positional: usize) -> Result<(), Stop> {
-        let Some(keys) = &self.grouping else {
+        let Some(Grouping { keys, .. }) = &self.grouping else {
             return Ok(());
         };
         let Some(at) = crate::catalog::key_that_panics_a_count_of_groups(keys, &self.schema) else {
@@ -1317,7 +1340,7 @@ impl Builder<'_> {
             Context::from_context_positions(&self.positions).map(|context| context.outer()),
             Some(Outer::Aggregate | Outer::Having)
         );
-        let (Some(keys), Some(probe), true, false) =
+        let (Some(grouping), Some(probe), true, false) =
             (&self.grouping, &self.probe, in_a_group, from_element)
         else {
             return self.resolve(state, from_element);
@@ -1330,16 +1353,15 @@ impl Builder<'_> {
             },
         };
         // The keys come first in what a group by gives, and then the aggregates.
-        let mut keyed = probe.clone().group_by(keys.clone()).agg(Vec::<Expr>::new());
+        let mut keyed = grouping.of(probe.clone())?.agg(Vec::<Expr>::new());
         let kept = match keyed.collect_schema() {
             Ok(schema) => schema.len(),
             Err(error) => return Some(NativeResolution::Refused(error)),
         };
         // What it is named is of no matter to its dtype, and a key read by it is named as the key
         // is, which Polars refuses as a column named twice.
-        let mut frame = probe
-            .clone()
-            .group_by(keys.clone())
+        let mut frame = grouping
+            .of(probe.clone())?
             .agg([expr.name().prefix("traced ")]);
         Some(match frame.collect_schema() {
             Ok(schema) => {
@@ -1585,7 +1607,7 @@ mod tests {
             (
                 &group,
                 &methods[..],
-                "method 2: LazyGroupBy.having needs `group_by`",
+                "method 2: LazyGroupBy.having needs a call that groups",
             ),
         ] {
             let result = run(call, methods, 0);

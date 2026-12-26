@@ -282,10 +282,10 @@ export function groupedHeadOf(entry: EntryView): readonly ParameterView[] {
   return entry.parameters.filter((parameter) => parameter.contextPosition !== null);
 }
 
-/** What a call on a group by is there, as the catalogue says: the predicate of the groups it keeps, or the call that finishes the grouping. */
+/** What an entry is on a group by, as the catalogue says: the call that begins a step that groups, the predicate of the groups it keeps, or the call that finishes the grouping. */
 export type GroupedRole = NonNullable<EntryView['grouped']>;
 
-/** Returns the role of the entry `entry` on a group by, or `null` where it is not a call on one. */
+/** Returns the role of the entry `entry` on a group by, or `null` where it has none. */
 export function groupedRoleOf(catalogue: Catalogue, entry: string): GroupedRole | null {
   return catalogue.entries.get(entry)?.grouped ?? null;
 }

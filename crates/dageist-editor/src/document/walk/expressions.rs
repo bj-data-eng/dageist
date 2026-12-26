@@ -43,8 +43,8 @@ use dageist_catalog::allowed::table::{coerces, coerces_to_supertype};
 use dageist_catalog::allowed::{
     Context, Count, Inner, LiteralWithoutDtype, Nested, Opaque, Outer, Receiver, Representative,
     ResultDtype, ResultLength, adapted_dtype, adapts_to_numeric_only, dtype_name, format_refusal,
-    is_count, is_left_unresolved, is_numeric, is_refused_as_a_count, is_required, keeps_its_dtype,
-    key_count_rule, operand_adapts, receiver_beside, refusal_of_a_connected_list,
+    is_about_counts, is_count, is_left_unresolved, is_numeric, is_refused_as_a_count, is_required,
+    keeps_its_dtype, key_count_rule, operand_adapts, receiver_beside, refusal_of_a_connected_list,
     rule_forbids_a_column_read_in_a_pivot, rule_forbids_a_datetime_nanoseconds_do_not_hold,
     rule_forbids_a_dtype_with_no_one_or_zero, rule_forbids_a_folded_function_in_a_join_key,
     rule_forbids_a_key_known_not_elementwise, rule_forbids_a_parameter_given_more_than_one_value,
@@ -175,6 +175,7 @@ impl Walker<'_> {
         if !root_given_none && let Root::Call(root) = expression.root() {
             root_arguments = without_what_is_left_out(root, root_arguments);
         }
+        self.record_a_value_without_dtype(&root_arguments);
         let Some(context) = context else {
             self.blind("the context of the expression is not known");
             self.walked.push(WalkedExpression {
@@ -511,9 +512,11 @@ impl Walker<'_> {
                     None
                 };
                 if verdict.is_allowed() && (counted_by_arguments || for_each_row) {
-                    let refusal = counted_by_arguments
+                    let not_one_value = counted_by_arguments
                         .then(|| given_other_than_a_scalar(entry, &root_arguments))
                         .flatten()
+                        .filter(|_| self.a_length_may_refuse());
+                    let refusal = not_one_value
                         .and_then(|(parameter, given)| {
                             rule_forbids_a_parameter_given_more_than_one_value(parameter, given)
                                 .err()
@@ -665,9 +668,11 @@ impl Walker<'_> {
                                 zones: Vec::new(),
                                 widths: Vec::new(),
                                 structs: Vec::new(),
-                                scalar: root_arguments.iter().all(|(_, operand)| {
-                                    !operand.known || operand.result_length == ResultLength::Scalar
-                                }),
+                                scalar: !self.constrains_a_window_key(root, context)
+                                    && root_arguments.iter().all(|(_, operand)| {
+                                        !operand.known
+                                            || operand.result_length == ResultLength::Scalar
+                                    }),
                                 values_scalar: true,
                                 known: root_arguments.iter().all(|(_, operand)| operand.known),
                             }
@@ -758,9 +763,12 @@ impl Walker<'_> {
         // does not matter. Where they are the same rows or the same count it does not, and a
         // predicate that is not as many refuses the condition as it would two values that
         // differ. Where a group evaluates the expression it keeps the predicate, and what
-        // it gives is the rows of the group, a list for each group.
-        let by_group = matches!(context.outer(), Outer::Aggregate | Outer::Having);
-        let mut branches_are_one = !by_group
+        // it gives is the rows of the group, a list for each group. A key of a window grouping
+        // gives as many values as its predicate, whatever the values are, and Polars does not
+        // broadcast it.
+        let keeps_the_predicate = matches!(context.outer(), Outer::Aggregate | Outer::Having)
+            || self.is_a_key_of_a_window_grouping(context);
+        let mut branches_are_one = !keeps_the_predicate
             && statements.len() > 1
             && statements.windows(2).all(|pair| pair[0] == pair[1])
             && statements
@@ -988,6 +996,7 @@ impl Walker<'_> {
                 continue;
             }
             let arguments = without_what_is_left_out(method, arguments);
+            self.record_a_value_without_dtype(&arguments);
             if let Some((_, operand)) = arguments.iter().find(|(name, _)| name == "statement") {
                 values_dynamic.push(
                     operand.literal_without_dtype.is_some()
@@ -1284,6 +1293,12 @@ impl Walker<'_> {
                     self.not_known = None;
                 }
             }
+            if let Some(Ending::Refused(refusal)) = &ending
+                && is_about_counts(refusal)
+                && !self.a_length_may_refuse()
+            {
+                ending = None;
+            }
             if let Some(Ending::Refused(refusal)) = &ending {
                 let refusal = if of_a_list {
                     refusal_of_a_connected_list(refusal)
@@ -1490,14 +1505,12 @@ impl Walker<'_> {
                 dynamic_in_supertype: false,
                 gathered_dynamic: false,
                 // A condition that is given one value for each group, and gives one for each, as
-                // its predicates and its values are scalars, is a scalar in a group; elsewhere
-                // it is the rows, as what is made of a scalar and rows is.
+                // its predicates and its values are scalars, is a scalar in a group and in a key
+                // of a window grouping; elsewhere it is the rows, as what is made of a scalar and
+                // rows is.
                 result_length: if broadcast_length.0 == ResultLength::Counted {
                     ResultLength::Counted
-                } else if matches!(context.outer(), Outer::Aggregate | Outer::Having)
-                    && scalar
-                    && values_scalar
-                {
+                } else if self.a_scalar_condition_stays_scalar(context) && scalar && values_scalar {
                     ResultLength::Scalar
                 } else {
                     ResultLength::FrameLength
@@ -1526,13 +1539,17 @@ impl Walker<'_> {
             },
             Cur::Dead => unsaid,
         };
-        // What an item of a select gives is broadcast with what the others give.
-        if let Some(location) = held_location
-            && operand.known
-            && operand.reliable
-        {
-            self.selected
-                .push((location, operand.result_length, operand.count));
+        // What an item of a select gives is broadcast with what the others give. The result
+        // length of a key is known where its dtype is not.
+        if let Some(location) = held_location {
+            if context == Context::step(Outer::GroupKey) {
+                self.key_lengths
+                    .push((location.clone(), operand.result_length));
+            }
+            if operand.known && operand.reliable {
+                self.selected
+                    .push((location, operand.result_length, operand.count));
+            }
         }
         Ok(operand)
     }
@@ -1782,6 +1799,7 @@ impl Walker<'_> {
                     entry.id().as_str()
                 ));
                 *last_end = None;
+                self.without_dtype.push(self.here());
                 return Ok((
                     Cur::Value {
                         dtype: None,
@@ -2144,10 +2162,13 @@ impl Walker<'_> {
             .iter()
             .filter(|(name, _)| name == "statement")
             .all(|(_, operand)| !operand.known || operand.result_length == ResultLength::Scalar);
-        let given_scalar = arguments
-            .iter()
-            .filter(|(name, _)| matches!(name.as_str(), "predicates" | "statement"))
-            .all(|(_, operand)| !operand.known || operand.result_length == ResultLength::Scalar);
+        let given_scalar = !self.constrains_a_window_key(method, context)
+            && arguments
+                .iter()
+                .filter(|(name, _)| matches!(name.as_str(), "predicates" | "statement"))
+                .all(|(_, operand)| {
+                    !operand.known || operand.result_length == ResultLength::Scalar
+                });
         // A condition that ends gives the dtype its values have, when they
         // have one.
         let gives = match (&cur, entry.id().as_str()) {
@@ -2416,6 +2437,7 @@ impl Walker<'_> {
         if let Cur::Value { result_length, .. } = &cur
             && !branches_are_one
             && gives_other_numbers_of_values(entry, arguments, *result_length)
+            && self.a_length_may_refuse()
         {
             let refusal = rule_refusal(Rule::ReplacementValuesMatchInNumber);
             self.refuse(&refusal, false);
@@ -2445,6 +2467,7 @@ impl Walker<'_> {
         if matches!(cur, Cur::Value { .. })
             && !branches_are_one
             && replaces_by_another_count(entry, arguments, receiver)
+            && self.a_length_may_refuse()
         {
             let refusal = rule_refusal(Rule::ValuesMeetInCount);
             let refusal = if involves_a_list {
@@ -2466,6 +2489,7 @@ impl Walker<'_> {
         if matches!(cur, Cur::Value { .. })
             && !branches_are_one
             && differs_from_the_receiver_in_number(entry, arguments, receiver)
+            && self.a_length_may_refuse()
         {
             let refusal = rule_refusal(key_count_rule(entry.id().as_str()));
             self.refuse(&refusal, false);
@@ -2484,6 +2508,7 @@ impl Walker<'_> {
             && let Some((parameter, given)) = given_other_than_a_scalar(entry, arguments)
             && let Err(refusal) =
                 rule_forbids_a_parameter_given_more_than_one_value(parameter, given)
+            && self.a_length_may_refuse()
         {
             self.refuse(&refusal, false);
             return Ok((
@@ -2533,6 +2558,9 @@ impl Walker<'_> {
                         (ResultLength::Counted, Count::NotKnown)
                     }
                     Ok(found) => found,
+                    Err(_) if !self.a_length_may_refuse() => {
+                        (ResultLength::FrameLength, Count::NotKnown)
+                    }
                     Err(refusal) => {
                         let refusal = if involves_a_list {
                             refusal_of_a_connected_list(&refusal)
@@ -2602,6 +2630,7 @@ impl Walker<'_> {
                     for (name, part) in parts {
                         match broadcast_pair(broadcast_length, part) {
                             Some(next) => broadcast_length = next,
+                            None if !self.a_length_may_refuse() => {}
                             None => {
                                 // The case is the condition; the parameter that does not broadcast
                                 // is what it does not show.
@@ -2672,6 +2701,9 @@ impl Walker<'_> {
                                 },
                             ));
                         }
+                        if !known {
+                            self.without_dtype.push(self.here());
+                        }
                         let dtype = if known { unify(&values) } else { None };
                         let (result_length, count) = if broadcast_length.0 == ResultLength::Counted
                         {
@@ -2720,15 +2752,14 @@ impl Walker<'_> {
                         ));
                     }
                 };
-                // Where a group evaluates it, a condition whose predicates and values are each a
-                // scalar is a scalar where it ends, with no `otherwise` to say so.
+                // Where a group or a key of a window grouping evaluates it, a condition whose
+                // predicates and values are each a scalar is a scalar where it ends, with no
+                // `otherwise` to say so.
                 if matches!(
                     entry.id().as_str(),
                     "When.then" | "ChainedWhen.then" | "Then.when" | "ChainedThen.when"
-                ) && matches!(
-                    insertion_point.context().outer(),
-                    Outer::Aggregate | Outer::Having
-                ) && scalar
+                ) && self.a_scalar_condition_stays_scalar(insertion_point.context())
+                    && scalar
                     && values_scalar
                     && broadcast_length.0 != ResultLength::Counted
                     && allowance.result_length() != ResultLength::Scalar

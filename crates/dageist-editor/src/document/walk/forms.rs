@@ -25,7 +25,7 @@ impl Walker<'_> {
     /// The refusal of a call that Polars refuses or panics on whatever the tables say of it, which
     /// is said before they are asked, or `None` where the call is none of those.
     pub(super) fn refused_before_the_tables(
-        &self,
+        &mut self,
         method: &Call,
         arguments: &[(String, Operand)],
         context: Context,
@@ -73,7 +73,7 @@ impl Walker<'_> {
         }
         // A window is refused a value of one row that a part widened, whose output is longer than
         // its input.
-        if widened && entry.id().as_str() == "Expr.over" {
+        if widened && entry.id().as_str() == "Expr.over" && self.a_length_may_refuse() {
             return Ok(Some(rule_refusal(Rule::WindowInputIsNotWidened)));
         }
         // Polars cannot extract the length that slices a value from a negative numeric literal,
@@ -143,6 +143,7 @@ impl Walker<'_> {
                 method.argument("mapping_strategy"),
                 Some(Value::Choice(word)) if word == "join" || word == "explode"
             ) || ranked)
+            && self.a_length_may_refuse()
         {
             return Ok(Some(match method.argument("mapping_strategy") {
                 Some(Value::Choice(word)) if !ranked => rule_refusal_because(

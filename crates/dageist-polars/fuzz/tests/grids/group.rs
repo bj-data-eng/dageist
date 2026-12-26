@@ -42,7 +42,7 @@ use serde_json::{Value, json};
 use super::rolling::{STRING_AS_1D, entries_the_tables_refuse};
 
 /// One column of each class of the world.
-fn classes() -> Choices<Column> {
+pub(super) fn classes() -> Choices<Column> {
     World::get().classes("class")
 }
 
@@ -489,7 +489,7 @@ fn known_a_literal_without_dtype_beside_booleans_strings_and_nulls() -> Vec<Know
 
 /// A form of a key: a named shape, or the column followed by a call of the catalogue.
 #[derive(Clone)]
-enum KeyForm {
+pub(super) enum KeyForm {
     Column,
     Named,
     NamedTwice,
@@ -504,7 +504,7 @@ enum KeyForm {
     CalledAndN(&'static Entry),
 }
 
-fn key_forms() -> Choices<KeyForm> {
+pub(super) fn key_forms() -> Choices<KeyForm> {
     let calls = axes::entries("form", Applies::Expression);
     let mut axis = Choices::of(
         "form",
@@ -536,13 +536,13 @@ fn key_forms() -> Choices<KeyForm> {
 }
 
 #[derive(Default)]
-struct Key {
-    column: Option<Column>,
-    form: Option<KeyForm>,
-    order: Option<bool>,
+pub(super) struct Key {
+    pub(super) column: Option<Column>,
+    pub(super) form: Option<KeyForm>,
+    pub(super) order: Option<bool>,
 }
 
-fn key_case(point: &Key) -> Result<Case, String> {
+pub(super) fn key_case(point: &Key) -> Result<Case, String> {
     let held = point.column.as_ref().ok_or("no column")?;
     let name = held.name.as_str();
     let mut arguments = match point.form.as_ref().ok_or("no form")? {
@@ -615,7 +615,7 @@ fn keys_verdicts() -> Verdicts<Outcome> {
         .judge(|point| question.judge(key_case(point)))
 }
 
-fn keys_known() -> Vec<Known<Kind>> {
+pub(super) fn keys_known() -> Vec<Known<Kind>> {
     let mut known = vec![
         known_a_literal_without_dtype_beside_a_nested_dtype("class"),
         known_elements_not_measured(),
@@ -835,13 +835,13 @@ fn a_key_of_every_class_in_every_form_is_what_polars_says() {
 // Aggregates
 
 #[derive(Default)]
-struct Aggregated {
-    column: Option<Column>,
-    entry: Option<&'static Entry>,
-    named: bool,
+pub(super) struct Aggregated {
+    pub(super) column: Option<Column>,
+    pub(super) entry: Option<&'static Entry>,
+    pub(super) named: bool,
 }
 
-fn aggregate_case(point: &Aggregated) -> Result<Case, String> {
+pub(super) fn aggregate_case(point: &Aggregated) -> Result<Case, String> {
     let held = point.column.as_ref().ok_or("no column")?;
     let entry = point.entry.ok_or("no entry")?;
     let aggregate = column_then(&held.name, vec![called(entry, held)?]);
@@ -876,13 +876,18 @@ fn aggregates_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn every_aggregate_over_every_class_is_what_polars_says_in_agg() {
+    aggregates_verdicts().assert_agree(&aggregates_known(), 1_000);
+}
+
+/// The lines of the grid of the aggregates.
+pub(super) fn aggregates_known() -> Vec<Known<Kind>> {
     let mut known = vec![
         known_elements_not_measured(),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("method", "Expr.gather"),
-            "an index the grid gives is out of bounds for a group of one row, which the data \
-             decide",
+            "an index the grid gives is past the values of a group that holds too few, which the \
+             data decide",
         )
         .saying("out of bounds"),
         Known::new(
@@ -896,7 +901,7 @@ fn every_aggregate_over_every_class_is_what_polars_says_in_agg() {
             Kind::PolarsRefusesOnly,
             Pattern::new().is("method", "Expr.item"),
             "a group holds as many values as its rows, which the walk leaves to Polars: Polars \
-             refuses `item` of a group of more than one value at execution",
+             refuses `item` of a group that holds none or more than one value at execution",
         )
         .saying("aggregation 'item' expected a single value, got"),
     ];
@@ -905,7 +910,7 @@ fn every_aggregate_over_every_class_is_what_polars_says_in_agg() {
     known.extend(super::by_and_bounds::known_in_the_grids_of_every_method(
         "method",
     ));
-    aggregates_verdicts().assert_agree(&known, 1_000);
+    known
 }
 
 // ---------------------------------------------------------------------------
@@ -914,7 +919,7 @@ fn every_aggregate_over_every_class_is_what_polars_says_in_agg() {
 /// What follows the column: no call, a call that does not aggregate, and the first value before or
 /// after one.
 #[derive(Clone)]
-enum Listed {
+pub(super) enum Listed {
     TheColumn,
     Alone(&'static Entry),
     FirstThen(&'static Entry),
@@ -926,7 +931,7 @@ enum Listed {
     CountNonNull,
 }
 
-fn listed_forms() -> Choices<Listed> {
+pub(super) fn listed_forms() -> Choices<Listed> {
     let calls = axes::not_aggregating("then", Representative::Int64);
     let mut axis = Choices::of(
         "then",
@@ -959,12 +964,12 @@ fn listed_forms() -> Choices<Listed> {
 }
 
 #[derive(Default)]
-struct Listing {
-    column: Option<Column>,
-    then: Option<Listed>,
+pub(super) struct Listing {
+    pub(super) column: Option<Column>,
+    pub(super) then: Option<Listed>,
 }
 
-fn listed_case(point: &Listing) -> Result<Case, String> {
+pub(super) fn listed_case(point: &Listing) -> Result<Case, String> {
     let held = point.column.as_ref().ok_or("no column")?;
     let first = || call("Expr.first", json!({}));
     let methods = match point.then.as_ref().ok_or("no methods")? {
@@ -1007,6 +1012,11 @@ fn listed_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn what_does_not_aggregate_in_agg_is_what_polars_says_and_gives_a_list_of_its_dtype() {
+    listed_verdicts().assert_agree(&listed_known(), 300);
+}
+
+/// The lines of the grid of what does not aggregate.
+pub(super) fn listed_known() -> Vec<Known<Kind>> {
     let mut known = vec![
         known_elements_not_measured(),
         known_a_literal_without_dtype_beside_a_nested_dtype("class"),
@@ -1064,18 +1074,18 @@ fn what_does_not_aggregate_in_agg_is_what_polars_says_and_gives_a_list_of_its_dt
         ],
     )));
     known.push(known_a_key_without_dtype_beside_interpolate_by("then"));
-    listed_verdicts().assert_agree(&known, 300);
+    known
 }
 
 // ---------------------------------------------------------------------------
 // The finishing calls of a group by
 
 #[derive(Default)]
-struct Shortcut {
-    column: Option<Column>,
-    entry: Option<&'static Entry>,
-    arguments: Value,
-    by_column: bool,
+pub(super) struct Shortcut {
+    pub(super) column: Option<Column>,
+    pub(super) entry: Option<&'static Entry>,
+    pub(super) arguments: Value,
+    pub(super) by_column: bool,
 }
 
 /// Exact pairs and explicit counts to retain at both scales.
@@ -1109,7 +1119,7 @@ fn shortcut_controls(entry: &str) -> Vec<(String, Value)> {
 
 /// Every call that finishes a group by but `agg` and `having`, which the other grids cross, with
 /// the catalogue settings and the fixed quantile and count controls.
-fn shortcuts() -> Choices<(&'static Entry, Value)> {
+pub(super) fn shortcuts() -> Choices<(&'static Entry, Value)> {
     let mut axis = Choices::new("shortcut");
     for (label, entry) in axes::entries("shortcut", Applies::Grouped).iter() {
         if matches!(label, "LazyGroupBy.agg" | "LazyGroupBy.having") {
@@ -1153,7 +1163,7 @@ fn shortcuts() -> Choices<(&'static Entry, Value)> {
     .map(|(entry, arguments, _)| (entry, arguments))
 }
 
-fn shortcut_case(point: &Shortcut) -> Result<Case, String> {
+pub(super) fn shortcut_case(point: &Shortcut) -> Result<Case, String> {
     let held = point.column.as_ref().ok_or("no column")?;
     let key = if point.by_column {
         column(&held.name)
@@ -1188,7 +1198,7 @@ fn shortcuts_verdicts() -> Verdicts<Outcome> {
         .judge(|point| question.judge(shortcut_case(point)))
 }
 
-fn shortcuts_known() -> Vec<Known<Kind>> {
+pub(super) fn shortcuts_known() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::BuildRefusesOnly,
@@ -1220,7 +1230,7 @@ fn every_finishing_call_with_every_option_over_every_class_is_what_polars_says()
 
 /// A predicate of a group: the receiver, and the call that follows it.
 #[derive(Clone)]
-enum Receiver {
+pub(super) enum Receiver {
     TheColumn,
     TheFirst,
     Null(Representative),
@@ -1228,15 +1238,15 @@ enum Receiver {
 }
 
 #[derive(Clone)]
-struct DerivedPredicate {
+pub(super) struct DerivedPredicate {
     receiver: Receiver,
     then: Option<&'static Entry>,
 }
 
-type PredicateBuilder = fn(&Column) -> Value;
+pub(super) type PredicateBuilder = fn(&Column) -> Value;
 
 #[derive(Clone)]
-enum Predicate {
+pub(super) enum Predicate {
     Derived(DerivedPredicate),
     Named(PredicateBuilder),
 }
@@ -1306,7 +1316,7 @@ fn null_list() -> Value {
     Written::Null.expression(Some("List(Int64)"))
 }
 
-fn predicates() -> Choices<Predicate> {
+pub(super) fn predicates() -> Choices<Predicate> {
     // These controls fix optional values, literal spellings and expression shapes the
     // derived axis does not supply. Keep them at both scales.
     let named: &[(&str, PredicateBuilder)] = &[
@@ -1426,10 +1436,10 @@ fn predicates() -> Choices<Predicate> {
 }
 
 #[derive(Default)]
-struct Predicated {
-    column: Option<Column>,
-    predicate: Option<Predicate>,
-    count: usize,
+pub(super) struct Predicated {
+    pub(super) column: Option<Column>,
+    pub(super) predicate: Option<Predicate>,
+    pub(super) count: usize,
 }
 
 fn derived_predicate_value(held: &Column, predicate: &DerivedPredicate) -> Result<Value, String> {
@@ -1458,7 +1468,7 @@ fn derived_predicate_value(held: &Column, predicate: &DerivedPredicate) -> Resul
     })
 }
 
-fn predicate_case(point: &Predicated) -> Result<Case, String> {
+pub(super) fn predicate_case(point: &Predicated) -> Result<Case, String> {
     let held = point.column.as_ref().ok_or("no column")?;
     let value = match point.predicate.as_ref().ok_or("no predicate")? {
         Predicate::Derived(predicate) => derived_predicate_value(held, predicate)?,
@@ -1506,7 +1516,7 @@ fn predicates_verdicts() -> Verdicts<Outcome> {
         .judge(|point| question.judge(predicate_case(point)))
 }
 
-fn predicates_known() -> Vec<Known<Kind>> {
+pub(super) fn predicates_known() -> Vec<Known<Kind>> {
     let one = Pattern::new().is("predicates", "one");
     let mut known = vec![
         Known::new(

@@ -225,8 +225,17 @@ fn seen(resolution: &Resolution) -> Seen {
 /// compared, since [`asked`] copies what the engine builds.
 fn run_on(document: &Document, frames: &Frames, check: bool) -> Observed {
     // Every `observe`, `observe_checked` and `observe_probe` of the campaign comes here with a case
-    // derived from the one `evaluate` accepted. A case past what a sample with replacement may ask
-    // is a defect of the harness, and stops before Polars is asked.
+    // derived from the one `evaluate` accepted. A case past what a window grouping or a sample with
+    // replacement may ask is a defect of the harness, and stops before Polars is asked.
+    assert!(
+        !dageist_polars_fuzz::window_size::past_what_is_asked(
+            &document.write(),
+            &frames.held(),
+            &[]
+        ),
+        "{}",
+        dageist_polars_fuzz::doc::WINDOW_NOT_ASKED
+    );
     assert!(
         !dageist_polars_fuzz::sample::past_what_is_asked(&document.write(), &frames.held(), &[]),
         "{}",

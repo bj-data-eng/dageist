@@ -178,7 +178,7 @@ fn an_edit_that_leaves_the_grouping_unfinished_or_finished_twice_is_refused_with
     let finishing = inside(0, "g", vec![Segment::Method(1)]);
     let error = refused(document.remove_group_call(&finishing));
     assert!(
-        error.to_string().contains("finish `group_by` with `agg`"),
+        error.to_string().contains("finish the grouping with `agg`"),
         "{error}"
     );
     // The grouping is as it was.
@@ -191,15 +191,9 @@ fn an_edit_that_leaves_the_grouping_unfinished_or_finished_twice_is_refused_with
     );
     // A second `having`, and a second call that finishes the grouping.
     let error = refused(document.insert_group_call(&step_at(0, "g"), 0, "LazyGroupBy.having"));
-    assert!(
-        error.to_string().contains("`group_by` with `having`"),
-        "{error}"
-    );
+    assert!(error.to_string().contains("not `having`"), "{error}");
     let error = refused(document.insert_group_call(&step_at(0, "g"), 2, "LazyGroupBy.sum"));
-    assert!(
-        error.to_string().contains("a finished `group_by`"),
-        "{error}"
-    );
+    assert!(error.to_string().contains("a finished grouping"), "{error}");
     // Out of bounds, and a call that is no call of a group by.
     let error = refused(document.insert_group_call(&step_at(0, "g"), 3, "LazyGroupBy.sum"));
     assert!(matches!(
@@ -229,7 +223,7 @@ fn a_step_that_does_not_group_takes_no_call_of_a_group_by() {
     let document = read(vec![select("s", &["k"])]);
     let error = refused(document.insert_group_call(&step_at(0, "s"), 0, "LazyGroupBy.len"));
     assert!(
-        error.to_string().contains("a step without `group_by`"),
+        error.to_string().contains("a step that does not group"),
         "{error}"
     );
 }

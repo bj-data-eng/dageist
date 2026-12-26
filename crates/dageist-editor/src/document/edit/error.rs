@@ -353,7 +353,7 @@ pub enum Thing {
     PairValue,
     /// The root of an expression.
     Root,
-    /// A method of an expression, or a call after `group_by` in a step that groups.
+    /// A method of an expression, or a call after the call that groups.
     Method,
     /// An expression whose root is no call: a hole, or a connected input.
     ExpressionWithoutCall,
@@ -416,7 +416,7 @@ pub enum Wanted {
     PairPart,
     /// A method of an expression.
     Method,
-    /// A call after `group_by` in a step that groups.
+    /// A call after the call that groups.
     GroupCall,
     /// An expression.
     Expression,
@@ -437,7 +437,7 @@ impl fmt::Display for Wanted {
             Self::Item => "an item of a list",
             Self::PairPart => "a key or value of a dict",
             Self::Method => "a method of an expression",
-            Self::GroupCall => "a method after `group_by`",
+            Self::GroupCall => "a method after the call that groups",
             Self::Expression => KindName::Expression.name(),
             Self::List => KindName::List.name(),
             Self::Pairs => KindName::Dict.name(),

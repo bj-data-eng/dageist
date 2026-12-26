@@ -61,7 +61,7 @@ use crate::range_size::{
     self, EVALUATES_ELEMENTS, JOINS, MANY_EVALUATIONS, RANGES, SUBSETS, Tables,
 };
 use crate::sample::{fragments, is_one_step, reads_one_column};
-use crate::shape_size;
+use crate::{shape_size, window_size};
 
 /// The entry that repeats a value by a count.
 const REPEAT: &str = "Expr.repeat_by";
@@ -296,9 +296,14 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     let Some(rows) = shape_size::rows_made(&found) else {
         return true;
     };
+    // A dynamic grouping evaluates its expressions once for each window.
+    let Some(windows) = window_size::dynamic_windows(&found, tables) else {
+        return true;
+    };
     let tables = Tables::of(tables, lists).paired(&found).widened(rows);
     let mut evaluations =
-        range_size::evaluations(&found, &tables, &[&MANY_EVALUATIONS, &EVALUATES_ELEMENTS]);
+        range_size::evaluations(&found, &tables, &[&MANY_EVALUATIONS, &EVALUATES_ELEMENTS])
+            .saturating_mul(windows);
     // `evaluations` doubles a join given `on`. A join by `left_on` and `right_on` has calls of its
     // own for each table, whose counts are multiplied below, so it is doubled here.
     if found

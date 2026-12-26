@@ -58,7 +58,7 @@ export function isDrawn(control: ParameterControl): boolean {
 
 /**
  * Returns whether the editor draws the outer position of `context`: the head of some step draws a
- * parameter that stands there, or the head of a step that groups draws one of a call after `group_by`.
+ * parameter that stands there, or the head of a step that groups draws one of a call after it.
  */
 function outerIsDrawn(catalogue: Catalogue, context: ContextView): boolean {
   const stands = (parameter: ParameterView): boolean =>

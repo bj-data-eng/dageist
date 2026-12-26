@@ -158,8 +158,12 @@
     "vertical-concat-columns-match",
     "week-mask-has-a-business-day",
     "week-mask-is-seven-flags",
+    "weekday-start-needs-a-date",
     "window-input-is-not-counted",
     "window-input-is-not-widened",
+    "window-index-is-a-column",
+    "window-index-is-a-date-or-integer",
+    "window-key-gives-each-row-a-value",
     "written-names-are-distinct",
     "zfill-width-fits"
   ],

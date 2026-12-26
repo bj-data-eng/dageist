@@ -290,9 +290,9 @@ export interface StepRequests {
   readonly moveMethod: (path: Path, to: number) => EditRequest;
   /** Puts a call of `entry` on the group by into the step, as the `at`th after the call that groups. */
   readonly insertGroupCall: (at: number, entry: string) => EditRequest;
-  /** Makes the call after `group_by` at `path` a call of `entry`. */
+  /** Makes the call after the call that groups at `path` a call of `entry`. */
   readonly swapGroupCall: (path: Path, entry: string) => EditRequest;
-  /** Takes the call after `group_by` at `path` away. */
+  /** Takes the call after the call that groups at `path` away. */
   readonly removeGroupCall: (path: Path) => EditRequest;
 }
 

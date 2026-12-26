@@ -197,6 +197,7 @@ impl Walker<'_> {
             self.path.pop();
         }
         self.none_is_left_out = none_was_left_out;
+        self.record_a_constraint_without_dtype(call);
         // The expressions are met in the order the entry declares its parameters, as Python's call
         // takes them, whatever order the document writes the arguments in.
         let declared = admitted_entry(call).parameters();

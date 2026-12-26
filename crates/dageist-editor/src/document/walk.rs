@@ -46,6 +46,7 @@ mod several_tables;
 mod steps;
 mod structs;
 mod time;
+mod windows;
 
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Dtype, EngineError};
@@ -319,6 +320,10 @@ impl Step {
             written: Vec::new(),
             pair_key: None,
             selected: Vec::new(),
+            key_lengths: Vec::new(),
+            without_dtype: Vec::new(),
+            untold_keys: Vec::new(),
+            no_length_refuses: false,
             of_lists: Vec::new(),
             step: self.call(),
             methods: self.methods(),
@@ -335,8 +340,17 @@ impl Step {
             not_known: None,
         };
         walker.join_where_takes_a_predicate();
+        walker.window_index_and_durations()?;
+        walker.find_untold_keys()?;
         let given = walker.arguments(self.call(), false)?;
-        walker.group_keys = walker.output_names_of_the_keys();
+        walker.window_keys();
+        // `*` and a pattern leave the index column of a window grouping out, as they leave the
+        // keys.
+        let index = walker.index_name();
+        walker.group_keys = walker.output_names_of_the_keys().map(|mut keys| {
+            keys.extend(index);
+            keys
+        });
         // The calls on a group by follow the call that groups, each at the index of its call.
         for (at, method) in self.methods().iter().enumerate() {
             walker.path = vec![Segment::Method(at)];
@@ -625,9 +639,10 @@ enum Cur {
     Dead,
 }
 
+#[derive(Clone)]
 struct Walker<'a> {
     step: &'a Call,
-    /// The calls after `step`, where it is a call of `group_by`.
+    /// The calls after `step`, where it is a call that groups.
     methods: &'a [Call],
     source: &'a Schema,
     inputs: &'a dyn InputFacts,
@@ -685,12 +700,25 @@ struct Walker<'a> {
     /// The items of a select, where each is, and what it gives: the items are broadcast with one
     /// another in the table the select gives.
     selected: Vec<(Location, ResultLength, Count)>,
+    /// The keys of a grouping, where each is, and the result length of each.
+    key_lengths: Vec<(Location, ResultLength)>,
+    /// Where the walk met a call on, or with, a value of no known dtype, whose length it cannot
+    /// tell: a method after such a value, a method or a function that is given one, a call with a
+    /// constraint on a column of no known dtype, and an `otherwise` of a condition where the dtype
+    /// of a predicate or a value is not known, or where its values are structs of other fields. A
+    /// column is no such call, nor is a function that reads a column by its name.
+    without_dtype: Vec<Location>,
+    /// The keys of a window grouping that hold such a call. No length or count in one refuses it.
+    untold_keys: Vec<Location>,
+    /// Whether no length or count refuses anything, as in the walk that finds those keys.
+    no_length_refuses: bool,
     /// Where an expression whose root is a connected list still gives a count of its values.
     of_lists: Vec<Location>,
     /// The names that each pattern of the step matches.
     patterns: selection::Patterns,
-    /// The output names of the keys of a group by, which `*` and a pattern leave out in `agg` and
-    /// `having`, and `None` where they are not known.
+    /// The output names of the keys of a group by, and the index column of a window grouping,
+    /// which `*` and a pattern leave out in `agg` and `having`, and `None` where they are not
+    /// known.
     group_keys: Option<Vec<String>>,
 }
 

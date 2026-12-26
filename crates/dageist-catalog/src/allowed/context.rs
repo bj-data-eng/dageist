@@ -29,7 +29,8 @@ pub enum Outer {
     /// A pivot's aggregate, an expression on `element()`, which stands for the
     /// values of one group.
     PivotAggregate,
-    /// A key of `group_by`, a column or an expression, which names the group each row is in.
+    /// A key of a grouping, a column or an expression, which names the group each row is in: `by`
+    /// of `group_by`, or `group_by` of a window grouping.
     GroupKey,
     /// An aggregate of `agg`, evaluated on the rows of each group: an aggregation gives one value
     /// for each group, and an elementwise expression, such as `col("a") + 1`, gives a list of its
@@ -201,7 +202,10 @@ impl ContextPosition {
             }
             ("LazyFrame.join" | "LazyFrame.join_asof", "right_on") => Self::Outer(Outer::JoinRight),
             ("LazyFrame.pivot", "aggregate_function") => Self::Outer(Outer::PivotAggregate),
-            ("LazyFrame.group_by", "by" | "named_by") => Self::Outer(Outer::GroupKey),
+            ("LazyFrame.group_by", "by" | "named_by")
+            | ("LazyFrame.rolling" | "LazyFrame.group_by_dynamic", "group_by") => {
+                Self::Outer(Outer::GroupKey)
+            }
             ("LazyGroupBy.agg", "aggs" | "named_aggs") => Self::Outer(Outer::Aggregate),
             ("LazyGroupBy.having", "predicates") => Self::Outer(Outer::Having),
             ("Expr.over", "partition_by" | "more_exprs") => Self::Nested(Nested::PartitionBy),

@@ -838,7 +838,7 @@ export function heldBy(documents: readonly CorpusDocument[], inputs: readonly In
     for (const step of held.document.steps) {
       steps.add(step.call.entry);
       inCall(step.call);
-      // The calls on a group by that follow `group_by` hold what a step that groups is made of.
+      // The calls on a group by that follow the call that groups hold what such a step is made of.
       step.methods.forEach(inCall);
     }
     for (const report of held.run.steps) {
