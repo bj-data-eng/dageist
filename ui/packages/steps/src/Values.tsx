@@ -81,6 +81,7 @@ import type { Schema } from './model/schema';
 import { findColumn } from './model/schema';
 import { findInput, inputLines } from './model/inputs';
 import { lineIntoNewListAction } from './model/actions';
+import { isGrouped } from './model/arguments';
 import { comparisonOption, comparisonOptions } from './model/catalogue';
 import { NO_CONTEXT_POSITIONS, insertionPointRequest, rootRequest } from './model/insertionPoint';
 import {
@@ -94,7 +95,6 @@ import type { ValueDrawing, WordShape } from './model/words';
 import {
   OFFERED_INPUTS,
   columnInsertion,
-  expressionBodyOf,
   lineDrawing,
   listsExpressionRow,
   valueDrawing,
@@ -271,11 +271,7 @@ export function ValueSlot({
 
   if (drawing.drawn === 'expression' && expression !== null && path !== null) {
     // An expression is written where it stands. Its root takes the whole expression away.
-    // Round brackets part the methods of an expression inside a method from the methods that follow
-    // it, as in Python. One that is set out on lines of its own needs none.
-    const { body } = expressionBodyOf(expression);
-    const grouped =
-      inMethod && expression.methods.length > 0 && body !== 'when' && body !== 'function';
+    const grouped = inMethod && isGrouped(expression, catalogue);
     const remove = 'Remove the expression';
     const place: PlaceActions =
       item === undefined

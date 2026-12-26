@@ -6,10 +6,14 @@
 
 import type { ArgumentView, CallView, EntryView, ParameterView } from '@dageist/host';
 
+import type { Catalogue } from './catalogue';
 import { columnsHeld } from './columns';
 import { isRequired, methodOptionParameters } from './controls';
+import type { ExpressionView } from './doc';
 import { namedArgumentOf } from './doc';
 import { formOf } from './forms';
+import { hasLines, rootFunctionLayoutOf } from './rootFunctions';
+import { expressionBodyOf } from './words';
 
 /**
  * Returns whether `parameter` takes any number of arguments after the others, as `*` does in
@@ -70,6 +74,21 @@ export function waitingParameters(
       (isRequired(parameter) ||
         (refused && parameter.name === first?.name && parameter.kind.kind === 'expression')),
   );
+}
+
+/**
+ * Returns whether `expression`, written inside what a method is given, stands in round brackets,
+ * which part its methods from those that follow it, as in Python. One with no methods needs none,
+ * nor does one that is set out on lines of its own: a condition, or a function with such lines.
+ */
+export function isGrouped(expression: ExpressionView, catalogue: Catalogue): boolean {
+  if (expression.methods.length === 0) return false;
+  const { body } = expressionBodyOf(expression);
+  if (body === 'when') return false;
+  const { root } = expression;
+  if (body !== 'function' || root.kind !== 'call') return true;
+  const entry = catalogue.entries.get(root.call.entry) ?? null;
+  return !hasLines(rootFunctionLayoutOf(entry), root.call);
 }
 
 /** The brackets that a value stands in: those of a list, or those of a dictionary. */

@@ -4,14 +4,17 @@ import type { ArgumentView, CallView, EntryView, ParameterView } from '@dageist/
 import { decodeCatalogue } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
-import { calls, col, expressionFrom } from '../../test-support/expressions';
+import { bare, calls, col, expressionFrom } from '../../test-support/expressions';
 import {
   bracketsOf,
   isArgumentDrawn,
   isByPosition,
   isForEvery,
+  isGrouped,
   waitingParameters,
 } from './arguments';
+import { indexCatalogue } from './catalogue';
+import type { ExpressionView } from './doc';
 
 const catalogue = decodeCatalogue(catalogueFixture);
 
@@ -79,6 +82,41 @@ describe('an argument that is written without its name', () => {
 
   it('is no keyword argument, which has a name of its own', () => {
     expect(unnamed('Expr.filter', 'predicates', 'constraints')).toEqual(['predicates']);
+  });
+});
+
+const ABS: CallView = { entry: 'Expr.abs', arguments: [] };
+const INDEXED = indexCatalogue(catalogue);
+
+/** Whether `expression` stands in brackets inside a method. */
+function grouped(expression: ExpressionView): boolean {
+  return isGrouped(expression, INDEXED);
+}
+
+describe('an expression inside what a method is given', () => {
+  it('stands in brackets where methods follow its root', () => {
+    expect(grouped(expressionFrom(calls(col('quantity')), [ABS]))).toBe(true);
+    expect(grouped(expressionFrom(calls(col('quantity'))))).toBe(false);
+  });
+
+  it('stands in them too after a function that is written on one line', () => {
+    // len() takes nothing that is an expression, and duration() is given none here.
+    for (const entry of ['polars.len', 'polars.duration']) {
+      expect(grouped(expressionFrom(calls(bare(entry)), [ABS])), entry).toBe(true);
+    }
+  });
+
+  it('stands in none where its root is set out on lines of its own', () => {
+    expect(grouped(expressionFrom(calls(bare('polars.coalesce')), [ABS]))).toBe(false);
+    expect(
+      grouped(
+        expressionFrom(calls(bare('polars.when')), [
+          bare('When.then'),
+          bare('Then.otherwise'),
+          ABS,
+        ]),
+      ),
+    ).toBe(false);
   });
 });
 
