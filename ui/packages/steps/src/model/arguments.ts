@@ -8,9 +8,9 @@ import type { ArgumentView, CallView, EntryView, ParameterView } from '@dageist/
 
 import type { Catalogue } from './catalogue';
 import { columnsHeld } from './columns';
-import { isRequired, methodOptionParameters } from './controls';
-import type { ExpressionView } from './doc';
-import { namedArgumentOf } from './doc';
+import { controlOf, isRequired, methodOptionParameters } from './controls';
+import type { ExpressionView, Path } from './doc';
+import { itemSegment, namedArgumentOf, under } from './doc';
 import { formOf } from './forms';
 import { hasLines, rootFunctionLayoutOf } from './rootFunctions';
 import { expressionBodyOf } from './words';
@@ -74,6 +74,14 @@ export function waitingParameters(
       (isRequired(parameter) ||
         (refused && parameter.name === first?.name && parameter.kind.kind === 'expression')),
   );
+}
+
+/**
+ * Returns the way to what opens when `parameter` at `path` is given: its first item where it is drawn
+ * as a list of items, each with a list of offers of its own, and otherwise the parameter.
+ */
+export function openingPathOf(parameter: ParameterView, path: Path): Path {
+  return controlOf(parameter).shape === 'many' ? under(path, itemSegment(0)) : path;
 }
 
 /**

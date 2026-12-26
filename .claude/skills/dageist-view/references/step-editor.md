@@ -89,11 +89,12 @@ form also leaves out the name of a further argument that Python needs, which the
   value for every key is written once.
 - **Booleans:** They are `True` and `False`.
 - **An argument that is not given:** It is not written. The list of the name of the method adds it,
-  and takes it away again, but not an argument that the method needs. An option also goes away with
-  its last item or column. A list that is given with no items is `[]`, because Polars does not read
-  it as a list that is not given. A slot waits for an argument that the method needs and that is not
-  given. A slot also waits for the first argument where the engine puts the problem of the step at
-  the method itself, as at an `over` with no keys and no order.
+  and takes it away again, but not an argument that the method needs. An option that is not starred
+  goes away with its last item or column. Where the editor draws such an option that a document
+  gives with no items, it is `[]`, because Polars does not read it as an option that is not given. A
+  slot waits for an argument that the method needs and that is not given. A slot also waits for the
+  first argument where the engine puts the problem of the step at the method itself, as at an `over`
+  with no keys and no order.
 
 The equals sign between a new name and its expression has a space on each side, as an assignment has.
 A name and its equals sign go to the next line with the value, where a line would part them. A value

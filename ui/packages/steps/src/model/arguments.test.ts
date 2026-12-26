@@ -11,10 +11,12 @@ import {
   isByPosition,
   isForEvery,
   isGrouped,
+  openingPathOf,
   waitingParameters,
 } from './arguments';
 import { indexCatalogue } from './catalogue';
 import type { ExpressionView } from './doc';
+import { itemSegment, parameterSegment } from './doc';
 
 const catalogue = decodeCatalogue(catalogueFixture);
 
@@ -117,6 +119,18 @@ describe('an expression inside what a method is given', () => {
         ]),
       ),
     ).toBe(false);
+  });
+});
+
+describe('what opens when an argument is given', () => {
+  const path = [parameterSegment('held')];
+
+  it('is the first item of a list of items, and the parameter where one list of offers holds it all', () => {
+    const opens = (id: string, name: string) => openingPathOf(parameterOf(id, name), path);
+    expect(opens('Expr.over', 'partition_by')).toEqual([...path, itemSegment(0)]);
+    expect(opens('Expr.is_between', 'upper_bound')).toEqual(path);
+    expect(opens('LazyFrame.unpivot', 'index')).toEqual(path);
+    expect(opens('LazyFrame.join_asof', 'by')).toEqual(path);
   });
 });
 

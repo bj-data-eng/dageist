@@ -85,7 +85,7 @@ import {
   contextPositionOfParameter,
 } from './model/catalogue';
 import { addedCase, casesOf, predicatesPathOf } from './model/cases';
-import { isArgumentDrawn, isByPosition, waitingParameters } from './model/arguments';
+import { isArgumentDrawn, isByPosition, openingPathOf, waitingParameters } from './model/arguments';
 import { methodListParameters, methodOptionParameters } from './model/controls';
 import { keyLabels } from './model/items';
 import type { ExpressionView, Shape } from './model/doc';
@@ -561,9 +561,9 @@ interface Insertion {
  */
 function firstArgumentPath(entry: EntryView | null, path: Path): Path {
   const first = entry?.parameters[0];
-  if (first === undefined) return path;
-  const parameterPath = under(path, parameterSegment(first.name));
-  return first.shape.shape === 'many' ? under(parameterPath, itemSegment(0)) : parameterPath;
+  return first === undefined
+    ? path
+    : openingPathOf(first, under(path, parameterSegment(first.name)));
 }
 
 /**

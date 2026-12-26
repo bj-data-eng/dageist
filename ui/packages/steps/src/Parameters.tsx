@@ -78,7 +78,7 @@ import { anyColumn, counted, columnOffers, matches, offer, titled } from './offe
 import { ReadTableContext, useColumnHint } from './origins';
 import { useListState, useContextPositions } from './contextPositions';
 import { usePreparedStep } from './engine';
-import { bracketsOf, isByPosition, isForEvery } from './model/arguments';
+import { bracketsOf, isByPosition, isForEvery, openingPathOf } from './model/arguments';
 import type { ColumnFollower, ColumnsChange } from './model/columns';
 import { columnFollowers, columnsAction, columnsHeld, goesAwayEmpty } from './model/columns';
 import { countedWords } from './model/counted';
@@ -1950,7 +1950,7 @@ export function useOptionToggle(
       if (given) void edits.clearArgument(path);
       return;
     }
-    fresh.mark(freshKey(step.id, path));
+    fresh.mark(freshKey(step.id, openingPathOf(parameter, path)));
     void edits.addOption(callPath, parameter.name).then((sent) => {
       if (sent.status === 'refused' && handlingOf(sent.problem) === 'askForValue') {
         drafts.set(draftAt, { kind: 'option', location: { step: step.id, path } });
@@ -2042,7 +2042,7 @@ export function OptionRows({
                 path={null}
                 describedAs={describe(parameter)}
                 around={surroundingsOf(parameter)}
-                openId={freshKey(step.id, path)}
+                openId={freshKey(step.id, openingPathOf(parameter, path))}
                 onSet={(request) => {
                   drafts.clear(draftKey('option', step.id, pathKey(path)));
                   // What is picked for a parameter that holds a list is the first item of it.
