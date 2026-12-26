@@ -891,6 +891,10 @@ pub enum Rule {
     /// no column of the file left over, such as with `extra_columns` at `ignore`. Of a Parquet
     /// file it gives none either on a file with no row or with a key that the file lacks.
     RowIndexNameIsNoSchemaColumn,
+    /// The `row_index_name` of a reader of lines is not its `name`, the column of the lines,
+    /// whose default is `line`. Polars does not check it: it puts the row index in the place of
+    /// that column, gives the row index alone and no error.
+    RowIndexNameIsNoLineColumn,
     /// The `separator` and the `eol_char` of a CSV reader are one byte each, and its
     /// `quote_char` one byte or empty, which turns quoting off. Polars splits a file at single
     /// bytes. Python refuses a longer `separator` or `quote_char` when the scan is built. It gives
@@ -930,7 +934,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 149] = [
+    pub const ALL: [Self; 150] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -1042,6 +1046,7 @@ impl Rule {
         Self::RollingMinSamplesFitsTheWindow,
         Self::RollingValuesAreNotAStruct,
         Self::RowCountIsUnsigned,
+        Self::RowIndexNameIsNoLineColumn,
         Self::RowIndexNameIsNoSchemaColumn,
         Self::RowIndexOffsetFitsTheIndex,
         Self::SampleTakesNOrAFraction,
@@ -1193,6 +1198,7 @@ impl Rule {
             Self::RollingValuesAreNotAStruct => "rolling-values-are-not-a-struct",
             Self::QuoteCharDiffers => "quote-char-differs",
             Self::RowCountIsUnsigned => "row-count-is-unsigned",
+            Self::RowIndexNameIsNoLineColumn => "row-index-name-is-no-line-column",
             Self::RowIndexNameIsNoSchemaColumn => "row-index-name-is-no-schema-column",
             Self::RowIndexOffsetFitsTheIndex => "row-index-offset-fits-the-index",
             Self::SampleTakesNOrAFraction => "sample-takes-n-or-a-fraction",

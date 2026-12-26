@@ -14,7 +14,7 @@ use dageist_engine_contract::{
     RequestContext, TimeZonePolicy, Value,
 };
 use dageist_polars::InProcessEngine;
-use polars::prelude::{ParquetWriter, df};
+use polars::prelude::{IpcWriter, ParquetWriter, SerWriter, df};
 
 /// File names, each with the name of a second file that the first name matches as a pattern or as
 /// a brace expansion, where there is one.
@@ -455,6 +455,98 @@ fn a_csv_reader_names_the_file_in_an_error_of_its_schema_and_of_its_rows() {
         other => panic!("{other:?}"),
     };
     let named = format!("collecting the working rows: `{}`: ", long.display());
+    assert!(rows.starts_with(&named), "{rows}");
+}
+
+/// The call of the reader `entry`, whose own path the engine does not read.
+fn call_of(entry: &'static str) -> Call {
+    Call::from_parts(
+        entry,
+        vec![NamedArgument::new(
+            "source",
+            Value::Path("as/written".to_owned()),
+        )],
+    )
+}
+
+/// The lines in the rows of `frame`, of `scan_lines`.
+fn lines(engine: &InProcessEngine, frame: &Frame) -> Vec<String> {
+    let request = RequestContext::within(Duration::from_secs(60));
+    let rows = engine
+        .working_rows(&request, frame, 100, &|| false)
+        .expect("the rows of the reader")
+        .expect("nothing stops the collection");
+    engine
+        .working_rows_native(&rows)
+        .expect("the rows of this engine")
+        .column("line")
+        .expect("the column of the lines")
+        .str()
+        .expect("a String column")
+        .iter()
+        .map(|line| line.expect("a line").to_owned())
+        .collect()
+}
+
+fn write_ipc(path: &Path, marker: i64) {
+    let mut frame = df!("marker" => [marker]).expect("a frame");
+    IpcWriter::new(fs::File::create(path).expect("a new file"))
+        .finish(&mut frame)
+        .expect("an IPC file");
+}
+
+#[test]
+fn an_ipc_reader_and_a_lines_reader_read_the_file_named_whatever_characters_its_name_holds() {
+    let root = Folder::new("ipc-lines-reader-names");
+    let engine = InProcessEngine::new();
+    let request = RequestContext::within(Duration::from_secs(60));
+    for (number, (name, other)) in NAMES.iter().enumerate() {
+        if cfg!(windows) && name.contains(['*', '?']) {
+            continue;
+        }
+        let folder = root.folder(&number.to_string());
+        let ipc = folder.join(format!("{name}.arrow"));
+        write_ipc(&ipc, NAMED);
+        let text = folder.join(format!("{name}.txt"));
+        fs::write(&text, "named").expect("a file of lines");
+        if let Some(other) = other {
+            write_ipc(&folder.join(format!("{other}.arrow")), OTHER);
+            fs::write(folder.join(format!("{other}.txt")), "other").expect("a file of lines");
+        }
+        let frame = engine
+            .read_file(&request, &call_of("polars.scan_ipc"), &ipc)
+            .expect("the file is read");
+        assert_eq!(markers(&engine, &frame), [NAMED], "{name}");
+        let frame = engine
+            .read_file(&request, &call_of("polars.scan_lines"), &text)
+            .expect("the file is read");
+        assert_eq!(lines(&engine, &frame), ["named"], "{name}");
+    }
+}
+
+/// An IPC file that is no IPC file fails where its columns are asked, and a file of lines that is
+/// not UTF-8 where its rows are. Each error names the file.
+#[test]
+fn an_ipc_reader_and_a_lines_reader_name_the_file_in_an_error() {
+    let root = Folder::new("ipc-lines-reader-errors");
+    let engine = InProcessEngine::new();
+    let request = RequestContext::within(Duration::from_secs(60));
+    let text = root.0.join("text.arrow");
+    fs::write(&text, "marker\n1\n").expect("a file of text");
+    let words = refusal(&engine, &call_of("polars.scan_ipc"), &text);
+    let named = format!("`{}`: ", text.display());
+    assert!(words.starts_with(&named), "{words}");
+
+    let bytes = root.0.join("bytes.txt");
+    fs::write(&bytes, b"\xff\n").expect("bytes that are not UTF-8");
+    let frame = engine
+        .read_file(&request, &call_of("polars.scan_lines"), &bytes)
+        .expect("the column of the lines needs no byte of the file");
+    let rows = match engine.working_rows(&request, &frame, 100, &|| false) {
+        Err(QueryError::Rejected(error)) => error.to_string(),
+        other => panic!("{other:?}"),
+    };
+    let named = format!("collecting the working rows: `{}`: ", bytes.display());
     assert!(rows.starts_with(&named), "{rows}");
 }
 

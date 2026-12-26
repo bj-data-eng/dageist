@@ -29,7 +29,8 @@ use dageist_engine_contract::{
 use dageist_polars::InProcessEngine;
 use dageist_test_support::corpus::timing_table;
 use polars::prelude::{
-    IpcStreamReader, NamedFrom, ParquetReader, ParquetWriter, SerReader, Series, df,
+    IpcStreamReader, IpcWriter, NamedFrom, ParquetReader, ParquetWriter, SerReader, SerWriter,
+    Series, df,
 };
 
 dageist_polars::declare_polars_allocator!();
@@ -1070,6 +1071,74 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
         .map(|row| row.iter().map(Option::as_deref).collect())
         .collect();
     assert_eq!(cells, [[Some("\"1"), None], [Some("2"), None]]);
+
+    // Each argument that `scan_ipc` and `scan_lines` offer reaches the builder in the worker as
+    // in process.
+    let arrow = spill.0.join("rows.arrow");
+    IpcWriter::new(std::fs::File::create(&arrow).expect("a file of the run"))
+        .finish(&mut df!("n" => [1_i64, 2, 3]).expect("three rows"))
+        .expect("an IPC file");
+    let lines = spill.0.join("rows.txt");
+    std::fs::write(&lines, "a\n\nb\n").expect("a file of the run");
+    let options = |name: &str| {
+        vec![
+            ("n_rows", Value::Integer(2)),
+            ("row_index_name", text(name)),
+            ("row_index_offset", Value::Integer(5)),
+        ]
+    };
+    for (entry, path, mut given, expected) in [
+        (
+            "polars.scan_ipc",
+            &arrow,
+            options("i"),
+            [[Some("5"), Some("1")], [Some("6"), Some("2")]],
+        ),
+        (
+            "polars.scan_lines",
+            &lines,
+            options("i"),
+            [[Some("5"), Some("a")], [Some("6"), Some("")]],
+        ),
+    ] {
+        given.insert(0, ("source", Value::Path("rows".to_owned())));
+        let column = if entry == "polars.scan_lines" {
+            given.push(("name", text("t")));
+            "t"
+        } else {
+            "n"
+        };
+        let call = Call::from_parts(
+            entry,
+            given
+                .into_iter()
+                .map(|(name, value)| NamedArgument::new(name, value))
+                .collect(),
+        );
+        let [first, second] = [&local as &dyn PolarsEngine, portable].map(|engine| {
+            let frame = engine
+                .read_file(&request, &call, path)
+                .expect("read the file with each option");
+            let rows = engine
+                .working_rows(&request, &frame, 10, &|| false)
+                .expect("the rows of the reader")
+                .expect("its rows");
+            (
+                engine.schema(&request, &frame).expect("its schema"),
+                engine.render_preview(&request, &rows).expect("its preview"),
+            )
+        });
+        assert_eq!(first, second, "{entry}");
+        let names: Vec<_> = first.0.iter().map(|column| column.name()).collect();
+        assert_eq!(names, ["i", column], "{entry}");
+        let cells: Vec<Vec<Option<&str>>> = first
+            .1
+            .rows()
+            .iter()
+            .map(|row| row.iter().map(Option::as_deref).collect())
+            .collect();
+        assert_eq!(cells, expected, "{entry}");
+    }
 
     // The empty table has no column and no row, in the worker as in process.
     for engine in [&local as &dyn PolarsEngine, portable] {

@@ -869,6 +869,7 @@ export const RULE_NAMES = [
   'schema-overrides-stand-without-schema',
   'ignored-extra-columns-are-truncated',
   'reader-reads-the-dtype',
+  'row-index-name-is-no-line-column',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

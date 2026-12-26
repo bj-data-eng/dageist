@@ -7,9 +7,10 @@ use std::sync::Arc;
 use dageist_catalog::KindName;
 use dageist_catalog::choices::{CSV_ENCODING, EXTRA_COLUMNS, MISSING_COLUMNS};
 use polars::prelude::{
-    CastColumnsPolicy, CsvEncoding, DslBuilder, ExtraColumnsPolicy, HiveOptions, LazyCsvReader,
-    LazyFileListReader, LazyFrame, MissingColumnsPolicy, NullValues, ParallelStrategy,
-    ParquetOptions, PolarsError, RowIndex, ScanSources, Schema, Slice, UnifiedScanArgs,
+    CastColumnsPolicy, CsvEncoding, DslBuilder, ExtraColumnsPolicy, HiveOptions, IpcScanOptions,
+    LazyCsvReader, LazyFileListReader, LazyFrame, MissingColumnsPolicy, NullValues,
+    ParallelStrategy, ParquetOptions, PolarsError, RowIndex, ScanSources, Schema, Slice,
+    UnifiedScanArgs,
 };
 
 use super::super::{Argument, Arguments, BuildError, backend_error};
@@ -212,6 +213,69 @@ pub(super) fn scan_parquet(file: File, arguments: &Arguments) -> Result<LazyFram
         .map_err(backend_error)?
         .build();
     Ok(plan.into())
+}
+
+/// `pl.scan_ipc` of a file, which Python scans as the opened file of a Python file object is
+/// scanned, so that the path is no pattern and names no Hive partition.
+pub(super) fn scan_ipc(file: File, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
+    // The caller opens the file that the path names, so the path itself is not read here.
+    if arguments.get("source").is_none() {
+        return Err(BuildError::Missing {
+            parameter: "source".into(),
+        });
+    }
+    // Python's wrapper gives `cache=False`, and every other scan option has Python's default.
+    let scan = python_scan_args(arguments, false)?;
+    LazyFrame::scan_ipc_sources(
+        ScanSources::Files([file].into()),
+        IpcScanOptions::default(),
+        scan,
+    )
+    .map_err(backend_error)
+}
+
+/// `pl.scan_lines` of a file, which Python scans as the opened file of a Python file object is
+/// scanned, so that the path is no pattern.
+pub(super) fn scan_lines(file: File, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
+    // The caller opens the file that the path names, so the path itself is not read here.
+    if arguments.get("source").is_none() {
+        return Err(BuildError::Missing {
+            parameter: "source".into(),
+        });
+    }
+    // Python's wrapper gives no `cache`, so it has the default of its scan options, `True`. In
+    // the pinned release the flag only takes part in the comparison of two scans of a plan.
+    let scan = python_scan_args(arguments, true)?;
+    let name = arguments
+        .string("name")?
+        .unwrap_or_else(|| "line".to_owned());
+    let plan = DslBuilder::scan_lines(ScanSources::Files([file].into()), scan, name.into())
+        .map_err(backend_error)?
+        .build();
+    Ok(plan.into())
+}
+
+/// The scan options that Python's wrappers of `scan_ipc` and `scan_lines` give beside `n_rows`
+/// and the row index, with `cache`.
+fn python_scan_args(arguments: &Arguments, cache: bool) -> Result<UnifiedScanArgs, BuildError> {
+    Ok(UnifiedScanArgs {
+        hive_options: HiveOptions {
+            enabled: None,
+            hive_start_idx: 0,
+            schema: None,
+            try_parse_dates: true,
+        },
+        rechunk: false,
+        cache,
+        glob: true,
+        expand_paths: true,
+        cast_columns_policy: CastColumnsPolicy::ERROR_ON_MISMATCH,
+        pre_slice: pre_slice(arguments)?,
+        row_index: row_index(arguments)?,
+        missing_columns_policy: MissingColumnsPolicy::Raise,
+        extra_columns_policy: ExtraColumnsPolicy::Raise,
+        ..UnifiedScanArgs::default()
+    })
 }
 
 /// The first `n_rows` rows of the file, where `n_rows` is given.

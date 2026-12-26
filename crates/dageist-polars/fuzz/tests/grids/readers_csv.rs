@@ -126,7 +126,7 @@ impl Arg {
     }
 
     /// The part of the label of a cell that names the argument of `parameter`.
-    fn part(self, parameter: &str) -> String {
+    pub(super) fn part(self, parameter: &str) -> String {
         match self {
             Self::Boolean(Some(true)) => format!("{parameter}=True"),
             Self::Boolean(Some(false)) => format!("{parameter}=False"),
@@ -1158,10 +1158,11 @@ fn every_csv_file_a_reader_reads_is_what_polars_reads() {
             }
             let outcome = panics::watch(|| {
                 compared(
-                    dageist_says(cell, &call, after, asked, engine),
+                    dageist_says(cell, &call, after, "n", asked, engine),
                     polars_says(
                         python_scan(&cell.python, &asking.given),
                         after,
+                        "n",
                         asked,
                         engine,
                     ),

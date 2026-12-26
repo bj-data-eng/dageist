@@ -71,6 +71,8 @@ mod ranges_for_each_row;
 mod reader_dtypes;
 mod readers;
 mod readers_csv;
+mod readers_ipc;
+mod readers_lines;
 mod reinterpret;
 mod repeat_count;
 mod replace;

@@ -788,6 +788,12 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::RowIndexNameIsNoSchemaColumn => {
             "`row_index_name` must not be a column of `schema`, because Polars puts the row index in the place of that column. Give the row index a name that `schema` does not have."
         }
+        // Polars inserts the row index into the schema of the scan by its name, without a check,
+        // and the schema of `scan_lines` holds the column of the lines alone, so the row index
+        // takes its place, on a file with rows and on an empty one.
+        Rule::RowIndexNameIsNoLineColumn => {
+            "`row_index_name` must differ from `name`, its default `line` included, because Polars puts the row index in the place of the column of the lines and gives no error. Give the row index or the column of the lines another name."
+        }
         // Polars' CSV reader holds the separator, the quote and the end of a line as one byte
         // each. Python refuses a longer `separator` or `quote_char` when the scan is built, and
         // gives Polars the first byte of a longer `eol_char`, with no error.
@@ -1085,6 +1091,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::RowIndexOffsetFitsTheIndex
         | Rule::SchemaColumnsAreNamedOnce
         | Rule::RowIndexNameIsNoSchemaColumn
+        | Rule::RowIndexNameIsNoLineColumn
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
         | Rule::ReshapeDimensionsAreValid
@@ -2958,6 +2965,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::RowIndexOffsetFitsTheIndex
         | Rule::SchemaColumnsAreNamedOnce
         | Rule::RowIndexNameIsNoSchemaColumn
+        | Rule::RowIndexNameIsNoLineColumn
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
         | Rule::ReshapeDimensionsAreValid

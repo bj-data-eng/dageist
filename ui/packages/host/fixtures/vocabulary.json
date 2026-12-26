@@ -123,6 +123,7 @@
     "rolling-min-samples-fits-the-window",
     "rolling-values-are-not-a-struct",
     "row-count-is-unsigned",
+    "row-index-name-is-no-line-column",
     "row-index-name-is-no-schema-column",
     "row-index-offset-fits-the-index",
     "sample-takes-n-or-a-fraction",
