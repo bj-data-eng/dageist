@@ -67,6 +67,7 @@ pub use left_out::{LeftOut, Reason, left_out};
 pub use omitted::{OmittedForm, omitted_forms};
 pub use parsing::{TemporalParse, parses_strings_to_temporal};
 
+use dageist_engine_contract::Dtype;
 use dageist_engine_contract::polars::DurationUse;
 
 /// The identifier of an entry: the Python owner and name, such as
@@ -399,7 +400,9 @@ pub enum Kind {
     /// where the walk knows them. It refuses a name that is not a field of the `Struct` before it
     /// asks Polars.
     Field,
-    /// A literal of the given type. It cannot be an expression.
+    /// A literal of the given type. It cannot be an expression. A parameter for which
+    /// [`Parameter::takes_none`] is true can also hold Python's `None`, which differs from the
+    /// parameter left out.
     Value(ValueType),
     /// A Boolean. If its default is `None`, the Boolean can also be unset, which leaves the choice
     /// to Polars.
@@ -482,6 +485,51 @@ pub enum ListItems {
     Integers,
     /// Integers, floats and nulls.
     Numeric,
+}
+
+/// A form of an argument that Python takes and the catalogue does not offer yet. The catalogue
+/// refuses an argument of the form, and its refusal says so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LaterForm {
+    /// A list of dtypes, as `schema_overrides` takes them in the order of the columns.
+    ListOfDtypes,
+    /// A dict of a column's name and a string, as `null_values` takes one for each column.
+    DictOfStrings,
+}
+
+impl LaterForm {
+    /// What an argument of the form is, as a refusal ends with it.
+    #[must_use]
+    pub const fn refused_as(self) -> &'static str {
+        match self {
+            Self::ListOfDtypes => "a list, which dageist does not offer yet",
+            Self::DictOfStrings => "a dict, which dageist does not offer yet",
+        }
+    }
+}
+
+/// A dtype, or a group of dtypes, of which Polars reads no value from the file of a reader.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnreadDtype {
+    /// `Null`.
+    Null,
+    /// `Duration`, of any time unit.
+    Duration,
+    /// `List`, of any inner dtype.
+    List,
+}
+
+impl UnreadDtype {
+    /// Whether `dtype` is this one, or one of this group.
+    #[must_use]
+    pub const fn holds(self, dtype: &Dtype) -> bool {
+        matches!(
+            (self, dtype),
+            (Self::Null, Dtype::Null)
+                | (Self::Duration, Dtype::Duration(_))
+                | (Self::List, Dtype::List(_))
+        )
+    }
 }
 
 /// How many of its kind a parameter holds.
@@ -649,6 +697,10 @@ pub struct Parameter {
     offered: bool,
     duration_string: Option<DurationUse>,
     takes_no_time_zone: bool,
+    takes_none: bool,
+    takes_a_list_alone: bool,
+    later_form: Option<LaterForm>,
+    unread_dtypes: &'static [UnreadDtype],
     list_items: Option<ListItems>,
     json_path: bool,
     broadcasts_in_a_window: bool,
@@ -681,6 +733,10 @@ impl Parameter {
             offered: true,
             duration_string: None,
             takes_no_time_zone: false,
+            takes_none: false,
+            takes_a_list_alone: false,
+            later_form: None,
+            unread_dtypes: &[],
             list_items: None,
             json_path: false,
             broadcasts_in_a_window: true,
@@ -925,6 +981,34 @@ impl Parameter {
         self
     }
 
+    /// The same parameter, which also takes Python's `None` as a value of its own,
+    /// `Value::None`.
+    const fn or_none(mut self) -> Self {
+        self.takes_none = true;
+        self
+    }
+
+    /// The same parameter of many, which Python takes only as a list: it refuses one item that is
+    /// not in a list.
+    const fn as_a_list_alone(mut self) -> Self {
+        self.takes_a_list_alone = true;
+        self
+    }
+
+    /// The same parameter, of which Python also takes `form`, which the catalogue does not offer
+    /// yet.
+    const fn without_the_form(mut self, form: LaterForm) -> Self {
+        self.later_form = Some(form);
+        self
+    }
+
+    /// The same parameter, of the columns and dtypes of a reader, whose file Polars reads no
+    /// value of the dtypes `unread` from.
+    const fn reading_no(mut self, unread: &'static [UnreadDtype]) -> Self {
+        self.unread_dtypes = unread;
+        self
+    }
+
     /// The same parameter, which Python takes only by its name: it follows a
     /// bare `*` or a starred parameter in Python's signature.
     const fn keyword_only(mut self) -> Self {
@@ -1091,6 +1175,34 @@ impl Parameter {
     #[must_use]
     pub const fn takes_no_time_zone(&self) -> bool {
         self.takes_no_time_zone
+    }
+
+    /// Whether the parameter takes Python's `None` as a value of its own, `Value::None`, which
+    /// differs from the parameter left out.
+    #[must_use]
+    pub const fn takes_none(&self) -> bool {
+        self.takes_none
+    }
+
+    /// Whether Python takes the parameter of many only as a list, and refuses one item that is
+    /// not in a list, as `new_columns` of `scan_csv` refuses a string.
+    #[must_use]
+    pub const fn takes_a_list_alone(&self) -> bool {
+        self.takes_a_list_alone
+    }
+
+    /// The form of an argument that Python takes and the catalogue does not offer yet, or `None`
+    /// where the catalogue offers each form of the parameter.
+    #[must_use]
+    pub const fn later_form(&self) -> Option<LaterForm> {
+        self.later_form
+    }
+
+    /// The dtypes of which Polars reads no value from the file of the reader whose columns and
+    /// dtypes the parameter holds.
+    #[must_use]
+    pub const fn unread_dtypes(&self) -> &'static [UnreadDtype] {
+        self.unread_dtypes
     }
 
     /// What a list literal that the parameter, an expression, also takes holds, as `gather`'s

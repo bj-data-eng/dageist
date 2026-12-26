@@ -198,6 +198,7 @@ function readArgumentTagged(): Decode<ArgumentView> {
         items: readProperty(properties, path, 'items', readList(readArgument)),
       }),
     },
+    pythonNone: { properties: [], read: () => ({ kind: 'pythonNone' }) },
   });
 }
 

@@ -406,6 +406,16 @@ pub(super) struct Written {
     pub(super) read: Option<PathBuf>,
 }
 
+impl Written {
+    /// The words of the refusal of `call`, the call of a reader of this file, by the rules of the
+    /// readers, or `None` where they take it.
+    pub(super) fn refused_by_the_reader_rules(&self, call: &Call) -> Option<String> {
+        reader_file(call, Some(&self.workspace))
+            .err()
+            .map(|refusal| refusal.to_string())
+    }
+}
+
 /// Writes the file of the cell of `bytes`, whose name has `extension`, in `form` into a folder
 /// of its own. A second file that the name of the form matches as a pattern holds `rows`.
 pub(super) fn write_cell(
@@ -1058,7 +1068,7 @@ fn known_of_the_arguments() -> Vec<Known<Kind>> {
             "a Python `dict` holds a key once, so Python cannot pass a `schema` that names a column \
              twice; Polars, asked of the `dict` that keeps the last dtype, answers",
         )
-        .saying("`schema` must name each column once"),
+        .saying("must name each column once, as a Python `dict` holds a key once"),
         Known::new(
             Kind::Differ,
             twice(),
@@ -1066,7 +1076,7 @@ fn known_of_the_arguments() -> Vec<Known<Kind>> {
              of the `dict` that keeps the last dtype, refuses the rows of a file that it cannot \
              read by it",
         )
-        .saying("`schema` must name each column once"),
+        .saying("must name each column once, as a Python `dict` holds a key once"),
         Known::new(
             Kind::DageistRefusesOnly,
             index_of_schema(),

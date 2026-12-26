@@ -17,6 +17,7 @@ pub dageist_polars::catalog::Argument::Many(alloc::vec::Vec<dageist_polars::cata
 pub dageist_polars::catalog::Argument::Pairs(alloc::vec::Vec<(dageist_polars::catalog::Argument, dageist_polars::catalog::Argument)>)
 pub dageist_polars::catalog::Argument::Path(alloc::string::String)
 pub dageist_polars::catalog::Argument::Pattern(alloc::string::String)
+pub dageist_polars::catalog::Argument::PythonNone
 pub dageist_polars::catalog::Argument::String(alloc::string::String)
 pub dageist_polars::catalog::Argument::Table(polars_lazy::frame::LazyFrame)
 pub dageist_polars::catalog::Argument::TimeZone(core::option::Option<alloc::string::String>)

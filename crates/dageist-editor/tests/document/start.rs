@@ -4,10 +4,12 @@
 use std::path::Path;
 
 use dageist_editor::catalog::StepFrame;
-use dageist_editor::document::{Cause, Document, DocumentRefusal, ReadError, Start, reader_file};
+use dageist_editor::document::{
+    Cause, Document, DocumentRefusal, ReadError, Reader, Start, reader_file,
+};
 use dageist_engine_contract::{
-    Call, DocumentDtype, Location, NamedArgument, RefusalSource, Rule, Segment, TimeZonePolicy,
-    Value,
+    Call, DocumentDtype, Location, NamedArgument, RefusalSource, Rule, Segment, StepId,
+    TimeZonePolicy, Value,
 };
 use serde_json::{Value as Json, json};
 
@@ -470,6 +472,314 @@ fn csv_reader(arguments: Vec<(&str, Value)>) -> Call {
 
 fn text(value: &str) -> Value {
     Value::String(value.to_owned())
+}
+
+/// The dtype that a document writes as `word`.
+fn dtype(word: &str) -> Value {
+    Value::Dtype(
+        DocumentDtype::parse(word, TimeZonePolicy::Validate).expect("a dtype of a document"),
+    )
+}
+
+/// The pairs of a column and the dtype of each word, as `schema` and `schema_overrides` hold
+/// them.
+fn columns(columns: &[(&str, &str)]) -> Value {
+    Value::Pairs(
+        columns
+            .iter()
+            .map(|(name, word)| (Value::Columns(vec![(*name).to_owned()]), dtype(word)))
+            .collect(),
+    )
+}
+
+fn strings(values: &[&str]) -> Value {
+    Value::List(values.iter().map(|value| text(value)).collect())
+}
+
+fn word(value: &str) -> Value {
+    Value::Choice(value.to_owned())
+}
+
+fn flag(value: bool) -> Value {
+    Value::Boolean(Some(value))
+}
+
+/// The rules on the columns and dtypes of a CSV take the arguments at each side of their edges.
+#[test]
+fn a_csv_reader_takes_the_columns_and_dtypes_at_the_edges_of_its_rules() {
+    let bound = 1_000_000;
+    for taken in [
+        // `None` turns quoting off, so it differs from each byte.
+        vec![("quote_char", Value::None), ("separator", text("\""))],
+        vec![("quote_char", Value::None), ("eol_char", text("\""))],
+        vec![("infer_schema_length", Value::None)],
+        vec![("infer_schema_length", Value::Integer(0))],
+        vec![("infer_schema_length", Value::Integer(bound))],
+        // Polars reads no length where it infers no dtype, and Python passes none on.
+        vec![
+            ("infer_schema", flag(false)),
+            ("infer_schema_length", Value::Integer(bound + 1)),
+        ],
+        vec![
+            ("infer_schema", Value::Boolean(None)),
+            ("infer_schema_length", Value::Integer(-1)),
+        ],
+        vec![
+            ("schema", columns(&[("n", "Int64")])),
+            ("infer_schema_length", Value::Integer(i64::MAX)),
+        ],
+        vec![("extra_columns", word("ignore"))],
+        vec![
+            ("extra_columns", word("ignore")),
+            ("truncate_ragged_lines", flag(true)),
+        ],
+        vec![
+            ("extra_columns", word("ignore")),
+            ("truncate_ragged_lines", Value::Boolean(None)),
+        ],
+        vec![
+            ("extra_columns", word("raise")),
+            ("truncate_ragged_lines", flag(false)),
+        ],
+        vec![("schema", columns(&[("n", "Int64"), ("s", "String")]))],
+        vec![("schema", columns(&[]))],
+        vec![("schema_overrides", columns(&[("n", "Float64")]))],
+        vec![(
+            "schema",
+            columns(&[
+                ("d", "Date"),
+                ("t", "Time"),
+                ("z", "Datetime(time_unit='ms', time_zone='Europe/Berlin')"),
+            ]),
+        )],
+        vec![("new_columns", strings(&["x", "y"]))],
+        vec![("new_columns", strings(&[]))],
+        // Beside `schema`, Polars reads the names of `new_columns` where the file has a header.
+        vec![
+            ("schema", columns(&[("x", "Int64")])),
+            ("new_columns", strings(&["x"])),
+        ],
+        vec![
+            ("has_header", flag(true)),
+            ("schema", columns(&[("x", "Int64")])),
+            ("new_columns", strings(&["x"])),
+        ],
+        // Without `schema` it reads them without a header too, and an empty list holds no name.
+        vec![
+            ("has_header", flag(false)),
+            ("new_columns", strings(&["x"])),
+        ],
+        vec![
+            ("has_header", flag(false)),
+            ("schema", columns(&[("x", "Int64")])),
+            ("new_columns", strings(&[])),
+        ],
+        vec![("null_values", strings(&["NA", "NA"]))],
+        // Polars refuses a row index named as a column of the file itself.
+        vec![
+            ("row_index_name", text("n")),
+            ("schema_overrides", columns(&[("n", "Int64")])),
+        ],
+        vec![
+            ("row_index_name", text("i")),
+            ("schema", columns(&[("n", "Int64")])),
+        ],
+    ] {
+        let call = csv_reader(taken);
+        reader_file(&call, None).unwrap_or_else(|refused| panic!("{call:?}: {refused}"));
+    }
+}
+
+#[test]
+fn a_csv_reader_refuses_each_column_dtype_and_length_that_is_wrong_whatever_the_file_holds() {
+    use Rule::{
+        IgnoredExtraColumnsAreTruncated, InferSchemaLengthIsBounded, NewColumnsAreNamedOnce,
+        NewColumnsBesideSchemaNeedAHeader, ReaderReadsTheDtype, RowCountIsUnsigned,
+        RowIndexNameIsNoSchemaColumn, SchemaColumnsAreNamedOnce, SchemaOverridesStandWithoutSchema,
+    };
+
+    let length = |length| ("infer_schema_length", Value::Integer(length));
+    for (arguments, rule, at, case) in [
+        (
+            vec![length(-1)],
+            RowCountIsUnsigned,
+            "infer_schema_length",
+            "`infer_schema_length` is `-1`.",
+        ),
+        (
+            // Python converts the length beside a `schema` too.
+            vec![("schema", columns(&[])), length(-1)],
+            RowCountIsUnsigned,
+            "infer_schema_length",
+            "`infer_schema_length` is `-1`.",
+        ),
+        (
+            vec![length(1_000_001)],
+            InferSchemaLengthIsBounded,
+            "infer_schema_length",
+            "`infer_schema_length` is `1000001`.",
+        ),
+        (
+            vec![("infer_schema", flag(true)), length(i64::MAX)],
+            InferSchemaLengthIsBounded,
+            "infer_schema_length",
+            "`infer_schema_length` is `9223372036854775807`.",
+        ),
+        (
+            vec![
+                ("extra_columns", word("ignore")),
+                ("truncate_ragged_lines", flag(false)),
+            ],
+            IgnoredExtraColumnsAreTruncated,
+            "truncate_ragged_lines",
+            "Remove `truncate_ragged_lines`, or write `True`.",
+        ),
+        (
+            vec![("schema", columns(&[("n", "Int64"), ("n", "String")]))],
+            SchemaColumnsAreNamedOnce,
+            "schema entry 2 key",
+            "`schema` names `n` twice.",
+        ),
+        (
+            vec![(
+                "schema_overrides",
+                columns(&[("s", "String"), ("n", "Int64"), ("s", "String")]),
+            )],
+            SchemaColumnsAreNamedOnce,
+            "schema_overrides entry 3 key",
+            "`schema_overrides` names `s` twice.",
+        ),
+        (
+            vec![
+                ("schema_overrides", columns(&[])),
+                ("schema", columns(&[("n", "Int64")])),
+            ],
+            SchemaOverridesStandWithoutSchema,
+            "schema_overrides",
+            "The call gives both `schema` and `schema_overrides`.",
+        ),
+        (
+            vec![("new_columns", strings(&["x", "y", "x"]))],
+            NewColumnsAreNamedOnce,
+            "new_columns item 3",
+            "`new_columns` names `x` twice.",
+        ),
+        (
+            vec![
+                ("has_header", flag(false)),
+                ("schema", columns(&[("a", "Int64"), ("b", "Int64")])),
+                ("new_columns", strings(&["b", "a"])),
+            ],
+            NewColumnsBesideSchemaNeedAHeader,
+            "new_columns",
+            "The call gives both `new_columns` and `schema`, and `has_header` is `False`.",
+        ),
+        (
+            // A list of one name, and a `schema` of no column.
+            vec![
+                ("has_header", flag(false)),
+                ("schema", columns(&[])),
+                ("new_columns", strings(&["x"])),
+            ],
+            NewColumnsBesideSchemaNeedAHeader,
+            "new_columns",
+            "The call gives both `new_columns` and `schema`, and `has_header` is `False`.",
+        ),
+        (
+            vec![("schema", columns(&[("n", "Int64"), ("z", "Null")]))],
+            ReaderReadsTheDtype,
+            "schema entry 2 value",
+            "`schema` gives `z` the dtype `Null`, of which `scan_csv` reads no value.",
+        ),
+        (
+            vec![(
+                "schema_overrides",
+                columns(&[("d", "Duration(time_unit='ns')")]),
+            )],
+            ReaderReadsTheDtype,
+            "schema_overrides entry 1 value",
+            "`schema_overrides` gives `d` the dtype `Duration(time_unit='ns')`, of which \
+             `scan_csv` reads no value.",
+        ),
+        (
+            vec![("schema", columns(&[("l", "List(List(Int64))")]))],
+            ReaderReadsTheDtype,
+            "schema entry 1 value",
+            "`schema` gives `l` the dtype `List(List(Int64))`, of which `scan_csv` reads no \
+             value.",
+        ),
+        (
+            vec![
+                ("row_index_name", text("n")),
+                ("schema", columns(&[("n", "Int64")])),
+            ],
+            RowIndexNameIsNoSchemaColumn,
+            "row_index_name",
+            "`schema` has the column `n`.",
+        ),
+        // Of several wrong arguments, the one that Python refuses first is named: the wrapper
+        // checks `extra_columns` before the binding converts an integer, and the binding converts
+        // `infer_schema_length` after `n_rows` and before `skip_rows_after_header`.
+        (
+            vec![
+                ("n_rows", Value::Integer(-1)),
+                ("extra_columns", word("ignore")),
+                ("truncate_ragged_lines", flag(false)),
+            ],
+            IgnoredExtraColumnsAreTruncated,
+            "truncate_ragged_lines",
+            "Remove `truncate_ragged_lines`, or write `True`.",
+        ),
+        (
+            vec![length(-1), ("n_rows", Value::Integer(-1))],
+            RowCountIsUnsigned,
+            "n_rows",
+            "`n_rows` is `-1`.",
+        ),
+        (
+            vec![("skip_rows_after_header", Value::Integer(-1)), length(-1)],
+            RowCountIsUnsigned,
+            "infer_schema_length",
+            "`infer_schema_length` is `-1`.",
+        ),
+    ] {
+        let refused = reader_file(&csv_reader(arguments), None).expect_err(case);
+        assert_eq!(
+            refused.location().to_string(),
+            format!("the start, {at}"),
+            "{refused}"
+        );
+        assert_eq!(
+            refused.refusal().source(),
+            RefusalSource::Rule(rule),
+            "{refused}"
+        );
+        assert!(refused.to_string().ends_with(case), "{refused}");
+    }
+}
+
+/// The document form of a value of Python's `None` is read back as it is written.
+#[test]
+fn a_reader_holds_none_in_a_form_of_its_own() {
+    let call = csv_reader(vec![
+        ("infer_schema_length", Value::None),
+        ("quote_char", Value::None),
+    ]);
+    let reader =
+        Reader::new(StepId::new("r").expect("an identifier"), call).expect("a reader of a path");
+    let document = read(&json!({ "version": 1, "steps": [head("h", 1)] }))
+        .with_start(Start::Reader(reader))
+        .expect("a start of a different identifier");
+    let written = json_of(&document);
+    let arguments = &written["start"]["reader"]["call"]["arguments"];
+    assert_eq!(arguments["infer_schema_length"], json!({ "none": null }));
+    assert_eq!(arguments["quote_char"], json!({ "none": null }));
+    let Start::Reader(back) = read(&written).start().clone() else {
+        panic!("a reader");
+    };
+    for parameter in ["infer_schema_length", "quote_char"] {
+        assert_eq!(back.call().argument(parameter), Some(&Value::None));
+    }
 }
 
 /// The rules on the bytes and lines of a CSV refuse what is wrong whatever the file holds, and

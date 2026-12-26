@@ -88,6 +88,7 @@ fn every_raw_value_variant_round_trips_and_methods_and_pairs_stay_in_order() {
                 Value::Path("path\nwith\0bytes".into()),
                 Value::Pairs(pairs),
                 Value::Expression(Expression::input("bound input")),
+                Value::None,
             ]),
         )],
     );

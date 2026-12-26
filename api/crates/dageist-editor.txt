@@ -505,6 +505,7 @@ pub dageist_editor::document::ValueKind::List
 pub dageist_editor::document::ValueKind::Pairs
 pub dageist_editor::document::ValueKind::Path
 pub dageist_editor::document::ValueKind::Pattern
+pub dageist_editor::document::ValueKind::PythonNone
 pub dageist_editor::document::ValueKind::String
 pub dageist_editor::document::ValueKind::Table
 pub dageist_editor::document::ValueKind::TimeZone

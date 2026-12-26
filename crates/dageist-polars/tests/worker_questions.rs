@@ -1010,6 +1010,67 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
         ]
     );
 
+    // A list of strings, a dict of dtypes and `None` cross the wire and reach the builder, and the
+    // worker gives the table that the adapter gives in process.
+    let named = spill.0.join("named.csv");
+    std::fs::write(&named, "a;b\n\"1;NA\n2;-\n").expect("a file of the run");
+    let strings = |values: &[&str]| Value::List(values.iter().map(|value| text(value)).collect());
+    let dtype = |word: &str| {
+        Value::Dtype(
+            DocumentDtype::parse(word, TimeZonePolicy::Validate).expect("a dtype of a document"),
+        )
+    };
+    let csv_call = Call::from_parts(
+        "polars.scan_csv",
+        [
+            ("source", Value::Path("named.csv".to_owned())),
+            ("separator", text(";")),
+            ("quote_char", Value::None),
+            (
+                "schema_overrides",
+                Value::Pairs(vec![(Value::Columns(vec!["y".to_owned()]), dtype("Int64"))]),
+            ),
+            ("null_values", strings(&["NA", "-"])),
+            ("empty_string_is_null", flag(true)),
+            ("infer_schema", flag(true)),
+            ("infer_schema_length", Value::None),
+            ("try_parse_dates", flag(false)),
+            ("new_columns", strings(&["x", "y"])),
+            ("decimal_comma", flag(false)),
+            ("extra_columns", word("raise")),
+            ("missing_columns", word("raise")),
+        ]
+        .into_iter()
+        .map(|(name, value)| NamedArgument::new(name, value))
+        .collect(),
+    );
+    let [first, second] = [&local as &dyn PolarsEngine, portable].map(|engine| {
+        let frame = engine
+            .read_file(&request, &csv_call, &named)
+            .expect("read the file with each option");
+        let rows = engine
+            .working_rows(&request, &frame, 10, &|| false)
+            .expect("the rows of the reader")
+            .expect("its rows");
+        (
+            engine.schema(&request, &frame).expect("its schema"),
+            engine.render_preview(&request, &rows).expect("its preview"),
+        )
+    });
+    assert_eq!(first, second);
+    let names: Vec<_> = first.0.iter().map(|column| column.name()).collect();
+    assert_eq!(names, ["x", "y"]);
+    let dtypes: Vec<_> = first.0.iter().map(|column| column.dtype()).collect();
+    assert_eq!(dtypes, [&Dtype::String, &Dtype::Int64]);
+    // With quoting off, the quote is a character of the first value, and `NA` and `-` are null.
+    let cells: Vec<Vec<Option<&str>>> = first
+        .1
+        .rows()
+        .iter()
+        .map(|row| row.iter().map(Option::as_deref).collect())
+        .collect();
+    assert_eq!(cells, [[Some("\"1"), None], [Some("2"), None]]);
+
     // The empty table has no column and no row, in the worker as in process.
     for engine in [&local as &dyn PolarsEngine, portable] {
         let empty = engine.empty_frame(&request).expect("plan the empty table");

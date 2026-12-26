@@ -325,11 +325,19 @@ pub enum CsvContents {
     Parquet,
     /// A file of another format: an Arrow IPC file.
     Ipc,
+    /// The columns `d`, `t` and `z` of a date, a time and a naive datetime.
+    Temporal,
+    /// Fields separated by `;`, whose floats have a `,` as their decimal separator.
+    DecimalCommas,
+    /// Fields that are `NA`, and a quoted empty field.
+    NaWords,
+    /// Fields separated by `;`, whose floats have a `.` as their decimal separator.
+    DotFloats,
 }
 
 impl CsvContents {
     /// Every kind of contents.
-    pub const ALL: [Self; 43] = [
+    pub const ALL: [Self; 47] = [
         Self::Rows,
         Self::HeaderAlone,
         Self::HeaderWithoutALineEnd,
@@ -373,6 +381,10 @@ impl CsvContents {
         Self::GzipMagic,
         Self::Parquet,
         Self::Ipc,
+        Self::Temporal,
+        Self::DecimalCommas,
+        Self::NaWords,
+        Self::DotFloats,
     ];
 
     /// The label of the contents on an axis.
@@ -422,6 +434,10 @@ impl CsvContents {
             Self::GzipMagic => "the two bytes of gzip",
             Self::Parquet => "a Parquet file",
             Self::Ipc => "an IPC file",
+            Self::Temporal => "dates and times",
+            Self::DecimalCommas => "decimal commas",
+            Self::NaWords => "`NA` fields",
+            Self::DotFloats => "floats with a dot",
         }
     }
 
@@ -472,6 +488,12 @@ impl CsvContents {
             Self::GzipMagic => &GZIP[..2],
             Self::Parquet => return parquet(rows()),
             Self::Ipc => return ipc(rows()),
+            Self::Temporal => {
+                b"d,t,z\n2024-03-05,10:11:12,2024-03-05 10:11:12\n2024-12-31,23:59:59,2024-12-31 23:59:59\n"
+            }
+            Self::DecimalCommas => b"n;s\n1,5;a\n\"2,5\";b\n",
+            Self::NaWords => b"n,s\nNA,a\n2,NA\n3,\"\"\n",
+            Self::DotFloats => b"n;s\n1.5;a\n2;b\n",
         };
         text.to_vec()
     }

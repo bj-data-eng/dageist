@@ -71,6 +71,8 @@
     "hist-bins-increase",
     "hist-takes-bins-or-a-bin-count",
     "holidays-are-a-list-of-dates",
+    "ignored-extra-columns-are-truncated",
+    "infer-schema-length-is-bounded",
     "integer-base-fits-thirty-two-bits",
     "is-in-takes-a-list",
     "item-takes-one-value",
@@ -91,6 +93,8 @@
     "name-keep-needs-a-column",
     "nanosecond-moment-is-held",
     "nanosecond-moment-has-a-year",
+    "new-columns-are-named-once",
+    "new-columns-beside-schema-need-a-header",
     "one-column-is-needed",
     "one-or-zero-fits-the-dtype",
     "open-number-is-not-floor-divided-by-a-null",
@@ -107,6 +111,7 @@
     "place-is-not-a-struct",
     "quote-char-differs",
     "range-is-valid",
+    "reader-reads-the-dtype",
     "reinterpret-takes-signed-or-a-dtype",
     "relative-path-has-plain-parts",
     "relative-path-needs-a-workspace",
@@ -123,6 +128,7 @@
     "sample-takes-n-or-a-fraction",
     "schema-columns-are-in-the-table",
     "schema-columns-are-named-once",
+    "schema-overrides-stand-without-schema",
     "seed-is-unsigned",
     "shift-fill-meets-the-shifted-dtype",
     "strptime-dtype-is-a-time",
@@ -204,7 +210,8 @@
     "table",
     "path",
     "pairs",
-    "list"
+    "list",
+    "pythonNone"
   ],
   "wanted": [
     "call",

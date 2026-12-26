@@ -2,7 +2,7 @@
 
 use dageist_engine_contract::BuildError;
 
-use crate::{Entry, Held, Kind, KindName, ListItems, Parameter, Shape, ValueType};
+use crate::{Entry, Held, Kind, KindName, LaterForm, ListItems, Parameter, Shape, ValueType};
 
 /// The parts of an argument the parameter metadata can inspect.
 #[derive(Debug)]
@@ -21,6 +21,8 @@ pub enum ArgumentView<'a, A> {
     TimeZone,
     Table,
     Path,
+    /// Python's `None`, given to a parameter that takes it as a value of its own.
+    PythonNone,
     Pairs(&'a [(A, A)]),
     Many(&'a [A]),
 }
@@ -44,6 +46,7 @@ impl<A> ArgumentView<'_, A> {
             Self::TimeZone => KindName::TimeZone,
             Self::Table => KindName::Table,
             Self::Path => KindName::Path,
+            Self::PythonNone => KindName::PythonNone,
             Self::Pairs(_) => KindName::Dict,
             Self::Many(_) => KindName::List,
         }
@@ -253,6 +256,13 @@ fn check<A: ArgumentValue>(
 ) -> Result<(), ArgumentError> {
     let (name, kind) = (parameter.name(), parameter.kind());
     match (parameter.shape(), argument.view()) {
+        (Shape::One, ArgumentView::PythonNone) if parameter.takes_none() => Ok(()),
+        (_, ArgumentView::Many(_)) if parameter.later_form() == Some(LaterForm::ListOfDtypes) => {
+            Err(not_yet_offered(parameter, LaterForm::ListOfDtypes))
+        }
+        (_, ArgumentView::Pairs(_)) if parameter.later_form() == Some(LaterForm::DictOfStrings) => {
+            Err(not_yet_offered(parameter, LaterForm::DictOfStrings))
+        }
         (Shape::Many | Shape::PerItem(_), ArgumentView::Many(items)) => {
             for (at, item) in items.iter().enumerate() {
                 check_kind(name, kind, item.view(), purpose)
@@ -295,6 +305,19 @@ fn check<A: ArgumentValue>(
         }
         (Shape::One | Shape::PerItem(_) | Shape::Many, one) => check_kind(name, kind, one, purpose),
     }
+}
+
+/// The refusal of an argument of `form`, which Python takes for `parameter` and the catalogue
+/// does not offer yet.
+fn not_yet_offered(parameter: &Parameter, form: LaterForm) -> ArgumentError {
+    ArgumentError::new(ArgumentErrorKind::WrongKind {
+        parameter: parameter.name(),
+        expected: match parameter.shape() {
+            Shape::Many => KindName::ListOfStrings.name(),
+            Shape::One | Shape::PerItem(_) => expects(parameter.kind()),
+        },
+        found: form.refused_as(),
+    })
 }
 
 /// Checks one argument's name, shape, kind, choice and uniqueness, in that order.

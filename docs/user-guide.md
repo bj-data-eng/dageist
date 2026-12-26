@@ -432,9 +432,9 @@ Beside `source`, `polars.scan_csv` takes these arguments, as Python's
 
 | Argument | Value in `steps.json` | Effect |
 | --- | --- | --- |
-| `has_header` | `{ "boolean": false }` | Name the columns `column_0`, `column_1` and so on, and read the first line as a row. The default is `true`. |
+| `has_header` | `{ "boolean": false }` | Read the first line as a row. The columns are `column_0`, `column_1` and so on, unless `schema` or `new_columns` names them. The default is `true`. |
 | `separator` | `{ "string": ";" }` | Split the fields at this byte. The default is `,`. |
-| `quote_char` | `{ "string": "'" }` | Quote fields with this byte. An empty string turns quoting off. The default is `"`. |
+| `quote_char` | `{ "string": "'" }` | Quote fields with this byte. An empty string or `{ "none": null }`, Python's `None`, turns quoting off. The default is `"`. |
 | `eol_char` | `{ "string": ";" }` | End each line at this byte. The default is `\n`. |
 | `comment_prefix` | `{ "string": "#" }` | Skip each line that begins with this string. |
 | `skip_rows` | `{ "integer": 1 }` | Skip this many CSV rows before the header. A comment line is no row. |
@@ -444,17 +444,46 @@ Beside `source`, `polars.scan_csv` takes these arguments, as Python's
 | `row_index_name` | `{ "string": "i" }` | Insert a first column of this name that numbers the rows. |
 | `row_index_offset` | `{ "integer": 1 }` | Number the rows from this integer. It has no effect without `row_index_name`. |
 | `encoding` | `{ "choice": "utf8-lossy" }` | Replace bytes that are not UTF-8. The default, `utf8`, refuses the rows. |
-| `truncate_ragged_lines` | `{ "boolean": true }` | Drop the fields of a line past the header. By default, such a line is refused. |
-| `raise_if_empty` | `{ "boolean": false }` | Give an empty file as a table of no column. By default, an empty file is refused. |
+| `truncate_ragged_lines` | `{ "boolean": true }` | Drop the fields of a line past the header. By default, such a line is refused, except with `extra_columns` at `ignore`, which drops those fields. |
+| `raise_if_empty` | `{ "boolean": false }` | Give an empty file as a table with no row: it has the columns of `schema`, and without a `schema` no column of the file. By default, an empty file is refused, except with a `schema` and `has_header` at `false`, which gives the columns of `schema` with no row. |
 | `ignore_errors` | `{ "boolean": true }` | Give a value that does not parse as null. |
+| `schema` | `{ "pairs": [[{ "columns": ["amount"] }, { "dtype": "Int64" }]] }` | Name the columns and give their dtypes. Polars infers no dtype. |
+| `schema_overrides` | `{ "pairs": [[{ "columns": ["amount"] }, { "dtype": "String" }]] }` | Give these columns these dtypes, and infer the rest. |
+| `new_columns` | `{ "list": [{ "string": "id" }, { "string": "amount" }] }` | Name the columns of the file. |
+| `extra_columns` | `{ "choice": "ignore" }` | Leave out a column of the file that `schema` or `new_columns` lacks. The default, `raise`, refuses the file. |
+| `missing_columns` | `{ "choice": "insert" }` | Insert a column of `schema` that the file lacks, as nulls. The default, `raise`, refuses the file. |
+| `infer_schema` | `{ "boolean": false }` | Infer no dtype. Each column of the file that neither `schema` nor `schema_overrides` types is a `String`. |
+| `infer_schema_length` | `{ "integer": 1000 }` or `{ "none": null }` | Infer the dtypes from this many rows, or from each row for `None`. The default is 100. It has no effect with a `schema` or with `infer_schema` at `false`. |
+| `null_values` | `{ "list": [{ "string": "NA" }] }` | Read a field that is one of these strings as null. |
+| `empty_string_is_null` | `{ "boolean": false }` | Read an empty field of a `String` column as an empty string. By default, it is null. |
+| `try_parse_dates` | `{ "boolean": true }` | Infer a `Date`, `Time` or `Datetime` dtype for a column of such strings. |
+| `decimal_comma` | `{ "boolean": true }` | Read `,` as the decimal separator of a float. Give a `separator` other than `,`, or quote the field. |
 
-Polars reads the dtypes from the first 100 rows of the file. Polars
-decompresses a gzip, zlib or zstd file and reads the text inside it.
-dageist refuses a `separator` or an `eol_char` that is not one byte, and a
-`quote_char` of more than one byte. It refuses a `quote_char` that is the byte of
-the `separator` or of the `eol_char`, an empty `comment_prefix`, a negative count
-of rows or lines and a `row_index_offset` out of its range. The other arguments
-of `pl.scan_csv` stay at their defaults.
+By default, and without `schema`, Polars reads the dtypes from the first 100 rows
+of the file. Polars decompresses a gzip, zlib or zstd file and reads the text
+inside it. A `Datetime` with a time zone in `schema` or `schema_overrides` reads
+a value without an offset as UTC.
+
+dageist refuses these arguments:
+
+- a `separator` or an `eol_char` that is not one byte, and a `quote_char` of more
+  than one byte;
+- a `quote_char` that is the byte of the `separator` or of the `eol_char`, and an
+  empty `comment_prefix`;
+- a negative count of rows or lines, and a `row_index_offset` out of its range;
+- an `infer_schema_length` above `1_000_000` that Polars reads, because Polars
+  reserves memory for that many rows at once;
+- a column that `schema`, `schema_overrides` or `new_columns` names twice, and a
+  `row_index_name` that is a column of `schema`;
+- `schema_overrides` beside `schema`, because Polars does not read it there;
+- a `new_columns` that holds a name beside `schema` with `has_header` at
+  `false`, because Polars then takes the names of `schema`;
+- `extra_columns` at `ignore` beside `truncate_ragged_lines` at `false`, as
+  Python does;
+- a dtype of `Null`, `Duration` or `List`, of which the CSV reader reads no value.
+
+The list form of `schema_overrides` and the dict form of `null_values` are not
+offered yet. The other arguments of `pl.scan_csv` stay at their defaults.
 
 No command and no control writes a reader, and the step editor does not draw
 one. To give a transform a reader, do these steps:

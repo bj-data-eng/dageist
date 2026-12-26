@@ -60,6 +60,8 @@ pub enum Argument {
     Pairs(Vec<(Argument, Argument)>),
     /// An ordered list.
     Many(Vec<Argument>),
+    /// Python's `None`, of a parameter that takes it as a value of its own.
+    PythonNone,
 }
 
 impl ArgumentValue for Argument {
@@ -81,6 +83,7 @@ impl ArgumentValue for Argument {
             Self::Path(_) => ArgumentView::Path,
             Self::Pairs(pairs) => ArgumentView::Pairs(pairs),
             Self::Many(items) => ArgumentView::Many(items),
+            Self::PythonNone => ArgumentView::PythonNone,
         }
     }
 

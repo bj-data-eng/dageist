@@ -289,6 +289,7 @@ impl ArgumentValue for Value {
             Self::Path(_) => ArgumentView::Path,
             Self::Pairs(pairs) => ArgumentView::Pairs(pairs),
             Self::List(items) => ArgumentView::Many(items),
+            Self::None => ArgumentView::PythonNone,
         }
     }
 
@@ -772,6 +773,10 @@ pub fn sample_given_refused(
     let (rule, said) = crate::allowed::forbids_sample_given(given)?;
     Some((Some("fraction"), rule, said))
 }
+
+/// The largest `infer_schema_length` that a rule takes where Polars reads it: Polars reserves
+/// memory for that many rows, of 24 bytes each, before it reads one.
+pub const INFER_SCHEMA_LENGTH_BOUND: i64 = 1_000_000;
 
 /// The rule that refuses `text` as the path of a reader, or `None` where it names one file. A
 /// relative path that no rule refuses is inside the folder of a workspace.

@@ -828,6 +828,7 @@ impl<'a> Asking<'a> {
             Value::Pattern(text) => Argument::Pattern(text.clone()),
             Value::TimeZone(zone) => Argument::TimeZone(zone.clone()),
             Value::Path(text) => Argument::Path(text.clone()),
+            Value::None => Argument::PythonNone,
             Value::Table(name) => match (self.tables.tables)(name) {
                 Some(table) => Argument::Table(table),
                 None => return self.refused(format!("there is no connected table {name:?}")),

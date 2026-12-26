@@ -1438,6 +1438,8 @@ pub dageist_engine_contract::Rule::HistBinsAreNoStringOrStruct
 pub dageist_engine_contract::Rule::HistBinsIncrease
 pub dageist_engine_contract::Rule::HistTakesBinsOrABinCount
 pub dageist_engine_contract::Rule::HolidaysAreAListOfDates
+pub dageist_engine_contract::Rule::IgnoredExtraColumnsAreTruncated
+pub dageist_engine_contract::Rule::InferSchemaLengthIsBounded
 pub dageist_engine_contract::Rule::IntegerBaseFitsThirtyTwoBits
 pub dageist_engine_contract::Rule::IsInTakesAList
 pub dageist_engine_contract::Rule::ItemTakesOneValue
@@ -1458,6 +1460,8 @@ pub dageist_engine_contract::Rule::MomentsShareAZone
 pub dageist_engine_contract::Rule::NameKeepNeedsAColumn
 pub dageist_engine_contract::Rule::NanosecondMomentHasAYear
 pub dageist_engine_contract::Rule::NanosecondMomentIsHeld
+pub dageist_engine_contract::Rule::NewColumnsAreNamedOnce
+pub dageist_engine_contract::Rule::NewColumnsBesideSchemaNeedAHeader
 pub dageist_engine_contract::Rule::OneColumnIsNeeded
 pub dageist_engine_contract::Rule::OneOrZeroFitsTheDtype
 pub dageist_engine_contract::Rule::OpenNumberIsNotFloorDividedByANull
@@ -1474,6 +1478,7 @@ pub dageist_engine_contract::Rule::PivotAggregateReadsNoColumn
 pub dageist_engine_contract::Rule::PlaceIsNotAStruct
 pub dageist_engine_contract::Rule::QuoteCharDiffers
 pub dageist_engine_contract::Rule::RangeIsValid
+pub dageist_engine_contract::Rule::ReaderReadsTheDtype
 pub dageist_engine_contract::Rule::ReinterpretTakesSignedOrADtype
 pub dageist_engine_contract::Rule::RelativePathHasPlainParts
 pub dageist_engine_contract::Rule::RelativePathNeedsAWorkspace
@@ -1490,6 +1495,7 @@ pub dageist_engine_contract::Rule::RowIndexOffsetFitsTheIndex
 pub dageist_engine_contract::Rule::SampleTakesNOrAFraction
 pub dageist_engine_contract::Rule::SchemaColumnsAreInTheTable
 pub dageist_engine_contract::Rule::SchemaColumnsAreNamedOnce
+pub dageist_engine_contract::Rule::SchemaOverridesStandWithoutSchema
 pub dageist_engine_contract::Rule::SeedIsUnsigned
 pub dageist_engine_contract::Rule::ShiftFillMeetsTheShiftedDtype
 pub dageist_engine_contract::Rule::StrptimeDtypeIsATime
@@ -1523,7 +1529,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 143]
+pub const dageist_engine_contract::Rule::ALL: [Self; 149]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule
@@ -1631,6 +1637,7 @@ pub dageist_engine_contract::Value::Field(alloc::string::String)
 pub dageist_engine_contract::Value::Float(f64)
 pub dageist_engine_contract::Value::Integer(i64)
 pub dageist_engine_contract::Value::List(alloc::vec::Vec<dageist_engine_contract::Value>)
+pub dageist_engine_contract::Value::None
 pub dageist_engine_contract::Value::Pairs(alloc::vec::Vec<(dageist_engine_contract::Value, dageist_engine_contract::Value)>)
 pub dageist_engine_contract::Value::Path(alloc::string::String)
 pub dageist_engine_contract::Value::Pattern(alloc::string::String)

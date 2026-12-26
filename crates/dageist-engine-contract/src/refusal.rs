@@ -883,13 +883,13 @@ pub enum Rule {
     /// index, a `UInt32`: Python takes it as one and raises for another integer when the scan is
     /// built. Without a name, Polars ignores the offset, whatever it is.
     RowIndexOffsetFitsTheIndex,
-    /// The `schema` of a reader names each column once. Python takes it as a `dict`, which keeps
-    /// one value for a key.
+    /// The `schema` and the `schema_overrides` of a reader name each column once. Python takes
+    /// each as a `dict`, which keeps one value for a key.
     SchemaColumnsAreNamedOnce,
     /// The `row_index_name` of a reader is not a column of its `schema`. Polars does not check it:
-    /// it puts the row index in the place of that column, with no error where it finds no column
-    /// of the file left over, such as with `extra_columns` at `ignore`, on a file with no row or
-    /// with a key that the file lacks.
+    /// it puts the row index in the place of that column. It then gives no error where it finds
+    /// no column of the file left over, such as with `extra_columns` at `ignore`. Of a Parquet
+    /// file it gives none either on a file with no row or with a key that the file lacks.
     RowIndexNameIsNoSchemaColumn,
     /// The `separator` and the `eol_char` of a CSV reader are one byte each, and its
     /// `quote_char` one byte or empty, which turns quoting off. Polars splits a file at single
@@ -904,11 +904,33 @@ pub enum Rule {
     /// The `comment_prefix` of a CSV reader is not empty. Polars reads each line as a comment of
     /// an empty prefix, and gives a table of no rows where `raise_if_empty` is `False`.
     CommentPrefixIsNotEmpty,
+    /// The `infer_schema_length` of a reader is at most 1,000,000 where Polars reads it. Polars
+    /// reserves memory for that many rows before it reads one, and a large integer ends the
+    /// process.
+    InferSchemaLengthIsBounded,
+    /// The `new_columns` of a reader name each column once. Polars keeps one column for a name,
+    /// and with `extra_columns` at `ignore` or `truncate_ragged_lines` at `True` it drops a column
+    /// of the file with no error.
+    NewColumnsAreNamedOnce,
+    /// A reader with `has_header` at `False` has no `new_columns` that holds a name beside
+    /// `schema`. Polars names the columns by `schema` there and does not read the names, and where
+    /// their number is that of the columns of the file, it gives no error.
+    NewColumnsBesideSchemaNeedAHeader,
+    /// A reader has no `schema_overrides` beside `schema`. Polars does not read the overrides
+    /// there, and gives no error.
+    SchemaOverridesStandWithoutSchema,
+    /// A reader has no `extra_columns` at `ignore` beside `truncate_ragged_lines` at `False`, as
+    /// Python refuses the two together.
+    IgnoredExtraColumnsAreTruncated,
+    /// Each dtype of the `schema` and of the `schema_overrides` of a reader is one that Polars'
+    /// reader of the file reads. The CSV reader reads no value of `Null`, `Duration` or `List`,
+    /// and refuses the rows of a file that has one.
+    ReaderReadsTheDtype,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 143] = [
+    pub const ALL: [Self; 149] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -968,6 +990,8 @@ impl Rule {
         Self::HistBinsIncrease,
         Self::HistTakesBinsOrABinCount,
         Self::HolidaysAreAListOfDates,
+        Self::IgnoredExtraColumnsAreTruncated,
+        Self::InferSchemaLengthIsBounded,
         Self::IntegerBaseFitsThirtyTwoBits,
         Self::IsInTakesAList,
         Self::ItemTakesOneValue,
@@ -988,6 +1012,8 @@ impl Rule {
         Self::NameKeepNeedsAColumn,
         Self::NanosecondMomentIsHeld,
         Self::NanosecondMomentHasAYear,
+        Self::NewColumnsAreNamedOnce,
+        Self::NewColumnsBesideSchemaNeedAHeader,
         Self::OneColumnIsNeeded,
         Self::OneOrZeroFitsTheDtype,
         Self::OpenNumberIsNotFloorDividedByANull,
@@ -1004,6 +1030,7 @@ impl Rule {
         Self::PlaceIsNotAStruct,
         Self::QuoteCharDiffers,
         Self::RangeIsValid,
+        Self::ReaderReadsTheDtype,
         Self::ReinterpretTakesSignedOrADtype,
         Self::RelativePathHasPlainParts,
         Self::RelativePathNeedsAWorkspace,
@@ -1020,6 +1047,7 @@ impl Rule {
         Self::SampleTakesNOrAFraction,
         Self::SchemaColumnsAreInTheTable,
         Self::SchemaColumnsAreNamedOnce,
+        Self::SchemaOverridesStandWithoutSchema,
         Self::SeedIsUnsigned,
         Self::ShiftFillMeetsTheShiftedDtype,
         Self::StrptimeDtypeIsATime,
@@ -1065,6 +1093,12 @@ impl Rule {
             Self::PivotAggregateGivesOneValue => "pivot-aggregate-gives-one-value",
             Self::ConditionPredicateIsBoolean => "condition-predicate-is-boolean",
             Self::CsvByteIsOneByte => "csv-byte-is-one-byte",
+            Self::IgnoredExtraColumnsAreTruncated => "ignored-extra-columns-are-truncated",
+            Self::InferSchemaLengthIsBounded => "infer-schema-length-is-bounded",
+            Self::NewColumnsAreNamedOnce => "new-columns-are-named-once",
+            Self::NewColumnsBesideSchemaNeedAHeader => "new-columns-beside-schema-need-a-header",
+            Self::ReaderReadsTheDtype => "reader-reads-the-dtype",
+            Self::SchemaOverridesStandWithoutSchema => "schema-overrides-stand-without-schema",
             Self::DateDiffTakesDatesOrTimes => "date-diff-takes-dates-or-times",
             Self::ArrayWidthIsALiteral => "array-width-is-a-literal",
             Self::TimeRangeBoundIsNoStruct => "time-range-bound-is-no-struct",

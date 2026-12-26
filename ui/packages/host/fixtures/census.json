@@ -1006,6 +1006,14 @@
       "statement": "`holidays` must be of dtype `List(Date)`. Cast it to `List(Date)`, or give a list literal of dates."
     },
     {
+      "name": "ignored-extra-columns-are-truncated",
+      "statement": "`truncate_ragged_lines` must not be `False` beside `extra_columns` at `ignore`, because Python refuses the two together: a line with a column to ignore is a line with more fields. Remove `truncate_ragged_lines`, or write `True`."
+    },
+    {
+      "name": "infer-schema-length-is-bounded",
+      "statement": "`infer_schema_length` must be at most `1_000_000`, because Polars reserves memory for that many rows before it reads the file. Write a smaller integer, or `None` to read every row."
+    },
+    {
       "name": "integer-base-fits-thirty-two-bits",
       "statement": "`base` of `str.to_integer`, given as a literal, must be `0 <= base <= 2^32 - 1`. Set `base` to an integer in that range."
     },
@@ -1086,6 +1094,14 @@
       "statement": "A `format` for a `Datetime` in `ns` with `exact=True` must not use only directives among `%d %m %b %B %H %M %S %R %T %X %3f %6f %9f`, with no `%Y` or `%y`. Add `%Y`, or set `time_unit` to `us` or `ms`."
     },
     {
+      "name": "new-columns-are-named-once",
+      "statement": "`new_columns` must name each column once, because Polars keeps one column for a name. Give each column a name of its own."
+    },
+    {
+      "name": "new-columns-beside-schema-need-a-header",
+      "statement": "`new_columns` must hold no name beside `schema` where `has_header` is `False`, because Polars then names the columns by `schema` alone. Write the names in `schema`, or remove `new_columns`."
+    },
+    {
       "name": "one-column-is-needed",
       "statement": "The only predicate of a `filter` must give one column, which `struct.unnest` of a `Struct` of zero or several fields, and `struct.field` of several names, do not. Read one field with `struct.field`."
     },
@@ -1150,6 +1166,10 @@
       "statement": "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`; `hist` `0 <= bin_count <= 4294967295`. Correct the argument."
     },
     {
+      "name": "reader-reads-the-dtype",
+      "statement": "The dtype of a column must be one that Polars reads from the file of the reader, because the reader parses no field into another dtype. Write `Int64` and `cast` it for a `Duration`, or write `String` and use `str.split` or `str.json_decode` for a `List` and `cast` with `strict=False` for a `Null`."
+    },
+    {
       "name": "reinterpret-takes-signed-or-a-dtype",
       "statement": "`reinterpret` takes exactly one of `signed` and `dtype`. Set one and remove the other."
     },
@@ -1211,7 +1231,11 @@
     },
     {
       "name": "schema-columns-are-named-once",
-      "statement": "`schema` must name each column once, as a Python `dict` holds a key once. Remove one of the two entries of the column."
+      "statement": "A `dict` of columns and dtypes of a reader must name each column once, as a Python `dict` holds a key once. Remove one of the two entries of the column."
+    },
+    {
+      "name": "schema-overrides-stand-without-schema",
+      "statement": "`schema_overrides` must not stand beside `schema`, because Polars does not read the overrides there and gives no error. Write each dtype in `schema`, or remove `schema`."
     },
     {
       "name": "seed-is-unsigned",
@@ -1551,7 +1575,8 @@
     "table",
     "path",
     "pairs",
-    "list"
+    "list",
+    "pythonNone"
   ],
   "wanted": [
     "call",

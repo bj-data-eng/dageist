@@ -5,7 +5,7 @@
 //! expected strings are written by hand from the form the crate documents.
 
 use dageist_editor::document::{Document, Start};
-use dageist_engine_contract::{NamedArgument, TimeZonePolicy, Value};
+use dageist_engine_contract::{DocumentDtype, NamedArgument, TimeZonePolicy, Value};
 use dageist_text::{Problem, ReadError, read, write};
 
 /// A step of `entry` given `arguments`, as a document's JSON holds it.
@@ -371,4 +371,111 @@ fn each_argument_of_a_csv_reader_is_written_by_its_name_and_read_back() {
         &read_back("pl.scan_csv(\"a*.csv\", glob=False)\n"),
         "pl.scan_csv(\"a*.csv\", glob=False)\n",
     );
+}
+
+/// The arguments of the reader of `held`, each by its parameter.
+fn reader_arguments(held: &Document) -> Vec<(&str, &Value)> {
+    let Start::Reader(reader) = held.start() else {
+        panic!("a reader");
+    };
+    reader
+        .call()
+        .arguments()
+        .iter()
+        .map(|argument| (argument.parameter(), argument.value()))
+        .collect()
+}
+
+fn dtype(word: &str) -> Value {
+    Value::Dtype(
+        DocumentDtype::parse(word, TimeZonePolicy::Validate).expect("a dtype of a document"),
+    )
+}
+
+/// Each argument of `scan_csv` that names, fills and types its columns is written by its name and
+/// read back: a `schema` as a dict, a list of strings as a list or, for `null_values` of one
+/// string, as that string, and `None` as `None`.
+#[test]
+fn each_argument_of_the_columns_of_a_csv_reader_is_written_by_its_name_and_read_back() {
+    let text = "pl.scan_csv(\n    \"a.csv\",\n    quote_char=None,\n    schema={\"n\": pl.Int64, \"d\": pl.Datetime(time_unit='ms', time_zone='Europe/Berlin')},\n    null_values=\"NA\",\n    empty_string_is_null=False,\n    infer_schema=False,\n    infer_schema_length=None,\n    try_parse_dates=True,\n    new_columns=[\"x\"],\n    decimal_comma=True,\n    extra_columns=\"ignore\",\n    missing_columns=\"insert\",\n)\n";
+    let held = read_back(text);
+    let string = |value: &str| Value::String(value.to_owned());
+    let key = |name: &str| Value::Columns(vec![name.to_owned()]);
+    let schema = Value::Pairs(vec![
+        (key("n"), dtype("Int64")),
+        (
+            key("d"),
+            dtype("Datetime(time_unit='ms', time_zone='Europe/Berlin')"),
+        ),
+    ]);
+    assert_eq!(
+        reader_arguments(&held),
+        [
+            ("source", &Value::Path("a.csv".to_owned())),
+            ("quote_char", &Value::None),
+            ("schema", &schema),
+            ("null_values", &Value::List(vec![string("NA")])),
+            ("empty_string_is_null", &Value::Boolean(Some(false))),
+            ("infer_schema", &Value::Boolean(Some(false))),
+            ("infer_schema_length", &Value::None),
+            ("try_parse_dates", &Value::Boolean(Some(true))),
+            ("new_columns", &Value::List(vec![string("x")])),
+            ("decimal_comma", &Value::Boolean(Some(true))),
+            ("extra_columns", &Value::Choice("ignore".to_owned())),
+            ("missing_columns", &Value::Choice("insert".to_owned())),
+        ]
+    );
+    written_as(&held, text);
+    let text = "pl.scan_csv(\n    \"a.csv\",\n    schema_overrides={\"n\": pl.String},\n    null_values=[\"NA\", \"-\"],\n    infer_schema_length=10000,\n)\n";
+    let held = read_back(text);
+    assert_eq!(
+        reader_arguments(&held),
+        [
+            ("source", &Value::Path("a.csv".to_owned())),
+            (
+                "schema_overrides",
+                &Value::Pairs(vec![(key("n"), dtype("String"))])
+            ),
+            ("null_values", &Value::List(vec![string("NA"), string("-")])),
+            ("infer_schema_length", &Value::Integer(10000)),
+        ]
+    );
+    written_as(&held, text);
+}
+
+/// The list of `schema_overrides` and the dict of `null_values` are refused as forms that dageist
+/// does not offer yet, a string of `new_columns` as Python refuses it, and `None` where a
+/// parameter does not take it.
+#[test]
+fn a_form_of_an_argument_of_a_csv_reader_that_is_not_offered_is_refused() {
+    for (text, message) in [
+        (
+            "pl.scan_csv(\"a.csv\", schema_overrides=[pl.Int64, pl.String])",
+            "`schema_overrides` takes a dict, not a list, which dageist does not offer yet",
+        ),
+        (
+            "pl.scan_csv(\"a.csv\", null_values={\"n\": \"NA\"})",
+            "`null_values` takes a list of strings, not a dict, which dageist does not offer yet",
+        ),
+    ] {
+        let error = refused(text).to_string();
+        assert!(error.ends_with(message), "{error}");
+    }
+    let error = refused("pl.scan_csv(\"a.csv\", new_columns=\"ab\")");
+    assert!(
+        matches!(
+            error.problem(),
+            Problem::Form {
+                expects: "a list of strings",
+                ..
+            }
+        ),
+        "{error}"
+    );
+    for text in [
+        "pl.scan_csv(\"a.csv\", n_rows=None)",
+        "pl.scan_csv(\"a.csv\", separator=None)",
+    ] {
+        refused(text);
+    }
 }
