@@ -36,7 +36,8 @@ pub(crate) fn read(reader: &Call, path: &Path) -> Result<LazyFrame, EngineError>
         .map_err(|error| EngineError::with_backend("", error))?;
     let mut frame = build(open(path)?, &arguments)
         .map_err(|error| EngineError::with_backend("", OfFile::new(path, error)))?;
-    // Polars reads the footer here, and knows no name for an opened file.
+    // Polars reads the schema here, such as the footer of a Parquet file or the header and the
+    // first lines of a CSV file, and knows no name for an opened file.
     frame
         .collect_schema()
         .map_err(|error| EngineError::with_backend("", OfFile::new(path, error)))?;
@@ -73,6 +74,7 @@ fn arguments_of(reader: &Call) -> Result<Vec<(&str, Argument)>, EngineError> {
 fn literal(value: &Value) -> Result<Option<Argument>, EngineError> {
     Ok(Some(match value {
         Value::Path(path) => Argument::Path(path.clone()),
+        Value::Boolean(flag) => Argument::Boolean(*flag),
         Value::Integer(integer) => Argument::Integer(*integer),
         Value::String(string) => Argument::String(string.clone()),
         Value::Choice(word) => Argument::Choice(word.clone()),
@@ -302,12 +304,12 @@ mod tests {
             "polars.scan_parquet",
             vec![
                 NamedArgument::new("source", Value::Path("/data.parquet".to_owned())),
-                NamedArgument::new("n_rows", Value::Boolean(Some(true))),
+                NamedArgument::new("n_rows", Value::Float(1.0)),
             ],
         );
         let error = arguments_of(&call)
             .err()
-            .expect("a Boolean is not given to a builder");
+            .expect("no parameter of a reader takes a float");
         assert!(
             error.to_string().contains(
                 "the engine cannot give the argument `n_rows` to the builder of \

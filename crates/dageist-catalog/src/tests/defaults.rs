@@ -63,6 +63,14 @@ fn the_constant_python_names_math_e_is_parsed_as_the_float_it_is() {
 }
 
 #[test]
+fn the_constants_of_the_lengths_that_scan_csv_infers_a_schema_from_are_parsed_as_their_integers() {
+    // Python Polars defines `N_INFER_DEFAULT` as 100 in `datatypes/constants.py` and
+    // `_N_INFER_FILES_DEFAULT` as 10 in `io/csv/functions.py`.
+    assert_eq!(read("N_INFER_DEFAULT"), DefaultValue::Integer(100));
+    assert_eq!(read("_N_INFER_FILES_DEFAULT"), DefaultValue::Integer(10));
+}
+
+#[test]
 fn the_sentinel_no_default_is_parsed_as_a_parameter_that_is_not_given() {
     // Polars' signatures write `NO_DEFAULT` where `None` is a value that can be given, as the
     // `new` of a replacement is, and leave the parameter unset.
@@ -275,9 +283,13 @@ fn every_default_of_the_inventory_that_python_writes_as_a_literal_is_read() {
             // Only a literal begins with a digit, a sign, a dot or a quote; a name, a call, a
             // tuple or a list begins with something else. What is not parsed must not be one.
             let literal = first.is_ascii_digit() || matches!(first, '-' | '+' | '.' | '\'' | '"');
-            // `math.e` is the one name that is parsed, as the float it is, and `NO_DEFAULT` is
-            // parsed as unset.
-            let literal = literal || python == "math.e";
+            // The names that are parsed are `math.e`, as the float it is, and the two constants
+            // of `scan_csv`, as their integers. `NO_DEFAULT` is parsed as unset.
+            let literal = literal
+                || matches!(
+                    python,
+                    "math.e" | "N_INFER_DEFAULT" | "_N_INFER_FILES_DEFAULT"
+                );
             let value = read(python);
             assert_eq!(
                 value == DefaultValue::Other,

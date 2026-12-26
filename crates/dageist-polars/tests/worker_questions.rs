@@ -946,6 +946,70 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
         assert_eq!(row[2], None);
     }
 
+    // Each argument that `scan_csv` offers reaches the builder in the worker as in process.
+    let csv = spill.0.join("rows.csv");
+    std::fs::write(
+        &csv,
+        "skipped;line\n#c\nn;s\nskipped;row\n1;'a;b'\n2;x;extra\n3;c\n",
+    )
+    .expect("a file of the run");
+    let text = |value: &str| Value::String(value.to_owned());
+    let flag = |value: bool| Value::Boolean(Some(value));
+    let csv_call = Call::from_parts(
+        "polars.scan_csv",
+        [
+            ("source", Value::Path("rows.csv".to_owned())),
+            ("has_header", flag(true)),
+            ("separator", text(";")),
+            ("comment_prefix", text("#")),
+            ("quote_char", text("'")),
+            ("skip_rows", Value::Integer(0)),
+            ("skip_lines", Value::Integer(1)),
+            ("ignore_errors", flag(false)),
+            ("n_rows", Value::Integer(2)),
+            ("encoding", word("utf8-lossy")),
+            ("skip_rows_after_header", Value::Integer(1)),
+            ("row_index_name", text("i")),
+            ("row_index_offset", Value::Integer(5)),
+            ("eol_char", text("\n")),
+            ("truncate_ragged_lines", flag(true)),
+            ("raise_if_empty", Value::Boolean(None)),
+        ]
+        .into_iter()
+        .map(|(name, value)| NamedArgument::new(name, value))
+        .collect(),
+    );
+    let [first, second] = [&local as &dyn PolarsEngine, portable].map(|engine| {
+        let frame = engine
+            .read_file(&request, &csv_call, &csv)
+            .expect("read the file with each option");
+        let rows = engine
+            .working_rows(&request, &frame, 10, &|| false)
+            .expect("the rows of the reader")
+            .expect("its rows");
+        (
+            engine.schema(&request, &frame).expect("its schema"),
+            engine.render_preview(&request, &rows).expect("its preview"),
+        )
+    });
+    assert_eq!(first, second);
+    let names: Vec<_> = first.0.iter().map(|column| column.name()).collect();
+    assert_eq!(names, ["i", "n", "s"]);
+    // The line before the comment is skipped, and the first row after the names. Of the two rows
+    // that `n_rows` takes, the second is cut at its third field.
+    let preview = first.1.rows();
+    let cells: Vec<Vec<Option<&str>>> = preview
+        .iter()
+        .map(|row| row.iter().map(Option::as_deref).collect())
+        .collect();
+    assert_eq!(
+        cells,
+        [
+            [Some("5"), Some("1"), Some("a;b")],
+            [Some("6"), Some("2"), Some("x")],
+        ]
+    );
+
     // The empty table has no column and no row, in the worker as in process.
     for engine in [&local as &dyn PolarsEngine, portable] {
         let empty = engine.empty_frame(&request).expect("plan the empty table");

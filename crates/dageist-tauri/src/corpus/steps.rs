@@ -141,6 +141,7 @@ pub(super) fn step_cases() -> Vec<Case> {
     cases.push(joined_on_both_tables());
     cases.push(selected_from_an_empty_table());
     cases.push(selected_from_a_reader());
+    cases.push(selected_from_a_csv_reader());
     cases.extend(group_call_cases());
     cases
 }
@@ -236,6 +237,52 @@ fn selected_from_a_reader() -> Case {
     .expect("a reader of a path");
     Case {
         name: format!("{id} from a reader"),
+        document: one_step(
+            id,
+            vec![(
+                "exprs",
+                Value::List(vec![column(&column_of(Representative::Int64))]),
+            )],
+        )
+        .with_start(Start::Reader(reader))
+        .expect("a reader and a step of different identifiers"),
+    }
+}
+
+/// The document of a query that starts from a CSV reader given each argument it offers: its
+/// `select` reads a column of the reader's table. The path names no file of a machine, since no
+/// report reads it.
+fn selected_from_a_csv_reader() -> Case {
+    let id = "LazyFrame.select";
+    let string = |text: &str| Value::String(text.to_owned());
+    let flag = |flag| Value::Boolean(flag);
+    let reader = Reader::new(
+        StepId::new("scan_csv").expect("an identifier"),
+        call(
+            "polars.scan_csv",
+            vec![
+                ("source", Value::Path("data/orders.csv".to_owned())),
+                ("has_header", flag(Some(true))),
+                ("separator", string(";")),
+                ("comment_prefix", string("#")),
+                ("quote_char", string("'")),
+                ("skip_rows", Value::Integer(0)),
+                ("skip_lines", Value::Integer(1)),
+                ("ignore_errors", flag(Some(true))),
+                ("n_rows", Value::Integer(100)),
+                ("encoding", Value::Choice("utf8-lossy".to_owned())),
+                ("skip_rows_after_header", Value::Integer(1)),
+                ("row_index_name", string("index")),
+                ("row_index_offset", Value::Integer(1)),
+                ("eol_char", string("\n")),
+                ("truncate_ragged_lines", flag(None)),
+                ("raise_if_empty", flag(Some(false))),
+            ],
+        ),
+    )
+    .expect("a reader of a path");
+    Case {
+        name: format!("{id} from a CSV reader"),
         document: one_step(
             id,
             vec![(

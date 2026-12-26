@@ -399,6 +399,65 @@ fn a_reader_names_the_file_in_an_error_of_its_rows() {
     }
 }
 
+/// The call of `polars.scan_csv`, whose own path the engine does not read.
+fn csv_reader() -> Call {
+    Call::from_parts(
+        "polars.scan_csv",
+        vec![NamedArgument::new(
+            "source",
+            Value::Path("as/written.csv".to_owned()),
+        )],
+    )
+}
+
+#[test]
+fn a_csv_reader_reads_the_file_named_whatever_characters_its_name_holds() {
+    let root = Folder::new("csv-reader-names");
+    let engine = InProcessEngine::new();
+    let request = RequestContext::within(Duration::from_secs(60));
+    for (number, (name, other)) in NAMES.iter().enumerate() {
+        if cfg!(windows) && name.contains(['*', '?']) {
+            continue;
+        }
+        let folder = root.folder(&number.to_string());
+        let path = folder.join(format!("{name}.csv"));
+        write(&path, FileFormat::Csv, NAMED);
+        if let Some(other) = other {
+            write(&folder.join(format!("{other}.csv")), FileFormat::Csv, OTHER);
+        }
+        let frame = engine
+            .read_file(&request, &csv_reader(), &path)
+            .expect("the file is read");
+        assert_eq!(markers(&engine, &frame), [NAMED], "{name}");
+    }
+}
+
+/// An empty CSV file fails where its columns are asked, and a line with more fields than its
+/// header where its rows are. Each error names the file.
+#[test]
+fn a_csv_reader_names_the_file_in_an_error_of_its_schema_and_of_its_rows() {
+    let root = Folder::new("csv-reader-errors");
+    let engine = InProcessEngine::new();
+    let request = RequestContext::within(Duration::from_secs(60));
+    let empty = root.0.join("empty.csv");
+    fs::write(&empty, "").expect("an empty file");
+    let words = refusal(&engine, &csv_reader(), &empty);
+    let named = format!("`{}`: ", empty.display());
+    assert!(words.starts_with(&named), "{words}");
+
+    let long = root.0.join("long.csv");
+    fs::write(&long, "marker\n1,2\n").expect("a line of two fields");
+    let frame = engine
+        .read_file(&request, &csv_reader(), &long)
+        .expect("the header gives the columns");
+    let rows = match engine.working_rows(&request, &frame, 100, &|| false) {
+        Err(QueryError::Rejected(error)) => error.to_string(),
+        other => panic!("{other:?}"),
+    };
+    let named = format!("collecting the working rows: `{}`: ", long.display());
+    assert!(rows.starts_with(&named), "{rows}");
+}
+
 /// The engine admits the call of a reader as it admits the calls of a step.
 #[test]
 fn a_reader_call_that_the_catalogue_refuses_reads_no_file() {

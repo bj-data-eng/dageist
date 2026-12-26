@@ -379,7 +379,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.quantile", Reason::NeverOffered),
     LeftOut::new("polars.reduce", Reason::TakesPythonFunction),
     LeftOut::new("polars.scan_arrow_c_stream", Reason::PythonObject),
-    LeftOut::new("polars.scan_csv", Reason::NotYetCatalogued),
     LeftOut::new("polars.scan_database", Reason::PythonObject),
     LeftOut::new("polars.scan_delta", Reason::PythonObject),
     LeftOut::new("polars.scan_external_reader", Reason::PythonObject),

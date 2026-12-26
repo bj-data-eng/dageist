@@ -69,6 +69,7 @@ mod range_intervals;
 mod ranges;
 mod ranges_for_each_row;
 mod readers;
+mod readers_csv;
 mod reinterpret;
 mod repeat_count;
 mod replace;

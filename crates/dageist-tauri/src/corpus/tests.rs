@@ -510,19 +510,31 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "row-count-is-unsigned",
-        "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grid of the reader entries hold each rule of a reader",
+        "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grids of the reader entries hold each rule of a reader",
     ),
     (
         "row-index-name-is-no-schema-column",
-        "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grid of the reader entries hold each rule of a reader",
+        "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grids of the reader entries hold each rule of a reader",
     ),
     (
         "row-index-offset-fits-the-index",
-        "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grid of the reader entries hold each rule of a reader",
+        "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grids of the reader entries hold each rule of a reader",
     ),
     (
         "schema-columns-are-named-once",
-        "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grid of the reader entries hold each rule of a reader",
+        "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grids of the reader entries hold each rule of a reader",
+    ),
+    (
+        "comment-prefix-is-not-empty",
+        "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grids of the reader entries hold each rule of a reader",
+    ),
+    (
+        "csv-byte-is-one-byte",
+        "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grids of the reader entries hold each rule of a reader",
+    ),
+    (
+        "quote-char-differs",
+        "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grids of the reader entries hold each rule of a reader",
     ),
     (
         "array-width-is-a-literal",

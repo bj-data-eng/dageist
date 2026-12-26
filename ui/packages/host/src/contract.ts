@@ -860,6 +860,9 @@ export const RULE_NAMES = [
   'row-index-offset-fits-the-index',
   'schema-columns-are-named-once',
   'row-index-name-is-no-schema-column',
+  'csv-byte-is-one-byte',
+  'quote-char-differs',
+  'comment-prefix-is-not-empty',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

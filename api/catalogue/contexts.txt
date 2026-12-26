@@ -84,11 +84,13 @@
 #   asof-tolerance-is-not-scaled: Polars reads a numeric `tolerance` beside a `Decimal` key in units of the key's scale, so the key must have a scale of 0. Cast the key to a float or an integer in a step before, or remove `tolerance`.
 #   bound-needs-a-dtype: An integer or float literal, or an expression of such literals, followed by `lower_bound` or `upper_bound` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column.
 #   column-place-is-in-the-table: `nth` takes indices `-n <= i < n` for a table of `n` columns, and `first` and `last` need a column. Use an index the table holds, or set `strict=False`.
+#   comment-prefix-is-not-empty: `comment_prefix` must not be empty, because each line begins with the empty string and would be a comment. Write the characters that begin a comment line, or remove `comment_prefix`.
 #   concat-arr-meets-one-dtype: The expressions of `concat_arr` must have one inner dtype, time unit and `Decimal` precision, and a literal without an explicit dtype stands only beside such literals, all integers or all floats. Cast them to one dtype.
 #   concat-casts-to-the-supertype: Each column must cast to its supertype in all the tables, which `how="vertical_relaxed"` and `how="diagonal_relaxed"` cast it to. Cast the column to a dtype of the other tables in a step before.
 #   concat-decimals-are-one-dtype: A `Decimal` column must have one precision and scale in every table for `how="vertical"` and `how="diagonal"`, which cast it to those of the first table that has it and can round a value or give a null. Use `vertical_relaxed` or `diagonal_relaxed`, or cast the column in a step before.
 #   concat-takes-no-strict: `concat` and `union` take no `strict`, which Polars deprecates (pola-rs/polars#27965). `how="horizontal"` takes tables of one height; use `how="horizontal_extend"` to pad a shorter table with nulls.
 #   condition-predicate-is-boolean: The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.
+#   csv-byte-is-one-byte: `separator` and `eol_char` must be one byte each, and `quote_char` one byte or empty, because Polars splits a CSV file at single bytes. Write one ASCII character.
 #   date-diff-takes-dates-or-times: `date_diff` takes two `Time` values, or two values that are each a `Date` or a `Datetime`, and counts `Time` values only in units shorter than a day. Cast one value, or count in `hour` or a shorter unit.
 #   decimal-scale-is-in-range: `scale` of `str.to_decimal` must be `0 <= scale <= 38`. Set `scale` to an integer in that range.
 #   duration-is-valid: A duration must be a valid duration string, such as `1d` or `2h30m`, in bounds and accepted by its method; `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit. Correct it.
@@ -153,6 +155,7 @@
 #   pivot-aggregate-gives-one-value: A `pivot` aggregate must be one value per group. Use an aggregation such as `sum` or `first`.
 #   pivot-aggregate-reads-no-column: A `pivot` aggregate reads its values with `pl.element()`, `first()` or `nth(0)` only. Replace the column with `pl.element()`.
 #   place-is-not-a-struct: `list.get` and `arr.get` do not take a `Struct` as `index`. Give a field as `index`, as `struct.field("i")` does, or an integer column.
+#   quote-char-differs: `quote_char` must differ from `separator` and from `eol_char`, their defaults included, because one byte cannot both quote a field and end a field or a line. Change one of them, or write an empty `quote_char` to turn quoting off.
 #   range-is-valid: Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`; `hist` `0 <= bin_count <= 4294967295`. Correct the argument.
 #   reinterpret-takes-signed-or-a-dtype: `reinterpret` takes exactly one of `signed` and `dtype`. Set one and remove the other.
 #   relative-path-has-plain-parts: A relative path must be names joined by `/`, with no `.` part and no empty part. Write the folder names and the file name, with one `/` between them.
@@ -164,7 +167,7 @@
 #   rolling-key-matches-the-values: `by` of a `rolling_*_by` method must be as long as the expression it follows. Use a column of the same table, or an expression of the same length.
 #   rolling-min-samples-fits-the-window: `min_samples` of `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`, `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile`, `rolling_rank`, `rolling_corr` and `rolling_cov` must be `<= window_size`. Decrease `min_samples`, or increase `window_size`.
 #   rolling-values-are-not-a-struct: `rolling_mean`, `rolling_median`, `rolling_quantile`, `rolling_std` and `rolling_var`, and their `_by` forms, do not take a `Struct`. Apply it to a field, as `struct.field("<name>")` does, or to another column.
-#   row-count-is-unsigned: `n_rows` must not be negative, because it is a count of rows. Write `0` or a larger integer, or remove `n_rows`.
+#   row-count-is-unsigned: A count of rows or of lines must not be negative, because Python takes it as an unsigned integer. Write `0` or a larger integer, or remove the argument.
 #   row-index-name-is-no-schema-column: `row_index_name` must not be a column of `schema`, because Polars puts the row index in the place of that column. Give the row index a name that `schema` does not have.
 #   row-index-offset-fits-the-index: `row_index_offset` beside `row_index_name` must be `0 <= n <= 2^32 - 1`, the range of the row index, a `UInt32`. Write an integer in that range.
 #   sample-takes-n-or-a-fraction: `sample` and `list.sample` take not both `n` and `fraction`. Set one and remove the other.

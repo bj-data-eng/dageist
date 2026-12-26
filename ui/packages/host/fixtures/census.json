@@ -858,6 +858,10 @@
       "statement": "`nth` takes indices `-n <= i < n` for a table of `n` columns, and `first` and `last` need a column. Use an index the table holds, or set `strict=False`."
     },
     {
+      "name": "comment-prefix-is-not-empty",
+      "statement": "`comment_prefix` must not be empty, because each line begins with the empty string and would be a comment. Write the characters that begin a comment line, or remove `comment_prefix`."
+    },
+    {
       "name": "concat-arr-meets-one-dtype",
       "statement": "The expressions of `concat_arr` must have one inner dtype, time unit and `Decimal` precision, and a literal without an explicit dtype stands only beside such literals, all integers or all floats. Cast them to one dtype."
     },
@@ -876,6 +880,10 @@
     {
       "name": "condition-predicate-is-boolean",
       "statement": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value."
+    },
+    {
+      "name": "csv-byte-is-one-byte",
+      "statement": "`separator` and `eol_char` must be one byte each, and `quote_char` one byte or empty, because Polars splits a CSV file at single bytes. Write one ASCII character."
     },
     {
       "name": "date-diff-takes-dates-or-times",
@@ -1134,6 +1142,10 @@
       "statement": "`list.get` and `arr.get` do not take a `Struct` as `index`. Give a field as `index`, as `struct.field(\"i\")` does, or an integer column."
     },
     {
+      "name": "quote-char-differs",
+      "statement": "`quote_char` must differ from `separator` and from `eol_char`, their defaults included, because one byte cannot both quote a field and end a field or a line. Change one of them, or write an empty `quote_char` to turn quoting off."
+    },
+    {
       "name": "range-is-valid",
       "statement": "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`; `hist` `0 <= bin_count <= 4294967295`. Correct the argument."
     },
@@ -1179,7 +1191,7 @@
     },
     {
       "name": "row-count-is-unsigned",
-      "statement": "`n_rows` must not be negative, because it is a count of rows. Write `0` or a larger integer, or remove `n_rows`."
+      "statement": "A count of rows or of lines must not be negative, because Python takes it as an unsigned integer. Write `0` or a larger integer, or remove the argument."
     },
     {
       "name": "row-index-name-is-no-schema-column",

@@ -6,11 +6,11 @@
 
 use crate::choices::{
     AMBIGUOUS, APPROX_QUANTILE_METHOD, ASOF_STRATEGY, BUILD_SIDE, BUSINESS_ROLL, CLOSED,
-    COLUMN_NAMING, CONCAT_HOW, CORRELATION_METHOD, DATE_DIFF_UNIT, EPOCH_UNIT, ERROR_TIGHTNESS,
-    EXTRA_COLUMNS, FILL_STRATEGY, HOW, INTERPOLATION, JOIN_WHERE_HOW, MAINTAIN_ORDER,
-    MAPPING_STRATEGY, MISSING_COLUMNS, NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD,
-    ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, STRING_ENCODING, TIME_UNIT, UNICODE_FORM,
-    UNIQUE_KEEP, UPCAST, UPDATE_HOW, VALIDATE,
+    COLUMN_NAMING, CONCAT_HOW, CORRELATION_METHOD, CSV_ENCODING, DATE_DIFF_UNIT, EPOCH_UNIT,
+    ERROR_TIGHTNESS, EXTRA_COLUMNS, FILL_STRATEGY, HOW, INTERPOLATION, JOIN_WHERE_HOW,
+    MAINTAIN_ORDER, MAPPING_STRATEGY, MISSING_COLUMNS, NON_EXISTENT, NULL_BEHAVIOR,
+    QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, STRING_ENCODING,
+    TIME_UNIT, UNICODE_FORM, UNIQUE_KEEP, UPCAST, UPDATE_HOW, VALIDATE,
 };
 
 use super::{
@@ -5579,6 +5579,117 @@ pub(super) const ENTRIES: &[Entry] = &[
         )],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
+    },
+    Entry {
+        id: EntryId("polars.scan_csv"),
+        family: Family::Readers,
+        accepts: &[],
+        parameters: &[
+            required("source", Kind::Path, Shape::One),
+            boolean("has_header", "True").keyword_only(),
+            optional(
+                "separator",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "','",
+            )
+            .keyword_only(),
+            optional(
+                "comment_prefix",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            optional(
+                "quote_char",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "'\"'",
+            )
+            .keyword_only(),
+            optional(
+                "skip_rows",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "0",
+            )
+            .keyword_only(),
+            optional(
+                "skip_lines",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "0",
+            )
+            .keyword_only(),
+            held("schema", "None", Held::NotYetOffered),
+            held("schema_overrides", "None", Held::NotYetOffered),
+            held("null_values", "None", Held::NotYetOffered),
+            held("empty_string_is_null", "True", Held::NotYetOffered),
+            boolean("ignore_errors", "False").keyword_only(),
+            held("with_column_names", "None", Held::PythonObject),
+            held("infer_schema", "True", Held::NotYetOffered),
+            held(
+                "infer_schema_length",
+                "N_INFER_DEFAULT",
+                Held::NotYetOffered,
+            ),
+            held(
+                "infer_schema_files",
+                "_N_INFER_FILES_DEFAULT",
+                Held::SeveralFiles,
+            ),
+            optional(
+                "n_rows",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            optional("encoding", Kind::Choice(CSV_ENCODING), Shape::One, "'utf8'").keyword_only(),
+            held("low_memory", "False", Held::RunChoice),
+            optional(
+                "skip_rows_after_header",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "0",
+            )
+            .keyword_only(),
+            optional(
+                "row_index_name",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            optional(
+                "row_index_offset",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "0",
+            )
+            .keyword_only(),
+            held("try_parse_dates", "False", Held::NotYetOffered),
+            optional(
+                "eol_char",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "'\\n'",
+            )
+            .keyword_only(),
+            held("new_columns", "None", Held::NotYetOffered),
+            boolean("truncate_ragged_lines", "None").keyword_only(),
+            boolean("raise_if_empty", "None").keyword_only(),
+            held("decimal_comma", "False", Held::NotYetOffered),
+            held("glob", "True", Held::SeveralFiles),
+            held("storage_options", "None", Held::Credential),
+            held("credential_provider", "'auto'", Held::Credential),
+            held("include_file_paths", "None", Held::MachinePath),
+            held("extra_columns", "None", Held::NotYetOffered),
+            held("missing_columns", "None", Held::NotYetOffered),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Reader,
     },
     Entry {
         id: EntryId("polars.scan_parquet"),

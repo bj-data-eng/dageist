@@ -81,7 +81,7 @@ title = "Functions · col, lit, int_range, sum_horizontal"
 title = "Condition · when, then, otherwise"
 
 [families.readers]
-title = "Readers · scan_parquet"
+title = "Readers · scan_csv, scan_parquet"
 
 [dtypes.any]
 name = "any"
@@ -6008,6 +6008,150 @@ hint = "values cast to the physical representation of the logical dtype"
 [entries."Expr.arr.reverse"]
 name = "arr.reverse"
 hint = "each sub-array in reverse order"
+
+[entries."polars.scan_csv"]
+name = "scan_csv"
+hint = "lazy scan of a CSV file"
+
+[entries."polars.scan_csv".parameters.source]
+name = "source"
+hint = "path of the file, inside the workspace or absolute"
+
+[entries."polars.scan_csv".parameters.has_header]
+name = "has_header"
+hint = "the first line names the columns"
+
+[entries."polars.scan_csv".parameters.separator]
+name = "separator"
+hint = "byte that separates the fields"
+
+[entries."polars.scan_csv".parameters.comment_prefix]
+name = "comment_prefix"
+hint = "lines that begin with this string are skipped"
+
+[entries."polars.scan_csv".parameters.quote_char]
+name = "quote_char"
+hint = "byte that quotes a field"
+
+[entries."polars.scan_csv".parameters.skip_rows]
+name = "skip_rows"
+hint = "number of CSV rows to skip before the header"
+
+[entries."polars.scan_csv".parameters.skip_lines]
+name = "skip_lines"
+hint = "number of lines to skip before the header"
+
+[entries."polars.scan_csv".parameters.schema]
+name = "schema"
+hint = "columns and dtypes of the file"
+
+[entries."polars.scan_csv".parameters.schema_overrides]
+name = "schema_overrides"
+hint = "dtypes that replace the inferred ones"
+
+[entries."polars.scan_csv".parameters.null_values]
+name = "null_values"
+hint = "strings that are null"
+
+[entries."polars.scan_csv".parameters.empty_string_is_null]
+name = "empty_string_is_null"
+hint = "an empty field is null"
+
+[entries."polars.scan_csv".parameters.ignore_errors]
+name = "ignore_errors"
+hint = "a value that does not parse is null"
+
+[entries."polars.scan_csv".parameters.with_column_names]
+name = "with_column_names"
+hint = "function that renames the columns"
+
+[entries."polars.scan_csv".parameters.infer_schema]
+name = "infer_schema"
+hint = "dtypes inferred from the rows"
+
+[entries."polars.scan_csv".parameters.infer_schema_length]
+name = "infer_schema_length"
+hint = "number of lines read to infer the dtypes"
+
+[entries."polars.scan_csv".parameters.infer_schema_files]
+name = "infer_schema_files"
+hint = "number of files read to infer the dtypes"
+
+[entries."polars.scan_csv".parameters.n_rows]
+name = "n_rows"
+hint = "number of rows to read from the start of the file"
+
+[entries."polars.scan_csv".parameters.encoding]
+name = "encoding"
+hint = "how bytes that are not UTF-8 are read"
+
+[entries."polars.scan_csv".parameters.encoding.choices]
+utf8 = "utf8"
+utf8-lossy = "utf8-lossy"
+
+[entries."polars.scan_csv".parameters.low_memory]
+name = "low_memory"
+hint = "less memory at the expense of speed"
+
+[entries."polars.scan_csv".parameters.skip_rows_after_header]
+name = "skip_rows_after_header"
+hint = "number of rows to skip after the header"
+
+[entries."polars.scan_csv".parameters.row_index_name]
+name = "row_index_name"
+hint = "name of a row index column to insert"
+
+[entries."polars.scan_csv".parameters.row_index_offset]
+name = "row_index_offset"
+hint = "first value of the row index column"
+
+[entries."polars.scan_csv".parameters.try_parse_dates]
+name = "try_parse_dates"
+hint = "temporal values parsed from strings"
+
+[entries."polars.scan_csv".parameters.eol_char]
+name = "eol_char"
+hint = "byte that ends a line"
+
+[entries."polars.scan_csv".parameters.new_columns]
+name = "new_columns"
+hint = "names that replace those of the columns"
+
+[entries."polars.scan_csv".parameters.truncate_ragged_lines]
+name = "truncate_ragged_lines"
+hint = "lines with more fields than the header are truncated"
+
+[entries."polars.scan_csv".parameters.raise_if_empty]
+name = "raise_if_empty"
+hint = "an empty file is an error"
+
+[entries."polars.scan_csv".parameters.decimal_comma]
+name = "decimal_comma"
+hint = "comma as the decimal separator of floats"
+
+[entries."polars.scan_csv".parameters.glob]
+name = "glob"
+hint = "expand the path by its pattern characters"
+
+[entries."polars.scan_csv".parameters.storage_options]
+name = "storage_options"
+hint = "options for cloud storage"
+
+[entries."polars.scan_csv".parameters.credential_provider]
+name = "credential_provider"
+hint = "function that gives cloud credentials"
+
+[entries."polars.scan_csv".parameters.include_file_paths]
+name = "include_file_paths"
+hint = "name of a column of the paths of the source files"
+
+[entries."polars.scan_csv".parameters.extra_columns]
+name = "extra_columns"
+hint = "columns of the file that the schema lacks: ignored or refused"
+
+[entries."polars.scan_csv".parameters.missing_columns]
+name = "missing_columns"
+hint = "columns of the schema that the file lacks: inserted or refused"
 
 [entries."polars.scan_parquet"]
 name = "scan_parquet"

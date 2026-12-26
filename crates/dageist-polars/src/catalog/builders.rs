@@ -1160,6 +1160,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "polars.row_index",
         Build::Function(column_functions::polars_row_index),
     ),
+    ("polars.scan_csv", Build::Reader(readers::scan_csv)),
     ("polars.scan_parquet", Build::Reader(readers::scan_parquet)),
     ("polars.struct", Build::Function(structs::polars_struct)),
     (

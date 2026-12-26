@@ -57,10 +57,11 @@ impl DefaultValue {
     /// `False`; decimal integers and floats, signed, with the underscores
     /// Python allows between digits; single- or double-quoted strings, with the
     /// escapes `\\`, `\'`, `\"`, `\n`, `\t` and `\r`; the empty `()` and
-    /// `{}`; `NO_DEFAULT` as unset; and the one name of the inventory's defaults that is a
-    /// float, `math.e`, as Euler's number. A string with any other escape, or with an
-    /// unescaped quote inside, is [`DefaultValue::Other`], as is a numeric
-    /// literal outside `i64` or `f64`.
+    /// `{}`; `NO_DEFAULT` as unset; and the names of the inventory's defaults that are numbers:
+    /// `math.e` as Euler's number, `N_INFER_DEFAULT` as `100` and `_N_INFER_FILES_DEFAULT` as
+    /// `10`, the constants that Python Polars gives the lengths of `scan_csv`. A string with any
+    /// other escape, or with an unescaped quote inside, is [`DefaultValue::Other`], as is a
+    /// numeric literal outside `i64` or `f64`.
     #[must_use]
     pub fn from_python(text: &str) -> Self {
         match text {
@@ -69,6 +70,8 @@ impl DefaultValue {
             "False" => Self::Boolean(false),
             "()" | "{}" => Self::Empty,
             "math.e" => Self::Float(std::f64::consts::E),
+            "N_INFER_DEFAULT" => Self::Integer(100),
+            "_N_INFER_FILES_DEFAULT" => Self::Integer(10),
             _ => numeric_literal(text)
                 .or_else(|| string(text).map(Self::String))
                 .unwrap_or(Self::Other),
