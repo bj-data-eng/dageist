@@ -1169,6 +1169,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("polars.scan_csv", Build::Reader(readers::scan_csv)),
     ("polars.scan_ipc", Build::Reader(readers::scan_ipc)),
     ("polars.scan_lines", Build::Reader(readers::scan_lines)),
+    ("polars.scan_ndjson", Build::Reader(readers::scan_ndjson)),
     ("polars.scan_parquet", Build::Reader(readers::scan_parquet)),
     ("polars.struct", Build::Function(structs::polars_struct)),
     (

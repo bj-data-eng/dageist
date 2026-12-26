@@ -141,7 +141,7 @@ fn steps() -> Choices<After> {
             ("len()", After::Len),
             ("a column", After::Column),
             ("filter", After::Filter),
-            ("a slice from the end", After::SliceFromEnd(-3)),
+            ("a slice from the end", After::Slice(-3)),
         ],
     )
     // Both sides scan with the same Polars, so a slice from the end agrees where its rows are

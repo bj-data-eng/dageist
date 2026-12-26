@@ -122,7 +122,8 @@
 #   hist-takes-bins-or-a-bin-count: `hist` takes `bins` or `bin_count`, and not both. Remove one of them.
 #   holidays-are-a-list-of-dates: `holidays` must be of dtype `List(Date)`. Cast it to `List(Date)`, or give a list literal of dates.
 #   ignored-extra-columns-are-truncated: `truncate_ragged_lines` must not be `False` beside `extra_columns` at `ignore`, because Python refuses the two together: a line with a column to ignore is a line with more fields. Remove `truncate_ragged_lines`, or write `True`.
-#   infer-schema-length-is-bounded: `infer_schema_length` must be at most `1_000_000`, because Polars reserves memory for that many rows before it reads the file. Write a smaller integer, or `None` to read every row.
+#   infer-schema-length-is-bounded: `infer_schema_length` of `scan_csv` must be at most `1_000_000`, because Polars reserves memory for that many rows before it reads the file. Write a smaller integer, or `None` to read every row.
+#   infer-schema-length-is-positive: `infer_schema_length` of `scan_ndjson` must be `n >= 1` or `None`, because Python refuses a smaller integer, beside `schema` too. Write a positive integer, or `None` to read every line.
 #   integer-base-fits-thirty-two-bits: `base` of `str.to_integer`, given as a literal, must be `0 <= base <= 2^32 - 1`. Set `base` to an integer in that range.
 #   is-in-takes-a-list: `other` of `is_in` must be a `List` or `Array` one level deeper than the expression. Implode it, or give a list literal.
 #   item-takes-one-value: `item` takes exactly one value, or none with `allow_empty=True`. Reduce the expression to one value, as `first` does.
@@ -161,7 +162,7 @@
 #   place-is-not-a-struct: `list.get` and `arr.get` do not take a `Struct` as `index`. Give a field as `index`, as `struct.field("i")` does, or an integer column.
 #   quote-char-differs: `quote_char` must differ from `separator` and from `eol_char`, their defaults included, because one byte cannot both quote a field and end a field or a line. Change one of them, or write an empty `quote_char` to turn quoting off.
 #   range-is-valid: Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`; `hist` `0 <= bin_count <= 4294967295`. Correct the argument.
-#   reader-reads-the-dtype: The dtype of a column must be one that Polars reads from the file of the reader, because the reader parses no field into another dtype. Write `Int64` and `cast` it for a `Duration`, or write `String` and use `str.split` or `str.json_decode` for a `List` and `cast` with `strict=False` for a `Null`.
+#   reader-reads-the-dtype: The dtype of a column must be one that Polars reads from the file of the reader, because the reader has no parser of the file's text for another dtype. Write `Int64` for a `Duration` and `cast` it, `String` for a `Time` and use `str.to_time`, `String` for a `List` of `Time` and use `str.json_decode`, and for a `List` or `Null` of `scan_csv` write `String` and use `str.split`, `str.json_decode` or `cast` with `strict=False`.
 #   reinterpret-takes-signed-or-a-dtype: `reinterpret` takes exactly one of `signed` and `dtype`. Set one and remove the other.
 #   relative-path-has-plain-parts: A relative path must be names joined by `/`, with no `.` part and no empty part. Write the folder names and the file name, with one `/` between them.
 #   relative-path-needs-a-workspace: A relative path is inside the workspace folder, and this session has none. Write an absolute path.

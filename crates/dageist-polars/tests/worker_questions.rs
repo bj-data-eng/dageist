@@ -1140,6 +1140,116 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
         assert_eq!(cells, expected, "{entry}");
     }
 
+    // Each argument that `scan_ndjson` offers reaches the builder in the worker as in process.
+    let json = spill.0.join("rows.ndjson");
+    std::fs::write(&json, "{\"n\":1}\n{\"n\":true}\n{\"n\":3}\n").expect("a file of the run");
+    let pairs = |dtype| {
+        Value::Pairs(vec![(
+            Value::Columns(vec!["n".to_owned()]),
+            Value::Dtype(DocumentDtype::parse(dtype, TimeZonePolicy::Validate).expect("a dtype")),
+        )])
+    };
+    for (given, column, expected) in [
+        (
+            vec![
+                ("schema", pairs("Float64")),
+                ("n_rows", Value::Integer(2)),
+                ("row_index_name", text("i")),
+                ("row_index_offset", Value::Integer(5)),
+                ("ignore_errors", Value::Boolean(Some(true))),
+            ],
+            "i",
+            [[Some("5"), Some("1.0")], [Some("6"), None]],
+        ),
+        (
+            vec![
+                ("schema_overrides", pairs("String")),
+                ("infer_schema_length", Value::None),
+                ("n_rows", Value::Integer(2)),
+                ("row_index_name", text("i")),
+            ],
+            "i",
+            [[Some("0"), Some("1")], [Some("1"), Some("true")]],
+        ),
+    ] {
+        let mut given = given;
+        given.insert(0, ("source", Value::Path("rows".to_owned())));
+        let call = Call::from_parts(
+            "polars.scan_ndjson",
+            given
+                .into_iter()
+                .map(|(name, value)| NamedArgument::new(name, value))
+                .collect(),
+        );
+        let [first, second] = [&local as &dyn PolarsEngine, portable].map(|engine| {
+            let frame = engine
+                .read_file(&request, &call, &json)
+                .expect("read the file with each option");
+            let rows = engine
+                .working_rows(&request, &frame, 10, &|| false)
+                .expect("the rows of the reader")
+                .expect("its rows");
+            (
+                engine.schema(&request, &frame).expect("its schema"),
+                engine.render_preview(&request, &rows).expect("its preview"),
+            )
+        });
+        assert_eq!(first, second);
+        let names: Vec<_> = first.0.iter().map(|column| column.name()).collect();
+        assert_eq!(names, [column, "n"]);
+        let cells: Vec<Vec<Option<&str>>> = first
+            .1
+            .rows()
+            .iter()
+            .map(|row| row.iter().map(Option::as_deref).collect())
+            .collect();
+        assert_eq!(cells, expected);
+    }
+    // The default length reads both lines of this file, which has the columns `n` and `x`, so
+    // that a length of 1 reaches the builder where `x` is no column.
+    let later = spill.0.join("later.ndjson");
+    std::fs::write(&later, "{\"n\":1}\n{\"n\":2,\"x\":3}\n").expect("a file of the run");
+    let call = Call::from_parts(
+        "polars.scan_ndjson",
+        vec![
+            NamedArgument::new("source", Value::Path("later".to_owned())),
+            NamedArgument::new("infer_schema_length", Value::Integer(1)),
+        ],
+    );
+    for engine in [&local as &dyn PolarsEngine, portable] {
+        let frame = engine
+            .read_file(&request, &call, &later)
+            .expect("the columns of the first line");
+        let schema = engine.schema(&request, &frame).expect("its schema");
+        let names: Vec<_> = schema.iter().map(|column| column.name()).collect();
+        assert_eq!(names, ["n"]);
+    }
+
+    // A `schema` of no column gives no column, and each line a row, which the preview holds.
+    let call = Call::from_parts(
+        "polars.scan_ndjson",
+        vec![
+            NamedArgument::new("source", Value::Path("rows".to_owned())),
+            NamedArgument::new("schema", Value::Pairs(Vec::new())),
+        ],
+    );
+    for engine in [&local as &dyn PolarsEngine, portable] {
+        let frame = engine
+            .read_file(&request, &call, &json)
+            .expect("read no column");
+        assert_eq!(
+            engine.schema(&request, &frame).expect("its schema"),
+            Schema::default()
+        );
+        let rows = engine
+            .working_rows(&request, &frame, 10, &|| false)
+            .expect("the rows of no column")
+            .expect("its rows");
+        let preview = engine.render_preview(&request, &rows).expect("its preview");
+        assert!(preview.columns().is_empty());
+        assert_eq!(preview.rows().len(), 3);
+    }
+
     // The empty table has no column and no row, in the worker as in process.
     for engine in [&local as &dyn PolarsEngine, portable] {
         let empty = engine.empty_frame(&request).expect("plan the empty table");

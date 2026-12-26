@@ -67,7 +67,7 @@ pub(super) const OFFSETS: [i64; 8] = [
 ];
 
 /// The sets of arguments of `n_rows` and of the row index, with the name `i`, that the readers of
-/// IPC and of lines share.
+/// IPC, of lines and of JSON lines share.
 pub(super) fn row_arguments() -> Vec<Given> {
     let mut given: Vec<Given> = Vec::new();
     for n_rows in ROW_COUNTS {
@@ -266,7 +266,7 @@ fn steps() -> Choices<After> {
             ("len()", After::Len),
             ("a column", After::Column),
             ("filter", After::Filter),
-            ("a slice from the end", After::SliceFromEnd(-2)),
+            ("a slice from the end", After::Slice(-2)),
         ],
     )
 }

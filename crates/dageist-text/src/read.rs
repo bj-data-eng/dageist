@@ -11,7 +11,7 @@ use dageist_editor::document::{
     value_from_literal,
 };
 use dageist_engine_contract::{
-    Call, DocumentDtype, Expression, Root, Segment, StepId, TimeZonePolicy, Value,
+    Call, DocumentDtype, Expression, NamedArgument, Root, Segment, StepId, TimeZonePolicy, Value,
 };
 use dageist_syntax::{
     Argument, ArgumentKind, Comment, Expr, ExprKind, Literal, LiteralValue, Span, Trailed, Trailer,
@@ -26,8 +26,9 @@ use crate::spans::{self, CallSpans, ExpressionSpans, Parts, ValueSpans};
 /// The source text is a sequence of method calls on the table of the start: `lf`, the connected
 /// table, `pl.LazyFrame()`, an empty table, or a reader such as `pl.scan_parquet("a.parquet")`.
 /// `pl.select(..., eager=False)` is `pl.LazyFrame().select(...)`. A path that holds `*`, `?` or `[`
-/// is given `glob=False`, without which Python reads it as a pattern. Each call after the start
-/// is a step, a method of `LazyFrame`. A
+/// is given `glob=False`, without which Python reads it as a pattern, and a reader that has no
+/// `glob`, such as `pl.scan_ndjson`, writes each of these characters in brackets, as `[*]`. Each
+/// call after the start is a step, a method of `LazyFrame`. A
 /// step that puts `lf` together with other tables, `pl.concat([lf, other])`, stands around the
 /// steps before it, which its first item holds. Every name resolves to an entry of the catalogue,
 /// every argument to a parameter of it, as Python binds them, and every value is read as its
@@ -145,7 +146,8 @@ struct ReaderHead<'a> {
     function: Group<'a>,
     /// The arguments of the call without `glob`.
     arguments: Vec<Argument>,
-    /// Whether the call is given `glob=False`.
+    /// Whether the call is given `glob=False`, which a reader whose entry has no `glob` never
+    /// is.
     literal_path: bool,
     /// The name a `# step:` comment before `pl`, or before the dot of the reader, gives it, with
     /// the comment's span.
@@ -221,7 +223,11 @@ impl<'a> Chain<'a> {
                 let resolved = names::resolve(Owner::Function("polars"), &path).ok();
                 if let Some(entry) = resolved.filter(|entry| entry.applies() == Applies::Reader) {
                     let given = head_name(&function, start, head.span, comments)?;
-                    let (arguments, literal_path) = without_glob(&function)?;
+                    let (arguments, literal_path) = if takes_glob(entry) {
+                        without_glob(&function)?
+                    } else {
+                        (function.called()?.0.to_vec(), false)
+                    };
                     return Ok(Self {
                         head: Head::Reader(Box::new(ReaderHead {
                             entry,
@@ -359,16 +365,30 @@ impl<'a> Chain<'a> {
 
 impl ReaderHead<'_> {
     /// The reader's call, with its name. A path that Python reads as a pattern needs
-    /// `glob=False`.
+    /// `glob=False`, and where the entry has no `glob`, its pattern characters written in
+    /// brackets, each of which the call holds as the character.
     fn made(&self, policy: TimeZonePolicy) -> Result<MadeReader, ReadError> {
         let group = &self.function;
-        let (call, spans) = bind(self.entry, &self.arguments, group.name_span(), policy)?;
+        let (mut call, spans) = bind(self.entry, &self.arguments, group.name_span(), policy)?;
         if !self.literal_path
             && let Some(Value::Path(path)) = call.argument("source")
-            && is_a_pattern(path)
         {
-            let span = spans.locate(&[Segment::Parameter("source".to_owned())]);
-            return Err(ReadError::new(span, Problem::PathIsAPattern));
+            let refused = |problem| {
+                let span = spans.locate(&[Segment::Parameter("source".to_owned())]);
+                ReadError::new(span, problem)
+            };
+            if takes_glob(self.entry) {
+                if is_a_pattern(path) {
+                    return Err(refused(Problem::PathIsAPattern));
+                }
+            } else {
+                let name = unescaped(path).ok_or_else(|| {
+                    refused(Problem::PathHoldsAPattern {
+                        entry: self.entry.id().as_str(),
+                    })
+                })?;
+                call = with_source(self.entry, &call, &name);
+            }
         }
         Ok(MadeReader {
             call,
@@ -393,13 +413,77 @@ fn head_name<'a>(
     }
 }
 
+/// The characters for which Python reads a path as a pattern.
+const PATTERN_CHARACTERS: [char; 3] = ['*', '?', '['];
+
 /// Whether Python reads `path` as a pattern unless it is given `glob=False`.
 pub(crate) fn is_a_pattern(path: &str) -> bool {
-    path.contains(['*', '?', '['])
+    path.contains(PATTERN_CHARACTERS)
 }
 
-/// The arguments of a reader, the call of `group`, without `glob=False`, and whether it was
-/// given. A reader reads one file, so `glob=True` is refused, as is a `glob` in a dict.
+/// Whether `entry`, a reader entry, has Python's `glob`, which turns a pattern off.
+pub(crate) fn takes_glob(entry: &Entry) -> bool {
+    entry
+        .parameters()
+        .iter()
+        .any(|parameter| parameter.name() == "glob")
+}
+
+/// `path` as a pattern that names the file at `path` alone: each pattern character in brackets,
+/// such as `a[*].ndjson`, which Python reads as the name of the file where the reader has no
+/// `glob`.
+pub(crate) fn escaped(path: &str) -> String {
+    let mut written = String::with_capacity(path.len());
+    for character in path.chars() {
+        if PATTERN_CHARACTERS.contains(&character) {
+            written.push('[');
+            written.push(character);
+            written.push(']');
+        } else {
+            written.push(character);
+        }
+    }
+    written
+}
+
+/// The name of the one file that `written`, a pattern, names as [`escaped`] writes it, or `None`
+/// where a pattern character stands outside brackets of its own.
+fn unescaped(written: &str) -> Option<String> {
+    let mut name = String::with_capacity(written.len());
+    let mut characters = written.chars();
+    while let Some(character) = characters.next() {
+        match character {
+            '[' => {
+                let held = characters.next()?;
+                if !PATTERN_CHARACTERS.contains(&held) || characters.next()? != ']' {
+                    return None;
+                }
+                name.push(held);
+            }
+            '*' | '?' => return None,
+            other => name.push(other),
+        }
+    }
+    Some(name)
+}
+
+/// `call`, the call of a reader, with `path` as its `source`.
+pub(crate) fn with_source(entry: &'static Entry, call: &Call, path: &str) -> Call {
+    Call::from_parts(
+        entry.id().as_str(),
+        call.arguments()
+            .iter()
+            .map(|given| match given.parameter() {
+                "source" => NamedArgument::new("source", Value::Path(path.to_owned())),
+                _ => given.clone(),
+            })
+            .collect(),
+    )
+}
+
+/// The arguments of a reader that has `glob`, the call of `group`, without `glob=False`, and
+/// whether it was given. A reader reads one file, so `glob=True` is refused, as is a `glob` in a
+/// dict.
 fn without_glob(group: &Group<'_>) -> Result<(Vec<Argument>, bool), ReadError> {
     let (written, _) = group.called()?;
     let mut arguments = Vec::with_capacity(written.len());

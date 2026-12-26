@@ -7,13 +7,17 @@
 //! [`OUTSIDE`].
 //!
 //! [`Contents`] are the files that a grid of the Parquet reader crosses, [`CsvContents`] those
-//! that a grid of the CSV reader crosses, [`IpcContents`] those of the IPC reader and
-//! [`LineContents`] those of the reader of lines, each of a few rows. The caller gives the folder
-//! in which a run makes its own: an integration test gives `CARGO_TARGET_TMPDIR`.
+//! that a grid of the CSV reader crosses, [`IpcContents`] those of the IPC reader,
+//! [`LineContents`] those of the reader of lines and [`NdjsonContents`] and [`NdjsonValues`] those
+//! of the reader of JSON lines, each of a few rows or of the rows from which Polars infers the
+//! dtypes. The caller gives the folder in which a run makes its own: an integration test gives
+//! `CARGO_TARGET_TMPDIR`.
 //!
 //! No file of these lists ends the process of a run. An IPC file that states a length too large to
-//! allocate can end the process. So each damaged IPC file is one that Polars refuses or reads
-//! without a wrong length, as the tests of this module hold.
+//! allocate can end the process, so each damaged IPC file is one that Polars refuses or reads
+//! without a wrong length. A line of JSON with objects nested a few hundred deep can end it too, so
+//! no file of JSON lines of this module nests past [`DEEPEST_NESTING`]. The tests of this module
+//! hold both.
 
 use std::fs;
 use std::io;
@@ -977,13 +981,512 @@ impl LineContents {
     }
 }
 
+/// The deepest that a file of JSON lines of this module nests objects and lists, the object of the
+/// line counted.
+pub const DEEPEST_NESTING: usize = 4;
+
+/// The rows of [`NdjsonContents::Rows`].
+const NDJSON_ROWS: &[u8] = b"{\"n\":1,\"s\":\"a\"}\n{\"n\":2,\"s\":\"b\"}\n{\"n\":3,\"s\":\"c\"}\n";
+
+/// `gzip.compress` of [`NDJSON_ROWS`] with `mtime=0`, as Python gives it.
+const NDJSON_GZIP: &[u8] = &[
+    0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0x56, 0xca, 0x53, 0xb2, 0x32,
+    0xd4, 0x51, 0x2a, 0x56, 0xb2, 0x52, 0x4a, 0x54, 0xaa, 0xe5, 0xaa, 0x06, 0xf1, 0x8d, 0x20, 0xfc,
+    0x24, 0x18, 0xdf, 0x18, 0xc2, 0x4f, 0x06, 0xf2, 0x01, 0x2b, 0x1a, 0x52, 0xf7, 0x30, 0x00, 0x00,
+    0x00,
+];
+
+/// Two gzip members, the first of the first two lines of [`NDJSON_ROWS`] and the second of the
+/// last, as `gzip.compress` with `mtime=0` gives each.
+const NDJSON_GZIP_MEMBERS: &[u8] = &[
+    0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0x56, 0xca, 0x53, 0xb2, 0x32,
+    0xd4, 0x51, 0x2a, 0x56, 0xb2, 0x52, 0x4a, 0x54, 0xaa, 0xe5, 0xaa, 0x06, 0xf1, 0x8d, 0x20, 0xfc,
+    0x24, 0x20, 0x1f, 0x00, 0xd6, 0xef, 0x87, 0x6b, 0x20, 0x00, 0x00, 0x00, 0x1f, 0x8b, 0x08, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0x56, 0xca, 0x53, 0xb2, 0x32, 0xd6, 0x51, 0x2a, 0x56,
+    0xb2, 0x52, 0x4a, 0x56, 0xaa, 0xe5, 0x02, 0x00, 0x45, 0x00, 0xd2, 0x67, 0x10, 0x00, 0x00, 0x00,
+];
+
+/// `zlib.compress` of [`NDJSON_ROWS`], as Python gives it.
+const NDJSON_ZLIB: &[u8] = &[
+    0x78, 0x9c, 0xab, 0x56, 0xca, 0x53, 0xb2, 0x32, 0xd4, 0x51, 0x2a, 0x56, 0xb2, 0x52, 0x4a, 0x54,
+    0xaa, 0xe5, 0xaa, 0x06, 0xf1, 0x8d, 0x20, 0xfc, 0x24, 0x18, 0xdf, 0x18, 0xc2, 0x4f, 0x06, 0xf2,
+    0x01, 0x22, 0xa5, 0x0b, 0xaa,
+];
+
+/// `compression.zstd.compress` of [`NDJSON_ROWS`], as Python gives it.
+const NDJSON_ZSTD: &[u8] = &[
+    0x28, 0xb5, 0x2f, 0xfd, 0x20, 0x30, 0x1d, 0x01, 0x00, 0xb8, 0x7b, 0x22, 0x6e, 0x22, 0x3a, 0x31,
+    0x2c, 0x22, 0x73, 0x22, 0x3a, 0x22, 0x61, 0x22, 0x7d, 0x0a, 0x32, 0x62, 0x33, 0x63, 0x22, 0x7d,
+    0x0a, 0x04, 0x00, 0x60, 0x08, 0x20, 0x07, 0x86, 0x99, 0x6b, 0x82, 0x01,
+];
+
+/// How the lines and the bytes of a file of a grid of the reader of JSON lines are written. Where
+/// a variant names no other keys, each line is an object of the keys `n` and `s`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NdjsonContents {
+    /// Three rows.
+    Rows,
+    /// Rows whose last line has no line end.
+    NoLastLineEnd,
+    /// Lines that end with `\r\n`.
+    CrlfLineEnds,
+    /// Lines that end with `\r` alone.
+    CrLineEnds,
+    /// No byte.
+    Empty,
+    /// One line end and no other byte.
+    OneLineEnd,
+    /// Lines of spaces, tabs and `\r` alone.
+    BlankLinesAlone,
+    /// An empty line before the rows.
+    BlankLinesAtTheStart,
+    /// An empty line and a line of spaces among the rows.
+    BlankLinesInTheMiddle,
+    /// Two empty lines after the rows.
+    BlankLinesAtTheEnd,
+    /// A line of U+00A0.
+    NoBreakSpaceLine,
+    /// A line of a form feed.
+    FormFeedLine,
+    /// A byte order mark before the rows.
+    ByteOrderMark,
+    /// A byte order mark and no other byte.
+    ByteOrderMarkAlone,
+    /// A byte order mark before the second line.
+    ByteOrderMarkOnTheSecondLine,
+    /// A last line cut inside its object.
+    CutLine,
+    /// Two objects on one line.
+    TwoObjectsOnALine,
+    /// A line that ends with a comma.
+    TrailingComma,
+    /// The value `NaN`.
+    NotANumber,
+    /// A string in single quotes.
+    SingleQuotes,
+    /// A list of objects on one line.
+    Array,
+    /// Lines of numbers.
+    NumberLines,
+    /// A line `null` after a row.
+    NullLine,
+    /// Objects of no key.
+    EmptyObjects,
+    /// A key twice in a line, and then the other key first.
+    RepeatedKey,
+    /// Lines each without one of the keys.
+    RowsWithoutAKey,
+    /// Rows with a third key, `index`, which a row index can name.
+    IndexColumn,
+    /// A key that is empty.
+    EmptyKey,
+    /// A tab inside a string.
+    RawTab,
+    /// The escape of a high surrogate alone.
+    LoneSurrogate,
+    /// A string that is not UTF-8.
+    NotUtf8,
+    /// Lines of UTF-16.
+    Utf16,
+    /// [`Rows`](Self::Rows) compressed with gzip.
+    Gzip,
+    /// [`Rows`](Self::Rows) compressed as two gzip members.
+    TwoGzipMembers,
+    /// [`Rows`](Self::Rows) compressed with zlib.
+    Zlib,
+    /// [`Rows`](Self::Rows) compressed with zstd.
+    Zstd,
+    /// The first half of [`Gzip`](Self::Gzip).
+    CutGzip,
+    /// The first half of [`Zstd`](Self::Zstd).
+    CutZstd,
+    /// [`Gzip`](Self::Gzip) with a byte of its compressed data changed.
+    DamagedGzip,
+    /// [`Zstd`](Self::Zstd) with the header of its block changed.
+    DamagedZstd,
+    /// The first half of [`Zlib`](Self::Zlib), which reads with no error in the pinned release.
+    CutZlib,
+    /// Text that begins `x^`, which is how a zlib stream can begin.
+    BeginsAsZlib,
+    /// A file of another format: CSV.
+    Csv,
+    /// A file of another format: Parquet.
+    Parquet,
+    /// A file of another format: an Arrow IPC file.
+    Ipc,
+}
+
+impl NdjsonContents {
+    /// Every kind of contents.
+    pub const ALL: [Self; 45] = [
+        Self::Rows,
+        Self::NoLastLineEnd,
+        Self::CrlfLineEnds,
+        Self::CrLineEnds,
+        Self::Empty,
+        Self::OneLineEnd,
+        Self::BlankLinesAlone,
+        Self::BlankLinesAtTheStart,
+        Self::BlankLinesInTheMiddle,
+        Self::BlankLinesAtTheEnd,
+        Self::NoBreakSpaceLine,
+        Self::FormFeedLine,
+        Self::ByteOrderMark,
+        Self::ByteOrderMarkAlone,
+        Self::ByteOrderMarkOnTheSecondLine,
+        Self::CutLine,
+        Self::TwoObjectsOnALine,
+        Self::TrailingComma,
+        Self::NotANumber,
+        Self::SingleQuotes,
+        Self::Array,
+        Self::NumberLines,
+        Self::NullLine,
+        Self::EmptyObjects,
+        Self::RepeatedKey,
+        Self::RowsWithoutAKey,
+        Self::IndexColumn,
+        Self::EmptyKey,
+        Self::RawTab,
+        Self::LoneSurrogate,
+        Self::NotUtf8,
+        Self::Utf16,
+        Self::Gzip,
+        Self::TwoGzipMembers,
+        Self::Zlib,
+        Self::Zstd,
+        Self::CutGzip,
+        Self::CutZstd,
+        Self::DamagedGzip,
+        Self::DamagedZstd,
+        Self::CutZlib,
+        Self::BeginsAsZlib,
+        Self::Csv,
+        Self::Parquet,
+        Self::Ipc,
+    ];
+
+    /// The label of the contents on an axis.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Rows => "rows",
+            Self::NoLastLineEnd => "no last line end",
+            Self::CrlfLineEnds => "CRLF line ends",
+            Self::CrLineEnds => "CR line ends",
+            Self::Empty => "an empty file",
+            Self::OneLineEnd => "one line end",
+            Self::BlankLinesAlone => "blank lines alone",
+            Self::BlankLinesAtTheStart => "blank lines at the start",
+            Self::BlankLinesInTheMiddle => "blank lines in the middle",
+            Self::BlankLinesAtTheEnd => "blank lines at the end",
+            Self::NoBreakSpaceLine => "a line of a no-break space",
+            Self::FormFeedLine => "a line of a form feed",
+            Self::ByteOrderMark => "a byte order mark",
+            Self::ByteOrderMarkAlone => "a byte order mark alone",
+            Self::ByteOrderMarkOnTheSecondLine => "a byte order mark on the second line",
+            Self::CutLine => "a cut line",
+            Self::TwoObjectsOnALine => "two objects on a line",
+            Self::TrailingComma => "a trailing comma",
+            Self::NotANumber => "NaN",
+            Self::SingleQuotes => "single quotes",
+            Self::Array => "a list of objects",
+            Self::NumberLines => "lines of numbers",
+            Self::NullLine => "a line of null",
+            Self::EmptyObjects => "objects of no key",
+            Self::RepeatedKey => "a repeated key",
+            Self::RowsWithoutAKey => "rows without a key",
+            Self::IndexColumn => "a column named `index`",
+            Self::EmptyKey => "an empty key",
+            Self::RawTab => "a tab inside a string",
+            Self::LoneSurrogate => "a lone surrogate",
+            Self::NotUtf8 => "bytes that are not UTF-8",
+            Self::Utf16 => "UTF-16",
+            Self::Gzip => "gzip",
+            Self::TwoGzipMembers => "two gzip members",
+            Self::Zlib => "zlib",
+            Self::Zstd => "zstd",
+            Self::CutGzip => "a cut gzip file",
+            Self::CutZstd => "a cut zstd file",
+            Self::DamagedGzip => "a damaged gzip file",
+            Self::DamagedZstd => "a damaged zstd file",
+            Self::CutZlib => "a cut zlib file",
+            Self::BeginsAsZlib => "text that begins `x^`",
+            Self::Csv => "a CSV file",
+            Self::Parquet => "a Parquet file",
+            Self::Ipc => "an IPC file",
+        }
+    }
+
+    /// The bytes of a file of these contents.
+    #[must_use]
+    pub fn bytes(self) -> Vec<u8> {
+        let text: &[u8] = match self {
+            Self::Rows => NDJSON_ROWS,
+            Self::NoLastLineEnd => b"{\"n\":1,\"s\":\"a\"}\n{\"n\":2,\"s\":\"b\"}",
+            Self::CrlfLineEnds => b"{\"n\":1,\"s\":\"a\"}\r\n{\"n\":2,\"s\":\"b\"}\r\n",
+            Self::CrLineEnds => b"{\"n\":1,\"s\":\"a\"}\r{\"n\":2,\"s\":\"b\"}\r",
+            Self::Empty => b"",
+            Self::OneLineEnd => b"\n",
+            Self::BlankLinesAlone => b"\n \t\r\n\n",
+            Self::BlankLinesAtTheStart => {
+                b"\n{\"n\":1,\"s\":\"a\"}\n{\"n\":2,\"s\":\"b\"}\n{\"n\":3,\"s\":\"c\"}\n"
+            }
+            Self::BlankLinesInTheMiddle => {
+                b"{\"n\":1,\"s\":\"a\"}\n\n  \n{\"n\":2,\"s\":\"b\"}\n{\"n\":3,\"s\":\"c\"}\n"
+            }
+            Self::BlankLinesAtTheEnd => {
+                b"{\"n\":1,\"s\":\"a\"}\n{\"n\":2,\"s\":\"b\"}\n{\"n\":3,\"s\":\"c\"}\n\n\n"
+            }
+            Self::NoBreakSpaceLine => b"{\"n\":1,\"s\":\"a\"}\n\xc2\xa0\n",
+            Self::FormFeedLine => b"{\"n\":1,\"s\":\"a\"}\n\x0c\n",
+            Self::ByteOrderMark => b"\xef\xbb\xbf{\"n\":1,\"s\":\"a\"}\n",
+            Self::ByteOrderMarkAlone => BYTE_ORDER_MARK,
+            Self::ByteOrderMarkOnTheSecondLine => {
+                b"{\"n\":1,\"s\":\"a\"}\n\xef\xbb\xbf{\"n\":2,\"s\":\"b\"}\n"
+            }
+            Self::CutLine => b"{\"n\":1,\"s\":\"a\"}\n{\"n\":2,\"s\":",
+            Self::TwoObjectsOnALine => b"{\"n\":1,\"s\":\"a\"}{\"n\":2,\"s\":\"b\"}\n",
+            Self::TrailingComma => b"{\"n\":1,\"s\":\"a\"},\n",
+            Self::NotANumber => b"{\"n\":NaN,\"s\":\"a\"}\n",
+            Self::SingleQuotes => b"{\"n\":1,\"s\":'a'}\n",
+            Self::Array => b"[{\"n\":1,\"s\":\"a\"}]\n",
+            Self::NumberLines => b"1\n2\n",
+            Self::NullLine => b"{\"n\":1,\"s\":\"a\"}\nnull\n",
+            Self::EmptyObjects => b"{}\n{}\n{}\n",
+            Self::RepeatedKey => {
+                b"{\"n\":1,\"n\":2,\"s\":\"a\"}\n{\"s\":\"b\",\"n\":3,\"s\":\"c\"}\n"
+            }
+            Self::RowsWithoutAKey => b"{\"n\":1,\"s\":\"a\"}\n{\"n\":2}\n{\"s\":\"c\"}\n",
+            Self::IndexColumn => {
+                b"{\"n\":1,\"s\":\"a\",\"index\":7}\n{\"n\":2,\"s\":\"b\",\"index\":8}\n"
+            }
+            Self::EmptyKey => b"{\"n\":1,\"s\":\"a\",\"\":2}\n",
+            Self::RawTab => b"{\"n\":1,\"s\":\"a\tb\"}\n",
+            Self::LoneSurrogate => b"{\"n\":1,\"s\":\"\\ud800\"}\n",
+            Self::NotUtf8 => b"{\"n\":1,\"s\":\"\xff\"}\n",
+            Self::Utf16 => b"\xff\xfe{\0}\0\n\0",
+            Self::Gzip => NDJSON_GZIP,
+            Self::TwoGzipMembers => NDJSON_GZIP_MEMBERS,
+            Self::Zlib => NDJSON_ZLIB,
+            Self::Zstd => NDJSON_ZSTD,
+            Self::CutGzip => &NDJSON_GZIP[..NDJSON_GZIP.len() / 2],
+            Self::CutZstd => &NDJSON_ZSTD[..NDJSON_ZSTD.len() / 2],
+            Self::DamagedGzip => {
+                let mut bytes = NDJSON_GZIP.to_vec();
+                bytes[NDJSON_GZIP.len() / 2] ^= 0xff;
+                return bytes;
+            }
+            // The byte after the header of the frame begins the header of its one block.
+            Self::DamagedZstd => {
+                let mut bytes = NDJSON_ZSTD.to_vec();
+                bytes[6] ^= 0xff;
+                return bytes;
+            }
+            Self::CutZlib => &NDJSON_ZLIB[..NDJSON_ZLIB.len() / 2],
+            Self::BeginsAsZlib => b"x^{\"n\":1,\"s\":\"a\"}\n",
+            Self::Csv => CSV_ROWS,
+            Self::Parquet => return parquet(rows()),
+            Self::Ipc => return ipc(rows()),
+        };
+        text.to_vec()
+    }
+}
+
+/// What the values of a file of JSON lines are, which decide the dtypes that Polars infers. Each
+/// line is an object of the keys `n` and `s`, and the values of `n` are those that the name says
+/// where it names no other key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NdjsonValues {
+    /// A column of each dtype that one value infers: `Boolean`, `Int64`, `Float64`, `String`, a
+    /// date in a string, `Null`, `Int128`, lists and a `Struct`.
+    OneOfEach,
+    /// An integer past `Int128`.
+    PastInt128,
+    /// An integer past `UInt128`.
+    PastUInt128,
+    /// A float past `Float64`.
+    PastFloat64,
+    /// Objects of no key and lists of objects of different keys.
+    Objects,
+    /// A list of a `Boolean` and an integer.
+    ListOfBooleanAndInteger,
+    /// A list of an integer and a list.
+    ListOfIntegerAndList,
+    /// A list of a list of an integer and a list of a float.
+    ListOfListsOfTwoDtypes,
+    /// A list of two objects whose key holds an integer in one and a string in the other.
+    ListOfObjectsOfTwoDtypes,
+    /// An integer and then a float.
+    IntegerThenFloat,
+    /// An integer and then a string.
+    IntegerThenString,
+    /// A `Boolean` and then a string.
+    BooleanThenString,
+    /// A list and then a string.
+    ListThenString,
+    /// `null` and then an integer.
+    NullThenInteger,
+    /// Objects of different keys.
+    ObjectThenObject,
+    /// An integer and then a `Boolean`.
+    IntegerThenBoolean,
+    /// A float and then a `Boolean`.
+    FloatThenBoolean,
+    /// An integer and then a list.
+    IntegerThenList,
+    /// An object and then a list.
+    ObjectThenList,
+    /// An integer and then an object.
+    IntegerThenObject,
+    /// Integers in the rows that infer their dtype, and then a float past them.
+    LateFloat,
+    /// Strings in the rows that infer their dtype, and then two numbers and an object past them.
+    LateValueIntoString,
+    /// Nulls in the rows that infer their dtype, and then an integer past them.
+    LateValueIntoNull,
+    /// A key that the first line past the rows that infer the dtypes holds.
+    LateKey,
+    /// A key of a `Struct` that the first line past those rows holds.
+    LateStructKey,
+}
+
+/// The count of rows from which `scan_ndjson` infers the dtypes by default.
+const NDJSON_INFERRED_ROWS: usize = 100;
+
+/// A line of `n` and `s` for each of `values`, each written as JSON writes it.
+fn json_lines_of(values: &[&str]) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for value in values {
+        bytes.extend_from_slice(format!("{{\"n\":{value},\"s\":\"a\"}}\n").as_bytes());
+    }
+    bytes
+}
+
+/// The rows that infer the dtypes of the value `first` of `n`, and then the lines `later`.
+fn after_the_inferred_rows(first: &str, later: &[u8]) -> Vec<u8> {
+    let mut bytes = json_lines_of(&vec![first; NDJSON_INFERRED_ROWS]);
+    bytes.extend_from_slice(later);
+    bytes
+}
+
+impl NdjsonValues {
+    /// Every kind of values.
+    pub const ALL: [Self; 25] = [
+        Self::OneOfEach,
+        Self::PastInt128,
+        Self::PastUInt128,
+        Self::PastFloat64,
+        Self::Objects,
+        Self::ListOfBooleanAndInteger,
+        Self::ListOfIntegerAndList,
+        Self::ListOfListsOfTwoDtypes,
+        Self::ListOfObjectsOfTwoDtypes,
+        Self::IntegerThenFloat,
+        Self::IntegerThenString,
+        Self::BooleanThenString,
+        Self::ListThenString,
+        Self::NullThenInteger,
+        Self::ObjectThenObject,
+        Self::IntegerThenBoolean,
+        Self::FloatThenBoolean,
+        Self::IntegerThenList,
+        Self::ObjectThenList,
+        Self::IntegerThenObject,
+        Self::LateFloat,
+        Self::LateValueIntoString,
+        Self::LateValueIntoNull,
+        Self::LateKey,
+        Self::LateStructKey,
+    ];
+
+    /// The label of the values on an axis.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::OneOfEach => "one value of each dtype",
+            Self::PastInt128 => "an integer past Int128",
+            Self::PastUInt128 => "an integer past UInt128",
+            Self::PastFloat64 => "a float past Float64",
+            Self::Objects => "objects of no key and lists of objects",
+            Self::ListOfBooleanAndInteger => "a list of a Boolean and an integer",
+            Self::ListOfIntegerAndList => "a list of an integer and a list",
+            Self::ListOfListsOfTwoDtypes => "a list of lists of two dtypes",
+            Self::ListOfObjectsOfTwoDtypes => "a list of objects of two dtypes",
+            Self::IntegerThenFloat => "an integer then a float",
+            Self::IntegerThenString => "an integer then a string",
+            Self::BooleanThenString => "a Boolean then a string",
+            Self::ListThenString => "a list then a string",
+            Self::NullThenInteger => "null then an integer",
+            Self::ObjectThenObject => "objects of different keys",
+            Self::IntegerThenBoolean => "an integer then a Boolean",
+            Self::FloatThenBoolean => "a float then a Boolean",
+            Self::IntegerThenList => "an integer then a list",
+            Self::ObjectThenList => "an object then a list",
+            Self::IntegerThenObject => "an integer then an object",
+            Self::LateFloat => "a late float",
+            Self::LateValueIntoString => "a late value into a String",
+            Self::LateValueIntoNull => "a late value into Null",
+            Self::LateKey => "a late key",
+            Self::LateStructKey => "a late key of a Struct",
+        }
+    }
+
+    /// The bytes of a file of these values.
+    #[must_use]
+    pub fn bytes(self) -> Vec<u8> {
+        match self {
+            Self::OneOfEach => b"{\"n\":1,\"s\":\"a\",\"b\":true,\"f\":1.5,\"d\":\"2024-03-05\",\"e\":null,\"big\":9223372036854775808,\"l\":[1,1.5],\"m\":[1,\"x\"],\"z\":[],\"o\":{\"x\":1}}\n".to_vec(),
+            Self::PastInt128 => json_lines_of(&["170141183460469231731687303715884105728"]),
+            Self::PastUInt128 => json_lines_of(&["340282366920938463463374607431768211456"]),
+            Self::PastFloat64 => json_lines_of(&["1e400"]),
+            Self::Objects => json_lines_of(&[
+                r#"{"e":{},"l":[{"x":1},{"y":2}]}"#,
+                r#"{"e":{},"l":[]}"#,
+            ]),
+            Self::ListOfBooleanAndInteger => json_lines_of(&["[true,1]"]),
+            Self::ListOfIntegerAndList => json_lines_of(&["[1,[2]]"]),
+            Self::ListOfListsOfTwoDtypes => json_lines_of(&["[[1],[1.5]]"]),
+            Self::ListOfObjectsOfTwoDtypes => json_lines_of(&[r#"[{"x":1},{"x":"a"}]"#]),
+            Self::IntegerThenFloat => json_lines_of(&["1", "1.5"]),
+            Self::IntegerThenString => json_lines_of(&["1", r#""x""#]),
+            Self::BooleanThenString => json_lines_of(&["true", r#""x""#]),
+            Self::ListThenString => json_lines_of(&["[1]", r#""x""#]),
+            Self::NullThenInteger => json_lines_of(&["null", "1"]),
+            Self::ObjectThenObject => json_lines_of(&[r#"{"x":1}"#, r#"{"y":2}"#]),
+            Self::IntegerThenBoolean => json_lines_of(&["1", "true"]),
+            Self::FloatThenBoolean => json_lines_of(&["1.5", "true"]),
+            Self::IntegerThenList => json_lines_of(&["1", "[1]"]),
+            Self::ObjectThenList => json_lines_of(&[r#"{"x":1}"#, "[1]"]),
+            Self::IntegerThenObject => json_lines_of(&["1", r#"{"x":1}"#]),
+            Self::LateFloat => after_the_inferred_rows("1", &json_lines_of(&["1.5"])),
+            Self::LateValueIntoString => after_the_inferred_rows(
+                r#""x""#,
+                &json_lines_of(&["1.50", "1e3", r#"{"x":1}"#]),
+            ),
+            Self::LateValueIntoNull => after_the_inferred_rows("null", &json_lines_of(&["1"])),
+            Self::LateKey => after_the_inferred_rows("1", b"{\"n\":2,\"s\":\"b\",\"x\":3}\n"),
+            Self::LateStructKey => after_the_inferred_rows(
+                r#"{"x":1}"#,
+                &json_lines_of(&[r#"{"x":2,"y":3}"#]),
+            ),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::Cursor;
 
-    use polars::prelude::{DataType, IpcReader, SerReader};
+    use polars::prelude::{
+        DataType, IpcReader, LazyFileListReader, LazyFrame, LazyJsonLineReader, PlRefPath,
+        SerReader,
+    };
 
-    use super::{BYTE_ORDER_MARK, IPC_MAGIC, IpcContents, every_dtype};
+    use super::{
+        BYTE_ORDER_MARK, DEEPEST_NESTING, IPC_MAGIC, IpcContents, NDJSON_ROWS, NdjsonContents,
+        NdjsonValues, every_dtype,
+    };
     use crate::dtype_samples::dtype_samples;
 
     /// The bytes that mark the start of each message of an IPC file, before its length.
@@ -1088,6 +1591,83 @@ mod tests {
                 .expect("Polars reads what it writes");
             assert_eq!(read.schema(), written.schema());
             assert!(read.equals_missing(&written), "{read}");
+        }
+    }
+
+    /// The deepest nesting of objects and lists of `bytes`, outside its strings.
+    fn depth_of(bytes: &[u8]) -> usize {
+        let (mut depth, mut deepest, mut string, mut escaped) = (0_usize, 0, false, false);
+        for &byte in bytes {
+            match byte {
+                _ if escaped => escaped = false,
+                b'\\' if string => escaped = true,
+                b'"' => string = !string,
+                b'{' | b'[' if !string => {
+                    depth += 1;
+                    deepest = deepest.max(depth);
+                }
+                b'}' | b']' if !string => depth = depth.saturating_sub(1),
+                b'\n' if !string => depth = 0,
+                _ => {}
+            }
+        }
+        deepest
+    }
+
+    /// A line of JSON with objects nested a few hundred deep ends the process that reads it, so
+    /// each file of JSON lines of this module is of the fixed lists, whose greatest depth this
+    /// holds. The compressed files are of the rows of the file of rows, whatever bytes they are.
+    #[test]
+    fn no_file_of_json_lines_nests_past_the_greatest_depth() {
+        use NdjsonContents as C;
+        let mut deepest = 0;
+        for contents in NdjsonContents::ALL {
+            let text = match contents {
+                C::Gzip
+                | C::TwoGzipMembers
+                | C::Zlib
+                | C::Zstd
+                | C::CutGzip
+                | C::CutZstd
+                | C::DamagedGzip
+                | C::DamagedZstd
+                | C::CutZlib => NDJSON_ROWS.to_vec(),
+                // Not JSON lines: Polars refuses it as broken.
+                C::Parquet | C::Ipc => continue,
+                _ => contents.bytes(),
+            };
+            deepest = deepest.max(depth_of(&text));
+        }
+        for values in NdjsonValues::ALL {
+            deepest = deepest.max(depth_of(&values.bytes()));
+        }
+        assert_eq!(deepest, DEEPEST_NESTING);
+    }
+
+    #[test]
+    fn each_compressed_file_of_json_lines_holds_the_rows() {
+        let _session = dageist_polars::PolarsSession::start();
+        let folder = super::Folder::new(&std::env::temp_dir(), "dageist-ndjson-bytes")
+            .expect("a folder of this test");
+        let rows_of = |contents: NdjsonContents| {
+            let path = folder
+                .write(contents.label(), &contents.bytes())
+                .expect("a file of the test");
+            let path = path.to_str().expect("a UTF-8 path");
+            LazyJsonLineReader::new(PlRefPath::new(path))
+                .finish()
+                .and_then(LazyFrame::collect)
+                .expect("the rows")
+        };
+        let rows = rows_of(NdjsonContents::Rows);
+        assert_eq!(rows.height(), 3);
+        for contents in [
+            NdjsonContents::Gzip,
+            NdjsonContents::TwoGzipMembers,
+            NdjsonContents::Zlib,
+            NdjsonContents::Zstd,
+        ] {
+            assert!(rows_of(contents).equals(&rows), "{}", contents.label());
         }
     }
 }

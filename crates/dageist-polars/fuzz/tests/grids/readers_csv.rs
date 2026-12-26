@@ -1077,7 +1077,7 @@ fn known_of_the_columns() -> Vec<Known<Kind>> {
             &LENGTHS_HELD_BACK,
             "Polars reserves memory for the rows of an `infer_schema_length` before it reads one, \
              so the harness does not ask it of one past 1,000,000; dageist refuses it",
-            "`infer_schema_length` must be at most",
+            "`infer_schema_length` of `scan_csv` must be at most",
         ),
     ]);
     lines

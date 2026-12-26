@@ -30,6 +30,7 @@ mod many_patterns;
 mod match_to_schema;
 mod maths;
 mod names;
+mod ndjson_reader;
 mod nulls;
 mod parsing;
 mod ranges;

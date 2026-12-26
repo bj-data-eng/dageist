@@ -200,7 +200,7 @@ grid or a test can ask Polars of such a call. The [rule for a guard](../SKILL.md
 the fuzz skill. The module doc of each guard of the harness holds its bounds:
 
 - [`infer_length.rs`](../../../../crates/dageist-polars/fuzz/src/infer_length.rs) bounds the
-  `infer_schema_length` of a reader, for which Polars reserves memory before it reads a line.
+  `infer_schema_length` of `scan_csv`, for which Polars reserves memory before it reads a line.
 - [`sample.rs`](../../../../crates/dageist-polars/fuzz/src/sample.rs) bounds a sample with
   replacement, which draws all its values at once.
 - [`range_size.rs`](../../../../crates/dageist-polars/fuzz/src/range_size.rs) bounds the ranges for

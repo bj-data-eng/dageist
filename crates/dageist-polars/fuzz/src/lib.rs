@@ -21,8 +21,8 @@
 //! - [`files`] makes the files that the grids of the reader entries read, in a folder of their own.
 //! - [`dtype_samples`] are the dtypes of a document, each with the fields that a file of a reader
 //!   holds of it.
-//! - [`infer_length`] reads the `infer_schema_length` of a reader before Polars is asked of a case
-//!   that holds it, which reserves memory for that many rows before it reads one.
+//! - [`infer_length`] reads the `infer_schema_length` of `scan_csv` before Polars is asked of a
+//!   case that holds it, which reserves memory for that many rows before it reads one.
 //! - [`range_size`] reads the size of a range for each row before Polars is asked of a case that
 //!   holds one, which makes every list it is told to.
 //! - [`repeat_size`] reads the size of the lists of `repeat_by` before Polars is asked of a case

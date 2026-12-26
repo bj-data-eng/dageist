@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use dageist_catalog::allowed::{rule_refusal, rule_refusal_because};
 use dageist_catalog::call::{INFER_SCHEMA_LENGTH_BOUND, path_refused};
-use dageist_catalog::{DefaultValue, Parameter};
+use dageist_catalog::{DefaultValue, LengthLimit, Parameter};
 use dageist_engine_contract::{BuildError, Call, Location, Refusal, Rule, Segment, Value};
 
 /// The parameter of a reader that names its file.
@@ -70,11 +70,14 @@ impl std::error::Error for ReaderRefusal {}
 pub fn reader_file(call: &Call, folder: Option<&Path>) -> Result<PathBuf, ReaderRefusal> {
     let path = path_of(call, folder)?;
     // The arguments in the order in which Python refuses them: the bytes and the policies that
-    // the wrapper of `scan_csv` checks, then the unsigned integers of the binding, and then what
-    // only dageist checks. A parameter that the entry lacks is not given.
+    // the wrapper of `scan_csv` checks, then the `infer_schema_length` below 1 that the wrapper
+    // and then the binding of `scan_ndjson` refuse before any other argument, then the unsigned
+    // integers of a binding, and then what only dageist checks. A parameter that the entry lacks
+    // is not given.
     judge_byte(call, "separator", CsvByte::One)?;
     judge_byte(call, "quote_char", CsvByte::OneOrNone)?;
     judge_extra_columns(call)?;
+    judge_positive_length(call)?;
     judge_counts(call)?;
     judge_row_index(call)?;
     judge_byte(call, "eol_char", CsvByte::One)?;
@@ -208,8 +211,9 @@ fn judge_comment_prefix(call: &Call) -> Result<(), ReaderRefusal> {
     }
 }
 
-/// The parameters of a reader that count rows or lines, in the order of Python's binding, which
-/// takes each as an unsigned integer.
+/// The parameters of a reader that count rows or lines, in the order of the binding of
+/// `scan_csv`, which takes each as an unsigned integer. The other readers have at most one of them
+/// that a negative integer reaches here.
 const COUNTS: [&str; 5] = [
     "skip_rows",
     "skip_lines",
@@ -227,10 +231,37 @@ fn infers_dtypes(call: &Call) -> bool {
     )
 }
 
+/// The parameter of a reader that says how many rows Polars infers dtypes from.
+const INFER_SCHEMA_LENGTH: &str = "infer_schema_length";
+
+/// Whether the reader that `call` calls refuses what `limit` names of its
+/// `infer_schema_length`.
+fn limits_its_length(call: &Call, limit: LengthLimit) -> bool {
+    declared_of(call, INFER_SCHEMA_LENGTH).and_then(Parameter::length_limit) == Some(limit)
+}
+
+/// Refuses an `infer_schema_length` below 1 of a reader for which Python refuses it.
+fn judge_positive_length(call: &Call) -> Result<(), ReaderRefusal> {
+    match call.argument(INFER_SCHEMA_LENGTH) {
+        Some(Value::Integer(length))
+            if *length < 1 && limits_its_length(call, LengthLimit::Positive) =>
+        {
+            Err(ReaderRefusal::at(
+                INFER_SCHEMA_LENGTH,
+                rule_refusal_because(
+                    Rule::InferSchemaLengthIsPositive,
+                    &format_args!("`infer_schema_length` is `{length}`."),
+                ),
+            ))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Refuses a negative count.
 fn judge_counts(call: &Call) -> Result<(), ReaderRefusal> {
     for parameter in COUNTS {
-        if parameter == "infer_schema_length" && !infers_dtypes(call) {
+        if parameter == INFER_SCHEMA_LENGTH && !infers_dtypes(call) {
             continue;
         }
         if let Some(Value::Integer(count)) = call.argument(parameter)
@@ -248,17 +279,18 @@ fn judge_counts(call: &Call) -> Result<(), ReaderRefusal> {
     Ok(())
 }
 
-/// Refuses an `infer_schema_length` past the bound where Polars reads it: where the call infers
-/// dtypes and gives no `schema`.
+/// Refuses an `infer_schema_length` past the bound where Polars reserves memory for that many
+/// rows: where the call of such a reader infers dtypes and gives no `schema`.
 fn judge_infer_schema_length(call: &Call) -> Result<(), ReaderRefusal> {
-    match call.argument("infer_schema_length") {
+    match call.argument(INFER_SCHEMA_LENGTH) {
         Some(Value::Integer(length))
             if *length > INFER_SCHEMA_LENGTH_BOUND
+                && limits_its_length(call, LengthLimit::Reserved)
                 && infers_dtypes(call)
                 && call.argument("schema").is_none() =>
         {
             Err(ReaderRefusal::at(
-                "infer_schema_length",
+                INFER_SCHEMA_LENGTH,
                 rule_refusal_because(
                     Rule::InferSchemaLengthIsBounded,
                     &format_args!("`infer_schema_length` is `{length}`."),
@@ -421,8 +453,8 @@ fn judge_new_columns_beside_schema(call: &Call) -> Result<(), ReaderRefusal> {
     Ok(())
 }
 
-/// Refuses a dtype of `schema` or `schema_overrides` of which Polars reads no value from the file
-/// of the reader, as the parameter of its entry says.
+/// Refuses a dtype of `schema` or `schema_overrides` into which the reader parses no text of its
+/// file, as the parameter of its entry says.
 fn judge_dtypes(call: &Call) -> Result<(), ReaderRefusal> {
     let reader = call.entry_id().rsplit('.').next().unwrap_or_default();
     for parameter in ["schema", "schema_overrides"] {
@@ -443,8 +475,7 @@ fn judge_dtypes(call: &Call) -> Result<(), ReaderRefusal> {
                     rule_refusal_because(
                         Rule::ReaderReadsTheDtype,
                         &format_args!(
-                            "`{parameter}` gives `{name}` the dtype `{dtype}`, of which `{reader}` \
-                             reads no value."
+                            "`{parameter}` of `{reader}` gives `{name}` the dtype `{dtype}`."
                         ),
                     ),
                 );

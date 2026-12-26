@@ -45,8 +45,11 @@
 //! )
 //! ```
 //!
-//! Python reads a path that holds `*`, `?` or `[` as a pattern, so such a path is written with
-//! `glob=False`. Reading drops `glob=False` and refuses another `glob`.
+//! Python reads a path that holds `*`, `?` or `[` as a pattern. A reader that has `glob`, such as
+//! `pl.scan_parquet`, writes such a path with `glob=False`; reading drops `glob=False` and refuses
+//! another `glob`. A reader that has no `glob`, `pl.scan_ndjson`, writes each of these characters
+//! in brackets, as `[*]`, `[?]` and `[[]`, and reads the path back as the name of the file. It
+//! refuses such a character outside those brackets, and any `glob`.
 //!
 //! A step that puts the table of the steps together with other tables is a function of them,
 //! written around the steps before it, which are the first item of its list:

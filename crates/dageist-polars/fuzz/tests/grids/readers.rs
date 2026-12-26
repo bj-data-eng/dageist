@@ -25,7 +25,8 @@
 //!
 //! The forms of a path, the steps, what is asked and the judge of a cell are those of each reader
 //! entry: `readers_csv.rs` crosses them for `polars.scan_csv`, `readers_ipc.rs` for
-//! `polars.scan_ipc` and `readers_lines.rs` for `polars.scan_lines`.
+//! `polars.scan_ipc`, `readers_lines.rs` for `polars.scan_lines` and `readers_ndjson.rs` for
+//! `polars.scan_ndjson`.
 //!
 //! What the axes leave out, and why, each on its axis and named in the tally:
 //!
@@ -485,9 +486,9 @@ pub(super) enum After {
     Len,
     Column,
     Filter,
-    /// A slice of one row at this negative offset, which takes fewer rows than it counts back,
+    /// A slice of one row at this offset. A negative one takes fewer rows than it counts back,
     /// as `tail` does not.
-    SliceFromEnd(i64),
+    Slice(i64),
 }
 
 impl After {
@@ -524,7 +525,7 @@ impl After {
                     vec![call("Expr.is_not_null", json!({}))],
                 )]) }),
             )],
-            Self::SliceFromEnd(offset) => vec![step(
+            Self::Slice(offset) => vec![step(
                 "s",
                 "LazyFrame.slice",
                 json!({ "offset": { "integer": offset }, "length": { "integer": 1 } }),

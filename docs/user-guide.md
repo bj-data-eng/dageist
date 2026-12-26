@@ -381,10 +381,10 @@ outside the workspace stays absolute. Put the data files of a workspace in its
 `data/` folder. git ignores this folder, so the history holds the graph and not
 the data.
 
-A `start` with a `reader` reads a Parquet, CSV or IPC file, or the lines of a
-file. The reader has an `id` that no step has, and a call of
-`polars.scan_parquet`, `polars.scan_csv`, `polars.scan_ipc` or
-`polars.scan_lines`:
+A `start` with a `reader` reads a Parquet, CSV or IPC file, a file of JSON lines
+or the lines of a file. The reader has an `id` that no step has, and a call of
+`polars.scan_parquet`, `polars.scan_csv`, `polars.scan_ipc`,
+`polars.scan_ndjson` or `polars.scan_lines`:
 
 ```json
 {
@@ -522,6 +522,35 @@ out of the range `0 <= n <= 2^32 - 1` beside a `row_index_name`. For
 default `line` included, because Polars puts the row index in the place of the
 column of the lines. The other arguments of `pl.scan_ipc` and `pl.scan_lines`
 stay at their defaults.
+
+Beside `source`, `polars.scan_ndjson` takes these arguments, as Python's
+`pl.scan_ndjson` does, for a file of one JSON object on each line:
+
+| Argument | Value in `steps.json` | Effect |
+| --- | --- | --- |
+| `schema` | `{ "pairs": [[{ "columns": ["amount"] }, { "dtype": "Int64" }]] }` | Give the columns of the table and their dtypes. Polars infers none, reads no other key of the file and gives null for a key that a line lacks. With no column, it gives a row of no column for each line that is not blank, and reads none of them. |
+| `schema_overrides` | `{ "pairs": [[{ "columns": ["amount"] }, { "dtype": "String" }]] }` | Give these columns these dtypes, and infer the rest. |
+| `infer_schema_length` | `{ "integer": 1000 }` or `{ "none": null }` | Infer the columns and dtypes from this many lines, or from each line for `None`. The default is 100. It has no effect with a `schema`. |
+| `n_rows` | `{ "integer": 100 }` | Read the first `n` rows of the file. |
+| `row_index_name` | `{ "string": "i" }` | Insert a first column of this name that numbers the rows. |
+| `row_index_offset` | `{ "integer": 1 }` | Number the rows from this integer. It has no effect without `row_index_name`. |
+| `ignore_errors` | `{ "boolean": true }` | Give null for a value that does not parse as the dtype of its column. With a `schema`, or past the lines that infer the columns, also give a row of nulls for a line that holds a JSON value other than an object. On an inferred line, such a value can fail the scan. A value inside a `List` can be cast instead. It does not cover a line that is no valid JSON. Polars infers the columns and their dtypes the same way with it. |
+
+A line ends at `\n`, and a line of spaces, tabs and `\r` alone is no row.
+Polars decompresses a gzip, zlib or zstd file and reads its lines. By default,
+Polars infers the columns and their dtypes from the first 100 lines. A key that a
+later line first holds is then no column, and Polars gives no error. Of a key that
+a line holds twice, Polars reads the first value. A `Datetime` with a time zone
+in `schema` or `schema_overrides` reads a value without an offset as UTC.
+
+dageist refuses an `infer_schema_length` below `1`, as Python does, also with a
+`schema`. It refuses a negative `n_rows`, a `row_index_offset` out of the range
+`0 <= n <= 2^32 - 1` beside a `row_index_name`, a column that `schema` or
+`schema_overrides` names twice and a `row_index_name` that is a column of
+`schema`. It refuses `schema_overrides` beside `schema`, because Polars does not
+read it there. It refuses a `Time` or a `Duration` dtype, inside a `List` too,
+because Polars reads no string of the file as one. The other arguments of
+`pl.scan_ndjson` stay at their defaults.
 
 No command and no control writes a reader, and the step editor does not draw
 one. To give a transform a reader, do these steps:

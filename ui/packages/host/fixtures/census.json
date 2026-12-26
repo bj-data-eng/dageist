@@ -1011,7 +1011,11 @@
     },
     {
       "name": "infer-schema-length-is-bounded",
-      "statement": "`infer_schema_length` must be at most `1_000_000`, because Polars reserves memory for that many rows before it reads the file. Write a smaller integer, or `None` to read every row."
+      "statement": "`infer_schema_length` of `scan_csv` must be at most `1_000_000`, because Polars reserves memory for that many rows before it reads the file. Write a smaller integer, or `None` to read every row."
+    },
+    {
+      "name": "infer-schema-length-is-positive",
+      "statement": "`infer_schema_length` of `scan_ndjson` must be `n >= 1` or `None`, because Python refuses a smaller integer, beside `schema` too. Write a positive integer, or `None` to read every line."
     },
     {
       "name": "integer-base-fits-thirty-two-bits",
@@ -1167,7 +1171,7 @@
     },
     {
       "name": "reader-reads-the-dtype",
-      "statement": "The dtype of a column must be one that Polars reads from the file of the reader, because the reader parses no field into another dtype. Write `Int64` and `cast` it for a `Duration`, or write `String` and use `str.split` or `str.json_decode` for a `List` and `cast` with `strict=False` for a `Null`."
+      "statement": "The dtype of a column must be one that Polars reads from the file of the reader, because the reader has no parser of the file's text for another dtype. Write `Int64` for a `Duration` and `cast` it, `String` for a `Time` and use `str.to_time`, `String` for a `List` of `Time` and use `str.json_decode`, and for a `List` or `Null` of `scan_csv` write `String` and use `str.split`, `str.json_decode` or `cast` with `strict=False`."
     },
     {
       "name": "reinterpret-takes-signed-or-a-dtype",

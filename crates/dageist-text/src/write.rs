@@ -7,7 +7,7 @@ use dageist_syntax::{Argument, ArgumentKind, Comment, Expr, ExprKind, KEYWORDS, 
 
 use crate::error::{WriteError, WriteProblem};
 use crate::names::{self, FRAME};
-use crate::read::is_a_pattern;
+use crate::read::{escaped, is_a_pattern, takes_glob, with_source};
 
 /// The document in the text form: method calls on the table of the start, `lf`,
 /// `pl.LazyFrame()` or a reader such as `pl.scan_parquet("a.parquet")`, with a step to a line,
@@ -93,20 +93,33 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
 
 /// The call of the reader `reader`, such as `pl.scan_parquet("a.parquet")`, with a `# step:`
 /// comment before its `pl` where it is `named`. A path that Python reads as a pattern is given
-/// `glob=False`.
+/// `glob=False`, and where the reader has no `glob`, it is written with each pattern character in
+/// brackets.
 fn read_by(reader: &Reader, named: bool) -> Result<Expr, WriteError> {
     let call = reader.call();
-    let (_, attributes) = names::written(names::entry_of(call));
-    let mut arguments = arguments(call, &Location::of_start())?;
-    if let Some(Value::Path(path)) = call.argument("source")
-        && is_a_pattern(path)
-    {
-        arguments.push(Argument::new(ArgumentKind::Keyword {
-            name: "glob".to_owned(),
-            name_span: dageist_syntax::Span::default(),
-            value: python(&Value::Boolean(Some(false))),
-        }));
-    }
+    let entry = names::entry_of(call);
+    let (_, attributes) = names::written(entry);
+    let pattern = match call.argument("source") {
+        Some(Value::Path(path)) if is_a_pattern(path) => Some(path),
+        _ => None,
+    };
+    let arguments = match pattern {
+        Some(path) if !takes_glob(entry) => arguments(
+            &with_source(entry, call, &escaped(path)),
+            &Location::of_start(),
+        )?,
+        _ => {
+            let mut arguments = arguments(call, &Location::of_start())?;
+            if pattern.is_some() {
+                arguments.push(Argument::new(ArgumentKind::Keyword {
+                    name: "glob".to_owned(),
+                    name_span: dageist_syntax::Span::default(),
+                    value: python(&Value::Boolean(Some(false))),
+                }));
+            }
+            arguments
+        }
+    };
     let mut trailers: Vec<Trailer> = attributes
         .into_iter()
         .map(|name| attribute(name, Vec::new()))
