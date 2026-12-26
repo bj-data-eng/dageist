@@ -1522,6 +1522,72 @@ fn a_query_that_starts_from_a_reader_reuses_its_work_until_its_file_or_its_path_
     assert_eq!(read(&engine.take_observations()), [file("copy.parquet")]);
 }
 
+#[test]
+fn a_query_that_starts_from_a_csv_reader_reuses_its_work_until_its_file_changes() {
+    let engine = TestEngine::new();
+    let cache = WorkedCache::default();
+    let scratch = Scratch::new();
+    let file = |name: &str| scratch.directory.join(name);
+    fs::copy(super::corpus("orders.csv"), file("data.csv")).unwrap();
+
+    let mut session = Session::new(1).in_folder(scratch.directory.clone());
+    let made = edit(
+        &mut session,
+        Edit::Add {
+            id: NodeId::mint(),
+            kind: Kind::Transform,
+            follows: None,
+            name: None,
+        },
+    )
+    .unwrap();
+    set_steps(
+        &mut session,
+        &made,
+        r#"{"version":1,"start":{"reader":{"id":"scan_csv","call":{
+          "entry":"polars.scan_csv","arguments":{"source":{"path":"data.csv"}}}}},
+          "steps":[{"id":"head","call":{"entry":"LazyFrame.head","arguments":{}}}]}"#,
+    );
+    let walk = |session: &Session| {
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
+        let (worked, mut stage) = session
+            .work_out_cached(EngineContext::new(&engine, &request), &cache)
+            .unwrap();
+        assert!(stage.revalidate_files());
+        cache.publish(&mut stage, &engine);
+        worked
+            .node(&made)
+            .unwrap()
+            .columns
+            .as_ref()
+            .unwrap()
+            .iter()
+            .map(|column| column.name().to_owned())
+            .collect::<Vec<_>>()
+    };
+    let read = |observed: &[Observed]| -> Vec<PathBuf> {
+        observed
+            .iter()
+            .filter_map(|event| match event {
+                Observed::Read(_, path) => Some(path.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    let orders = ["order_id", "customer", "amount"];
+
+    assert_eq!(walk(&session), orders);
+    assert_eq!(read(&engine.take_observations()), [file("data.csv")]);
+    assert_eq!(walk(&session), orders);
+    assert_eq!(engine.take_observations(), [], "the transform is reused");
+
+    // Another file takes the name of the file.
+    fs::copy(super::corpus("customers.csv"), file("staged.csv")).unwrap();
+    fs::rename(file("staged.csv"), file("data.csv")).unwrap();
+    assert_eq!(walk(&session), ["customer", "region"]);
+    assert_eq!(read(&engine.take_observations()), [file("data.csv")]);
+}
+
 /// A query that starts from a reader of `path` and takes its first rows.
 fn from_reader(path: &str) -> String {
     from_reader_with(path, "")
