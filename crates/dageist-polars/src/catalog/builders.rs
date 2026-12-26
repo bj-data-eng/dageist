@@ -24,6 +24,7 @@ mod strings;
 mod two_tables;
 mod unary;
 mod values;
+mod writers;
 
 use std::fs::File;
 
@@ -40,6 +41,10 @@ pub enum Build {
     /// Reads the opened file by a reader's arguments, which gives the table of the start of a
     /// query. The path that the arguments name is not read.
     Reader(fn(File, &Arguments) -> Result<LazyFrame, BuildError>),
+    /// Plans the write of the lazy frame into the opened file by a writer's arguments. The path
+    /// that the arguments name is not read. Collecting the plan writes the file, and a plan is
+    /// collected once: the file is taken then.
+    Writer(fn(File, LazyFrame, &Arguments) -> Result<LazyFrame, BuildError>),
     /// Applies an expression method to the expression it follows.
     Expression(fn(Expr, &Arguments) -> Result<Expr, BuildError>),
     /// Applies a step to the frame it follows.
@@ -68,6 +73,7 @@ impl std::fmt::Debug for Build {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str(match self {
             Self::Reader(_) => "Build::Reader",
+            Self::Writer(_) => "Build::Writer",
             Self::Expression(_) => "Build::Expression",
             Self::Frame(_) => "Build::Frame",
             Self::Grouping(_) => "Build::Grouping",
@@ -86,6 +92,7 @@ impl Build {
     pub(super) const fn kind(self) -> EntryKind {
         match self {
             Self::Reader(_) => EntryKind::Reader,
+            Self::Writer(_) => EntryKind::Writer,
             Self::Expression(_) => EntryKind::Expression,
             Self::Frame(_) => EntryKind::Frame,
             Self::Grouping(_) => EntryKind::Grouping,
@@ -968,6 +975,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Frame(frames::frame_set_sorted),
     ),
     ("LazyFrame.shift", Build::Frame(frames::frame_shift)),
+    (
+        "LazyFrame.sink_parquet",
+        Build::Writer(writers::sink_parquet),
+    ),
     ("LazyFrame.slice", Build::Frame(frames::frame_slice)),
     ("LazyFrame.sort", Build::Frame(frames::sort)),
     ("LazyFrame.std", Build::Frame(frames::frame_std)),

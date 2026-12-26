@@ -368,6 +368,44 @@ impl Reader {
     }
 }
 
+/// The writer of a query: a call of a writer entry, with an identifier of its own, which no step
+/// and no reader of the query has. The writer is the end of the query. It writes the table of the
+/// last step to a file, and changes no row of it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Writer {
+    id: StepId,
+    call: Call,
+}
+
+impl Writer {
+    /// The writer `id` that writes by `call`.
+    ///
+    /// The path that the call names, the other arguments of the call and the table are judged by
+    /// [`writer_file`](super::writer_file), and not here.
+    ///
+    /// # Errors
+    ///
+    /// When the call calls no writer entry of the catalogue, or it refuses the arguments. The
+    /// `Location` is relative to the writer.
+    pub fn new(id: StepId, call: Call) -> Result<Self, DocumentRefusal> {
+        let entry = checked_entry(&call)?;
+        check_position(CallPosition::Writer, entry).map_err(DocumentRefusal::new)?;
+        Ok(Self { id, call })
+    }
+
+    /// The writer's identifier.
+    #[must_use]
+    pub const fn id(&self) -> &StepId {
+        &self.id
+    }
+
+    /// The call that writes.
+    #[must_use]
+    pub const fn call(&self) -> &Call {
+        &self.call
+    }
+}
+
 /// What a query starts from: what gives the table of its first step.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub enum Start {
@@ -380,13 +418,15 @@ pub enum Start {
     Reader(Reader),
 }
 
-/// A query: a [`Start`] and a list of steps, each building on the table the one before gives, the
-/// first on the table of the start. A run takes that table as its source, so the document itself
-/// reads no start to run.
+/// A query: a [`Start`], a list of steps and, where it ends in one, a [`Writer`]. Each step builds
+/// on the table the one before gives, the first on the table of the start. A run takes that table
+/// as its source, so the document itself reads no start to run. The table of the query is that of
+/// the last step, and the writer writes it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Document {
     start: Start,
     steps: Vec<Step>,
+    writer: Option<Writer>,
 }
 
 impl Document {
@@ -417,27 +457,79 @@ impl Document {
         Ok(Self {
             start: Start::default(),
             steps,
+            writer: None,
         })
     }
 
-    /// The same steps, starting from `start`.
+    /// The same steps and writer, starting from `start`.
     ///
     /// # Errors
     ///
-    /// When a step has the identifier of the reader of `start`. The `Location` is that step.
+    /// When a step or the writer has the identifier of the reader of `start`. The `Location` is
+    /// that step, or the writer.
     pub fn with_start(&self, start: Start) -> Result<Self, DocumentRefusal> {
-        if let Start::Reader(reader) = &start
-            && let Some(at) = self.steps.iter().position(|step| step.id == reader.id)
-        {
-            return Err(DocumentRefusal::at(
-                Location::of_step(at, Some(reader.id.clone())),
-                Cause::DuplicateStep(reader.id.clone()),
-            ));
+        if let Start::Reader(reader) = &start {
+            if let Some(at) = self.steps.iter().position(|step| step.id == reader.id) {
+                return Err(DocumentRefusal::at(
+                    Location::of_step(at, Some(reader.id.clone())),
+                    Cause::DuplicateStep(reader.id.clone()),
+                ));
+            }
+            if self
+                .writer
+                .as_ref()
+                .is_some_and(|writer| writer.id == reader.id)
+            {
+                return Err(DocumentRefusal::at(
+                    Location::of_writer(),
+                    Cause::DuplicateStep(reader.id.clone()),
+                ));
+            }
         }
         Ok(Self {
             start,
             steps: self.steps.clone(),
+            writer: self.writer.clone(),
         })
+    }
+
+    /// The same start and steps, ending in `writer`, or in no writer for `None`.
+    ///
+    /// # Errors
+    ///
+    /// When a step or the reader of the start has the identifier of `writer`. The `Location` is
+    /// the writer.
+    pub fn with_writer(&self, writer: Option<Writer>) -> Result<Self, DocumentRefusal> {
+        if let Some(writer) = &writer
+            && (self.steps.iter().any(|step| step.id == writer.id)
+                || matches!(&self.start, Start::Reader(reader) if reader.id == writer.id))
+        {
+            return Err(DocumentRefusal::at(
+                Location::of_writer(),
+                Cause::DuplicateStep(writer.id.clone()),
+            ));
+        }
+        Ok(Self {
+            start: self.start.clone(),
+            steps: self.steps.clone(),
+            writer,
+        })
+    }
+
+    /// The same start and steps without the writer: what decides the table of the query.
+    #[must_use]
+    pub fn without_writer(&self) -> Self {
+        Self {
+            start: self.start.clone(),
+            steps: self.steps.clone(),
+            writer: None,
+        }
+    }
+
+    /// The writer that the query ends in.
+    #[must_use]
+    pub const fn writer(&self) -> Option<&Writer> {
+        self.writer.as_ref()
     }
 
     /// What the query starts from.
@@ -446,13 +538,16 @@ impl Document {
         &self.start
     }
 
-    /// The document of `steps` with this document's start, as an edit of the steps gives it.
+    /// The document of `steps` with this document's start and writer, as an edit of the steps
+    /// gives it.
     ///
     /// # Errors
     ///
-    /// As [`new`](Self::new).
+    /// As [`new`](Self::new), and when a step has the identifier of the reader or of the writer.
     pub(super) fn with_steps(&self, steps: Vec<Step>) -> Result<Self, DocumentRefusal> {
-        Self::new(steps)?.with_start(self.start.clone())
+        Self::new(steps)?
+            .with_start(self.start.clone())?
+            .with_writer(self.writer.clone())
     }
 
     /// The steps, in the order they run.

@@ -106,6 +106,7 @@ fn location_of(json: &Json) -> Location {
             || usize::try_from(segment["index"].as_u64().expect("an index")).expect("an index");
         location = location.then(match segment["kind"].as_str().expect("a kind") {
             "start" => Segment::Start,
+            "writer" => Segment::Writer,
             "parameter" => Segment::Parameter(word(&segment["name"])),
             "item" => Segment::Item(at()),
             "key" => Segment::Key(at()),

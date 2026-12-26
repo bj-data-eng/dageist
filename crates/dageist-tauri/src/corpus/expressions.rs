@@ -364,7 +364,7 @@ pub(super) fn entry_cases(
                     functions.push(function_root_case(planner, id, context));
                 }
             }
-            Applies::Frame | Applies::Grouped | Applies::Reader => {}
+            Applies::Frame | Applies::Grouped | Applies::Reader | Applies::Writer => {}
         }
     }
     (cases, functions)
@@ -852,7 +852,7 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
                 let call = hosted.at.then(Segment::Root);
                 with_all_parameters(&filled(&document), &call, Outer::Select)
             }
-            Applies::Frame | Applies::Grouped | Applies::Reader => continue,
+            Applies::Frame | Applies::Grouped | Applies::Reader | Applies::Writer => continue,
         };
         for parameter in missing {
             coverage.parameters.insert((id, parameter));

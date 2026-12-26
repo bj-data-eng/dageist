@@ -7,8 +7,9 @@
 //! where the transform's document starts otherwise, an empty table that the engine gives or the
 //! table of a reader of a file. A connected table beside such a start is a [`Problem`]. A reader is
 //! judged by the rules on its path and then read by the engine, which gives its columns before the
-//! steps run. Then the transform runs its steps as a plan, which gives its table. An output takes
-//! the columns of the table it would write.
+//! steps run. Then the transform runs its steps as a plan, which gives its table. Where the query
+//! ends in a writer, the rules on the writer judge its path, its arguments and that table, and
+//! nothing is written. An output takes the columns of the table it would write.
 //!
 //! A [`Problem`] reports on a node what stops it. Each node that reads a stopped node reports
 //! [`Problem::NoTableGiven`]. An engine failure ends the entire attempt.
@@ -20,7 +21,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
 
-use dageist_editor::document::{ReaderRefusal, Report, RunError, Start, reader_file};
+use dageist_editor::document::{
+    ReaderRefusal, Report, RunError, Start, WriterRefusal, reader_file, writer_file,
+};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
@@ -43,6 +46,9 @@ pub enum Problem {
     TableBesideStart,
     /// The reader of the start of a transform's query is refused, at its location in the start.
     StartRefused(ReaderRefusal),
+    /// The writer of a transform's query is refused, at its location in the writer. The writer
+    /// changes no row of the query's table, so the node still gives that table.
+    WriterRefused(WriterRefusal),
     /// Reading the file of a source or of a reader failed; the message says why.
     FileUnreadable(String),
     /// A value of a Parameters node is not a value of its dtype.
@@ -99,6 +105,7 @@ impl fmt::Display for Problem {
                 Location::of_start()
             ),
             Self::StartRefused(refusal) => refusal.fmt(formatter),
+            Self::WriterRefused(refusal) => refusal.fmt(formatter),
             // The reason can be a fault of an argument of a reader and not of the file.
             Self::FileUnreadable(reason) => write!(formatter, "reading the file failed: {reason}"),
             Self::ParameterUnreadable { name, reason } => write!(formatter, "{name}: {reason}"),
@@ -365,10 +372,11 @@ impl Session {
             if let Some(cache) = cache.as_deref_mut()
                 && let Some((key, _)) = &candidate
                 && let Some((entry, frames)) = cache.restore(id, key)
-                && let Some(worked) = entry.restore(key, frames, &workings)
+                && let Some(mut worked) = entry.restore(key, frames, &workings)
             {
                 request.check()?;
                 cache.use_entry(id, &entry);
+                self.judge_writer(id, &mut worked);
                 workings.nodes.insert(id.clone(), worked);
                 continue;
             }
@@ -383,7 +391,7 @@ impl Session {
             } else {
                 None
             };
-            let Some(worked) = self.work_out_node(id, &workings, &walk)? else {
+            let Some(mut worked) = self.work_out_node(id, &workings, &walk)? else {
                 return Ok(None);
             };
             if let Some(cache) = cache.as_deref_mut()
@@ -397,9 +405,27 @@ impl Session {
                 }
                 cache.retain(id, key, weight, &worked);
             }
+            // Judged after the work is kept, which holds no writer.
+            self.judge_writer(id, &mut worked);
             workings.nodes.insert(id.clone(), worked);
         }
         Ok((!stop()).then_some(workings))
+    }
+
+    /// Adds the refusal of the writer of the query of the transform `id` to what `worked` reports.
+    /// The writer changes no row, so the key of the work holds no writer, and the writer is judged
+    /// on the work that is restored too.
+    fn judge_writer(&self, id: &NodeId, worked: &mut Worked) {
+        let Some(writer) = self
+            .document(id)
+            .and_then(|(document, _)| document.writer())
+        else {
+            return;
+        };
+        let table = worked.report.as_ref().and_then(Report::table_schema);
+        if let Err(refusal) = writer_file(writer.call(), table, self.folder()) {
+            worked.problems.push(Problem::WriterRefused(refusal));
+        }
     }
 
     fn name_of(&self, node: &NodeId) -> String {

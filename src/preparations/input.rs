@@ -46,11 +46,13 @@ impl RowSource<'_> {
     }
 }
 
+/// An ancestor of a target, by its document without the writer, which changes no row, at the
+/// revision of the last edit that changed more than the writer.
 #[derive(Clone, Debug, PartialEq)]
 struct Ancestor {
     node: NodeId,
-    revision: u64,
-    document: Document,
+    rows_revision: u64,
+    rows_document: Document,
 }
 
 /// The checked dependencies of a target's working input. The target's own document is applied
@@ -91,8 +93,8 @@ impl Key {
                 .into_iter()
                 .map(|(node, revision, document)| Ancestor {
                     node: node.clone(),
-                    revision,
-                    document: document.clone(),
+                    rows_revision: revision,
+                    rows_document: document.without_writer(),
                 })
                 .collect(),
         })
@@ -109,8 +111,8 @@ impl Key {
             && self.ancestors.iter().zip(lineage.ancestors).all(
                 |(before, (node, revision, document))| {
                     before.node == *node
-                        && before.revision == revision
-                        && before.document == *document
+                        && before.rows_revision == revision
+                        && before.rows_document == document.without_writer()
                 },
             )
     }
@@ -209,7 +211,7 @@ impl<'a> Lineage<'a> {
             if ancestors.len() == MAX_ANCESTORS {
                 return None;
             }
-            let (read, revision) = session.document(upstream)?;
+            let (read, revision) = session.query(upstream)?;
             document = read;
             ancestors.push((upstream, revision, document));
             node = upstream;
@@ -372,7 +374,7 @@ pub(super) mod tests {
     use std::path::PathBuf;
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
-    use dageist_editor::document::Reader;
+    use dageist_editor::document::{Reader, Writer};
     use dageist_engine_contract::{Call, NamedArgument, RequestContext};
     use dageist_engine_contract::{FileFormat, GraphEngine, TimeZonePolicy};
     use dageist_graph::{Edit, Format, InputKind, InputName, Kind};
@@ -524,6 +526,51 @@ pub(super) mod tests {
         );
         assert!(!key.is_current(&session));
         assert!(Key::read(&session, &target).is_none());
+    }
+
+    /// Sets the writer of `path` in the query of `node`, or no writer for `None`.
+    fn set_writer(session: &mut Session, node: &NodeId, path: Option<&str>) {
+        let writer = path.map(|path| {
+            Writer::new(
+                StepId::new("sink_parquet").expect("an identifier"),
+                Call::from_parts(
+                    "LazyFrame.sink_parquet",
+                    vec![NamedArgument::new("path", Value::Path(path.to_owned()))],
+                ),
+            )
+            .expect("a writer")
+        });
+        let revision = session.document(node).expect("a transform").1;
+        session
+            .edit_document(node, revision, |document| document.with_writer(writer))
+            .expect("the current document revision")
+            .expect("a valid document edit");
+    }
+
+    #[test]
+    fn an_edit_of_a_writer_alone_keeps_the_key_of_the_prepared_rows() {
+        let files = Directory::new();
+        let path = files.file("source.csv", "value\n1\n2\n");
+        let mut session = Session::new(1);
+        let source = add_source(&mut session, &path);
+        let ancestor = add(&mut session, Kind::Transform, Some(&source));
+        let target = add(&mut session, Kind::Transform, Some(&ancestor));
+        set_steps(&mut session, &ancestor, "LazyFrame.reverse");
+        let key = Key::read(&session, &target).expect("a supported input");
+        for node in [&ancestor, &target] {
+            for path in [Some("/out.parquet"), Some("../refused.parquet"), None] {
+                set_writer(&mut session, node, path);
+                assert!(key.is_current(&session), "{path:?}");
+                assert_eq!(Key::read(&session, &target).as_ref(), Some(&key));
+            }
+        }
+        // A step of the ancestor beside the writer changes the key, and so does a save of the
+        // steps as they were before.
+        set_writer(&mut session, &ancestor, Some("/out.parquet"));
+        set_steps(&mut session, &ancestor, "LazyFrame.head");
+        assert!(!key.is_current(&session));
+        set_steps(&mut session, &ancestor, "LazyFrame.reverse");
+        assert!(!key.is_current(&session));
     }
 
     #[test]

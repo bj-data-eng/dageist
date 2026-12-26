@@ -417,6 +417,7 @@ pub fn dageist_catalog::allowed::forbids_week_mask(mask: core::option::Option<&[
 pub fn dageist_catalog::allowed::forbids_weekday_start(start_by: &str, dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_window_index(entry: &str, index: &str, dtype: core::option::Option<&dageist_engine_contract::types::Dtype>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_window_key(result_length: dageist_catalog::allowed::table::ResultLength) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_written(entry: &str, name: &str, dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::format_refusal(template: &str, arguments: usize) -> core::option::Option<alloc::string::String>
 pub fn dageist_catalog::allowed::governing(entry: &str, context: dageist_catalog::allowed::Context) -> alloc::vec::Vec<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::is_a_having_predicate(context: dageist_catalog::allowed::Context) -> bool
@@ -475,6 +476,7 @@ pub dageist_catalog::call::CallPosition::Method
 pub dageist_catalog::call::CallPosition::Reader
 pub dageist_catalog::call::CallPosition::Root
 pub dageist_catalog::call::CallPosition::Step
+pub dageist_catalog::call::CallPosition::Writer
 impl dageist_catalog::call::CallPosition
 pub fn dageist_catalog::call::CallPosition::accepts(self, entry: &dageist_catalog::Entry) -> bool
 pub const fn dageist_catalog::call::CallPosition::name(self) -> &'static str
@@ -575,6 +577,7 @@ pub const dageist_catalog::choices::MAPPING_STRATEGY: &[&str]
 pub const dageist_catalog::choices::MISSING_COLUMNS: &[&str]
 pub const dageist_catalog::choices::NON_EXISTENT: &[&str]
 pub const dageist_catalog::choices::NULL_BEHAVIOR: &[&str]
+pub const dageist_catalog::choices::PARQUET_COMPRESSION: &[&str]
 pub const dageist_catalog::choices::QUANTILE_METHOD: &[&str]
 pub const dageist_catalog::choices::RANK_METHOD: &[&str]
 pub const dageist_catalog::choices::ROLLING_RANK_METHOD: &[&str]
@@ -624,8 +627,9 @@ pub dageist_catalog::Applies::Frame
 pub dageist_catalog::Applies::Function
 pub dageist_catalog::Applies::Grouped
 pub dageist_catalog::Applies::Reader
+pub dageist_catalog::Applies::Writer
 impl dageist_catalog::Applies
-pub const dageist_catalog::Applies::ALL: [Self; 6]
+pub const dageist_catalog::Applies::ALL: [Self; 7]
 pub const fn dageist_catalog::Applies::is_of_a_step(self) -> bool
 pub const fn dageist_catalog::Applies::stands_in_an_expression(self) -> bool
 pub enum dageist_catalog::ArgumentErrorKind
@@ -750,6 +754,7 @@ pub dageist_catalog::EntryKind::GroupedEnd
 pub dageist_catalog::EntryKind::GroupedStep
 pub dageist_catalog::EntryKind::Grouping
 pub dageist_catalog::EntryKind::Reader
+pub dageist_catalog::EntryKind::Writer
 pub enum dageist_catalog::Family
 pub dageist_catalog::Family::Aggregate
 pub dageist_catalog::Family::Arithmetic
@@ -777,8 +782,9 @@ pub dageist_catalog::Family::Substrings
 pub dageist_catalog::Family::Temporal
 pub dageist_catalog::Family::Trigonometry
 pub dageist_catalog::Family::Window
+pub dageist_catalog::Family::Writers
 impl dageist_catalog::Family
-pub const dageist_catalog::Family::ALL: [Self; 26]
+pub const dageist_catalog::Family::ALL: [Self; 27]
 pub const fn dageist_catalog::Family::key(self) -> &'static str
 pub enum dageist_catalog::Finish
 pub dageist_catalog::Finish::Aggregates
@@ -803,6 +809,8 @@ pub dageist_catalog::Held::Private
 pub dageist_catalog::Held::PythonObject
 pub dageist_catalog::Held::RunChoice
 pub dageist_catalog::Held::SeveralFiles
+pub dageist_catalog::Held::WriteChoice
+pub dageist_catalog::Held::WriteCredential
 impl dageist_catalog::Held
 pub const fn dageist_catalog::Held::reason(self) -> &'static str
 pub enum dageist_catalog::Kind
@@ -856,6 +864,7 @@ pub fn dageist_catalog::KindName::fmt(&self, formatter: &mut core::fmt::Formatte
 pub enum dageist_catalog::LaterForm
 pub dageist_catalog::LaterForm::DictOfStrings
 pub dageist_catalog::LaterForm::ListOfDtypes
+pub dageist_catalog::LaterForm::StatisticsByName
 impl dageist_catalog::LaterForm
 pub const fn dageist_catalog::LaterForm::refused_as(self) -> &'static str
 pub enum dageist_catalog::Laziness

@@ -139,12 +139,21 @@ pub enum StartView {
     Reader { id: String, call: CallView },
 }
 
-/// The start of a query and its steps, in the order they run.
+/// The writer of a query, by its identifier and its call.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct WriterView {
+    id: String,
+    call: CallView,
+}
+
+/// The start of a query, its steps, in the order they run, and its writer.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DocumentView {
     /// `None` where the query starts from the connected table.
     start: Option<StartView>,
     steps: Vec<StepView>,
+    /// `None` where the query ends in no writer.
+    writer: Option<WriterView>,
 }
 
 fn call_view(call: &Call) -> CallView {
@@ -242,6 +251,10 @@ pub fn document_view(document: &Document) -> DocumentView {
                 methods: step.methods().iter().map(call_view).collect(),
             })
             .collect(),
+        writer: document.writer().map(|writer| WriterView {
+            id: writer.id().as_str().to_owned(),
+            call: call_view(writer.call()),
+        }),
     }
 }
 
@@ -766,6 +779,7 @@ impl ValueKindView {
 pub(crate) enum ThingView {
     Step,
     Start,
+    Writer,
     Call,
     Parameter,
     Item,
@@ -785,6 +799,7 @@ const fn thing_view(thing: Thing) -> ThingView {
     match thing {
         Thing::Step => ThingView::Step,
         Thing::Start => ThingView::Start,
+        Thing::Writer => ThingView::Writer,
         Thing::Call => ThingView::Call,
         Thing::Parameter => ThingView::Parameter,
         Thing::Item => ThingView::Item,
@@ -802,9 +817,10 @@ const fn thing_view(thing: Thing) -> ThingView {
 #[cfg(test)]
 impl ThingView {
     /// Every word that is not a kind of value, in the order the contract lists them.
-    pub(crate) const KINDS: [&'static str; 11] = [
+    pub(crate) const KINDS: [&'static str; 12] = [
         "step",
         "start",
+        "writer",
         "call",
         "parameter",
         "item",

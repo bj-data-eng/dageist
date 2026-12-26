@@ -838,6 +838,32 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::InferSchemaLengthIsBounded => {
             "`infer_schema_length` of `scan_csv` must be at most `1_000_000`, because Polars reserves memory for that many rows before it reads the file. Write a smaller integer, or `None` to read every row."
         }
+        // Python takes the level as an `i32`, casts a level of `gzip` to a `u8` and a level of
+        // `brotli` to a `u32`, and Polars refuses a level outside the range of the codec.
+        Rule::CompressionLevelFitsTheCompression => {
+            "`compression_level` must be `0..=9` for `gzip`, `0..=11` for `brotli` and `1..=22` for `zstd`, and an `Int32` for a `compression` that takes no level, because Python refuses another level or writes a different one. Write a level in that range, or remove `compression_level`."
+        }
+        // Polars' Parquet writer converts `row_group_size` to its row index and panics where it
+        // does not fit, and Python refuses a negative integer.
+        Rule::RowGroupSizeFitsTheIndex => {
+            "`row_group_size` must be `0 <= n <= 2^32 - 1`, because Polars counts the rows of a row group in a `UInt32`. Write an integer in that range, or remove `row_group_size`."
+        }
+        // Python takes `data_page_size` as an unsigned integer.
+        Rule::DataPageSizeIsUnsigned => {
+            "`data_page_size` must not be negative, because Python takes it as an unsigned integer. Write `0` or a larger integer, or remove `data_page_size`."
+        }
+        // A Python `dict` holds a key once, so Python cannot pass a key twice.
+        Rule::MetadataKeysAreNamedOnce => {
+            "`metadata` must name each key once, as a Python `dict` holds a key once. Remove one of the two entries of the key."
+        }
+        // Polars' reader takes the Arrow schema of a file from this key.
+        Rule::MetadataKeepsArrowSchema => {
+            "`metadata` must hold no key `ARROW:schema`, because Polars reads the schema of the file from that key, and a value there can give a file that Polars cannot read. Write the entry under another key."
+        }
+        // Parquet has no group without a field.
+        Rule::ParquetStructHasAField => {
+            "A table written to Parquet must hold no `Struct` with no field, at any depth, because Parquet has no group without a field. Remove the column, or give the `Struct` a field."
+        }
         // Python raises when the scan is built for `0`, beside `schema` too, and for a negative
         // integer. Polars' native reader of JSON lines reads each line of the file for `0`.
         Rule::InferSchemaLengthIsPositive => {
@@ -1122,6 +1148,12 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::SchemaColumnsAreNamedOnce
         | Rule::RowIndexNameIsNoSchemaColumn
         | Rule::RowIndexNameIsNoLineColumn
+        | Rule::CompressionLevelFitsTheCompression
+        | Rule::RowGroupSizeFitsTheIndex
+        | Rule::DataPageSizeIsUnsigned
+        | Rule::MetadataKeysAreNamedOnce
+        | Rule::MetadataKeepsArrowSchema
+        | Rule::ParquetStructHasAField
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
         | Rule::ReshapeDimensionsAreValid
@@ -1395,6 +1427,33 @@ pub fn forbids_explode_of(dtype: &Dtype) -> Option<(Rule, String)> {
             ),
         )
     })
+}
+
+/// The rule that forbids the writer entry `entry` a table with the column `name` of `dtype`, with
+/// the words that say why: `sink_parquet` writes no `Struct` with no field, at any depth of a
+/// `List`, an `Array` or a `Struct`. A `Map` and an extension dtype are not looked inside, since
+/// the dtype that the contract gives them holds no inner dtype.
+#[must_use]
+pub fn forbids_written(entry: &str, name: &str, dtype: &Dtype) -> Option<(Rule, String)> {
+    (entry == "LazyFrame.sink_parquet" && holds_a_struct_of_no_field(dtype)).then(|| {
+        (
+            Rule::ParquetStructHasAField,
+            format!("The column `{name}` is `{}`.", dtype_name(dtype)),
+        )
+    })
+}
+
+fn holds_a_struct_of_no_field(dtype: &Dtype) -> bool {
+    match dtype {
+        Dtype::List(inner) | Dtype::Array(inner, _) => holds_a_struct_of_no_field(inner),
+        Dtype::Struct(fields) => {
+            fields.is_empty()
+                || fields
+                    .iter()
+                    .any(|field| holds_a_struct_of_no_field(field.dtype()))
+        }
+        _ => false,
+    }
 }
 
 /// Whether `match_to_schema` casts a column of `incoming` to `target`: see
@@ -3058,6 +3117,12 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::SchemaColumnsAreNamedOnce
         | Rule::RowIndexNameIsNoSchemaColumn
         | Rule::RowIndexNameIsNoLineColumn
+        | Rule::CompressionLevelFitsTheCompression
+        | Rule::RowGroupSizeFitsTheIndex
+        | Rule::DataPageSizeIsUnsigned
+        | Rule::MetadataKeysAreNamedOnce
+        | Rule::MetadataKeepsArrowSchema
+        | Rule::ParquetStructHasAField
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
         | Rule::ReshapeDimensionsAreValid

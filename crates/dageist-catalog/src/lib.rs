@@ -107,6 +107,10 @@ pub enum Applies {
     /// A reader entry, such as `polars.scan_parquet`, which a reader calls. A reader gives the
     /// table of the start of a query. The entry is no step and stands in no expression.
     Reader,
+    /// A writer entry, such as `LazyFrame.sink_parquet`, which a writer calls. A writer is the end
+    /// of a query: it writes the table of the last step to a file. The entry is no step and stands
+    /// in no expression.
+    Writer,
 }
 
 impl Applies {
@@ -119,20 +123,21 @@ impl Applies {
     }
 
     /// Whether the entry stands in an expression: a method, a function or a call of a condition.
-    /// A call of a step and a reader of a file stand in none.
+    /// A call of a step, a reader of a file and a writer of one stand in none.
     #[must_use]
     pub const fn stands_in_an_expression(self) -> bool {
         matches!(self, Self::Expression | Self::Function | Self::Condition)
     }
 
     /// Everything an entry applies to.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Expression,
         Self::Frame,
         Self::Grouped,
         Self::Function,
         Self::Condition,
         Self::Reader,
+        Self::Writer,
     ];
 }
 
@@ -216,11 +221,13 @@ pub enum Family {
     Condition,
     /// The reader entries, whose calls give the table of the start of a query.
     Readers,
+    /// The writer entries, whose calls write the table of the last step of a query to a file.
+    Writers,
 }
 
 impl Family {
     /// Every family, in the order they are offered.
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::Steps,
         Self::Rows,
         Self::Order,
@@ -247,6 +254,7 @@ impl Family {
         Self::Functions,
         Self::Condition,
         Self::Readers,
+        Self::Writers,
     ];
 
     /// The key the language files give the family's words under.
@@ -279,6 +287,7 @@ impl Family {
             Self::Functions => "functions",
             Self::Condition => "condition",
             Self::Readers => "readers",
+            Self::Writers => "writers",
         }
     }
 }
@@ -449,10 +458,14 @@ pub enum Held {
     NotYetOffered,
     /// It takes a Python object, which a step document cannot hold.
     PythonObject,
-    /// It takes credentials for cloud storage.
+    /// It takes credentials for cloud storage, of a reader.
     Credential,
+    /// It takes credentials for cloud storage, of a writer.
+    WriteCredential,
     /// The run chooses it: it changes how a file is read and not what is read.
     RunChoice,
+    /// The run chooses it: it changes how a file is written and not what is written.
+    WriteChoice,
     /// It is for a scan of a folder, a pattern or several files.
     SeveralFiles,
     /// It puts an absolute path of the machine in a column.
@@ -469,7 +482,11 @@ impl Held {
             Self::NotYetOffered => "dageist does not offer it yet",
             Self::PythonObject => "it takes a Python object, which a step document cannot hold",
             Self::Credential => "it connects to cloud storage, and a reader reads a local file",
+            Self::WriteCredential => {
+                "it connects to cloud storage, and a writer writes a local file"
+            }
             Self::RunChoice => "the engine chooses how it reads the file",
+            Self::WriteChoice => "the run chooses how it writes the file",
             Self::SeveralFiles => "a reader reads one file, by its path",
             Self::MachinePath => "it puts an absolute path of this machine in a column",
             Self::Private => "Python keeps it private",
@@ -495,6 +512,8 @@ pub enum LaterForm {
     ListOfDtypes,
     /// A dict of a column's name and a string, as `null_values` takes one for each column.
     DictOfStrings,
+    /// A string such as `"full"`, or a dict of each statistic, as `statistics` takes them.
+    StatisticsByName,
 }
 
 impl LaterForm {
@@ -504,6 +523,7 @@ impl LaterForm {
         match self {
             Self::ListOfDtypes => "a list, which dageist does not offer yet",
             Self::DictOfStrings => "a dict, which dageist does not offer yet",
+            Self::StatisticsByName => "a string or a dict, which dageist does not offer yet",
         }
     }
 }
@@ -1367,6 +1387,8 @@ pub enum EntryKind {
     ConditionEnd,
     /// A reader entry: a call of it reads a file and gives the table of the start of a query.
     Reader,
+    /// A writer entry: a call of it writes the table of the last step of a query to a file.
+    Writer,
 }
 
 /// One Polars operation the editor can offer.
@@ -1399,6 +1421,7 @@ impl Entry {
                 Applies::Condition
             }
             EntryKind::Reader => Applies::Reader,
+            EntryKind::Writer => Applies::Writer,
         }
     }
 

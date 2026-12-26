@@ -1,12 +1,13 @@
 //! Native Polars operations for the Dageist engine contract.
 //!
 //! The `test-util` feature is off by default. It makes public the native access that tests of
-//! other packages use: issuing a handle from a Polars value, borrowing the value of a handle and
-//! giving a measured class its dtype. The adapter reaches for what it needs from within the
-//! crate, so the audited API holds what the product uses. It holds one behaviour too, a last
-//! backstop for the tests: the builders of `sample` and `list.sample` refuse a sample with
-//! replacement of more than a thousand values or a fraction above 3, which Polars would draw at
-//! once. The product builds with no such check and refuses no size.
+//! other packages use: issuing a handle from a Polars value, borrowing the value of a handle,
+//! giving a measured class its dtype and planning the write of a writer into an opened file. The
+//! adapter reaches for what it needs from within the crate, so the audited API holds what the
+//! product uses. It holds one behaviour too, a last backstop for the tests: the builders of
+//! `sample` and `list.sample` refuse a sample with replacement of more than a thousand values or a
+//! fraction above 3, which Polars would draw at once. The product builds with no such check and
+//! refuses no size.
 
 #![deny(clippy::dbg_macro, clippy::print_stderr, clippy::print_stdout)]
 
@@ -49,6 +50,8 @@ pub use allocator::assert_polars_allocator_selected;
 #[doc(hidden)]
 pub use polars_ooc::Allocator;
 
+#[cfg(feature = "test-util")]
+pub use frame::write_plan;
 pub use questions::InProcessEngine;
 pub use sample::generate_documents;
 pub use startup::PolarsSession;

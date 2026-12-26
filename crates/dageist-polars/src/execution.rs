@@ -31,6 +31,8 @@ use crate::values::first_values_of_column;
 mod admission;
 
 pub(crate) use admission::reader as admit_reader;
+#[cfg(feature = "test-util")]
+pub(crate) use admission::writer as admit_writer;
 
 fn native_diagnostic(error: PolarsError) -> Arc<EngineError> {
     Arc::new(EngineError::backend(error))

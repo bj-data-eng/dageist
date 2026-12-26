@@ -276,8 +276,21 @@ fn locations_keep_relative_and_indexed_anchors_and_every_path_segment() {
             {"parameter":{"name":"empty"}}
         ]})
     );
+    // The writer of a query is in no step either.
+    let writer = Location::of_writer().then(Segment::Parameter("path".to_owned()));
+    assert_eq!(
+        serde_json::to_value(WireLocation::from_model(&writer).expect("the writer's location"))
+            .expect("location JSON"),
+        json!({"step_index":null,"step_id":null,"path":[
+            {"writer":{}},
+            {"parameter":{"name":"path"}}
+        ]})
+    );
+    assert_eq!(writer.to_string(), "the writer, path");
+    assert!(writer.is_of_writer() && !writer.is_of_start() && !start.is_of_writer());
     for location in [
         start,
+        writer,
         Location::default(),
         relative.clone(),
         relative.clone().in_step(0, None),

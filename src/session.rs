@@ -91,6 +91,9 @@ impl std::error::Error for SavedError {}
 struct Held {
     document: Document,
     revision: u64,
+    /// The revision of the last edit that changed more than the writer of the query, which is the
+    /// revision of the rows that the query gives.
+    rows_revision: u64,
 }
 
 /// What the session holds while a graph is edited.
@@ -176,6 +179,15 @@ impl Session {
             .map(|held| (&held.document, held.revision))
     }
 
+    /// The document of the transform `node` with the revision of the last edit that changed more
+    /// than the writer of its query. A writer changes no row, so an edit of it alone keeps what
+    /// was made of the query.
+    pub(crate) fn query(&self, node: &NodeId) -> Option<(&Document, u64)> {
+        self.documents
+            .get(node)
+            .map(|held| (&held.document, held.rows_revision))
+    }
+
     /// Whether `live` is at the graph revision and at the revision of every transform's
     /// document that this session had, so that work done on this session holds for `live`.
     #[must_use]
@@ -224,6 +236,7 @@ impl Session {
                 Held {
                     document: no_steps(),
                     revision: self.first_revision,
+                    rows_revision: self.first_revision,
                 },
             );
         }
@@ -313,6 +326,7 @@ impl Session {
                 Held {
                     document,
                     revision: first_revision,
+                    rows_revision: first_revision,
                 },
             );
         }
@@ -350,8 +364,13 @@ impl Session {
             .ok_or_else(|| DocumentError::NoSuchTransform(node.clone()))?;
         Self::check(revision, held.revision).map_err(DocumentError::Stale)?;
         Ok(make(&held.document).map(|document| {
+            let writer_alone = document != held.document
+                && document.without_writer() == held.document.without_writer();
             held.document = document;
             held.revision += 1;
+            if !writer_alone {
+                held.rows_revision = held.revision;
+            }
             held.revision
         }))
     }

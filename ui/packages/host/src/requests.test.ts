@@ -77,6 +77,7 @@ const NODE = '00000000-0000-7000-8000-0000000000ff';
 
 const SEGMENTS = everyKind<SegmentView>()([
   { kind: 'start' },
+  { kind: 'writer' },
   { kind: 'parameter', name: 'exprs' },
   { kind: 'item', index: 0 },
   { kind: 'key', index: 0 },

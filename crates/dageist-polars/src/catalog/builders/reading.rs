@@ -145,6 +145,45 @@ pub(super) fn unsigned(
     }
 }
 
+/// A refusal of an argument of a reader or a writer, as Python refuses it.
+pub(super) fn wrapper_refused(message: String) -> BuildError {
+    backend_error(PolarsError::InvalidOperation(message.into()))
+}
+
+/// The Boolean of a parameter of which Python refuses `None`, such as one that its binding takes
+/// as a `bool`, or `default` where the call does not give it.
+pub(super) fn binding_boolean(
+    arguments: &Arguments,
+    parameter: &'static str,
+    default: bool,
+) -> Result<bool, BuildError> {
+    boolean_or_none(arguments, parameter, default)?.ok_or_else(|| BuildError::WrongKind {
+        parameter: parameter.into(),
+        expected: format!("{}, `True` or `False`", KindName::Boolean).into(),
+        found: "`None`".into(),
+    })
+}
+
+/// The count of rows, of lines or of bytes given for `parameter`, which Python takes as an
+/// unsigned integer, where it is given.
+pub(super) fn count(
+    arguments: &Arguments,
+    parameter: &'static str,
+) -> Result<Option<usize>, BuildError> {
+    match arguments.get(parameter) {
+        None => Ok(None),
+        Some(Argument::Integer(count)) => {
+            usize::try_from(*count)
+                .map(Some)
+                .map_err(|_| BuildError::OutOfRange {
+                    parameter: parameter.into(),
+                    expected: format!("{} `0 <= n <= 2^64 - 1`", KindName::Integer).into(),
+                })
+        }
+        Some(other) => Err(Arguments::wrong(parameter, KindName::Integer.name(), other)),
+    }
+}
+
 /// The integer given for `parameter` as a `u32`, as Python's binding takes it, or `None` when
 /// it was not given.
 pub(super) fn optional_unsigned(

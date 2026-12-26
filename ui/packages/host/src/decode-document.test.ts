@@ -289,3 +289,25 @@ describe('the start of a query in a document', () => {
     expect(refusal(decodeDocumentState, missing).message).toContain('"start"');
   });
 });
+
+describe('the writer of a query in a document', () => {
+  it('is null where the query ends in none, and says the writer by its identifier and call', () => {
+    expect(decodeDocumentState(state).document.writer).toBeNull();
+    const writer = {
+      id: 'sink_parquet',
+      call: {
+        entry: 'LazyFrame.sink_parquet',
+        arguments: [{ parameter: 'path', value: { kind: 'path', value: 'data/a.parquet' } }],
+      },
+    };
+    const held = replaced(state, ['document', 'writer'], writer);
+    expect(decodeDocumentState(held).document.writer).toEqual(writer);
+    const unnamed = replaced(state, ['document', 'writer'], { call: writer.call });
+    expect(refusal(decodeDocumentState, unnamed).message).toContain('"id"');
+  });
+
+  it('is refused where the document does not hold it', () => {
+    const missing = without(state, ['document'], 'writer');
+    expect(refusal(decodeDocumentState, missing).message).toContain('"writer"');
+  });
+});

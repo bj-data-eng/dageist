@@ -552,8 +552,59 @@ read it there. It refuses a `Time` or a `Duration` dtype, inside a `List` too,
 because Polars reads no string of the file as one. The other arguments of
 `pl.scan_ndjson` stay at their defaults.
 
-No command and no control writes a reader, and the step editor does not draw
-one. To give a transform a reader, do these steps:
+A `writer` ends a query: it writes the table of the last step to a file. The
+writer has an `id` that no step and no reader has, and a call of
+`LazyFrame.sink_parquet`:
+
+```json
+{
+  "version": 1,
+  "steps": [],
+  "writer": {
+    "id": "sink_parquet",
+    "call": {
+      "entry": "LazyFrame.sink_parquet",
+      "arguments": { "path": { "path": "data/result.parquet" } }
+    }
+  }
+}
+```
+
+The application writes no file for a writer. It checks the writer, and the box
+of the transform shows the first refusal of the writer. The preview, the counts of rows and the
+nodes after the transform use the table before the writer. The `path` follows
+the rules of the `source` of a reader. In the text form, the writer is the last
+call, as in `lf.sink_parquet("data/result.parquet")`.
+
+Beside `path`, `LazyFrame.sink_parquet` takes these arguments, as Python's
+`LazyFrame.sink_parquet` does:
+
+| Argument | Value in `steps.json` | Effect |
+| --- | --- | --- |
+| `compression` | `{ "choice": "gzip" }` | Compress the data pages with this codec: `uncompressed`, `snappy`, `gzip`, `brotli`, `lz4` or `zstd`. The default is `zstd`. |
+| `compression_level` | `{ "integer": 9 }` | Set the level of `gzip`, `brotli` or `zstd`. The other codecs ignore it. |
+| `statistics` | `{ "boolean": false }` | Write no statistics. By default, each column chunk holds its `min`, `max` and `null_count`. |
+| `row_group_size` | `{ "integer": 100000 }` | Write row groups of this many rows. Without it, or with `0`, Polars chooses the size. |
+| `data_page_size` | `{ "integer": 1048576 }` | Aim for data pages of about this many bytes. |
+| `maintain_order` | `{ "boolean": false }` | Let the order of the rows change. The default is `true`. |
+| `metadata` | `{ "pairs": [[{ "string": "source" }, { "string": "orders" }]] }` | Add these entries to the key-value metadata of the file. |
+| `mkdir` | `{ "boolean": true }` | Make the missing folders of the path. |
+
+dageist refuses these arguments and tables:
+
+- a `compression_level` out of `0..=9` for `gzip`, `0..=11` for `brotli` or
+  `1..=22` for `zstd`, and a level out of the `Int32` range for another codec;
+- a `row_group_size` out of `0 <= n <= 2^32 - 1`, and a negative
+  `data_page_size`;
+- a `metadata` that names a key twice, or holds the key `ARROW:schema`;
+- a table with a `Struct` with no field, at any depth of a `List`, an `Array` or
+  a `Struct`.
+
+The `"full"` word and the dict form of `statistics` are not offered. The other
+arguments of `pl.LazyFrame.sink_parquet` stay at their defaults.
+
+No command and no control writes a reader or a writer, and the step editor draws
+neither. To give a transform a reader or a writer, do these steps:
 
 1. Close the application, or open another workspace in it.
 2. Write the `steps.json` of the transform.
@@ -682,6 +733,7 @@ The page has two modes:
 ## Current Limitations
 
 - An output node does not write its file.
+- A writer of a query writes no file.
 - The graph does not run as a whole. The steps of a transform run on the
   working rows of the table that they start from.
 - dageist has no undo.

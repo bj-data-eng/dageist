@@ -855,25 +855,26 @@ pub enum Rule {
     /// execution, `mismatching dtypes`, except where their stored numbers are of one dtype, such
     /// as an `Int32` beside a `Date`, which it matches by those numbers, without an error.
     AsofByColumnsShareADtype,
-    /// The path of a reader is not empty. Polars refuses an empty path.
+    /// The path of a reader or a writer is not empty. Polars refuses an empty path.
     PathIsNotEmpty,
-    /// The path of a reader names a local file: it has no scheme, such as `s3:` or `file:`.
-    /// Polars reads `file:`, and a name before `://`, as a URL of a file or a cloud location,
-    /// which a step document does not hold. The rule also refuses a relative name such as
-    /// `sales:q1.parquet`, which Polars reads as a local file, so that a name before a colon is
-    /// a scheme whatever follows. One letter before a colon is no scheme.
+    /// The path of a reader or a writer names a local file: it has no scheme, such as `s3:` or
+    /// `file:`. Polars reads `file:`, and a name before `://`, as a URL of a file or a cloud
+    /// location, which a step document does not hold. The rule also refuses a relative name
+    /// such as `sales:q1.parquet`, which Polars reads as a local file, so that a name before a
+    /// colon is a scheme whatever follows. One letter before a colon is no scheme.
     PathIsNotAUrl,
-    /// The path of a reader does not begin with `~`. Polars reads a first part `~` as the home
-    /// folder of the user, so that the file that a document names would depend on the machine.
-    /// The rule also refuses a name that begins with `~`, such as `~data.parquet`, which Polars
-    /// reads as a file of that name.
+    /// The path of a reader or a writer does not begin with `~`. Polars reads a first part `~` as
+    /// the home folder of the user, so that the file that a document names would depend on the
+    /// machine. The rule also refuses a name that begins with `~`, such as `~data.parquet`,
+    /// which Polars reads as a file of that name.
     PathDoesNotBeginWithATilde,
-    /// The path of a reader has no `..` part.
+    /// The path of a reader or a writer has no `..` part.
     PathHasNoParentPart,
-    /// A relative path of a reader is names joined by `/`: it has no `.` part and no empty part.
+    /// A relative path of a reader or a writer is names joined by `/`: it has no `.` part and no
+    /// empty part.
     RelativePathHasPlainParts,
-    /// A relative path of a reader is inside the folder of a workspace, so a query that has one
-    /// needs a workspace.
+    /// A relative path of a reader or a writer is inside the folder of a workspace, so a query
+    /// that has one needs a workspace.
     RelativePathNeedsAWorkspace,
     /// The counts of rows and of lines of a reader, such as `n_rows` and `skip_rows`, are not
     /// negative. Python takes each as an unsigned integer, and raises for a negative integer when
@@ -957,11 +958,34 @@ pub enum Rule {
     /// an integer index Polars places the windows at a count that no weekday names, in the
     /// in-memory and the streaming engine.
     WeekdayStartNeedsADate,
+    /// The `compression_level` of a writer of a Parquet file is in the range of its
+    /// `compression`: `0..=9` for `gzip`, `0..=11` for `brotli` and `1..=22` for `zstd`. The
+    /// other words take no level, and Polars does not read one there. Python takes the level as
+    /// an `Int32` for every word, and its binding casts a level of `gzip` to a `UInt8`, so that
+    /// `256` is written as `0`.
+    CompressionLevelFitsTheCompression,
+    /// The `row_group_size` of a writer of a Parquet file is `0 <= n <= 2^32 - 1`, where Polars
+    /// takes `0` as not given. Python takes it as an unsigned integer, and Polars counts the rows
+    /// of a row group in a `UInt32`: it panics on a larger one at execution, on a table with no
+    /// rows too.
+    RowGroupSizeFitsTheIndex,
+    /// The `data_page_size` of a writer of a Parquet file is not negative. Python takes it as an
+    /// unsigned integer.
+    DataPageSizeIsUnsigned,
+    /// The `metadata` of a writer of a Parquet file names each key once, as a Python `dict` holds
+    /// a key once.
+    MetadataKeysAreNamedOnce,
+    /// The `metadata` of a writer of a Parquet file holds no key `ARROW:schema`. Polars reads the
+    /// schema of a file from that key, so a value there can give a file that Polars cannot read.
+    MetadataKeepsArrowSchema,
+    /// A table written to a Parquet file holds no `Struct` with no field, at any depth. Polars
+    /// refuses it at execution, on a table with no rows too.
+    ParquetStructHasAField,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 155] = [
+    pub const ALL: [Self; 161] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -985,12 +1009,14 @@ impl Rule {
         Self::BoundNeedsADtype,
         Self::ColumnPlaceIsInTheTable,
         Self::CommentPrefixIsNotEmpty,
+        Self::CompressionLevelFitsTheCompression,
         Self::ConcatArrMeetsOneDtype,
         Self::ConcatCastsToTheSupertype,
         Self::ConcatDecimalsAreOneDtype,
         Self::ConcatTakesNoStrict,
         Self::ConditionPredicateIsBoolean,
         Self::CsvByteIsOneByte,
+        Self::DataPageSizeIsUnsigned,
         Self::DateDiffTakesDatesOrTimes,
         Self::DecimalScaleIsInRange,
         Self::DurationIsValid,
@@ -1039,6 +1065,8 @@ impl Rule {
         Self::LiteralBesideValuesInAGroup,
         Self::LookupListIsTyped,
         Self::MatchedColumnCastsToItsDtype,
+        Self::MetadataKeepsArrowSchema,
+        Self::MetadataKeysAreNamedOnce,
         Self::MomentIsNotShiftedInAnOpenNumber,
         Self::MomentsShareAZone,
         Self::NameKeepNeedsAColumn,
@@ -1052,6 +1080,7 @@ impl Rule {
         Self::OpenNumberIsNotReinterpreted,
         Self::OverlappingIsNotLeftmost,
         Self::ParameterTakesOneValue,
+        Self::ParquetStructHasAField,
         Self::PathDoesNotBeginWithATilde,
         Self::PathHasNoParentPart,
         Self::PathIsNotAUrl,
@@ -1074,6 +1103,7 @@ impl Rule {
         Self::RollingMinSamplesFitsTheWindow,
         Self::RollingValuesAreNotAStruct,
         Self::RowCountIsUnsigned,
+        Self::RowGroupSizeFitsTheIndex,
         Self::RowIndexNameIsNoLineColumn,
         Self::RowIndexNameIsNoSchemaColumn,
         Self::RowIndexOffsetFitsTheIndex,
@@ -1231,6 +1261,12 @@ impl Rule {
             Self::RollingValuesAreNotAStruct => "rolling-values-are-not-a-struct",
             Self::QuoteCharDiffers => "quote-char-differs",
             Self::RowCountIsUnsigned => "row-count-is-unsigned",
+            Self::RowGroupSizeFitsTheIndex => "row-group-size-fits-the-index",
+            Self::CompressionLevelFitsTheCompression => "compression-level-fits-the-compression",
+            Self::DataPageSizeIsUnsigned => "data-page-size-is-unsigned",
+            Self::MetadataKeepsArrowSchema => "metadata-keeps-arrow-schema",
+            Self::MetadataKeysAreNamedOnce => "metadata-keys-are-named-once",
+            Self::ParquetStructHasAField => "parquet-struct-has-a-field",
             Self::RowIndexNameIsNoLineColumn => "row-index-name-is-no-line-column",
             Self::RowIndexNameIsNoSchemaColumn => "row-index-name-is-no-schema-column",
             Self::RowIndexOffsetFitsTheIndex => "row-index-offset-fits-the-index",

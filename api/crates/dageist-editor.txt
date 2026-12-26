@@ -487,6 +487,7 @@ pub dageist_editor::document::Thing::Root
 pub dageist_editor::document::Thing::Start
 pub dageist_editor::document::Thing::Step
 pub dageist_editor::document::Thing::Value(dageist_editor::document::ValueKind)
+pub dageist_editor::document::Thing::Writer
 impl dageist_editor::document::Thing
 pub const fn dageist_editor::document::Thing::of_segment(segment: &dageist_engine_contract::location::Segment) -> Self
 impl core::fmt::Display for dageist_editor::document::Thing
@@ -567,6 +568,9 @@ pub fn dageist_editor::document::Document::new(steps: alloc::vec::Vec<dageist_ed
 pub const fn dageist_editor::document::Document::start(&self) -> &dageist_editor::document::Start
 pub fn dageist_editor::document::Document::steps(&self) -> &[dageist_editor::document::Step]
 pub fn dageist_editor::document::Document::with_start(&self, start: dageist_editor::document::Start) -> core::result::Result<Self, dageist_editor::document::DocumentRefusal>
+pub fn dageist_editor::document::Document::with_writer(&self, writer: core::option::Option<dageist_editor::document::Writer>) -> core::result::Result<Self, dageist_editor::document::DocumentRefusal>
+pub fn dageist_editor::document::Document::without_writer(&self) -> Self
+pub const fn dageist_editor::document::Document::writer(&self) -> core::option::Option<&dageist_editor::document::Writer>
 impl dageist_editor::document::Document
 pub fn dageist_editor::document::Document::preview(&self, inputs: &dageist_engine_contract::inputs::Inputs, working: &dageist_engine_contract::handles::WorkingRows, through: &dageist_engine_contract::location::StepId, limit: usize, engine: dageist_engine_contract::execution::EngineContext<'_, impl dageist_engine_contract::engine::DocumentRuns + dageist_engine_contract::engine::Previews + ?core::marker::Sized>) -> core::result::Result<dageist_engine_contract::operation::Preview, dageist_editor::document::RowsError>
 impl dageist_editor::document::Document
@@ -614,6 +618,7 @@ impl dageist_editor::document::Report
 pub fn dageist_editor::document::Report::output(&self) -> core::option::Option<dageist_engine_contract::handles::Frame>
 pub const fn dageist_editor::document::Report::source(&self) -> &dageist_engine_contract::types::Schema
 pub fn dageist_editor::document::Report::steps(&self) -> &[dageist_editor::document::StepReport]
+pub fn dageist_editor::document::Report::table_schema(&self) -> core::option::Option<&dageist_engine_contract::types::Schema>
 pub fn dageist_editor::document::Report::with_output(&self, output: core::option::Option<dageist_engine_contract::handles::Frame>) -> Self
 impl core::fmt::Debug for dageist_editor::document::Report
 pub fn dageist_editor::document::Report::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -680,6 +685,18 @@ pub fn dageist_editor::document::WalkedExpression::insertion_points(&self) -> al
 pub const fn dageist_editor::document::WalkedExpression::location(&self) -> &dageist_engine_contract::location::Location
 pub fn dageist_editor::document::WalkedExpression::names(&self) -> &[core::option::Option<alloc::vec::Vec<alloc::string::String>>]
 pub fn dageist_editor::document::WalkedExpression::written_names(&self) -> core::option::Option<&[alloc::string::String]>
+pub struct dageist_editor::document::Writer
+impl dageist_editor::document::Writer
+pub const fn dageist_editor::document::Writer::call(&self) -> &dageist_engine_contract::call::Call
+pub const fn dageist_editor::document::Writer::id(&self) -> &dageist_engine_contract::location::StepId
+pub fn dageist_editor::document::Writer::new(id: dageist_engine_contract::location::StepId, call: dageist_engine_contract::call::Call) -> core::result::Result<Self, dageist_editor::document::DocumentRefusal>
+pub struct dageist_editor::document::WriterRefusal
+impl dageist_editor::document::WriterRefusal
+pub const fn dageist_editor::document::WriterRefusal::location(&self) -> &dageist_engine_contract::location::Location
+pub const fn dageist_editor::document::WriterRefusal::refusal(&self) -> &dageist_engine_contract::refusal::Refusal
+impl core::error::Error for dageist_editor::document::WriterRefusal
+impl core::fmt::Display for dageist_editor::document::WriterRefusal
+pub fn dageist_editor::document::WriterRefusal::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const dageist_editor::document::MAX_NESTING: usize
 pub const dageist_editor::document::VERSION: u32
 pub fn dageist_editor::document::checked_call<'a>(entry: &'static dageist_catalog::Entry, arguments: impl core::iter::traits::collect::IntoIterator<Item = (&'a str, dageist_engine_contract::call::Value)>) -> core::result::Result<dageist_engine_contract::call::Call, dageist_editor::document::DocumentRefusal>
@@ -691,3 +708,4 @@ pub fn dageist_editor::document::literal_expression(literal: &dageist_editor::al
 pub fn dageist_editor::document::reader_file(call: &dageist_engine_contract::call::Call, folder: core::option::Option<&std::path::Path>) -> core::result::Result<std::path::PathBuf, dageist_editor::document::ReaderRefusal>
 pub fn dageist_editor::document::value_from_literal(literal: &dageist_editor::allowed::Literal, kind: dageist_catalog::Kind) -> dageist_engine_contract::call::Value
 pub fn dageist_editor::document::value_python(value: &dageist_engine_contract::call::Value) -> core::option::Option<alloc::string::String>
+pub fn dageist_editor::document::writer_file(call: &dageist_engine_contract::call::Call, table: core::option::Option<&dageist_engine_contract::types::Schema>, folder: core::option::Option<&std::path::Path>) -> core::result::Result<std::path::PathBuf, dageist_editor::document::WriterRefusal>

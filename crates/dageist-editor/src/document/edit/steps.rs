@@ -119,14 +119,17 @@ impl Document {
         self.with_steps(steps).map_err(EditError::of_refusal)
     }
 
-    /// An identifier no step of the document and no reader of it has, made from the entry's
-    /// name.
+    /// An identifier no step of the document, no reader and no writer of it has, made from the
+    /// entry's name.
     fn fresh_id(&self, entry: &Entry) -> Result<StepId, EditError> {
         let id = entry.id().as_str();
         let stem = id.rsplit('.').next().unwrap_or(id);
         let taken = |text: &str| {
             self.steps().iter().any(|step| step.id().as_str() == text)
                 || matches!(self.start(), Start::Reader(reader) if reader.id().as_str() == text)
+                || self
+                    .writer()
+                    .is_some_and(|writer| writer.id().as_str() == text)
         };
         let text = std::iter::once(stem.to_owned())
             .chain((2..).map(|number| format!("{stem}_{number}")))

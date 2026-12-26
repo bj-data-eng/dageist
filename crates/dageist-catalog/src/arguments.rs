@@ -263,6 +263,11 @@ fn check<A: ArgumentValue>(
         (_, ArgumentView::Pairs(_)) if parameter.later_form() == Some(LaterForm::DictOfStrings) => {
             Err(not_yet_offered(parameter, LaterForm::DictOfStrings))
         }
+        (_, ArgumentView::String | ArgumentView::Pairs(_))
+            if parameter.later_form() == Some(LaterForm::StatisticsByName) =>
+        {
+            Err(not_yet_offered(parameter, LaterForm::StatisticsByName))
+        }
         (Shape::Many | Shape::PerItem(_), ArgumentView::Many(items)) => {
             for (at, item) in items.iter().enumerate() {
                 check_kind(name, kind, item.view(), purpose)

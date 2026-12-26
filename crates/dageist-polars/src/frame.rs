@@ -13,6 +13,8 @@ use polars::prelude::{
 
 use crate::catalog::{Argument, Arguments, Build, builder};
 use crate::execution::admit_reader;
+#[cfg(feature = "test-util")]
+use crate::execution::admit_writer;
 use crate::polars_types::{from_polars_schema, try_to_polars_dtype};
 
 /// The empty table, of zero columns and zero rows, as `pl.LazyFrame()` gives.
@@ -44,14 +46,38 @@ pub(crate) fn read(reader: &Call, path: &Path) -> Result<LazyFrame, EngineError>
     Ok(frame)
 }
 
-/// The arguments that the builder of the reader entry of `reader` is given: each literal that a
-/// parameter of a reader entry takes.
+/// Plans the write of `frame` into the opened `file` by `writer`, a call of a writer entry of the
+/// catalogue. The call's own path is not read. Collecting the plan writes the file; a plan is
+/// collected once.
+///
+/// # Errors
+///
+/// When the call is refused as a writer's, or its builder refuses an argument.
+#[cfg(feature = "test-util")]
+pub fn write_plan(writer: &Call, frame: LazyFrame, file: File) -> Result<LazyFrame, EngineError> {
+    crate::startup::ensure();
+    let entry = admit_writer(writer).map_err(|error| EngineError::with_backend("", error))?;
+    let Some(Build::Writer(build)) = builder(&entry.id()) else {
+        return Err(EngineError::request(
+            "",
+            format!(
+                "`{}` has no builder that writes a file",
+                entry.id().as_str()
+            ),
+        ));
+    };
+    let arguments = Arguments::for_entry(entry, arguments_of(writer)?)
+        .map_err(|error| EngineError::with_backend("", error))?;
+    build(file, frame, &arguments).map_err(|error| EngineError::with_backend("", error))
+}
+
+/// The arguments that the builder of the reader or writer entry of `call` is given: each literal
+/// that a parameter of such an entry takes.
 ///
 /// An argument of another value is an error that names its parameter, so that no argument is left
-/// out of the scan.
-fn arguments_of(reader: &Call) -> Result<Vec<(&str, Argument)>, EngineError> {
-    reader
-        .arguments()
+/// out of the scan or the write.
+fn arguments_of(call: &Call) -> Result<Vec<(&str, Argument)>, EngineError> {
+    call.arguments()
         .iter()
         .map(|given| {
             let argument = literal(given.value())?.ok_or_else(|| {
@@ -60,7 +86,7 @@ fn arguments_of(reader: &Call) -> Result<Vec<(&str, Argument)>, EngineError> {
                     format!(
                         "the engine cannot give the argument `{}` to the builder of `{}`",
                         given.parameter(),
-                        reader.entry_id()
+                        call.entry_id()
                     ),
                 )
             })?;
@@ -69,8 +95,8 @@ fn arguments_of(reader: &Call) -> Result<Vec<(&str, Argument)>, EngineError> {
         .collect()
 }
 
-/// The argument of a literal `value` of a reader, or `None` for a value that no parameter of a
-/// reader entry takes.
+/// The argument of a literal `value` of a reader or a writer, or `None` for a value that no
+/// parameter of such an entry takes.
 fn literal(value: &Value) -> Result<Option<Argument>, EngineError> {
     Ok(Some(match value {
         Value::Path(path) => Argument::Path(path.clone()),

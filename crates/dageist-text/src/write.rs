@@ -1,7 +1,7 @@
 //! Writing a step document in the text form, which reads back as the same document.
 
 use dageist_catalog::{Entry, Kind, Parameter, Shape, ValueType, Variadic};
-use dageist_editor::document::{Document, Reader, Start};
+use dageist_editor::document::{Document, Reader, Start, Writer};
 use dageist_engine_contract::{Call, Expression, Location, Root, Segment, Value};
 use dageist_syntax::{Argument, ArgumentKind, Comment, Expr, ExprKind, KEYWORDS, Trailer, print};
 
@@ -10,7 +10,8 @@ use crate::names::{self, FRAME};
 use crate::read::{escaped, is_a_pattern, takes_glob, with_source};
 
 /// The document in the text form: method calls on the table of the start, `lf`,
-/// `pl.LazyFrame()` or a reader such as `pl.scan_parquet("a.parquet")`, with a step to a line,
+/// `pl.LazyFrame()` or a reader such as `pl.scan_parquet("a.parquet")`, with a step to a line, and
+/// the writer, such as `.sink_parquet("out.parquet")`, as the last call,
 /// laid out by [`dageist_syntax::print`]. A step that is a function of tables, such as `concat`,
 /// stands around the steps before it: `pl.concat([lf, other])`, whose first item holds them.
 ///
@@ -38,11 +39,16 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
         Start::ConnectedTable | Start::Empty => None,
         Start::Reader(reader) => Some(reader),
     };
-    // The reader is named with the steps, before them.
+    // The reader is named with the steps, before them, and the writer after them.
     let ids: Vec<(&Call, &str)> = reader
         .iter()
         .map(|reader| (reader.call(), reader.id().as_str()))
         .chain(steps.iter().map(|step| (step.call(), step.id().as_str())))
+        .chain(
+            document
+                .writer()
+                .map(|writer| (writer.call(), writer.id().as_str())),
+        )
         .collect();
     let mut named = named_steps(&ids).into_iter();
     let mut written = match document.start() {
@@ -50,7 +56,7 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
         Start::Empty => empty_frame(),
         Start::Reader(reader) => read_by(reader, named.next().unwrap_or_default())?,
     };
-    for (at, (step, named)) in steps.iter().zip(named).enumerate() {
+    for (at, (step, named)) in steps.iter().zip(&mut named).enumerate() {
         let location = Location::of_step(at, Some(step.id().clone()));
         let entry = names::entry_of(step.call());
         let (_, attributes) = names::written(entry);
@@ -87,6 +93,9 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
             )?));
         }
         written = Expr::trailed(written, methods);
+    }
+    if let Some(writer) = document.writer() {
+        written = written_by(written, writer, named.next().unwrap_or_default())?;
     }
     Ok(print(&written))
 }
@@ -132,7 +141,27 @@ fn read_by(reader: &Reader, named: bool) -> Result<Expr, WriteError> {
     Ok(written)
 }
 
-/// The `# step:` comment that names a step or a reader `name`.
+/// The call of the writer `writer` after `table`, such as `.sink_parquet("out.parquet")`, with a
+/// `# step:` comment before its dot where it is `named`.
+fn written_by(table: Expr, writer: &Writer, named: bool) -> Result<Expr, WriteError> {
+    let (_, attributes) = names::written(names::entry_of(writer.call()));
+    let comments = if named {
+        vec![step_comment_of(writer.id().as_str())]
+    } else {
+        Vec::new()
+    };
+    let mut trailers: Vec<Trailer> = attributes
+        .into_iter()
+        .map(|name| attribute(name, comments.clone()))
+        .collect();
+    trailers.push(Trailer::call(arguments(
+        writer.call(),
+        &Location::of_writer(),
+    )?));
+    Ok(Expr::trailed(table, trailers))
+}
+
+/// The `# step:` comment that names a step, a reader or a writer `name`.
 fn step_comment_of(name: &str) -> Comment {
     Comment::new(format!(" step: {}", step_name(name)))
 }

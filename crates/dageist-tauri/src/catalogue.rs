@@ -389,8 +389,8 @@ fn given(word: Option<&str>, what: impl FnOnce() -> String) -> Result<String, Mi
     word.map(str::to_owned).ok_or_else(|| MissingWord(what()))
 }
 
-/// What the view reads of where an entry applies, and `None` for a reader entry, which the view
-/// leaves out until the step editor draws the start of a query.
+/// What the view reads of where an entry applies, and `None` for a reader or a writer entry, which
+/// the view leaves out until the step editor draws the start and the writer of a query.
 const fn applies_view(applies: Applies) -> Option<AppliesView> {
     match applies {
         Applies::Expression => Some(AppliesView::Expression),
@@ -398,7 +398,7 @@ const fn applies_view(applies: Applies) -> Option<AppliesView> {
         Applies::Grouped => Some(AppliesView::Grouped),
         Applies::Function => Some(AppliesView::Function),
         Applies::Condition => Some(AppliesView::Condition),
-        Applies::Reader => None,
+        Applies::Reader | Applies::Writer => None,
     }
 }
 

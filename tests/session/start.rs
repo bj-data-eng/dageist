@@ -24,7 +24,7 @@ const FROM_EMPTY: &str = r#"{"version":1,"start":{"empty":{}},"steps":[
     }},"methods":[]}}]]}}}}
 ]}"#;
 
-fn transform(session: &mut Session, follows: Option<&NodeId>) -> NodeId {
+pub(super) fn transform(session: &mut Session, follows: Option<&NodeId>) -> NodeId {
     edit(
         session,
         Edit::Add {
@@ -142,7 +142,7 @@ fn a_table_connected_beside_an_empty_start_is_refused_at_the_start() {
 }
 
 /// The folder of the workspace whose relative paths name the files of the corpus.
-fn corpus_folder() -> PathBuf {
+pub(super) fn corpus_folder() -> PathBuf {
     Path::new(&corpus(""))
         .canonicalize()
         .expect("the corpus folder")

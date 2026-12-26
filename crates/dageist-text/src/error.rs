@@ -67,6 +67,12 @@ pub enum Problem {
         /// The id of the reader entry.
         entry: &'static str,
     },
+    /// A call after a writer, or a writer on the first table of a function of tables: a writer
+    /// ends the query.
+    AfterTheWriter {
+        /// The id of the writer entry.
+        entry: &'static str,
+    },
     /// A step or a method named and not called, such as `lf.sort` or `.str` at the end.
     NotCalled,
     /// A call with no name before it, such as `abs(x)` or `f()()`.
@@ -159,6 +165,11 @@ impl fmt::Display for Problem {
                 "Python reads `*`, `?` and `[` in the path of `{entry}`, which has no `glob`, as \
                  a pattern, and a reader reads one file. Write `[*]`, `[?]` or `[[]` for a \
                  character of the file's name",
+            ),
+            Self::AfterTheWriter { entry } => write!(
+                formatter,
+                "`{entry}` writes the table of the query and ends it, so no call follows it. \
+                 Move it to the end, or remove the calls after it"
             ),
             Self::NotCalled => formatter.write_str("a step or a method is called, with brackets"),
             Self::CallWithoutName => formatter

@@ -32,6 +32,9 @@ pub const EXTRA_COLUMNS: &[&str] = &["ignore", "raise"];
 /// The words Python's `match_to_schema` takes for `integer_cast` and `float_cast`: whether a column
 /// is cast to the wider dtype that `schema` gives it.
 pub const UPCAST: &[&str] = &["upcast", "forbid"];
+/// The words Python's `sink_parquet` takes for `compression`, the codec of its data pages.
+pub const PARQUET_COMPRESSION: &[&str] =
+    &["lz4", "uncompressed", "snappy", "gzip", "brotli", "zstd"];
 /// The words Python's `join_asof` takes for `strategy`, which key of `other` it matches: the last
 /// that is not above the key of the table, the first that is not below it, or the nearest.
 pub const ASOF_STRATEGY: &[&str] = &["backward", "forward", "nearest"];

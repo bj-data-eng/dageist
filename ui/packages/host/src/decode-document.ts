@@ -11,6 +11,7 @@ import type {
   DocumentStepView,
   DocumentView,
   StartView,
+  WriterView,
   EditAnswerView,
   NamedArgumentView,
   ArgumentPairView,
@@ -223,11 +224,17 @@ const readStart: Decode<StartView> = readTagged<StartView>('kind', {
   },
 });
 
+const readWriter: Decode<WriterView> = readRecord(['id', 'call'], (properties, path) => ({
+  id: readProperty(properties, path, 'id', readString),
+  call: readProperty(properties, path, 'call', readCall),
+}));
+
 export const readDocument: Decode<DocumentView> = readRecord(
-  ['start', 'steps'],
+  ['start', 'steps', 'writer'],
   (properties, path) => ({
     start: readProperty(properties, path, 'start', readNullable(readStart)),
     steps: readProperty(properties, path, 'steps', readList(readDocumentStep)),
+    writer: readProperty(properties, path, 'writer', readNullable(readWriter)),
   }),
 );
 

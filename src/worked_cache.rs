@@ -2,10 +2,12 @@
 //!
 //! A result belongs to one node and one engine generation. A lookup finds a result when the key of
 //! the node equals the key that made it. The key of a source holds its path, its format and the
-//! identity of its file. The key of a transform holds its document, which holds the start of its
-//! query, the path and the identity of the file of its reader, and its inputs, which carry the
-//! identity of each source file below it. A transform whose query gives its table at its start has
-//! no connected table, so its result also parks the frame it started from.
+//! identity of its file. The key of a transform holds its document without its writer. That
+//! document holds the start and the steps of its query. The key also holds the path and the
+//! identity of the file of its reader, and its inputs, which carry the identity of each source
+//! file below it. A writer changes no row, so an edit of it alone keeps the result. A transform
+//! whose query gives its table at its start has no connected table, so its result also parks the
+//! frame it started from.
 //!
 //! The module `source_stamp` says what the identity of a file holds. A walk stages the results
 //! that it made. The workspace publishes them after the host checks the snapshot and observes the
@@ -302,7 +304,9 @@ impl<'a> CacheWalk<'a> {
                 if !cacheable(document) {
                     return None;
                 }
-                let document_weight = debug_weight(document, ENTRY_WEIGHT)?;
+                // A writer changes no row, so an edit of the writer alone keeps the work.
+                let document = document.without_writer();
+                let document_weight = debug_weight(&document, ENTRY_WEIGHT)?;
                 let (table, reader, mut inherited) = match (document.start(), table) {
                     (Start::ConnectedTable, Some(table)) => {
                         let (table, weight) = self.dependency(session, table)?;
@@ -331,17 +335,15 @@ impl<'a> CacheWalk<'a> {
                 let weight = inherited
                     .saturating_add(document_weight)
                     .saturating_add(512);
-                (weight <= ENTRY_WEIGHT).then(|| {
-                    (
-                        Key::Transform {
-                            document: document.clone(),
-                            table,
-                            reader,
-                            named,
-                        },
-                        weight,
-                    )
-                })
+                (weight <= ENTRY_WEIGHT).then_some((
+                    Key::Transform {
+                        document: Box::new(document),
+                        table,
+                        reader,
+                        named,
+                    },
+                    weight,
+                ))
             }
             _ => None,
         }
@@ -584,7 +586,8 @@ pub(crate) enum Key {
         file: SourceIdentity,
     },
     Transform {
-        document: Document,
+        /// The document without its writer.
+        document: Box<Document>,
         /// The connected table, and `None` where the query gives its table at its start.
         table: Option<Dependency>,
         /// The file of the reader, where the query starts from one.

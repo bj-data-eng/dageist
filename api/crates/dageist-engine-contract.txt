@@ -1414,12 +1414,14 @@ pub dageist_engine_contract::Rule::AsofToleranceIsNotScaled
 pub dageist_engine_contract::Rule::BoundNeedsADtype
 pub dageist_engine_contract::Rule::ColumnPlaceIsInTheTable
 pub dageist_engine_contract::Rule::CommentPrefixIsNotEmpty
+pub dageist_engine_contract::Rule::CompressionLevelFitsTheCompression
 pub dageist_engine_contract::Rule::ConcatArrMeetsOneDtype
 pub dageist_engine_contract::Rule::ConcatCastsToTheSupertype
 pub dageist_engine_contract::Rule::ConcatDecimalsAreOneDtype
 pub dageist_engine_contract::Rule::ConcatTakesNoStrict
 pub dageist_engine_contract::Rule::ConditionPredicateIsBoolean
 pub dageist_engine_contract::Rule::CsvByteIsOneByte
+pub dageist_engine_contract::Rule::DataPageSizeIsUnsigned
 pub dageist_engine_contract::Rule::DateDiffTakesDatesOrTimes
 pub dageist_engine_contract::Rule::DecimalScaleIsInRange
 pub dageist_engine_contract::Rule::DurationIsValid
@@ -1468,6 +1470,8 @@ pub dageist_engine_contract::Rule::KeyMatchesTheValues
 pub dageist_engine_contract::Rule::LiteralBesideValuesInAGroup
 pub dageist_engine_contract::Rule::LookupListIsTyped
 pub dageist_engine_contract::Rule::MatchedColumnCastsToItsDtype
+pub dageist_engine_contract::Rule::MetadataKeepsArrowSchema
+pub dageist_engine_contract::Rule::MetadataKeysAreNamedOnce
 pub dageist_engine_contract::Rule::MomentIsNotShiftedInAnOpenNumber
 pub dageist_engine_contract::Rule::MomentsShareAZone
 pub dageist_engine_contract::Rule::NameKeepNeedsAColumn
@@ -1481,6 +1485,7 @@ pub dageist_engine_contract::Rule::OpenNumberIsNotFloorDividedByANull
 pub dageist_engine_contract::Rule::OpenNumberIsNotReinterpreted
 pub dageist_engine_contract::Rule::OverlappingIsNotLeftmost
 pub dageist_engine_contract::Rule::ParameterTakesOneValue
+pub dageist_engine_contract::Rule::ParquetStructHasAField
 pub dageist_engine_contract::Rule::PathDoesNotBeginWithATilde
 pub dageist_engine_contract::Rule::PathHasNoParentPart
 pub dageist_engine_contract::Rule::PathIsNotAUrl
@@ -1503,6 +1508,7 @@ pub dageist_engine_contract::Rule::RollingKeyMatchesTheValues
 pub dageist_engine_contract::Rule::RollingMinSamplesFitsTheWindow
 pub dageist_engine_contract::Rule::RollingValuesAreNotAStruct
 pub dageist_engine_contract::Rule::RowCountIsUnsigned
+pub dageist_engine_contract::Rule::RowGroupSizeFitsTheIndex
 pub dageist_engine_contract::Rule::RowIndexNameIsNoLineColumn
 pub dageist_engine_contract::Rule::RowIndexNameIsNoSchemaColumn
 pub dageist_engine_contract::Rule::RowIndexOffsetFitsTheIndex
@@ -1547,7 +1553,7 @@ pub dageist_engine_contract::Rule::WindowKeyGivesEachRowAValue
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 155]
+pub const dageist_engine_contract::Rule::ALL: [Self; 161]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule
@@ -1595,6 +1601,7 @@ pub dageist_engine_contract::Segment::Parameter(alloc::string::String)
 pub dageist_engine_contract::Segment::Root
 pub dageist_engine_contract::Segment::Start
 pub dageist_engine_contract::Segment::Value(usize)
+pub dageist_engine_contract::Segment::Writer
 pub enum dageist_engine_contract::SettingError
 pub dageist_engine_contract::SettingError::NoMegabytes
 pub dageist_engine_contract::SettingError::NoThreads
@@ -1888,8 +1895,10 @@ pub struct dageist_engine_contract::Location
 impl dageist_engine_contract::Location
 pub fn dageist_engine_contract::Location::in_step(self, index: usize, step: core::option::Option<dageist_engine_contract::StepId>) -> Self
 pub fn dageist_engine_contract::Location::is_of_start(&self) -> bool
+pub fn dageist_engine_contract::Location::is_of_writer(&self) -> bool
 pub fn dageist_engine_contract::Location::of_start() -> Self
 pub const fn dageist_engine_contract::Location::of_step(index: usize, step: core::option::Option<dageist_engine_contract::StepId>) -> Self
+pub fn dageist_engine_contract::Location::of_writer() -> Self
 pub fn dageist_engine_contract::Location::path(&self) -> &[dageist_engine_contract::Segment]
 pub const fn dageist_engine_contract::Location::step_id(&self) -> core::option::Option<&dageist_engine_contract::StepId>
 pub const fn dageist_engine_contract::Location::step_index(&self) -> core::option::Option<usize>

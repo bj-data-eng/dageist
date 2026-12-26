@@ -28,6 +28,8 @@ pub enum CallPosition {
     Grouped,
     /// The reader of the start of a query.
     Reader,
+    /// The writer of a query, which is its end.
+    Writer,
 }
 
 impl CallPosition {
@@ -47,6 +49,7 @@ impl CallPosition {
                     EntryKind::Expression | EntryKind::ConditionStep | EntryKind::ConditionEnd,
                 )
                 | (Self::Reader, EntryKind::Reader)
+                | (Self::Writer, EntryKind::Writer)
         )
     }
 
@@ -59,6 +62,7 @@ impl CallPosition {
             Self::Method => "a method of an expression",
             Self::Grouped => "a method after the call that groups",
             Self::Reader => "the reader of a start",
+            Self::Writer => "the writer of a query",
         }
     }
 }
@@ -779,8 +783,8 @@ pub fn sample_given_refused(
 /// Polars reserves memory for that many rows, of 24 bytes each, before it reads one.
 pub const INFER_SCHEMA_LENGTH_BOUND: i64 = 1_000_000;
 
-/// The rule that refuses `text` as the path of a reader, or `None` where it names one file. A
-/// relative path that no rule refuses is inside the folder of a workspace.
+/// The rule that refuses `text` as the path of a reader or a writer, or `None` where it names one
+/// file. A relative path that no rule refuses is inside the folder of a workspace.
 #[must_use]
 pub fn path_refused(text: &str) -> Option<Rule> {
     if text.is_empty() {

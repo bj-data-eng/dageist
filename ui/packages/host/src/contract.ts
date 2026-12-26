@@ -594,11 +594,13 @@ export interface RowsView {
 
 /**
  * One step of the way from a step of a document to the thing inside it, or from the document to
- * the start of its query.
+ * the start or the writer of its query.
  */
 export type SegmentView =
   /** The start of the query. A way that begins with it stands in no step. */
   | { readonly kind: 'start' }
+  /** The writer of the query. A way that begins with it stands in no step. */
+  | { readonly kind: 'writer' }
   /** The argument for a parameter, by Python's name for it. */
   | { readonly kind: 'parameter'; readonly name: string }
   /** An item of a list. */
@@ -881,6 +883,12 @@ export const RULE_NAMES = [
   'window-key-gives-each-row-a-value',
   'weekday-start-needs-a-date',
   'infer-schema-length-is-positive',
+  'compression-level-fits-the-compression',
+  'row-group-size-fits-the-index',
+  'data-page-size-is-unsigned',
+  'metadata-keys-are-named-once',
+  'metadata-keeps-arrow-schema',
+  'parquet-struct-has-a-field',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */
@@ -1182,11 +1190,19 @@ export type StartView =
   /** A reader of a file, by its identifier and its call. */
   | { readonly kind: 'reader'; readonly id: string; readonly call: CallView };
 
-/** The start of a query and its steps, in the order they run. */
+/** The writer of a query, by its identifier and its call. Mirrors `WriterView` in the host. */
+export interface WriterView {
+  readonly id: string;
+  readonly call: CallView;
+}
+
+/** The start of a query, its steps, in the order they run, and its writer. */
 export interface DocumentView {
   /** The start of the query, or `null` where it starts from the connected table. */
   readonly start: StartView | null;
   readonly steps: readonly DocumentStepView[];
+  /** The writer of the query, or `null` where it ends in none. */
+  readonly writer: WriterView | null;
 }
 
 /**
@@ -1233,6 +1249,7 @@ export type ValueKindView = (typeof VALUE_KINDS)[number];
 export const THING_KINDS = [
   'step',
   'start',
+  'writer',
   'call',
   'parameter',
   'item',

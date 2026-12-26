@@ -9,8 +9,9 @@ use crate::choices::{
     COLUMN_NAMING, CONCAT_HOW, CORRELATION_METHOD, CSV_ENCODING, DATE_DIFF_UNIT, EPOCH_UNIT,
     ERROR_TIGHTNESS, EXTRA_COLUMNS, FILL_STRATEGY, HOW, INTERPOLATION, JOIN_WHERE_HOW, LABEL,
     MAINTAIN_ORDER, MAPPING_STRATEGY, MISSING_COLUMNS, NON_EXISTENT, NULL_BEHAVIOR,
-    QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, START_BY,
-    STRING_ENCODING, TIME_UNIT, UNICODE_FORM, UNIQUE_KEEP, UPCAST, UPDATE_HOW, VALIDATE,
+    PARQUET_COMPRESSION, QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE,
+    SEARCH_SIDE, START_BY, STRING_ENCODING, TIME_UNIT, UNICODE_FORM, UNIQUE_KEEP, UPCAST,
+    UPDATE_HOW, VALIDATE,
 };
 
 use super::{
@@ -22,6 +23,13 @@ use super::{
 const ANY: &[Dtypes] = &[Dtypes::Any];
 /// The kind of a reader's columns and dtypes, such as its `schema`.
 const COLUMN_DTYPE_PAIRS: Kind = Kind::Pairs(&Kind::Column, &Kind::Dtype);
+
+/// A dict of a string and a string, such as the key and the value of each entry of the metadata
+/// of a Parquet file.
+const STRING_PAIRS: Kind = Kind::Pairs(
+    &Kind::Value(ValueType::String),
+    &Kind::Value(ValueType::String),
+);
 /// The dtypes of which Polars' CSV reader reads no value.
 const CSV_UNREAD: &[UnreadDtype] = &[UnreadDtype::Null, UnreadDtype::Duration, UnreadDtype::List];
 const NDJSON_UNREAD: &[UnreadDtype] =
@@ -4673,6 +4681,63 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[SHIFT_COUNT, SHIFT_FILL],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.sink_parquet"),
+        family: Family::Writers,
+        accepts: &[],
+        parameters: &[
+            required("path", Kind::Path, Shape::One),
+            optional(
+                "compression",
+                Kind::Choice(PARQUET_COMPRESSION),
+                Shape::One,
+                "'zstd'",
+            )
+            .keyword_only(),
+            optional(
+                "compression_level",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            boolean("statistics", "True")
+                .keyword_only()
+                .without_the_form(LaterForm::StatisticsByName),
+            optional(
+                "row_group_size",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            optional(
+                "data_page_size",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            boolean("maintain_order", "True").keyword_only(),
+            held("storage_options", "None", Held::WriteCredential),
+            held("credential_provider", "'auto'", Held::WriteCredential),
+            held("sync_on_close", "None", Held::WriteChoice),
+            optional("metadata", STRING_PAIRS, Shape::One, "None").keyword_only(),
+            held("arrow_schema", "None", Held::PythonObject),
+            held("encryption", "None", Held::PythonObject),
+            boolean("mkdir", "False").keyword_only(),
+            held("lazy", "False", Held::WriteChoice),
+            held("engine", "'auto'", Held::WriteChoice),
+            held(
+                "optimizations",
+                "DEFAULT_QUERY_OPT_FLAGS",
+                Held::WriteChoice,
+            ),
+            held("sinked_paths_callback", "None", Held::PythonObject),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Writer,
     },
     Entry {
         id: EntryId("LazyFrame.slice"),

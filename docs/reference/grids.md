@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 87 grid files with 524 grids. The engine worker judges the cells of 484 of them.
+The folder has 88 grid files with 526 grids. The engine worker judges the cells of 484 of them.
 
 ## Grid files
 
@@ -100,6 +100,7 @@ The folder has 87 grid files with 524 grids. The engine worker judges the cells 
 | [`value_reads.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_reads.rs) | 9 | Yes | The grids of this file hold five methods to Polars. These methods ask what the values are, read one of them, shorten them or cast them. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`window_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/window_keys.rs) | 1 | No | The grid of this file asks about the keys of a group by that are a window over a numeric literal. |
 | [`windows.rs`](../../crates/dageist-polars/fuzz/tests/grids/windows.rs) | 16 | Yes | The grids of this file hold to Polars the steps `LazyFrame.rolling` and `LazyFrame.group_by_dynamic`, which group a table by windows over an index column, and the calls on their group by. They check that the walk and Polars both allow or both refuse the step of each cell, in each of Polars' engines. |
+| [`writers.rs`](../../crates/dageist-polars/fuzz/tests/grids/writers.rs) | 2 | No | The grids of this file hold `LazyFrame.sink_parquet` to Polars. dageist judges the path, the arguments of the writer and the table, and writes through the builder of the adapter into a file that the harness opened. The harness writes the same table to a path of its own, as Python's `sink_parquet` writes to a path, and reads each argument as Python's wrapper and binding read it, apart from the builder. The two agree where both refuse, or both write the same bytes and each file reads back as the table, its schema included. A file sink runs in one of Polars' engines, the streaming engine, so no grid has an axis of engines. |
 | [`zfill_width.rs`](../../crates/dageist-polars/fuzz/tests/grids/zfill_width.rs) | 1 | Yes | The grid of this file asks about a string padded with zeros to a width. The widths are at and past the largest that Polars writes, and each is a literal or a value read from the table. The grid asks in every context, with zero rows and with three rows. |
 
 ## Grids
@@ -629,6 +630,8 @@ The folder has 87 grid files with 524 grids. The engine worker judges the cells 
 | `window-rolling-durations` | [`windows.rs`](../../crates/dageist-polars/fuzz/tests/grids/windows.rs) | Yes |
 | `window-rolling-options` | [`windows.rs`](../../crates/dageist-polars/fuzz/tests/grids/windows.rs) | Yes |
 | `window-rolling-order` | [`windows.rs`](../../crates/dageist-polars/fuzz/tests/grids/windows.rs) | Yes |
+| `writer-sink-parquet-dtypes` | [`writers.rs`](../../crates/dageist-polars/fuzz/tests/grids/writers.rs) | No |
+| `writer-sink-parquet-options` | [`writers.rs`](../../crates/dageist-polars/fuzz/tests/grids/writers.rs) | No |
 | `zfill-width` | [`zfill_width.rs`](../../crates/dageist-polars/fuzz/tests/grids/zfill_width.rs) | Yes |
 
 ## Support files

@@ -1,7 +1,8 @@
 //! The step document: the stored form of a query, saved as versioned JSON and built through the
 //! catalogue.
 //!
-//! A [`Document`] is a query: a [`Start`] and a list of steps. The start gives the table of the
+//! A [`Document`] is a query: a [`Start`], a list of steps and, where the query ends in one, a
+//! [`Writer`]. The start gives the table of the
 //! first step. It is the table connected to what holds the query, an empty table, or the table
 //! that a [`Reader`] of a file gives. Each step is a
 //! call of a method of a lazy frame, such as `LazyFrame.with_columns`, or of a function of tables,
@@ -19,7 +20,9 @@
 //!
 //! The JSON is an object of `version`, of `steps` and, where the query does not start from the
 //! connected table, of `start`: `{ "empty": {} }` is an empty table, and
-//! `{ "reader": { "id": …, "call": … } }` a reader of a file. The JSON has a [`VERSION`].
+//! `{ "reader": { "id": …, "call": … } }` a reader of a file. Where the query ends in a writer of
+//! a file, it has a `writer`, `{ "id": …, "call": … }`, which is left out otherwise. The JSON has
+//! a [`VERSION`].
 //! [`Document::read`] refuses a document of another version, and the engine upgrades no older
 //! document.
 //!
@@ -200,6 +203,7 @@ mod tests;
 mod walk;
 mod wording;
 mod write;
+mod writer;
 
 pub use defaults::is_default;
 pub use edit::{EditError, EditProblem, Thing, ValueKind, Wanted};
@@ -207,13 +211,14 @@ pub use error::{Cause, DocumentRefusal, ReadError};
 pub(crate) use json::{NotWritten, WrittenNumber, read_number};
 pub use json::{SyntaxError, SyntaxProblem};
 pub use model::{
-    Document, Reader, Start, Step, checked_call, checked_expression, column_expression,
+    Document, Reader, Start, Step, Writer, checked_call, checked_expression, column_expression,
     column_root, literal_expression, value_from_literal,
 };
 pub use reader::{ReaderRefusal, reader_file};
 pub use run::{Outcome, Report, RowsError, RunError, StepReport};
 pub use walk::{Walk, WalkRefusal, WalkedCall, WalkedExpression};
 pub use wording::value_python;
+pub use writer::{WriterRefusal, writer_file};
 
 /// The version of the document format this engine reads and writes.
 pub const VERSION: u32 = 1;

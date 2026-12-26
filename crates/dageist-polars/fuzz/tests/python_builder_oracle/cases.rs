@@ -247,6 +247,9 @@ pub(super) fn awaiting(entry: &Entry) -> Option<&'static str> {
             EntryKind::Reader => {
                 "the sample transfers tables and reads no file; add a reader on a written file"
             }
+            EntryKind::Writer => {
+                "the sample transfers tables and writes no file; add a writer of a file and read it back"
+            }
         },
     };
     Some(chosen_limit)

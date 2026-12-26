@@ -69,6 +69,8 @@ function word(segment: SegmentView): string {
       return 'root';
     case 'start':
       return 'start';
+    case 'writer':
+      return 'writer';
     default:
       return segment satisfies never;
   }
@@ -147,6 +149,7 @@ function reach(from: Reached, segment: SegmentView): Reached | null {
     }
     case 'parameter':
     case 'start':
+    case 'writer':
       return null;
     default:
       return segment satisfies never;

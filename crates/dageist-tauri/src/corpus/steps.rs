@@ -4,7 +4,7 @@
 use dageist_catalog::allowed::{Outer, Representative};
 use dageist_catalog::{Applies, EntryKind, Kind, Shape};
 use dageist_editor::catalog::StepFrame;
-use dageist_editor::document::{Document, Reader, Start, checked_expression};
+use dageist_editor::document::{Document, Reader, Start, Writer, checked_expression};
 use dageist_engine_contract::{
     DocumentDtype, Field, Location, Root, Schema, Segment, StepId, TimeZonePolicy, Value,
 };
@@ -147,6 +147,7 @@ pub(super) fn step_cases() -> Vec<Case> {
     cases.push(selected_from_a_lines_reader());
     cases.push(selected_from_a_json_lines_reader());
     cases.push(selected_from_a_json_lines_reader_of_a_schema());
+    cases.push(selected_to_a_writer());
     cases.extend(group_call_cases());
     cases
 }
@@ -430,6 +431,47 @@ fn selected_from_a_json_lines_reader_of_a_schema() -> Case {
     )
     .expect("a reader of a path");
     selected_over(reader, "a JSON lines reader of a schema")
+}
+
+/// The document of a query that ends in a writer of a Parquet file given each argument it offers.
+/// The path names no file of a machine, since no report writes it.
+fn selected_to_a_writer() -> Case {
+    let id = "LazyFrame.select";
+    let string = |text: &str| Value::String(text.to_owned());
+    let flag = |flag| Value::Boolean(Some(flag));
+    let writer = Writer::new(
+        StepId::new("sink_parquet").expect("an identifier"),
+        call(
+            "LazyFrame.sink_parquet",
+            vec![
+                ("path", Value::Path("data/selected.parquet".to_owned())),
+                ("compression", Value::Choice("gzip".to_owned())),
+                ("compression_level", Value::Integer(9)),
+                ("statistics", flag(false)),
+                ("row_group_size", Value::Integer(100)),
+                ("data_page_size", Value::Integer(1024)),
+                ("maintain_order", flag(false)),
+                (
+                    "metadata",
+                    Value::Pairs(vec![(string("source"), string("orders"))]),
+                ),
+                ("mkdir", flag(true)),
+            ],
+        ),
+    )
+    .expect("a writer of a path");
+    Case {
+        name: format!("{id} to a writer"),
+        document: one_step(
+            id,
+            vec![(
+                "exprs",
+                Value::List(vec![column(&column_of(Representative::Int64))]),
+            )],
+        )
+        .with_writer(Some(writer))
+        .expect("a writer and a step of different identifiers"),
+    }
 }
 
 /// The case of the document whose `select` reads a column of the table of `reader`, which `from`

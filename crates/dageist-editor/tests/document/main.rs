@@ -48,5 +48,6 @@ mod time_zone_policy;
 mod walk;
 mod week_mask;
 mod windows;
+mod writer;
 mod writing;
 mod zfill_width;
