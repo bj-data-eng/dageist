@@ -451,7 +451,7 @@ Beside `source`, `polars.scan_csv` takes these arguments, as Python's
 | `schema_overrides` | `{ "pairs": [[{ "columns": ["amount"] }, { "dtype": "String" }]] }` | Give these columns these dtypes, and infer the rest. |
 | `new_columns` | `{ "list": [{ "string": "id" }, { "string": "amount" }] }` | Name the columns of the file. |
 | `extra_columns` | `{ "choice": "ignore" }` | Leave out a column of the file that `schema` or `new_columns` lacks. The default, `raise`, refuses the file. |
-| `missing_columns` | `{ "choice": "insert" }` | Insert a column of `schema` that the file lacks, as nulls. The default, `raise`, refuses the file. |
+| `missing_columns` | `{ "choice": "insert" }` | Insert a column of `schema` that the file lacks, as nulls. Without `schema`, `insert` also adds a column for each name of `new_columns` past the columns of the file. Polars plans such a column as `Null` and then refuses the rows, unless `schema_overrides` gives it a dtype. The default, `raise`, refuses the file. |
 | `infer_schema` | `{ "boolean": false }` | Infer no dtype. Each column of the file that neither `schema` nor `schema_overrides` types is a `String`. |
 | `infer_schema_length` | `{ "integer": 1000 }` or `{ "none": null }` | Infer the dtypes from this many rows, or from each row for `None`. The default is 100. It has no effect with a `schema` or with `infer_schema` at `false`. |
 | `null_values` | `{ "list": [{ "string": "NA" }] }` | Read a field that is one of these strings as null. |
@@ -461,8 +461,10 @@ Beside `source`, `polars.scan_csv` takes these arguments, as Python's
 
 By default, and without `schema`, Polars reads the dtypes from the first 100 rows
 of the file. Polars decompresses a gzip, zlib or zstd file and reads the text
-inside it. A `Datetime` with a time zone in `schema` or `schema_overrides` reads
-a value without an offset as UTC.
+inside it. It takes a file that begins `x^`, `x` and the byte 1, or `x` and a
+character from U+0680 to U+06BF, for a zlib file, so it refuses such a text file
+or gives other rows. A `Datetime` with a time zone in `schema` or
+`schema_overrides` reads a value without an offset as UTC.
 
 dageist refuses these arguments:
 
