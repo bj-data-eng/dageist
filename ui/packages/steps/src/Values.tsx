@@ -10,7 +10,17 @@
 import { useCallback, useContext, useState } from 'react';
 
 import type { Look, OfferGroup, Tone } from '@dageist/design';
-import { FreshContext, Hint, Line, Lines, OfferList, Popover, Picker } from '@dageist/design';
+import {
+  CloseBracket,
+  FreshContext,
+  Hint,
+  Line,
+  Lines,
+  OfferList,
+  OpenBracket,
+  Popover,
+  Picker,
+} from '@dageist/design';
 import type {
   ArgumentRequest,
   ArgumentView,
@@ -37,6 +47,7 @@ import {
   rootFunctions,
   valueGroup,
 } from './engineLists';
+import type { Sent } from './editSession';
 import { markOpening } from './RootFunction';
 import { anyColumn, counted, columnOffers, matches, offer, titled } from './offers';
 import { useColumnHint } from './origins';
@@ -70,6 +81,7 @@ import type { Schema } from './model/schema';
 import { findColumn } from './model/schema';
 import { findInput, inputLines } from './model/inputs';
 import { lineIntoNewListAction } from './model/actions';
+import { isGrouped } from './model/arguments';
 import { comparisonOption, comparisonOptions } from './model/catalogue';
 import { NO_CONTEXT_POSITIONS, insertionPointRequest, rootRequest } from './model/insertionPoint';
 import {
@@ -143,6 +155,8 @@ export interface ValueSlotProps {
   readonly item?: ItemPlace | undefined;
   /** Whether the slot may stay empty. An empty slot shows as a mistake otherwise. */
   readonly optional?: boolean | undefined;
+  /** Whether the value is given to a method, whose expression goes on after it. */
+  readonly inMethod?: boolean | undefined;
   /** Says what the person picked for it. */
   readonly onSet: (request: ValueRequest) => void;
 }
@@ -172,6 +186,7 @@ export function ValueSlot({
   openId,
   item,
   optional = false,
+  inMethod = false,
   onSet,
 }: ValueSlotProps): React.JSX.Element {
   const catalogue = useCatalogue();
@@ -245,8 +260,10 @@ export function ValueSlot({
           path === null
             ? []
             : rootFunctions(catalogue, rootOffers, rootKnown, typed, (id) => {
-                markOpening(fresh, step.id, path, catalogue.entries.get(id) ?? null);
-                void edits.setRootFunction(path, id);
+                void edits.setRootFunction(path, id).then((sent) => {
+                  if (sent.status !== 'edited') return;
+                  markOpening(fresh, step.id, path, catalogue.entries.get(id) ?? null);
+                });
               }),
       },
     );
@@ -254,6 +271,7 @@ export function ValueSlot({
 
   if (drawing.drawn === 'expression' && expression !== null && path !== null) {
     // An expression is written where it stands. Its root takes the whole expression away.
+    const grouped = inMethod && isGrouped(expression, catalogue);
     const remove = 'Remove the expression';
     const place: PlaceActions =
       item === undefined
@@ -271,7 +289,9 @@ export function ValueSlot({
         : { part: item.part, made: { remove: { label: remove, onPress: item.onRemove } } };
     return (
       <ContextPositionsContext.Provider value={contextPositions ?? NO_CONTEXT_POSITIONS}>
+        {grouped && <OpenBracket kind="group" />}
         <ExpressionBlocks expression={expression} path={path} schema={schema} place={place} />
+        {grouped && <CloseBracket kind="group" />}
       </ContextPositionsContext.Provider>
     );
   }
@@ -587,22 +607,25 @@ function useLineAdding(listPath: Path, lines: ArgumentView | undefined): LineAdd
     const group = groupOfKind(kind);
     // A new group opens at its first test, and any other line at itself.
     const opens = group === null ? itemPath : under(linesPath(itemPath), itemSegment(0));
-    fresh.mark(`${step.id}:${pathKey(opens)}`);
-    if (kind === 'expression') {
-      if (lines === undefined) void edits.setArgument(listPath, listArgument([HOLE]));
-      else void edits.insertItem(listPath, at, HOLE);
-      return;
-    }
-    if (lines === undefined) {
-      // The list is not in the document yet, so it is made first, and the line goes into it: one
-      // action.
+    const adds = async (): Promise<Sent> => {
+      if (kind === 'expression') {
+        return lines === undefined
+          ? edits.setArgument(listPath, listArgument([HOLE]))
+          : edits.insertItem(listPath, at, HOLE);
+      }
       const entry = group === null ? null : groupId(group);
-      void edits.together((make) => lineIntoNewListAction(make, listPath, at, entry));
-    } else if (group === null) {
-      void edits.insertPredicate(listPath, at);
-    } else {
-      void edits.insertGroup(listPath, at, groupId(group));
-    }
+      // A list that is not in the document yet is made first, and the line goes into it: one action.
+      if (lines === undefined) {
+        return edits.together((make) => lineIntoNewListAction(make, listPath, at, entry));
+      }
+      return entry === null
+        ? edits.insertPredicate(listPath, at)
+        : edits.insertGroup(listPath, at, entry);
+    };
+    // The lines are drawn by their indices: until the edit is made, the one at `at` is another.
+    void adds().then((sent) => {
+      if (sent.status === 'edited') fresh.mark(`${step.id}:${pathKey(opens)}`);
+    });
   };
   return {
     open: (at, anchor) => {

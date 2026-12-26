@@ -6,10 +6,14 @@
 
 import type { ArgumentView, CallView, EntryView, ParameterView } from '@dageist/host';
 
+import type { Catalogue } from './catalogue';
 import { columnsHeld } from './columns';
-import { isRequired } from './controls';
-import { namedArgumentOf } from './doc';
+import { controlOf, isRequired, methodOptionParameters } from './controls';
+import type { ExpressionView, Path } from './doc';
+import { itemSegment, namedArgumentOf, under } from './doc';
 import { formOf } from './forms';
+import { hasLines, rootFunctionLayoutOf } from './rootFunctions';
+import { expressionBodyOf } from './words';
 
 /**
  * Returns whether `parameter` takes any number of arguments after the others, as `*` does in
@@ -50,6 +54,49 @@ export function isArgumentDrawn(
   refused: boolean,
 ): boolean {
   return given !== undefined || isRequired(parameter) || refused;
+}
+
+/**
+ * Returns the parameters of the method `entry` that wait for their value where `call` does not give
+ * them, besides the argument that `isArgumentDrawn` is asked of: each one that the method needs, and
+ * a list of expressions that it takes first, such as the keys of `over`, where the engine refused
+ * the method itself, which may lack it.
+ */
+export function waitingParameters(
+  entry: EntryView,
+  call: CallView,
+  refused: boolean,
+): readonly ParameterView[] {
+  const [first] = entry.parameters;
+  return methodOptionParameters(entry).filter(
+    (parameter) =>
+      namedArgumentOf(call, parameter.name) === undefined &&
+      (isRequired(parameter) ||
+        (refused && parameter.name === first?.name && parameter.kind.kind === 'expression')),
+  );
+}
+
+/**
+ * Returns the way to what opens when `parameter` at `path` is given: its first item where it is drawn
+ * as a list of items, each with a list of offers of its own, and otherwise the parameter.
+ */
+export function openingPathOf(parameter: ParameterView, path: Path): Path {
+  return controlOf(parameter).shape === 'many' ? under(path, itemSegment(0)) : path;
+}
+
+/**
+ * Returns whether `expression`, written inside what a method is given, stands in round brackets,
+ * which part its methods from those that follow it, as in Python. One with no methods needs none,
+ * nor does one that is set out on lines of its own: a condition, or a function with such lines.
+ */
+export function isGrouped(expression: ExpressionView, catalogue: Catalogue): boolean {
+  if (expression.methods.length === 0) return false;
+  const { body } = expressionBodyOf(expression);
+  if (body === 'when') return false;
+  const { root } = expression;
+  if (body !== 'function' || root.kind !== 'call') return true;
+  const entry = catalogue.entries.get(root.call.entry) ?? null;
+  return !hasLines(rootFunctionLayoutOf(entry), root.call);
 }
 
 /** The brackets that a value stands in: those of a list, or those of a dictionary. */

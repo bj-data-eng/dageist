@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CallView, DocumentStepView, StepReportView } from '@dageist/host';
+import type { ArgumentView, CallView, DocumentStepView, StepReportView } from '@dageist/host';
 import { decodeDocumentState, decodeRun, HostError } from '@dageist/host';
 
 import documentFixture from '../../../host/fixtures/node-document.json';
@@ -8,7 +8,7 @@ import incompleteFixture from '../../../host/fixtures/step-report-incomplete.jso
 import refusedFixture from '../../../host/fixtures/step-report-refused.json';
 import variantsFixture from '../../../host/fixtures/step-report-variants.json';
 import type { Path } from './doc';
-import { methodSegment, parameterSegment, pathKey, valueSegment } from './doc';
+import { itemSegment, methodSegment, parameterSegment, pathKey, valueSegment } from './doc';
 import type { ExpressionDtypes, PreparedRun, PreparedStep } from './report';
 import {
   isChanged,
@@ -418,6 +418,66 @@ describe('a step with a parameter that is not set', () => {
   });
 });
 
+/** The steps with one `with_columns`, or one sort, that is incomplete at `path`. */
+function problemOf(made: CallView, path: Path): string | null {
+  const incomplete = decodeRun(incompleteFixture);
+  const run = prepareRun([{ id: 'later', call: made, methods: [] }], {
+    ...incomplete,
+    steps: incomplete.steps
+      .filter((step) => step.id === 'later')
+      .map((step) => ({
+        ...step,
+        outcome: {
+          status: 'incomplete',
+          location: { stepIndex: 0, stepId: 'later', path: [...path] },
+        },
+      })),
+  });
+  return stepOf(run, 'later').problem;
+}
+/** An expression with no root yet. */
+const HOLE = { kind: 'expression', root: { kind: 'hole' }, methods: [] } as const;
+/** A new column `total` whose expression has no root yet. */
+const NEW_TOTAL: CallView = {
+  entry: 'LazyFrame.with_columns',
+  arguments: [
+    {
+      parameter: 'named_exprs',
+      value: {
+        kind: 'pairs',
+        pairs: [{ key: { kind: 'columns', names: ['total'] }, value: HOLE }],
+      },
+    },
+  ],
+};
+
+/** A sort by `items`. */
+function sortBy(...items: ArgumentView[]): CallView {
+  return {
+    entry: 'LazyFrame.sort',
+    arguments: [{ parameter: 'by', value: { kind: 'list', items } }],
+  };
+}
+
+describe('where in a step an argument is not set', () => {
+  it('is said by the name of the expression, and by the parameter inside it', () => {
+    expect(problemOf(NEW_TOTAL, [...COLUMN, { kind: 'root' }])).toBe(
+      'The expression of `total` is not set.',
+    );
+    expect(problemOf(NEW_TOTAL, [...COLUMN, methodSegment(0), parameterSegment('other')])).toBe(
+      'Parameter `other` is not set, in the expression of `total`.',
+    );
+  });
+
+  it('is said by the index of an item, counted from 1, where a list holds more than one', () => {
+    const second: Path = [parameterSegment('by'), itemSegment(1), { kind: 'root' }];
+    expect(problemOf(sortBy(HOLE, HOLE), second)).toBe('Item 2 of parameter `by` is not set.');
+    expect(
+      problemOf(sortBy(HOLE), [parameterSegment('by'), itemSegment(0), { kind: 'root' }]),
+    ).toBe('Parameter `by` is not set.');
+  });
+});
+
 describe('a step that is incomplete at a location that names no parameter', () => {
   const incomplete = decodeRun(incompleteFixture);
   const run = prepareRun(named('sort', 'later', 'after'), {
@@ -605,21 +665,39 @@ function stepCall(id: string): CallView {
 }
 
 describe('what stands at the end of a step’s row', () => {
-  it('is the columns a pivot returns, and which of them are new', () => {
+  it('is how many rows and columns the step gives, and which of the columns are new', () => {
+    // Seven rows come in, and the pivot gives one for each of its two keys.
     expect(rowEndOf(stepCall('pivot'), stepOf(prepared, 'pivot'))).toEqual({
-      kind: 'pivot',
+      kind: 'table',
+      rows: 2,
       columns: 5,
-      added: ['Intake', 'Review', 'Pending', 'Complete'],
+      changes: [
+        { change: 'added', names: ['Intake', 'Review', 'Pending', 'Complete'] },
+        {
+          change: 'removed',
+          names: stepOf(prepared, 'pivot')
+            .before.map((column) => column.name)
+            .filter((name) => name !== 'document_id'),
+        },
+      ],
+    });
+    expect(rowEndOf(stepCall('step_index'), stepOf(prepared, 'step_index'))).toEqual({
+      kind: 'table',
+      rows: 7,
+      columns: 6,
+      changes: [{ change: 'added', names: ['step_index'] }],
     });
   });
 
-  it('is the dtype and the first values of the column an added column step makes', () => {
-    expect(rowEndOf(stepCall('step_index'), stepOf(prepared, 'step_index'))).toEqual({
-      kind: 'column',
-      alias: 'step_index',
-      dtype: 'UInt32',
-      first: '1, 2, 3, 4, …',
+  it('is said of a step that changes no column, and without the rows where they were not counted', () => {
+    const sort = stepOf(prepared, 'sort');
+    expect(rowEndOf(stepCall('sort'), sort)).toEqual({
+      kind: 'table',
+      rows: 7,
+      columns: 5,
+      changes: [],
     });
+    expect(rowEndOf(stepCall('sort'), { ...sort, rows: null })).toMatchObject({ rows: null });
   });
 
   it('is the columns a join adds, each with its dtype and first values', () => {
@@ -638,8 +716,7 @@ describe('what stands at the end of a step’s row', () => {
     });
   });
 
-  it('is `null` for a step that says nothing there, and for one that is not accepted', () => {
-    expect(rowEndOf(stepCall('sort'), stepOf(prepared, 'sort'))).toBeNull();
+  it('is `null` for a step that is not accepted', () => {
     const refused = decodeRun(refusedFixture);
     const run = prepareRun(named(...refused.steps.map((step) => step.id)), refused);
     expect(rowEndOf(call('LazyFrame.filter'), stepOf(run, 'total'))).toBeNull();

@@ -4,8 +4,19 @@ import type { ArgumentView, CallView, EntryView, ParameterView } from '@dageist/
 import { decodeCatalogue } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
-import { calls, col, expressionFrom } from '../../test-support/expressions';
-import { bracketsOf, isArgumentDrawn, isByPosition, isForEvery } from './arguments';
+import { bare, calls, col, expressionFrom } from '../../test-support/expressions';
+import {
+  bracketsOf,
+  isArgumentDrawn,
+  isByPosition,
+  isForEvery,
+  isGrouped,
+  openingPathOf,
+  waitingParameters,
+} from './arguments';
+import { indexCatalogue } from './catalogue';
+import type { ExpressionView } from './doc';
+import { itemSegment, parameterSegment } from './doc';
 
 const catalogue = decodeCatalogue(catalogueFixture);
 
@@ -76,6 +87,53 @@ describe('an argument that is written without its name', () => {
   });
 });
 
+const ABS: CallView = { entry: 'Expr.abs', arguments: [] };
+const INDEXED = indexCatalogue(catalogue);
+
+/** Whether `expression` stands in brackets inside a method. */
+function grouped(expression: ExpressionView): boolean {
+  return isGrouped(expression, INDEXED);
+}
+
+describe('an expression inside what a method is given', () => {
+  it('stands in brackets where methods follow its root', () => {
+    expect(grouped(expressionFrom(calls(col('quantity')), [ABS]))).toBe(true);
+    expect(grouped(expressionFrom(calls(col('quantity'))))).toBe(false);
+  });
+
+  it('stands in them too after a function that is written on one line', () => {
+    // len() takes nothing that is an expression, and duration() is given none here.
+    for (const entry of ['polars.len', 'polars.duration']) {
+      expect(grouped(expressionFrom(calls(bare(entry)), [ABS])), entry).toBe(true);
+    }
+  });
+
+  it('stands in none where its root is set out on lines of its own', () => {
+    expect(grouped(expressionFrom(calls(bare('polars.coalesce')), [ABS]))).toBe(false);
+    expect(
+      grouped(
+        expressionFrom(calls(bare('polars.when')), [
+          bare('When.then'),
+          bare('Then.otherwise'),
+          ABS,
+        ]),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('what opens when an argument is given', () => {
+  const path = [parameterSegment('held')];
+
+  it('is the first item of a list of items, and the parameter where one list of offers holds it all', () => {
+    const opens = (id: string, name: string) => openingPathOf(parameterOf(id, name), path);
+    expect(opens('Expr.over', 'partition_by')).toEqual([...path, itemSegment(0)]);
+    expect(opens('Expr.is_between', 'upper_bound')).toEqual(path);
+    expect(opens('LazyFrame.unpivot', 'index')).toEqual(path);
+    expect(opens('LazyFrame.join_asof', 'by')).toEqual(path);
+  });
+});
+
 describe('the first argument of a method', () => {
   const characters = parameterOf('Expr.str.strip_chars', 'characters');
 
@@ -85,8 +143,37 @@ describe('the first argument of a method', () => {
   });
 
   it('is drawn as a slot that waits where the method needs it or the engine refuses the method', () => {
-    expect(isArgumentDrawn(parameterOf('Expr.sort_by', 'by'), undefined, false)).toBe(true);
-    expect(isArgumentDrawn(parameterOf('Expr.over', 'partition_by'), undefined, true)).toBe(true);
+    const lower = parameterOf('Expr.is_between', 'lower_bound');
+    expect(isArgumentDrawn(lower, undefined, false)).toBe(true);
+    expect(isArgumentDrawn(characters, undefined, true)).toBe(true);
+  });
+});
+
+/** The names of those that wait in a call of `id` that gives `given`. */
+function waiting(id: string, refused: boolean, ...given: readonly string[]): readonly string[] {
+  return waitingParameters(
+    entryOf(id),
+    { entry: id, arguments: given.map((parameter) => ({ parameter, value: REGION })) },
+    refused,
+  ).map(({ name }) => name);
+}
+
+describe('the other arguments of a method that wait for their value', () => {
+  it('are those that the method needs and that are not given', () => {
+    expect(waiting('Expr.sort_by', false)).toEqual(['by']);
+    expect(waiting('Expr.sort_by', false, 'by')).toEqual([]);
+    expect(waiting('Expr.str.replace', false, 'pattern')).toEqual(['value']);
+  });
+
+  it('are the keys of a window that the engine refuses for the lack of them', () => {
+    // over() is refused: at least one of partition_by and order_by must be specified.
+    expect(waiting('Expr.over', true)).toEqual(['partition_by']);
+    expect(waiting('Expr.over', false, 'order_by')).toEqual([]);
+  });
+
+  it('are neither the one drawn beside the name of the method nor an option of a refused one', () => {
+    expect(waiting('Expr.is_between', false, 'upper_bound')).toEqual([]);
+    expect(waiting('Expr.cum_sum', true)).toEqual([]);
   });
 });
 

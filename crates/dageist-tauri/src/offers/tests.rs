@@ -292,19 +292,20 @@ fn a_method_whose_first_parameter_defaults_to_none_is_offered_starting_without_i
         }),
     )
     .expect("offers");
-    // `strip_chars(characters=None)`, its two sides and `over(partition_by=None)` start with
-    // no argument for the first parameter, which holds what Polars gives it when it is not given.
+    // `strip_chars(characters=None)` and its two sides start with no argument for the first
+    // parameter, which holds what Polars gives it when it is not given.
     for (id, parameter) in [
         ("Expr.str.strip_chars", "characters"),
         ("Expr.str.strip_chars_start", "characters"),
         ("Expr.str.strip_chars_end", "characters"),
-        ("Expr.over", "partition_by"),
     ] {
         assert_eq!(offered(&answer, id)["leftOut"], json!(parameter), "{id}");
         assert_eq!(offered(&answer, id)["argument"], Value::Null, "{id}");
     }
-    // A parameter that must be given, and one that starts with a default, are not left out.
+    // A parameter that must be given, one that starts with a default, and the keys of a window, the
+    // first of which is still to be given, are not left out.
     for id in [
+        "Expr.over",
         "Expr.str.head",
         "Expr.str.starts_with",
         "Expr.str.to_uppercase",

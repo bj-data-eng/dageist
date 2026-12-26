@@ -58,10 +58,15 @@ describe('the parts a step draws', () => {
     expect(partsOf('Conditions: groups inside groups')).not.toContain('soleGroup');
   });
 
-  it('do not reach into the argument of a method, which is one word', () => {
-    const parts = partsOf('Columns and aggregates: a filter inside an aggregate');
+  it('do not reach into the one expression a method takes first, which is one word', () => {
+    const parts = partsOf('Expressions: an expression as an argument');
     expect(parts).toContain('argument');
-    expect(parts).not.toContain('comparisonLine');
+    expect(parts).not.toContain('option');
+  });
+
+  it('are each item of a list that a method takes first, with the methods in it', () => {
+    expect(partsOf('Windows: a list of keys')).toContain('item');
+    expect(partsOf('Columns and aggregates: a filter inside an aggregate')).toContain('argument');
   });
 
   it('include a value for each key of a step, and of a method alike', () => {

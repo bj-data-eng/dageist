@@ -14,6 +14,7 @@ import type {
   SourceView,
 } from '@dageist/host';
 
+import { countedWords } from './counted';
 import { namedArgumentOf } from './doc';
 import type { Column, Schema } from './schema';
 import { NULL_DASH, valuesLine } from './values';
@@ -107,7 +108,7 @@ export function originWords(origin: OriginView): string {
 export function inputDetail(input: InputView): string {
   switch (input.kind) {
     case 'table':
-      return `${String(input.columns.length)} columns`;
+      return countedWords(input.columns.length, 'column');
     case 'value':
       return input.dtype;
     case 'list':

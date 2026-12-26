@@ -39,6 +39,34 @@
   text-indent: -3ch;
 }
 
+/*
+ * A line of code and what is said at its end. The end goes to a line of its own where the code
+ * would have too little room beside it.
+ */
+.dg-ended {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.dg-ended > .dg-code {
+  flex-basis: min(100%, 320px);
+}
+
+.dg-end {
+  margin-right: -7px;
+  margin-left: auto;
+  padding-left: 17px;
+  max-width: 100%;
+}
+
+/* Words that can be pressed have room round them, and the others end where those do. */
+.dg-end > :not(.dg-peek) {
+  padding-right: 7px;
+}
+
 .dg-lines {
   display: block;
 }
@@ -145,6 +173,11 @@
   padding-right: 7px;
 }
 
+/* With nothing between them, neither is tucked into the room round a word. */
+.dg-open + .dg-close {
+  margin-left: 6px;
+}
+
 /* A quiet word that starts a line stands where a word that can be pressed would. */
 .dg-line > .dg-quiet:first-child,
 .dg-line > .dg-chain:first-child > .dg-chain-start + .dg-link > .dg-quiet:first-child,
@@ -156,6 +189,7 @@
 /* The word                                                            */
 /* ------------------------------------------------------------------ */
 
+/* A word goes to the next line whole. Only one that is wider than a line wraps, within itself. */
 .dg-token {
   appearance: none;
   margin: 0;
@@ -165,9 +199,12 @@
   padding: 2px 7px;
   color: var(--tone);
   font: inherit;
+  max-width: 100%;
   line-height: 20px;
+  text-align: left;
   text-indent: 0;
-  white-space: nowrap;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
   cursor: pointer;
 }
 
@@ -335,9 +372,18 @@
 
 /* A new name and its equals sign, which stay on one line. */
 .dg-name {
-  display: inline-block;
+  display: inline-flex;
+  align-items: baseline;
   max-width: 100%;
   text-indent: 0;
+}
+
+.dg-name > .dg-token-input {
+  min-width: 0;
+}
+
+.dg-name > :not(.dg-token-input) {
+  flex: none;
 }
 
 /* A name that a line would part from what it holds begins the next line. */
@@ -359,9 +405,12 @@
 .dg-token-input {
   --tone: var(--color-value);
 
-  display: inline-block;
+  /* The field gives way where the line is too short for it, and what stands beside it does not. */
+  display: inline-flex;
+  align-items: baseline;
   border-radius: 2px;
   padding: 2px 7px;
+  max-width: 100%;
   color: var(--tone);
   line-height: 20px;
   text-indent: 0;
@@ -380,10 +429,11 @@
   --tone: var(--color-wrong);
 }
 
+/* The room for the caret, which `widthOf` in TokenInput.tsx adds, does not part the words. */
 .dg-token-input input {
   appearance: none;
   box-sizing: content-box;
-  margin: 0;
+  margin: 0 -2px 0 0;
   outline: 0;
   border: 0;
   border-radius: 0;
@@ -391,6 +441,7 @@
   padding: 0;
   min-width: 1ch;
   color: inherit;
+  text-overflow: ellipsis;
   font: inherit;
   caret-color: var(--color-accent);
 }
@@ -589,6 +640,7 @@
   max-width: 75%;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
   pointer-events: none;
 }
 
@@ -700,6 +752,7 @@ select.dg-given {
   color: color-mix(in srgb, var(--color-dtype) 70%, var(--ground));
   font: 12px/24px var(--font-mono);
   font-variant-ligatures: none;
+  overflow-wrap: break-word;
 }
 
 /* A word that shows something more when it is pressed, and changes nothing. */
@@ -710,10 +763,18 @@ select.dg-given {
   border-radius: 2px;
   background: none;
   padding: 2px 7px;
+  max-width: 100%;
   color: inherit;
   font: inherit;
   line-height: 20px;
+  text-align: left;
+  text-indent: 0;
   cursor: pointer;
+}
+
+/* A dtype in it is as high as its other words, so that the line keeps its height. */
+.dg-peek .dg-dtype {
+  line-height: inherit;
 }
 
 .dg-peek:hover {

@@ -175,6 +175,13 @@ describe('how a parameter of an entry is set', () => {
     });
   });
 
+  it('is an option for a first parameter that takes a list of expressions, whose items are all drawn', () => {
+    expect(settingOf(entryOf('Expr.over'), parameterOf('Expr.over', 'partition_by'))).toEqual({
+      by: 'option',
+      control: { shape: 'many', each: { control: 'expression' } },
+    });
+  });
+
   it('is an option for every other offered parameter, of the kind it has', () => {
     expect(settingOf(entryOf('Expr.cast'), parameterOf('Expr.cast', 'dtype'))).toEqual({
       by: 'option',
@@ -217,7 +224,7 @@ describe('how a parameter of an entry is set', () => {
 });
 
 describe('the parameters of a method that are added as options', () => {
-  it('are those the engine offers, but the argument that is drawn where the method is', () => {
+  it('are those the engine offers, but the one expression that is drawn where the method is', () => {
     expect(
       methodOptionParameters(entryOf('Expr.shift')).map((parameter) => parameter.name),
     ).toEqual(['fill_value']);
@@ -226,7 +233,7 @@ describe('the parameters of a method that are added as options', () => {
     ).toEqual(['pattern', 'literal']);
     expect(
       methodOptionParameters(entryOf('Expr.sort_by')).map((parameter) => parameter.name),
-    ).toEqual(['more_by', 'descending', 'nulls_last', 'multithreaded', 'maintain_order']);
+    ).toEqual(['by', 'more_by', 'descending', 'nulls_last', 'multithreaded', 'maintain_order']);
   });
 
   it('are none for a method that is not in the catalogue', () => {
@@ -245,8 +252,16 @@ describe('the parameters that the list of a method adds and takes away', () => {
     expect(listed('Expr.shift')).toEqual(['n', 'fill_value']);
   });
 
-  it('are the options alone, where the method needs its argument', () => {
-    expect(listed('Expr.is_between')).toEqual(['upper_bound', 'closed']);
+  it('are none that the method needs, which wait where the document does not hold them', () => {
+    expect(listed('Expr.is_between')).toEqual(['closed']);
+    expect(listed('Expr.str.contains')).toEqual(['literal']);
+    expect(listed('Expr.sort_by')).toEqual([
+      'more_by',
+      'descending',
+      'nulls_last',
+      'multithreaded',
+      'maintain_order',
+    ]);
   });
 
   it('are none for a method that is not in the catalogue', () => {

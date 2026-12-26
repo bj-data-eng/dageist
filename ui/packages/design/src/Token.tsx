@@ -121,13 +121,14 @@ export function ArgumentName({ children }: { readonly children: string }): React
   return <i className="dg-quiet dg-argument">{`${children}=`}</i>;
 }
 
-/** The brackets that things stand in: square ones for a list, curly ones for a dictionary, round ones for a call. */
-export type BracketKind = 'list' | 'dictionary' | 'call';
+/** The brackets that things stand in: square ones for a list, curly ones for a dictionary, round ones for a call and for an expression inside another. */
+export type BracketKind = 'list' | 'dictionary' | 'call' | 'group';
 
 const BRACKETS = {
   list: ['[', ']'],
   dictionary: ['{', '}'],
   call: ['(', ')'],
+  group: ['(', ')'],
 } as const satisfies Readonly<Record<BracketKind, readonly [string, string]>>;
 
 /** The bracket before the things. That of a call stands directly after its name. */

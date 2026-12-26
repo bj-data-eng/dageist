@@ -28,6 +28,7 @@ export {
   Dragged,
   Dtype,
   FixedWord,
+  Ended,
   Flow,
   GRIP,
   GivenSelect,
@@ -50,7 +51,7 @@ export { SyntaxUnit } from './SyntaxUnit';
 export type { SyntaxUnitProps, SideAction } from './SyntaxUnit';
 export { Popover } from './Popover';
 export type { PopoverProps } from './Popover';
-export { MultiPicker, Picker, entriesInView } from './Picker';
+export { MultiPicker, Picker, entriesInView, useOpen } from './Picker';
 export type { Entry, EntryWrapProps, MultiPickerProps, PickerProps } from './Picker';
 export { ToggleButton } from './ToggleButton';
 export type { ToggleButtonProps } from './ToggleButton';

@@ -2,7 +2,7 @@
 //! needs, and each parameter of it given.
 
 use dageist_catalog::allowed::{Outer, Representative};
-use dageist_catalog::{Applies, EntryKind, Kind};
+use dageist_catalog::{Applies, EntryKind, Kind, Shape};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::{Document, Reader, Start, checked_expression};
 use dageist_engine_contract::{Field, Location, Root, Schema, Segment, StepId, Value};
@@ -59,8 +59,9 @@ pub(super) fn step_location(document: &Document) -> Location {
     Location::of_step(0, Some(document.steps()[0].id().clone()))
 }
 
-/// The documents of every step of the catalogue: each as it is added, with what it needs, and with
-/// each parameter the engine offers given, on its own.
+/// The documents of every step of the catalogue: each as it is added, with what it needs, with each
+/// parameter the engine offers given, on its own, and with two columns for each one that takes its
+/// columns in one argument.
 pub(super) fn step_cases() -> Vec<Case> {
     let mut cases = Vec::new();
     for entry in dageist_catalog::entries() {
@@ -101,6 +102,20 @@ pub(super) fn step_cases() -> Vec<Case> {
             let document = filled(&give(&needed, &location, parameter.name(), value));
             cases.push(Case {
                 name: format!("{id} given {}", parameter.name()),
+                document,
+            });
+        }
+        // A parameter that takes its columns in one argument is also given two of them.
+        for parameter in entry.parameters().iter().filter(|held| {
+            held.offered() && held.kind() == Kind::Column && held.shape() == Shape::One
+        }) {
+            let value = Value::Columns(vec![
+                column_of(Representative::Int64),
+                column_of(Representative::Float64),
+            ]);
+            let document = filled(&give(&needed, &location, parameter.name(), value));
+            cases.push(Case {
+                name: format!("{id} given two columns of {}", parameter.name()),
                 document,
             });
         }

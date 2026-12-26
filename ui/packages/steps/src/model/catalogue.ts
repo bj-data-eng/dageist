@@ -91,19 +91,19 @@ export function verbEntry(catalogue: Catalogue, verb: string): EntryView | null 
   return catalogue.entries.get(verbId(verb)) ?? null;
 }
 
-/** A method's argument: the first parameter of its entry, when that takes an expression. */
+/** A method's argument: the first parameter of its entry, when that takes one expression. */
 export interface ArgumentParameter {
   readonly parameter: ParameterView;
 }
 
 /**
- * Returns the argument of `entry`: its first parameter, when that takes an
- * expression. The other parameters stay at their defaults, and a first
- * parameter of any other kind is not drawn yet.
+ * Returns the argument of `entry`, which is drawn as one word beside its name: its first parameter,
+ * when that takes one expression. A first parameter of any other kind, such as the list of keys of
+ * `over`, is drawn as the other parameters are.
  */
 export function argumentOf(entry: EntryView): ArgumentParameter | null {
   const [first] = entry.parameters;
-  if (first?.kind.kind !== 'expression') return null;
+  if (first?.kind.kind !== 'expression' || first.shape.shape !== 'one') return null;
   return { parameter: first };
 }
 
@@ -155,7 +155,7 @@ export interface ArgumentRule {
 
 /**
  * Returns the rule of the argument of the method `entry`, or `null` when its first parameter is not
- * an expression.
+ * one expression.
  */
 export function argumentRule(entry: EntryView | null): ArgumentRule | null {
   const argument = entry === null ? null : argumentOf(entry);

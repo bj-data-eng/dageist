@@ -9,7 +9,7 @@ import { useMemo, useState } from 'react';
 
 import type { DocumentStepView, FrameRequest } from '@dageist/host';
 import type { Fresh } from '@dageist/design';
-import { FreshContext, Ground, Picker } from '@dageist/design';
+import { FreshContext, Ground, Picker, cx } from '@dageist/design';
 
 import { useStepEntries } from './ask';
 import { useDrags } from './drags';
@@ -117,7 +117,7 @@ export function StepList({
         <FreshContext.Provider value={fresh}>
           <div onPointerDownCapture={settle} onKeyDownCapture={settle}>
             <DragDropProvider key={drags.round} {...dragSettings} {...drags.handlers}>
-              <div className="rounded-lg border border-line">
+              <div className={cx('rounded-lg', steps.length > 0 && 'border border-line')}>
                 {steps.map((step, index) => {
                   const result = results[index];
                   if (result === undefined) return null;

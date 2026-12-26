@@ -144,13 +144,6 @@ const FAINT_WHEN = {
   by: 'the faint `+ when` before `otherwise`',
 } as const satisfies Cell;
 
-/** Why only the first item of a list that is the first argument of a method is edited. */
-const FIRST_ITEM_ONLY = {
-  state: 'missing',
-  reason:
-    'where the first argument of a method is a list of expressions, only its first item is drawn: the others do not show and none can be added',
-} as const satisfies Cell;
-
 /** Why nothing can be taken from around a part. */
 const NOTHING_AROUND = { state: 'none', why: 'nothing is around it' } as const satisfies Cell;
 
@@ -212,11 +205,11 @@ const NOTHING_BESIDE_GROUP = {
     'the word over a condition that is one group adds a predicate in the group, and none beside it',
 } as const satisfies Cell;
 
-/** Why an expression that is the argument of a method is not edited where it stands. */
+/** Why the one expression that a method takes first is not edited where it stands. */
 const ARGUMENT_IS_ONE_WORD = {
   state: 'missing',
   reason:
-    'the first argument of a method is drawn as one word: an expression in it shows as `…` and is only replaced',
+    'a first argument of a method that is one expression is drawn as one word: it shows as `…` and is only replaced',
 } as const satisfies Cell;
 
 /** The parts the editor draws. */
@@ -371,7 +364,7 @@ export const PARTS = {
       unwrap: { state: 'elsewhere', by: 'the word over the group, whose list takes it apart' },
     },
   },
-  /** The first argument of a method that takes an expression, or the first item of its list. */
+  /** The first argument of a method, where that takes one expression. */
   argument: {
     form: 'expression',
     place: 'slot',
@@ -390,19 +383,6 @@ export const PARTS = {
         state: 'elsewhere',
         by: 'the name of the method, whose list takes it away where the method can be called without it',
       },
-    },
-  },
-
-  /** An item of a list that is the first argument of a method, such as the keys of `over`. */
-  argumentItem: {
-    form: null,
-    place: 'item',
-    word: null,
-    actions: {
-      append: FIRST_ITEM_ONLY,
-      add: FIRST_ITEM_ONLY,
-      remove: FIRST_ITEM_ONLY,
-      move: FIRST_ITEM_ONLY,
     },
   },
 

@@ -521,13 +521,12 @@ fn every_argument_a_new_step_is_added_with_is_a_parameter_of_its_entry() {
 
 #[test]
 fn a_method_is_added_without_a_first_expression_a_step_need_not_give_and_python_leaves_to_none() {
-    // `strip_chars(characters=None)` and its two sides, and `over(partition_by=None, ...)`: Python
-    // leaves them out, and the method is complete as it is added.
+    // `strip_chars(characters=None)` and its two sides: Python leaves them out, and the method is
+    // complete as it is added.
     for (id, name) in [
         ("Expr.str.strip_chars", "characters"),
         ("Expr.str.strip_chars_start", "characters"),
         ("Expr.str.strip_chars_end", "characters"),
-        ("Expr.over", "partition_by"),
     ] {
         assert!(starts_left_out(parameter(id, name)), "{id} {name}");
     }
@@ -547,6 +546,12 @@ fn a_parameter_that_must_be_given_or_has_a_value_by_default_is_not_left_out_when
         // It is a Boolean, a choice or a numeric value, not an expression.
         ("Expr.is_between", "closed", "a choice"),
         ("Expr.round", "decimals", "an integer"),
+        // `over` needs a key or an order, and the key is the one still to be given.
+        (
+            "Expr.over",
+            "partition_by",
+            "a list with no key in it is no window",
+        ),
         // It is a list that Python leaves empty, which is not `None`.
         ("Expr.and_", "others", "an empty list"),
         // A pattern is entered as a string literal, and a method that searches for one has no
@@ -570,7 +575,8 @@ fn the_first_parameter_a_method_is_added_without_is_named_by_the_allowed_module(
         left_out_at_start(entry("Expr.str.strip_chars")),
         Some("characters")
     );
-    assert_eq!(left_out_at_start(entry("Expr.over")), Some("partition_by"));
+    // `over` is added with a key still to be given: it has no window without a key or an order.
+    assert_eq!(left_out_at_start(entry("Expr.over")), None);
     // A later parameter that is optional is an option, which is given once it is added.
     assert_eq!(left_out_at_start(entry("Expr.shift")), None);
     assert_eq!(left_out_at_start(entry("Expr.str.slice")), None);

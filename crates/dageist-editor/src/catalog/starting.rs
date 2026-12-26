@@ -70,16 +70,16 @@ pub fn default_setting(parameter: &Parameter) -> Option<Setting> {
     }
 }
 
-/// Whether a method that takes the parameter first is added without it: it is an expression,
-/// or a list of them, that a step need not give and that Polars leaves to its default when it is
-/// not given, `None`, as the `characters` of `str.strip_chars` are, which then default to
-/// whitespace. The method is complete as it is added, and the document does not mention the
-/// parameter; giving it a value is the person's choice. A parameter that must be given, or
-/// that has a value of its own by default, is not left out: it is still to be given or is added
-/// with its default.
+/// Whether a method that takes the parameter first is added without it: it is one expression
+/// that a step need not give and that Polars leaves to its default when it is not given, `None`,
+/// as the `characters` of `str.strip_chars` are, which then default to whitespace. The method is
+/// complete as it is added, and the document does not mention the parameter; giving it a value is
+/// the person's choice. A parameter that must be given, or that has a value of its own by default,
+/// is not left out: it is still to be given or is added with its default. Nor is a list, the keys
+/// of `over`, which has no window without a key or an order.
 #[must_use]
 pub(crate) fn starts_left_out(parameter: &Parameter) -> bool {
-    matches!(parameter.shape(), Shape::One | Shape::Many)
+    parameter.shape() == Shape::One
         && matches!(parameter.kind(), Kind::Expression(_))
         && !parameter.is_needed()
         && matches!(parameter.default().value(), DefaultValue::Unset)

@@ -27,6 +27,7 @@ import type { Look, OfferGroup, SideAction, Tone } from '@dageist/design';
 import type {
   ArgumentView,
   CallView,
+  EntryView,
   LiteralView,
   InsertionPointView,
   ValueRequest,
@@ -46,6 +47,7 @@ import {
   Seam,
   Picker,
   Word,
+  useOpen,
 } from '@dageist/design';
 
 import { useCandidateFits, useOffers, useOptions, useReadLiteral, useWraps } from './ask';
@@ -83,7 +85,7 @@ import {
   contextPositionOfParameter,
 } from './model/catalogue';
 import { addedCase, casesOf, predicatesPathOf } from './model/cases';
-import { isArgumentDrawn, isByPosition } from './model/arguments';
+import { isArgumentDrawn, isByPosition, openingPathOf, waitingParameters } from './model/arguments';
 import { methodListParameters, methodOptionParameters } from './model/controls';
 import { keyLabels } from './model/items';
 import type { ExpressionView, Shape } from './model/doc';
@@ -108,13 +110,7 @@ import { chosenOptions } from './model/offers';
 import { insertionPointRequest, rootRequest, within } from './model/insertionPoint';
 import type { ExpressionDtypes } from './model/report';
 import { methodHint } from './model/report';
-import {
-  columnArgument,
-  inputArgument,
-  listArgument,
-  literalExpression,
-  literalRoot,
-} from './model/requests';
+import { columnArgument, inputArgument, literalExpression, literalRoot } from './model/requests';
 import { ROOT_FUNCTION_TONE, rootFunctionLayoutOf } from './model/rootFunctions';
 import { dropOf, movesOf } from './model/moves';
 import type { MoveOffer } from './model/moves';
@@ -261,11 +257,7 @@ function ArgumentSlot({
   const { parameter } = rule;
   const parameterPath = under(callPath, parameterSegment(parameter.name));
   const given = namedArgumentOf(call, parameter.name);
-  const many = parameter.shape.shape === 'many';
-  // The expression the argument is: a list of them holds the one the editor draws first.
-  const held = many ? (given?.kind === 'list' ? given.items[0] : undefined) : given;
-  const shape = argumentShapeOf(held);
-  const argumentPath = many ? under(parameterPath, itemSegment(0)) : parameterPath;
+  const shape = argumentShapeOf(given);
   const shown = shownArgument(shape, given !== undefined, parameter.shown);
   const column = shape?.kind === 'column' ? findColumn(schema, shape.name) : null;
   // The argument stands in the context of the expression, and is the argument of the method where
@@ -289,15 +281,8 @@ function ArgumentSlot({
   const readings = useReadLiteral(
     list.open ? { text: list.typed, target: { kind: 'expression' }, slot } : null,
   );
-  /** Puts what was picked where the argument is, or makes the argument if it was not given. */
   const set = (request: ValueRequest): void => {
-    if (given === undefined) {
-      void edits.setArgument(parameterPath, many ? listArgument([request]) : request);
-    } else if (many && given.kind === 'list' && given.items.length === 0) {
-      void edits.insertItem(parameterPath, 0, request);
-    } else {
-      void edits.setArgument(argumentPath, request);
-    }
+    void edits.setArgument(parameterPath, request);
   };
   const offers = (typed: string): OfferGroup[] => {
     const rows = {
@@ -333,10 +318,7 @@ function ArgumentSlot({
         tone={shown.tone}
         look={shown.look}
         wrong={wrong || shown.wrong}
-        // It opens where the method was just added, and where the argument was added to it.
-        openNow={
-          fresh.id === freshKey(step.id, callPath) || fresh.id === freshKey(step.id, parameterPath)
-        }
+        openNow={fresh.id === freshKey(step.id, parameterPath)}
         describedAs={`${rule.shown} ${parameter.name}: ${parameter.hint}`}
         placeholder="Type a value, or search the columns"
         offers={offers}
@@ -455,6 +437,8 @@ function MethodToken({
     isArgumentDrawn(rule.parameter, namedArgumentOf(call, rule.parameter.name), refused)
       ? { rule, named: !isByPosition(entry, call, rule.parameter) }
       : null;
+  const waiting =
+    entry === null ? [] : waitingParameters(entry, call, refused).map(({ name }) => name);
   const argumentSlot = (drawn: NonNullable<typeof rule>): React.JSX.Element => (
     <ArgumentSlot
       call={call}
@@ -552,6 +536,7 @@ function MethodToken({
           }}
           layout="inline"
           follows={argument !== null}
+          waits={waiting}
         />
         {entry === null && (
           <span className="font-sans text-xs text-wrong">{`not in the catalogue as ${methodId(shown)}`}</span>
@@ -568,6 +553,17 @@ function MethodToken({
 interface Insertion {
   readonly at: number;
   readonly anchor: HTMLElement;
+}
+
+/**
+ * Returns the way to what a new method `entry` at `path` is given first, which opens as soon as the
+ * method is added: its first parameter, or the first item of it where it takes a list.
+ */
+function firstArgumentPath(entry: EntryView | null, path: Path): Path {
+  const first = entry?.parameters[0];
+  return first === undefined
+    ? path
+    : openingPathOf(first, under(path, parameterSegment(first.name)));
 }
 
 /**
@@ -608,19 +604,31 @@ export function MethodInsertion({
                   insertionPoint !== null,
                   typed,
                   (_name, picked) => {
-                    fresh.mark(freshKey(step.id, under(path, methodSegment(at))));
-                    void edits.insertMethod(
-                      path,
-                      at,
-                      picked.id,
-                      insertionPointRequestOf(insertionPoint),
-                    );
+                    void edits
+                      .insertMethod(path, at, picked.id, insertionPointRequestOf(insertionPoint))
+                      .then((sent) => {
+                        // The methods are drawn by their indices: until the edit is made, the one
+                        // at `at` is another, whose list is not to be opened.
+                        if (sent.status === 'edited') {
+                          fresh.mark(
+                            freshKey(
+                              step.id,
+                              firstArgumentPath(
+                                catalogue.entries.get(picked.id) ?? null,
+                                under(path, methodSegment(at)),
+                              ),
+                            ),
+                          );
+                        }
+                      });
                   },
                 ),
               wraps: () =>
                 wrapFunctions(catalogue, wrapping, insertionPoint !== null, typed, (id) => {
-                  markOpeningAfterWrap(fresh, step.id, path, catalogue.entries.get(id) ?? null);
-                  void edits.wrapExpression(wrapPathOf(path, at), id);
+                  void edits.wrapExpression(wrapPathOf(path, at), id).then((sent) => {
+                    if (sent.status !== 'edited') return;
+                    markOpeningAfterWrap(fresh, step.id, path, catalogue.entries.get(id) ?? null);
+                  });
                 }),
             },
           )
@@ -671,13 +679,11 @@ export function ExpressionBlocks({
   const [insertion, setInsertion] = useState<Insertion | null>(null);
   // An expression whose function must be given nothing opens its list of methods as soon as it is
   // shown.
-  const [opensMethods, setOpensMethods] = useState(
-    () => fresh.id === `${freshKey(step.id, path)}:method`,
-  );
+  const [opensMethods, setOpensMethods] = useOpen(fresh.id === `${freshKey(step.id, path)}:method`);
   const closeList = useCallback(() => {
     setInsertion(null);
     setOpensMethods(false);
-  }, []);
+  }, [setOpensMethods]);
   const { root, methods } = expression;
   const expressionBody = expressionBodyOf(expression);
   const when = expressionBody.body === 'when' ? expressionBody.layout : null;
@@ -773,8 +779,10 @@ export function ExpressionBlocks({
       values: () => [valueGroup(rows)],
       functions: () =>
         rootFunctions(catalogue, rootOffers, rootKnown, typed, (id) => {
-          markOpening(fresh, step.id, path, catalogue.entries.get(id) ?? null);
-          void edits.setRootFunction(path, id);
+          void edits.setRootFunction(path, id).then((sent) => {
+            if (sent.status !== 'edited') return;
+            markOpening(fresh, step.id, path, catalogue.entries.get(id) ?? null);
+          });
         }),
       inputs: () => [inputGroup(rows)],
       columns: () => [columnGroup(rows)],
@@ -865,7 +873,7 @@ export function ExpressionBlocks({
           label={label}
           tone={tone}
           look={look}
-          wrong={rootWrong}
+          wrong={rootWrong || unset}
           names
           openNow={fresh.id === freshKey(step.id, path)}
           buttonRef={setRootWord}
@@ -976,17 +984,15 @@ export function ExpressionBlocks({
             waits
             describedAs={`Add a ${whenWord.text}/${thenWord.text} before ${otherwiseWord.text}`}
             onPress={() => {
-              fresh.mark(
-                `${step.id}:${pathKey(
-                  under(
-                    path,
-                    methodSegment(added.whenIndex),
-                    parameterSegment(CONDITION_PREDICATES),
-                    itemSegment(0),
-                  ),
-                )}`,
+              const first = under(
+                path,
+                methodSegment(added.whenIndex),
+                parameterSegment(CONDITION_PREDICATES),
+                itemSegment(0),
               );
-              void edits.insertCase(path, added.at);
+              void edits.insertCase(path, added.at).then((sent) => {
+                if (sent.status === 'edited') fresh.mark(freshKey(step.id, first));
+              });
             }}
           />
         </Line>

@@ -13,7 +13,7 @@ import type {
   ParameterView,
 } from '@dageist/host';
 
-import { isArgumentDrawn } from './arguments';
+import { isArgumentDrawn, waitingParameters } from './arguments';
 import { casesOf } from './cases';
 import type { Catalogue } from './catalogue';
 import {
@@ -28,7 +28,7 @@ import { columnsHeld } from './columns';
 import type { ConditionLayout } from './conditions';
 import { conditionLayoutOf, itemsOf } from './conditions';
 import type { OneControl } from './controls';
-import { controlOf, methodOptionParameters } from './controls';
+import { controlOf, methodOptionParameters, oneControlOf } from './controls';
 import type { ExpressionView } from './doc';
 import { expressionOf, listedOf, namedArgumentOf } from './doc';
 import { formOf, takesBothForms } from './forms';
@@ -107,19 +107,19 @@ class Walk {
     this.options(layout.options, call);
   }
 
-  /** Walks a method: its first argument, which is one word, and its options. */
+  /** Walks a method: its first argument where that is one expression, which is one word, and its options. */
   private method(call: CallView): void {
     this.add('method');
     const entry = this.entryOf(call);
     const rule = argumentRule(entry);
     const given = rule === null ? undefined : namedArgumentOf(call, rule.parameter.name);
-    if (rule !== null && isArgumentDrawn(rule.parameter, given, false)) {
-      this.add('argument');
-      if (rule.parameter.shape.shape === 'many' && given?.kind === 'list') {
-        if (given.items.length > 0) this.add('argumentItem');
-      }
-    }
+    if (rule !== null && isArgumentDrawn(rule.parameter, given, false)) this.add('argument');
     this.options(methodOptionParameters(entry), call);
+    for (const parameter of entry === null ? [] : waitingParameters(entry, call, false)) {
+      this.add('option');
+      const { kind } = parameter;
+      this.one(oneControlOf(kind), undefined, 'slot');
+    }
   }
 
   /** Walks the options among `parameters` that `call` gives. */
