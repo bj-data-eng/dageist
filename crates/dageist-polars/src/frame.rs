@@ -79,6 +79,17 @@ fn literal(value: &Value) -> Result<Option<Argument>, EngineError> {
         Value::String(string) => Argument::String(string.clone()),
         Value::Choice(word) => Argument::Choice(word.clone()),
         Value::Columns(names) => Argument::Columns(names.clone()),
+        Value::None => Argument::PythonNone,
+        Value::List(items) => {
+            let mut built = Vec::with_capacity(items.len());
+            for item in items {
+                let Some(item) = literal(item)? else {
+                    return Ok(None);
+                };
+                built.push(item);
+            }
+            Argument::Many(built)
+        }
         Value::Dtype(dtype) => {
             Argument::Dtype(try_to_polars_dtype(dtype.as_dtype()).map_err(EngineError::backend)?)
         }

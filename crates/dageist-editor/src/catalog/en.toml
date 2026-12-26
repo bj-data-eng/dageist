@@ -6031,7 +6031,7 @@ hint = "lines that begin with this string are skipped"
 
 [entries."polars.scan_csv".parameters.quote_char]
 name = "quote_char"
-hint = "byte that quotes a field"
+hint = "byte that quotes a field; None or an empty string turns quoting off"
 
 [entries."polars.scan_csv".parameters.skip_rows]
 name = "skip_rows"
@@ -6043,11 +6043,11 @@ hint = "number of lines to skip before the header"
 
 [entries."polars.scan_csv".parameters.schema]
 name = "schema"
-hint = "columns and dtypes of the file"
+hint = "columns and dtypes of the file; a time-zone-aware Datetime reads a naive value as UTC"
 
 [entries."polars.scan_csv".parameters.schema_overrides]
 name = "schema_overrides"
-hint = "dtypes that replace the inferred ones"
+hint = "dtypes that replace the inferred ones; a time-zone-aware Datetime reads a naive value as UTC"
 
 [entries."polars.scan_csv".parameters.null_values]
 name = "null_values"
@@ -6071,7 +6071,7 @@ hint = "dtypes inferred from the rows"
 
 [entries."polars.scan_csv".parameters.infer_schema_length]
 name = "infer_schema_length"
-hint = "number of lines read to infer the dtypes"
+hint = "number of rows read to infer the dtypes; None reads every row"
 
 [entries."polars.scan_csv".parameters.infer_schema_files]
 name = "infer_schema_files"
@@ -6149,9 +6149,17 @@ hint = "name of a column of the paths of the source files"
 name = "extra_columns"
 hint = "columns of the file that the schema lacks: ignored or refused"
 
+[entries."polars.scan_csv".parameters.extra_columns.choices]
+ignore = "ignore"
+raise = "raise"
+
 [entries."polars.scan_csv".parameters.missing_columns]
 name = "missing_columns"
 hint = "columns of the schema that the file lacks: inserted or refused"
+
+[entries."polars.scan_csv".parameters.missing_columns.choices]
+insert = "insert"
+raise = "raise"
 
 [entries."polars.scan_parquet"]
 name = "scan_parquet"

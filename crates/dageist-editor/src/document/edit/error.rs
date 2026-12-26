@@ -281,6 +281,8 @@ pub enum ValueKind {
     Pairs,
     /// An ordered list.
     List,
+    /// Python's `None`.
+    PythonNone,
 }
 
 impl ValueKind {
@@ -304,6 +306,7 @@ impl ValueKind {
             Value::Path(_) => Self::Path,
             Value::Pairs(_) => Self::Pairs,
             Value::List(_) => Self::List,
+            Value::None => Self::PythonNone,
         }
     }
 
@@ -325,6 +328,7 @@ impl ValueKind {
             Self::Path => KindName::Path,
             Self::Pairs => KindName::Dict,
             Self::List => KindName::List,
+            Self::PythonNone => KindName::PythonNone,
         }
         .name()
     }

@@ -431,11 +431,12 @@ fn is_name(name: &str) -> bool {
 
 /// The argument for `parameter`: a list of one for a parameter of many is its item, where the
 /// item is not written as a list itself and Python takes the item alone, which it does not take of
-/// integers, as `reshape`'s `dimensions`.
+/// integers, as `reshape`'s `dimensions`, or of `new_columns`.
 fn value_of(parameter: &Parameter, given: &Value, location: &Location) -> Result<Expr, WriteError> {
     if parameter.shape() == Shape::Many
         && parameter.variadic().is_none()
         && parameter.kind() != Kind::Value(ValueType::Integer)
+        && !parameter.takes_a_list_alone()
         && let Value::List(items) = given
         && let [item] = items.as_slice()
         && !is_list(item)

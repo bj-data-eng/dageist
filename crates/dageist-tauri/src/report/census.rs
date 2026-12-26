@@ -363,7 +363,8 @@ const fn held_literal_word(value: &Held) -> Option<&'static str> {
         | Held::TimeZone(_)
         | Held::Table(_)
         | Held::Path(_)
-        | Held::Pairs(_) => None,
+        | Held::Pairs(_)
+        | Held::None => None,
     }
 }
 
@@ -388,6 +389,7 @@ fn held_values() -> Vec<Held> {
         Path => [Held::Path(String::new())],
         Pairs => [Held::Pairs(Vec::new())],
         List => [Held::List(vec![Held::Integer(0)])],
+        None => [Held::None],
     )
 }
 
@@ -453,7 +455,8 @@ fn literal_class(
         | Held::TimeZone(_)
         | Held::Table(_)
         | Held::Path(_)
-        | Held::Pairs(_) => Ok(None),
+        | Held::Pairs(_)
+        | Held::None => Ok(None),
     }
 }
 

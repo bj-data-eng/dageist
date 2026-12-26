@@ -1,7 +1,7 @@
 //! The reader entries of the catalogue: the parameters each one offers and holds, and the rules
 //! on the text of a path.
 
-use dageist_engine_contract::{BuildError, Rule};
+use dageist_engine_contract::{BuildError, Dtype, Rule, TimeUnit};
 
 use crate::call::path_refused;
 use crate::{Applies, ArgumentValue, ArgumentView, Held, Kind, entries, entry, validate_arguments};
@@ -97,7 +97,7 @@ fn scan_parquet_offers_what_it_reads_and_refuses_each_argument_it_holds_with_the
 }
 
 #[test]
-fn scan_csv_offers_what_splits_its_text_and_refuses_each_argument_it_holds_with_the_reason() {
+fn scan_csv_offers_what_reads_its_text_and_refuses_each_argument_it_holds_with_the_reason() {
     let expected = [
         "source",
         "has_header",
@@ -106,37 +106,165 @@ fn scan_csv_offers_what_splits_its_text_and_refuses_each_argument_it_holds_with_
         "quote_char",
         "skip_rows",
         "skip_lines",
+        "schema",
+        "schema_overrides",
+        "null_values",
+        "empty_string_is_null",
         "ignore_errors",
+        "infer_schema",
+        "infer_schema_length",
         "n_rows",
         "encoding",
         "skip_rows_after_header",
         "row_index_name",
         "row_index_offset",
+        "try_parse_dates",
         "eol_char",
+        "new_columns",
         "truncate_ragged_lines",
         "raise_if_empty",
+        "decimal_comma",
+        "extra_columns",
+        "missing_columns",
     ];
     let held = [
-        ("schema", Held::NotYetOffered),
-        ("schema_overrides", Held::NotYetOffered),
-        ("null_values", Held::NotYetOffered),
-        ("empty_string_is_null", Held::NotYetOffered),
         ("with_column_names", Held::PythonObject),
-        ("infer_schema", Held::NotYetOffered),
-        ("infer_schema_length", Held::NotYetOffered),
         ("infer_schema_files", Held::SeveralFiles),
         ("low_memory", Held::RunChoice),
-        ("try_parse_dates", Held::NotYetOffered),
-        ("new_columns", Held::NotYetOffered),
-        ("decimal_comma", Held::NotYetOffered),
         ("glob", Held::SeveralFiles),
         ("storage_options", Held::Credential),
         ("credential_provider", Held::Credential),
         ("include_file_paths", Held::MachinePath),
-        ("extra_columns", Held::NotYetOffered),
-        ("missing_columns", Held::NotYetOffered),
     ];
     offers_and_holds("polars.scan_csv", &expected, &held);
+}
+
+/// A value of Python's `None`, which a parameter takes only where it says so.
+struct PythonNone;
+
+impl ArgumentValue for PythonNone {
+    fn view(&self) -> ArgumentView<'_, Self> {
+        ArgumentView::PythonNone
+    }
+}
+
+/// `infer_schema_length` and `quote_char` of `scan_csv` take Python's `None` as a value of their
+/// own, and no other parameter of a reader does.
+#[test]
+fn a_parameter_of_a_reader_takes_none_only_where_its_entry_says_so() {
+    let mut taking = Vec::new();
+    for entry in entries()
+        .iter()
+        .filter(|entry| entry.applies() == Applies::Reader)
+    {
+        for parameter in entry
+            .parameters()
+            .iter()
+            .filter(|parameter| parameter.offered())
+        {
+            let taken = validate_arguments(entry, &[(parameter.name(), PythonNone)]).is_ok();
+            assert_eq!(taken, parameter.takes_none(), "{}", parameter.name());
+            if taken {
+                taking.push(format!("{} {}", entry.id().as_str(), parameter.name()));
+            }
+        }
+    }
+    assert_eq!(
+        taking,
+        [
+            "polars.scan_csv quote_char",
+            "polars.scan_csv infer_schema_length"
+        ]
+    );
+    let entry = entry("polars.scan_csv").expect("a reader entry");
+    let refused = validate_arguments(entry, &[("n_rows", PythonNone)]).expect_err("n_rows");
+    assert_eq!(
+        BuildError::from(refused).to_string(),
+        "`n_rows` takes an integer, not `None`"
+    );
+}
+
+/// An argument of the list of dtypes that `schema_overrides` takes, or of the dict that
+/// `null_values` takes, is refused as a form that dageist does not offer yet.
+#[test]
+fn a_form_that_is_not_offered_yet_is_refused_with_that_reason() {
+    #[derive(Clone, Copy)]
+    enum Form {
+        Empty,
+        Strings,
+        Dict,
+    }
+
+    impl ArgumentValue for Form {
+        fn view(&self) -> ArgumentView<'_, Self> {
+            match self {
+                Self::Empty => ArgumentView::Many(&[]),
+                Self::Strings => ArgumentView::Many(&[]),
+                Self::Dict => ArgumentView::Pairs(&[]),
+            }
+        }
+    }
+
+    let entry = entry("polars.scan_csv").expect("a reader entry");
+    for (parameter, form, message) in [
+        (
+            "schema_overrides",
+            Form::Empty,
+            "`schema_overrides` takes a dict, not a list, which dageist does not offer yet",
+        ),
+        (
+            "null_values",
+            Form::Dict,
+            "`null_values` takes a list of strings, not a dict, which dageist does not offer yet",
+        ),
+    ] {
+        let refused = validate_arguments(entry, &[(parameter, form)]).expect_err(parameter);
+        assert_eq!(BuildError::from(refused).to_string(), message);
+    }
+    // The other form of each parameter is offered.
+    validate_arguments(entry, &[("schema_overrides", Form::Dict)]).expect("a dict");
+    validate_arguments(entry, &[("null_values", Form::Strings)]).expect("a list");
+}
+
+/// The CSV reader reads no value of `Null`, `Duration` and `List`, at any inner dtype, and the
+/// Parquet reader reads each.
+#[test]
+fn the_csv_reader_names_the_dtypes_that_it_reads_no_value_of() {
+    let unread = |id: &str, parameter: &str| {
+        entry(id)
+            .expect("a reader entry")
+            .parameters()
+            .iter()
+            .find(|declared| declared.name() == parameter)
+            .expect("a parameter")
+            .unread_dtypes()
+    };
+    let nested = Dtype::List(Box::new(Dtype::List(Box::new(Dtype::String))));
+    for parameter in ["schema", "schema_overrides"] {
+        let holds = |dtype: &Dtype| {
+            unread("polars.scan_csv", parameter)
+                .iter()
+                .any(|unread| unread.holds(dtype))
+        };
+        for dtype in [
+            Dtype::Null,
+            Dtype::Duration(TimeUnit::Milliseconds),
+            Dtype::List(Box::new(Dtype::Int64)),
+            nested.clone(),
+        ] {
+            assert!(holds(&dtype), "{parameter} {dtype}");
+        }
+        for dtype in [
+            Dtype::String,
+            Dtype::Int64,
+            Dtype::Date,
+            Dtype::Time,
+            Dtype::Datetime(TimeUnit::Microseconds, None),
+        ] {
+            assert!(!holds(&dtype), "{parameter} {dtype}");
+        }
+    }
+    assert!(unread("polars.scan_parquet", "schema").is_empty());
 }
 
 /// Holds the reader entry `id` to the parameters that it offers, in the order of Python's

@@ -59,11 +59,12 @@ fn refusal_of(bytes: &[u8], given: Vec<(&'static str, Argument)>) -> String {
     read(bytes, given).expect_err("the file is refused")
 }
 
+/// The values of a column of integers. The cast alone would give a null for a `String` that is no
+/// integer, so the dtype is asserted first.
 fn integers(table: &DataFrame, column: &str) -> Vec<Option<i64>> {
-    table
-        .column(column)
-        .expect("the column")
-        .cast(&DataType::Int64)
+    let read = table.column(column).expect("the column");
+    assert!(read.dtype().is_integer(), "{column} is no integer: {table}");
+    read.cast(&DataType::Int64)
         .expect("integers")
         .i64()
         .expect("an Int64 column")
@@ -96,6 +97,47 @@ fn integer(value: i64) -> Argument {
 
 fn boolean(value: bool) -> Argument {
     Argument::Boolean(Some(value))
+}
+
+fn word(value: &str) -> Argument {
+    Argument::Choice(value.to_owned())
+}
+
+/// The pairs of a column and a dtype, as `schema` and `schema_overrides` take them.
+fn columns(columns: &[(&str, DataType)]) -> Argument {
+    Argument::Pairs(
+        columns
+            .iter()
+            .map(|(name, dtype)| {
+                (
+                    Argument::Columns(vec![(*name).to_owned()]),
+                    Argument::Dtype(dtype.clone()),
+                )
+            })
+            .collect(),
+    )
+}
+
+fn list(values: &[&str]) -> Argument {
+    Argument::Many(values.iter().map(|value| string(value)).collect())
+}
+
+fn floats(table: &DataFrame, column: &str) -> Vec<Option<f64>> {
+    table
+        .column(column)
+        .expect("the column")
+        .f64()
+        .expect("a Float64 column")
+        .iter()
+        .collect()
+}
+
+fn dtypes(table: &DataFrame) -> Vec<DataType> {
+    table
+        .columns()
+        .iter()
+        .map(|column| column.dtype().clone())
+        .collect()
 }
 
 /// Three rows of an integer column `n` and a string column `s`.
@@ -263,6 +305,17 @@ fn raise_if_empty_refuses_an_empty_file_or_gives_no_column() {
     }
     let read = rows_of(b"", vec![("raise_if_empty", boolean(false))]);
     assert_eq!(read.shape(), (0, 0));
+    // With a `schema` and no header, the wrapper computes `False`: the file gives the columns of
+    // `schema` with no row.
+    let read = rows_of(
+        b"",
+        vec![
+            ("has_header", boolean(false)),
+            ("schema", columns(&[("n", DataType::Int64)])),
+        ],
+    );
+    assert_eq!(read.get_column_names(), ["n"]);
+    assert_eq!(read.height(), 0);
 }
 
 #[test]
@@ -300,6 +353,189 @@ fn a_compressed_file_is_read_as_its_decompressed_bytes() {
     assert_eq!(strings(&read, "s"), some(["a", "b", "c"]));
 }
 
+/// Two rows of an integer column `n` and a string column `s`.
+const TWO: &[u8] = b"n,s\n1,a\n2,b\n";
+
+#[test]
+fn schema_names_the_columns_and_their_dtypes() {
+    // The columns are those of the file by their names, in the order of `schema`.
+    let schema = columns(&[("s", DataType::String), ("n", DataType::Float64)]);
+    let read = rows_of(TWO, vec![("schema", schema)]);
+    assert_eq!(read.get_column_names(), ["s", "n"]);
+    assert_eq!(dtypes(&read), [DataType::String, DataType::Float64]);
+    assert_eq!(floats(&read, "n"), [Some(1.0), Some(2.0)]);
+    assert_eq!(strings(&read, "s"), some(["a", "b"]));
+    // With no header the names of `schema` are the columns, in order.
+    let schema = columns(&[("x", DataType::Int64), ("y", DataType::String)]);
+    let read = rows_of(
+        b"1,a\n",
+        vec![("has_header", boolean(false)), ("schema", schema)],
+    );
+    assert_eq!(read.get_column_names(), ["x", "y"]);
+    assert_eq!(integers(&read, "x"), [Some(1)]);
+}
+
+#[test]
+fn schema_overrides_replaces_the_dtype_of_the_columns_it_names() {
+    let overrides = columns(&[("n", DataType::String), ("zz", DataType::Int64)]);
+    let read = rows_of(TWO, vec![("schema_overrides", overrides)]);
+    assert_eq!(dtypes(&read), [DataType::String, DataType::String]);
+    assert_eq!(strings(&read, "n"), some(["1", "2"]));
+    assert_eq!(dtypes(&rows_of(TWO, Vec::new()))[0], DataType::Int64);
+}
+
+#[test]
+fn new_columns_names_the_columns_of_the_file() {
+    let read = rows_of(TWO, vec![("new_columns", list(&["x", "y"]))]);
+    assert_eq!(read.get_column_names(), ["x", "y"]);
+    assert_eq!(integers(&read, "x"), [Some(1), Some(2)]);
+    let read = rows_of(
+        b"1,a\n",
+        vec![
+            ("has_header", boolean(false)),
+            ("new_columns", list(&["x", "y"])),
+        ],
+    );
+    assert_eq!(read.get_column_names(), ["x", "y"]);
+    let refused = refusal_of(TWO, vec![("new_columns", list(&["x"]))]);
+    assert!(refused.contains("new_columns"), "{refused}");
+}
+
+#[test]
+fn extra_columns_drops_or_refuses_a_column_that_schema_lacks() {
+    let schema = || ("schema", columns(&[("n", DataType::Int64)]));
+    for given in [
+        vec![schema()],
+        vec![schema(), ("extra_columns", word("raise"))],
+    ] {
+        let refused = refusal_of(TWO, given);
+        assert!(refused.contains("not specified in schema"), "{refused}");
+    }
+    let read = rows_of(TWO, vec![schema(), ("extra_columns", word("ignore"))]);
+    assert_eq!(read.get_column_names(), ["n"]);
+    assert_eq!(integers(&read, "n"), [Some(1), Some(2)]);
+    // With `ignore` the wrapper truncates a longer line where `truncate_ragged_lines` is `None`.
+    for given in [
+        vec![("extra_columns", word("ignore"))],
+        vec![
+            ("extra_columns", word("ignore")),
+            ("truncate_ragged_lines", Argument::Boolean(None)),
+        ],
+    ] {
+        let read = rows_of(b"n,s\n1,a,z\n", given);
+        assert_eq!(strings(&read, "s"), some(["a"]));
+    }
+}
+
+#[test]
+fn missing_columns_inserts_or_refuses_a_column_that_the_file_lacks() {
+    let schema = || {
+        (
+            "schema",
+            columns(&[
+                ("n", DataType::Int64),
+                ("s", DataType::String),
+                ("y", DataType::Int64),
+            ]),
+        )
+    };
+    for given in [
+        vec![schema()],
+        vec![schema(), ("missing_columns", word("raise"))],
+    ] {
+        let refused = refusal_of(TWO, given);
+        assert!(refused.contains("not found in CSV file"), "{refused}");
+    }
+    let read = rows_of(TWO, vec![schema(), ("missing_columns", word("insert"))]);
+    assert_eq!(read.get_column_names(), ["n", "s", "y"]);
+    assert_eq!(integers(&read, "y"), [None, None]);
+}
+
+/// A column `a` of the integer 1 in each of 100 rows, and then a value that is none.
+fn late_value() -> Vec<u8> {
+    let mut bytes = b"a\n".to_vec();
+    for _ in 0..100 {
+        bytes.extend_from_slice(b"1\n");
+    }
+    bytes.extend_from_slice(b"x\n");
+    bytes
+}
+
+#[test]
+fn infer_schema_and_infer_schema_length_say_which_lines_give_the_dtypes() {
+    let string = |table: &DataFrame| table.column("a").expect("a").dtype() == &DataType::String;
+    // The first 100 rows are integers, so the default reads `x` as an integer and refuses it.
+    let refused = refusal_of(&late_value(), Vec::new());
+    assert!(refused.contains("could not parse"), "{refused}");
+    for length in [integer(101), Argument::PythonNone, integer(0)] {
+        let read = rows_of(&late_value(), vec![("infer_schema_length", length)]);
+        assert!(string(&read), "{read}");
+    }
+    let read = rows_of(b"a\n1\nx\n", vec![("infer_schema_length", integer(2))]);
+    assert!(string(&read), "{read}");
+    let refused = refusal_of(b"a\n1\nx\n", vec![("infer_schema_length", integer(1))]);
+    assert!(refused.contains("could not parse"), "{refused}");
+    // Without a dtype inferred, each column is a `String`, and the length is not read.
+    for given in [
+        vec![("infer_schema", boolean(false))],
+        vec![("infer_schema", Argument::Boolean(None))],
+        vec![
+            ("infer_schema", boolean(false)),
+            ("infer_schema_length", integer(-1)),
+        ],
+    ] {
+        let read = rows_of(TWO, given);
+        assert_eq!(dtypes(&read), [DataType::String, DataType::String]);
+    }
+    let read = rows_of(TWO, vec![("infer_schema", boolean(true))]);
+    assert_eq!(dtypes(&read)[0], DataType::Int64);
+}
+
+#[test]
+fn null_values_and_empty_string_is_null_say_which_fields_are_null() {
+    let bytes = b"n,s\n1,\"NA\"\nx,-\n";
+    // A quoted field is compared without its quotes.
+    let read = rows_of(bytes, vec![("null_values", list(&["NA", "-", "x"]))]);
+    assert_eq!(integers(&read, "n"), [Some(1), None]);
+    assert_eq!(strings(&read, "s"), [None, None]);
+    // One string is Python's `str`, which gives the same table as a list of one.
+    let read = rows_of(b"s\nNA\nb\n", vec![("null_values", list(&["NA"]))]);
+    assert_eq!(strings(&read, "s"), [None, Some("b".to_owned())]);
+    let bytes = b"n,s\n1,\n2,\"\"\n";
+    let read = rows_of(bytes, Vec::new());
+    assert_eq!(strings(&read, "s"), [None, Some(String::new())]);
+    let read = rows_of(bytes, vec![("empty_string_is_null", boolean(false))]);
+    assert_eq!(strings(&read, "s"), some(["", ""]));
+}
+
+#[test]
+fn try_parse_dates_parses_a_date_from_its_string() {
+    let bytes = b"d\n2024-03-05\n";
+    let dtype = |given| dtypes(&rows_of(bytes, given))[0].clone();
+    assert_eq!(dtype(Vec::new()), DataType::String);
+    assert_eq!(
+        dtype(vec![("try_parse_dates", boolean(true))]),
+        DataType::Date
+    );
+}
+
+#[test]
+fn decimal_comma_reads_a_comma_as_the_decimal_separator_of_a_float() {
+    let bytes = b"n;s\n1,5;a\n";
+    let semicolon = || ("separator", string(";"));
+    let read = rows_of(bytes, vec![semicolon(), ("decimal_comma", boolean(true))]);
+    assert_eq!(floats(&read, "n"), [Some(1.5)]);
+    let read = rows_of(bytes, vec![semicolon()]);
+    assert_eq!(strings(&read, "n"), some(["1,5"]));
+}
+
+#[test]
+fn a_quote_char_of_none_turns_quoting_off() {
+    let bytes = b"s\n\"x\"\n";
+    let read = rows_of(bytes, vec![("quote_char", Argument::PythonNone)]);
+    assert_eq!(strings(&read, "s"), some(["\"x\""]));
+}
+
 /// The builder refuses what Python's wrapper and binding refuse, since the worker judges no rule
 /// when it reads a file.
 #[test]
@@ -321,6 +557,20 @@ fn an_argument_that_python_refuses_is_refused_at_the_build() {
                 ("row_index_offset", integer(1 << 32)),
             ],
             "<= n <=",
+        ),
+        (
+            vec![("empty_string_is_null", Argument::Boolean(None))],
+            "`None`",
+        ),
+        (vec![("try_parse_dates", Argument::Boolean(None))], "`None`"),
+        (vec![("decimal_comma", Argument::Boolean(None))], "`None`"),
+        (vec![("infer_schema_length", integer(-1))], "<= n <="),
+        (
+            vec![
+                ("extra_columns", word("ignore")),
+                ("truncate_ragged_lines", boolean(false)),
+            ],
+            "cannot set truncate_ragged_lines=False",
         ),
     ] {
         let refused = refusal_of(ROWS, given);

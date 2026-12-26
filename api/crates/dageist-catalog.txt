@@ -508,6 +508,7 @@ pub fn dageist_catalog::call::GroupStage::after(self, entry: &dageist_catalog::E
 pub fn dageist_catalog::call::GroupStage::from_step_call(entry: &dageist_catalog::Entry) -> Self
 pub const fn dageist_catalog::call::GroupStage::is_unfinished(self) -> bool
 pub const fn dageist_catalog::call::GroupStage::name(self) -> &'static str
+pub const dageist_catalog::call::INFER_SCHEMA_LENGTH_BOUND: i64
 pub const dageist_catalog::call::JOIN_WHERE: &str
 pub fn dageist_catalog::call::adds_an_alias(call: &dageist_engine_contract::call::Call) -> bool
 pub fn dageist_catalog::call::constants(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, dageist_catalog::call::Constant)>
@@ -652,6 +653,7 @@ pub dageist_catalog::ArgumentView::Many(&'a [A])
 pub dageist_catalog::ArgumentView::Pairs(&'a [(A, A)])
 pub dageist_catalog::ArgumentView::Path
 pub dageist_catalog::ArgumentView::Pattern
+pub dageist_catalog::ArgumentView::PythonNone
 pub dageist_catalog::ArgumentView::String
 pub dageist_catalog::ArgumentView::Table
 pub dageist_catalog::ArgumentView::TimeZone
@@ -830,15 +832,21 @@ pub dageist_catalog::KindName::ListOfStrings
 pub dageist_catalog::KindName::Literal
 pub dageist_catalog::KindName::LiteralOrList
 pub dageist_catalog::KindName::Path
+pub dageist_catalog::KindName::PythonNone
 pub dageist_catalog::KindName::RegularExpression
 pub dageist_catalog::KindName::String
 pub dageist_catalog::KindName::Table
 pub dageist_catalog::KindName::TimeZone
 impl dageist_catalog::KindName
-pub const dageist_catalog::KindName::ALL: [Self; 25]
+pub const dageist_catalog::KindName::ALL: [Self; 26]
 pub const fn dageist_catalog::KindName::name(self) -> &'static str
 impl core::fmt::Display for dageist_catalog::KindName
 pub fn dageist_catalog::KindName::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum dageist_catalog::LaterForm
+pub dageist_catalog::LaterForm::DictOfStrings
+pub dageist_catalog::LaterForm::ListOfDtypes
+impl dageist_catalog::LaterForm
+pub const fn dageist_catalog::LaterForm::refused_as(self) -> &'static str
 pub enum dageist_catalog::Laziness
 pub dageist_catalog::Laziness::Lazy
 pub dageist_catalog::Laziness::NeedsCollect
@@ -890,6 +898,12 @@ pub fn dageist_catalog::TemporalParse::datetime(unit: core::option::Option<dagei
 pub fn dageist_catalog::TemporalParse::dtype(&self, format: core::option::Option<&str>) -> dageist_engine_contract::types::Dtype
 pub fn dageist_catalog::TemporalParse::forbids_format(&self, format: &str, exact: bool) -> core::option::Option<&'static str>
 pub fn dageist_catalog::TemporalParse::of_dtype(dtype: &dageist_engine_contract::types::Dtype) -> core::result::Result<Self, alloc::string::String>
+pub enum dageist_catalog::UnreadDtype
+pub dageist_catalog::UnreadDtype::Duration
+pub dageist_catalog::UnreadDtype::List
+pub dageist_catalog::UnreadDtype::Null
+impl dageist_catalog::UnreadDtype
+pub const fn dageist_catalog::UnreadDtype::holds(self, dtype: &dageist_engine_contract::types::Dtype) -> bool
 pub enum dageist_catalog::ValueType
 pub dageist_catalog::ValueType::Any
 pub dageist_catalog::ValueType::AnyOrList
@@ -953,6 +967,7 @@ pub const fn dageist_catalog::Parameter::is_json_path(&self) -> bool
 pub const fn dageist_catalog::Parameter::is_keyword_only(&self) -> bool
 pub const fn dageist_catalog::Parameter::is_needed(&self) -> bool
 pub const fn dageist_catalog::Parameter::kind(&self) -> dageist_catalog::Kind
+pub const fn dageist_catalog::Parameter::later_form(&self) -> core::option::Option<dageist_catalog::LaterForm>
 pub const fn dageist_catalog::Parameter::list_items(&self) -> core::option::Option<dageist_catalog::ListItems>
 pub const fn dageist_catalog::Parameter::literal_parameter(&self) -> core::option::Option<&'static str>
 pub const fn dageist_catalog::Parameter::name(&self) -> &'static str
@@ -963,7 +978,10 @@ pub const fn dageist_catalog::Parameter::role(&self) -> dageist_catalog::Role
 pub const fn dageist_catalog::Parameter::scalar_form(&self) -> core::option::Option<dageist_catalog::ScalarForm>
 pub const fn dageist_catalog::Parameter::shape(&self) -> dageist_catalog::Shape
 pub const fn dageist_catalog::Parameter::shares_a_dtype_with(&self) -> core::option::Option<&'static str>
+pub const fn dageist_catalog::Parameter::takes_a_list_alone(&self) -> bool
 pub const fn dageist_catalog::Parameter::takes_no_time_zone(&self) -> bool
+pub const fn dageist_catalog::Parameter::takes_none(&self) -> bool
+pub const fn dageist_catalog::Parameter::unread_dtypes(&self) -> &'static [dageist_catalog::UnreadDtype]
 pub const fn dageist_catalog::Parameter::variadic(&self) -> core::option::Option<dageist_catalog::Variadic>
 pub const fn dageist_catalog::Parameter::writes(&self) -> dageist_catalog::Writes
 pub trait dageist_catalog::ArgumentValue: core::marker::Sized

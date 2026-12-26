@@ -121,6 +121,8 @@
 #   hist-bins-increase: `bins` of `hist` written as a list must hold no null, increase as `Float64`, and hold no float where the first edge is an integer. Correct `bins`.
 #   hist-takes-bins-or-a-bin-count: `hist` takes `bins` or `bin_count`, and not both. Remove one of them.
 #   holidays-are-a-list-of-dates: `holidays` must be of dtype `List(Date)`. Cast it to `List(Date)`, or give a list literal of dates.
+#   ignored-extra-columns-are-truncated: `truncate_ragged_lines` must not be `False` beside `extra_columns` at `ignore`, because Python refuses the two together: a line with a column to ignore is a line with more fields. Remove `truncate_ragged_lines`, or write `True`.
+#   infer-schema-length-is-bounded: `infer_schema_length` must be at most `1_000_000`, because Polars reserves memory for that many rows before it reads the file. Write a smaller integer, or `None` to read every row.
 #   integer-base-fits-thirty-two-bits: `base` of `str.to_integer`, given as a literal, must be `0 <= base <= 2^32 - 1`. Set `base` to an integer in that range.
 #   is-in-takes-a-list: `other` of `is_in` must be a `List` or `Array` one level deeper than the expression. Implode it, or give a list literal.
 #   item-takes-one-value: `item` takes exactly one value, or none with `allow_empty=True`. Reduce the expression to one value, as `first` does.
@@ -141,6 +143,8 @@
 #   name-keep-needs-a-column: `name.keep` must follow an expression that reads a column. Read a column in it, or name it with `alias`.
 #   nanosecond-moment-is-held: With `time_unit="ns"`, the parts of `pl.datetime` must be integer or float literals without an explicit dtype, and the values of it and `pl.datetime_range` must be in bounds for `ns`. Set `time_unit` to `us` or `ms`.
 #   nanosecond-moment-has-a-year: A `format` for a `Datetime` in `ns` with `exact=True` must not use only directives among `%d %m %b %B %H %M %S %R %T %X %3f %6f %9f`, with no `%Y` or `%y`. Add `%Y`, or set `time_unit` to `us` or `ms`.
+#   new-columns-are-named-once: `new_columns` must name each column once, because Polars keeps one column for a name. Give each column a name of its own.
+#   new-columns-beside-schema-need-a-header: `new_columns` must hold no name beside `schema` where `has_header` is `False`, because Polars then names the columns by `schema` alone. Write the names in `schema`, or remove `new_columns`.
 #   one-column-is-needed: The only predicate of a `filter` must give one column, which `struct.unnest` of a `Struct` of zero or several fields, and `struct.field` of several names, do not. Read one field with `struct.field`.
 #   one-or-zero-fits-the-dtype: `dtype` of `ones` and `zeros` must be an integer, float, `Boolean`, `String`, `Decimal`, `List` or `Array` dtype. Set `dtype` to one of them.
 #   open-number-is-not-floor-divided-by-a-null: An integer or float literal, or an expression of such literals, divided by a `Null` with `floordiv` or `truncdiv` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or give the null a dtype.
@@ -157,6 +161,7 @@
 #   place-is-not-a-struct: `list.get` and `arr.get` do not take a `Struct` as `index`. Give a field as `index`, as `struct.field("i")` does, or an integer column.
 #   quote-char-differs: `quote_char` must differ from `separator` and from `eol_char`, their defaults included, because one byte cannot both quote a field and end a field or a line. Change one of them, or write an empty `quote_char` to turn quoting off.
 #   range-is-valid: Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`; `hist` `0 <= bin_count <= 4294967295`. Correct the argument.
+#   reader-reads-the-dtype: The dtype of a column must be one that Polars reads from the file of the reader, because the reader parses no field into another dtype. Write `Int64` and `cast` it for a `Duration`, or write `String` and use `str.split` or `str.json_decode` for a `List` and `cast` with `strict=False` for a `Null`.
 #   reinterpret-takes-signed-or-a-dtype: `reinterpret` takes exactly one of `signed` and `dtype`. Set one and remove the other.
 #   relative-path-has-plain-parts: A relative path must be names joined by `/`, with no `.` part and no empty part. Write the folder names and the file name, with one `/` between them.
 #   relative-path-needs-a-workspace: A relative path is inside the workspace folder, and this session has none. Write an absolute path.
@@ -172,7 +177,8 @@
 #   row-index-offset-fits-the-index: `row_index_offset` beside `row_index_name` must be `0 <= n <= 2^32 - 1`, the range of the row index, a `UInt32`. Write an integer in that range.
 #   sample-takes-n-or-a-fraction: `sample` and `list.sample` take not both `n` and `fraction`. Set one and remove the other.
 #   schema-columns-are-in-the-table: `match_to_schema` refuses a column of `schema` that the table lacks. Set `missing_columns` to `insert`, or remove the column from `schema`.
-#   schema-columns-are-named-once: `schema` must name each column once, as a Python `dict` holds a key once. Remove one of the two entries of the column.
+#   schema-columns-are-named-once: A `dict` of columns and dtypes of a reader must name each column once, as a Python `dict` holds a key once. Remove one of the two entries of the column.
+#   schema-overrides-stand-without-schema: `schema_overrides` must not stand beside `schema`, because Polars does not read the overrides there and gives no error. Write each dtype in `schema`, or remove `schema`.
 #   seed-is-unsigned: `seed` must be an integer `>= 0`. Set `seed` to such an integer, or remove it.
 #   shift-fill-meets-the-shifted-dtype: `fill_value` of `shift` must have a supertype with the shifted dtype, which an integer or float literal without an explicit dtype lacks with a nested, `Binary`, `Categorical` or `Enum` dtype. Cast it to the shifted dtype, or remove it.
 #   strptime-dtype-is-a-time: `dtype` of `str.strptime` must be `Date`, `Datetime` or `Time`. Set it to one of them.

@@ -779,12 +779,12 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         }
         // A Python `dict` holds a key once, so Python cannot pass a column twice.
         Rule::SchemaColumnsAreNamedOnce => {
-            "`schema` must name each column once, as a Python `dict` holds a key once. Remove one of the two entries of the column."
+            "A `dict` of columns and dtypes of a reader must name each column once, as a Python `dict` holds a key once. Remove one of the two entries of the column."
         }
         // Polars inserts the row index into the schema of the scan by its name, without a check:
         // the column of `schema` becomes the row index, with no error where Polars finds no column
-        // of the file left over, such as with `extra_columns` at `ignore`, on a file with no row
-        // or with a key that the file lacks.
+        // of the file left over, such as with `extra_columns` at `ignore`, and of a Parquet file
+        // on a file with no row or with a key that the file lacks.
         Rule::RowIndexNameIsNoSchemaColumn => {
             "`row_index_name` must not be a column of `schema`, because Polars puts the row index in the place of that column. Give the row index a name that `schema` does not have."
         }
@@ -804,6 +804,36 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // with the empty string.
         Rule::CommentPrefixIsNotEmpty => {
             "`comment_prefix` must not be empty, because each line begins with the empty string and would be a comment. Write the characters that begin a comment line, or remove `comment_prefix`."
+        }
+        // Polars reserves memory for the rows that it infers the dtypes from before it reads one,
+        // and ends the process where it cannot, or panics of a capacity past `isize::MAX` bytes.
+        Rule::InferSchemaLengthIsBounded => {
+            "`infer_schema_length` must be at most `1_000_000`, because Polars reserves memory for that many rows before it reads the file. Write a smaller integer, or `None` to read every row."
+        }
+        // Polars keeps one column for a name of `new_columns`, and reads the lines of the file
+        // by the columns that are left.
+        Rule::NewColumnsAreNamedOnce => {
+            "`new_columns` must name each column once, because Polars keeps one column for a name. Give each column a name of its own."
+        }
+        // Without a header Polars takes the names of `schema`, and does not read those of
+        // `new_columns`: it checks only their number, at execution, and only on a file with a row.
+        Rule::NewColumnsBesideSchemaNeedAHeader => {
+            "`new_columns` must hold no name beside `schema` where `has_header` is `False`, because Polars then names the columns by `schema` alone. Write the names in `schema`, or remove `new_columns`."
+        }
+        // Polars reads the dtypes of `schema` and skips `schema_overrides` beside it.
+        Rule::SchemaOverridesStandWithoutSchema => {
+            "`schema_overrides` must not stand beside `schema`, because Polars does not read the overrides there and gives no error. Write each dtype in `schema`, or remove `schema`."
+        }
+        // Python raises for the two when the scan is built.
+        Rule::IgnoredExtraColumnsAreTruncated => {
+            "`truncate_ragged_lines` must not be `False` beside `extra_columns` at `ignore`, because Python refuses the two together: a line with a column to ignore is a line with more fields. Remove `truncate_ragged_lines`, or write `True`."
+        }
+        // Polars' CSV reader has no parser of these dtypes, and refuses the rows of a file that
+        // has one. No cast from a `String` or an integer gives a `List`, a cast from a `String`
+        // gives a `Duration` only of an integer in text, and a strict cast to `Null` refuses each
+        // value.
+        Rule::ReaderReadsTheDtype => {
+            "The dtype of a column must be one that Polars reads from the file of the reader, because the reader parses no field into another dtype. Write `Int64` and `cast` it for a `Duration`, or write `String` and use `str.split` or `str.json_decode` for a `List` and `cast` with `strict=False` for a `Null`."
         }
         // A session without a workspace has no folder that a relative path is inside.
         Rule::RelativePathNeedsAWorkspace => {
@@ -1045,6 +1075,12 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::CsvByteIsOneByte
         | Rule::QuoteCharDiffers
         | Rule::CommentPrefixIsNotEmpty
+        | Rule::InferSchemaLengthIsBounded
+        | Rule::NewColumnsAreNamedOnce
+        | Rule::NewColumnsBesideSchemaNeedAHeader
+        | Rule::SchemaOverridesStandWithoutSchema
+        | Rule::IgnoredExtraColumnsAreTruncated
+        | Rule::ReaderReadsTheDtype
         | Rule::RowCountIsUnsigned
         | Rule::RowIndexOffsetFitsTheIndex
         | Rule::SchemaColumnsAreNamedOnce
@@ -2912,6 +2948,12 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::CsvByteIsOneByte
         | Rule::QuoteCharDiffers
         | Rule::CommentPrefixIsNotEmpty
+        | Rule::InferSchemaLengthIsBounded
+        | Rule::NewColumnsAreNamedOnce
+        | Rule::NewColumnsBesideSchemaNeedAHeader
+        | Rule::SchemaOverridesStandWithoutSchema
+        | Rule::IgnoredExtraColumnsAreTruncated
+        | Rule::ReaderReadsTheDtype
         | Rule::RowCountIsUnsigned
         | Rule::RowIndexOffsetFitsTheIndex
         | Rule::SchemaColumnsAreNamedOnce

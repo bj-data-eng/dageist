@@ -256,6 +256,10 @@ fn read_value(json: &Json, policy: TimeZonePolicy) -> Result<Value, DocumentRefu
         ),
         "duration" => Value::Duration(string("duration", inner)?.to_owned()),
         "pattern" => Value::Pattern(string("pattern", inner)?.to_owned()),
+        "none" => match inner {
+            Json::Null => Value::None,
+            other => return Err(shape("none", "null", other)),
+        },
         "time_zone" => match inner {
             Json::Null => Value::TimeZone(None),
             _ => Value::TimeZone(Some(string("time_zone", inner)?.to_owned())),

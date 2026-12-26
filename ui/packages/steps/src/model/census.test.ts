@@ -98,7 +98,7 @@ describe('the census the host wrote', () => {
     expect(census.resolutions).toEqual(['dtype', 'several', 'unfinished', 'noContext', 'refused']);
     expect(census.editAnswers).toEqual(['edited', 'refused']);
     expect(census.problemKinds).toHaveLength(16);
-    expect(census.valueKinds).toHaveLength(16);
+    expect(census.valueKinds).toHaveLength(17);
     expect(census.settingKinds).toHaveLength(11);
     expect(census.defaultKinds).toHaveLength(8);
   });

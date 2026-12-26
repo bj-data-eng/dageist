@@ -41,6 +41,8 @@ pub enum KindName {
     Table,
     /// A path.
     Path,
+    /// Python's `None`.
+    PythonNone,
     /// A dict of keys and values.
     Dict,
     /// A list.
@@ -61,7 +63,7 @@ pub enum KindName {
 
 impl KindName {
     /// Every kind, in the order above.
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 26] = [
         Self::Expression,
         Self::ColumnNames,
         Self::ColumnName,
@@ -79,6 +81,7 @@ impl KindName {
         Self::TimeZone,
         Self::Table,
         Self::Path,
+        Self::PythonNone,
         Self::Dict,
         Self::List,
         Self::ListOfBooleans,
@@ -111,6 +114,7 @@ impl KindName {
             Self::TimeZone => "a time zone",
             Self::Table => "a table",
             Self::Path => "a path",
+            Self::PythonNone => "`None`",
             Self::Dict => "a dict",
             Self::List => "a list",
             Self::ListOfBooleans => "a list of Booleans",

@@ -3,7 +3,7 @@
 use std::str::FromStr;
 
 use dageist_catalog::{
-    Applies, Entry, EntryKind, Kind, ListItems, Parameter, Shape, ValueType, Variadic,
+    Applies, Entry, EntryKind, Kind, LaterForm, ListItems, Parameter, Shape, ValueType, Variadic,
 };
 use dageist_editor::allowed::Literal as EditorLiteral;
 use dageist_editor::document::{
@@ -971,6 +971,26 @@ fn read_bound(
         .flatten();
     let written = list_literal_expression.as_ref().unwrap_or(written);
     let (value, spans) = match (parameter.shape(), &written.kind) {
+        // Python's `None`, where the parameter takes it as a value of its own.
+        (
+            Shape::One,
+            ExprKind::Literal(Literal {
+                value: LiteralValue::None,
+                ..
+            }),
+        ) if parameter.takes_none() => (Value::None, ValueSpans::leaf(written.span)),
+        // A form that the catalogue does not offer yet is read as that form, for the catalogue
+        // to refuse with its reason.
+        (_, ExprKind::List(list)) if parameter.later_form() == Some(LaterForm::ListOfDtypes) => {
+            read_list(Kind::Dtype, list, written.span, policy)?
+        }
+        (_, ExprKind::Dict(_)) if parameter.later_form() == Some(LaterForm::DictOfStrings) => {
+            read_kind(
+                Kind::Pairs(&Kind::Column, &Kind::Value(ValueType::String)),
+                written,
+                policy,
+            )?
+        }
         // The indices `gather` takes as a list of integers, and the edges `hist` takes as a list of
         // integers or floats, which Python makes a `Series` of.
         (Shape::One, ExprKind::List(list)) if let Some(held) = parameter.list_items() => {
@@ -1002,6 +1022,16 @@ fn read_bound(
                 written.span,
                 Problem::Form {
                     expects: "a list of integers",
+                    found: found(written),
+                },
+            ));
+        }
+        // Python takes `new_columns` as a list of strings, and refuses a single string.
+        (Shape::Many, _) if parameter.takes_a_list_alone() => {
+            return Err(ReadError::new(
+                written.span,
+                Problem::Form {
+                    expects: "a list of strings",
                     found: found(written),
                 },
             ));

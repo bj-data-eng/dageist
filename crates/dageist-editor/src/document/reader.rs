@@ -4,9 +4,9 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use dageist_catalog::DefaultValue;
 use dageist_catalog::allowed::{rule_refusal, rule_refusal_because};
-use dageist_catalog::call::path_refused;
+use dageist_catalog::call::{INFER_SCHEMA_LENGTH_BOUND, path_refused};
+use dageist_catalog::{DefaultValue, Parameter};
 use dageist_engine_contract::{BuildError, Call, Location, Refusal, Rule, Segment, Value};
 
 /// The parameter of a reader that names its file.
@@ -58,9 +58,10 @@ impl std::error::Error for ReaderRefusal {}
 /// The rules on a reader are judged here and not where a document is read, so that one argument
 /// that they refuse does not stop a workspace from opening. They judge what the document writes:
 /// the text of the path, and arguments whose values are wrong whatever the file holds. Not each
-/// such argument has a rule: the builder of the adapter alone refuses `None` for `has_header` or
-/// `ignore_errors`, and Polars refuses `skip_rows` and `skip_lines` that are both above 0. The
-/// kind of the file at the path is the engine's to judge, as is what the file holds.
+/// such argument has a rule: the builder of the adapter alone refuses `None` for a Boolean that
+/// Python takes as a `bool`, such as `has_header`, and Polars refuses `skip_rows` and
+/// `skip_lines` that are both above 0. The kind of the file at the path is the engine's to judge,
+/// as is what the file holds.
 ///
 /// # Errors
 ///
@@ -68,17 +69,24 @@ impl std::error::Error for ReaderRefusal {}
 /// is relative and there is no folder.
 pub fn reader_file(call: &Call, folder: Option<&Path>) -> Result<PathBuf, ReaderRefusal> {
     let path = path_of(call, folder)?;
-    // The arguments in the order in which Python refuses them: the bytes that the wrapper of
-    // `scan_csv` checks, then the unsigned integers of the binding, and then what only dageist
-    // checks. A parameter that the entry lacks is not given.
+    // The arguments in the order in which Python refuses them: the bytes and the policies that
+    // the wrapper of `scan_csv` checks, then the unsigned integers of the binding, and then what
+    // only dageist checks. A parameter that the entry lacks is not given.
     judge_byte(call, "separator", CsvByte::One)?;
     judge_byte(call, "quote_char", CsvByte::OneOrNone)?;
+    judge_extra_columns(call)?;
     judge_counts(call)?;
     judge_row_index(call)?;
     judge_byte(call, "eol_char", CsvByte::One)?;
     judge_quote_char(call)?;
     judge_comment_prefix(call)?;
+    judge_infer_schema_length(call)?;
     judge_schema(call)?;
+    judge_schema_overrides(call)?;
+    judge_new_columns(call)?;
+    judge_new_columns_beside_schema(call)?;
+    judge_dtypes(call)?;
+    judge_row_index_name(call)?;
     Ok(path)
 }
 
@@ -164,17 +172,25 @@ fn judge_quote_char(call: &Call) -> Result<(), ReaderRefusal> {
     Ok(())
 }
 
-/// The string of `parameter` as the call writes it, or else the default of the parameter of the
-/// entry that the call calls; `None` where the entry has no such parameter.
-fn byte_of(call: &Call, parameter: &str) -> Option<String> {
-    if let Some(Value::String(written)) = call.argument(parameter) {
-        return Some(written.clone());
-    }
-    let declared = dageist_catalog::entry(call.entry_id())?
+/// The parameter `parameter` of the entry that `call` calls, or `None` where the entry has no
+/// such parameter.
+fn declared_of(call: &Call, parameter: &str) -> Option<&'static Parameter> {
+    dageist_catalog::entry(call.entry_id())?
         .parameters()
         .iter()
-        .find(|declared| declared.name() == parameter)?;
-    match declared.default().value() {
+        .find(|declared| declared.name() == parameter)
+}
+
+/// The string of `parameter` as the call writes it, or else the default of the parameter of the
+/// entry that the call calls. `None` where the call gives `None`, or the entry has no such
+/// parameter.
+fn byte_of(call: &Call, parameter: &str) -> Option<String> {
+    match call.argument(parameter) {
+        Some(Value::String(written)) => return Some(written.clone()),
+        Some(Value::None) => return None,
+        _ => {}
+    }
+    match declared_of(call, parameter)?.default().value() {
         DefaultValue::String(default) => Some(default),
         _ => None,
     }
@@ -193,16 +209,29 @@ fn judge_comment_prefix(call: &Call) -> Result<(), ReaderRefusal> {
 
 /// The parameters of a reader that count rows or lines, in the order of Python's binding, which
 /// takes each as an unsigned integer.
-const COUNTS: [&str; 4] = [
+const COUNTS: [&str; 5] = [
     "skip_rows",
     "skip_lines",
     "n_rows",
+    "infer_schema_length",
     "skip_rows_after_header",
 ];
+
+/// Whether `call` infers dtypes from the rows: Python reads an `infer_schema` of `False` or
+/// `None` as an `infer_schema_length` of 0, whatever the call gives as the length.
+fn infers_dtypes(call: &Call) -> bool {
+    !matches!(
+        call.argument("infer_schema"),
+        Some(Value::Boolean(Some(false) | None))
+    )
+}
 
 /// Refuses a negative count.
 fn judge_counts(call: &Call) -> Result<(), ReaderRefusal> {
     for parameter in COUNTS {
+        if parameter == "infer_schema_length" && !infers_dtypes(call) {
+            continue;
+        }
         if let Some(Value::Integer(count)) = call.argument(parameter)
             && *count < 0
         {
@@ -214,6 +243,47 @@ fn judge_counts(call: &Call) -> Result<(), ReaderRefusal> {
                 ),
             ));
         }
+    }
+    Ok(())
+}
+
+/// Refuses an `infer_schema_length` past the bound where Polars reads it: where the call infers
+/// dtypes and gives no `schema`.
+fn judge_infer_schema_length(call: &Call) -> Result<(), ReaderRefusal> {
+    match call.argument("infer_schema_length") {
+        Some(Value::Integer(length))
+            if *length > INFER_SCHEMA_LENGTH_BOUND
+                && infers_dtypes(call)
+                && call.argument("schema").is_none() =>
+        {
+            Err(ReaderRefusal::at(
+                "infer_schema_length",
+                rule_refusal_because(
+                    Rule::InferSchemaLengthIsBounded,
+                    &format_args!("`infer_schema_length` is `{length}`."),
+                ),
+            ))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Refuses `extra_columns` at `ignore` beside `truncate_ragged_lines` at `False`.
+fn judge_extra_columns(call: &Call) -> Result<(), ReaderRefusal> {
+    let ignored = matches!(
+        call.argument("extra_columns"),
+        Some(Value::Choice(word)) if word == "ignore"
+    );
+    if ignored
+        && matches!(
+            call.argument("truncate_ragged_lines"),
+            Some(Value::Boolean(Some(false)))
+        )
+    {
+        return Err(ReaderRefusal::at(
+            "truncate_ragged_lines",
+            rule_refusal(Rule::IgnoredExtraColumnsAreTruncated),
+        ));
     }
     Ok(())
 }
@@ -237,45 +307,170 @@ fn judge_row_index(call: &Call) -> Result<(), ReaderRefusal> {
     }
 }
 
-/// Refuses a `schema` that names a column twice, and a `row_index_name` that is a column of it.
-fn judge_schema(call: &Call) -> Result<(), ReaderRefusal> {
-    let Some(Value::Pairs(pairs)) = call.argument("schema") else {
-        return Ok(());
+/// The pairs of the columns and dtypes that `parameter` gives, such as `schema`: each with its
+/// index among the pairs and the name of its column.
+fn columns_of<'a>(call: &'a Call, parameter: &str) -> Vec<(usize, &'a str, &'a Value)> {
+    let Some(Value::Pairs(pairs)) = call.argument(parameter) else {
+        return Vec::new();
     };
-    let names: Vec<&str> = pairs
+    pairs
         .iter()
-        .filter_map(|(key, _)| match key {
+        .enumerate()
+        .filter_map(|(at, (key, value))| match key {
             Value::Columns(names) => match names.as_slice() {
-                [name] => Some(name.as_str()),
+                [name] => Some((at, name.as_str(), value)),
                 _ => None,
             },
             _ => None,
         })
-        .collect();
-    for (at, (key, _)) in pairs.iter().enumerate() {
-        if pairs[..at].iter().any(|(before, _)| before == key) {
-            let Value::Columns(name) = key else {
-                continue;
-            };
-            let mut refusal = ReaderRefusal::at(
-                "schema",
-                rule_refusal_because(
-                    Rule::SchemaColumnsAreNamedOnce,
-                    &format_args!("`schema` names `{}` twice.", name.join(", ")),
-                ),
-            );
-            refusal.location = refusal.location.then(Segment::Key(at));
-            return Err(refusal);
+        .collect()
+}
+
+/// The refusal of a column that `parameter` names again at `at`.
+fn named_twice(rule: Rule, parameter: &str, at: Segment, name: &str) -> ReaderRefusal {
+    let mut refusal = ReaderRefusal::at(
+        parameter,
+        rule_refusal_because(rule, &format_args!("`{parameter}` names `{name}` twice.")),
+    );
+    refusal.location = refusal.location.then(at);
+    refusal
+}
+
+/// Refuses a `parameter` of columns and dtypes that names a column twice.
+fn judge_columns_once(call: &Call, parameter: &str) -> Result<(), ReaderRefusal> {
+    let columns = columns_of(call, parameter);
+    for (position, (at, name, _)) in columns.iter().enumerate() {
+        if columns[..position]
+            .iter()
+            .any(|(_, before, _)| before == name)
+        {
+            return Err(named_twice(
+                Rule::SchemaColumnsAreNamedOnce,
+                parameter,
+                Segment::Key(*at),
+                name,
+            ));
         }
     }
-    match call.argument("row_index_name") {
-        Some(Value::String(index)) if names.contains(&index.as_str()) => Err(ReaderRefusal::at(
-            "row_index_name",
+    Ok(())
+}
+
+/// Refuses a `schema` that names a column twice.
+fn judge_schema(call: &Call) -> Result<(), ReaderRefusal> {
+    judge_columns_once(call, "schema")
+}
+
+/// Refuses a `schema_overrides` that names a column twice, or that stands beside `schema`.
+fn judge_schema_overrides(call: &Call) -> Result<(), ReaderRefusal> {
+    judge_columns_once(call, "schema_overrides")?;
+    if call.argument("schema").is_some() && call.argument("schema_overrides").is_some() {
+        return Err(ReaderRefusal::at(
+            "schema_overrides",
             rule_refusal_because(
-                Rule::RowIndexNameIsNoSchemaColumn,
-                &format_args!("`schema` has the column `{index}`."),
+                Rule::SchemaOverridesStandWithoutSchema,
+                &format_args!("The call gives both `schema` and `schema_overrides`."),
             ),
-        )),
+        ));
+    }
+    Ok(())
+}
+
+/// Refuses a `new_columns` that names a column twice.
+fn judge_new_columns(call: &Call) -> Result<(), ReaderRefusal> {
+    let Some(Value::List(names)) = call.argument("new_columns") else {
+        return Ok(());
+    };
+    for (at, name) in names.iter().enumerate() {
+        if let Value::String(written) = name
+            && names[..at].contains(name)
+        {
+            return Err(named_twice(
+                Rule::NewColumnsAreNamedOnce,
+                "new_columns",
+                Segment::Item(at),
+                written,
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Refuses a `new_columns` that holds a name beside `schema` where `has_header` is `False`: Polars
+/// names the columns by `schema` there.
+fn judge_new_columns_beside_schema(call: &Call) -> Result<(), ReaderRefusal> {
+    let names = matches!(
+        call.argument("new_columns"),
+        Some(Value::List(names)) if !names.is_empty()
+    );
+    let headerless = matches!(
+        call.argument("has_header"),
+        Some(Value::Boolean(Some(false)))
+    );
+    if names && headerless && call.argument("schema").is_some() {
+        return Err(ReaderRefusal::at(
+            "new_columns",
+            rule_refusal_because(
+                Rule::NewColumnsBesideSchemaNeedAHeader,
+                &format_args!(
+                    "The call gives both `new_columns` and `schema`, and `has_header` is `False`."
+                ),
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// Refuses a dtype of `schema` or `schema_overrides` of which Polars reads no value from the file
+/// of the reader, as the parameter of its entry says.
+fn judge_dtypes(call: &Call) -> Result<(), ReaderRefusal> {
+    let reader = call.entry_id().rsplit('.').next().unwrap_or_default();
+    for parameter in ["schema", "schema_overrides"] {
+        let Some(declared) = declared_of(call, parameter) else {
+            continue;
+        };
+        for (at, name, value) in columns_of(call, parameter) {
+            let Value::Dtype(dtype) = value else {
+                continue;
+            };
+            if declared
+                .unread_dtypes()
+                .iter()
+                .any(|unread| unread.holds(dtype.as_dtype()))
+            {
+                let mut refusal = ReaderRefusal::at(
+                    parameter,
+                    rule_refusal_because(
+                        Rule::ReaderReadsTheDtype,
+                        &format_args!(
+                            "`{parameter}` gives `{name}` the dtype `{dtype}`, of which `{reader}` \
+                             reads no value."
+                        ),
+                    ),
+                );
+                refusal.location = refusal.location.then(Segment::Value(at));
+                return Err(refusal);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Refuses a `row_index_name` that is a column of `schema`.
+fn judge_row_index_name(call: &Call) -> Result<(), ReaderRefusal> {
+    match call.argument("row_index_name") {
+        Some(Value::String(index))
+            if columns_of(call, "schema")
+                .iter()
+                .any(|(_, name, _)| name == index) =>
+        {
+            Err(ReaderRefusal::at(
+                "row_index_name",
+                rule_refusal_because(
+                    Rule::RowIndexNameIsNoSchemaColumn,
+                    &format_args!("`schema` has the column `{index}`."),
+                ),
+            ))
+        }
         _ => Ok(()),
     }
 }

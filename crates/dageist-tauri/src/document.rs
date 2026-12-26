@@ -115,6 +115,8 @@ pub enum ArgumentView {
     Pairs { pairs: Vec<PairView> },
     /// An ordered list.
     List { items: Vec<ArgumentView> },
+    /// Python's `None`, of a parameter that takes it as a value of its own.
+    PythonNone,
 }
 
 /// One step of the document: its call, and, for a step that groups, the calls on the group by that
@@ -216,6 +218,7 @@ fn argument_view(value: &Value) -> ArgumentView {
         Value::List(items) => ArgumentView::List {
             items: items.iter().map(argument_view).collect(),
         },
+        Value::None => ArgumentView::PythonNone,
     }
 }
 
@@ -367,6 +370,7 @@ pub(crate) enum ValueRequest {
     Path { value: String },
     Pairs { pairs: Vec<PairRequest> },
     List { items: Vec<ValueRequest> },
+    PythonNone {},
 }
 
 impl ValueRequest {
@@ -398,6 +402,7 @@ impl ValueRequest {
                     .map(|item| item.value(policy))
                     .collect::<Result<_, _>>()?,
             ),
+            Self::PythonNone {} => Value::None,
         })
     }
 }
@@ -706,6 +711,7 @@ pub(crate) enum ValueKindView {
     Path,
     Pairs,
     List,
+    PythonNone,
 }
 
 pub(crate) const fn value_kind_view(kind: ValueKind) -> ValueKindView {
@@ -726,13 +732,14 @@ pub(crate) const fn value_kind_view(kind: ValueKind) -> ValueKindView {
         ValueKind::Path => ValueKindView::Path,
         ValueKind::Pairs => ValueKindView::Pairs,
         ValueKind::List => ValueKindView::List,
+        ValueKind::PythonNone => ValueKindView::PythonNone,
     }
 }
 
 #[cfg(test)]
 impl ValueKindView {
     /// Every kind, in the order the contract lists them, for the vocabulary snapshot.
-    pub(crate) const ALL: [Self; 16] = [
+    pub(crate) const ALL: [Self; 17] = [
         Self::Expression,
         Self::Columns,
         Self::Field,
@@ -749,6 +756,7 @@ impl ValueKindView {
         Self::Path,
         Self::Pairs,
         Self::List,
+        Self::PythonNone,
     ];
 }
 

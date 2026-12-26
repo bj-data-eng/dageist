@@ -863,6 +863,12 @@ export const RULE_NAMES = [
   'csv-byte-is-one-byte',
   'quote-char-differs',
   'comment-prefix-is-not-empty',
+  'infer-schema-length-is-bounded',
+  'new-columns-are-named-once',
+  'new-columns-beside-schema-need-a-header',
+  'schema-overrides-stand-without-schema',
+  'ignored-extra-columns-are-truncated',
+  'reader-reads-the-dtype',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */
@@ -1141,7 +1147,9 @@ export type ArgumentView =
   | { readonly kind: 'table'; readonly name: string }
   | { readonly kind: 'path'; readonly value: string }
   | { readonly kind: 'pairs'; readonly pairs: readonly ArgumentPairView[] }
-  | { readonly kind: 'list'; readonly items: readonly ArgumentView[] };
+  | { readonly kind: 'list'; readonly items: readonly ArgumentView[] }
+  /** Python's `None`, of a parameter that takes it as a value of its own. */
+  | { readonly kind: 'pythonNone' };
 
 /**
  * One step of the document: its name, and the call it makes. A step that groups makes `group_by`
@@ -1201,6 +1209,7 @@ export const VALUE_KINDS = [
   'path',
   'pairs',
   'list',
+  'pythonNone',
 ] as const;
 
 /** What an argument is, in the words of a refusal. */
@@ -1374,7 +1383,8 @@ export type ValueRequest =
       readonly kind: 'pairs';
       readonly pairs: ReadonlyArray<{ readonly key: ValueRequest; readonly value: ValueRequest }>;
     }
-  | { readonly kind: 'list'; readonly items: readonly ValueRequest[] };
+  | { readonly kind: 'list'; readonly items: readonly ValueRequest[] }
+  | { readonly kind: 'pythonNone' };
 
 /** The table a new step is added on, and the tables it can bring in. */
 export interface FrameRequest {

@@ -14,11 +14,16 @@ use crate::choices::{
 };
 
 use super::{
-    AsManyAs, Decay, Dtypes, DurationUse, Entry, EntryId, EntryKind, Family, Held, Kind, Laziness,
-    Parameter, ParameterDefault, Role, ScalarForm, Shape, ValueType, Variadic,
+    AsManyAs, Decay, Dtypes, DurationUse, Entry, EntryId, EntryKind, Family, Held, Kind, LaterForm,
+    Laziness, Parameter, ParameterDefault, Role, ScalarForm, Shape, UnreadDtype, ValueType,
+    Variadic,
 };
 
 const ANY: &[Dtypes] = &[Dtypes::Any];
+/// The kind of a reader's columns and dtypes, such as its `schema`.
+const COLUMN_DTYPE_PAIRS: Kind = Kind::Pairs(&Kind::Column, &Kind::Dtype);
+/// The dtypes of which Polars' CSV reader reads no value.
+const CSV_UNREAD: &[UnreadDtype] = &[UnreadDtype::Null, UnreadDtype::Duration, UnreadDtype::List];
 const INTEGER: &[Dtypes] = &[Dtypes::Integer];
 const BOOLEAN: &[Dtypes] = &[Dtypes::Boolean];
 const STRING: &[Dtypes] = &[Dtypes::String];
@@ -5607,7 +5612,8 @@ pub(super) const ENTRIES: &[Entry] = &[
                 Shape::One,
                 "'\"'",
             )
-            .keyword_only(),
+            .keyword_only()
+            .or_none(),
             optional(
                 "skip_rows",
                 Kind::Value(ValueType::Integer),
@@ -5622,18 +5628,33 @@ pub(super) const ENTRIES: &[Entry] = &[
                 "0",
             )
             .keyword_only(),
-            held("schema", "None", Held::NotYetOffered),
-            held("schema_overrides", "None", Held::NotYetOffered),
-            held("null_values", "None", Held::NotYetOffered),
-            held("empty_string_is_null", "True", Held::NotYetOffered),
+            optional("schema", COLUMN_DTYPE_PAIRS, Shape::One, "None")
+                .keyword_only()
+                .reading_no(CSV_UNREAD),
+            optional("schema_overrides", COLUMN_DTYPE_PAIRS, Shape::One, "None")
+                .keyword_only()
+                .reading_no(CSV_UNREAD)
+                .without_the_form(LaterForm::ListOfDtypes),
+            optional(
+                "null_values",
+                Kind::Value(ValueType::String),
+                Shape::Many,
+                "None",
+            )
+            .keyword_only()
+            .without_the_form(LaterForm::DictOfStrings),
+            boolean("empty_string_is_null", "True").keyword_only(),
             boolean("ignore_errors", "False").keyword_only(),
             held("with_column_names", "None", Held::PythonObject),
-            held("infer_schema", "True", Held::NotYetOffered),
-            held(
+            boolean("infer_schema", "True").keyword_only(),
+            optional(
                 "infer_schema_length",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
                 "N_INFER_DEFAULT",
-                Held::NotYetOffered,
-            ),
+            )
+            .keyword_only()
+            .or_none(),
             held(
                 "infer_schema_files",
                 "_N_INFER_FILES_DEFAULT",
@@ -5669,7 +5690,7 @@ pub(super) const ENTRIES: &[Entry] = &[
                 "0",
             )
             .keyword_only(),
-            held("try_parse_dates", "False", Held::NotYetOffered),
+            boolean("try_parse_dates", "False").keyword_only(),
             optional(
                 "eol_char",
                 Kind::Value(ValueType::String),
@@ -5677,16 +5698,35 @@ pub(super) const ENTRIES: &[Entry] = &[
                 "'\\n'",
             )
             .keyword_only(),
-            held("new_columns", "None", Held::NotYetOffered),
+            optional(
+                "new_columns",
+                Kind::Value(ValueType::String),
+                Shape::Many,
+                "None",
+            )
+            .keyword_only()
+            .as_a_list_alone(),
             boolean("truncate_ragged_lines", "None").keyword_only(),
             boolean("raise_if_empty", "None").keyword_only(),
-            held("decimal_comma", "False", Held::NotYetOffered),
+            boolean("decimal_comma", "False").keyword_only(),
             held("glob", "True", Held::SeveralFiles),
             held("storage_options", "None", Held::Credential),
             held("credential_provider", "'auto'", Held::Credential),
             held("include_file_paths", "None", Held::MachinePath),
-            held("extra_columns", "None", Held::NotYetOffered),
-            held("missing_columns", "None", Held::NotYetOffered),
+            optional(
+                "extra_columns",
+                Kind::Choice(EXTRA_COLUMNS),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            optional(
+                "missing_columns",
+                Kind::Choice(MISSING_COLUMNS),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Reader,
@@ -5723,13 +5763,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             held("hive_partitioning", "None", Held::NotYetOffered),
             held("glob", "True", Held::SeveralFiles),
             held("hidden_file_prefix", "None", Held::SeveralFiles),
-            optional(
-                "schema",
-                Kind::Pairs(&Kind::Column, &Kind::Dtype),
-                Shape::One,
-                "None",
-            )
-            .keyword_only(),
+            optional("schema", COLUMN_DTYPE_PAIRS, Shape::One, "None").keyword_only(),
             held("hive_schema", "None", Held::NotYetOffered),
             held("try_parse_hive_dates", "True", Held::NotYetOffered),
             held("low_memory", "False", Held::RunChoice),

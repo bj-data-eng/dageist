@@ -221,6 +221,7 @@ fn value(value: &Value) -> Json {
             ),
         ),
         Value::List(items) => ("list", Json::Array(items.iter().map(self::value).collect())),
+        Value::None => ("none", Json::Null),
     };
     Json::Object(vec![entry(kind, inner)])
 }

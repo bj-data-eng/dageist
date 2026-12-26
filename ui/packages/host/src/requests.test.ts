@@ -162,6 +162,7 @@ const VALUES = everyKind<ValueRequest>()([
   { kind: 'path', value: '/orders.parquet' },
   { kind: 'pairs', pairs: [{ key: VALUE, value: VALUE }] },
   { kind: 'list', items: [VALUE] },
+  { kind: 'pythonNone' },
   ...EXPRESSIONS.map((expression) => ({ kind: 'expression', expression }) as const),
 ]);
 

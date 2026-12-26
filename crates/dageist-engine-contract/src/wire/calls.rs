@@ -82,6 +82,7 @@ enum CallNode {
     List {
         items: u64,
     },
+    None {},
 }
 
 impl WireCall {
@@ -181,6 +182,7 @@ fn encode_value(value: &Value, depth: usize, nodes: &mut Vec<CallNode>) -> Resul
         Value::Pattern(value) => CallNode::Pattern {
             value: value.clone(),
         },
+        Value::None => CallNode::None {},
         Value::TimeZone(value) => CallNode::TimeZone {
             value: value.clone(),
         },
@@ -308,6 +310,7 @@ impl CallNode {
             Self::Dtype { value } => Value::Dtype(value.into_model(policy)?),
             Self::Duration { value } => Value::Duration(value),
             Self::Pattern { value } => Value::Pattern(value),
+            Self::None {} => Value::None,
             Self::TimeZone { value } => Value::TimeZone(value),
             Self::Table { name } => Value::Table(name),
             Self::Path { value } => Value::Path(value),

@@ -212,6 +212,7 @@ fn signature(entry: &Entry, words: &Words) -> String {
 fn parameter_in_a_signature(parameter: &Parameter, words: &Words) -> String {
     let kind = kind_in_a_signature(parameter.kind(), words);
     let shaped = match parameter.shape() {
+        Shape::One if parameter.takes_none() => format!("{kind} | None"),
         Shape::One => kind,
         Shape::Many => format!("list[{kind}]"),
         Shape::PerItem(_) => format!("{kind} | list[{kind}]"),

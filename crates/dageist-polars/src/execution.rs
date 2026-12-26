@@ -996,6 +996,7 @@ impl Builder<'_> {
             Value::Pattern(pattern) => Argument::Pattern(pattern.clone()),
             Value::TimeZone(zone) => Argument::TimeZone(zone.clone()),
             Value::Path(path) => Argument::Path(path.clone()),
+            Value::None => Argument::PythonNone,
             Value::Table(name) => {
                 match table(self.engine, self.inputs, name).map_err(Stop::Engine)? {
                     Some(table) => Argument::Table(table),

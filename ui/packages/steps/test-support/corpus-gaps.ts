@@ -210,6 +210,7 @@ function columnsNamed(value: ArgumentView): readonly string[] {
     case 'timeZone':
     case 'table':
     case 'path':
+    case 'pythonNone':
       return [];
     default:
       return value satisfies never;
@@ -460,6 +461,7 @@ class Rebuild {
       case 'timeZone':
       case 'table':
       case 'path':
+      case 'pythonNone':
         return;
       default:
         value satisfies never;

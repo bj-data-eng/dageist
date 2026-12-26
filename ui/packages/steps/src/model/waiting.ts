@@ -140,6 +140,8 @@ export function waitingArgument(request: ValueRequest | null): ArgumentView | un
       return { kind: 'table', name: request.name };
     case 'path':
       return { kind: 'path', value: request.value };
+    case 'pythonNone':
+      return { kind: 'pythonNone' };
     case 'expression':
     case 'integer':
     case 'float':

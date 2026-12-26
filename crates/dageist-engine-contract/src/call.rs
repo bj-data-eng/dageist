@@ -114,6 +114,10 @@ pub enum Value {
     Pairs(Vec<(Value, Value)>),
     /// An ordered list.
     List(Vec<Value>),
+    /// Python's `None`, for a parameter that takes it as a value of its own, which differs from the
+    /// parameter left out: the `infer_schema_length` of `scan_csv` reads every row with `None`.
+    /// A Boolean and a time zone hold their `None` in their own forms.
+    None,
 }
 
 impl Value {
