@@ -878,6 +878,7 @@ export const RULE_NAMES = [
   'window-index-is-a-date-or-integer',
   'window-key-gives-each-row-a-value',
   'weekday-start-needs-a-date',
+  'infer-schema-length-is-positive',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

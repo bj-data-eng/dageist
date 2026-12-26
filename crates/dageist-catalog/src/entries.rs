@@ -15,8 +15,8 @@ use crate::choices::{
 
 use super::{
     AsManyAs, Decay, Dtypes, DurationUse, Entry, EntryId, EntryKind, Family, Held, Kind, LaterForm,
-    Laziness, Parameter, ParameterDefault, Role, ScalarForm, Shape, UnreadDtype, ValueType,
-    Variadic,
+    Laziness, LengthLimit, Parameter, ParameterDefault, Role, ScalarForm, Shape, UnreadDtype,
+    ValueType, Variadic,
 };
 
 const ANY: &[Dtypes] = &[Dtypes::Any];
@@ -24,6 +24,8 @@ const ANY: &[Dtypes] = &[Dtypes::Any];
 const COLUMN_DTYPE_PAIRS: Kind = Kind::Pairs(&Kind::Column, &Kind::Dtype);
 /// The dtypes of which Polars' CSV reader reads no value.
 const CSV_UNREAD: &[UnreadDtype] = &[UnreadDtype::Null, UnreadDtype::Duration, UnreadDtype::List];
+const NDJSON_UNREAD: &[UnreadDtype] =
+    &[UnreadDtype::TimeAtAnyDepth, UnreadDtype::DurationAtAnyDepth];
 const INTEGER: &[Dtypes] = &[Dtypes::Integer];
 const BOOLEAN: &[Dtypes] = &[Dtypes::Boolean];
 const STRING: &[Dtypes] = &[Dtypes::String];
@@ -5700,7 +5702,8 @@ pub(super) const ENTRIES: &[Entry] = &[
                 "N_INFER_DEFAULT",
             )
             .keyword_only()
-            .or_none(),
+            .or_none()
+            .limited(LengthLimit::Reserved),
             held(
                 "infer_schema_files",
                 "_N_INFER_FILES_DEFAULT",
@@ -5845,6 +5848,58 @@ pub(super) const ENTRIES: &[Entry] = &[
             )
             .keyword_only(),
             held("glob", "True", Held::SeveralFiles),
+            held("storage_options", "None", Held::Credential),
+            held("credential_provider", "'auto'", Held::Credential),
+            held("include_file_paths", "None", Held::MachinePath),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Reader,
+    },
+    Entry {
+        id: EntryId("polars.scan_ndjson"),
+        family: Family::Readers,
+        accepts: &[],
+        parameters: &[
+            required("source", Kind::Path, Shape::One),
+            optional("schema", COLUMN_DTYPE_PAIRS, Shape::One, "None")
+                .keyword_only()
+                .reading_no(NDJSON_UNREAD),
+            optional("schema_overrides", COLUMN_DTYPE_PAIRS, Shape::One, "None")
+                .keyword_only()
+                .reading_no(NDJSON_UNREAD),
+            optional(
+                "infer_schema_length",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "N_INFER_DEFAULT",
+            )
+            .keyword_only()
+            .or_none()
+            .limited(LengthLimit::Positive),
+            held("batch_size", "1024", Held::RunChoice),
+            optional(
+                "n_rows",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            held("low_memory", "False", Held::RunChoice),
+            optional(
+                "row_index_name",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            optional(
+                "row_index_offset",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "0",
+            )
+            .keyword_only(),
+            boolean("ignore_errors", "False").keyword_only(),
             held("storage_options", "None", Held::Credential),
             held("credential_provider", "'auto'", Held::Credential),
             held("include_file_paths", "None", Held::MachinePath),

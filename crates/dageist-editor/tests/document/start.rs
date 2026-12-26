@@ -8,12 +8,14 @@ use dageist_editor::document::{
     Cause, Document, DocumentRefusal, ReadError, Reader, Start, reader_file,
 };
 use dageist_engine_contract::{
-    Call, DocumentDtype, Location, NamedArgument, RefusalSource, Rule, Segment, StepId,
-    TimeZonePolicy, Value,
+    Call, DocumentDtype, Dtype, Inputs, Location, NamedArgument, RefusalSource, Rule, Segment,
+    StepId, TimeZonePolicy, Value,
 };
 use serde_json::{Value as Json, json};
 
-use crate::support::step;
+use crate::support::{
+    RequestContext, call, document, engine_context, expression_from, schema, step,
+};
 
 fn read(text: &Json) -> Document {
     Document::read(&text.to_string(), TimeZonePolicy::Validate).expect("a document")
@@ -215,7 +217,7 @@ fn a_reader_that_the_catalogue_refuses_is_refused_at_the_start() {
         (json!({ "reader": { "id": "", "call": {} } }), &at_the_start),
         // A step entry is no reader, and a reader of no entry of the catalogue neither.
         (call("LazyFrame.head", json!({})), &at_the_start),
-        (call("polars.scan_ndjson", json!({})), &at_the_start),
+        (call("polars.scan_delta", json!({})), &at_the_start),
         (
             call(
                 "polars.scan_parquet",
@@ -689,7 +691,7 @@ fn a_csv_reader_refuses_each_column_dtype_and_length_that_is_wrong_whatever_the_
             vec![("schema", columns(&[("n", "Int64"), ("z", "Null")]))],
             ReaderReadsTheDtype,
             "schema entry 2 value",
-            "`schema` gives `z` the dtype `Null`, of which `scan_csv` reads no value.",
+            "`schema` of `scan_csv` gives `z` the dtype `Null`.",
         ),
         (
             vec![(
@@ -698,15 +700,13 @@ fn a_csv_reader_refuses_each_column_dtype_and_length_that_is_wrong_whatever_the_
             )],
             ReaderReadsTheDtype,
             "schema_overrides entry 1 value",
-            "`schema_overrides` gives `d` the dtype `Duration(time_unit='ns')`, of which \
-             `scan_csv` reads no value.",
+            "`schema_overrides` of `scan_csv` gives `d` the dtype `Duration(time_unit='ns')`.",
         ),
         (
             vec![("schema", columns(&[("l", "List(List(Int64))")]))],
             ReaderReadsTheDtype,
             "schema entry 1 value",
-            "`schema` gives `l` the dtype `List(List(Int64))`, of which `scan_csv` reads no \
-             value.",
+            "`schema` of `scan_csv` gives `l` the dtype `List(List(Int64))`.",
         ),
         (
             vec![
@@ -1051,5 +1051,242 @@ fn a_reader_of_lines_refuses_a_row_index_named_as_the_column_of_the_lines() {
         );
         let case = format!("`row_index_name` and `name` are both `{named:?}`.");
         assert!(refused.to_string().ends_with(&case), "{refused}");
+    }
+}
+
+/// The call of `polars.scan_ndjson` of a file with `arguments` beside its source.
+fn ndjson_reader(arguments: Vec<(&str, Value)>) -> Call {
+    call_of("polars.scan_ndjson", arguments)
+}
+
+/// The counts, the offset, the length that says how many lines give the dtypes and the columns of
+/// the reader of JSON lines are taken at each edge of its rules.
+#[test]
+fn a_reader_of_json_lines_takes_its_counts_lengths_and_dtypes_at_the_edges_of_its_rules() {
+    let length = |length| ("infer_schema_length", Value::Integer(length));
+    for taken in [
+        vec![length(1)],
+        // Polars reserves no memory for the length of this reader, so no rule bounds it.
+        vec![length(i64::MAX)],
+        vec![("infer_schema_length", Value::None)],
+        vec![("n_rows", Value::Integer(0))],
+        vec![
+            ("row_index_name", text("i")),
+            ("row_index_offset", Value::Integer(i64::from(u32::MAX))),
+        ],
+        vec![("row_index_offset", Value::Integer(-1))],
+        vec![("schema", columns(&[]))],
+        vec![("schema_overrides", columns(&[]))],
+        vec![("schema", columns(&[("n", "Int64")])), length(2)],
+        vec![
+            (
+                "schema",
+                columns(&[("n", "Null"), ("l", "List(List(Null))")]),
+            ),
+            ("row_index_name", text("i")),
+        ],
+        vec![(
+            "schema_overrides",
+            columns(&[("d", "Datetime(time_unit='us', time_zone='UTC')")]),
+        )],
+        vec![("ignore_errors", flag(true))],
+    ] {
+        let call = ndjson_reader(taken);
+        reader_file(&call, None).unwrap_or_else(|refused| panic!("{call:?}: {refused}"));
+    }
+}
+
+#[test]
+fn a_reader_of_json_lines_refuses_what_is_wrong_whatever_the_file_holds() {
+    use Rule::{
+        InferSchemaLengthIsPositive, ReaderReadsTheDtype, RowCountIsUnsigned,
+        RowIndexNameIsNoSchemaColumn, RowIndexOffsetFitsTheIndex, SchemaColumnsAreNamedOnce,
+        SchemaOverridesStandWithoutSchema,
+    };
+
+    let length = |length| ("infer_schema_length", Value::Integer(length));
+    for (arguments, rule, at, case) in [
+        (
+            vec![length(0)],
+            InferSchemaLengthIsPositive,
+            "infer_schema_length",
+            "`infer_schema_length` is `0`.",
+        ),
+        (
+            // Python refuses the length beside a `schema` too.
+            vec![("schema", columns(&[("n", "Int64")])), length(0)],
+            InferSchemaLengthIsPositive,
+            "infer_schema_length",
+            "`infer_schema_length` is `0`.",
+        ),
+        (
+            vec![length(-1)],
+            InferSchemaLengthIsPositive,
+            "infer_schema_length",
+            "`infer_schema_length` is `-1`.",
+        ),
+        (
+            vec![("schema", columns(&[])), length(i64::MIN)],
+            InferSchemaLengthIsPositive,
+            "infer_schema_length",
+            "`infer_schema_length` is `-9223372036854775808`.",
+        ),
+        // Python takes the length before `n_rows`: its wrapper refuses a length of 0, and its
+        // binding converts the length first.
+        (
+            vec![("n_rows", Value::Integer(-1)), length(0)],
+            InferSchemaLengthIsPositive,
+            "infer_schema_length",
+            "`infer_schema_length` is `0`.",
+        ),
+        (
+            vec![("n_rows", Value::Integer(-1)), length(-1)],
+            InferSchemaLengthIsPositive,
+            "infer_schema_length",
+            "`infer_schema_length` is `-1`.",
+        ),
+        (
+            vec![("n_rows", Value::Integer(-1))],
+            RowCountIsUnsigned,
+            "n_rows",
+            "`n_rows` is `-1`.",
+        ),
+        (
+            vec![
+                ("row_index_name", text("i")),
+                ("row_index_offset", Value::Integer(1 << 32)),
+            ],
+            RowIndexOffsetFitsTheIndex,
+            "row_index_offset",
+            "`row_index_offset` is `4294967296`.",
+        ),
+        (
+            vec![("schema", columns(&[("n", "Int64"), ("n", "String")]))],
+            SchemaColumnsAreNamedOnce,
+            "schema entry 2 key",
+            "`schema` names `n` twice.",
+        ),
+        (
+            vec![(
+                "schema_overrides",
+                columns(&[("s", "String"), ("s", "String")]),
+            )],
+            SchemaColumnsAreNamedOnce,
+            "schema_overrides entry 2 key",
+            "`schema_overrides` names `s` twice.",
+        ),
+        (
+            vec![
+                ("schema", columns(&[("n", "Int64")])),
+                ("schema_overrides", columns(&[])),
+            ],
+            SchemaOverridesStandWithoutSchema,
+            "schema_overrides",
+            "The call gives both `schema` and `schema_overrides`.",
+        ),
+        (
+            vec![("schema", columns(&[("n", "Int64"), ("t", "Time")]))],
+            ReaderReadsTheDtype,
+            "schema entry 2 value",
+            "`schema` of `scan_ndjson` gives `t` the dtype `Time`.",
+        ),
+        (
+            vec![(
+                "schema_overrides",
+                columns(&[("d", "Duration(time_unit='ms')")]),
+            )],
+            ReaderReadsTheDtype,
+            "schema_overrides entry 1 value",
+            "`schema_overrides` of `scan_ndjson` gives `d` the dtype `Duration(time_unit='ms')`.",
+        ),
+        (
+            vec![("schema", columns(&[("t", "List(List(Time))")]))],
+            ReaderReadsTheDtype,
+            "schema entry 1 value",
+            "`schema` of `scan_ndjson` gives `t` the dtype `List(List(Time))`.",
+        ),
+        (
+            vec![
+                (
+                    "schema",
+                    columns(&[("d", "List(Duration(time_unit='us'))")]),
+                ),
+                ("ignore_errors", flag(true)),
+            ],
+            ReaderReadsTheDtype,
+            "schema entry 1 value",
+            "`schema` of `scan_ndjson` gives `d` the dtype `List(Duration(time_unit='us'))`.",
+        ),
+        (
+            vec![
+                ("row_index_name", text("n")),
+                ("schema", columns(&[("n", "Int64")])),
+            ],
+            RowIndexNameIsNoSchemaColumn,
+            "row_index_name",
+            "`schema` has the column `n`.",
+        ),
+    ] {
+        let refused = reader_file(&ndjson_reader(arguments), None).expect_err(case);
+        assert_eq!(
+            refused.location().to_string(),
+            format!("the start, {at}"),
+            "{refused}"
+        );
+        assert_eq!(
+            refused.refusal().source(),
+            RefusalSource::Rule(rule),
+            "{refused}"
+        );
+        assert!(refused.to_string().ends_with(case), "{refused}");
+    }
+}
+
+/// The statement of the rule on the dtypes of a reader advises `String` and `str.json_decode` for
+/// a `List` of `Time`, and `Int64` and `cast` for a `Duration`, in a `List` too. The walk takes
+/// each on a table of the columns that a reader of JSON lines gives for them: the list of times
+/// read as a `String`, and the list of integers as a `List(Int64)`.
+#[test]
+fn the_walk_takes_what_the_dtype_rule_advises_for_a_list_of_time_and_of_duration() {
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    let context = engine_context(&request);
+    let expression = |column: &str, method: Json| {
+        expression_from(
+            call("polars.col", json!({ "name": { "columns": [column] } })),
+            vec![method],
+        )
+    };
+    for (column, dtype, entry, given) in [
+        ("t", Dtype::String, "Expr.str.json_decode", "List(Time)"),
+        (
+            "d",
+            Dtype::List(Box::new(Dtype::Int64)),
+            "Expr.cast",
+            "List(Duration(time_unit='us'))",
+        ),
+    ] {
+        let written = document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": { "list": [
+                expression(column, call(entry, json!({ "dtype": { "dtype": given } }))),
+            ] } }),
+        )]);
+        let walk = Document::read(&written, TimeZonePolicy::Validate)
+            .expect("a document")
+            .steps()[0]
+            .walk(
+                0,
+                &schema([(column, dtype)]),
+                &Inputs::new().facts(context.engine, context.request),
+                context.questions(),
+            )
+            .expect("the in-process engine answers");
+        assert!(walk.refusal().is_none(), "{given}: {:?}", walk.refusal());
+        assert!(
+            walk.not_known().is_none(),
+            "{given}: {:?}",
+            walk.not_known()
+        );
     }
 }

@@ -145,6 +145,8 @@ pub(super) fn step_cases() -> Vec<Case> {
     cases.push(selected_from_a_csv_reader_of_a_schema());
     cases.push(selected_from_an_ipc_reader());
     cases.push(selected_from_a_lines_reader());
+    cases.push(selected_from_a_json_lines_reader());
+    cases.push(selected_from_a_json_lines_reader_of_a_schema());
     cases.extend(group_call_cases());
     cases
 }
@@ -369,6 +371,65 @@ fn selected_from_a_lines_reader() -> Case {
     )
     .expect("a reader of a path");
     selected_over(reader, "a reader of lines")
+}
+
+/// The document of a query that starts from a reader of JSON lines given each argument it offers
+/// but `schema`, which a rule refuses beside `schema_overrides`: its `select` reads a column of the
+/// reader's table. The path names no file of a machine, since no report reads it.
+fn selected_from_a_json_lines_reader() -> Case {
+    let reader = Reader::new(
+        StepId::new("scan_ndjson").expect("an identifier"),
+        call(
+            "polars.scan_ndjson",
+            vec![
+                ("source", Value::Path("data/orders.ndjson".to_owned())),
+                (
+                    "schema_overrides",
+                    Value::Pairs(vec![(
+                        Value::Columns(vec!["order_id".to_owned()]),
+                        Value::Dtype(
+                            DocumentDtype::parse("String", TimeZonePolicy::Validate)
+                                .expect("a dtype"),
+                        ),
+                    )]),
+                ),
+                ("infer_schema_length", Value::None),
+                ("n_rows", Value::Integer(100)),
+                ("row_index_name", Value::String("index".to_owned())),
+                ("row_index_offset", Value::Integer(1)),
+                ("ignore_errors", Value::Boolean(Some(true))),
+            ],
+        ),
+    )
+    .expect("a reader of a path");
+    selected_over(reader, "a reader of JSON lines")
+}
+
+/// The document of a query that starts from a reader of JSON lines given its `schema`: its
+/// `select` reads the column that the schema gives. The path names no file of a machine, since no
+/// report reads it.
+fn selected_from_a_json_lines_reader_of_a_schema() -> Case {
+    let reader = Reader::new(
+        StepId::new("scan_ndjson").expect("an identifier"),
+        call(
+            "polars.scan_ndjson",
+            vec![
+                ("source", Value::Path("data/orders.ndjson".to_owned())),
+                (
+                    "schema",
+                    Value::Pairs(vec![(
+                        Value::Columns(vec![column_of(Representative::Int64)]),
+                        Value::Dtype(
+                            DocumentDtype::parse("Int64", TimeZonePolicy::Validate)
+                                .expect("a dtype"),
+                        ),
+                    )]),
+                ),
+            ],
+        ),
+    )
+    .expect("a reader of a path");
+    selected_over(reader, "a JSON lines reader of a schema")
 }
 
 /// The case of the document whose `select` reads a column of the table of `reader`, which `from`

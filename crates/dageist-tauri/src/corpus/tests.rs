@@ -537,6 +537,10 @@ const NOT_HELD: &[(&str, &str)] = &[
         "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grids of the reader entries hold each rule of a reader",
     ),
     (
+        "infer-schema-length-is-positive",
+        "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grids of the reader entries hold each rule of a reader",
+    ),
+    (
         "new-columns-are-named-once",
         "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grids of the reader entries hold each rule of a reader",
     ),

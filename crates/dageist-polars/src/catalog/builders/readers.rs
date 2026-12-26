@@ -2,15 +2,16 @@
 //! wrapper and binding pass it.
 
 use std::fs::File;
+use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use dageist_catalog::KindName;
 use dageist_catalog::choices::{CSV_ENCODING, EXTRA_COLUMNS, MISSING_COLUMNS};
 use polars::prelude::{
     CastColumnsPolicy, CsvEncoding, DslBuilder, ExtraColumnsPolicy, HiveOptions, IpcScanOptions,
-    LazyCsvReader, LazyFileListReader, LazyFrame, MissingColumnsPolicy, NullValues,
-    ParallelStrategy, ParquetOptions, PolarsError, RowIndex, ScanSources, Schema, Slice,
-    UnifiedScanArgs,
+    LazyCsvReader, LazyFileListReader, LazyFrame, LazyJsonLineReader, MissingColumnsPolicy,
+    NullValues, ParallelStrategy, ParquetOptions, PolarsError, RowIndex, ScanSources, Schema,
+    Slice, UnifiedScanArgs,
 };
 
 use super::super::{Argument, Arguments, BuildError, backend_error};
@@ -31,7 +32,7 @@ pub(super) fn scan_csv(file: File, arguments: &Arguments) -> Result<LazyFrame, B
     let separator = arguments.string("separator")?;
     let separator = separator.as_deref().unwrap_or(",");
     if separator.len() != 1 {
-        return Err(csv_refused(format!(
+        return Err(wrapper_refused(format!(
             "separator={separator:?} should be a single byte character, but is {} bytes long",
             separator.len()
         )));
@@ -43,7 +44,7 @@ pub(super) fn scan_csv(file: File, arguments: &Arguments) -> Result<LazyFrame, B
             .unwrap_or_else(|| "\"".to_owned()),
     };
     if quote_char.len() > 1 {
-        return Err(csv_refused(format!(
+        return Err(wrapper_refused(format!(
             "quote_char={quote_char:?} should be a single byte character or empty, but is {} \
              bytes long",
             quote_char.len()
@@ -55,7 +56,7 @@ pub(super) fn scan_csv(file: File, arguments: &Arguments) -> Result<LazyFrame, B
     let truncate_ragged_lines = match (extra_columns, computed(arguments, "truncate_ragged_lines")?)
     {
         (ExtraColumnsPolicy::Ignore, Some(false)) => {
-            return Err(csv_refused(
+            return Err(wrapper_refused(
                 "cannot set truncate_ragged_lines=False with extra_columns='ignore'".to_owned(),
             ));
         }
@@ -82,7 +83,7 @@ pub(super) fn scan_csv(file: File, arguments: &Arguments) -> Result<LazyFrame, B
     let eol_char = arguments.string("eol_char")?;
     let eol_char = match eol_char.as_deref().unwrap_or("\n").as_bytes().first() {
         Some(byte) => *byte,
-        None => return Err(csv_refused("`eol_char` cannot be empty".to_owned())),
+        None => return Err(wrapper_refused("`eol_char` cannot be empty".to_owned())),
     };
     let decimal_comma = binding_boolean(arguments, "decimal_comma", false)?;
     let columns = schema(arguments, "schema")?;
@@ -156,8 +157,8 @@ fn computed(arguments: &Arguments, parameter: &'static str) -> Result<Option<boo
     }
 }
 
-/// A refusal of an argument of `scan_csv`, as Python refuses it.
-fn csv_refused(message: String) -> BuildError {
+/// A refusal of an argument of a reader, as Python refuses it.
+fn wrapper_refused(message: String) -> BuildError {
     backend_error(PolarsError::InvalidOperation(message.into()))
 }
 
@@ -173,6 +174,47 @@ fn binding_boolean(
         expected: format!("{}, `True` or `False`", KindName::Boolean).into(),
         found: "`None`".into(),
     })
+}
+
+/// `pl.scan_ndjson` of a file, which Python scans as the opened file of a Python file object is
+/// scanned, so that the path is no pattern. Each argument is taken as Python's wrapper and binding
+/// take it, and each other option of the reader has Python's default.
+pub(super) fn scan_ndjson(file: File, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
+    // The caller opens the file that the path names, so the path itself is not read here.
+    if arguments.get("source").is_none() {
+        return Err(BuildError::Missing {
+            parameter: "source".into(),
+        });
+    }
+    // The wrapper refuses a length of 0, which the native reader would take as every line, before
+    // the binding converts an argument. The binding takes `None` as every line.
+    let infer_schema_length = match arguments.get("infer_schema_length") {
+        Some(Argument::Integer(0)) => {
+            return Err(wrapper_refused(
+                "'infer_schema_length' should be positive".to_owned(),
+            ));
+        }
+        Some(Argument::PythonNone) => None,
+        _ => NonZeroUsize::new(count(arguments, "infer_schema_length")?.unwrap_or(100)),
+    };
+    let columns = schema(arguments, "schema")?;
+    let schema_overrides = schema(arguments, "schema_overrides")?;
+    let n_rows = count(arguments, "n_rows")?;
+    let row_index = row_index(arguments)?;
+    let ignore_errors = binding_boolean(arguments, "ignore_errors", false)?;
+    // Python's wrapper gives `batch_size=1024`, which the native reader stores and never reads.
+    LazyJsonLineReader::new_with_sources(ScanSources::Files([file].into()))
+        .with_infer_schema_length(infer_schema_length)
+        .with_batch_size(NonZeroUsize::new(1024))
+        .with_n_rows(n_rows)
+        .low_memory(false)
+        .with_rechunk(false)
+        .with_schema(columns)
+        .with_schema_overwrite(schema_overrides)
+        .with_row_index(row_index)
+        .with_ignore_errors(ignore_errors)
+        .finish()
+        .map_err(backend_error)
 }
 
 /// `pl.scan_parquet` of a file, which Python scans as the opened file of a Python file object is

@@ -889,7 +889,8 @@ pub enum Rule {
     /// The `row_index_name` of a reader is not a column of its `schema`. Polars does not check it:
     /// it puts the row index in the place of that column. It then gives no error where it finds
     /// no column of the file left over, such as with `extra_columns` at `ignore`. Of a Parquet
-    /// file it gives none either on a file with no row or with a key that the file lacks.
+    /// file it gives none either on a file with no row or with a key that the file lacks, and of
+    /// a file of JSON lines it drops the keys that `schema` does not have.
     RowIndexNameIsNoSchemaColumn,
     /// The `row_index_name` of a reader of lines is not its `name`, the column of the lines,
     /// whose default is `line`. Polars does not check it: it puts the row index in the place of
@@ -908,10 +909,15 @@ pub enum Rule {
     /// The `comment_prefix` of a CSV reader is not empty. Polars reads each line as a comment of
     /// an empty prefix, and gives a table of no rows where `raise_if_empty` is `False`.
     CommentPrefixIsNotEmpty,
-    /// The `infer_schema_length` of a reader is at most 1,000,000 where Polars reads it. Polars
-    /// reserves memory for that many rows before it reads one, and a large integer ends the
-    /// process.
+    /// The `infer_schema_length` of `scan_csv` is at most 1,000,000 where Polars reads it.
+    /// Polars' CSV reader reserves memory for that many rows before it reads one, and a large
+    /// integer ends the process. `scan_ndjson` reserves none, and no rule bounds its length.
     InferSchemaLengthIsBounded,
+    /// The `infer_schema_length` of `scan_ndjson` is `n >= 1`, or `None`. Python raises when the
+    /// scan is built for `0`, beside `schema` too, where Polars' native reader reads each line of
+    /// the file, and for a negative integer, which its binding takes as no unsigned integer.
+    /// `scan_csv` takes `0`, which gives each column as a `String`.
+    InferSchemaLengthIsPositive,
     /// The `new_columns` of a reader name each column once. Polars keeps one column for a name,
     /// and with `extra_columns` at `ignore` or `truncate_ragged_lines` at `True` it drops a column
     /// of the file with no error.
@@ -927,8 +933,11 @@ pub enum Rule {
     /// Python refuses the two together.
     IgnoredExtraColumnsAreTruncated,
     /// Each dtype of the `schema` and of the `schema_overrides` of a reader is one that Polars'
-    /// reader of the file reads. The CSV reader reads no value of `Null`, `Duration` or `List`,
-    /// and refuses the rows of a file that has one.
+    /// reader of the file parses the file's text into. The CSV reader reads no value of `Null`,
+    /// `Duration` or `List`, and refuses the rows of a file that has one. The reader of JSON
+    /// lines reads no string of a file as a `Time` or a `Duration`, inside a `List` either: it
+    /// refuses the rows of a file that has one, or gives it as null in a `List` beside
+    /// `ignore_errors`, which also casts a number in a `List` into either.
     ReaderReadsTheDtype,
     /// `index_column` of `rolling` and `group_by_dynamic` names one column of the table. Polars
     /// panics on a pattern there as it builds the step, and refuses a name that the table lacks
@@ -952,7 +961,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 154] = [
+    pub const ALL: [Self; 155] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -1014,6 +1023,7 @@ impl Rule {
         Self::HolidaysAreAListOfDates,
         Self::IgnoredExtraColumnsAreTruncated,
         Self::InferSchemaLengthIsBounded,
+        Self::InferSchemaLengthIsPositive,
         Self::IntegerBaseFitsThirtyTwoBits,
         Self::IsInTakesAList,
         Self::ItemTakesOneValue,
@@ -1122,6 +1132,7 @@ impl Rule {
             Self::CsvByteIsOneByte => "csv-byte-is-one-byte",
             Self::IgnoredExtraColumnsAreTruncated => "ignored-extra-columns-are-truncated",
             Self::InferSchemaLengthIsBounded => "infer-schema-length-is-bounded",
+            Self::InferSchemaLengthIsPositive => "infer-schema-length-is-positive",
             Self::NewColumnsAreNamedOnce => "new-columns-are-named-once",
             Self::NewColumnsBesideSchemaNeedAHeader => "new-columns-beside-schema-need-a-header",
             Self::ReaderReadsTheDtype => "reader-reads-the-dtype",

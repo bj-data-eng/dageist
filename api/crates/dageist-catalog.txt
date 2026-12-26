@@ -860,6 +860,9 @@ pub const fn dageist_catalog::LaterForm::refused_as(self) -> &'static str
 pub enum dageist_catalog::Laziness
 pub dageist_catalog::Laziness::Lazy
 pub dageist_catalog::Laziness::NeedsCollect
+pub enum dageist_catalog::LengthLimit
+pub dageist_catalog::LengthLimit::Positive
+pub dageist_catalog::LengthLimit::Reserved
 pub enum dageist_catalog::ListItems
 pub dageist_catalog::ListItems::Integers
 pub dageist_catalog::ListItems::Numeric
@@ -910,8 +913,10 @@ pub fn dageist_catalog::TemporalParse::forbids_format(&self, format: &str, exact
 pub fn dageist_catalog::TemporalParse::of_dtype(dtype: &dageist_engine_contract::types::Dtype) -> core::result::Result<Self, alloc::string::String>
 pub enum dageist_catalog::UnreadDtype
 pub dageist_catalog::UnreadDtype::Duration
+pub dageist_catalog::UnreadDtype::DurationAtAnyDepth
 pub dageist_catalog::UnreadDtype::List
 pub dageist_catalog::UnreadDtype::Null
+pub dageist_catalog::UnreadDtype::TimeAtAnyDepth
 impl dageist_catalog::UnreadDtype
 pub const fn dageist_catalog::UnreadDtype::holds(self, dtype: &dageist_engine_contract::types::Dtype) -> bool
 pub enum dageist_catalog::ValueType
@@ -982,6 +987,7 @@ pub const fn dageist_catalog::Parameter::is_keyword_only(&self) -> bool
 pub const fn dageist_catalog::Parameter::is_needed(&self) -> bool
 pub const fn dageist_catalog::Parameter::kind(&self) -> dageist_catalog::Kind
 pub const fn dageist_catalog::Parameter::later_form(&self) -> core::option::Option<dageist_catalog::LaterForm>
+pub const fn dageist_catalog::Parameter::length_limit(&self) -> core::option::Option<dageist_catalog::LengthLimit>
 pub const fn dageist_catalog::Parameter::list_items(&self) -> core::option::Option<dageist_catalog::ListItems>
 pub const fn dageist_catalog::Parameter::literal_parameter(&self) -> core::option::Option<&'static str>
 pub const fn dageist_catalog::Parameter::name(&self) -> &'static str

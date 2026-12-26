@@ -524,6 +524,34 @@ fn an_ipc_reader_and_a_lines_reader_read_the_file_named_whatever_characters_its_
     }
 }
 
+/// `scan_ndjson` has no `glob`, and the engine gives it the file that it opened, so a name with a
+/// pattern character is read as the name of the file.
+#[test]
+fn a_json_lines_reader_reads_the_file_named_whatever_characters_its_name_holds() {
+    let root = Folder::new("ndjson-reader-names");
+    let engine = InProcessEngine::new();
+    let request = RequestContext::within(Duration::from_secs(60));
+    for (number, (name, other)) in NAMES.iter().enumerate() {
+        if cfg!(windows) && name.contains(['*', '?']) {
+            continue;
+        }
+        let folder = root.folder(&number.to_string());
+        let path = folder.join(format!("{name}.ndjson"));
+        fs::write(&path, format!("{{\"marker\":{NAMED}}}\n")).expect("a file of JSON lines");
+        if let Some(other) = other {
+            fs::write(
+                folder.join(format!("{other}.ndjson")),
+                format!("{{\"marker\":{OTHER}}}\n"),
+            )
+            .expect("a file of JSON lines");
+        }
+        let frame = engine
+            .read_file(&request, &call_of("polars.scan_ndjson"), &path)
+            .expect("the file is read");
+        assert_eq!(markers(&engine, &frame), [NAMED], "{name}");
+    }
+}
+
 /// An IPC file that is no IPC file fails where its columns are asked, and a file of lines that is
 /// not UTF-8 where its rows are. Each error names the file.
 #[test]
@@ -547,6 +575,36 @@ fn an_ipc_reader_and_a_lines_reader_name_the_file_in_an_error() {
         other => panic!("{other:?}"),
     };
     let named = format!("collecting the working rows: `{}`: ", bytes.display());
+    assert!(rows.starts_with(&named), "{rows}");
+}
+
+/// A file of JSON lines that is none fails where its columns are asked, and one with a value of
+/// another dtype past the lines that give the dtypes where its rows are. Each error names the file.
+#[test]
+fn a_json_lines_reader_names_the_file_in_an_error() {
+    let root = Folder::new("ndjson-reader-errors");
+    let engine = InProcessEngine::new();
+    let request = RequestContext::within(Duration::from_secs(60));
+    let text = root.0.join("text.ndjson");
+    fs::write(&text, "marker\n1\n").expect("a file of text");
+    let words = refusal(&engine, &call_of("polars.scan_ndjson"), &text);
+    let named = format!("`{}`: ", text.display());
+    assert!(words.starts_with(&named), "{words}");
+
+    let late = root.0.join("late.ndjson");
+    fs::write(
+        &late,
+        format!("{}{{\"marker\":true}}\n", "{\"marker\":1}\n".repeat(100)),
+    )
+    .expect("a file of JSON lines");
+    let frame = engine
+        .read_file(&request, &call_of("polars.scan_ndjson"), &late)
+        .expect("the columns of the first lines");
+    let rows = match engine.working_rows(&request, &frame, 200, &|| false) {
+        Err(QueryError::Rejected(error)) => error.to_string(),
+        other => panic!("{other:?}"),
+    };
+    let named = format!("collecting the working rows: `{}`: ", late.display());
     assert!(rows.starts_with(&named), "{rows}");
 }
 

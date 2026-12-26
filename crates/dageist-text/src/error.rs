@@ -56,11 +56,17 @@ pub enum Problem {
     FrameWithArguments,
     /// `pl.select` not given `eager=False`, without which Python gives a `DataFrame`.
     EagerSelect,
-    /// A reader given a `glob` other than `False`: it reads one file.
+    /// A reader that has `glob`, given one other than `False`: it reads one file.
     ExpandedPath,
-    /// A reader given a path that holds `*`, `?` or `[` and not `glob=False`, without which
-    /// Python reads the path as a pattern.
+    /// A reader that has `glob`, given a path that holds `*`, `?` or `[` and not `glob=False`,
+    /// without which Python reads the path as a pattern.
     PathIsAPattern,
+    /// A reader that has no `glob`, given a path that holds `*`, `?` or `[` outside brackets of
+    /// its own, which Python reads as a pattern.
+    PathHoldsAPattern {
+        /// The id of the reader entry.
+        entry: &'static str,
+    },
     /// A step or a method named and not called, such as `lf.sort` or `.str` at the end.
     NotCalled,
     /// A call with no name before it, such as `abs(x)` or `f()()`.
@@ -147,6 +153,12 @@ impl fmt::Display for Problem {
             Self::PathIsAPattern => formatter.write_str(
                 "Python reads a path that holds `*`, `?` or `[` as a pattern, and a reader reads \
                  one file. Add `glob=False`",
+            ),
+            Self::PathHoldsAPattern { entry } => write!(
+                formatter,
+                "Python reads `*`, `?` and `[` in the path of `{entry}`, which has no `glob`, as \
+                 a pattern, and a reader reads one file. Write `[*]`, `[?]` or `[[]` for a \
+                 character of the file's name",
             ),
             Self::NotCalled => formatter.write_str("a step or a method is called, with brackets"),
             Self::CallWithoutName => formatter

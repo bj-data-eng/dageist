@@ -317,7 +317,7 @@ fn a_reader_that_python_reads_otherwise_is_refused() {
     );
     for text in [
         "lf.scan_parquet(\"a.parquet\")",
-        "pl.scan_ndjson(\"a.ndjson\")",
+        "pl.scan_delta(\"a\")",
         "pl.scan_parquet",
     ] {
         refused(text);
@@ -530,5 +530,127 @@ fn each_argument_of_an_ipc_or_lines_reader_is_written_by_its_name_and_read_back(
             .collect();
         assert_eq!(given, expected, "{text}");
         written_as(&held, text);
+    }
+}
+
+/// `scan_ndjson` is written by its name with each argument that it offers, and read back.
+#[test]
+fn each_argument_of_a_json_lines_reader_is_written_by_its_name_and_read_back() {
+    let text = "pl.scan_ndjson(\n    \"a.ndjson\",\n    schema_overrides={\"d\": pl.Date},\n    infer_schema_length=None,\n    n_rows=2,\n    row_index_name=\"i\",\n    row_index_offset=1,\n    ignore_errors=True,\n)\n";
+    let held = read_back(text);
+    let key = |name: &str| Value::Columns(vec![name.to_owned()]);
+    let overrides = Value::Pairs(vec![(key("d"), dtype("Date"))]);
+    assert_eq!(
+        reader_arguments(&held),
+        [
+            ("source", &Value::Path("a.ndjson".to_owned())),
+            ("schema_overrides", &overrides),
+            ("infer_schema_length", &Value::None),
+            ("n_rows", &Value::Integer(2)),
+            ("row_index_name", &Value::String("i".to_owned())),
+            ("row_index_offset", &Value::Integer(1)),
+            ("ignore_errors", &Value::Boolean(Some(true))),
+        ]
+    );
+    written_as(&held, text);
+    // A `schema` of no column, and a length.
+    written_as(
+        &read_back("pl.scan_ndjson(\"a.ndjson\", schema={}, infer_schema_length=1)\n"),
+        "pl.scan_ndjson(\"a.ndjson\", schema={}, infer_schema_length=1)\n",
+    );
+}
+
+/// `scan_ndjson` has no `glob`, so a path that holds a pattern character is written with each one
+/// in brackets, which Python reads as the name of the file, and read back as that name.
+#[test]
+fn a_path_of_json_lines_is_written_with_its_pattern_characters_in_brackets() {
+    for (path, written) in [
+        ("a*.ndjson", "a[*].ndjson"),
+        ("one?.ndjson", "one[?].ndjson"),
+        ("set[1].ndjson", "set[[]1].ndjson"),
+        ("open[", "open[[]"),
+        ("[]", "[[]]"),
+        ("[*]", "[[][*]]"),
+        ("d[1]/a*?.ndjson", "d[[]1]/a[*][?].ndjson"),
+        ("close].ndjson", "close].ndjson"),
+    ] {
+        let held = from_json_lines(path);
+        let text = format!("pl.scan_ndjson(\"{written}\")\n");
+        written_as(&held, &text);
+        let Start::Reader(reader) = read_back(&text).start().clone() else {
+            panic!("a reader");
+        };
+        assert_eq!(
+            reader.call().argument("source"),
+            Some(&Value::Path(path.to_owned())),
+            "{text}"
+        );
+    }
+    // As the first table of a function of tables.
+    let held = read_back("pl.concat([pl.scan_ndjson(\"a[*].ndjson\"), other])\n");
+    let Start::Reader(reader) = held.start() else {
+        panic!("a reader");
+    };
+    assert_eq!(
+        reader.call().argument("source"),
+        Some(&Value::Path("a*.ndjson".to_owned()))
+    );
+    written_as(
+        &held,
+        "pl.concat([pl.scan_ndjson(\"a[*].ndjson\"), other])\n",
+    );
+}
+
+/// The document of a query that starts from a `scan_ndjson` of `path`.
+fn from_json_lines(path: &str) -> Document {
+    Document::read(
+        &format!(
+            r#"{{"version":1,"start":{{"reader":{{"id":"scan_ndjson","call":{{"entry":"polars.scan_ndjson","arguments":{{"source":{{"path":"{path}"}}}}}}}}}},"steps":[]}}"#
+        ),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document")
+}
+
+#[test]
+fn a_path_of_json_lines_that_python_reads_as_a_pattern_is_refused() {
+    for text in [
+        "pl.scan_ndjson(\"a*.ndjson\")",
+        "pl.scan_ndjson(\"a?.ndjson\")",
+        "pl.scan_ndjson(\"a[1].ndjson\")",
+        "pl.scan_ndjson(\"a[*.ndjson\")",
+        "pl.scan_ndjson(\"a[].ndjson\")",
+        "pl.scan_ndjson(\"a[]].ndjson\")",
+        "pl.scan_ndjson(\"a[**].ndjson\")",
+        "pl.scan_ndjson(\"a[*]*.ndjson\")",
+        "pl.concat([pl.scan_ndjson(\"a[1].ndjson\"), other])",
+    ] {
+        let error = refused(text);
+        assert!(
+            matches!(
+                error.problem(),
+                Problem::PathHoldsAPattern {
+                    entry: "polars.scan_ndjson"
+                }
+            ),
+            "{text}: {error}"
+        );
+        assert!(
+            error
+                .to_string()
+                .ends_with("Write `[*]`, `[?]` or `[[]` for a character of the file's name"),
+            "{error}"
+        );
+    }
+    // Python's `scan_ndjson` has no `glob`.
+    for text in [
+        "pl.scan_ndjson(\"a.ndjson\", glob=False)",
+        "pl.scan_ndjson(\"a.ndjson\", glob=True)",
+    ] {
+        let error = refused(text);
+        assert!(
+            matches!(error.problem(), Problem::Refused(_)),
+            "{text}: {error}"
+        );
     }
 }

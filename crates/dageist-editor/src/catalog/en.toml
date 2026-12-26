@@ -81,7 +81,7 @@ title = "Functions · col, lit, int_range, sum_horizontal"
 title = "Condition · when, then, otherwise"
 
 [families.readers]
-title = "Readers · scan_csv, scan_ipc, scan_lines, scan_parquet"
+title = "Readers · scan_csv, scan_ipc, scan_lines, scan_ndjson, scan_parquet"
 
 [dtypes.any]
 name = "any"
@@ -6344,6 +6344,62 @@ name = "credential_provider"
 hint = "function that gives cloud credentials"
 
 [entries."polars.scan_lines".parameters.include_file_paths]
+name = "include_file_paths"
+hint = "name of a column of the paths of the source files"
+
+[entries."polars.scan_ndjson"]
+name = "scan_ndjson"
+hint = "lazy scan of a file of newline delimited JSON objects"
+
+[entries."polars.scan_ndjson".parameters.source]
+name = "source"
+hint = "path of the file, inside the workspace or absolute"
+
+[entries."polars.scan_ndjson".parameters.schema]
+name = "schema"
+hint = "columns and dtypes of the table, instead of inferred ones; other keys of the file are not read"
+
+[entries."polars.scan_ndjson".parameters.schema_overrides]
+name = "schema_overrides"
+hint = "dtypes of inferred columns, instead of the inferred ones"
+
+[entries."polars.scan_ndjson".parameters.infer_schema_length]
+name = "infer_schema_length"
+hint = "number of lines to infer the columns and dtypes from, or None for every line"
+
+[entries."polars.scan_ndjson".parameters.batch_size]
+name = "batch_size"
+hint = "number of rows in a batch"
+
+[entries."polars.scan_ndjson".parameters.n_rows]
+name = "n_rows"
+hint = "number of rows to read from the start of the file"
+
+[entries."polars.scan_ndjson".parameters.low_memory]
+name = "low_memory"
+hint = "less memory at the expense of speed"
+
+[entries."polars.scan_ndjson".parameters.row_index_name]
+name = "row_index_name"
+hint = "name of a row index column to insert"
+
+[entries."polars.scan_ndjson".parameters.row_index_offset]
+name = "row_index_offset"
+hint = "first value of the row index column"
+
+[entries."polars.scan_ndjson".parameters.ignore_errors]
+name = "ignore_errors"
+hint = "null where parsing fails because a value does not match the schema; the inferred schema is the same with it"
+
+[entries."polars.scan_ndjson".parameters.storage_options]
+name = "storage_options"
+hint = "options of a connection to cloud storage"
+
+[entries."polars.scan_ndjson".parameters.credential_provider]
+name = "credential_provider"
+hint = "function that gives cloud credentials"
+
+[entries."polars.scan_ndjson".parameters.include_file_paths]
 name = "include_file_paths"
 hint = "name of a column of the paths of the source files"
 

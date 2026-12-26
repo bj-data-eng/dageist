@@ -22,6 +22,8 @@ pub dageist_text::Problem::NoneForAnExpression
 pub dageist_text::Problem::NotCalled
 pub dageist_text::Problem::NotOnTheFrame
 pub dageist_text::Problem::NotTheFirstTable
+pub dageist_text::Problem::PathHoldsAPattern
+pub dageist_text::Problem::PathHoldsAPattern::entry: &'static str
 pub dageist_text::Problem::PathIsAPattern
 pub dageist_text::Problem::Refused(dageist_editor::document::error::DocumentRefusal)
 pub dageist_text::Problem::ReservedName(alloc::string::String)

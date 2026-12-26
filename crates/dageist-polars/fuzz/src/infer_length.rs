@@ -1,7 +1,8 @@
-//! The `infer_schema_length` of a reader, read before Polars is asked of a case that holds it.
+//! The `infer_schema_length` of `scan_csv`, read before Polars is asked of a case that holds it.
 //!
-//! Polars reserves memory for that many rows before it reads one, and a large integer ends the
-//! process (`polars-io`, `csv/read/streaming.rs`). Polars reads the length only where it infers
+//! Polars' CSV reader reserves memory for that many rows before it reads one, and a large integer
+//! ends the process (`polars-io`, `csv/read/streaming.rs`). Its reader of JSON lines reads them one
+//! at a time and needs no guard. Polars reads the length only where it infers
 //! dtypes: where `infer_schema` is `True` or not given, and no `schema` is given. The guard holds
 //! back a case where Polars would read a length past [`MOST_INFERRED`], and a case whose length it
 //! cannot read, so that Polars is never asked of either.

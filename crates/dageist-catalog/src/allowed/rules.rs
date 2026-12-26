@@ -803,8 +803,9 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         }
         // Polars inserts the row index into the schema of the scan by its name, without a check:
         // the column of `schema` becomes the row index, with no error where Polars finds no column
-        // of the file left over, such as with `extra_columns` at `ignore`, and of a Parquet file
-        // on a file with no row or with a key that the file lacks.
+        // of the file left over, such as with `extra_columns` at `ignore`, of a Parquet file on a
+        // file with no row or with a key that the file lacks, and of a file of JSON lines, whose
+        // keys beside `schema` it drops.
         Rule::RowIndexNameIsNoSchemaColumn => {
             "`row_index_name` must not be a column of `schema`, because Polars puts the row index in the place of that column. Give the row index a name that `schema` does not have."
         }
@@ -831,10 +832,16 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::CommentPrefixIsNotEmpty => {
             "`comment_prefix` must not be empty, because each line begins with the empty string and would be a comment. Write the characters that begin a comment line, or remove `comment_prefix`."
         }
-        // Polars reserves memory for the rows that it infers the dtypes from before it reads one,
-        // and ends the process where it cannot, or panics of a capacity past `isize::MAX` bytes.
+        // Polars' CSV reader reserves memory for the rows that it infers the dtypes from before it
+        // reads one, and ends the process where it cannot, or panics of a capacity past
+        // `isize::MAX` bytes. The reader of JSON lines reads them one at a time and reserves none.
         Rule::InferSchemaLengthIsBounded => {
-            "`infer_schema_length` must be at most `1_000_000`, because Polars reserves memory for that many rows before it reads the file. Write a smaller integer, or `None` to read every row."
+            "`infer_schema_length` of `scan_csv` must be at most `1_000_000`, because Polars reserves memory for that many rows before it reads the file. Write a smaller integer, or `None` to read every row."
+        }
+        // Python raises when the scan is built for `0`, beside `schema` too, and for a negative
+        // integer. Polars' native reader of JSON lines reads each line of the file for `0`.
+        Rule::InferSchemaLengthIsPositive => {
+            "`infer_schema_length` of `scan_ndjson` must be `n >= 1` or `None`, because Python refuses a smaller integer, beside `schema` too. Write a positive integer, or `None` to read every line."
         }
         // Polars keeps one column for a name of `new_columns`, and reads the lines of the file
         // by the columns that are left.
@@ -857,9 +864,11 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // Polars' CSV reader has no parser of these dtypes, and refuses the rows of a file that
         // has one. No cast from a `String` or an integer gives a `List`, a cast from a `String`
         // gives a `Duration` only of an integer in text, and a strict cast to `Null` refuses each
-        // value.
+        // value. The reader of JSON lines has no parser of a `Time` or a `Duration`: it refuses
+        // the rows of a file that has a value of one, and in a `List` beside `ignore_errors` it
+        // gives a string as null and casts a number.
         Rule::ReaderReadsTheDtype => {
-            "The dtype of a column must be one that Polars reads from the file of the reader, because the reader parses no field into another dtype. Write `Int64` and `cast` it for a `Duration`, or write `String` and use `str.split` or `str.json_decode` for a `List` and `cast` with `strict=False` for a `Null`."
+            "The dtype of a column must be one that Polars reads from the file of the reader, because the reader has no parser of the file's text for another dtype. Write `Int64` for a `Duration` and `cast` it, `String` for a `Time` and use `str.to_time`, `String` for a `List` of `Time` and use `str.json_decode`, and for a `List` or `Null` of `scan_csv` write `String` and use `str.split`, `str.json_decode` or `cast` with `strict=False`."
         }
         // A session without a workspace has no folder that a relative path is inside.
         Rule::RelativePathNeedsAWorkspace => {
@@ -1102,6 +1111,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::QuoteCharDiffers
         | Rule::CommentPrefixIsNotEmpty
         | Rule::InferSchemaLengthIsBounded
+        | Rule::InferSchemaLengthIsPositive
         | Rule::NewColumnsAreNamedOnce
         | Rule::NewColumnsBesideSchemaNeedAHeader
         | Rule::SchemaOverridesStandWithoutSchema
@@ -3037,6 +3047,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::QuoteCharDiffers
         | Rule::CommentPrefixIsNotEmpty
         | Rule::InferSchemaLengthIsBounded
+        | Rule::InferSchemaLengthIsPositive
         | Rule::NewColumnsAreNamedOnce
         | Rule::NewColumnsBesideSchemaNeedAHeader
         | Rule::SchemaOverridesStandWithoutSchema

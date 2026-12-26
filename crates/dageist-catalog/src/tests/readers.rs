@@ -4,7 +4,10 @@
 use dageist_engine_contract::{BuildError, Dtype, Rule, TimeUnit};
 
 use crate::call::path_refused;
-use crate::{Applies, ArgumentValue, ArgumentView, Held, Kind, entries, entry, validate_arguments};
+use crate::{
+    Applies, ArgumentValue, ArgumentView, Held, Kind, LengthLimit, entries, entry,
+    validate_arguments,
+};
 
 /// An argument of any kind, which a held parameter refuses before it reads it.
 struct Given;
@@ -173,6 +176,28 @@ fn scan_lines_offers_what_reads_its_rows_and_refuses_each_argument_it_holds_with
     offers_and_holds("polars.scan_lines", &expected, &held);
 }
 
+#[test]
+fn scan_ndjson_offers_what_reads_its_lines_and_refuses_each_argument_it_holds_with_the_reason() {
+    let expected = [
+        "source",
+        "schema",
+        "schema_overrides",
+        "infer_schema_length",
+        "n_rows",
+        "row_index_name",
+        "row_index_offset",
+        "ignore_errors",
+    ];
+    let held = [
+        ("batch_size", Held::RunChoice),
+        ("low_memory", Held::RunChoice),
+        ("storage_options", Held::Credential),
+        ("credential_provider", Held::Credential),
+        ("include_file_paths", Held::MachinePath),
+    ];
+    offers_and_holds("polars.scan_ndjson", &expected, &held);
+}
+
 /// A value of Python's `None`, which a parameter takes only where it says so.
 struct PythonNone;
 
@@ -182,8 +207,8 @@ impl ArgumentValue for PythonNone {
     }
 }
 
-/// `infer_schema_length` and `quote_char` of `scan_csv` take Python's `None` as a value of their
-/// own, and no other parameter of a reader does.
+/// `infer_schema_length` of `scan_csv` and of `scan_ndjson`, and `quote_char` of `scan_csv`, take
+/// Python's `None` as a value of their own, and no other parameter of a reader does.
 #[test]
 fn a_parameter_of_a_reader_takes_none_only_where_its_entry_says_so() {
     let mut taking = Vec::new();
@@ -207,7 +232,8 @@ fn a_parameter_of_a_reader_takes_none_only_where_its_entry_says_so() {
         taking,
         [
             "polars.scan_csv quote_char",
-            "polars.scan_csv infer_schema_length"
+            "polars.scan_csv infer_schema_length",
+            "polars.scan_ndjson infer_schema_length"
         ]
     );
     let entry = entry("polars.scan_csv").expect("a reader entry");
@@ -260,19 +286,71 @@ fn a_form_that_is_not_offered_yet_is_refused_with_that_reason() {
     validate_arguments(entry, &[("null_values", Form::Strings)]).expect("a list");
 }
 
+/// The parameter `parameter` of the reader entry `id`.
+fn declared(id: &str, parameter: &str) -> &'static crate::Parameter {
+    entry(id)
+        .expect("a reader entry")
+        .parameters()
+        .iter()
+        .find(|declared| declared.name() == parameter)
+        .expect("a parameter")
+}
+
+/// `scan_csv` bounds its `infer_schema_length`, for which Polars reserves memory, and
+/// `scan_ndjson` refuses each integer below 1, as Python does.
+#[test]
+fn each_reader_that_infers_dtypes_says_what_it_refuses_of_the_length() {
+    for (id, limit) in [
+        ("polars.scan_csv", LengthLimit::Reserved),
+        ("polars.scan_ndjson", LengthLimit::Positive),
+    ] {
+        assert_eq!(
+            declared(id, "infer_schema_length").length_limit(),
+            Some(limit),
+            "{id}"
+        );
+    }
+    assert_eq!(declared("polars.scan_csv", "n_rows").length_limit(), None);
+}
+
+/// The reader of JSON lines reads no string as a `Time` or a `Duration`, inside a `List` at any
+/// depth either, and reads each other dtype.
+#[test]
+fn the_reader_of_json_lines_names_the_dtypes_that_it_parses_no_text_into() {
+    let list = |dtype| Dtype::List(Box::new(dtype));
+    for parameter in ["schema", "schema_overrides"] {
+        let holds = |dtype: &Dtype| {
+            declared("polars.scan_ndjson", parameter)
+                .unread_dtypes()
+                .iter()
+                .any(|unread| unread.holds(dtype))
+        };
+        for dtype in [
+            Dtype::Time,
+            Dtype::Duration(TimeUnit::Nanoseconds),
+            list(Dtype::Time),
+            list(list(list(Dtype::Duration(TimeUnit::Milliseconds)))),
+        ] {
+            assert!(holds(&dtype), "{parameter} {dtype}");
+        }
+        for dtype in [
+            Dtype::Null,
+            Dtype::String,
+            Dtype::Date,
+            Dtype::Datetime(TimeUnit::Microseconds, None),
+            list(Dtype::Null),
+            list(list(Dtype::Datetime(TimeUnit::Microseconds, None))),
+        ] {
+            assert!(!holds(&dtype), "{parameter} {dtype}");
+        }
+    }
+}
+
 /// The CSV reader reads no value of `Null`, `Duration` and `List`, at any inner dtype, and the
 /// Parquet reader reads each.
 #[test]
 fn the_csv_reader_names_the_dtypes_that_it_reads_no_value_of() {
-    let unread = |id: &str, parameter: &str| {
-        entry(id)
-            .expect("a reader entry")
-            .parameters()
-            .iter()
-            .find(|declared| declared.name() == parameter)
-            .expect("a parameter")
-            .unread_dtypes()
-    };
+    let unread = |id: &str, parameter: &str| declared(id, parameter).unread_dtypes();
     let nested = Dtype::List(Box::new(Dtype::List(Box::new(Dtype::String))));
     for parameter in ["schema", "schema_overrides"] {
         let holds = |dtype: &Dtype| {

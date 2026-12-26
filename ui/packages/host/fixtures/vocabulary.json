@@ -73,6 +73,7 @@
     "holidays-are-a-list-of-dates",
     "ignored-extra-columns-are-truncated",
     "infer-schema-length-is-bounded",
+    "infer-schema-length-is-positive",
     "integer-base-fits-thirty-two-bits",
     "is-in-takes-a-list",
     "item-takes-one-value",

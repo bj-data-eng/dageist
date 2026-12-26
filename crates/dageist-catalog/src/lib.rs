@@ -508,7 +508,7 @@ impl LaterForm {
     }
 }
 
-/// A dtype, or a group of dtypes, of which Polars reads no value from the file of a reader.
+/// A dtype, or a group of dtypes, into which a reader parses no text of its file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnreadDtype {
     /// `Null`.
@@ -517,19 +517,38 @@ pub enum UnreadDtype {
     Duration,
     /// `List`, of any inner dtype.
     List,
+    /// `Time`, or a `List` that holds it at any depth.
+    TimeAtAnyDepth,
+    /// `Duration`, of any time unit, or a `List` that holds it at any depth.
+    DurationAtAnyDepth,
 }
 
 impl UnreadDtype {
     /// Whether `dtype` is this one, or one of this group.
     #[must_use]
     pub const fn holds(self, dtype: &Dtype) -> bool {
-        matches!(
-            (self, dtype),
+        match (self, dtype) {
             (Self::Null, Dtype::Null)
-                | (Self::Duration, Dtype::Duration(_))
-                | (Self::List, Dtype::List(_))
-        )
+            | (Self::Duration | Self::DurationAtAnyDepth, Dtype::Duration(_))
+            | (Self::List, Dtype::List(_))
+            | (Self::TimeAtAnyDepth, Dtype::Time) => true,
+            (Self::TimeAtAnyDepth | Self::DurationAtAnyDepth, Dtype::List(inner)) => {
+                self.holds(inner)
+            }
+            _ => false,
+        }
     }
+}
+
+/// What a reader refuses of its `infer_schema_length`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LengthLimit {
+    /// An integer past [`call::INFER_SCHEMA_LENGTH_BOUND`] where Polars reads it, since Polars
+    /// reserves memory for that many rows before it reads one. A negative integer is refused by
+    /// the rule of the counts of rows.
+    Reserved,
+    /// An integer below 1, which Python refuses.
+    Positive,
 }
 
 /// How many of its kind a parameter holds.
@@ -710,6 +729,7 @@ pub struct Parameter {
     takes_a_list_alone: bool,
     later_form: Option<LaterForm>,
     unread_dtypes: &'static [UnreadDtype],
+    length_limit: Option<LengthLimit>,
     list_items: Option<ListItems>,
     json_path: bool,
     broadcasts_in_a_window: bool,
@@ -747,6 +767,7 @@ impl Parameter {
             takes_a_list_alone: false,
             later_form: None,
             unread_dtypes: &[],
+            length_limit: None,
             list_items: None,
             json_path: false,
             broadcasts_in_a_window: true,
@@ -1034,10 +1055,21 @@ impl Parameter {
         self
     }
 
-    /// The same parameter, of the columns and dtypes of a reader, whose file Polars reads no
-    /// value of the dtypes `unread` from.
+    /// The same parameter, of the columns and dtypes of a reader, which parses no text of its
+    /// file into the dtypes `unread`.
     const fn reading_no(mut self, unread: &'static [UnreadDtype]) -> Self {
         self.unread_dtypes = unread;
+        self
+    }
+
+    /// The same parameter, an `infer_schema_length`, of which its reader refuses what `limit`
+    /// names.
+    const fn limited(mut self, limit: LengthLimit) -> Self {
+        assert!(
+            matches!(self.kind, Kind::Value(ValueType::Integer)),
+            "only an integer is limited"
+        );
+        self.length_limit = Some(limit);
         self
     }
 
@@ -1236,11 +1268,18 @@ impl Parameter {
         self.later_form
     }
 
-    /// The dtypes of which Polars reads no value from the file of the reader whose columns and
-    /// dtypes the parameter holds.
+    /// The dtypes into which the reader whose columns and dtypes the parameter holds parses no
+    /// text of its file.
     #[must_use]
     pub const fn unread_dtypes(&self) -> &'static [UnreadDtype] {
         self.unread_dtypes
+    }
+
+    /// What the reader refuses of the `infer_schema_length` that the parameter holds, or `None`
+    /// for another parameter.
+    #[must_use]
+    pub const fn length_limit(&self) -> Option<LengthLimit> {
+        self.length_limit
     }
 
     /// What a list literal that the parameter, an expression, also takes holds, as `gather`'s
