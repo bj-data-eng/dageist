@@ -635,14 +635,10 @@ pub(crate) enum NamedDependency {
     },
 }
 
+/// Whether the work of `document` can be kept, which its steps decide. The key holds what each
+/// start reads: the connected table, or a reader and the identity of its file.
 fn cacheable(document: &Document) -> bool {
-    let start_is_cacheable = match document.start() {
-        Start::ConnectedTable | Start::Empty => true,
-        // The key holds the identity of the file that the reader reads.
-        Start::Reader(reader) => reader.call().entry_id() == "polars.scan_parquet",
-    };
-    start_is_cacheable
-        && document.steps().len() <= DOCUMENT_STEPS
+    document.steps().len() <= DOCUMENT_STEPS
         && document.steps().iter().all(|step| {
             step.calls().all(|call| {
                 matches!(
