@@ -116,11 +116,13 @@ pub enum Contents {
     OtherFormat,
     /// The first half of the bytes of [`Rows`](Self::Rows).
     Cut,
+    /// The rows of [`Rows`](Self::Rows) and a third column, `index`, which a row index can name.
+    IndexColumn,
 }
 
 impl Contents {
     /// Every kind of contents.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Rows,
         Self::HeaderAlone,
         Self::NoColumn,
@@ -128,6 +130,7 @@ impl Contents {
         Self::Empty,
         Self::OtherFormat,
         Self::Cut,
+        Self::IndexColumn,
     ];
 
     /// The label of the contents on an axis.
@@ -141,6 +144,7 @@ impl Contents {
             Self::Empty => "an empty file",
             Self::OtherFormat => "another format",
             Self::Cut => "a cut file",
+            Self::IndexColumn => "a column named `index`",
         }
     }
 
@@ -159,12 +163,18 @@ impl Contents {
                 bytes.truncate(bytes.len() / 2);
                 bytes
             }
+            Self::IndexColumn => parquet(index_column()),
         }
     }
 }
 
 fn rows() -> DataFrame {
     df!("n" => [1_i64, 2, 3], "s" => ["a", "b", "c"]).expect("columns of three rows")
+}
+
+fn index_column() -> DataFrame {
+    df!("n" => [1_i64, 2, 3], "s" => ["a", "b", "c"], "index" => [10_i64, 20, 30])
+        .expect("columns of three rows")
 }
 
 fn nulls() -> DataFrame {

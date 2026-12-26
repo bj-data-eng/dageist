@@ -6,7 +6,8 @@ use std::path::Path;
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::{Cause, Document, DocumentRefusal, ReadError, Start, reader_file};
 use dageist_engine_contract::{
-    Call, Location, NamedArgument, RefusalSource, Rule, Segment, TimeZonePolicy, Value,
+    Call, DocumentDtype, Location, NamedArgument, RefusalSource, Rule, Segment, TimeZonePolicy,
+    Value,
 };
 use serde_json::{Value as Json, json};
 
@@ -204,6 +205,7 @@ fn a_document_with_a_reader_reads_back_as_the_same_document() {
 #[test]
 fn a_reader_that_the_catalogue_refuses_is_refused_at_the_start() {
     let at_the_start = Location::of_start();
+    let at_low_memory = Location::of_start().then(Segment::Parameter("low_memory".to_owned()));
     let at_n_rows = Location::of_start().then(Segment::Parameter("n_rows".to_owned()));
     let call = |entry: &str, arguments: Json| json!({ "reader": { "id": "r", "call": { "entry": entry, "arguments": arguments } } });
     for (start, location) in [
@@ -213,8 +215,11 @@ fn a_reader_that_the_catalogue_refuses_is_refused_at_the_start() {
         (call("LazyFrame.head", json!({})), &at_the_start),
         (call("polars.scan_csv", json!({})), &at_the_start),
         (
-            call("polars.scan_parquet", json!({ "n_rows": { "integer": 1 } })),
-            &at_n_rows,
+            call(
+                "polars.scan_parquet",
+                json!({ "low_memory": { "boolean": true } }),
+            ),
+            &at_low_memory,
         ),
         (
             call(
@@ -230,11 +235,11 @@ fn a_reader_that_the_catalogue_refuses_is_refused_at_the_start() {
     assert_eq!(
         refused(&call(
             "polars.scan_parquet",
-            json!({ "n_rows": { "integer": 1 } })
+            json!({ "low_memory": { "boolean": true } })
         ))
         .to_string(),
-        "the start, n_rows: `n_rows` stays at its default: dageist does not offer it yet. Remove \
-         the argument"
+        "the start, low_memory: `low_memory` stays at its default: the engine chooses how it \
+         reads the file. Remove the argument"
     );
     // A reader is no step.
     let step_reader = json!({ "version": 1, "steps": [step(
@@ -349,4 +354,102 @@ fn a_reader_reads_the_file_of_its_path_inside_the_folder_of_the_workspace() {
             .to_string(),
         "the start, source: A path must not be empty. Write the path of a file."
     );
+}
+
+/// A rule refuses a value of an argument that is wrong whatever the file holds, and takes the
+/// values at each side of its edges. Admission of a document takes each of them.
+#[test]
+fn a_reader_refuses_each_argument_that_is_wrong_whatever_the_file_holds() {
+    let call = |arguments: Vec<(&str, Value)>| {
+        let mut given = vec![NamedArgument::new(
+            "source",
+            Value::Path("/workspace/a.parquet".to_owned()),
+        )];
+        given.extend(
+            arguments
+                .into_iter()
+                .map(|(name, value)| NamedArgument::new(name, value)),
+        );
+        Call::from_parts("polars.scan_parquet", given)
+    };
+    let int64 = || {
+        Value::Dtype(
+            DocumentDtype::parse("Int64", TimeZonePolicy::Validate).expect("a dtype of a document"),
+        )
+    };
+    let schema = |names: &[&str]| {
+        Value::Pairs(
+            names
+                .iter()
+                .map(|name| (Value::Columns(vec![(*name).to_owned()]), int64()))
+                .collect(),
+        )
+    };
+    let index = || ("row_index_name", Value::String("i".to_owned()));
+    let offset = |offset| ("row_index_offset", Value::Integer(offset));
+
+    for taken in [
+        vec![("n_rows", Value::Integer(0))],
+        vec![("n_rows", Value::Integer(i64::MAX))],
+        vec![index(), offset(0)],
+        vec![index(), offset(i64::from(u32::MAX))],
+        // Without a name there is no row index, and Polars does not read the offset.
+        vec![offset(-1)],
+        vec![offset(1 << 32)],
+        vec![("schema", schema(&["n", "s"]))],
+        vec![("schema", schema(&[]))],
+        vec![index(), ("schema", schema(&["n", "s"]))],
+        // Without `schema`, a name of the row index that is a column of the file is Polars' to
+        // refuse, since the file decides it.
+        vec![("row_index_name", Value::String("n".to_owned()))],
+    ] {
+        let call = call(taken);
+        reader_file(&call, None).unwrap_or_else(|refused| panic!("{call:?}: {refused}"));
+    }
+
+    for (arguments, rule, at, case) in [
+        (
+            vec![("n_rows", Value::Integer(-1))],
+            Rule::RowCountIsUnsigned,
+            "the start, n_rows",
+            "`n_rows` is `-1`.",
+        ),
+        (
+            vec![index(), offset(-1)],
+            Rule::RowIndexOffsetFitsTheIndex,
+            "the start, row_index_offset",
+            "`row_index_offset` is `-1`.",
+        ),
+        (
+            vec![index(), offset(1 << 32)],
+            Rule::RowIndexOffsetFitsTheIndex,
+            "the start, row_index_offset",
+            "`row_index_offset` is `4294967296`.",
+        ),
+        (
+            vec![("schema", schema(&["n", "s", "n"]))],
+            Rule::SchemaColumnsAreNamedOnce,
+            "the start, schema entry 3 key",
+            "`schema` names `n` twice.",
+        ),
+        (
+            vec![
+                ("row_index_name", Value::String("s".to_owned())),
+                ("schema", schema(&["n", "s"])),
+                ("extra_columns", Value::Choice("ignore".to_owned())),
+            ],
+            Rule::RowIndexNameIsNoSchemaColumn,
+            "the start, row_index_name",
+            "`schema` has the column `s`.",
+        ),
+    ] {
+        let refused = reader_file(&call(arguments), None).expect_err(case);
+        assert_eq!(refused.location().to_string(), at, "{refused}");
+        assert_eq!(
+            refused.refusal().source(),
+            RefusalSource::Rule(rule),
+            "{refused}"
+        );
+        assert!(refused.to_string().ends_with(case), "{refused}");
+    }
 }

@@ -400,14 +400,32 @@ step has, and a call of `polars.scan_parquet`:
 }
 ```
 
-The `source` is the only argument of a reader. It is the path of one file,
-relative to the workspace folder or absolute, and dageist keeps it as you write
-it. A relative path has `/` between its names, with no `.` part and no empty
-part. dageist refuses an empty path, a URL, a `~` at the start and a `..` part.
+The `source` of a reader is the path of one file, relative to the workspace
+folder or absolute, and dageist keeps it as you write it. A relative path has
+`/` between its names, with no `.` part and no empty part. dageist refuses an
+empty path, a URL, a `~` at the start and a `..` part.
 It takes a letter and then one or more letters, digits, `+`, `-` or `.` before a
 `:` at the start, as in `sales:q1.parquet` or `q1:sales.parquet`, for the scheme
 of a URL. Polars reads no pattern in the path. Such a transform takes no
 connected table.
+
+Beside `source`, `polars.scan_parquet` takes these arguments, as Python's
+`pl.scan_parquet` does. Write each value as a literal:
+
+| Argument | Value in `steps.json` | Effect |
+| --- | --- | --- |
+| `n_rows` | `{ "integer": 100 }` | Read the first `n` rows of the file. |
+| `row_index_name` | `{ "string": "i" }` | Insert a first column of this name that numbers the rows. |
+| `row_index_offset` | `{ "integer": 1 }` | Number the rows from this integer. It has no effect without `row_index_name`. |
+| `schema` | `{ "pairs": [[{ "columns": ["amount"] }, { "dtype": "Int64" }]] }` | Give the columns of the file and their dtypes, in order. |
+| `missing_columns` | `{ "choice": "insert" }` | Insert nulls for a column of `schema` that the file lacks. The default, `raise`, refuses the file. |
+| `extra_columns` | `{ "choice": "ignore" }` | Leave out a column of the file that `schema` lacks. The default, `raise`, refuses the file. |
+
+dageist refuses a negative `n_rows`, a `row_index_offset` out of the range
+`0 <= n <= 2^32 - 1` beside a `row_index_name`, a column that `schema` names
+twice and a `row_index_name` that is also a column of `schema`. With `schema`,
+Polars reads the columns from the argument and not from the file. So a file that
+is broken shows its columns, and reading its rows fails.
 
 No command and no control writes a reader, and the step editor does not draw
 one. To give a transform a reader, do these steps:

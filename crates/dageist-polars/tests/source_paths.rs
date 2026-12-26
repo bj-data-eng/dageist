@@ -10,7 +10,8 @@ use std::time::Duration;
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
-    Call, FileFormat, Frame, FrameRows, FrameScans, NamedArgument, RequestContext, Value,
+    Call, DocumentDtype, FileFormat, Frame, FrameRows, FrameScans, InputReads, NamedArgument,
+    RequestContext, TimeZonePolicy, Value,
 };
 use dageist_polars::InProcessEngine;
 use polars::prelude::{ParquetWriter, df};
@@ -350,6 +351,51 @@ fn a_reader_names_the_file_in_an_error_of_a_file_it_cannot_read() {
         let named = format!("`{}`: ", path.display());
         assert!(words.starts_with(&named), "{words}");
         assert!(words.len() > named.len(), "{words}");
+    }
+}
+
+/// With `schema`, Polars reads no file for the columns, so a file that it cannot read by the
+/// schema fails only where its rows are read. That error names the file too.
+#[test]
+fn a_reader_names_the_file_in_an_error_of_its_rows() {
+    let root = Folder::new("reader-row-errors");
+    let engine = InProcessEngine::new();
+    let request = RequestContext::within(Duration::from_secs(60));
+    let other_dtype = root.0.join("data.parquet");
+    write(&other_dtype, FileFormat::Parquet, NAMED);
+    let text = root.0.join("text.parquet");
+    fs::write(&text, "marker\n1\n").expect("a file of text");
+    let mut arguments = source();
+    arguments.push(NamedArgument::new(
+        "schema",
+        Value::Pairs(vec![(
+            Value::Columns(vec!["marker".to_owned()]),
+            Value::Dtype(
+                DocumentDtype::parse("String", TimeZonePolicy::Validate).expect("a dtype"),
+            ),
+        )]),
+    ));
+    let call = reader(arguments);
+    for path in [other_dtype, text] {
+        let frame = engine
+            .read_file(&request, &call, &path)
+            .expect("the schema is given without the file");
+        let rows = match engine.working_rows(&request, &frame, 100, &|| false) {
+            Err(QueryError::Rejected(error)) => error.to_string(),
+            other => panic!("{}: {other:?}", path.display()),
+        };
+        let column = match engine.read_column(&request, &frame, "marker") {
+            Err(QueryError::Rejected(error)) => error.to_string(),
+            other => panic!("{}: {other:?}", path.display()),
+        };
+        for (words, operation) in [
+            (rows, "collecting the working rows"),
+            (column, "reading the column"),
+        ] {
+            let named = format!("{operation}: `{}`: ", path.display());
+            assert!(words.starts_with(&named), "{words}");
+            assert!(words.len() > named.len(), "{words}");
+        }
     }
 }
 

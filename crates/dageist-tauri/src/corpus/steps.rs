@@ -5,7 +5,9 @@ use dageist_catalog::allowed::{Outer, Representative};
 use dageist_catalog::{Applies, EntryKind, Kind, Shape};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::{Document, Reader, Start, checked_expression};
-use dageist_engine_contract::{Field, Location, Root, Schema, Segment, StepId, Value};
+use dageist_engine_contract::{
+    DocumentDtype, Field, Location, Root, Schema, Segment, StepId, TimeZonePolicy, Value,
+};
 
 use super::Case;
 use super::arguments::{give, sample, sample_for, with_required};
@@ -206,15 +208,29 @@ fn selected_from_an_empty_table() -> Case {
     }
 }
 
-/// The document of a query that starts from a reader: its `select` reads a column of the
-/// reader's table. The path names no file of a machine, since no report reads it.
+/// The document of a query that starts from a reader given each argument it offers: its `select`
+/// reads a column of the reader's table. The path names no file of a machine, since no report
+/// reads it.
 fn selected_from_a_reader() -> Case {
     let id = "LazyFrame.select";
+    let dtype = DocumentDtype::parse("Int64", TimeZonePolicy::Validate).expect("a dtype");
+    let schema = Value::Pairs(vec![(
+        Value::Columns(vec![column_of(Representative::Int64).to_owned()]),
+        Value::Dtype(dtype),
+    )]);
     let reader = Reader::new(
         StepId::new("scan_parquet").expect("an identifier"),
         call(
             "polars.scan_parquet",
-            vec![("source", Value::Path("data/orders.parquet".to_owned()))],
+            vec![
+                ("source", Value::Path("data/orders.parquet".to_owned())),
+                ("n_rows", Value::Integer(100)),
+                ("row_index_name", Value::String("index".to_owned())),
+                ("row_index_offset", Value::Integer(1)),
+                ("schema", schema),
+                ("missing_columns", Value::Choice("insert".to_owned())),
+                ("extra_columns", Value::Choice("ignore".to_owned())),
+            ],
         ),
     )
     .expect("a reader of a path");

@@ -9,7 +9,7 @@ use dageist::{Problem, Session};
 use dageist_engine_contract::{
     EngineContext, FrameColumns, Previews, RefusalSource, RequestContext, Rule,
 };
-use dageist_graph::{Edit, Gap, Kind, NodeId, Slot};
+use dageist_graph::{Edit, Gap, Kind, NodeId, Reference, Slot};
 
 use super::{
     InsideTheDocument, columns, corpus, edit, engine, problems, set_steps, source, working_rows,
@@ -307,6 +307,37 @@ fn a_path_that_a_rule_refuses_is_a_problem_of_the_node_and_the_engine_is_not_ask
 }
 
 #[test]
+fn an_argument_of_a_reader_that_a_rule_refuses_is_a_problem_of_the_node_and_the_file_is_not_read() {
+    let mut session = Session::new(1).in_folder(corpus_folder());
+    let made = transform(&mut session, None);
+    set_steps(
+        &mut session,
+        &made,
+        &from_reader("orders.parquet", "")
+            .replace(r#""source""#, r#""n_rows":{"integer":-1},"source""#),
+    );
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    let recording = InsideTheDocument::default();
+    let (workings, _) = session
+        .work_out_cached(
+            EngineContext::new(&recording, &request),
+            &dageist::WorkedCache::default(),
+        )
+        .expect("the local graph engine answers");
+    assert_eq!(recording.files_read(), 0);
+    let worked = workings.node(&made).expect("the transform");
+    let [Problem::StartRefused(refused)] = worked.problems.as_slice() else {
+        panic!("{:?}", worked.problems);
+    };
+    assert_eq!(
+        refused.refusal().source(),
+        RefusalSource::Rule(Rule::RowCountIsUnsigned)
+    );
+    assert_eq!(refused.location().to_string(), "the start, n_rows");
+    assert!(worked.bindings.is_none() && worked.columns.is_none());
+}
+
+#[test]
 fn a_table_connected_beside_a_reader_start_is_refused_and_the_file_is_not_read() {
     let mut session = Session::new(1).in_folder(corpus_folder());
     let orders = source(&mut session, "Orders", "orders.csv");
@@ -348,4 +379,57 @@ fn a_file_that_a_reader_cannot_read_is_a_problem_of_the_node_that_names_it() {
             "{path}: {words}"
         );
     }
+}
+
+/// A query that starts from a reader of `orders.parquet` whose `schema` gives `order_id` as
+/// `String`, which the file holds as `Int64`, and has `steps`. Its columns are given, and no row
+/// of it is read.
+fn of_another_dtype(steps: &str) -> String {
+    let schema = r#""schema":{"pairs":[
+      [{"columns":["order_id"]},{"dtype":"String"}],
+      [{"columns":["customer"]},{"dtype":"String"}],
+      [{"columns":["amount"]},{"dtype":"Int64"}]]}"#;
+    from_reader("orders.parquet", steps).replace(r#""source""#, &format!(r#"{schema},"source""#))
+}
+
+/// Why a node cannot read the column `order_id` that it connects from a transform whose query is
+/// `query`.
+fn unreadable_column(query: &str) -> String {
+    let mut session = Session::new(1).in_folder(corpus_folder());
+    let made = transform(&mut session, None);
+    set_steps(&mut session, &made, query);
+    assert_eq!(problems(&session, &made), []);
+    let reading = transform(&mut session, None);
+    edit(
+        &mut session,
+        Edit::ConnectNew {
+            node: reading.clone(),
+            from: Reference::Column {
+                node: made,
+                column: "order_id".to_owned(),
+            },
+        },
+    );
+    problems(&session, &reading)
+        .into_iter()
+        .find_map(|problem| match problem {
+            Problem::InputUnreadable { reason, .. } => Some(reason),
+            _ => None,
+        })
+        .expect("the column cannot be read")
+}
+
+#[test]
+fn a_column_connected_from_a_reader_names_the_file_in_its_error() {
+    let reason = unreadable_column(&of_another_dtype(""));
+    let file = corpus_folder().join("orders.parquet");
+    let named = format!("reading the column: `{}`: ", file.display());
+    assert!(reason.starts_with(&named), "{reason}");
+}
+
+#[test]
+fn a_column_connected_from_a_step_after_a_reader_names_no_file() {
+    let reason = unreadable_column(&of_another_dtype(HEAD_TWO));
+    assert!(reason.starts_with("reading the column: "), "{reason}");
+    assert!(!reason.contains("orders.parquet"), "{reason}");
 }

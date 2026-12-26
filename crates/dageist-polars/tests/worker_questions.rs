@@ -851,7 +851,7 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
     );
     let held = Call::from_parts(
         "polars.scan_parquet",
-        vec![NamedArgument::new("n_rows", Value::Integer(1))],
+        vec![NamedArgument::new("low_memory", Value::Boolean(Some(true)))],
     );
     let missing = spill.0.join("missing.parquet");
     let read: Vec<_> = [&local as &dyn PolarsEngine, portable]
@@ -886,9 +886,65 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
     );
     assert_eq!(
         held_words,
-        "the start, n_rows: `n_rows` stays at its default: dageist does not offer it yet. \
-         Remove the argument"
+        "the start, low_memory: `low_memory` stays at its default: the engine chooses how it \
+         reads the file. Remove the argument"
     );
+
+    // Each argument that a reader entry offers reaches the builder in the worker as in process.
+    let dtype = |word| {
+        Value::Dtype(
+            DocumentDtype::parse(word, TimeZonePolicy::Validate).expect("a dtype of a document"),
+        )
+    };
+    let column = |name: &str| Value::Columns(vec![name.to_owned()]);
+    let word = |word: &str| Value::Choice(word.to_owned());
+    let options = Call::from_parts(
+        "polars.scan_parquet",
+        [
+            ("source", Value::Path("documents.parquet".to_owned())),
+            ("n_rows", Value::Integer(2)),
+            ("row_index_name", Value::String("i".to_owned())),
+            ("row_index_offset", Value::Integer(5)),
+            (
+                "schema",
+                Value::Pairs(vec![
+                    (column("row_days"), dtype("Int64")),
+                    (column("y"), dtype("String")),
+                ]),
+            ),
+            ("missing_columns", word("insert")),
+            ("extra_columns", word("ignore")),
+        ]
+        .into_iter()
+        .map(|(name, value)| NamedArgument::new(name, value))
+        .collect(),
+    );
+    let [first, second] = [&local as &dyn PolarsEngine, portable].map(|engine| {
+        let frame = engine
+            .read_file(&request, &options, &source)
+            .expect("read the corpus with each option");
+        let rows = engine
+            .working_rows(&request, &frame, 10, &|| false)
+            .expect("the rows of the reader")
+            .expect("its rows");
+        (
+            engine.schema(&request, &frame).expect("its schema"),
+            engine.render_preview(&request, &rows).expect("its preview"),
+        )
+    });
+    assert_eq!(first, second);
+    let names: Vec<_> = first.0.iter().map(|column| column.name()).collect();
+    assert_eq!(names, ["i", "row_days", "y"]);
+    let dtypes: Vec<_> = first.0.iter().map(|column| column.dtype()).collect();
+    assert_eq!(dtypes, [&Dtype::UInt32, &Dtype::Int64, &Dtype::String]);
+    // The first two rows of the file, whose index counts from 5, with a column of nulls for the
+    // column that the file lacks.
+    let preview = first.1.rows();
+    assert_eq!(preview.len(), 2);
+    for (row, index) in preview.iter().zip(["5", "6"]) {
+        assert_eq!(row[0].as_deref(), Some(index));
+        assert_eq!(row[2], None);
+    }
 
     // The empty table has no column and no row, in the worker as in process.
     for engine in [&local as &dyn PolarsEngine, portable] {

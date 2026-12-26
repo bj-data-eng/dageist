@@ -1,5 +1,6 @@
 //! Native access and rendering for neutral named document bindings.
 
+use std::path::Path;
 use std::sync::Arc;
 
 use dageist_catalog::allowed::{describe_columns, dtype_name};
@@ -33,14 +34,17 @@ impl InProcessEngine {
     }
 }
 
+/// Reads the column `column` of `frame`. `file` is the file of a reader whose rows `frame` gives,
+/// where there is one.
 pub(crate) fn read_column(
     engine: &InProcessEngine,
     frame: &LazyFrame,
+    file: Option<&Path>,
     column: &str,
 ) -> Result<ConnectedColumn, InputError> {
     crate::startup::ensure();
     let unreadable = |error: PolarsError| {
-        InputError::Unreadable(crate::catalog::engine_error("reading the column", error))
+        InputError::Unreadable(crate::frame::rows_error("reading the column", file, error))
     };
     // One value past the limit shows the column is too long, without reading it whole.
     let most = MAX_COLUMN_VALUES + 1;

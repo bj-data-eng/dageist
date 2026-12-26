@@ -875,11 +875,26 @@ pub enum Rule {
     /// A relative path of a reader is inside the folder of a workspace, so a query that has one
     /// needs a workspace.
     RelativePathNeedsAWorkspace,
+    /// The `n_rows` of a reader is not negative. Python takes it as an unsigned count of rows, and
+    /// raises for a negative integer when the scan is built.
+    RowCountIsUnsigned,
+    /// The `row_index_offset` of a reader beside a `row_index_name` is in the range of the row
+    /// index, a `UInt32`: Python takes it as one and raises for another integer when the scan is
+    /// built. Without a name, Polars ignores the offset, whatever it is.
+    RowIndexOffsetFitsTheIndex,
+    /// The `schema` of a reader names each column once. Python takes it as a `dict`, which keeps
+    /// one value for a key.
+    SchemaColumnsAreNamedOnce,
+    /// The `row_index_name` of a reader is not a column of its `schema`. Polars does not check it:
+    /// it puts the row index in the place of that column, with no error where it finds no column
+    /// of the file left over, such as with `extra_columns` at `ignore`, on a file with no row or
+    /// with a key that the file lacks.
+    RowIndexNameIsNoSchemaColumn,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 136] = [
+    pub const ALL: [Self; 140] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -982,8 +997,12 @@ impl Rule {
         Self::RollingKeyMatchesTheValues,
         Self::RollingMinSamplesFitsTheWindow,
         Self::RollingValuesAreNotAStruct,
+        Self::RowCountIsUnsigned,
+        Self::RowIndexNameIsNoSchemaColumn,
+        Self::RowIndexOffsetFitsTheIndex,
         Self::SampleTakesNOrAFraction,
         Self::SchemaColumnsAreInTheTable,
+        Self::SchemaColumnsAreNamedOnce,
         Self::SeedIsUnsigned,
         Self::ShiftFillMeetsTheShiftedDtype,
         Self::StrptimeDtypeIsATime,
@@ -1119,8 +1138,12 @@ impl Rule {
             Self::RollingKeyMatchesTheValues => "rolling-key-matches-the-values",
             Self::RollingMinSamplesFitsTheWindow => "rolling-min-samples-fits-the-window",
             Self::RollingValuesAreNotAStruct => "rolling-values-are-not-a-struct",
+            Self::RowCountIsUnsigned => "row-count-is-unsigned",
+            Self::RowIndexNameIsNoSchemaColumn => "row-index-name-is-no-schema-column",
+            Self::RowIndexOffsetFitsTheIndex => "row-index-offset-fits-the-index",
             Self::SampleTakesNOrAFraction => "sample-takes-n-or-a-fraction",
             Self::SchemaColumnsAreInTheTable => "schema-columns-are-in-the-table",
+            Self::SchemaColumnsAreNamedOnce => "schema-columns-are-named-once",
             Self::SeedIsUnsigned => "seed-is-unsigned",
             Self::ShiftFillMeetsTheShiftedDtype => "shift-fill-meets-the-shifted-dtype",
             Self::StrptimeDtypeIsATime => "strptime-dtype-is-a-time",

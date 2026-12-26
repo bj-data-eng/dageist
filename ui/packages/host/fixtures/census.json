@@ -1178,12 +1178,28 @@
       "statement": "`rolling_mean`, `rolling_median`, `rolling_quantile`, `rolling_std` and `rolling_var`, and their `_by` forms, do not take a `Struct`. Apply it to a field, as `struct.field(\"<name>\")` does, or to another column."
     },
     {
+      "name": "row-count-is-unsigned",
+      "statement": "`n_rows` must not be negative, because it is a count of rows. Write `0` or a larger integer, or remove `n_rows`."
+    },
+    {
+      "name": "row-index-name-is-no-schema-column",
+      "statement": "`row_index_name` must not be a column of `schema`, because Polars puts the row index in the place of that column. Give the row index a name that `schema` does not have."
+    },
+    {
+      "name": "row-index-offset-fits-the-index",
+      "statement": "`row_index_offset` beside `row_index_name` must be `0 <= n <= 2^32 - 1`, the range of the row index, a `UInt32`. Write an integer in that range."
+    },
+    {
       "name": "sample-takes-n-or-a-fraction",
       "statement": "`sample` and `list.sample` take not both `n` and `fraction`. Set one and remove the other."
     },
     {
       "name": "schema-columns-are-in-the-table",
       "statement": "`match_to_schema` refuses a column of `schema` that the table lacks. Set `missing_columns` to `insert`, or remove the column from `schema`."
+    },
+    {
+      "name": "schema-columns-are-named-once",
+      "statement": "`schema` must name each column once, as a Python `dict` holds a key once. Remove one of the two entries of the column."
     },
     {
       "name": "seed-is-unsigned",

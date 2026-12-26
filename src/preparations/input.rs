@@ -1,20 +1,50 @@
 //! A materialized working input for a transform with a single, supported source lineage.
 //! The cache owner checks the key on reuse and after collecting, before publishing rows.
 
+use std::borrow::Cow;
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use dageist_editor::document::{Document, Report, RowsError, RunError, Start};
+use dageist_editor::document::{Document, Report, RowsError, RunError, Start, reader_file};
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
-    EngineContext, EngineError, GraphEngine, Inputs, Preview, Root, StepId, Value, WorkingRows,
+    Call, EngineContext, EngineError, GraphEngine, Inputs, Preview, Root, StepId, Value,
+    WorkingRows,
 };
-use dageist_graph::{Body, File, NodeId, Reference};
+use dageist_graph::{Body, File, Node, NodeId, Reference};
 
 use crate::source_stamp::{SourceIdentity, SourceVersion};
 use crate::{Bindings, Session};
 
 const MAX_ANCESTORS: usize = 32;
+
+/// What gives the first rows of a lineage, which is a file.
+#[derive(Clone, Debug, PartialEq)]
+enum RowSource<'a> {
+    /// The file of a Source node.
+    Source(Cow<'a, File>),
+    /// The reader of the start of a transform's query, and the path that it reads.
+    Reader { call: Cow<'a, Call>, path: PathBuf },
+}
+
+impl RowSource<'_> {
+    fn path(&self) -> &Path {
+        match self {
+            Self::Source(file) => Path::new(&file.path),
+            Self::Reader { path, .. } => path,
+        }
+    }
+
+    fn into_owned(self) -> RowSource<'static> {
+        match self {
+            Self::Source(file) => RowSource::Source(Cow::Owned(file.into_owned())),
+            Self::Reader { call, path } => RowSource::Reader {
+                call: Cow::Owned(call.into_owned()),
+                path,
+            },
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 struct Ancestor {
@@ -24,12 +54,13 @@ struct Ancestor {
 }
 
 /// The checked dependencies of a target's working input. The target's own document is applied
-/// to that input and can change without rebuilding it.
+/// to that input and can change without rebuilding it, but for its reader, which gives the input
+/// where the target's query starts from one.
 #[derive(Clone, Debug)]
 pub(super) struct Key {
     target: NodeId,
     source: NodeId,
-    file: File,
+    rows: RowSource<'static>,
     version: SourceVersion,
     ancestors: Vec<Ancestor>,
 }
@@ -38,7 +69,7 @@ impl PartialEq for Key {
     fn eq(&self, other: &Self) -> bool {
         self.target == other.target
             && self.source == other.source
-            && self.file == other.file
+            && self.rows == other.rows
             && self.ancestors == other.ancestors
             && self.version.identity() == other.version.identity()
     }
@@ -49,11 +80,11 @@ impl Key {
     /// are each one `LazyFrame` method without `methods`.
     pub(super) fn read(session: &Session, target: &NodeId) -> Option<Self> {
         let lineage = Lineage::supported(session, target)?;
-        let version = SourceVersion::observe(Path::new(&lineage.file.path))?;
+        let version = SourceVersion::observe(lineage.rows.path())?;
         Some(Self {
             target: target.clone(),
             source: lineage.source.clone(),
-            file: lineage.file.clone(),
+            rows: lineage.rows.into_owned(),
             version,
             ancestors: lineage
                 .ancestors
@@ -73,7 +104,7 @@ impl Key {
             return false;
         };
         self.source == *lineage.source
-            && self.file == *lineage.file
+            && self.rows == lineage.rows
             && self.ancestors.len() == lineage.ancestors.len()
             && self.ancestors.iter().zip(lineage.ancestors).all(
                 |(before, (node, revision, document))| {
@@ -85,7 +116,7 @@ impl Key {
     }
 
     pub(super) fn source_matches_publication(&self) -> bool {
-        SourceVersion::observe(Path::new(&self.file.path)).as_ref() == Some(&self.version)
+        SourceVersion::observe(self.rows.path()).as_ref() == Some(&self.version)
     }
 
     #[cfg(all(test, any(unix, windows)))]
@@ -97,8 +128,7 @@ impl Key {
     /// Parent change times matter during collection, since a transient swap could affect the
     /// rows read, but once collected an unrelated change under a directory is harmless.
     pub(super) fn source_is_current(&self) -> bool {
-        SourceIdentity::observe(Path::new(&self.file.path)).as_ref()
-            == Some(self.version.identity())
+        SourceIdentity::observe(self.rows.path()).as_ref() == Some(self.version.identity())
     }
 
     /// Whether a saved document edit changes a target's possible working input.
@@ -122,12 +152,12 @@ impl Key {
 #[derive(PartialEq)]
 struct Lineage<'a> {
     source: &'a NodeId,
-    file: &'a File,
+    rows: RowSource<'a>,
     ancestors: Vec<(&'a NodeId, u64, &'a Document)>,
 }
 
 impl<'a> Lineage<'a> {
-    fn supported(session: &'a Session, target: &NodeId) -> Option<Self> {
+    fn supported(session: &'a Session, target: &'a NodeId) -> Option<Self> {
         let lineage = Self::of(session, target)?;
         lineage
             .ancestors
@@ -136,36 +166,52 @@ impl<'a> Lineage<'a> {
             .then_some(lineage)
     }
 
-    /// The lineage of `target` from the source that its rows come from. A transform whose query
-    /// gives its table at its start reads no rows of a source, whatever is connected to it, so
-    /// neither it nor a transform after it has a lineage. No rows are prepared for a query that
-    /// starts from a reader, or for one after it: each run reads the reader's file (#615).
-    fn of(session: &'a Session, target: &NodeId) -> Option<Self> {
-        let (document, _) = session.document(target)?;
-        if *document.start() != Start::ConnectedTable {
-            return None;
-        }
+    /// The lineage of `target` from the node whose file its rows come from: a Source node, or a
+    /// transform whose query starts from a reader, `target` itself among them. A transform whose
+    /// query starts from an empty table reads no rows of a file, whatever is connected to it, so
+    /// neither it nor a transform after it has a lineage.
+    fn of(session: &'a Session, target: &'a NodeId) -> Option<Self> {
         let graph = session.graph();
-        let mut node = table_of(graph.node(target)?.body())?;
+        let mut node = target;
+        let (mut document, _) = session.document(node)?;
         let mut ancestors = Vec::new();
         loop {
             let body = graph.node(node)?.body();
-            if let Body::Source { file: Some(file) } = body {
+            match document.start() {
+                Start::ConnectedTable => {}
+                Start::Reader(reader) => {
+                    // A reader reads no connected table and takes no connected input: beside a
+                    // table it is refused, and prepared rows are run with no input.
+                    if !matches!(body, Body::Transform { table: None, inputs } if inputs.is_empty())
+                    {
+                        return None;
+                    }
+                    let path = reader_file(reader.call(), session.folder()).ok()?;
+                    return Some(Self {
+                        source: node,
+                        rows: RowSource::Reader {
+                            call: Cow::Borrowed(reader.call()),
+                            path,
+                        },
+                        ancestors,
+                    });
+                }
+                Start::Empty => return None,
+            }
+            let upstream = table_of(body)?;
+            if let Some(Body::Source { file: Some(file) }) = graph.node(upstream).map(Node::body) {
                 return Some(Self {
-                    source: node,
-                    file,
+                    source: upstream,
+                    rows: RowSource::Source(Cow::Borrowed(file)),
                     ancestors,
                 });
             }
             if ancestors.len() == MAX_ANCESTORS {
                 return None;
             }
-            let upstream = table_of(body)?;
-            let (document, revision) = session.document(node)?;
-            if *document.start() != Start::ConnectedTable {
-                return None;
-            }
-            ancestors.push((node, revision, document));
+            let (read, revision) = session.document(upstream)?;
+            document = read;
+            ancestors.push((upstream, revision, document));
             node = upstream;
         }
     }
@@ -499,31 +545,129 @@ pub(super) mod tests {
         assert!(!key.matches_session(&session));
     }
 
-    #[test]
-    fn a_query_that_starts_from_a_reader_has_no_key_nor_has_a_transform_after_it() {
-        let files = Directory::new();
-        let path = files.file("source.csv", "value\n1\n");
-        let mut session = Session::new(1);
-        let source = add_source(&mut session, &path);
-        let ancestor = add(&mut session, Kind::Transform, Some(&source));
-        let target = add(&mut session, Kind::Transform, Some(&ancestor));
-        let connected = session.clone();
+    /// The start of a reader of `path`, which is given `arguments` beside its source.
+    fn reader_of(path: &str, arguments: Vec<NamedArgument>) -> Start {
+        let mut given = vec![NamedArgument::new("source", Value::Path(path.to_owned()))];
+        given.extend(arguments);
         let reader = Reader::new(
             StepId::new("scan_parquet").expect("an identifier"),
-            Call::from_parts(
-                "polars.scan_parquet",
-                vec![NamedArgument::new(
-                    "source",
-                    Value::Path("/data.parquet".to_owned()),
-                )],
-            ),
+            Call::from_parts("polars.scan_parquet", given),
         )
         .expect("a reader");
-        for node in [&target, &ancestor] {
-            let mut session = connected.clone();
-            set_start(&mut session, node, Start::Reader(reader.clone()));
+        Start::Reader(reader)
+    }
+
+    /// A reader's node and a transform after it, in a session of the folder of `files`.
+    fn after_a_reader(files: &Directory, start: Start) -> (Session, NodeId, NodeId) {
+        let mut session = Session::new(1).in_folder(files.path.clone());
+        let made = add(&mut session, Kind::Transform, None);
+        set_start(&mut session, &made, start);
+        let target = add(&mut session, Kind::Transform, Some(&made));
+        (session, made, target)
+    }
+
+    #[test]
+    fn the_key_of_a_query_after_a_reader_holds_its_call_its_path_and_its_file() {
+        let files = Directory::new();
+        let path = files.file("data.parquet", "one");
+        files.file("other.parquet", "two");
+        let (session, made, target) = after_a_reader(&files, reader_of("data.parquet", Vec::new()));
+        // The reader's node is the target of its own query, and the start of the lineage of the
+        // transform after it.
+        let own = Key::read(&session, &made).expect("the reader's own query");
+        let after = Key::read(&session, &target).expect("a transform after a reader");
+        assert!(own.depends_on(&made) && after.depends_on(&made));
+        assert!(!after.depends_on(&target));
+
+        // A step of the target applies to the prepared rows and is no part of the key, but a step
+        // of the reader's node is part of the key of the transform after it.
+        let mut edited = session.clone();
+        set_steps(&mut edited, &target, "LazyFrame.reverse");
+        assert!(after.is_current(&edited));
+        let revision = edited.document(&made).expect("a transform").1;
+        edited
+            .edit_document(&made, revision, |document| {
+                let Start::Reader(reader) = document.start() else {
+                    panic!("a reader");
+                };
+                Ok::<_, std::convert::Infallible>(
+                    one_step("LazyFrame.reverse")
+                        .with_start(Start::Reader(reader.clone()))
+                        .expect("identifiers of their own"),
+                )
+            })
+            .expect("the current document revision")
+            .expect("a valid document edit");
+        assert!(own.is_current(&edited));
+        assert!(!after.is_current(&edited));
+
+        // Each change of the reader changes both keys: its path, and an argument of it, also for
+        // the reader's own query, whose document is no part of the key.
+        let rows = vec![NamedArgument::new("n_rows", Value::Integer(1))];
+        for start in [
+            reader_of("other.parquet", Vec::new()),
+            reader_of("data.parquet", rows),
+        ] {
+            let mut changed = session.clone();
+            set_start(&mut changed, &made, start);
+            assert!(!own.matches_session(&changed));
+            assert!(!after.matches_session(&changed));
+            assert!(Key::read(&changed, &made).is_some_and(|key| key != own));
+            assert!(Key::read(&changed, &target).is_some_and(|key| key != after));
+        }
+
+        // A change of the file drops the rows, though the path and the call stay.
+        fs::write(&path, "another").expect("the file is replaced");
+        assert!(!own.source_is_current() && !after.source_is_current());
+        assert!(Key::read(&session, &made).is_some_and(|key| key != own));
+    }
+
+    #[test]
+    fn a_reader_whose_query_cannot_be_prepared_has_no_key() {
+        let files = Directory::new();
+        let path = files.file("data.parquet", "one");
+        let absolute = path.to_str().expect("a UTF-8 path");
+        // A reader reads no connected table, so a table connected beside it is refused.
+        let mut session = Session::new(1).in_folder(files.path.clone());
+        let source = add_source(&mut session, &files.file("source.csv", "value\n1\n"));
+        let made = add(&mut session, Kind::Transform, Some(&source));
+        set_start(&mut session, &made, reader_of(absolute, Vec::new()));
+        assert!(Key::read(&session, &made).is_none());
+
+        // A path that a rule refuses, an argument that a rule refuses and a path of no file.
+        let negative = vec![NamedArgument::new("n_rows", Value::Integer(-1))];
+        for start in [
+            reader_of("../data.parquet", Vec::new()),
+            reader_of(absolute, negative),
+            reader_of("missing.parquet", Vec::new()),
+        ] {
+            let (session, made, target) = after_a_reader(&files, start);
+            assert!(Key::read(&session, &made).is_none());
             assert!(Key::read(&session, &target).is_none());
         }
+
+        // An empty start reads no file, so it has no rows to prepare.
+        let (session, made, target) = after_a_reader(&files, Start::Empty);
+        assert!(Key::read(&session, &made).is_none());
+        assert!(Key::read(&session, &target).is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_reader_of_a_file_reached_by_a_link_is_not_eligible_for_preparation() {
+        use std::os::unix::fs::symlink;
+
+        let files = Directory::new();
+        files.file("data.parquet", "one");
+        symlink(
+            files.path.join("data.parquet"),
+            files.path.join("alias.parquet"),
+        )
+        .expect("a file alias");
+        let (session, made, _) = after_a_reader(&files, reader_of("data.parquet", Vec::new()));
+        assert!(Key::read(&session, &made).is_some());
+        let (session, made, _) = after_a_reader(&files, reader_of("alias.parquet", Vec::new()));
+        assert!(Key::read(&session, &made).is_none());
     }
 
     #[test]

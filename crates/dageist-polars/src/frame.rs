@@ -8,12 +8,12 @@ use std::path::{Path, PathBuf};
 use dageist_engine_contract::{Call, EngineError, FileFormat, PARAMETER_DTYPES, Schema, Value};
 use polars::prelude::{
     AnyValue, DataFrame, DataType, IdxSize, IntoLazy, LazyCsvReader, LazyFileListReader, LazyFrame,
-    PlRefPath, Scalar, ScanArgsParquet, StrptimeOptions, col, df,
+    PlRefPath, PolarsError, Scalar, ScanArgsParquet, StrptimeOptions, col, df,
 };
 
 use crate::catalog::{Argument, Arguments, Build, builder};
 use crate::execution::admit_reader;
-use crate::polars_types::from_polars_schema;
+use crate::polars_types::{from_polars_schema, try_to_polars_dtype};
 
 /// The empty table, of zero columns and zero rows, as `pl.LazyFrame()` gives.
 pub(crate) fn empty() -> LazyFrame {
@@ -43,8 +43,8 @@ pub(crate) fn read(reader: &Call, path: &Path) -> Result<LazyFrame, EngineError>
     Ok(frame)
 }
 
-/// The arguments that the builder of the reader entry of `reader` is given. Each parameter that
-/// a reader entry offers takes a path.
+/// The arguments that the builder of the reader entry of `reader` is given: each literal that a
+/// parameter of a reader entry takes.
 ///
 /// An argument of another value is an error that names its parameter, so that no argument is left
 /// out of the scan.
@@ -52,18 +52,46 @@ fn arguments_of(reader: &Call) -> Result<Vec<(&str, Argument)>, EngineError> {
     reader
         .arguments()
         .iter()
-        .map(|given| match given.value() {
-            Value::Path(path) => Ok((given.parameter(), Argument::Path(path.clone()))),
-            _ => Err(EngineError::request(
-                "",
-                format!(
-                    "the engine cannot give the argument `{}` to the builder of `{}`",
-                    given.parameter(),
-                    reader.entry_id()
-                ),
-            )),
+        .map(|given| {
+            let argument = literal(given.value())?.ok_or_else(|| {
+                EngineError::request(
+                    "",
+                    format!(
+                        "the engine cannot give the argument `{}` to the builder of `{}`",
+                        given.parameter(),
+                        reader.entry_id()
+                    ),
+                )
+            })?;
+            Ok((given.parameter(), argument))
         })
         .collect()
+}
+
+/// The argument of a literal `value` of a reader, or `None` for a value that no parameter of a
+/// reader entry takes.
+fn literal(value: &Value) -> Result<Option<Argument>, EngineError> {
+    Ok(Some(match value {
+        Value::Path(path) => Argument::Path(path.clone()),
+        Value::Integer(integer) => Argument::Integer(*integer),
+        Value::String(string) => Argument::String(string.clone()),
+        Value::Choice(word) => Argument::Choice(word.clone()),
+        Value::Columns(names) => Argument::Columns(names.clone()),
+        Value::Dtype(dtype) => {
+            Argument::Dtype(try_to_polars_dtype(dtype.as_dtype()).map_err(EngineError::backend)?)
+        }
+        Value::Pairs(pairs) => {
+            let mut built = Vec::with_capacity(pairs.len());
+            for (key, value) in pairs {
+                let (Some(key), Some(value)) = (literal(key)?, literal(value)?) else {
+                    return Ok(None);
+                };
+                built.push((key, value));
+            }
+            Argument::Pairs(built)
+        }
+        _ => return Ok(None),
+    }))
 }
 
 /// Opens the regular file at `path`.
@@ -167,8 +195,10 @@ pub(crate) fn schema(frame: &LazyFrame) -> Result<Schema, EngineError> {
 }
 
 /// Collects the first rows unless a stop is signaled immediately before native collection.
+/// `file` is the file of a reader whose rows `frame` gives, where there is one.
 pub(crate) fn working_until(
     frame: &LazyFrame,
+    file: Option<&Path>,
     rows: usize,
     stop: &dyn Fn() -> bool,
 ) -> Result<Option<DataFrame>, EngineError> {
@@ -176,7 +206,7 @@ pub(crate) fn working_until(
     if stop() {
         return Ok(None);
     }
-    collect_working(working).map(Some)
+    collect_working(working, file).map(Some)
 }
 
 fn working_plan(frame: &LazyFrame, rows: usize) -> LazyFrame {
@@ -186,10 +216,24 @@ fn working_plan(frame: &LazyFrame, rows: usize) -> LazyFrame {
         .limit(IdxSize::try_from(rows).unwrap_or(IdxSize::MAX))
 }
 
-fn collect_working(working: LazyFrame) -> Result<DataFrame, EngineError> {
+fn collect_working(working: LazyFrame, file: Option<&Path>) -> Result<DataFrame, EngineError> {
     working
         .collect()
-        .map_err(|error| crate::catalog::engine_error("collecting the working rows", error))
+        .map_err(|error| rows_error("collecting the working rows", file, error))
+}
+
+/// The error of `operation`, which collected rows of a frame. It names `file`, the file of a
+/// reader whose rows the frame gives: the scan of a reader checks no limit, so its error is
+/// Polars' or the file's.
+pub(crate) fn rows_error(
+    operation: &'static str,
+    file: Option<&Path>,
+    error: PolarsError,
+) -> EngineError {
+    match file {
+        Some(file) => EngineError::with_backend(operation, OfFile::new(file, error)),
+        None => crate::catalog::engine_error(operation, error),
+    }
 }
 
 /// The value `text` is as a value of `dtype`, one of [`PARAMETER_DTYPES`].
@@ -258,12 +302,12 @@ mod tests {
             "polars.scan_parquet",
             vec![
                 NamedArgument::new("source", Value::Path("/data.parquet".to_owned())),
-                NamedArgument::new("n_rows", Value::Integer(1)),
+                NamedArgument::new("n_rows", Value::Boolean(Some(true))),
             ],
         );
         let error = arguments_of(&call)
             .err()
-            .expect("an integer is not given to a builder");
+            .expect("a Boolean is not given to a builder");
         assert!(
             error.to_string().contains(
                 "the engine cannot give the argument `n_rows` to the builder of \
@@ -278,10 +322,10 @@ mod tests {
         use polars::prelude::{DataFrame, IntoLazy, col};
 
         let frame = DataFrame::empty().lazy().select([col("missing")]);
-        assert!(working_until(&frame, 1, &|| true).unwrap().is_none());
+        assert!(working_until(&frame, None, 1, &|| true).unwrap().is_none());
 
-        let ordinary = collect_working(working_plan(&frame, 1)).unwrap_err();
-        let uninterrupted = working_until(&frame, 1, &|| false).unwrap_err();
+        let ordinary = collect_working(working_plan(&frame, 1), None).unwrap_err();
+        let uninterrupted = working_until(&frame, None, 1, &|| false).unwrap_err();
         assert_eq!(ordinary.to_string(), uninterrupted.to_string());
     }
 
