@@ -93,7 +93,56 @@ fn scan_parquet_offers_what_it_reads_and_refuses_each_argument_it_holds_with_the
         ("_source_sizes", Held::Private),
         ("_resolve_heavy_sources", Held::Private),
     ];
-    let entry = entry("polars.scan_parquet").expect("a reader entry");
+    offers_and_holds("polars.scan_parquet", &expected, &held);
+}
+
+#[test]
+fn scan_csv_offers_what_splits_its_text_and_refuses_each_argument_it_holds_with_the_reason() {
+    let expected = [
+        "source",
+        "has_header",
+        "separator",
+        "comment_prefix",
+        "quote_char",
+        "skip_rows",
+        "skip_lines",
+        "ignore_errors",
+        "n_rows",
+        "encoding",
+        "skip_rows_after_header",
+        "row_index_name",
+        "row_index_offset",
+        "eol_char",
+        "truncate_ragged_lines",
+        "raise_if_empty",
+    ];
+    let held = [
+        ("schema", Held::NotYetOffered),
+        ("schema_overrides", Held::NotYetOffered),
+        ("null_values", Held::NotYetOffered),
+        ("empty_string_is_null", Held::NotYetOffered),
+        ("with_column_names", Held::PythonObject),
+        ("infer_schema", Held::NotYetOffered),
+        ("infer_schema_length", Held::NotYetOffered),
+        ("infer_schema_files", Held::SeveralFiles),
+        ("low_memory", Held::RunChoice),
+        ("try_parse_dates", Held::NotYetOffered),
+        ("new_columns", Held::NotYetOffered),
+        ("decimal_comma", Held::NotYetOffered),
+        ("glob", Held::SeveralFiles),
+        ("storage_options", Held::Credential),
+        ("credential_provider", Held::Credential),
+        ("include_file_paths", Held::MachinePath),
+        ("extra_columns", Held::NotYetOffered),
+        ("missing_columns", Held::NotYetOffered),
+    ];
+    offers_and_holds("polars.scan_csv", &expected, &held);
+}
+
+/// Holds the reader entry `id` to the parameters that it offers, in the order of Python's
+/// signature, and to those that it holds, each refused with its reason.
+fn offers_and_holds(id: &str, expected: &[&str], held: &[(&str, Held)]) {
+    let entry = entry(id).expect("a reader entry");
     let offered: Vec<&str> = entry
         .parameters()
         .iter()
@@ -102,7 +151,7 @@ fn scan_parquet_offers_what_it_reads_and_refuses_each_argument_it_holds_with_the
         .collect();
     assert_eq!(offered, expected);
     assert_eq!(entry.parameters().len(), expected.len() + held.len());
-    for (name, why) in held {
+    for &(name, why) in held {
         let refused = validate_arguments(entry, &[(name, Given)]).expect_err(name);
         let error = BuildError::from(refused);
         assert!(

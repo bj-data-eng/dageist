@@ -875,8 +875,9 @@ pub enum Rule {
     /// A relative path of a reader is inside the folder of a workspace, so a query that has one
     /// needs a workspace.
     RelativePathNeedsAWorkspace,
-    /// The `n_rows` of a reader is not negative. Python takes it as an unsigned count of rows, and
-    /// raises for a negative integer when the scan is built.
+    /// The counts of rows and of lines of a reader, such as `n_rows` and `skip_rows`, are not
+    /// negative. Python takes each as an unsigned integer, and raises for a negative integer when
+    /// the scan is built.
     RowCountIsUnsigned,
     /// The `row_index_offset` of a reader beside a `row_index_name` is in the range of the row
     /// index, a `UInt32`: Python takes it as one and raises for another integer when the scan is
@@ -890,11 +891,24 @@ pub enum Rule {
     /// of the file left over, such as with `extra_columns` at `ignore`, on a file with no row or
     /// with a key that the file lacks.
     RowIndexNameIsNoSchemaColumn,
+    /// The `separator` and the `eol_char` of a CSV reader are one byte each, and its
+    /// `quote_char` one byte or empty, which turns quoting off. Polars splits a file at single
+    /// bytes. Python refuses a longer `separator` or `quote_char` when the scan is built. It gives
+    /// Polars the first byte of a longer `eol_char`, with no error.
+    CsvByteIsOneByte,
+    /// The `quote_char` of a CSV reader, where it is not empty, is neither its `separator` nor its
+    /// `eol_char`, their defaults included. Polars does not check it, and reads the same byte as a
+    /// quote and as the end of a field or a line, which can lose rows with no error. A `separator`
+    /// that is the `eol_char` is not refused.
+    QuoteCharDiffers,
+    /// The `comment_prefix` of a CSV reader is not empty. Polars reads each line as a comment of
+    /// an empty prefix, and gives a table of no rows where `raise_if_empty` is `False`.
+    CommentPrefixIsNotEmpty,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 140] = [
+    pub const ALL: [Self; 143] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -917,11 +931,13 @@ impl Rule {
         Self::AsofToleranceIsNotScaled,
         Self::BoundNeedsADtype,
         Self::ColumnPlaceIsInTheTable,
+        Self::CommentPrefixIsNotEmpty,
         Self::ConcatArrMeetsOneDtype,
         Self::ConcatCastsToTheSupertype,
         Self::ConcatDecimalsAreOneDtype,
         Self::ConcatTakesNoStrict,
         Self::ConditionPredicateIsBoolean,
+        Self::CsvByteIsOneByte,
         Self::DateDiffTakesDatesOrTimes,
         Self::DecimalScaleIsInRange,
         Self::DurationIsValid,
@@ -986,6 +1002,7 @@ impl Rule {
         Self::PivotAggregateGivesOneValue,
         Self::PivotAggregateReadsNoColumn,
         Self::PlaceIsNotAStruct,
+        Self::QuoteCharDiffers,
         Self::RangeIsValid,
         Self::ReinterpretTakesSignedOrADtype,
         Self::RelativePathHasPlainParts,
@@ -1042,10 +1059,12 @@ impl Rule {
     pub const fn name(self) -> &'static str {
         match self {
             Self::ColumnPlaceIsInTheTable => "column-place-is-in-the-table",
+            Self::CommentPrefixIsNotEmpty => "comment-prefix-is-not-empty",
             Self::OneOrZeroFitsTheDtype => "one-or-zero-fits-the-dtype",
             Self::PivotAggregateReadsNoColumn => "pivot-aggregate-reads-no-column",
             Self::PivotAggregateGivesOneValue => "pivot-aggregate-gives-one-value",
             Self::ConditionPredicateIsBoolean => "condition-predicate-is-boolean",
+            Self::CsvByteIsOneByte => "csv-byte-is-one-byte",
             Self::DateDiffTakesDatesOrTimes => "date-diff-takes-dates-or-times",
             Self::ArrayWidthIsALiteral => "array-width-is-a-literal",
             Self::TimeRangeBoundIsNoStruct => "time-range-bound-is-no-struct",
@@ -1138,6 +1157,7 @@ impl Rule {
             Self::RollingKeyMatchesTheValues => "rolling-key-matches-the-values",
             Self::RollingMinSamplesFitsTheWindow => "rolling-min-samples-fits-the-window",
             Self::RollingValuesAreNotAStruct => "rolling-values-are-not-a-struct",
+            Self::QuoteCharDiffers => "quote-char-differs",
             Self::RowCountIsUnsigned => "row-count-is-unsigned",
             Self::RowIndexNameIsNoSchemaColumn => "row-index-name-is-no-schema-column",
             Self::RowIndexOffsetFitsTheIndex => "row-index-offset-fits-the-index",

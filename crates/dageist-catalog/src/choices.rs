@@ -120,5 +120,8 @@ pub const NULL_BEHAVIOR: &[&str] = &["ignore", "drop"];
 /// The words Python's `normalize` takes for `form`, which Python checks before it asks Polars: the
 /// four forms of the Unicode normalization.
 pub const UNICODE_FORM: &[&str] = &["NFC", "NFKC", "NFD", "NFKD"];
+/// The words Python's `scan_csv` takes for `encoding`: whether bytes that are not UTF-8 are an
+/// error or replaced.
+pub const CSV_ENCODING: &[&str] = &["utf8", "utf8-lossy"];
 /// The words Python's `encode` takes for `encoding`, which Python checks before it asks Polars.
 pub const STRING_ENCODING: &[&str] = &["hex", "base64"];

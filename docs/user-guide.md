@@ -381,8 +381,8 @@ outside the workspace stays absolute. Put the data files of a workspace in its
 `data/` folder. git ignores this folder, so the history holds the graph and not
 the data.
 
-A `start` with a `reader` reads a Parquet file. The reader has an `id` that no
-step has, and a call of `polars.scan_parquet`:
+A `start` with a `reader` reads a Parquet or a CSV file. The reader has an `id`
+that no step has, and a call of `polars.scan_parquet` or `polars.scan_csv`:
 
 ```json
 {
@@ -426,6 +426,35 @@ dageist refuses a negative `n_rows`, a `row_index_offset` out of the range
 twice and a `row_index_name` that is also a column of `schema`. With `schema`,
 Polars reads the columns from the argument and not from the file. So a file that
 is broken shows its columns, and reading its rows fails.
+
+Beside `source`, `polars.scan_csv` takes these arguments, as Python's
+`pl.scan_csv` does:
+
+| Argument | Value in `steps.json` | Effect |
+| --- | --- | --- |
+| `has_header` | `{ "boolean": false }` | Name the columns `column_0`, `column_1` and so on, and read the first line as a row. The default is `true`. |
+| `separator` | `{ "string": ";" }` | Split the fields at this byte. The default is `,`. |
+| `quote_char` | `{ "string": "'" }` | Quote fields with this byte. An empty string turns quoting off. The default is `"`. |
+| `eol_char` | `{ "string": ";" }` | End each line at this byte. The default is `\n`. |
+| `comment_prefix` | `{ "string": "#" }` | Skip each line that begins with this string. |
+| `skip_rows` | `{ "integer": 1 }` | Skip this many CSV rows before the header. A comment line is no row. |
+| `skip_lines` | `{ "integer": 1 }` | Skip this many lines before the header, quoted line ends included. |
+| `skip_rows_after_header` | `{ "integer": 1 }` | Skip this many rows after the header. |
+| `n_rows` | `{ "integer": 100 }` | Read the first `n` rows of the file. |
+| `row_index_name` | `{ "string": "i" }` | Insert a first column of this name that numbers the rows. |
+| `row_index_offset` | `{ "integer": 1 }` | Number the rows from this integer. It has no effect without `row_index_name`. |
+| `encoding` | `{ "choice": "utf8-lossy" }` | Replace bytes that are not UTF-8. The default, `utf8`, refuses the rows. |
+| `truncate_ragged_lines` | `{ "boolean": true }` | Drop the fields of a line past the header. By default, such a line is refused. |
+| `raise_if_empty` | `{ "boolean": false }` | Give an empty file as a table of no column. By default, an empty file is refused. |
+| `ignore_errors` | `{ "boolean": true }` | Give a value that does not parse as null. |
+
+Polars reads the dtypes from the first 100 rows of the file. Polars
+decompresses a gzip, zlib or zstd file and reads the text inside it.
+dageist refuses a `separator` or an `eol_char` that is not one byte, and a
+`quote_char` of more than one byte. It refuses a `quote_char` that is the byte of
+the `separator` or of the `eol_char`, an empty `comment_prefix`, a negative count
+of rows or lines and a `row_index_offset` out of its range. The other arguments
+of `pl.scan_csv` stay at their defaults.
 
 No command and no control writes a reader, and the step editor does not draw
 one. To give a transform a reader, do these steps:

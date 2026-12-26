@@ -5,7 +5,7 @@
 //! expected strings are written by hand from the form the crate documents.
 
 use dageist_editor::document::{Document, Start};
-use dageist_engine_contract::{NamedArgument, TimeZonePolicy};
+use dageist_engine_contract::{NamedArgument, TimeZonePolicy, Value};
 use dageist_text::{Problem, ReadError, read, write};
 
 /// A step of `entry` given `arguments`, as a document's JSON holds it.
@@ -317,7 +317,7 @@ fn a_reader_that_python_reads_otherwise_is_refused() {
     );
     for text in [
         "lf.scan_parquet(\"a.parquet\")",
-        "pl.scan_csv(\"a.csv\")",
+        "pl.scan_ipc(\"a.arrow\")",
         "pl.scan_parquet",
     ] {
         refused(text);
@@ -325,5 +325,50 @@ fn a_reader_that_python_reads_otherwise_is_refused() {
     // The reader and a step may not share a name.
     refused(
         "(\n    # step: a\n    pl.scan_parquet(\"a.parquet\")\n    # step: a\n    .head(5)\n)\n",
+    );
+}
+
+/// Each argument that `scan_csv` offers is written by its name, a byte of a line end or a tab with
+/// its escape and an unset Boolean as `None`, and read back.
+#[test]
+fn each_argument_of_a_csv_reader_is_written_by_its_name_and_read_back() {
+    let text = "pl.scan_csv(\n    \"a.csv\",\n    has_header=False,\n    separator=\"\\t\",\n    comment_prefix=\"//\",\n    quote_char=\"'\",\n    skip_rows=1,\n    skip_lines=2,\n    ignore_errors=True,\n    n_rows=3,\n    encoding=\"utf8-lossy\",\n    skip_rows_after_header=4,\n    row_index_name=\"i\",\n    row_index_offset=5,\n    eol_char=\"\\n\",\n    truncate_ragged_lines=None,\n    raise_if_empty=True,\n)\n";
+    let held = read_back(text);
+    let Start::Reader(reader) = held.start() else {
+        panic!("a reader");
+    };
+    let given: Vec<(&str, &Value)> = reader
+        .call()
+        .arguments()
+        .iter()
+        .map(|argument| (argument.parameter(), argument.value()))
+        .collect();
+    let string = |value: &str| Value::String(value.to_owned());
+    assert_eq!(reader.call().entry_id(), "polars.scan_csv");
+    assert_eq!(
+        given,
+        [
+            ("source", &Value::Path("a.csv".to_owned())),
+            ("has_header", &Value::Boolean(Some(false))),
+            ("separator", &string("\t")),
+            ("comment_prefix", &string("//")),
+            ("quote_char", &string("'")),
+            ("skip_rows", &Value::Integer(1)),
+            ("skip_lines", &Value::Integer(2)),
+            ("ignore_errors", &Value::Boolean(Some(true))),
+            ("n_rows", &Value::Integer(3)),
+            ("encoding", &Value::Choice("utf8-lossy".to_owned())),
+            ("skip_rows_after_header", &Value::Integer(4)),
+            ("row_index_name", &string("i")),
+            ("row_index_offset", &Value::Integer(5)),
+            ("eol_char", &string("\n")),
+            ("truncate_ragged_lines", &Value::Boolean(None)),
+            ("raise_if_empty", &Value::Boolean(Some(true))),
+        ]
+    );
+    written_as(&held, text);
+    written_as(
+        &read_back("pl.scan_csv(\"a*.csv\", glob=False)\n"),
+        "pl.scan_csv(\"a*.csv\", glob=False)\n",
     );
 }

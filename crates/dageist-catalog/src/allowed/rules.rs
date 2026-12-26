@@ -767,10 +767,10 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::RelativePathHasPlainParts => {
             "A relative path must be names joined by `/`, with no `.` part and no empty part. Write the folder names and the file name, with one `/` between them."
         }
-        // Python takes `n_rows` as an unsigned integer, and raises for a negative one when the
-        // scan is built.
+        // Python takes each count of a reader, such as `n_rows` and `skip_rows`, as an unsigned
+        // integer, and raises for a negative one when the scan is built.
         Rule::RowCountIsUnsigned => {
-            "`n_rows` must not be negative, because it is a count of rows. Write `0` or a larger integer, or remove `n_rows`."
+            "A count of rows or of lines must not be negative, because Python takes it as an unsigned integer. Write `0` or a larger integer, or remove the argument."
         }
         // Python takes the offset of a named row index as an unsigned integer of the row index,
         // and raises for one out of its range when the scan is built.
@@ -787,6 +787,23 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // or with a key that the file lacks.
         Rule::RowIndexNameIsNoSchemaColumn => {
             "`row_index_name` must not be a column of `schema`, because Polars puts the row index in the place of that column. Give the row index a name that `schema` does not have."
+        }
+        // Polars' CSV reader holds the separator, the quote and the end of a line as one byte
+        // each. Python refuses a longer `separator` or `quote_char` when the scan is built, and
+        // gives Polars the first byte of a longer `eol_char`, with no error.
+        Rule::CsvByteIsOneByte => {
+            "`separator` and `eol_char` must be one byte each, and `quote_char` one byte or empty, because Polars splits a CSV file at single bytes. Write one ASCII character."
+        }
+        // Polars does not check a byte that is both the quote and the separator, or the quote and
+        // the end of a line: it loses rows with no error, or refuses them. It reads a separator
+        // that is the end of a line as one column.
+        Rule::QuoteCharDiffers => {
+            "`quote_char` must differ from `separator` and from `eol_char`, their defaults included, because one byte cannot both quote a field and end a field or a line. Change one of them, or write an empty `quote_char` to turn quoting off."
+        }
+        // Polars reads each line that begins with the prefix as a comment, and each line begins
+        // with the empty string.
+        Rule::CommentPrefixIsNotEmpty => {
+            "`comment_prefix` must not be empty, because each line begins with the empty string and would be a comment. Write the characters that begin a comment line, or remove `comment_prefix`."
         }
         // A session without a workspace has no folder that a relative path is inside.
         Rule::RelativePathNeedsAWorkspace => {
@@ -1025,6 +1042,9 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::PathHasNoParentPart
         | Rule::RelativePathHasPlainParts
         | Rule::RelativePathNeedsAWorkspace
+        | Rule::CsvByteIsOneByte
+        | Rule::QuoteCharDiffers
+        | Rule::CommentPrefixIsNotEmpty
         | Rule::RowCountIsUnsigned
         | Rule::RowIndexOffsetFitsTheIndex
         | Rule::SchemaColumnsAreNamedOnce
@@ -2889,6 +2909,9 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::PathHasNoParentPart
         | Rule::RelativePathHasPlainParts
         | Rule::RelativePathNeedsAWorkspace
+        | Rule::CsvByteIsOneByte
+        | Rule::QuoteCharDiffers
+        | Rule::CommentPrefixIsNotEmpty
         | Rule::RowCountIsUnsigned
         | Rule::RowIndexOffsetFitsTheIndex
         | Rule::SchemaColumnsAreNamedOnce

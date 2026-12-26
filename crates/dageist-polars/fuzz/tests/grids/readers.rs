@@ -23,6 +23,9 @@
 //! builder of the adapter: an integer is converted to its unsigned type, the offset of a row index
 //! only beside a name, and a `schema` is a Python `dict`, which keeps the last value of a key.
 //!
+//! The forms of a path, the steps, what is asked and the judge of a cell are those of each reader
+//! entry: `readers_csv.rs` crosses them for `polars.scan_csv`.
+//!
 //! What the axes leave out, and why, each on its axis and named in the tally:
 //!
 //! - `~/...` and `~user/...`, which Python reads in a home folder, outside the folder of the run,
@@ -56,9 +59,9 @@ use polars::prelude::{
 use polars_core::query_result::QueryResult;
 use serde_json::json;
 
-/// The forms of a path that the grid writes.
+/// The forms of a path that the grids of the readers write.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Form {
+pub(super) enum Form {
     Absolute,
     Relative,
     Star,
@@ -77,7 +80,7 @@ enum Form {
 }
 
 impl Form {
-    const ALL: [Self; 15] = [
+    pub(super) const ALL: [Self; 15] = [
         Self::Absolute,
         Self::Relative,
         Self::Star,
@@ -95,7 +98,7 @@ impl Form {
         Self::EmptyPath,
     ];
 
-    const fn label(self) -> &'static str {
+    pub(super) const fn label(self) -> &'static str {
         match self {
             Self::Absolute => "absolute",
             Self::Relative => "relative",
@@ -115,17 +118,19 @@ impl Form {
         }
     }
 
-    /// The name of the file of this form, and the name of a second file that the first one
-    /// matches as a pattern, where there is one.
-    const fn names(self) -> (&'static str, Option<&'static str>) {
-        match self {
-            Self::Star => ("any*.parquet", Some("anyone.parquet")),
-            Self::Question => ("one?.parquet", Some("one1.parquet")),
-            Self::Bracket => ("set[1].parquet", Some("set1.parquet")),
-            Self::Tilde => ("~data.parquet", None),
-            Self::Colon => ("ab:c.parquet", None),
-            _ => ("data.parquet", None),
-        }
+    /// The name of the file of this form with `extension`, and the name of a second file that the
+    /// first one matches as a pattern, where there is one.
+    fn names(self, extension: &str) -> (String, Option<String>) {
+        let (name, other) = match self {
+            Self::Star => ("any*", Some("anyone")),
+            Self::Question => ("one?", Some("one1")),
+            Self::Bracket => ("set[1]", Some("set1")),
+            Self::Tilde => ("~data", None),
+            Self::Colon => ("ab:c", None),
+            _ => ("data", None),
+        };
+        let named = |name: &str| format!("{name}.{extension}");
+        (named(name), other.map(named))
     }
 }
 
@@ -391,27 +396,34 @@ fn askings() -> Vec<Asking> {
 /// The file of a cell: the text that the reader's `source` holds, and what Python is given to
 /// read it.
 #[derive(Debug, Clone)]
-struct Written {
-    text: String,
+pub(super) struct Written {
+    pub(super) text: String,
     /// The folder of the workspace that a relative `text` is inside.
     workspace: PathBuf,
-    python: String,
+    pub(super) python: String,
     /// The path on disk that `python` names, which the guard holds to the folder of the run, and
     /// `None` where `python` is empty and names no file.
-    read: Option<PathBuf>,
+    pub(super) read: Option<PathBuf>,
 }
 
-/// Writes the file of the cell of `contents` in `form` into a folder of its own.
-fn write_cell(folder: &Folder, number: usize, contents: Contents, form: Form) -> Written {
-    let (name, other) = form.names();
+/// Writes the file of the cell of `bytes`, whose name has `extension`, in `form` into a folder
+/// of its own. A second file that the name of the form matches as a pattern holds `rows`.
+pub(super) fn write_cell(
+    folder: &Folder,
+    number: usize,
+    bytes: &[u8],
+    rows: &[u8],
+    extension: &str,
+    form: Form,
+) -> Written {
+    let (name, other) = form.names(extension);
     let cell = format!("{number}");
-    let bytes = contents.parquet();
     let written = folder
-        .write(&format!("{cell}/{name}"), &bytes)
+        .write(&format!("{cell}/{name}"), bytes)
         .expect("a file of the run");
     if let Some(other) = other {
         folder
-            .write(&format!("{cell}/{other}"), &Contents::Rows.parquet())
+            .write(&format!("{cell}/{other}"), rows)
             .expect("a file of the run");
     }
     let root = folder.path().to_str().expect("a UTF-8 folder");
@@ -425,10 +437,10 @@ fn write_cell(folder: &Folder, number: usize, contents: Contents, form: Form) ->
         Form::EmptyPart => format!("{cell}//{name}"),
         Form::FileUrl => format!("file:{absolute}"),
         Form::Folder => cell.clone(),
-        Form::Missing => format!("{cell}/missing.parquet"),
+        Form::Missing => format!("{cell}/missing.{extension}"),
         // Only a path that begins with these names is one that a rule refuses, so the folder of
         // the cell is the workspace of these forms, and the name alone is the path.
-        Form::Tilde | Form::Colon => name.to_owned(),
+        Form::Tilde | Form::Colon => name,
         Form::EmptyPath => String::new(),
     };
     let workspace = match form {
@@ -455,7 +467,7 @@ fn write_cell(folder: &Folder, number: usize, contents: Contents, form: Form) ->
 
 /// The steps after the reader.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum After {
+pub(super) enum After {
     Nothing,
     Head,
     Tail,
@@ -502,14 +514,14 @@ impl After {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Asked {
+pub(super) enum Asked {
     Schema,
     Rows,
 }
 
 /// What a side says of a cell.
 #[derive(Debug, Clone)]
-enum Said {
+pub(super) enum Said {
     Given {
         schema: SchemaRef,
         rows: Option<DataFrame>,
@@ -522,8 +534,9 @@ enum Said {
 
 /// The words of the collection of `frame` in `engine`, or what it gives.
 fn collected(frame: LazyFrame, engine: Engine) -> Result<DataFrame, String> {
+    // Each file of a grid has fewer rows.
     frame
-        .limit(100)
+        .limit(1_000)
         .collect_with_engine(engine)
         .map(|result| match result {
             QueryResult::Single(frame) => frame,
@@ -548,21 +561,21 @@ fn said_of(mut frame: LazyFrame, asked: Asked, engine: Engine) -> Said {
     Said::Given { schema, rows }
 }
 
-/// What dageist says: the path judged, the file read by the engine, and the steps run on it.
-fn dageist_says(
+/// What dageist says: the path judged, the file read by the engine by `reader`, the call of the
+/// cell, and the steps run on it.
+pub(super) fn dageist_says(
     written: &Written,
-    given: Given,
+    reader: &Call,
     after: After,
     asked: Asked,
     engine: Engine,
 ) -> Said {
-    let reader = given.call(&written.text);
-    let path = match reader_file(&reader, Some(&written.workspace)) {
+    let path = match reader_file(reader, Some(&written.workspace)) {
         Ok(path) => path,
         Err(refusal) => return Said::BeforeRows(refusal.to_string()),
     };
     let request = RequestContext::within(std::time::Duration::from_secs(60));
-    let mut frame = match fixture_engine().read_file(&request, &reader, &path) {
+    let mut frame = match fixture_engine().read_file(&request, reader, &path) {
         Ok(frame) => frame,
         Err(error) => return Said::BeforeRows(ask::first_line(&error.to_string())),
     };
@@ -654,15 +667,14 @@ fn python_scan(path: &str, given: Given) -> Result<LazyFrame, String> {
         .map_err(|error| ask::first_line(&error.to_string()))
 }
 
-/// What Polars says of the same cell.
-fn polars_says(
-    written: &Written,
-    given: Given,
+/// What Polars says of the same cell, by `scan`, the scan of the harness of its path.
+pub(super) fn polars_says(
+    scan: Result<LazyFrame, String>,
     after: After,
     asked: Asked,
     engine: Engine,
 ) -> Said {
-    let scan = match python_scan(&written.python, given) {
+    let scan = match scan {
         Ok(scan) => scan,
         Err(words) => return Said::BeforeRows(words),
     };
@@ -677,7 +689,7 @@ fn polars_says(
 
 /// What became of a cell.
 #[derive(Debug, Clone)]
-enum Read {
+pub(super) enum Read {
     BothAllow,
     BothRefuse,
     DageistRefusesOnly(String),
@@ -689,7 +701,7 @@ enum Read {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Kind {
+pub(super) enum Kind {
     BothAllow,
     BothRefuse,
     DageistRefusesOnly,
@@ -757,7 +769,7 @@ impl grid::Outcome for Read {
     }
 }
 
-fn compared(dageist: Said, polars: Said) -> Read {
+pub(super) fn compared(dageist: Said, polars: Said) -> Read {
     match (dageist, polars) {
         (
             Said::Given {
@@ -813,29 +825,34 @@ fn files() -> Choices<Contents> {
 }
 
 fn calls() -> Choices<Asking> {
-    Choices::of(
+    leaving_paths_out(Choices::of(
         "call",
         askings().into_iter().map(|asking| (asking.label(), asking)),
-    )
-    .leave_out(
-        "`~/...`, `~user/...` and a URL of cloud storage",
-        "Python reads a first part `~` or `~user` in a home folder, outside the folder of the \
-             run, and a URL of cloud storage names no file of the run; the catalogue's path table \
-             and the editor's tests hold the rule that refuses each",
-    )
-    .leave_out(
-        "a relative path without a workspace",
-        "Polars has no folder of a workspace, so the cell has no side of Polars; the editor's \
-             tests hold the rule that refuses it",
-    )
-    .leave_out(
-        "a FIFO, a device or a socket",
-        "a scan of Polars by its path may not end on one; the adapter's tests hold that the \
-             engine refuses each before Polars is asked",
-    )
+    ))
 }
 
-fn afters() -> Choices<After> {
+/// The axis of the calls `calls`, with the forms of a path that no grid of a reader crosses.
+pub(super) fn leaving_paths_out<V>(calls: Choices<V>) -> Choices<V> {
+    calls
+        .leave_out(
+            "`~/...`, `~user/...` and a URL of cloud storage",
+            "Python reads a first part `~` or `~user` in a home folder, outside the folder of the \
+             run, and a URL of cloud storage names no file of the run; the catalogue's path table \
+             and the editor's tests hold the rule that refuses each",
+        )
+        .leave_out(
+            "a relative path without a workspace",
+            "Polars has no folder of a workspace, so the cell has no side of Polars; the editor's \
+             tests hold the rule that refuses it",
+        )
+        .leave_out(
+            "a FIFO, a device or a socket",
+            "a scan of Polars by its path may not end on one; the adapter's tests hold that the \
+             engine refuses each before Polars is asked",
+        )
+}
+
+pub(super) fn afters() -> Choices<After> {
     Choices::of(
         "step",
         [
@@ -849,67 +866,68 @@ fn afters() -> Choices<After> {
     )
 }
 
-fn asks() -> Choices<Asked> {
+pub(super) fn asks() -> Choices<Asked> {
     Choices::of(
         "asked",
         [("the schema", Asked::Schema), ("the rows", Asked::Rows)],
     )
 }
 
-fn known_of_a_path() -> Vec<Known<Kind>> {
-    let readable = [
-        "rows",
-        "a header alone",
-        "no column",
-        "nulls",
-        "a column named `index`",
-    ];
-    let stricter = |forms: &[&'static str], rule: &'static str, reason: &'static str| {
-        Known::new(
-            Kind::DageistRefusesOnly,
-            Pattern::new()
-                .has_one_of("call", forms.iter().copied())
-                .one_of("file", readable),
-            reason,
-        )
-        .saying(rule)
-    };
-    vec![
-        stricter(
-            &["a `.` part", "an empty part"],
-            "A relative path must be names joined by `/`",
-            "dageist takes a relative path written one way, and Polars reads the file that a `.` \
-             or an empty part leads to",
-        ),
-        stricter(
-            &["a `..` part", "an absolute path with a `..` part"],
-            "A path must have no `..` part",
-            "dageist refuses a `..` part, whose file the text does not say after a link, and \
-             Polars reads it",
-        ),
-        stricter(
-            &["a `file:` URL"],
-            "A path must name a local file",
-            "dageist takes no URL, and Polars reads the file that a `file:` URL names",
-        ),
-        stricter(
-            &["a name that begins with `~`"],
-            "A path must not begin with `~`",
-            "dageist takes no path that begins with `~`, and Polars, asked for the file by its \
-             absolute path, reads a name that begins with `~` as the file of that name",
-        ),
-        stricter(
-            &["a name with `:`"],
-            "A path must name a local file",
-            "dageist takes `ab:` for a scheme of a URL, and Polars, asked for the file by its \
-             absolute path, reads the local file of that name",
-        ),
-        stricter(
-            &["the folder of the file"],
-            "a reader reads one regular file",
-            "a reader reads one file, and Polars reads each file of a folder",
-        ),
-    ]
+/// The forms of a path that dageist refuses and Polars reads, each with the words of the rule
+/// that refuses it and why dageist and Polars differ.
+pub(super) const REFUSED_PATHS: [(&[&str], &str, &str); 6] = [
+    (
+        &["a `.` part", "an empty part"],
+        "A relative path must be names joined by `/`",
+        "dageist takes a relative path written one way, and Polars reads the file that a `.` or an \
+         empty part leads to",
+    ),
+    (
+        &["a `..` part", "an absolute path with a `..` part"],
+        "A path must have no `..` part",
+        "dageist refuses a `..` part, whose file the text does not say after a link, and Polars \
+         reads it",
+    ),
+    (
+        &["a `file:` URL"],
+        "A path must name a local file",
+        "dageist takes no URL, and Polars reads the file that a `file:` URL names",
+    ),
+    (
+        &["a name that begins with `~`"],
+        "A path must not begin with `~`",
+        "dageist takes no path that begins with `~`, and Polars, asked for the file by its \
+         absolute path, reads a name that begins with `~` as the file of that name",
+    ),
+    (
+        &["a name with `:`"],
+        "A path must name a local file",
+        "dageist takes `ab:` for a scheme of a URL, and Polars, asked for the file by its \
+         absolute path, reads the local file of that name",
+    ),
+    (
+        &["the folder of the file"],
+        "a reader reads one regular file",
+        "a reader reads one file, and Polars reads each file of a folder",
+    ),
+];
+
+/// The lines of the forms of a path that dageist refuses where Polars answers, on the files
+/// `readable`.
+pub(super) fn known_of_a_path(readable: &[&'static str]) -> Vec<Known<Kind>> {
+    REFUSED_PATHS
+        .iter()
+        .map(|&(forms, rule, reason)| {
+            Known::new(
+                Kind::DageistRefusesOnly,
+                Pattern::new()
+                    .has_one_of("call", forms.iter().copied())
+                    .one_of("file", readable.iter().copied()),
+                reason,
+            )
+            .saying(rule)
+        })
+        .collect()
 }
 
 /// The label part of the call that gives [`EXACT`] as its `schema`, which each form of a path is
@@ -1070,7 +1088,13 @@ fn known_of_the_arguments() -> Vec<Known<Kind>> {
 }
 
 fn known() -> Vec<Known<Kind>> {
-    let mut lines = known_of_a_path();
+    let mut lines = known_of_a_path(&[
+        "rows",
+        "a header alone",
+        "no column",
+        "nulls",
+        "a column named `index`",
+    ]);
     lines.extend(known_of_a_path_with_a_schema());
     lines.extend(known_of_the_arguments());
     lines
@@ -1080,6 +1104,7 @@ fn known() -> Vec<Known<Kind>> {
 /// and form before a cell is judged.
 fn fixtures(folder: &Folder) -> HashMap<(&'static str, &'static str), Arc<Written>> {
     let mut written = HashMap::new();
+    let rows = Contents::Rows.parquet();
     for (number, (contents, form)) in Contents::ALL
         .into_iter()
         .flat_map(|contents| Form::ALL.map(|form| (contents, form)))
@@ -1087,7 +1112,14 @@ fn fixtures(folder: &Folder) -> HashMap<(&'static str, &'static str), Arc<Writte
     {
         written.insert(
             (contents.label(), form.label()),
-            Arc::new(write_cell(folder, number, contents, form)),
+            Arc::new(write_cell(
+                folder,
+                number,
+                &contents.parquet(),
+                &rows,
+                "parquet",
+                form,
+            )),
         );
     }
     written
@@ -1122,8 +1154,8 @@ fn every_parquet_file_a_reader_reads_is_what_polars_reads() {
             }
             let outcome = panics::watch(|| {
                 compared(
-                    dageist_says(cell, given, after, asked, engine),
-                    polars_says(cell, given, after, asked, engine),
+                    dageist_says(cell, &given.call(&cell.text), after, asked, engine),
+                    polars_says(python_scan(&cell.python, given), after, asked, engine),
                 )
             })
             .unwrap_or_else(|panic| Read::PolarsPanicked(panic.message().to_owned()));

@@ -213,7 +213,7 @@ fn a_reader_that_the_catalogue_refuses_is_refused_at_the_start() {
         (json!({ "reader": { "id": "", "call": {} } }), &at_the_start),
         // A step entry is no reader, and a reader of no entry of the catalogue neither.
         (call("LazyFrame.head", json!({})), &at_the_start),
-        (call("polars.scan_csv", json!({})), &at_the_start),
+        (call("polars.scan_ipc", json!({})), &at_the_start),
         (
             call(
                 "polars.scan_parquet",
@@ -445,6 +445,203 @@ fn a_reader_refuses_each_argument_that_is_wrong_whatever_the_file_holds() {
     ] {
         let refused = reader_file(&call(arguments), None).expect_err(case);
         assert_eq!(refused.location().to_string(), at, "{refused}");
+        assert_eq!(
+            refused.refusal().source(),
+            RefusalSource::Rule(rule),
+            "{refused}"
+        );
+        assert!(refused.to_string().ends_with(case), "{refused}");
+    }
+}
+
+/// The call of `polars.scan_csv` of a file with `arguments` beside its source.
+fn csv_reader(arguments: Vec<(&str, Value)>) -> Call {
+    let mut given = vec![NamedArgument::new(
+        "source",
+        Value::Path("/workspace/a.csv".to_owned()),
+    )];
+    given.extend(
+        arguments
+            .into_iter()
+            .map(|(name, value)| NamedArgument::new(name, value)),
+    );
+    Call::from_parts("polars.scan_csv", given)
+}
+
+fn text(value: &str) -> Value {
+    Value::String(value.to_owned())
+}
+
+/// The rules on the bytes and lines of a CSV refuse what is wrong whatever the file holds, and
+/// take the values at each side of their edges.
+#[test]
+fn a_csv_reader_takes_the_bytes_and_the_counts_at_the_edges_of_its_rules() {
+    for taken in [
+        vec![],
+        vec![("separator", text(";"))],
+        vec![("separator", text("\t"))],
+        // A separator that is the end of a line reads each line as one column.
+        vec![("separator", text("\n"))],
+        vec![("eol_char", text(","))],
+        vec![("eol_char", text("\r"))],
+        // An empty quote turns quoting off, so it differs from nothing.
+        vec![("quote_char", text(""))],
+        vec![("quote_char", text("'")), ("separator", text("\""))],
+        vec![("quote_char", text("")), ("separator", text("\""))],
+        vec![("quote_char", text(",")), ("separator", text(";"))],
+        // An `eol_char` that is the default quote, beside another quote or none.
+        vec![("quote_char", text("'")), ("eol_char", text("\""))],
+        vec![("quote_char", text("")), ("eol_char", text("\""))],
+        vec![("comment_prefix", text("#"))],
+        vec![("comment_prefix", text("//"))],
+        vec![("skip_rows", Value::Integer(0))],
+        vec![("skip_lines", Value::Integer(i64::MAX))],
+        // Polars refuses the two together itself, with its own words.
+        vec![
+            ("skip_rows", Value::Integer(1)),
+            ("skip_lines", Value::Integer(1)),
+        ],
+        vec![("skip_rows_after_header", Value::Integer(0))],
+        vec![("n_rows", Value::Integer(0))],
+        vec![("row_index_offset", Value::Integer(-1))],
+    ] {
+        let call = csv_reader(taken);
+        reader_file(&call, None).unwrap_or_else(|refused| panic!("{call:?}: {refused}"));
+    }
+}
+
+#[test]
+fn a_csv_reader_refuses_each_byte_count_and_prefix_that_is_wrong_whatever_the_file_holds() {
+    use Rule::{CommentPrefixIsNotEmpty, CsvByteIsOneByte, QuoteCharDiffers, RowCountIsUnsigned};
+
+    for (arguments, rule, at, case) in [
+        (
+            vec![("separator", text(""))],
+            CsvByteIsOneByte,
+            "separator",
+            r#"`separator` is `""`."#,
+        ),
+        (
+            vec![("separator", text("ab"))],
+            CsvByteIsOneByte,
+            "separator",
+            r#"`separator` is `"ab"`."#,
+        ),
+        // One character of two bytes in UTF-8.
+        (
+            vec![("separator", text("é"))],
+            CsvByteIsOneByte,
+            "separator",
+            r#"`separator` is `"é"`."#,
+        ),
+        (
+            vec![("quote_char", text("''"))],
+            CsvByteIsOneByte,
+            "quote_char",
+            r#"`quote_char` is `"''"`."#,
+        ),
+        (
+            vec![("eol_char", text(""))],
+            CsvByteIsOneByte,
+            "eol_char",
+            r#"`eol_char` is `""`."#,
+        ),
+        (
+            vec![("eol_char", text("\r\n"))],
+            CsvByteIsOneByte,
+            "eol_char",
+            r#"`eol_char` is `"\r\n"`."#,
+        ),
+        (
+            vec![("quote_char", text(","))],
+            QuoteCharDiffers,
+            "quote_char",
+            r#"`quote_char` and `separator` are both `","`."#,
+        ),
+        (
+            vec![("quote_char", text("\n"))],
+            QuoteCharDiffers,
+            "quote_char",
+            r#"`quote_char` and `eol_char` are both `"\n"`."#,
+        ),
+        (
+            vec![("quote_char", text(";")), ("separator", text(";"))],
+            QuoteCharDiffers,
+            "quote_char",
+            r#"`quote_char` and `separator` are both `";"`."#,
+        ),
+        (
+            vec![("quote_char", text(";")), ("eol_char", text(";"))],
+            QuoteCharDiffers,
+            "quote_char",
+            r#"`quote_char` and `eol_char` are both `";"`."#,
+        ),
+        // Where the call does not write `quote_char`, the refusal is at the written byte that is
+        // the default quote.
+        (
+            vec![("separator", text("\""))],
+            QuoteCharDiffers,
+            "separator",
+            r#"`quote_char` and `separator` are both `"\""`."#,
+        ),
+        (
+            vec![("eol_char", text("\""))],
+            QuoteCharDiffers,
+            "eol_char",
+            r#"`quote_char` and `eol_char` are both `"\""`."#,
+        ),
+        (
+            vec![("comment_prefix", text(""))],
+            CommentPrefixIsNotEmpty,
+            "comment_prefix",
+            "Write the characters that begin a comment line, or remove `comment_prefix`.",
+        ),
+        (
+            vec![("skip_rows", Value::Integer(-1))],
+            RowCountIsUnsigned,
+            "skip_rows",
+            "`skip_rows` is `-1`.",
+        ),
+        (
+            vec![("skip_lines", Value::Integer(-1))],
+            RowCountIsUnsigned,
+            "skip_lines",
+            "`skip_lines` is `-1`.",
+        ),
+        (
+            vec![("n_rows", Value::Integer(-1))],
+            RowCountIsUnsigned,
+            "n_rows",
+            "`n_rows` is `-1`.",
+        ),
+        (
+            vec![("skip_rows_after_header", Value::Integer(i64::MIN))],
+            RowCountIsUnsigned,
+            "skip_rows_after_header",
+            "`skip_rows_after_header` is `-9223372036854775808`.",
+        ),
+        // Of several wrong arguments, the one that Python refuses first is named: the wrapper
+        // checks the bytes of `separator` before the binding converts `skip_rows`, and the
+        // binding before it reads `eol_char`.
+        (
+            vec![("skip_rows", Value::Integer(-1)), ("separator", text("ab"))],
+            CsvByteIsOneByte,
+            "separator",
+            r#"`separator` is `"ab"`."#,
+        ),
+        (
+            vec![("eol_char", text("ab")), ("skip_rows", Value::Integer(-1))],
+            RowCountIsUnsigned,
+            "skip_rows",
+            "`skip_rows` is `-1`.",
+        ),
+    ] {
+        let refused = reader_file(&csv_reader(arguments), None).expect_err(case);
+        assert_eq!(
+            refused.location().to_string(),
+            format!("the start, {at}"),
+            "{refused}"
+        );
         assert_eq!(
             refused.refusal().source(),
             RefusalSource::Rule(rule),
