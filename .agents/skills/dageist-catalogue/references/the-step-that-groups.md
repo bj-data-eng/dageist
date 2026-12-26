@@ -104,7 +104,7 @@ those of `group_by`, which stand in the context of the keys of a group by.
 - Polars can give wrong windows for an unsorted index, and raise no error. This happens where the
   step has no `group_by` keys. The streaming engine of `group_by_dynamic` skips the check of the
   order. The in-memory engine trusts a `set_sorted` that claims an ascending order, for `rolling`
-  too. With keys, both engines refuse such an index.
+  too. With keys, both engines refuse an index that is not sorted within a group.
 - In a key of a window grouping, a condition whose predicates and values are each a scalar is a
   scalar, with or without `otherwise`. The walk refuses it unless the key is left to Polars, as
   above.
