@@ -139,6 +139,40 @@ fn scan_csv_offers_what_reads_its_text_and_refuses_each_argument_it_holds_with_t
     offers_and_holds("polars.scan_csv", &expected, &held);
 }
 
+#[test]
+fn scan_ipc_offers_what_reads_its_rows_and_refuses_each_argument_it_holds_with_the_reason() {
+    let expected = ["source", "n_rows", "row_index_name", "row_index_offset"];
+    let held = [
+        ("glob", Held::SeveralFiles),
+        ("storage_options", Held::Credential),
+        ("credential_provider", Held::Credential),
+        ("hive_partitioning", Held::NotYetOffered),
+        ("hive_schema", Held::NotYetOffered),
+        ("try_parse_hive_dates", Held::NotYetOffered),
+        ("include_file_paths", Held::MachinePath),
+        ("_record_batch_statistics", Held::Private),
+    ];
+    offers_and_holds("polars.scan_ipc", &expected, &held);
+}
+
+#[test]
+fn scan_lines_offers_what_reads_its_rows_and_refuses_each_argument_it_holds_with_the_reason() {
+    let expected = [
+        "source",
+        "name",
+        "n_rows",
+        "row_index_name",
+        "row_index_offset",
+    ];
+    let held = [
+        ("glob", Held::SeveralFiles),
+        ("storage_options", Held::Credential),
+        ("credential_provider", Held::Credential),
+        ("include_file_paths", Held::MachinePath),
+    ];
+    offers_and_holds("polars.scan_lines", &expected, &held);
+}
+
 /// A value of Python's `None`, which a parameter takes only where it says so.
 struct PythonNone;
 

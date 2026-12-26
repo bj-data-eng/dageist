@@ -381,8 +381,10 @@ outside the workspace stays absolute. Put the data files of a workspace in its
 `data/` folder. git ignores this folder, so the history holds the graph and not
 the data.
 
-A `start` with a `reader` reads a Parquet or a CSV file. The reader has an `id`
-that no step has, and a call of `polars.scan_parquet` or `polars.scan_csv`:
+A `start` with a `reader` reads a Parquet, CSV or IPC file, or the lines of a
+file. The reader has an `id` that no step has, and a call of
+`polars.scan_parquet`, `polars.scan_csv`, `polars.scan_ipc` or
+`polars.scan_lines`:
 
 ```json
 {
@@ -486,6 +488,40 @@ dageist refuses these arguments:
 
 The list form of `schema_overrides` and the dict form of `null_values` are not
 offered yet. The other arguments of `pl.scan_csv` stay at their defaults.
+
+Beside `source`, `polars.scan_ipc` takes these arguments, as Python's
+`pl.scan_ipc` does, for an IPC file, also called a Feather v2 file:
+
+| Argument | Value in `steps.json` | Effect |
+| --- | --- | --- |
+| `n_rows` | `{ "integer": 100 }` | Read the first `n` rows of the file. |
+| `row_index_name` | `{ "string": "i" }` | Insert a first column of this name that numbers the rows. |
+| `row_index_offset` | `{ "integer": 1 }` | Number the rows from this integer. It has no effect without `row_index_name`. |
+
+Beside `source`, `polars.scan_lines` takes these arguments, as Python's
+`pl.scan_lines` does. It gives each line of the file as one row of a `String`
+column. Polars marks `pl.scan_lines` as unstable:
+
+| Argument | Value in `steps.json` | Effect |
+| --- | --- | --- |
+| `name` | `{ "string": "text" }` | Name the column of the lines. The default is `line`. |
+| `n_rows` | `{ "integer": 100 }` | Read the first `n` lines of the file. |
+| `row_index_name` | `{ "string": "i" }` | Insert a first column of this name that numbers the rows. |
+| `row_index_offset` | `{ "integer": 1 }` | Number the rows from this integer. It has no effect without `row_index_name`. |
+
+A line ends at `\n`. A `\r` at the end of a line, before the `\n` or at the end
+of the file, is no part of it. An empty line is a row, and a byte order mark
+stays in the first line. Polars decompresses a gzip, zlib or zstd file and reads
+its lines. It takes a file that begins `x^`, `x` and the byte 1, or `x` and a
+character from U+0680 to U+06BF, for a zlib file, so it refuses such a text file
+or gives other lines.
+
+For both readers, dageist refuses a negative `n_rows` and a `row_index_offset`
+out of the range `0 <= n <= 2^32 - 1` beside a `row_index_name`. For
+`polars.scan_lines`, it also refuses a `row_index_name` that is `name`, the
+default `line` included, because Polars puts the row index in the place of the
+column of the lines. The other arguments of `pl.scan_ipc` and `pl.scan_lines`
+stay at their defaults.
 
 No command and no control writes a reader, and the step editor does not draw
 one. To give a transform a reader, do these steps:

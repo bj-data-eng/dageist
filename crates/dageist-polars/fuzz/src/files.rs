@@ -6,15 +6,28 @@
 //! machine that the run did not make, so a cell of such a path is not built, with the words of
 //! [`OUTSIDE`].
 //!
-//! [`Contents`] are the files that a grid of the Parquet reader crosses, and [`CsvContents`] those
-//! that a grid of the CSV reader crosses, each of a few rows. The caller gives the folder in which
-//! a run makes its own: an integration test gives `CARGO_TARGET_TMPDIR`.
+//! [`Contents`] are the files that a grid of the Parquet reader crosses, [`CsvContents`] those
+//! that a grid of the CSV reader crosses, [`IpcContents`] those of the IPC reader and
+//! [`LineContents`] those of the reader of lines, each of a few rows. The caller gives the folder
+//! in which a run makes its own: an integration test gives `CARGO_TARGET_TMPDIR`.
+//!
+//! No file of these lists ends the process of a run. An IPC file that states a length too large to
+//! allocate can end the process. So each damaged IPC file is one that Polars refuses or reads
+//! without a wrong length, as the tests of this module hold.
 
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use polars::prelude::{Column, DataFrame, DataType, IpcWriter, ParquetWriter, SerWriter, df};
+use polars::datatypes::extension::get_extension_type_or_generic;
+use polars::prelude::{
+    Categories, Column, CompatLevel, DataFrame, DataType, IntoSeries, IpcCompression,
+    IpcStreamWriter, IpcWriter, ListChunked, NamedFrom, ParquetWriter, SerWriter, Series,
+    StructChunked, df,
+};
+
+use crate::dtype_samples::dtype_samples;
+use crate::world::World;
 
 /// Why a cell whose path is outside the folder of its run is not built.
 pub const OUTSIDE: &str = "Polars is not asked to read a path outside the folder of the run";
@@ -511,10 +524,570 @@ fn late_value() -> Vec<u8> {
 }
 
 /// The bytes of the Arrow IPC file that Polars writes of `table`.
-fn ipc(mut table: DataFrame) -> Vec<u8> {
+fn ipc(table: DataFrame) -> Vec<u8> {
+    ipc_of(table, None, None)
+}
+
+/// The bytes of the Arrow IPC file that Polars writes of `table` with `compression`, in record
+/// batches of `batch_rows` rows where it is given.
+fn ipc_of(
+    mut table: DataFrame,
+    compression: Option<IpcCompression>,
+    batch_rows: Option<usize>,
+) -> Vec<u8> {
     let mut bytes = Vec::new();
     IpcWriter::new(&mut bytes)
+        .with_compression(compression)
+        .with_record_batch_size(batch_rows)
         .finish(&mut table)
         .expect("Polars writes a table of a few rows to memory");
     bytes
+}
+
+/// The columns of every dtype of Python that Polars writes to an IPC file, so of each but
+/// `Object`: each column of the world, a column of each dtype of a document that the world lacks,
+/// a list of lists, a list of categoricals, a struct of no field, a `Map` and an extension dtype.
+#[must_use]
+pub fn every_dtype() -> DataFrame {
+    let mut table = World::get().frame().clone();
+    let held = |table: &DataFrame, dtype: &DataType| {
+        table.columns().iter().any(|column| column.dtype() == dtype)
+    };
+    let integers = |name: &str| Series::new(name.into(), [Some(1_i64), None, Some(3)]);
+    let mut more = Vec::new();
+    for sample in dtype_samples() {
+        if held(&table, &sample.dtype) {
+            continue;
+        }
+        let name = format!("document {}", sample.word);
+        let column = match &sample.dtype {
+            DataType::List(inner) if matches!(**inner, DataType::List(_)) => {
+                let one = ListChunked::from_iter([Some(Series::new("".into(), [1_i64]))]);
+                ListChunked::from_iter([
+                    Some(one.clone().into_series()),
+                    None,
+                    Some(one.into_series()),
+                ])
+                .into_series()
+            }
+            DataType::String => Series::new(name.as_str().into(), [Some("a"), None, Some("c")]),
+            dtype => integers(&name)
+                .cast(dtype)
+                .expect("a cast of integers to a dtype of a document"),
+        };
+        more.push(column.with_name(name.into()));
+    }
+    let categories = DataType::from_categories(Categories::global());
+    more.push(
+        ListChunked::from_iter([
+            Some(Series::new("".into(), ["a", "b"])),
+            None,
+            Some(Series::new("".into(), ["a"])),
+        ])
+        .into_series()
+        .with_name("list of categoricals".into())
+        .cast(&DataType::List(Box::new(categories)))
+        .expect("a list of categoricals"),
+    );
+    more.push(
+        StructChunked::from_series("struct of no field".into(), 3, [].iter())
+            .expect("a struct of no field")
+            .into_series(),
+    );
+    more.push(map_column());
+    let extension = get_extension_type_or_generic("dageist.example", &DataType::Int64, None);
+    more.push(integers("extension").into_extension(extension));
+    for column in more {
+        table
+            .with_column(column.into())
+            .expect("a column of three rows with a name of its own");
+    }
+    table
+}
+
+/// A `Map` of strings to integers, of one entry, a null and one entry.
+fn map_column() -> Series {
+    let keys = Series::new("key".into(), ["a"]);
+    let values = Series::new("value".into(), [1_i64]);
+    let entry = StructChunked::from_series("".into(), 1, [keys, values].iter())
+        .expect("a key and a value")
+        .into_series();
+    ListChunked::from_iter([Some(entry.clone()), None, Some(entry)])
+        .into_series()
+        .with_name("map".into())
+        .cast(&DataType::Map(
+            Box::new(DataType::String),
+            Box::new(DataType::Int64),
+        ))
+        .expect("a list of entries as a map")
+}
+
+/// An `Array` of width 0, which Polars writes and cannot read.
+fn array_of_width_0() -> DataFrame {
+    let lists = ListChunked::from_iter([Some(Series::new_empty("".into(), &DataType::Int64))]);
+    let column = lists
+        .into_series()
+        .with_name("a".into())
+        .cast(&DataType::Array(Box::new(DataType::Int64), 0))
+        .expect("an Array of width 0");
+    DataFrame::new(1, vec![column.into()]).expect("one column of one row")
+}
+
+/// The byte order mark of UTF-8.
+const BYTE_ORDER_MARK: &[u8] = b"\xef\xbb\xbf";
+
+/// The magic that begins and ends an IPC file.
+const IPC_MAGIC: &[u8] = b"ARROW1";
+
+/// What a file of a grid of the IPC reader holds. Where a variant names no other columns, its
+/// columns are `n` and `s`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IpcContents {
+    /// Three rows.
+    Rows,
+    /// The columns with no row.
+    HeaderAlone,
+    /// No column and no row.
+    NoColumn,
+    /// No column and three rows.
+    NoColumnOfThreeRows,
+    /// Nulls in each column.
+    Nulls,
+    /// A column named `index`, which a row index can name.
+    IndexColumn,
+    /// Three rows in three record batches.
+    RecordBatches,
+    /// Three rows compressed with LZ4.
+    Lz4,
+    /// Three rows compressed with zstd.
+    Zstd,
+    /// A column of every dtype of Python that Polars writes and reads back.
+    EveryDtype,
+    /// The columns of [`EveryDtype`](Self::EveryDtype), compressed with zstd in three record
+    /// batches.
+    EveryDtypeInBatches,
+    /// An `Array` of width 0, which Polars writes and cannot read.
+    ArrayOfWidth0,
+    /// No byte.
+    Empty,
+    /// A file of another format: CSV text.
+    Csv,
+    /// A file of another format: Parquet.
+    Parquet,
+    /// The rows in the IPC stream format, which has no footer.
+    Stream,
+    /// A file of another format: a gzip file, of the rows of the CSV reader.
+    Gzip,
+    /// The first half of the bytes of [`Rows`](Self::Rows).
+    Cut,
+    /// [`Rows`](Self::Rows) without its last byte.
+    LastByteCut,
+    /// [`Rows`](Self::Rows) with bytes after it.
+    TrailingBytes,
+    /// [`Rows`](Self::Rows) after a byte order mark.
+    ByteOrderMark,
+    /// [`Rows`](Self::Rows) with its first magic overwritten.
+    DamagedFirstMagic,
+}
+
+impl IpcContents {
+    /// Every kind of contents.
+    pub const ALL: [Self; 22] = [
+        Self::Rows,
+        Self::HeaderAlone,
+        Self::NoColumn,
+        Self::NoColumnOfThreeRows,
+        Self::Nulls,
+        Self::IndexColumn,
+        Self::RecordBatches,
+        Self::Lz4,
+        Self::Zstd,
+        Self::EveryDtype,
+        Self::EveryDtypeInBatches,
+        Self::ArrayOfWidth0,
+        Self::Empty,
+        Self::Csv,
+        Self::Parquet,
+        Self::Stream,
+        Self::Gzip,
+        Self::Cut,
+        Self::LastByteCut,
+        Self::TrailingBytes,
+        Self::ByteOrderMark,
+        Self::DamagedFirstMagic,
+    ];
+
+    /// The label of the contents on an axis.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Rows => "rows",
+            Self::HeaderAlone => "a header alone",
+            Self::NoColumn => "no column",
+            Self::NoColumnOfThreeRows => "no column of three rows",
+            Self::Nulls => "nulls",
+            Self::IndexColumn => "a column named `index`",
+            Self::RecordBatches => "three record batches",
+            Self::Lz4 => "lz4",
+            Self::Zstd => "zstd",
+            Self::EveryDtype => "every dtype",
+            Self::EveryDtypeInBatches => "every dtype in record batches",
+            Self::ArrayOfWidth0 => "an Array of width 0",
+            Self::Empty => "an empty file",
+            Self::Csv => "CSV text",
+            Self::Parquet => "a Parquet file",
+            Self::Stream => "the IPC stream format",
+            Self::Gzip => "gzip",
+            Self::Cut => "a cut file",
+            Self::LastByteCut => "a file without its last byte",
+            Self::TrailingBytes => "bytes after the file",
+            Self::ByteOrderMark => "a byte order mark before the file",
+            Self::DamagedFirstMagic => "a damaged first magic",
+        }
+    }
+
+    /// The bytes of a file of these contents.
+    #[must_use]
+    pub fn bytes(self) -> Vec<u8> {
+        match self {
+            Self::Rows => ipc(rows()),
+            Self::HeaderAlone => ipc(rows().clear()),
+            Self::NoColumn => ipc(DataFrame::empty()),
+            Self::NoColumnOfThreeRows => ipc(DataFrame::empty_with_height(3)),
+            Self::Nulls => ipc(nulls()),
+            Self::IndexColumn => ipc(index_column()),
+            Self::RecordBatches => ipc_of(rows(), None, Some(1)),
+            Self::Lz4 => ipc_of(rows(), Some(IpcCompression::LZ4), None),
+            Self::Zstd => ipc_of(rows(), Some(IpcCompression::ZSTD(Default::default())), None),
+            Self::EveryDtype => ipc(every_dtype()),
+            Self::EveryDtypeInBatches => ipc_of(
+                every_dtype(),
+                Some(IpcCompression::ZSTD(Default::default())),
+                Some(1),
+            ),
+            Self::ArrayOfWidth0 => ipc(array_of_width_0()),
+            Self::Empty => Vec::new(),
+            Self::Csv => CSV_ROWS.to_vec(),
+            Self::Parquet => parquet(rows()),
+            Self::Stream => ipc_stream(rows()),
+            Self::Gzip => GZIP.to_vec(),
+            Self::Cut => {
+                let mut bytes = ipc(rows());
+                bytes.truncate(bytes.len() / 2);
+                bytes
+            }
+            Self::LastByteCut => {
+                let mut bytes = ipc(rows());
+                bytes.pop();
+                bytes
+            }
+            Self::TrailingBytes => [ipc(rows()).as_slice(), b"trailing"].concat(),
+            Self::ByteOrderMark => [BYTE_ORDER_MARK, ipc(rows()).as_slice()].concat(),
+            Self::DamagedFirstMagic => {
+                let mut bytes = ipc(rows());
+                bytes[..IPC_MAGIC.len()].fill(b'x');
+                bytes
+            }
+        }
+    }
+}
+
+/// The bytes of the IPC stream that Polars writes of `table`.
+fn ipc_stream(mut table: DataFrame) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    IpcStreamWriter::new(&mut bytes)
+        .with_compat_level(CompatLevel::newest())
+        .finish(&mut table)
+        .expect("Polars writes a table of a few rows to memory");
+    bytes
+}
+
+/// What a file of a grid of the reader of lines holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LineContents {
+    /// Three lines.
+    Rows,
+    /// Lines of which the last has no line end.
+    NoLastLineEnd,
+    /// Lines that end with `\r\n`.
+    CrlfLineEnds,
+    /// Lines that end with `\r` alone.
+    CrLineEnds,
+    /// No byte.
+    Empty,
+    /// One line end and no other byte.
+    OneLineEnd,
+    /// Two line ends and no other byte.
+    TwoLineEnds,
+    /// Empty lines and lines of spaces among lines.
+    BlankLines,
+    /// A byte order mark before the lines.
+    ByteOrderMark,
+    /// A byte order mark and no other byte.
+    ByteOrderMarkAlone,
+    /// Lines of a NUL, a form feed, U+0085 and U+2028.
+    ControlCharacters,
+    /// A line that is not UTF-8.
+    NotUtf8,
+    /// A line of Latin-1.
+    Latin1,
+    /// Lines of UTF-16.
+    Utf16,
+    /// Lines compressed with gzip.
+    Gzip,
+    /// Lines compressed as two gzip members.
+    TwoGzipMembers,
+    /// Lines compressed with zlib.
+    Zlib,
+    /// Lines compressed with zstd.
+    Zstd,
+    /// The first half of [`Gzip`](Self::Gzip).
+    CutGzip,
+    /// The first half of [`Zstd`](Self::Zstd).
+    CutZstd,
+    /// [`Gzip`](Self::Gzip) with a byte of its compressed data changed.
+    DamagedGzip,
+    /// [`Zstd`](Self::Zstd) with the header of its block changed.
+    DamagedZstd,
+    /// The first half of [`Zlib`](Self::Zlib), which reads with no error in the pinned release.
+    CutZlib,
+    /// Text that begins `x^`, which is how a zlib stream can begin.
+    BeginsAsZlib,
+    /// Text that begins with the magic of zstd.
+    BeginsAsZstd,
+    /// Text that begins `x` and the byte 1, which is how a zlib stream can begin.
+    ZlibHeader,
+    /// A file of another format: Parquet.
+    Parquet,
+    /// A file of another format: an Arrow IPC file.
+    Ipc,
+}
+
+impl LineContents {
+    /// Every kind of contents.
+    pub const ALL: [Self; 28] = [
+        Self::Rows,
+        Self::NoLastLineEnd,
+        Self::CrlfLineEnds,
+        Self::CrLineEnds,
+        Self::Empty,
+        Self::OneLineEnd,
+        Self::TwoLineEnds,
+        Self::BlankLines,
+        Self::ByteOrderMark,
+        Self::ByteOrderMarkAlone,
+        Self::ControlCharacters,
+        Self::NotUtf8,
+        Self::Latin1,
+        Self::Utf16,
+        Self::Gzip,
+        Self::TwoGzipMembers,
+        Self::Zlib,
+        Self::Zstd,
+        Self::CutGzip,
+        Self::CutZstd,
+        Self::DamagedGzip,
+        Self::DamagedZstd,
+        Self::CutZlib,
+        Self::BeginsAsZlib,
+        Self::BeginsAsZstd,
+        Self::ZlibHeader,
+        Self::Parquet,
+        Self::Ipc,
+    ];
+
+    /// The label of the contents on an axis.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Rows => "rows",
+            Self::NoLastLineEnd => "no last line end",
+            Self::CrlfLineEnds => "CRLF line ends",
+            Self::CrLineEnds => "CR line ends",
+            Self::Empty => "an empty file",
+            Self::OneLineEnd => "one line end",
+            Self::TwoLineEnds => "two line ends",
+            Self::BlankLines => "blank lines",
+            Self::ByteOrderMark => "a byte order mark",
+            Self::ByteOrderMarkAlone => "a byte order mark alone",
+            Self::ControlCharacters => "control characters",
+            Self::NotUtf8 => "bytes that are not UTF-8",
+            Self::Latin1 => "Latin-1",
+            Self::Utf16 => "UTF-16",
+            Self::Gzip => "gzip",
+            Self::TwoGzipMembers => "two gzip members",
+            Self::Zlib => "zlib",
+            Self::Zstd => "zstd",
+            Self::CutGzip => "a cut gzip file",
+            Self::CutZstd => "a cut zstd file",
+            Self::DamagedGzip => "a damaged gzip file",
+            Self::DamagedZstd => "a damaged zstd file",
+            Self::CutZlib => "a cut zlib file",
+            Self::BeginsAsZlib => "text that begins `x^`",
+            Self::BeginsAsZstd => "text that begins with the zstd magic",
+            Self::ZlibHeader => "text that begins `x` and byte 1",
+            Self::Parquet => "a Parquet file",
+            Self::Ipc => "an IPC file",
+        }
+    }
+
+    /// The bytes of a file of these contents. The compressed files hold the rows of the CSV reader.
+    #[must_use]
+    pub fn bytes(self) -> Vec<u8> {
+        let text: &[u8] = match self {
+            Self::Rows => b"a\nb\nc\n",
+            Self::NoLastLineEnd => b"a\nb",
+            Self::CrlfLineEnds => b"a\r\nb\r\n",
+            Self::CrLineEnds => b"a\rb\rc\r",
+            Self::Empty => b"",
+            Self::OneLineEnd => b"\n",
+            Self::TwoLineEnds => b"\n\n",
+            Self::BlankLines => b"a\n\n \n\t\nb\n\n",
+            Self::ByteOrderMark => b"\xef\xbb\xbfa\nb\n",
+            Self::ByteOrderMarkAlone => BYTE_ORDER_MARK,
+            Self::ControlCharacters => b"a\0b\n\x0c\n\xc2\x85\n\xe2\x80\xa8\n",
+            Self::NotUtf8 => b"a\n\xff\nb\n",
+            Self::Latin1 => b"caf\xe9\n",
+            Self::Utf16 => b"\xff\xfea\0\n\0",
+            Self::Gzip => GZIP,
+            Self::TwoGzipMembers => GZIP_MEMBERS,
+            Self::Zlib => ZLIB,
+            Self::Zstd => ZSTD,
+            Self::CutGzip => &GZIP[..GZIP.len() / 2],
+            Self::CutZstd => &ZSTD[..ZSTD.len() / 2],
+            Self::DamagedGzip => {
+                let mut bytes = GZIP.to_vec();
+                bytes[GZIP.len() / 2] ^= 0xff;
+                return bytes;
+            }
+            // The byte after the header of the frame begins the header of its one block.
+            Self::DamagedZstd => {
+                let mut bytes = ZSTD.to_vec();
+                bytes[6] ^= 0xff;
+                return bytes;
+            }
+            Self::CutZlib => &ZLIB[..ZLIB.len() / 2],
+            Self::BeginsAsZlib => b"x^,s\n1,a\n",
+            Self::BeginsAsZstd => b"\x28\xb5\x2f\xfdabc\n",
+            Self::ZlibHeader => b"x\x01abc\n",
+            Self::Parquet => return parquet(rows()),
+            Self::Ipc => return ipc(rows()),
+        };
+        text.to_vec()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Cursor;
+
+    use polars::prelude::{DataType, IpcReader, SerReader};
+
+    use super::{BYTE_ORDER_MARK, IPC_MAGIC, IpcContents, every_dtype};
+    use crate::dtype_samples::dtype_samples;
+
+    /// The bytes that mark the start of each message of an IPC file, before its length.
+    const CONTINUATION: [u8; 4] = [0xff; 4];
+
+    /// Why each file of [`IpcContents`] does not end the process that reads it. Polars takes the
+    /// schema and the place of each record batch from the footer at the end of the file, and
+    /// reserves memory for the buffers that a record batch names only after it reads its header.
+    /// So a damaged file is safe where Polars refuses the footer, never reads what is damaged, or
+    /// reads a header of a negative length.
+    #[test]
+    fn each_damaged_ipc_file_is_refused_or_read_before_a_wrong_length() {
+        let rows = IpcContents::Rows.bytes();
+        for contents in IpcContents::ALL {
+            let bytes = contents.bytes();
+            match contents {
+                // Polars writes each, with the lengths of what it writes. An `Array` of width 0
+                // is refused where its column is decoded.
+                IpcContents::Rows
+                | IpcContents::HeaderAlone
+                | IpcContents::NoColumn
+                | IpcContents::NoColumnOfThreeRows
+                | IpcContents::Nulls
+                | IpcContents::IndexColumn
+                | IpcContents::RecordBatches
+                | IpcContents::Lz4
+                | IpcContents::Zstd
+                | IpcContents::EveryDtype
+                | IpcContents::EveryDtypeInBatches
+                | IpcContents::ArrayOfWidth0 => {
+                    assert!(bytes.ends_with(IPC_MAGIC), "{}", contents.label());
+                }
+                // No footer: the file does not end with the magic, so Polars refuses it before
+                // it reads a record batch.
+                IpcContents::Empty
+                | IpcContents::Csv
+                | IpcContents::Parquet
+                | IpcContents::Stream
+                | IpcContents::Gzip
+                | IpcContents::Cut
+                | IpcContents::LastByteCut
+                | IpcContents::TrailingBytes => {
+                    assert!(!bytes.ends_with(IPC_MAGIC), "{}", contents.label());
+                }
+                // The footer gives the places of the file without the mark, so each record batch
+                // is read three bytes early: three zero bytes of padding and the first byte of
+                // its continuation marker, which is a negative length of its header.
+                IpcContents::ByteOrderMark => {
+                    assert_eq!(bytes, [BYTE_ORDER_MARK, &rows].concat());
+                    let batches: Vec<usize> = (8..rows.len() - 8)
+                        .filter(|&at| {
+                            rows[at..at + 4] == CONTINUATION
+                                && rows[at + 4..at + 8] != [0; 4]
+                                && at != 8
+                        })
+                        .collect();
+                    assert_eq!(batches.len(), 1, "one record batch of the rows");
+                    for at in batches {
+                        assert_eq!(rows[at - 3..at], [0; 3]);
+                        let read =
+                            i32::from_le_bytes(bytes[at..at + 4].try_into().expect("four bytes"));
+                        assert!(read < 0, "{read}");
+                    }
+                }
+                // Polars reads the footer and the places it gives, never the first magic.
+                IpcContents::DamagedFirstMagic => {
+                    assert_eq!(bytes[IPC_MAGIC.len()..], rows[IPC_MAGIC.len()..]);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_file_of_every_dtype_holds_each_dtype_of_a_document_and_reads_back_as_written() {
+        // Polars reads an extension dtype as the engine sets it up to.
+        let _session = dageist_polars::PolarsSession::start();
+        let written = every_dtype();
+        let columns = written.columns();
+        assert!(
+            columns
+                .iter()
+                .any(|column| matches!(column.dtype(), DataType::Map(..)))
+        );
+        assert!(
+            columns
+                .iter()
+                .any(|column| matches!(column.dtype(), DataType::Extension(..)))
+        );
+        for sample in dtype_samples() {
+            assert!(
+                written
+                    .columns()
+                    .iter()
+                    .any(|column| column.dtype() == &sample.dtype),
+                "no column of {}",
+                sample.word
+            );
+        }
+        for contents in [IpcContents::EveryDtype, IpcContents::EveryDtypeInBatches] {
+            let read = IpcReader::new(Cursor::new(contents.bytes()))
+                .finish()
+                .expect("Polars reads what it writes");
+            assert_eq!(read.schema(), written.schema());
+            assert!(read.equals_missing(&written), "{read}");
+        }
+    }
 }

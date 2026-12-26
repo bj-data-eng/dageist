@@ -513,6 +513,10 @@ const NOT_HELD: &[(&str, &str)] = &[
         "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grids of the reader entries hold each rule of a reader",
     ),
     (
+        "row-index-name-is-no-line-column",
+        "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grids of the reader entries hold each rule of a reader",
+    ),
+    (
         "row-index-name-is-no-schema-column",
         "a rule of an argument of a reader refuses a start, and no report of a step holds it; the editor's tests and the grids of the reader entries hold each rule of a reader",
     ),

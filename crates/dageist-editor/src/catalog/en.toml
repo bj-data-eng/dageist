@@ -81,7 +81,7 @@ title = "Functions · col, lit, int_range, sum_horizontal"
 title = "Condition · when, then, otherwise"
 
 [families.readers]
-title = "Readers · scan_csv, scan_parquet"
+title = "Readers · scan_csv, scan_ipc, scan_lines, scan_parquet"
 
 [dtypes.any]
 name = "any"
@@ -6160,6 +6160,98 @@ hint = "columns of the schema that the file lacks: inserted or refused"
 [entries."polars.scan_csv".parameters.missing_columns.choices]
 insert = "insert"
 raise = "raise"
+
+[entries."polars.scan_ipc"]
+name = "scan_ipc"
+hint = "lazy scan of an Arrow IPC (Feather v2) file"
+
+[entries."polars.scan_ipc".parameters.source]
+name = "source"
+hint = "path of the file, inside the workspace or absolute"
+
+[entries."polars.scan_ipc".parameters.n_rows]
+name = "n_rows"
+hint = "number of rows to read from the start of the file"
+
+[entries."polars.scan_ipc".parameters.row_index_name]
+name = "row_index_name"
+hint = "name of a row index column to insert"
+
+[entries."polars.scan_ipc".parameters.row_index_offset]
+name = "row_index_offset"
+hint = "first value of the row index column"
+
+[entries."polars.scan_ipc".parameters.glob]
+name = "glob"
+hint = "expand the path by its pattern characters"
+
+[entries."polars.scan_ipc".parameters.storage_options]
+name = "storage_options"
+hint = "options of a connection to cloud storage"
+
+[entries."polars.scan_ipc".parameters.credential_provider]
+name = "credential_provider"
+hint = "function that gives cloud credentials"
+
+[entries."polars.scan_ipc".parameters.hive_partitioning]
+name = "hive_partitioning"
+hint = "columns read from a Hive partitioned path"
+
+[entries."polars.scan_ipc".parameters.hive_schema]
+name = "hive_schema"
+hint = "columns and dtypes of the Hive partitions"
+
+[entries."polars.scan_ipc".parameters.try_parse_hive_dates]
+name = "try_parse_hive_dates"
+hint = "Hive values parsed as dates and datetimes"
+
+[entries."polars.scan_ipc".parameters.include_file_paths]
+name = "include_file_paths"
+hint = "name of a column of the paths of the source files"
+
+[entries."polars.scan_ipc".parameters._record_batch_statistics]
+name = "_record_batch_statistics"
+hint = "private parameter of Python's wrapper"
+
+[entries."polars.scan_lines"]
+name = "scan_lines"
+hint = "lazy scan of the lines of a file as a String column; a byte order mark stays in the first line"
+
+[entries."polars.scan_lines".parameters.source]
+name = "source"
+hint = "path of the file, inside the workspace or absolute"
+
+[entries."polars.scan_lines".parameters.name]
+name = "name"
+hint = "name of the column of the lines"
+
+[entries."polars.scan_lines".parameters.n_rows]
+name = "n_rows"
+hint = "number of rows to read from the start of the file"
+
+[entries."polars.scan_lines".parameters.row_index_name]
+name = "row_index_name"
+hint = "name of a row index column to insert"
+
+[entries."polars.scan_lines".parameters.row_index_offset]
+name = "row_index_offset"
+hint = "first value of the row index column"
+
+[entries."polars.scan_lines".parameters.glob]
+name = "glob"
+hint = "expand the path by its pattern characters"
+
+[entries."polars.scan_lines".parameters.storage_options]
+name = "storage_options"
+hint = "options of a connection to cloud storage"
+
+[entries."polars.scan_lines".parameters.credential_provider]
+name = "credential_provider"
+hint = "function that gives cloud credentials"
+
+[entries."polars.scan_lines".parameters.include_file_paths]
+name = "include_file_paths"
+hint = "name of a column of the paths of the source files"
 
 [entries."polars.scan_parquet"]
 name = "scan_parquet"

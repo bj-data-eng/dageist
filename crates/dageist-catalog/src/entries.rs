@@ -5732,6 +5732,81 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Reader,
     },
     Entry {
+        id: EntryId("polars.scan_ipc"),
+        family: Family::Readers,
+        accepts: &[],
+        parameters: &[
+            required("source", Kind::Path, Shape::One),
+            optional(
+                "n_rows",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            optional(
+                "row_index_name",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            optional(
+                "row_index_offset",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "0",
+            )
+            .keyword_only(),
+            held("glob", "True", Held::SeveralFiles),
+            held("storage_options", "None", Held::Credential),
+            held("credential_provider", "'auto'", Held::Credential),
+            held("hive_partitioning", "None", Held::NotYetOffered),
+            held("hive_schema", "None", Held::NotYetOffered),
+            held("try_parse_hive_dates", "True", Held::NotYetOffered),
+            held("include_file_paths", "None", Held::MachinePath),
+            held("_record_batch_statistics", "False", Held::Private),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Reader,
+    },
+    Entry {
+        id: EntryId("polars.scan_lines"),
+        family: Family::Readers,
+        accepts: &[],
+        parameters: &[
+            required("source", Kind::Path, Shape::One),
+            optional("name", Kind::Value(ValueType::String), Shape::One, "'line'").keyword_only(),
+            optional(
+                "n_rows",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            optional(
+                "row_index_name",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            optional(
+                "row_index_offset",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "0",
+            )
+            .keyword_only(),
+            held("glob", "True", Held::SeveralFiles),
+            held("storage_options", "None", Held::Credential),
+            held("credential_provider", "'auto'", Held::Credential),
+            held("include_file_paths", "None", Held::MachinePath),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Reader,
+    },
+    Entry {
         id: EntryId("polars.scan_parquet"),
         family: Family::Readers,
         accepts: &[],

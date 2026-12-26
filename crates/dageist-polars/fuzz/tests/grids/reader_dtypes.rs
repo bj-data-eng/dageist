@@ -239,8 +239,8 @@ fn every_dtype_of_a_csv_reader_is_what_polars_reads() {
                 let call = Call::from_parts("polars.scan_csv", arguments);
                 let outcome = panics::watch(|| {
                     compared(
-                        dageist_says(cell, &call, after, asked, engine),
-                        polars_says(python_scan(&cell.python, &given), after, asked, engine),
+                        dageist_says(cell, &call, after, "n", asked, engine),
+                        polars_says(python_scan(&cell.python, &given), after, "n", asked, engine),
                     )
                 })
                 .unwrap_or_else(|panic| Read::PolarsPanicked(panic.message().to_owned()));

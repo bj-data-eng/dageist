@@ -122,6 +122,12 @@ cells names the outcome in a `Known` line.
 
 The application's worker is a release build, so it answers these with no panic.
 
+- A slice from the end after `scan_ipc` with a row index, such as `tail`, `last` or `slice` with
+  a negative offset, where `row_index_offset` and the count of rows before the slice come to more
+  than `2^32 - 1`. A debug build asserts the addition. A release build wraps the row index and
+  gives it with no error ([#292](https://github.com/bj-data-eng/dageist/issues/292)). The `Known`
+  line is in
+  [`readers_ipc.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/readers_ipc.rs).
 - `str.json_decode` of a column of strings of no value that Polars holds as a constant, such as
   in a key of a window, in the streaming engine. A debug build asserts that the call gives one
   value. A release build does not check it. It gives the step with every row, the decoded values

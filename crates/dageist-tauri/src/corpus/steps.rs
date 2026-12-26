@@ -143,6 +143,8 @@ pub(super) fn step_cases() -> Vec<Case> {
     cases.push(selected_from_a_reader());
     cases.push(selected_from_a_csv_reader());
     cases.push(selected_from_a_csv_reader_of_a_schema());
+    cases.push(selected_from_an_ipc_reader());
+    cases.push(selected_from_a_lines_reader());
     cases.extend(group_call_cases());
     cases
 }
@@ -326,6 +328,47 @@ fn selected_from_a_csv_reader_of_a_schema() -> Case {
     )
     .expect("a reader of a path");
     selected_over(reader, "a CSV reader of a schema")
+}
+
+/// The document of a query that starts from an IPC reader given each argument it offers: its
+/// `select` reads a column of the reader's table. The path names no file of a machine, since no
+/// report reads it.
+fn selected_from_an_ipc_reader() -> Case {
+    let reader = Reader::new(
+        StepId::new("scan_ipc").expect("an identifier"),
+        call(
+            "polars.scan_ipc",
+            vec![
+                ("source", Value::Path("data/orders.arrow".to_owned())),
+                ("n_rows", Value::Integer(100)),
+                ("row_index_name", Value::String("index".to_owned())),
+                ("row_index_offset", Value::Integer(1)),
+            ],
+        ),
+    )
+    .expect("a reader of a path");
+    selected_over(reader, "an IPC reader")
+}
+
+/// The document of a query that starts from a reader of lines given each argument it offers: its
+/// `select` reads a column of the reader's table. The path names no file of a machine, since no
+/// report reads it.
+fn selected_from_a_lines_reader() -> Case {
+    let reader = Reader::new(
+        StepId::new("scan_lines").expect("an identifier"),
+        call(
+            "polars.scan_lines",
+            vec![
+                ("source", Value::Path("data/orders.txt".to_owned())),
+                ("name", Value::String(column_of(Representative::Int64))),
+                ("n_rows", Value::Integer(100)),
+                ("row_index_name", Value::String("index".to_owned())),
+                ("row_index_offset", Value::Integer(1)),
+            ],
+        ),
+    )
+    .expect("a reader of a path");
+    selected_over(reader, "a reader of lines")
 }
 
 /// The case of the document whose `select` reads a column of the table of `reader`, which `from`

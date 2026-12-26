@@ -87,6 +87,7 @@ pub fn reader_file(call: &Call, folder: Option<&Path>) -> Result<PathBuf, Reader
     judge_new_columns_beside_schema(call)?;
     judge_dtypes(call)?;
     judge_row_index_name(call)?;
+    judge_row_index_of_lines(call)?;
     Ok(path)
 }
 
@@ -149,11 +150,11 @@ fn judge_byte(call: &Call, parameter: &str, bytes: CsvByte) -> Result<(), Reader
 /// writes them or as Polars gives them where it does not. The refusal is at `quote_char` where the
 /// call writes it, and otherwise at the parameter that the call writes.
 fn judge_quote_char(call: &Call) -> Result<(), ReaderRefusal> {
-    let Some(quote) = byte_of(call, "quote_char").filter(|quote| !quote.is_empty()) else {
+    let Some(quote) = string_of(call, "quote_char").filter(|quote| !quote.is_empty()) else {
         return Ok(());
     };
     for other in ["separator", "eol_char"] {
-        if byte_of(call, other).as_ref() != Some(&quote) {
+        if string_of(call, other).as_ref() != Some(&quote) {
             continue;
         }
         let at = if call.argument("quote_char").is_some() {
@@ -184,7 +185,7 @@ fn declared_of(call: &Call, parameter: &str) -> Option<&'static Parameter> {
 /// The string of `parameter` as the call writes it, or else the default of the parameter of the
 /// entry that the call calls. `None` where the call gives `None`, or the entry has no such
 /// parameter.
-fn byte_of(call: &Call, parameter: &str) -> Option<String> {
+fn string_of(call: &Call, parameter: &str) -> Option<String> {
     match call.argument(parameter) {
         Some(Value::String(written)) => return Some(written.clone()),
         Some(Value::None) => return None,
@@ -471,6 +472,21 @@ fn judge_row_index_name(call: &Call) -> Result<(), ReaderRefusal> {
                 ),
             ))
         }
+        _ => Ok(()),
+    }
+}
+
+/// Refuses a `row_index_name` that is the `name` of the column of the lines, which `name` gives
+/// by default where the call does not write it.
+fn judge_row_index_of_lines(call: &Call) -> Result<(), ReaderRefusal> {
+    match (call.argument("row_index_name"), string_of(call, "name")) {
+        (Some(Value::String(index)), Some(name)) if *index == name => Err(ReaderRefusal::at(
+            "row_index_name",
+            rule_refusal_because(
+                Rule::RowIndexNameIsNoLineColumn,
+                &format_args!("`row_index_name` and `name` are both `{name:?}`."),
+            ),
+        )),
         _ => Ok(()),
     }
 }

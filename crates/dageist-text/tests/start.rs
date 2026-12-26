@@ -317,7 +317,7 @@ fn a_reader_that_python_reads_otherwise_is_refused() {
     );
     for text in [
         "lf.scan_parquet(\"a.parquet\")",
-        "pl.scan_ipc(\"a.arrow\")",
+        "pl.scan_ndjson(\"a.ndjson\")",
         "pl.scan_parquet",
     ] {
         refused(text);
@@ -477,5 +477,58 @@ fn a_form_of_an_argument_of_a_csv_reader_that_is_not_offered_is_refused() {
         "pl.scan_csv(\"a.csv\", separator=None)",
     ] {
         refused(text);
+    }
+}
+
+/// `scan_ipc` and `scan_lines` are written by their names with each argument that they offer, a
+/// path that Python reads as a pattern with `glob=False`, and read back.
+#[test]
+fn each_argument_of_an_ipc_or_lines_reader_is_written_by_its_name_and_read_back() {
+    let string = |value: &str| Value::String(value.to_owned());
+    let path = |value: &str| Value::Path(value.to_owned());
+    let integer = Value::Integer;
+    for (text, entry, expected) in [
+        (
+            "pl.scan_ipc(\"a.arrow\", n_rows=2, row_index_name=\"i\", row_index_offset=1)\n",
+            "polars.scan_ipc",
+            vec![
+                ("source", path("a.arrow")),
+                ("n_rows", integer(2)),
+                ("row_index_name", string("i")),
+                ("row_index_offset", integer(1)),
+            ],
+        ),
+        (
+            "pl.scan_ipc(\"a[1].arrow\", glob=False)\n",
+            "polars.scan_ipc",
+            vec![("source", path("a[1].arrow"))],
+        ),
+        (
+            "pl.scan_lines(\"a.txt\", name=\"text\", n_rows=0, row_index_name=\"line\")\n",
+            "polars.scan_lines",
+            vec![
+                ("source", path("a.txt")),
+                ("name", string("text")),
+                ("n_rows", integer(0)),
+                ("row_index_name", string("line")),
+            ],
+        ),
+        (
+            "pl.scan_lines(\"a*.txt\", glob=False)\n",
+            "polars.scan_lines",
+            vec![("source", path("a*.txt"))],
+        ),
+    ] {
+        let held = read_back(text);
+        let Start::Reader(reader) = held.start() else {
+            panic!("a reader");
+        };
+        assert_eq!(reader.call().entry_id(), entry);
+        let given: Vec<(&str, Value)> = reader_arguments(&held)
+            .into_iter()
+            .map(|(name, value)| (name, value.clone()))
+            .collect();
+        assert_eq!(given, expected, "{text}");
+        written_as(&held, text);
     }
 }

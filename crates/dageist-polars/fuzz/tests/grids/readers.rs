@@ -24,7 +24,8 @@
 //! only beside a name, and a `schema` is a Python `dict`, which keeps the last value of a key.
 //!
 //! The forms of a path, the steps, what is asked and the judge of a cell are those of each reader
-//! entry: `readers_csv.rs` crosses them for `polars.scan_csv`.
+//! entry: `readers_csv.rs` crosses them for `polars.scan_csv`, `readers_ipc.rs` for
+//! `polars.scan_ipc` and `readers_lines.rs` for `polars.scan_lines`.
 //!
 //! What the axes leave out, and why, each on its axis and named in the tally:
 //!
@@ -484,11 +485,15 @@ pub(super) enum After {
     Len,
     Column,
     Filter,
+    /// A slice of one row at this negative offset, which takes fewer rows than it counts back,
+    /// as `tail` does not.
+    SliceFromEnd(i64),
 }
 
 impl After {
-    fn steps(self) -> Vec<serde_json::Value> {
-        let column = || column_then("n", Vec::new());
+    /// The steps, whose column is `name`.
+    fn steps(self, name: &str) -> Vec<serde_json::Value> {
+        let column = || column_then(name, Vec::new());
         match self {
             Self::Nothing => Vec::new(),
             Self::Head => vec![step(
@@ -515,9 +520,14 @@ impl After {
                 "s",
                 "LazyFrame.filter",
                 json!({ "predicates": many(vec![column_then(
-                    "n",
+                    name,
                     vec![call("Expr.is_not_null", json!({}))],
                 )]) }),
+            )],
+            Self::SliceFromEnd(offset) => vec![step(
+                "s",
+                "LazyFrame.slice",
+                json!({ "offset": { "integer": offset }, "length": { "integer": 1 } }),
             )],
         }
     }
@@ -572,11 +582,12 @@ fn said_of(mut frame: LazyFrame, asked: Asked, engine: Engine) -> Said {
 }
 
 /// What dageist says: the path judged, the file read by the engine by `reader`, the call of the
-/// cell, and the steps run on it.
+/// cell, and the steps run on it, whose column is `column`.
 pub(super) fn dageist_says(
     written: &Written,
     reader: &Call,
     after: After,
+    column: &str,
     asked: Asked,
     engine: Engine,
 ) -> Said {
@@ -590,7 +601,7 @@ pub(super) fn dageist_says(
         Err(error) => return Said::BeforeRows(ask::first_line(&error.to_string())),
     };
     if after != After::Nothing {
-        let steps = Document::read(&document(after.steps()), TimeZonePolicy::Validate)
+        let steps = Document::read(&document(after.steps(column)), TimeZonePolicy::Validate)
             .expect("a document of one step");
         let report = with_engine(|context| steps.run_frame(&Inputs::new(), &frame, context));
         let report = match report {
@@ -681,6 +692,7 @@ fn python_scan(path: &str, given: Given) -> Result<LazyFrame, String> {
 pub(super) fn polars_says(
     scan: Result<LazyFrame, String>,
     after: After,
+    column: &str,
     asked: Asked,
     engine: Engine,
 ) -> Said {
@@ -688,8 +700,8 @@ pub(super) fn polars_says(
         Ok(scan) => scan,
         Err(words) => return Said::BeforeRows(words),
     };
-    let steps =
-        Document::read(&document(after.steps()), TimeZonePolicy::Validate).expect("a document");
+    let steps = Document::read(&document(after.steps(column)), TimeZonePolicy::Validate)
+        .expect("a document");
     let tables = |_: &str| None;
     match ask::plan_of(steps.steps(), scan, Connected::tables(&tables)) {
         Ok(frame) => said_of(frame, asked, engine),
@@ -940,6 +952,26 @@ pub(super) fn known_of_a_path(readable: &[&'static str]) -> Vec<Known<Kind>> {
         .collect()
 }
 
+/// The lines of the forms of a path that dageist refuses before the rows where Polars refuses
+/// only the rows of one of `files`, which it cannot decode.
+pub(super) fn known_of_a_path_refused_at_the_rows(files: &[&'static str]) -> Vec<Known<Kind>> {
+    REFUSED_PATHS
+        .iter()
+        .map(|&(forms, rule, _)| {
+            Known::new(
+                Kind::Differ,
+                Pattern::new()
+                    .has_one_of("call", forms.iter().copied())
+                    .one_of("file", files.iter().copied())
+                    .one_of("asked", ["the rows"]),
+                "dageist refuses the path before the rows, and Polars refuses only the rows, of a \
+                 file that it cannot decode",
+            )
+            .saying(rule)
+        })
+        .collect()
+}
+
 /// The label part of the call that gives [`EXACT`] as its `schema`, which each form of a path is
 /// crossed with.
 const EXACT_PART: &str = "schema={n: Int64; s: String}";
@@ -1164,8 +1196,8 @@ fn every_parquet_file_a_reader_reads_is_what_polars_reads() {
             }
             let outcome = panics::watch(|| {
                 compared(
-                    dageist_says(cell, &given.call(&cell.text), after, asked, engine),
-                    polars_says(python_scan(&cell.python, given), after, asked, engine),
+                    dageist_says(cell, &given.call(&cell.text), after, "n", asked, engine),
+                    polars_says(python_scan(&cell.python, given), after, "n", asked, engine),
                 )
             })
             .unwrap_or_else(|panic| Read::PolarsPanicked(panic.message().to_owned()));

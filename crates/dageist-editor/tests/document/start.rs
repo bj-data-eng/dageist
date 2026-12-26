@@ -215,7 +215,7 @@ fn a_reader_that_the_catalogue_refuses_is_refused_at_the_start() {
         (json!({ "reader": { "id": "", "call": {} } }), &at_the_start),
         // A step entry is no reader, and a reader of no entry of the catalogue neither.
         (call("LazyFrame.head", json!({})), &at_the_start),
-        (call("polars.scan_ipc", json!({})), &at_the_start),
+        (call("polars.scan_ndjson", json!({})), &at_the_start),
         (
             call(
                 "polars.scan_parquet",
@@ -958,5 +958,98 @@ fn a_csv_reader_refuses_each_byte_count_and_prefix_that_is_wrong_whatever_the_fi
             "{refused}"
         );
         assert!(refused.to_string().ends_with(case), "{refused}");
+    }
+}
+
+/// The call of the reader `entry` of a file with `arguments` beside its source.
+fn call_of(entry: &'static str, arguments: Vec<(&str, Value)>) -> Call {
+    let mut given = vec![NamedArgument::new(
+        "source",
+        Value::Path("/workspace/a.txt".to_owned()),
+    )];
+    given.extend(
+        arguments
+            .into_iter()
+            .map(|(name, value)| NamedArgument::new(name, value)),
+    );
+    Call::from_parts(entry, given)
+}
+
+/// The rules on the counts and the offset of the readers of IPC and of lines are those of each
+/// reader.
+#[test]
+fn a_reader_of_ipc_or_of_lines_takes_its_counts_and_its_offset_by_the_rules_of_the_readers() {
+    for entry in ["polars.scan_ipc", "polars.scan_lines"] {
+        for taken in [
+            vec![("n_rows", Value::Integer(0))],
+            vec![("n_rows", Value::Integer(i64::MAX))],
+            vec![
+                ("row_index_name", text("i")),
+                ("row_index_offset", Value::Integer(i64::from(u32::MAX))),
+            ],
+            vec![("row_index_offset", Value::Integer(-1))],
+        ] {
+            let call = call_of(entry, taken);
+            reader_file(&call, None).unwrap_or_else(|refused| panic!("{call:?}: {refused}"));
+        }
+        for (arguments, rule, at) in [
+            (
+                vec![("n_rows", Value::Integer(-1))],
+                Rule::RowCountIsUnsigned,
+                "the start, n_rows",
+            ),
+            (
+                vec![
+                    ("row_index_name", text("i")),
+                    ("row_index_offset", Value::Integer(1 << 32)),
+                ],
+                Rule::RowIndexOffsetFitsTheIndex,
+                "the start, row_index_offset",
+            ),
+        ] {
+            let refused = reader_file(&call_of(entry, arguments), None).expect_err(at);
+            assert_eq!(refused.location().to_string(), at, "{refused}");
+            assert_eq!(refused.refusal().source(), RefusalSource::Rule(rule));
+        }
+    }
+}
+
+/// A rule refuses a `row_index_name` that is the name of the column of the lines, the default
+/// name included, at `row_index_name`. `name` may be any other name, and the name of a row index
+/// of a reader without a `name` is Polars' to judge.
+#[test]
+fn a_reader_of_lines_refuses_a_row_index_named_as_the_column_of_the_lines() {
+    let name = |value: &str| ("name", text(value));
+    let index = |value: &str| ("row_index_name", text(value));
+    for taken in [
+        vec![name("line")],
+        vec![index("i")],
+        vec![name("x"), index("line")],
+        vec![name("line"), index("Line")],
+        vec![name("x"), index("i")],
+    ] {
+        let call = call_of("polars.scan_lines", taken);
+        reader_file(&call, None).unwrap_or_else(|refused| panic!("{call:?}: {refused}"));
+    }
+    reader_file(&call_of("polars.scan_ipc", vec![index("line")]), None)
+        .expect("a reader without a column of lines");
+    for (arguments, named) in [
+        (vec![index("line")], "line"),
+        (vec![name("x"), index("x")], "x"),
+        (vec![index("y"), name("y")], "y"),
+        (vec![name(""), index("")], ""),
+        (vec![name("line"), index("line")], "line"),
+        (vec![index("line"), ("n_rows", Value::Integer(0))], "line"),
+    ] {
+        let refused = reader_file(&call_of("polars.scan_lines", arguments), None)
+            .expect_err("the name of the column of the lines");
+        assert_eq!(refused.location().to_string(), "the start, row_index_name");
+        assert_eq!(
+            refused.refusal().source(),
+            RefusalSource::Rule(Rule::RowIndexNameIsNoLineColumn),
+            "{refused}"
+        );
+        let case = format!("`row_index_name` and `name` are both `{named:?}`.");
+        assert!(refused.to_string().ends_with(&case), "{refused}");
     }
 }

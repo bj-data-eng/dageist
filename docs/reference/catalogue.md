@@ -43,7 +43,7 @@ This table lists the families in the order that the step editor offers them. A s
 | [`Names`](#names) | Names · alias, prefix, suffix | 10 |
 | [`Functions`](#functions) | Functions · col, lit, int_range, sum_horizontal | 51 |
 | [`Condition`](#condition) | Condition · when, then, otherwise | 7 |
-| [`Readers`](#readers) | Readers · scan_csv, scan_parquet | 2 |
+| [`Readers`](#readers) | Readers · scan_csv, scan_ipc, scan_lines, scan_parquet | 4 |
 
 In a signature, `list[T]` is an ordered list of `T`, and `T | list[T]` is one `T` or one for each item of another parameter. A parameter after `*` takes its argument by name. The section [Parameter kinds](#parameter-kinds) gives the other names of a signature. The column `Accepts` gives the dtype groups that a method takes for its receiver.
 
@@ -781,11 +781,13 @@ The step editor shows this family as "Condition · when, then, otherwise".
 
 The reader entries, whose calls give the table of the start of a query.
 
-The step editor shows this family as "Readers · scan_csv, scan_parquet".
+The step editor shows this family as "Readers · scan_csv, scan_ipc, scan_lines, scan_parquet".
 
 | Entry | Signature | Hint |
 | --- | --- | --- |
 | [`polars.scan_csv`](../../crates/dageist-catalog/src/entries.rs) | `scan_csv(source: path, *, has_header: bool = True, separator: str = ',', comment_prefix: str = None, quote_char: str \| None = '"', skip_rows: int = 0, skip_lines: int = 0, schema: dict[column, dtype] = None, schema_overrides: dict[column, dtype] = None, null_values: list[str] = None, empty_string_is_null: bool = True, ignore_errors: bool = False, with_column_names: held[PythonObject] = None, infer_schema: bool = True, infer_schema_length: int \| None = N_INFER_DEFAULT, infer_schema_files: held[SeveralFiles] = _N_INFER_FILES_DEFAULT, n_rows: int = None, encoding: Literal['utf8', 'utf8-lossy'] = 'utf8', low_memory: held[RunChoice] = False, skip_rows_after_header: int = 0, row_index_name: str = None, row_index_offset: int = 0, try_parse_dates: bool = False, eol_char: str = '\n', new_columns: list[str] = None, truncate_ragged_lines: bool = None, raise_if_empty: bool = None, decimal_comma: bool = False, glob: held[SeveralFiles] = True, storage_options: held[Credential] = None, credential_provider: held[Credential] = 'auto', include_file_paths: held[MachinePath] = None, extra_columns: Literal['ignore', 'raise'] = None, missing_columns: Literal['insert', 'raise'] = None)` | lazy scan of a CSV file |
+| [`polars.scan_ipc`](../../crates/dageist-catalog/src/entries.rs) | `scan_ipc(source: path, *, n_rows: int = None, row_index_name: str = None, row_index_offset: int = 0, glob: held[SeveralFiles] = True, storage_options: held[Credential] = None, credential_provider: held[Credential] = 'auto', hive_partitioning: held[NotYetOffered] = None, hive_schema: held[NotYetOffered] = None, try_parse_hive_dates: held[NotYetOffered] = True, include_file_paths: held[MachinePath] = None, _record_batch_statistics: held[Private] = False)` | lazy scan of an Arrow IPC (Feather v2) file |
+| [`polars.scan_lines`](../../crates/dageist-catalog/src/entries.rs) | `scan_lines(source: path, *, name: str = 'line', n_rows: int = None, row_index_name: str = None, row_index_offset: int = 0, glob: held[SeveralFiles] = True, storage_options: held[Credential] = None, credential_provider: held[Credential] = 'auto', include_file_paths: held[MachinePath] = None)` | lazy scan of the lines of a file as a String column; a byte order mark stays in the first line |
 | [`polars.scan_parquet`](../../crates/dageist-catalog/src/entries.rs) | `scan_parquet(source: path, *, n_rows: int = None, row_index_name: str = None, row_index_offset: int = 0, parallel: held[RunChoice] = 'auto', use_statistics: held[RunChoice] = True, hive_partitioning: held[NotYetOffered] = None, glob: held[SeveralFiles] = True, hidden_file_prefix: held[SeveralFiles] = None, schema: dict[column, dtype] = None, hive_schema: held[NotYetOffered] = None, try_parse_hive_dates: held[NotYetOffered] = True, low_memory: held[RunChoice] = False, cache: held[RunChoice] = True, storage_options: held[Credential] = None, credential_provider: held[Credential] = 'auto', include_file_paths: held[MachinePath] = None, missing_columns: Literal['insert', 'raise'] = 'raise', extra_columns: Literal['ignore', 'raise'] = 'raise', cast_options: held[PythonObject] = None, decryption: held[PythonObject] = None, _expand_paths: held[Private] = True, _column_mapping: held[Private] = None, _default_values: held[Private] = None, _deletion_files: held[Private] = None, _table_statistics: held[Private] = None, _table_statistics_tight: held[Private] = False, _hive_partitions: held[Private] = None, _row_count: held[Private] = None, _source_sizes: held[Private] = None, _resolve_heavy_sources: held[Private] = None)` | lazy scan of a Parquet file |
 
 ## What an entry applies to
@@ -799,7 +801,7 @@ What an entry is applied to.
 | [`Frame`](../../crates/dageist-catalog/src/lib.rs) | 54 | A method of a `LazyFrame`, or a function of tables such as `polars.concat`, which begins a step on a table. It gives a `LazyFrame`, or a `LazyGroupBy` as `group_by` does. A `Grouped` call finishes the `LazyGroupBy`. |
 | [`Function`](../../crates/dageist-catalog/src/lib.rs) | 51 | A function that makes an expression from its arguments, such as `col`. |
 | [`Grouped`](../../crates/dageist-catalog/src/lib.rs) | 15 | A method of the `LazyGroupBy` that `group_by` gives. `having` filters the groups. `agg`, its shortcuts, `head` and `tail` finish the `LazyGroupBy`. The call comes after the `group_by` that begins its step. |
-| [`Reader`](../../crates/dageist-catalog/src/lib.rs) | 2 | A reader entry, such as `polars.scan_parquet`, which a reader calls. A reader gives the table of the start of a query. The entry is no step and stands in no expression. |
+| [`Reader`](../../crates/dageist-catalog/src/lib.rs) | 4 | A reader entry, such as `polars.scan_parquet`, which a reader calls. A reader gives the table of the start of a query. The entry is no step and stands in no expression. |
 
 ## Dtype groups
 
@@ -862,13 +864,13 @@ Why a parameter of Python's signature stays at its default.
 
 | Reason | Parameters | Description |
 | --- | --- | --- |
-| [`NotYetOffered`](../../crates/dageist-catalog/src/lib.rs) | 3 | The catalogue does not offer it yet. |
+| [`NotYetOffered`](../../crates/dageist-catalog/src/lib.rs) | 6 | The catalogue does not offer it yet. |
 | [`PythonObject`](../../crates/dageist-catalog/src/lib.rs) | 3 | It takes a Python object, which a step document cannot hold. |
-| [`Credential`](../../crates/dageist-catalog/src/lib.rs) | 4 | It takes credentials for cloud storage. |
+| [`Credential`](../../crates/dageist-catalog/src/lib.rs) | 8 | It takes credentials for cloud storage. |
 | [`RunChoice`](../../crates/dageist-catalog/src/lib.rs) | 5 | The run chooses it: it changes how a file is read and not what is read. |
-| [`SeveralFiles`](../../crates/dageist-catalog/src/lib.rs) | 4 | It is for a scan of a folder, a pattern or several files. |
-| [`MachinePath`](../../crates/dageist-catalog/src/lib.rs) | 2 | It puts an absolute path of the machine in a column. |
-| [`Private`](../../crates/dageist-catalog/src/lib.rs) | 10 | Python keeps it private: its name begins with `_`. |
+| [`SeveralFiles`](../../crates/dageist-catalog/src/lib.rs) | 6 | It is for a scan of a folder, a pattern or several files. |
+| [`MachinePath`](../../crates/dageist-catalog/src/lib.rs) | 4 | It puts an absolute path of the machine in a column. |
+| [`Private`](../../crates/dageist-catalog/src/lib.rs) | 11 | Python keeps it private: its name begins with `_`. |
 
 ## Left-out items
 
@@ -878,7 +880,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | --- | --- | --- |
 | [`Deprecated`](../../crates/dageist-catalog/src/left_out.rs) | 2 | Polars marks the item deprecated. |
 | [`NeverOffered`](../../crates/dageist-catalog/src/left_out.rs) | 110 | The item is not an operation that a step can use. It always raises an error, is Python's syntax for an operation with its own entry, returns its input, sets state of the Python process, gives several tables, or runs, reads or shows a query or an expression. The host runs, reads and shows queries and expressions itself. The comment before `LEFT_OUT` gives the reason for each item. |
-| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 56 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
+| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 54 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
 | [`PythonObject`](../../crates/dageist-catalog/src/left_out.rs) | 10 | The item needs an object that exists in Python alone, such as a pyarrow dataset or a Delta table. |
 | [`TakesPythonFunction`](../../crates/dageist-catalog/src/left_out.rs) | 19 | A parameter takes a Python function. The item belongs to the custom expression language, and not to an entry. |
 
@@ -1067,9 +1069,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`polars.scan_delta`](../../crates/dageist-catalog/src/left_out.rs) | `PythonObject` |
 | [`polars.scan_external_reader`](../../crates/dageist-catalog/src/left_out.rs) | `PythonObject` |
 | [`polars.scan_iceberg`](../../crates/dageist-catalog/src/left_out.rs) | `PythonObject` |
-| [`polars.scan_ipc`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`polars.scan_lance`](../../crates/dageist-catalog/src/left_out.rs) | `PythonObject` |
-| [`polars.scan_lines`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`polars.scan_ndjson`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`polars.scan_pyarrow_dataset`](../../crates/dageist-catalog/src/left_out.rs) | `PythonObject` |
 | [`polars.select`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |

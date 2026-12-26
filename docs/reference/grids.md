@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 82 grid files with 503 grids. The engine worker judges the cells of 468 of them.
+The folder has 84 grid files with 505 grids. The engine worker judges the cells of 468 of them.
 
 ## Grid files
 
@@ -67,6 +67,8 @@ The folder has 82 grid files with 503 grids. The engine worker judges the cells 
 | [`reader_dtypes.rs`](../../crates/dageist-polars/fuzz/tests/grids/reader_dtypes.rs) | 1 | No | The grid of this file holds the dtypes of the `schema` and `schema_overrides` of `polars.scan_csv` to Polars, on files of one column `n`. It is judged as the grid of `readers_csv.rs` is: dageist judges the path and the arguments of the reader and reads the opened file, and the harness asks Polars by a scan of its own of the path. |
 | [`readers.rs`](../../crates/dageist-polars/fuzz/tests/grids/readers.rs) | 1 | No | The grid of this file holds `polars.scan_parquet` to Polars. dageist judges the path and each argument of the reader, opens the file and reads the opened file. The harness asks Polars by a scan of its own of the path, as Python's `pl.scan_parquet` with `glob=False` scans it. The two agree where both refuse before the rows, or both give the same schema and the same rows. |
 | [`readers_csv.rs`](../../crates/dageist-polars/fuzz/tests/grids/readers_csv.rs) | 1 | No | The grid of this file holds `polars.scan_csv` to Polars. dageist judges the path and each argument of the reader, opens the file and reads the opened file. The harness asks Polars by a scan of its own of the path, as Python's `pl.scan_csv` with `glob=False` scans it. The two agree where both refuse before the rows, or both give the same schema and the same rows. |
+| [`readers_ipc.rs`](../../crates/dageist-polars/fuzz/tests/grids/readers_ipc.rs) | 1 | No | The grid of this file holds `polars.scan_ipc` to Polars. dageist judges the path and each argument of the reader, opens the file and reads the opened file. The harness asks Polars by a scan of its own of the path, as Python's `pl.scan_ipc` with `glob=False` scans it. The two agree where both refuse before the rows, or both give the same schema and the same rows. |
+| [`readers_lines.rs`](../../crates/dageist-polars/fuzz/tests/grids/readers_lines.rs) | 1 | No | The grid of this file holds `polars.scan_lines` to Polars. dageist judges the path and each argument of the reader, opens the file and reads the opened file. The harness asks Polars by a scan of its own of the path, as Python's `pl.scan_lines` with `glob=False` scans it. The two agree where both refuse before the rows, or both give the same schema and the same rows. |
 | [`reinterpret.rs`](../../crates/dageist-polars/fuzz/tests/grids/reinterpret.rs) | 3 | Yes | The three grids of this file hold `Expr.reinterpret` to Python and Polars. The method reads the bits of a numeric value as a value of another numeric dtype with the same width. The grids check that the walk and Polars, asked through its Python API, both allow or both refuse the step of each cell. |
 | [`repeat_count.rs`](../../crates/dageist-polars/fuzz/tests/grids/repeat_count.rs) | 1 | Yes | The grid of this file asks about the count of `repeat`, and of the other entries that the catalogue counts in the same way. The count is a literal, or read from the rows in every dtype that they hold it in. The grid asks in every context, on tables of zero and of three rows. |
 | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | 11 | Yes | The grids of this file hold `replace` and `replace_strict` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
@@ -475,6 +477,8 @@ The folder has 82 grid files with 503 grids. The engine worker judges the cells 
 | `range-parameter-contexts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
 | `reader-scan-csv` | [`readers_csv.rs`](../../crates/dageist-polars/fuzz/tests/grids/readers_csv.rs) | No |
 | `reader-scan-csv-dtypes` | [`reader_dtypes.rs`](../../crates/dageist-polars/fuzz/tests/grids/reader_dtypes.rs) | No |
+| `reader-scan-ipc` | [`readers_ipc.rs`](../../crates/dageist-polars/fuzz/tests/grids/readers_ipc.rs) | No |
+| `reader-scan-lines` | [`readers_lines.rs`](../../crates/dageist-polars/fuzz/tests/grids/readers_lines.rs) | No |
 | `reader-scan-parquet` | [`readers.rs`](../../crates/dageist-polars/fuzz/tests/grids/readers.rs) | No |
 | `reinterpret-contexts` | [`reinterpret.rs`](../../crates/dageist-polars/fuzz/tests/grids/reinterpret.rs) | Yes |
 | `reinterpret-forms` | [`reinterpret.rs`](../../crates/dageist-polars/fuzz/tests/grids/reinterpret.rs) | Yes |
