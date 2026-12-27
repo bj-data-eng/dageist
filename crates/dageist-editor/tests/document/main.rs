@@ -24,6 +24,7 @@ mod lengths;
 mod list_literal;
 mod list_pairs;
 mod lists;
+mod literal_pairs;
 mod names;
 mod nanosecond_datetimes;
 mod nesting;

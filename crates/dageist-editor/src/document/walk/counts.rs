@@ -1251,6 +1251,7 @@ pub(super) fn imploded(values: Operand) -> Operand {
     Operand {
         dtype: listed,
         literal_without_dtype: None,
+        adapts_as: None,
         dynamic: false,
         dynamic_in_supertype: false,
         gathered_dynamic: false,

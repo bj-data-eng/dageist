@@ -9,7 +9,13 @@ import literalListUnreadFixture from '../../host/fixtures/literal-list-unread.js
 import literalListFixture from '../../host/fixtures/literal-list.json';
 import wrapsValueFixture from '../../host/fixtures/wraps-value.json';
 import type { Maker, Makers } from './engineLists';
-import { listedGroups, readingRows, wrapFunctions } from './engineLists';
+import {
+  listedGroups,
+  methodGroups,
+  readingRows,
+  rootFunctions,
+  wrapFunctions,
+} from './engineLists';
 import { indexCatalogue } from './model/catalogue';
 import { prepareReadings } from './model/offers';
 import type { ListedWord } from './model/words';
@@ -28,6 +34,11 @@ function made(title: string): () => OfferGroup[] {
 /** The titles of the groups, in order. */
 function titles(groups: readonly OfferGroup[]): Array<string | null> {
   return groups.map((group) => group.title);
+}
+
+/** The reasons of the rows, in order. */
+function reasons(groups: readonly OfferGroup[]): Array<string | null | undefined> {
+  return groups.flatMap((group) => group.offers.map((offered) => offered.reason));
 }
 
 describe('the groups a list is made of', () => {
@@ -196,5 +207,23 @@ describe('the rows that offer what was typed as the engine parsed it', () => {
     expect(picked).toEqual([]);
     rows[1]?.onPick();
     expect(picked).toEqual(['[1, "a"]']);
+  });
+});
+
+describe('a list at a position that the engine does not know', () => {
+  const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
+  const idle = { state: 'idle' } as const;
+
+  it('says that the calls at a position are not known, for no later answer brings it', () => {
+    const words = 'the engine cannot tell which calls the expression at this position takes';
+
+    expect(reasons(methodGroups(catalogue, idle, false, '', () => undefined))).toEqual([words]);
+    expect(reasons(wrapFunctions(catalogue, idle, false, '', () => undefined))).toEqual([words]);
+  });
+
+  it('says that the position of a root is not known, which has no dtype before it', () => {
+    expect(reasons(rootFunctions(catalogue, idle, false, '', () => undefined))).toEqual([
+      'the engine does not know the context position of the expression',
+    ]);
   });
 });

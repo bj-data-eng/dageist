@@ -2454,17 +2454,9 @@ fn over_each_unclassed(shapes: &[&str]) -> Vec<String> {
         .collect()
 }
 
-/// The root keys that the walk leaves to Polars for a condition of literals without an explicit
-/// dtype.
-const UNTOLD_CONDITIONS: [&str; 2] = ["when(n > 1).then(1)", "when(n > 1).then(1).otherwise(1)"];
-
 /// The key that the walk leaves to Polars and Polars refuses on every table, so that no line
 /// names its cells.
 const UNTOLD_AND_REFUSED: [&str; 1] = ["first().sort_by(n)"];
-
-/// The key that adds a condition of literals to a literal without an explicit dtype, whose dtype
-/// the walk does not tell.
-const UNTOLD_LITERAL_SUM: &str = "lit(1) + when(true).then(1)";
 
 /// The key of a condition whose values are structs of other fields, which the walk leaves to
 /// Polars.
@@ -2473,20 +2465,15 @@ const UNTOLD_STRUCTS: &str = "when(true).then(struct a).otherwise(struct b)";
 /// The key of a column by its place, which the walk leaves to Polars.
 const UNTOLD_PLACE: &str = "polars.nth of literals";
 
-/// The key that the walk leaves to Polars for a condition of literals added to a column.
-const UNTOLD_SUM: &str = "n + when(true).then(1)";
-
 /// Each key with whether the walk may stop at it.
 fn root_keys() -> Choices<(Value, bool)> {
     let mut untold = over_each_unclassed(&UNTOLD_RECEIVERS);
     untold.extend(over_each_unclassed(&UNTOLD_ARGUMENTS));
-    untold.extend(UNTOLD_CONDITIONS.map(str::to_owned));
     untold.extend(over_each_unclassed(&UNTOLD_AND_REFUSED));
     untold.extend(over_each_unclassed(&UNTOLD_LENGTHS));
     untold.extend(over_each_unclassed(&UNTOLD_CONSTRAINTS));
     untold.extend(over_each_unclassed(&COUNTED));
-    untold
-        .extend([UNTOLD_LITERAL_SUM, UNTOLD_PLACE, UNTOLD_STRUCTS, UNTOLD_SUM].map(str::to_owned));
+    untold.extend([UNTOLD_PLACE, UNTOLD_STRUCTS].map(str::to_owned));
     let held = move |label: &str, key: Value| (key, untold.iter().any(|held| held == label));
     let mut axis = Choices::new("root");
     for entry in dageist_catalog::entries()
@@ -2670,13 +2657,8 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
                 known_an_argument_the_walk_cannot_tell(
                     Pattern::new().one_of(
                         "root",
-                        over_each_unclassed(&UNTOLD_ARGUMENTS)
-                            .into_iter()
-                            .chain([UNTOLD_SUM.to_owned()]),
+                        over_each_unclassed(&UNTOLD_ARGUMENTS),
                     ),
-                ),
-                known_an_ending_the_walk_cannot_tell(
-                    Pattern::new().one_of("root", UNTOLD_CONDITIONS),
                 ),
                 Known::new(
                     Kind::CannotTellPolarsAllows,

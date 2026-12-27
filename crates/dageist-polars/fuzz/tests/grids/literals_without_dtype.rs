@@ -91,10 +91,14 @@ enum Form {
     Repeated,
     BothValues,
     Scalar,
+    NoOtherwise,
+    ChainedNoOtherwise,
+    BesideANull,
     InAStruct,
     InAStructOfAbs,
     InAStructOfRepeat,
     StructValues,
+    StructBesideANull,
     CountedValues,
 }
 
@@ -105,10 +109,14 @@ impl Form {
             Self::Repeated => "repeat of the literal",
             Self::BothValues => "a condition with both values dynamic",
             Self::Scalar => "a condition with one value dynamic",
+            Self::NoOtherwise => "a condition with a dynamic value and no otherwise",
+            Self::ChainedNoOtherwise => "a condition with two dynamic values and no otherwise",
+            Self::BesideANull => "a condition with a dynamic value and a null",
             Self::InAStruct => "a struct of the literal",
             Self::InAStructOfAbs => "a struct of the absolute literal",
             Self::InAStructOfRepeat => "a struct of repeat of the literal",
             Self::StructValues => "a condition with both values structs of the literal",
+            Self::StructBesideANull => "a condition with a struct of the literal and a null",
             Self::CountedValues => "a condition with both values the counts of the literal",
         }
     }
@@ -120,6 +128,7 @@ impl Form {
                 | Self::InAStructOfAbs
                 | Self::InAStructOfRepeat
                 | Self::StructValues
+                | Self::StructBesideANull
                 | Self::CountedValues
         )
     }
@@ -398,7 +407,13 @@ fn expressions(repeated: bool, integers_only: bool) -> Choices<CellExpression> {
         }
         return axis.map(|(expression, _)| expression);
     }
-    for form in [Form::Alone, Form::Repeated, Form::BothValues, Form::Scalar] {
+    for form in [
+        Form::Alone,
+        Form::Repeated,
+        Form::BothValues,
+        Form::Scalar,
+        Form::BesideANull,
+    ] {
         if form == Form::Repeated && !repeated {
             continue;
         }
@@ -406,11 +421,16 @@ fn expressions(repeated: bool, integers_only: bool) -> Choices<CellExpression> {
             add(form, &label, calls, None);
         }
     }
+    // No method follows a condition that has no `otherwise`.
+    for form in [Form::NoOtherwise, Form::ChainedNoOtherwise] {
+        add(form, "alone", Vec::new(), None);
+    }
     for form in [
         Form::InAStruct,
         Form::InAStructOfAbs,
         Form::InAStructOfRepeat,
         Form::StructValues,
+        Form::StructBesideANull,
         Form::CountedValues,
     ] {
         debug_assert!(form.is_a_struct());
@@ -528,13 +548,35 @@ fn expression(number: &Written, chosen: &CellExpression, explicit: bool) -> Valu
             "polars.struct",
             json!({ "exprs": many(vec![expression_from(literal(number, explicit), vec![call("Expr.abs", json!({}))])]) }),
         ),
-        Form::BothValues | Form::Scalar | Form::StructValues | Form::CountedValues => {
+        Form::NoOtherwise | Form::ChainedNoOtherwise | Form::BesideANull => {
+            let predicates =
+                || json!({ "predicates": many(vec![Written::Boolean(true).expression(None)]) });
+            let mut methods = vec![call("When.then", json!({ "statement": own() }))];
+            match chosen.form {
+                Form::ChainedNoOtherwise => methods.extend([
+                    call("Then.when", predicates()),
+                    call("ChainedWhen.then", json!({ "statement": own() })),
+                ]),
+                Form::BesideANull => methods.push(call(
+                    "Then.otherwise",
+                    json!({ "statement": Written::Null.expression(None) }),
+                )),
+                _ => {}
+            }
+            methods.extend(chosen.calls.iter().cloned());
+            return expression_from(call("polars.when", predicates()), methods);
+        }
+        Form::BothValues
+        | Form::Scalar
+        | Form::StructValues
+        | Form::StructBesideANull
+        | Form::CountedValues => {
             // A value of the condition, with the literal unresolved or with an explicit dtype as
             // asked.
             let value = |explicit: bool| {
                 let number = expression_from(literal(number, explicit), vec![]);
                 match chosen.form {
-                    Form::StructValues => expression_from(
+                    Form::StructValues | Form::StructBesideANull => expression_from(
                         call("polars.struct", json!({ "exprs": many(vec![number]) })),
                         vec![],
                     ),
@@ -542,10 +584,10 @@ fn expression(number: &Written, chosen: &CellExpression, explicit: bool) -> Valu
                     _ => number,
                 }
             };
-            let second = if chosen.form == Form::Scalar {
-                value(true)
-            } else {
-                value(explicit)
+            let second = match chosen.form {
+                Form::Scalar => value(true),
+                Form::StructBesideANull => Written::Null.expression(None),
+                _ => value(explicit),
             };
             let condition = expression_from(
                 call(
@@ -694,26 +736,6 @@ fn not_elementwise() -> Vec<String> {
         .collect()
 }
 
-/// The bounds that Polars refuses of a literal whose dtype it leaves unresolved, where the walk
-/// does not say the literal is unresolved, because the dtype of a condition of such literals is not
-/// known to it.
-fn known_bounds_of_a_condition() -> Known<Kind> {
-    Known::new(
-        Kind::PolarsRefusesOnly,
-        Pattern::new().one_of(
-            "expression",
-            [
-                "a condition with both values dynamic, Expr.log, Expr.lower_bound",
-                "a condition with both values dynamic, Expr.log10, Expr.lower_bound",
-            ],
-        ),
-        "Polars leaves the logarithm of a float literal without an explicit dtype unresolved as it \
-         leaves the literal, which the walk cannot say of a condition of such literals, for it \
-         does not know the dtype of the condition (#227)",
-    )
-    .saying("cannot determine lower bound")
-}
-
 /// What the walk refuses of `item` in an input that Polars does not evaluate.
 fn known_bounds_of_an_item() -> Known<Kind> {
     Known::new(
@@ -742,7 +764,6 @@ fn known_keys() -> Vec<Known<Kind>> {
         Known::new(Kind::PolarsRefusesOnly, pattern, reason).saying("datatypes of join keys")
     };
     vec![
-        known_bounds_of_a_condition(),
         known_bounds_of_an_item(),
         Known::new(
             Kind::WalkRefusesOnly,
@@ -763,14 +784,6 @@ fn known_keys() -> Vec<Known<Kind>> {
         .saying("keeps a dynamic dtype"),
         refused_for_the_number(
             Pattern::new()
-                .starts("expression", "a condition with both values dynamic")
-                .has_one_of("expression", ["Expr.value_counts"]),
-            "the walk does not carry the fields of the counts that a condition of unresolved \
-             literals gives, so the key is not said to be unresolved, though Polars leaves the \
-             literal unresolved in them",
-        ),
-        refused_for_the_number(
-            Pattern::new()
                 .starts(
                     "expression",
                     "a condition with both values structs of the literal",
@@ -781,19 +794,24 @@ fn known_keys() -> Vec<Known<Kind>> {
              are",
         ),
         refused_for_the_number(
-            Pattern::new()
-                .starts("expression", "a condition with both values dynamic")
-                .has_one_of("expression", ["Expr.log", "Expr.log10"]),
-            "a logarithm leaves a float literal unresolved and resolves an integer literal, and \
-             the walk does not know the dtype of the values of a condition of unresolved literals, \
-             so that it cannot tell which the key is, and does not say it is unresolved, though \
-             Polars leaves it unresolved where the values are floats",
+            Pattern::new().starts(
+                "expression",
+                "a condition with a struct of the literal and a null",
+            ),
+            "the walk takes a condition that holds a struct of the literal as unresolved only \
+             where each of its values is, and a null is not, so it does not say that the key is \
+             unresolved, though Polars leaves the field of the struct unresolved (#459)",
         ),
         refused_for_the_number(
-            Pattern::new().contains_one_of("expression", ["add a dynamic float"]),
-            "the dtype of the sum of two literals without an explicit dtype is unknown to the \
-             walk, so the key is not said to be unresolved, though Polars leaves that sum \
-             unresolved",
+            Pattern::new()
+                .starts("expression", "a condition with a dynamic value and a null")
+                .is(
+                    "context",
+                    "a right key dynamic, the left with an explicit dtype",
+                ),
+            "the left key is a condition of a value with an explicit dtype and a null, whose dtype \
+             the walk does not tell where a method follows it. The walk keeps the reason of the \
+             left key, so it does not say that the right key keeps a dynamic dtype (#227)",
         ),
         refused_for_the_number(
             Pattern::new().has_one_of("expression", ["Expr.product"]),
@@ -809,7 +827,6 @@ fn known_keys() -> Vec<Known<Kind>> {
 /// What the grid of the other contexts leaves, with the reason.
 fn known_elsewhere() -> Vec<Known<Kind>> {
     vec![
-        known_bounds_of_a_condition(),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().starts("context", "a filter,").one_of(

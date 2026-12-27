@@ -63,6 +63,7 @@ mod named_and_indexed;
 mod null_legacy;
 mod nulls;
 mod output_names;
+mod pairs_of_literals;
 mod panic_support;
 mod range_bounds;
 mod range_counts;

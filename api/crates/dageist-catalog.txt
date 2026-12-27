@@ -316,6 +316,7 @@ pub dageist_catalog::allowed::FillGiven::strategy: core::option::Option<&'word s
 pub dageist_catalog::allowed::FillGiven::value: bool
 pub struct dageist_catalog::allowed::LiteralWithoutDtype(_)
 impl dageist_catalog::allowed::LiteralWithoutDtype
+pub fn dageist_catalog::allowed::LiteralWithoutDtype::alone(self) -> dageist_catalog::allowed::Representative
 pub fn dageist_catalog::allowed::LiteralWithoutDtype::as_bound_of(self, other: dageist_catalog::allowed::Representative) -> core::option::Option<dageist_catalog::allowed::Representative>
 pub fn dageist_catalog::allowed::LiteralWithoutDtype::beside(self, other: dageist_catalog::allowed::Representative) -> core::option::Option<dageist_catalog::allowed::Representative>
 pub fn dageist_catalog::allowed::LiteralWithoutDtype::fits(self, class: dageist_catalog::allowed::Representative) -> bool
@@ -323,6 +324,7 @@ pub const fn dageist_catalog::allowed::LiteralWithoutDtype::float() -> Self
 pub const fn dageist_catalog::allowed::LiteralWithoutDtype::integer(value: i64) -> Self
 pub const fn dageist_catalog::allowed::LiteralWithoutDtype::is_integer(self) -> bool
 pub const fn dageist_catalog::allowed::LiteralWithoutDtype::is_negative(self) -> bool
+pub fn dageist_catalog::allowed::LiteralWithoutDtype::joined(self, other: Self) -> Self
 pub struct dageist_catalog::allowed::Produces
 pub dageist_catalog::allowed::Produces::result: dageist_catalog::allowed::ResultDtype
 pub dageist_catalog::allowed::Produces::result_length: dageist_catalog::allowed::table::ResultLength

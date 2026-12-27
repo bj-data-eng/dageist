@@ -11,7 +11,9 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
-use dageist_polars_fuzz::doc::{call, column, column_then, float_literal, integer_literal, then};
+use dageist_polars_fuzz::doc::{
+    call, column, column_then, expression_from, float_literal, integer_literal, many, then,
+};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 
@@ -121,8 +123,40 @@ fn fills() -> Choices<Value> {
     ] {
         axis = axis.with(label, value);
     }
-    axis
+    let a_struct = || {
+        let named = call("Expr.alias", json!({ "name": { "string": "x" } }));
+        let field = many(vec![then(integer_literal(1), [named])]);
+        expression_from(call("polars.struct", json!({ "exprs": field })), vec![])
+    };
+    let root = || {
+        let always = Written::Boolean(true).expression(None);
+        call("polars.when", json!({ "predicates": many(vec![always]) }))
+    };
+    let value = |value: Value| call("When.then", json!({ "statement": value }));
+    let otherwise = |value: Value| call("Then.otherwise", json!({ "statement": value }));
+    let null = || Written::Null.expression(None);
+    let methods = [
+        vec![value(a_struct())],
+        vec![value(a_struct()), otherwise(a_struct())],
+        vec![value(a_struct()), otherwise(null())],
+        vec![value(null()), otherwise(a_struct())],
+    ];
+    CONDITIONS
+        .into_iter()
+        .zip(methods)
+        .fold(axis, |axis, (label, methods)| {
+            axis.with(label, expression_from(root(), methods))
+        })
 }
+
+/// The fills that are a condition of structs with a literal without an explicit dtype as their one
+/// field `x`.
+const CONDITIONS: [&str; 4] = [
+    "a condition of a struct of a dynamic integer with no otherwise",
+    "a condition of two structs of a dynamic integer",
+    "a condition of a struct of a dynamic integer and a null",
+    "a condition of a null and a struct of a dynamic integer",
+];
 
 fn case(point: &Point) -> Result<Case, String> {
     let held = point.held.ok_or("no column")?;
@@ -158,6 +192,30 @@ fn known() -> Vec<Known<Kind>> {
     ];
     vec![
         Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("column", &structs[1..])
+                .one_of("fill", CONDITIONS),
+            "the struct that fills has the one field `x`, and Polars refuses at schema resolution \
+             to cast a struct to one with another set of fields, for fields with an explicit dtype \
+             too. The walk does not compare the fields of a fill",
+        )
+        .saying("not supported"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("column", ["a column of Float64", "a column of String"])
+                .one_of("fill", CONDITIONS),
+            "the tables measured the fill of a column with a struct of two fields, for which \
+             Polars refuses the cast. The struct that fills has one field, and the streaming \
+             engine, which Polars picks for this query, accepts the cast. The in-memory engine \
+             refuses it for the `Float64` column, which holds a null",
+        )
+        .saying_one_of(&[
+            "must specify one field in the struct",
+            "conversion from `struct",
+        ]),
+        Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().one_of("column", structs),
             "Polars fills a struct with a numeric value whose dtype is resolved, as a literal \
@@ -184,22 +242,6 @@ fn known() -> Vec<Known<Kind>> {
              `0` or `1`",
         )
         .saying("rule values-meet-in-count"),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new().one_of(
-                "fill",
-                [
-                    "a dynamic integer, Expr.log",
-                    "a dynamic integer, fill_null with a dynamic literal",
-                    "a dynamic float, fill_null with a dynamic literal",
-                ],
-            ),
-            "Polars refuses to fill a struct of more than one field with the logarithm of an \
-             integer or with the `fill_null` of an unresolved literal, and says it cannot tell \
-             which field to fill; the tables of the schema accept them: a disagreement of the \
-             tables, and no cell of the panic",
-        )
-        .saying("must specify one field in the struct"),
     ]
 }
 

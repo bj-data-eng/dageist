@@ -338,16 +338,6 @@ fn windowed_known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .is("keys", "a key")
-                .is("part", "partition_by")
-                .is("key", "literal Expr.shift"),
-            "Polars checks the shifted literal as a non-elementwise partition key in a keyed \
-             aggregation. The unshifted literal is a valid partition key (#278)",
-        )
-        .saying("non-elementwise"),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new()
                 .is("keys", "no key")
                 .is("part", "order_by")
                 .starts("key", "literal "),
@@ -802,15 +792,6 @@ fn given_known() -> Vec<Known<Kind>> {
              value of any dtype beside a literal receiver, allows it (#245)",
         )
         .saying("as argument"),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            paired()
-                .is("method", "Expr.shift(n)")
-                .is("receiver", "literal")
-                .is("argument", "null"),
-            "Polars refuses a null shift count on the literal without an explicit dtype",
-        )
-        .saying("must not be null"),
         Known::new(
             Kind::PolarsRefusesOnly,
             paired()

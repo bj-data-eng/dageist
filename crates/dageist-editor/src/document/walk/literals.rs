@@ -5,8 +5,8 @@ use super::{Cur, Operand, WalkedCall};
 use crate::allowed;
 use crate::allowed::{After, Chosen, Ending, InsertionPoint, Literal, Unknown, Verdict};
 use dageist_catalog::allowed::{
-    Context, ListElement, LiteralWithoutDtype, Outer, Representative, ResultDtype, ResultLength,
-    list_literal_dtype, operand_adapts,
+    Context, ListElement, LiteralWithoutDtype, Outer, Receiver, Representative, ResultDtype,
+    ResultLength, is_numeric, list_literal_dtype, operand_adapts, receiver_beside,
 };
 use dageist_catalog::{Applies, Entry, Kind, Role};
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
@@ -159,6 +159,252 @@ pub(super) fn literal_without_dtype(call: &Call) -> Option<LiteralWithoutDtype> 
     }
 }
 
+/// The numeric literals without an explicit dtype that `entry` is given beside the value it
+/// follows, by the names of their parameters, where each argument that adapts to that value is one.
+/// `None` where one of them has a dtype, or where none adapts.
+pub(super) fn literals_beside(
+    entry: &Entry,
+    arguments: &[(String, Operand)],
+) -> Option<Vec<(String, LiteralWithoutDtype)>> {
+    let beside: Vec<(String, LiteralWithoutDtype)> = arguments
+        .iter()
+        .filter(|(name, _)| operand_adapts(entry, name))
+        .map(|(name, operand)| Some((name.clone(), operand.adapts_as?)))
+        .collect::<Option<_>>()?;
+    (!beside.is_empty()).then_some(beside)
+}
+
+/// Whether Polars takes `operand` beside the value `entry` follows for its count of values: it is
+/// one value that Polars reads as a scalar, not one that a method such as `head` took of a scalar,
+/// or the parameter needs none.
+fn is_taken_for_its_count(entry: &Entry, operand: &Operand) -> bool {
+    let needs_a_scalar = matches!(
+        entry.id().as_str(),
+        "Expr.shift" | "Expr.extend_constant" | "Expr.index_of"
+    );
+    !needs_a_scalar || operand.result_length == ResultLength::Scalar && !operand.taken.scalar
+}
+
+/// Whether a numeric literal without an explicit dtype has none beside a value of the class
+/// `class` as the parameter `name` of `entry`, or before it, where `entry` casts the two to a
+/// supertype: beside a `Date`, a `Datetime`, a `Duration` or a `Time` that it puts in one column
+/// with it or compares it with, for which Polars finds none.
+fn has_no_supertype_with(entry: &Entry, name: &str, class: Representative) -> bool {
+    matches!(
+        (entry.id().as_str(), name),
+        ("Expr.fill_null", "value")
+            | ("Expr.append" | "Expr.is_close", "other")
+            | ("Expr.shift", "fill_value")
+            | ("Expr.search_sorted", "element")
+    ) && matches!(
+        class,
+        Representative::Date
+            | Representative::Time
+            | Representative::Datetime
+            | Representative::DatetimeZoned
+            | Representative::Duration
+    )
+}
+
+/// Whether `operand`, which a call gives of a numeric literal without an explicit dtype, adapts as
+/// the parameter `name` of `entry` to a value of the class `receiver`, as the literal does. As a
+/// key or a count, beside a value that is not numeric, and where Polars takes a scalar and is given
+/// something else, it has the dtype that the call gives. Beside a temporal value with which it has
+/// no supertype it has none.
+pub(super) fn adapts_after_a_call(
+    entry: &Entry,
+    name: &str,
+    operand: &Operand,
+    receiver: Option<Representative>,
+) -> bool {
+    is_taken_for_its_count(entry, operand)
+        && (receiver.is_some_and(|class| has_no_supertype_with(entry, name, class))
+            || operand_adapts(entry, name) && receiver.is_none_or(is_numeric))
+}
+
+/// Whether `literal`, filled by `fill_nan` with a value of the class `class`, may give a dtype of
+/// another class than a value of the dtype that it has alone does: each literal beside a `Float16`
+/// or a `Float32`, an integer also beside an unsigned integer, and an integer that an `Int32` holds
+/// also beside an `Int8` or an `Int16`. Some integers keep their own dtype there, as a negative one
+/// beside a `UInt16` does, and the walk does not tell those either.
+fn takes_the_dtype_of_a_fill(literal: LiteralWithoutDtype, class: Representative) -> bool {
+    match class {
+        Representative::Float16 | Representative::Float32 => true,
+        Representative::Int8 | Representative::Int16 => literal.alone() == Representative::Int32,
+        Representative::UInt8
+        | Representative::UInt16
+        | Representative::UInt32
+        | Representative::UInt64
+        | Representative::UInt128 => literal.is_integer(),
+        _ => false,
+    }
+}
+
+/// Whether `literal`, which a call gives, adapts as the value `entry` follows to the `arguments`,
+/// as the literal at the root of an expression does. The arguments that adapt to that value are all
+/// such literals. Otherwise each is a numeric value that the literal adapts to or keeps its dtype
+/// beside, or that `entry` puts in one column with it, or a temporal value with which it has no
+/// supertype. A fill of NaN is one only where the literal may take its dtype, and a value that
+/// Polars takes as a scalar only where it is one. Beside anything else it has the dtype that the
+/// call gives.
+pub(super) fn is_followed_as_a_literal(
+    entry: &Entry,
+    literal: LiteralWithoutDtype,
+    arguments: &[(String, Operand)],
+) -> bool {
+    let joins = matches!(
+        entry.id().as_str(),
+        "Expr.fill_null" | "Expr.append" | "Expr.shift" | "Expr.index_of"
+    );
+    let fills_nan = entry.id().as_str() == "Expr.fill_nan";
+    let has_none = |name: &str, operand: &Operand| {
+        (operand.dtype).is_some_and(|class| has_no_supertype_with(entry, name, class))
+    };
+    let mut beside = arguments
+        .iter()
+        .filter(|(name, operand)| operand_adapts(entry, name) || has_none(name, operand))
+        .peekable();
+    beside.peek().is_some()
+        && (literals_beside(entry, arguments).is_some()
+            || beside.all(|(name, operand)| {
+                operand.adapts_as.is_none()
+                    && is_taken_for_its_count(entry, operand)
+                    && operand.dtype.is_some_and(|class| {
+                        has_none(name, operand)
+                            || is_numeric(class)
+                                && (joins
+                                    || fills_nan && takes_the_dtype_of_a_fill(literal, class)
+                                    || receiver_beside(entry, name, literal).is_some())
+                    })
+            }))
+}
+
+/// Whether `entry` finds no supertype of the value it follows and the value it is given, so that
+/// two numeric literals without an explicit dtype each keep the dtype they have alone: a column is
+/// extended by a constant cast to its dtype, and an element is looked up in a column.
+pub(super) fn keeps_both_dtypes(entry: &Entry) -> bool {
+    matches!(
+        entry.id().as_str(),
+        "Expr.extend_constant" | "Expr.index_of"
+    )
+}
+
+/// Whether `literal`, which `entry` follows, keeps the dtype it has alone beside the literals
+/// `beside`, as the base of a power and a value that is clipped do.
+fn keeps_its_own(
+    entry: &Entry,
+    literal: LiteralWithoutDtype,
+    beside: &[(String, LiteralWithoutDtype)],
+) -> bool {
+    keeps_both_dtypes(entry)
+        || (beside.iter())
+            .any(|(name, _)| receiver_beside(entry, name, literal) == Some(Receiver::Keeps))
+}
+
+/// The literal that `literal` is beside the literals `beside` that `entry` is given: the supertype
+/// of them all, or itself where it keeps the dtype it has alone.
+fn joined_with(
+    entry: &Entry,
+    literal: LiteralWithoutDtype,
+    beside: &[(String, LiteralWithoutDtype)],
+) -> LiteralWithoutDtype {
+    if keeps_its_own(entry, literal, beside) {
+        literal
+    } else {
+        joined(literal, beside)
+    }
+}
+
+/// The supertype of `literal` and the literals `beside`.
+fn joined(
+    literal: LiteralWithoutDtype,
+    beside: &[(String, LiteralWithoutDtype)],
+) -> LiteralWithoutDtype {
+    beside
+        .iter()
+        .fold(literal, |joined, (_, other)| joined.joined(*other))
+}
+
+/// The dtype that `literal` has as the value `entry` follows, where what the call is given beside
+/// it are the literals `beside`.
+pub(super) fn dtype_beside_literals(
+    entry: &Entry,
+    literal: LiteralWithoutDtype,
+    beside: &[(String, LiteralWithoutDtype)],
+) -> Representative {
+    joined_with(entry, literal, beside).alone()
+}
+
+/// Whether `entry` settles the numeric literals without an explicit dtype that it is given: a
+/// division, a fill of nulls, an append and the logarithm `x_log_y`, which are made on the dtypes
+/// the literals have alone, and a strict replacement, which gives the dtype of its new value.
+fn settles(entry: &Entry) -> bool {
+    matches!(
+        entry.id().as_str(),
+        "Expr.fill_null" | "Expr.append" | "Expr.x_log_y" | "Expr.replace_strict"
+    ) || (entry.parameters().iter()).any(|parameter| parameter.role() == Role::Divisor)
+}
+
+/// Whether a value of the class `class` has no dtype for a numeric literal without an explicit
+/// dtype to take beside it, so that `entry` gives the literal again, a `float` or an integer: a
+/// null, and a Boolean beside a float. Beside a Boolean an integer is settled.
+fn gives_no_dtype(entry: &Entry, class: Representative, float: bool) -> bool {
+    !settles(entry) && (class == Representative::Null || class == Representative::Boolean && float)
+}
+
+/// The numeric literal without an explicit dtype that `entry` gives where one side is such a
+/// literal and the other has no dtype for it, as a null: `literal` where that is what it follows,
+/// and otherwise the literals it is given after a value of the class `receiver`. `given` is the
+/// class of what it gives.
+pub(super) fn literal_beside_none_with_a_dtype(
+    entry: &Entry,
+    arguments: &[(String, Operand)],
+    literal: Option<LiteralWithoutDtype>,
+    receiver: Representative,
+    given: Representative,
+) -> Option<LiteralWithoutDtype> {
+    let (literal, others) = if let Some(literal) = literal {
+        let others = arguments
+            .iter()
+            .filter(|(name, _)| operand_adapts(entry, name))
+            .map(|(_, operand)| operand.dtype)
+            .collect::<Option<Vec<_>>>()?;
+        (literal, others)
+    } else {
+        let given = literals_beside(entry, arguments)?;
+        let literal = given
+            .into_iter()
+            .map(|(_, literal)| literal)
+            .reduce(LiteralWithoutDtype::joined)?;
+        (literal, vec![receiver])
+    };
+    let float = !literal.is_integer();
+    (given == literal.alone()
+        && !others.is_empty()
+        && others
+            .into_iter()
+            .all(|class| gives_no_dtype(entry, class, float)))
+    .then_some(literal)
+}
+
+/// The numeric literal without an explicit dtype that `entry` gives after `literal` beside the
+/// literals `beside`, where `given` is the class of what it gives. A call that gives back the dtype
+/// it follows gives such a literal again, and so does one that gives the supertype of them all, as
+/// a power of an integer by a float does. A call that gives another dtype settles it.
+pub(super) fn literal_after(
+    entry: &Entry,
+    literal: LiteralWithoutDtype,
+    beside: &[(String, LiteralWithoutDtype)],
+    given: Option<Representative>,
+) -> Option<LiteralWithoutDtype> {
+    if settles(entry) {
+        return None;
+    }
+    [joined_with(entry, literal, beside), joined(literal, beside)]
+        .into_iter()
+        .find(|kept| given == Some(kept.alone()))
+}
+
 /// Whether the value after `entry` is a dynamic literal, given whether the value it
 /// follows was, the class that value has, what the method was given and what the tables said of it.
 ///
@@ -168,7 +414,9 @@ pub(super) fn literal_without_dtype(call: &Call) -> Option<LiteralWithoutDtype> 
 /// literal adapts to settles it where that is typed, and leaves it open where it is open too. The
 /// last value of a condition is open where every value of the condition is. A field read from a
 /// struct that holds a dynamic literal is dynamic, which the call's own words say where it stands
-/// in a key; what else follows such a struct, as the string it is encoded as does, is not.
+/// in a key; what else follows such a struct, as the string it is encoded as does, is not. A
+/// condition of literals and nulls alone is such a literal whatever this says, as
+/// [`literal_of_all`](super::conditions::literal_of_all) finds.
 pub(super) fn dynamic_after(
     entry: &'static Entry,
     arguments: &[(String, Operand)],
@@ -206,11 +454,15 @@ pub(super) fn dynamic_after(
         .and_then(allowed::Allowance::result)
         .and_then(ResultDtype::class);
     // Where the walk cannot ask the call, because the dtype of what it follows or of what it gives
-    // is not known, as it does not know that of a condition of dynamic literals or of a field read
-    // from a struct that holds one, what the tables say of the call for every dtype that a numeric
-    // literal without an explicit dtype may fall back to says whether it keeps the literal dynamic.
-    let keeps_the_dtype =
-        keeps_the_class(result, receiver) && gives_back_every_fallback_dtype(entry, questions)?;
+    // is not known, as it does not know that of a condition of a dynamic literal and another value
+    // or of a field read from a struct that holds one, what the tables say of the call for every
+    // dtype that a numeric literal without an explicit dtype may fall back to says whether it
+    // keeps the literal dynamic. The tables say what a power gives only for the dtype of its
+    // exponent, and Polars gives the literal that is the base again where that is the dtype the
+    // base has.
+    let keeps_the_dtype = keeps_the_class(result, receiver)
+        && (entry.id().as_str() == "Expr.pow"
+            || gives_back_every_fallback_dtype(entry, questions)?);
     // A logarithm gives a float for an integer, which settles it, and gives back the float a
     // float literal is, which Polars keeps dynamic, whatever its base is: the tables say it
     // for every dtype that such a literal may fall back to, so they cannot say it for this one.
@@ -219,8 +471,20 @@ pub(super) fn dynamic_after(
             receiver,
             Some(Representative::Float16 | Representative::Float32 | Representative::Float64)
         );
+    // The base of a power and of a logarithm and a value that is clipped, replaced or extended keep
+    // the dtype they have beside an operand, so none of these operands settles it.
+    let keeps_its_dtype_beside = |name: &str| {
+        entry.id().as_str() == "Expr.extend_constant"
+            || !settles(entry)
+                && entry.parameters().iter().any(|parameter| {
+                    parameter.name() == name
+                        && matches!(parameter.role(), Role::Exponent | Role::Base | Role::Bound)
+                })
+    };
     let settled_by_an_operand_with_dtype = arguments.iter().any(|(name, operand)| {
-        operand_adapts(entry, name) && !(operand.dynamic || operand.literal_without_dtype.is_some())
+        operand_adapts(entry, name)
+            && !keeps_its_dtype_beside(name)
+            && !(operand.dynamic || operand.adapts_as.is_some())
     });
     Ok((keeps_the_dtype || keeps_a_float_dynamic) && !settled_by_an_operand_with_dtype)
 }
@@ -230,11 +494,11 @@ pub(super) fn dynamic_after(
 pub(super) enum ForLookup {
     /// A typed value, or one that Polars settles: a set made of it is typed.
     Concrete,
-    /// A dynamic literal, through the calls that keep it open and through a call that
-    /// finds the supertype of dynamic literals too, which [`dynamic_after`] does not follow, for
-    /// it gives such a call no dtype. A cumulative sum settles it, for it is made on the dtype the
-    /// literal falls back to, so that this is not [`dynamic_after`]'s answer; so does `fill_null`,
-    /// which gives the supertype of the literal and what it fills with.
+    /// A dynamic literal, through the calls that keep it open and through a call that finds the
+    /// supertype of dynamic literals, also where the walk does not know their values, which
+    /// [`literal_after`] needs. A cumulative sum settles it, for it is made on the dtype the
+    /// literal falls back to, and so does `fill_null`, which gives the supertype of the literal and
+    /// what it fills with.
     Dynamic,
     /// The values of such literals gathered into a list, kept through the calls that give a list
     /// back: `is_in` looks a value up in it as a set of the dynamic dtype, which Polars cannot

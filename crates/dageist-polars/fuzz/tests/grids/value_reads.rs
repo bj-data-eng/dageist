@@ -1425,13 +1425,6 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
         )
         .saying_one_of(&["Datetime(", "Duration(", "Decimal("]),
         Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new().is("index", "an integer literal and another"),
-            "an integer literal without an explicit dtype that is added to another has the dtype \
-             Polars resolves beside it, which the walk leaves not known (#227)",
-        )
-        .saying("the dtype of the expression before `Expr.add` is not known"),
-        Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .contains_one_of(axis, ["Expr.to_physical"])

@@ -78,6 +78,19 @@ impl WalkedCall {
         }
     }
 
+    /// The same call after a value of the class `dtype`, which a numeric literal without an
+    /// explicit dtype has by itself. The tables are asked of the dtype it takes beside the
+    /// operand of the call, and of none where that is not known.
+    fn after_a_literal_of(self, dtype: Representative, result_length: ResultLength) -> Self {
+        Self {
+            follows: Some(After::Value {
+                dtype,
+                result_length,
+            }),
+            verdict: self.verdict,
+        }
+    }
+
     /// What the call follows: no value for the root, otherwise the value or the
     /// condition before it. `None` where that is not known, because the dtype
     /// of what comes before it is not.
@@ -446,6 +459,10 @@ struct Operand {
     /// Whether it is a numeric literal without an explicit dtype and alone, which adapts to
     /// the operand it is used with.
     literal_without_dtype: Option<LiteralWithoutDtype>,
+    /// The numeric literal without an explicit dtype that it adapts to the operand it is used with
+    /// as: itself, where it is one and alone, the one that a call keeps of one or gives of two, or
+    /// the one that a condition of such literals is.
+    adapts_as: Option<LiteralWithoutDtype>,
     /// Whether it is a dynamic literal, `dyn int` or `dyn float`: a numeric
     /// literal without an explicit dtype, alone or through the calls that give back the dtype they
     /// follow, `repeat` of one, and a condition whose values are all open. Polars settles it where
@@ -543,8 +560,9 @@ type Valued = (Option<Representative>, Option<LiteralWithoutDtype>);
 struct Around<'a> {
     /// Whether the values of the condition the method is part of are one expression.
     branches_are_one: bool,
-    /// The root of the expression, when that is a numeric literal without an explicit dtype
-    /// and the method follows it.
+    /// The numeric literal without an explicit dtype that the method follows: the root of the
+    /// expression, the one that a call keeps of one or gives of two, or the one that a condition
+    /// of such literals is.
     receiver_literal_without_dtype: Option<LiteralWithoutDtype>,
     /// Whether the value the method follows is a dynamic literal, as the numeric
     /// literal without an explicit dtype at the root of the expression is, or what the calls

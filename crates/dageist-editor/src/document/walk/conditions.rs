@@ -54,27 +54,36 @@ pub(super) fn structs_of_other_fields(values: &[Valued], structs: &[Option<Field
 /// The class every value of a condition has, when they have the same one. A
 /// numeric literal without an explicit dtype adapts to the values beside it
 /// that have a dtype, as Polars gives it: an integer to integers and floats it
-/// fits, and a float only to floats. Among such literals alone it has no class.
+/// fits, and a float only to floats. Such literals alone, or beside nulls, have
+/// the dtype of the literal that Polars gives for them all, which
+/// [`literal_of_all`] says.
 /// A condition of values of different dtypes has the supertype, which the
 /// tables do not give.
 pub(super) fn unify(values: &[Valued]) -> Option<Representative> {
+    if let Some(literal) = literal_of_all(values) {
+        return Some(literal.alone());
+    }
     let classes: Option<Vec<(Representative, Option<LiteralWithoutDtype>)>> = values
         .iter()
-        .map(|(class, literal_without_dtype)| class.map(|class| (class, *literal_without_dtype)))
+        .map(|(class, literal)| class.map(|class| (class, *literal)))
         .collect();
     let classes = classes?;
-    let first_strict = classes
-        .iter()
-        .find(|(_, literal_without_dtype)| literal_without_dtype.is_none())
-        .map(|(class, _)| *class);
-    // Numeric literals without an explicit dtype alone have none to give: Polars cannot resolve
-    // them at execution, in a sort key, for one.
-    let first = first_strict?;
-    let same = |(class, literal_without_dtype): &(Representative, Option<LiteralWithoutDtype>)| {
-        match literal_without_dtype {
-            None => *class == first,
-            Some(literal) => literal.fits(first),
-        }
+    let (first, _) = *classes.iter().find(|(_, literal)| literal.is_none())?;
+    let same = |(class, literal): &(Representative, Option<LiteralWithoutDtype>)| match literal {
+        None => *class == first,
+        Some(literal) => literal.fits(first),
     };
     classes.iter().all(same).then_some(first)
+}
+
+/// The numeric literal without an explicit dtype that the values of a condition are together, where
+/// each of `values` is one or a null: the supertype of them all.
+pub(super) fn literal_of_all(values: &[Valued]) -> Option<LiteralWithoutDtype> {
+    values
+        .iter()
+        .filter(|(class, _)| *class != Some(Representative::Null))
+        .map(|(_, literal)| *literal)
+        .collect::<Option<Vec<_>>>()?
+        .into_iter()
+        .reduce(LiteralWithoutDtype::joined)
 }

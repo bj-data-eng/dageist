@@ -884,6 +884,22 @@ pub(super) fn known_arguments() -> Vec<Known<Kind>> {
     .into()
 }
 
+/// The cells of `method` where an integer literal without an explicit dtype that an `Int32` holds
+/// is followed by one that it does not hold.
+fn two_literals(method: &'static str) -> Pattern {
+    let out_of_int32 = integers()
+        .iter()
+        .filter(|(_, written)| {
+            matches!(written, Written::Integer(value) if i32::try_from(*value).is_err())
+        })
+        .map(|(label, _)| format!("{label} as none"))
+        .collect::<Vec<_>>();
+    Pattern::new()
+        .is("method", method)
+        .is("receiver", "a dynamic integer")
+        .one_of("operand", out_of_int32)
+}
+
 /// The operands, a numeric literal at an edge and the other expression of a method, that the walk
 /// and Polars read apart.
 pub(super) fn known_operands() -> Vec<Known<Kind>> {
@@ -936,6 +952,18 @@ pub(super) fn known_operands() -> Vec<Known<Kind>> {
              data decide, which is neither a scalar nor the table's rows: stricter by design",
         )
         .saying("rule values-meet-in-count"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            two_literals("Expr.x_log_y"),
+            super::pairs_of_literals::TWO_WIDTHS,
+        )
+        .saying("expects inputs of the same dtype"),
+        Known::new(
+            Kind::PolarsPanicked,
+            two_literals("Expr.truncdiv"),
+            super::pairs_of_literals::TWO_WIDTHS,
+        )
+        .saying("cannot get ref"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
