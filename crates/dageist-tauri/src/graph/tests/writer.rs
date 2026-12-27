@@ -159,3 +159,54 @@ fn leaves_no_file(beside: bool) {
         "nothing is written or made: {path}"
     );
 }
+
+/// A writer that a rule refuses is a problem of its node, and no reason why the steps cannot run.
+#[test]
+fn a_refused_writer_is_no_reason_that_the_steps_cannot_run() {
+    let folder = folder();
+    let workspace = kept_corpus(&folder, 1);
+    let revision = crate::graph::graph_view(&workspace)
+        .expect("the graph view")
+        .revision;
+    let request = serde_json::from_value(
+        json!({ "edit": "add", "kind": "transform", "follows": null, "name": "Loose" }),
+    )
+    .expect("a request");
+    let crate::graph::GraphEditAnswerView::Edited {
+        added: Some(loose), ..
+    } = crate::graph::edit_graph_view(&workspace, revision, &request).expect("an answer")
+    else {
+        panic!("the transform was not added");
+    };
+    {
+        let node = dageist_graph::NodeId::new(&loose).expect("an id");
+        let mut live = workspace.lock();
+        let revision = live.document(&node).expect("the transform").1;
+        live.edit_document(&node, revision, |document| {
+            document.with_writer(Some(writer("../out.parquet")))
+        })
+        .expect("at its revision")
+        .expect("an identifier of its own");
+    }
+
+    let graph = crate::graph::graph_view(&workspace).expect("the graph view");
+    let graph = serde_json::to_value(graph).expect("JSON");
+    let problems = graph["nodes"]
+        .as_array()
+        .expect("nodes")
+        .iter()
+        .find(|node| node["id"] == loose.as_str())
+        .expect("the node")["problems"]
+        .to_string();
+    assert!(problems.contains("the writer, path"), "{problems}");
+    let state = crate::document::document_state_view(&workspace, &loose).expect_err("no state");
+    let state = serde_json::to_value(&state).expect("a view");
+    let message = state["message"].as_str().expect("a message");
+    assert!(
+        message.contains("the table the steps start from is not connected"),
+        "{message}"
+    );
+    assert!(!message.contains("the writer"), "{message}");
+    workspace.close().expect("closed");
+    let _ = std::fs::remove_dir_all(&folder);
+}
