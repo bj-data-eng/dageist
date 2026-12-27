@@ -12,12 +12,14 @@
 //! a literal by a role beside the value it follows, in every context. The second puts the call
 //! beside a column of every numeric class, before a method of each role and as its argument. The
 //! third does the same with one literal and each call that gives back the dtype it follows: with no
-//! argument, or with a typed operand beside which the literal keeps its dtype. The fourth puts the
-//! literal and its call beside a column of every class that is not numeric, and adds a numeric
-//! column to what that gives, which shows whether the literal is one still. The fifth asks the rows
-//! of a pair. The sixth makes such literals the values of a condition, and adds a numeric column to
-//! it. The last looks a literal that a call keeps up in a column, and the column in the literal, by
-//! `search_sorted`, whose parameter has no role.
+//! argument, with another literal, or with a typed operand beside which the literal keeps its
+//! dtype. The third grid holds the first value of each column too. The fourth puts the literal and
+//! its call beside a column of every class that is not numeric, except the lists, the arrays and
+//! the structs, or beside its first value, and adds a numeric column to what that gives, which
+//! shows whether the literal is one still. The fifth asks the rows of a pair. The sixth makes such
+//! literals the values of a condition, and adds a numeric column to it. The last looks a literal
+//! that a call keeps up in a column, and the column in the literal, by `search_sorted`, whose
+//! parameter has no role.
 //!
 //! The walk does not tell what some literals give beside a column, such as an integer that the
 //! column cannot hold (#227). `literal.rs` crosses those literals alone. In the second and the
@@ -111,7 +113,7 @@ fn parameters_alone() -> Choices<Param> {
         })
         .one_of_each(
             Scale::of_run(),
-            "role, call family and table behaviour, and each method that joins the two values",
+            "role, call family and table behaviour, and the methods of `JOINS`",
             |_, param| of_run_beside_a_value(param, &axes::behaviour(param.entry)),
         )
 }
@@ -127,25 +129,27 @@ fn searches() -> Choices<Param> {
         .expect("the catalogue has the parameter");
     Choices::of("outer", [(label, *param)]).leave_out(
         "every other parameter",
-        "the other grids put a literal that a call keeps beside a column by each parameter with a \
-         role. This parameter has none",
+        "the other grids put a literal that a call keeps beside a column by the parameters that \
+         stand beside the value the method follows. This parameter has no role",
     )
 }
 
-/// What a quick run keeps one of among the methods beside a value: each method that puts the two
-/// values in one column or looks one up in the other, and of the others one of each role and
-/// `behaviour`.
+/// The methods beside a value that a quick run keeps each, whatever their role: each puts the two
+/// values in one column, fills with one, or looks one up in the other.
+const JOINS: [&str; 6] = [
+    "Expr.append",
+    "Expr.extend_constant",
+    "Expr.fill_nan",
+    "Expr.fill_null",
+    "Expr.index_of",
+    "Expr.shift",
+];
+
+/// What a quick run keeps one of among the methods beside a value: each method of [`JOINS`], and of
+/// the others one of each role and `behaviour`.
 fn of_run_beside_a_value(param: &Param, behaviour: &str) -> String {
     let method = param.method();
-    let joins = matches!(
-        method,
-        "Expr.append"
-            | "Expr.extend_constant"
-            | "Expr.fill_nan"
-            | "Expr.fill_null"
-            | "Expr.index_of"
-            | "Expr.shift"
-    );
+    let joins = JOINS.contains(&method);
     format!(
         "{:?} {behaviour} {}",
         param.role(),
@@ -253,6 +257,8 @@ fn selected(expression: Value, labels: &[&str]) -> Result<Case, String> {
 struct Beside {
     outer: Option<Param>,
     column: Option<Column>,
+    /// Whether the first value of the column stands in its place.
+    one_value: bool,
     column_first: bool,
     added: Option<&'static str>,
 }
@@ -262,14 +268,18 @@ impl Beside {
     fn case(&self, held: Held) -> Result<Case, String> {
         let column = self.column.as_ref().expect("a column");
         let outer = self.outer.as_ref().expect("an outer method");
+        let first: Vec<Value> = (self.one_value.then(|| call("Expr.first", json!({}))))
+            .into_iter()
+            .collect();
         let expression = if self.column_first {
             let arguments = axes::arguments(outer, &held.expression(), column)?;
+            let outer = call(outer.method(), arguments);
             expression_from(
                 column_call(&column.name),
-                vec![call(outer.method(), arguments)],
+                first.into_iter().chain([outer]).collect(),
             )
         } else {
-            let other = expression_from(column_call(&column.name), Vec::new());
+            let other = expression_from(column_call(&column.name), first);
             let arguments = axes::arguments(outer, &other, column)?;
             held.then(call(outer.method(), arguments)).expression()
         };
@@ -339,12 +349,25 @@ fn beside_a_column<P: Default + Sync + AsMut<Beside> + 'static>(
         })
 }
 
-/// The methods beside a numeric column: a quick run keeps one of each role, and each method that
-/// joins the two values.
+/// What stands beside the literal: the column, or its first value, which a method that takes one
+/// value alone takes.
+fn others() -> Choices<bool> {
+    Choices::of("other", [("the column", false), ("its first value", true)]).leave_out(
+        "every other form of the operand",
+        "a literal without an explicit dtype stands beside another one in the grids of the pairs. \
+         In this file, the `Int8` literals of `calls_after_a_literal` stand beside the literal \
+         that their call follows. Of the literals and nulls with an explicit dtype, only the \
+         `Int32` literal of `literals-in-a-condition` stands beside what a call gives of a \
+         literal. No grid of this file puts the first row or another aggregate of a column there. \
+         The grids of a column cross these forms, and the walk reads them here by the same rules",
+    )
+}
+
+/// The methods beside a numeric column: a quick run keeps one of each role, and those of [`JOINS`].
 fn outers() -> Choices<Param> {
     parameters("outer").one_of_each(
         Scale::of_run(),
-        "role, and each method that joins the two values",
+        "role, and the methods of `JOINS`",
         |_, param| of_run_beside_a_value(param, ""),
     )
 }
@@ -355,6 +378,7 @@ struct Pair {
     param: Option<Param>,
     second: Option<Written>,
     context: Option<Context>,
+    engine: Option<Engine>,
     beside: Beside,
 }
 
@@ -408,7 +432,12 @@ fn pair_beside_a_column_verdicts() -> Verdicts<Outcome> {
         "pairs-of-literals-beside-a-column",
         parameters_of_run("method"),
     );
-    beside_a_column(grid, outers(), columns(true)).judge(|point| {
+    let columns = columns(true).leave_out(
+        "the first value of each column",
+        "`kept-literal-beside-a-column` puts it beside one literal through a call, which the walk \
+         follows as it follows a call of two",
+    );
+    beside_a_column(grid, outers(), columns).judge(|point| {
         let question = point.beside.question(&point.literals());
         question.judge(point.held().and_then(|held| point.beside.case(held)))
     })
@@ -420,15 +449,21 @@ fn pairs_at_the_rows_verdicts() -> Verdicts<Outcome> {
         .with_dtypes()
         .cannot_tell(|_| true)
         .at(Depth::Execution);
-    pairs("pairs-of-literals-at-the-rows", parameters("method")).judge(|point| {
-        question.judge(point.held().and_then(|held| {
-            contexts::at(
-                Context::step(Outer::Select),
-                held.expression(),
-                World::get().of(&["Int64"]),
-            )
-        }))
-    })
+    pairs("pairs-of-literals-at-the-rows", parameters("method"))
+        .axis(axes::engines(), |point, engine| {
+            point.engine = Some(*engine);
+        })
+        .judge(|point| {
+            question
+                .on(point.engine.expect("an engine"))
+                .judge(point.held().and_then(|held| {
+                    contexts::at(
+                        Context::step(Outer::Select),
+                        held.expression(),
+                        World::get().of(&["Int64"]),
+                    )
+                }))
+        })
 }
 
 /// The columns of one value for each row that are no list, array or struct.
@@ -519,12 +554,16 @@ impl Kept {
 
 fn kept_literal_beside_a_column_verdicts() -> Verdicts<Outcome> {
     let grid = kept("kept-literal-beside-a-column", numeric_literals("literal"));
-    beside_a_column(grid, outers(), columns(true)).judge(|point| {
-        point
-            .beside
-            .question(&[point.literal()])
-            .judge(point.case())
-    })
+    beside_a_column(grid, outers(), columns(true))
+        .axis(others(), |point, one_value| {
+            point.beside.one_value = *one_value;
+        })
+        .judge(|point| {
+            point
+                .beside
+                .question(&[point.literal()])
+                .judge(point.case())
+        })
 }
 
 fn kept_literal_beside_another_dtype_verdicts() -> Verdicts<Outcome> {
@@ -540,6 +579,9 @@ fn kept_literal_beside_another_dtype_verdicts() -> Verdicts<Outcome> {
     let question = Question::any_refusal().with_dtypes().cannot_tell(|_| true);
     let grid = kept("kept-literal-beside-another-dtype", literals);
     beside_a_column(grid, parameters_alone(), columns_that_are_not_numeric())
+        .axis(others(), |point, one_value| {
+            point.beside.one_value = *one_value;
+        })
         .axis(columns_added("added"), |point, added| {
             point.beside.added = *added;
         })
@@ -789,6 +831,30 @@ fn known_of_pairs_at_the_rows() -> Vec<Known<Kind>> {
 fn known_beside_another_dtype() -> Vec<Known<Kind>> {
     vec![
         Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("outer", "Expr.shift(fill_value)")
+                .is("order", "the literal first")
+                .is("other", "its first value")
+                .contains_one_of("column", ["Date", "Datetime", "Duration", "Time"]),
+            "Polars finds no supertype of a numeric literal without an explicit dtype and a \
+             temporal value, and resolves the shift as of an unknown dtype. Its in-memory \
+             engine and its streaming engine then give two dtypes. The walk says that it does not \
+             know the dtype (#292)",
+        )
+        .saying("the dtype of the expression before `Expr.shift` is not known"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("outer", "Expr.shift(fill_value)")
+                .is("order", "the literal first")
+                .is("other", "its first value")
+                .is("column", "Null"),
+            "Polars takes a null as the fill of a shift. The tables refuse it at schema resolution, \
+             after a column and a literal with an explicit dtype too (#228)",
+        )
+        .saying("conversion from `i64` to `null` failed"),
+        Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .is("outer", "Expr.shift(fill_value)")
@@ -826,10 +892,9 @@ fn known_beside_another_dtype() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .is("outer", "Expr.shift(fill_value)")
-                .is("order", "the column first")
                 .one_of("added", ["UInt8", "Float16"]),
-            "the tables do not say what the shift of a column gives that is filled with a value of \
-             another dtype, so the walk does not know what the column is added to, for a fill with \
+            "the tables do not say what a shift gives that is filled with a value of another dtype \
+             than what it shifts, so the walk does not know what the column is added to, for a fill with \
              an explicit dtype too",
         )
         .saying("the dtype of the expression before `Expr.add` is not known"),
@@ -1119,7 +1184,8 @@ fn values(name: &'static str) -> Choices<Value> {
     .leave_out(
         "every other value",
         "the axis holds a literal of each class, alone and through a call, a null, a value that \
-         such a literal adapts to, one that it has a supertype with and one that it has none with",
+         such a literal adapts to, one that it has a supertype with and one that it has none with. \
+         The integer that needs an `Int64` stands alone, since a call gives it as it gives the other",
     )
 }
 
@@ -1246,8 +1312,19 @@ fn a_call_of_two_literals_without_an_explicit_dtype_adapts_to_a_column_as_polars
 
 #[test]
 fn a_literal_without_an_explicit_dtype_that_a_call_keeps_adapts_to_a_column_as_polars_adapts_it() {
+    let [of_integers, of_floats] = known_of_index_of_beside_a_column();
+    let typed_element = Known::new(
+        Kind::PolarsRefusesOnly,
+        Pattern::new()
+            .is("outer", "Expr.index_of(element)")
+            .is("order", "the literal first")
+            .is("other", "its first value"),
+        "Polars casts no element with an explicit dtype without a loss to the literal, and refuses \
+         `index_of` at schema resolution. The walk does not refuse it (#504)",
+    )
+    .saying_one_of(&["to dyn int", "to dyn float"]);
     kept_literal_beside_a_column_verdicts()
-        .assert_agree(&known_of_index_of_beside_a_column(), 10_000);
+        .assert_agree(&[of_integers, of_floats, typed_element], 10_000);
 }
 
 #[test]

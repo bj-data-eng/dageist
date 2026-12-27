@@ -4,9 +4,9 @@
 //!
 //! Each expected dtype after a call is what `collect_schema` of Python Polars 2.2.0 gives for the
 //! same expression up to that position, in a select of a table with the columns `u8` (`UInt8`),
-//! `i8` (`Int8`), `f32` (`Float32`), `s` (`String`), `b` (`Boolean`), `d` (`Date`) and `st` (a
-//! struct of the `Int64` field `x`). At the position of a literal that a method with an operand
-//! follows, it is the dtype that the literal takes beside that operand.
+//! `i8` (`Int8`), `f32` (`Float32`), `f64` (`Float64`), `s` (`String`), `b` (`Boolean`), `d`
+//! (`Date`) and `st` (a struct of the `Int64` field `x`). At the position of a literal that a
+//! method with an operand follows, it is the dtype that the literal takes beside that operand.
 
 use dageist_catalog::allowed::Representative::{
     self, Boolean, Float32, Float64, Int8, Int32, String as Text, UInt8,
@@ -57,6 +57,7 @@ fn walk_of(written: Value) -> Walk {
                 ("u8", Dtype::UInt8),
                 ("i8", Dtype::Int8),
                 ("f32", Dtype::Float32),
+                ("f64", Dtype::Float64),
                 ("s", Dtype::String),
                 ("b", Dtype::Boolean),
                 ("d", Dtype::Date),
@@ -224,14 +225,54 @@ fn what_a_call_gives_of_a_literal_has_its_own_dtype_beside_a_string() {
 }
 
 #[test]
-fn what_a_call_gives_of_literals_is_not_told_after_a_fill_of_nan_by_a_float32() {
-    // Polars gives a `Float32`, as it does for the literal alone.
-    let filled = || call("Expr.fill_nan", json!({ "value": column_argument("f32") }));
-    for (methods, position) in [
-        (vec![given("add", "other", &json!(1)), filled()], 2),
-        (vec![call("Expr.abs", json!({})), filled()], 2),
+fn a_fill_of_nan_after_a_call_of_literals_is_told_where_the_literals_do_not_take_its_dtype() {
+    // Polars gives each literal the dtype of a `Float32` fill, and the integer 1 also that of a
+    // `UInt8` or an `Int8` fill. The walk does not tell these, as for the literal alone.
+    for (value, fill, expected) in [
+        (json!(1.5), "f32", None),
+        (json!(1.5), "u8", Some(Float64)),
+        (json!(1.5), "i8", Some(Float64)),
+        (json!(1), "u8", None),
+        (json!(1), "i8", None),
+        (json!(1), "f32", None),
+        (json!(1), "f64", Some(Float64)),
+        (json!(1.5), "f64", Some(Float64)),
     ] {
-        assert_eq!(classes(literal(&json!(1.5)), methods)[position], None);
+        let filled = call("Expr.fill_nan", json!({ "value": column_argument(fill) }));
+        for before in [
+            given("add", "other", &json!(1)),
+            call("Expr.abs", json!({})),
+        ] {
+            assert_eq!(
+                classes(literal(&value), vec![before, filled.clone()])[2],
+                expected,
+                "{value} filled by {fill}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_shift_of_literals_filled_with_more_than_one_date_is_refused() {
+    // Polars takes one value as the fill.
+    let filled = call(
+        "Expr.shift",
+        json!({ "n": literal_argument(&json!(1)), "fill_value": column_argument("d") }),
+    );
+    for before in [
+        given("add", "other", &json!(1)),
+        call("Expr.abs", json!({})),
+    ] {
+        let expression = expression_from(literal(&json!(1)), vec![before, filled.clone()]);
+        let walk = walk_of(step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![expression]) }),
+        ));
+        assert_eq!(
+            walk.refusal().map(|refusal| refusal.refusal().source()),
+            Some(RefusalSource::Rule(Rule::ParameterTakesOneValue))
+        );
     }
 }
 
@@ -385,6 +426,40 @@ fn a_mixed_condition_that_a_group_cannot_end_with_stays_refused() {
         assert_eq!(
             walk.refusal().map(|refusal| refusal.refusal().source()),
             Some(RefusalSource::Rule(Rule::HavingGivesOneValue))
+        );
+    }
+}
+
+#[test]
+fn a_condition_of_a_literal_and_a_column_is_looked_up_in_as_a_value_with_a_dtype() {
+    // Polars' in-memory engine and streaming engine look an `Int8` up in the list of the condition
+    // with the column. On a table with rows, both refuse the list of the condition of two literals.
+    for (second, refusal) in [
+        (column_argument("i8"), None),
+        (
+            literal_argument(&json!(2)),
+            Some(RefusalSource::Rule(Rule::LookupListIsTyped)),
+        ),
+    ] {
+        let one = literal_argument(&json!(1));
+        let list = expression_from(
+            when_b(),
+            vec![
+                call("When.then", json!({ "statement": one })),
+                call("Then.otherwise", json!({ "statement": second })),
+                call("Expr.implode", json!({})),
+            ],
+        );
+        let column = call("polars.col", json!({ "name": { "columns": ["i8"] } }));
+        let looked_up = call("Expr.is_in", json!({ "other": list }));
+        let walk = walk_of(step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![expression_from(column, vec![looked_up])]) }),
+        ));
+        assert_eq!(
+            walk.refusal().map(|refusal| refusal.refusal().source()),
+            refusal
         );
     }
 }
