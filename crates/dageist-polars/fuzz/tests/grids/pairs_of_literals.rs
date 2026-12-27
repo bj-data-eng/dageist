@@ -32,6 +32,7 @@ use dageist_polars_fuzz::doc::{call, column, column_call, expression_from, many,
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::world::{Column, World};
+use polars::prelude::Engine;
 use serde_json::{Value, json};
 
 /// The numeric literals at the edges of every class. A quick run keeps one integer of each sign and
@@ -757,24 +758,6 @@ fn known_beside_another_dtype() -> Vec<Known<Kind>> {
     ]
 }
 
-/// The conditions whose values have two dtypes.
-fn known_of_conditions() -> Vec<Known<Kind>> {
-    ["then", "otherwise"]
-        .map(|axis| {
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new()
-                    .one_of(axis, ["an Int32 literal", "an Int8 column"])
-                    .one_of("added", ["UInt8", "Float16"]),
-                "one value has an explicit dtype and the other is of another dtype, or is a literal \
-                 that does not fit it. Polars gives the supertype of the two, which the tables do \
-                 not say",
-            )
-            .saying("the dtype of the expression before `Expr.add` is not known")
-        })
-        .into()
-}
-
 fn known_of_pairs_beside_a_column() -> Vec<Known<Kind>> {
     let mut known = vec![known_of_a_strict_replacement()];
     known.extend(known_of_index_of());
@@ -808,48 +791,86 @@ fn values(name: &'static str) -> Choices<Value> {
             ),
             ("an Int32 literal", one.expression(Some("Int32"))),
             ("an Int8 column", column(&World::get().column("Int8").name)),
+            ("a Date column", column(&World::get().column("Date").name)),
+            (
+                "a List column",
+                column(&World::get().column("List(Int64)").name),
+            ),
         ],
     )
     .leave_out(
         "every other value",
-        "the grid holds the dtype of a condition of literals without an explicit dtype and of \
-         typed values, which no other number and no other column decides",
+        "a value with an explicit dtype is one that a literal adapts to, one that it does not \
+         fit, one that it has a supertype with or one that it has none with: the axis holds one of \
+         each, and the literals hold the class of a literal, which its value does not decide",
     )
 }
 
 #[derive(Default)]
 struct Condition {
+    context: Option<Context>,
     first: Option<Value>,
     second: Option<Value>,
     added: Option<&'static str>,
+    engine: Option<Engine>,
+}
+
+impl Condition {
+    /// The case of the condition in the context, with the column added to it. The column comes
+    /// first where the condition has no `otherwise`, which no method follows.
+    fn case(&self) -> Result<Case, String> {
+        let boolean = column(&World::get().column("Boolean").name);
+        let root = call("polars.when", json!({ "predicates": many(vec![boolean]) }));
+        let value = call("When.then", json!({ "statement": self.first }));
+        let expression = match (&self.second, self.added) {
+            (Some(second), added) => {
+                let otherwise = call("Then.otherwise", json!({ "statement": second }));
+                plus_column(expression_from(root, vec![value, otherwise]), added)
+            }
+            (None, None) => expression_from(root, vec![value]),
+            (None, Some(class)) => {
+                let condition = expression_from(root, vec![value]);
+                then(
+                    column(&World::get().column(class).name),
+                    [call("Expr.add", json!({ "other": condition }))],
+                )
+            }
+        };
+        let labels = ["Boolean", "Int8", "Date", "List(Int64)", "UInt8", "Float16"];
+        contexts::at(
+            self.context.expect("a context"),
+            expression,
+            World::get().of(&labels),
+        )
+    }
 }
 
 fn condition_verdicts() -> Verdicts<Outcome> {
-    let question = Question::any_refusal().with_dtypes().cannot_tell(|_| true);
+    let question = Question::any_refusal()
+        .with_dtypes()
+        .cannot_tell(|_| true)
+        .at(Depth::Execution);
     Grid::<Condition>::new("literals-in-a-condition")
+        .axis(contexts::contexts("context"), |point, context| {
+            point.context = Some(*context);
+        })
         .axis(values("then"), |point, value| {
             point.first = Some(value.clone());
         })
-        .axis(values("otherwise"), |point, value| {
-            point.second = Some(value.clone());
-        })
+        .axis(
+            values("otherwise").map(Some).with("nothing", None),
+            |point, value| point.second = value.clone(),
+        )
         .axis(columns_added("added"), |point, added| {
             point.added = *added;
         })
+        .axis(axes::engines(), |point, engine| {
+            point.engine = Some(*engine);
+        })
         .judge(|point| {
-            let [first, second] = [&point.first, &point.second].map(|value| value.clone());
-            let boolean = column(&World::get().column("Boolean").name);
-            let condition = expression_from(
-                call("polars.when", json!({ "predicates": many(vec![boolean]) })),
-                vec![
-                    call("When.then", json!({ "statement": first })),
-                    call("Then.otherwise", json!({ "statement": second })),
-                ],
-            );
-            question.judge(selected(
-                plus_column(condition, point.added),
-                &["Boolean", "Int8", "UInt8", "Float16"],
-            ))
+            question
+                .on(point.engine.expect("an engine"))
+                .judge(point.case())
         })
 }
 
@@ -880,5 +901,5 @@ fn a_call_of_two_literals_without_an_explicit_dtype_is_what_polars_says_at_the_r
 
 #[test]
 fn a_condition_of_literals_without_an_explicit_dtype_gives_the_dtype_polars_gives() {
-    condition_verdicts().assert_agree(&known_of_conditions(), 100);
+    condition_verdicts().assert_agree(&[], 1_000);
 }

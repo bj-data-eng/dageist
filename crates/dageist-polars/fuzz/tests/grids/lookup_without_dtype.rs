@@ -247,6 +247,24 @@ fn repeated_by(value: Value, by: Value) -> Value {
     then(value, [call("Expr.repeat_by", json!({ "by": by }))])
 }
 
+/// A condition that gives `first` or `second` for each row.
+fn condition(first: Value, second: Value) -> Value {
+    let predicate = then(
+        column("n"),
+        [call("Expr.gt", json!({ "other": integer_literal(1) }))],
+    );
+    expression_from(
+        call(
+            "polars.when",
+            json!({ "predicates": many(vec![predicate]) }),
+        ),
+        vec![
+            call("When.then", json!({ "statement": first })),
+            call("Then.otherwise", json!({ "statement": second })),
+        ],
+    )
+}
+
 /// `polars.list` of `expressions`, which collects a value of each into a list.
 fn listed(expressions: Vec<Value>) -> Value {
     let mut expressions = expressions.into_iter();
@@ -340,6 +358,10 @@ fn lists() -> Choices<Value> {
             (
                 "the absolute value of an integer literal, gathered",
                 gathered(then(integer_literal(1), [call("Expr.abs", json!({}))])),
+            ),
+            (
+                "a condition of two integer literals, gathered",
+                gathered(condition(integer_literal(1), integer_literal(2))),
             ),
             ("a column of integers, gathered", gathered(column("n"))),
         ],
