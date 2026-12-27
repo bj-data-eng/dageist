@@ -15,6 +15,7 @@ mod groupings;
 mod holes;
 mod inputs;
 mod join_where;
+mod json_encode;
 mod lists;
 mod literals_without_dtype;
 mod membership;

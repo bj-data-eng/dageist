@@ -25,6 +25,7 @@ mod horizontal;
 mod interpolation;
 mod ipc_and_lines_readers;
 mod json_decode;
+mod json_encode;
 mod list_literals;
 mod list_pairs;
 mod many_patterns;
