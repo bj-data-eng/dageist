@@ -948,6 +948,13 @@ fn seconds() -> Choices<Second> {
     for (label, value) in values("chained").iter() {
         if CHAINED.contains(&label) {
             axis = axis.with(format!("then {label}"), Second::Chained(value.clone()));
+        } else {
+            axis = axis.leave_out(
+                format!("then {label}"),
+                "Polars and the walk read the value after another predicate as they read an \
+                 `otherwise`, which every value stands in: one literal, one value that a literal \
+                 adapts to and one that it has no supertype with stand there",
+            );
         }
     }
     axis.with("nothing", Second::Nothing)

@@ -3,19 +3,20 @@
 //!
 //! Each expected dtype is what `collect_schema` of Python Polars 2.2.0 gives for the same
 //! expression up to that position, in a select of a table with the columns `u8` (`UInt8`), `i8`
-//! (`Int8`), `f32` (`Float32`), `s` (`String`) and `b` (`Boolean`).
+//! (`Int8`), `f32` (`Float32`), `s` (`String`), `b` (`Boolean`) and `st` (a struct of the
+//! `Int64` field `x`).
 
 use dageist_catalog::allowed::Representative::{
     self, Boolean, Float32, Float64, Int8, Int32, String as Text, UInt8,
 };
 use dageist_editor::allowed::After;
-use dageist_editor::document::Document;
-use dageist_engine_contract::{Dtype, Inputs, Segment, TimeZonePolicy};
+use dageist_editor::document::{Document, Walk};
+use dageist_engine_contract::{Dtype, Field, Inputs, RefusalSource, Rule, Segment, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, column_argument, document, engine_context, expression_from, many, schema,
-    step,
+    RequestContext, call, column_argument, document, engine_context, expression_from, grouping,
+    many, schema, step,
 };
 
 /// A numeric literal without an explicit dtype.
@@ -41,17 +42,11 @@ fn plus_column(name: &str) -> Value {
     call("Expr.add", json!({ "other": column_argument(name) }))
 }
 
-/// The class at each position of the one expression of a select, after its root and after each of
-/// its methods, and `None` where the walk does not know it.
-fn classes(root: Value, methods: Vec<Value>) -> Vec<Option<Representative>> {
-    let written = document(vec![step(
-        "s",
-        "LazyFrame.select",
-        json!({ "exprs": many(vec![expression_from(root, methods)]) }),
-    )]);
+/// The walk of the document of the one step `written`.
+fn walk_of(written: Value) -> Walk {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
-    let walk = Document::read(&written, TimeZonePolicy::Validate)
+    Document::read(&document(vec![written]), TimeZonePolicy::Validate)
         .expect("a document")
         .steps()[0]
         .walk(
@@ -62,11 +57,22 @@ fn classes(root: Value, methods: Vec<Value>) -> Vec<Option<Representative>> {
                 ("f32", Dtype::Float32),
                 ("s", Dtype::String),
                 ("b", Dtype::Boolean),
+                ("st", Dtype::Struct(vec![Field::new("x", Dtype::Int64)])),
             ]),
             &Inputs::new().facts(context.engine, context.request),
             context.questions(),
         )
-        .expect("the in-process engine answers");
+        .expect("the in-process engine answers")
+}
+
+/// The class at each position of the one expression of a select, after its root and after each of
+/// its methods, and `None` where the walk does not know it.
+fn classes(root: Value, methods: Vec<Value>) -> Vec<Option<Representative>> {
+    let walk = walk_of(step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![expression_from(root, methods)]) }),
+    ));
     walk.expressions()
         .iter()
         .find(|expression| {
@@ -278,5 +284,90 @@ fn a_float_literal_beside_a_boolean_is_one_still_and_an_integer_is_settled() {
             [Some(own), Some(beside)],
             "{value} after the Boolean"
         );
+    }
+}
+
+/// The root of a condition on the column `b`.
+fn when_b() -> Value {
+    let predicates = many(vec![column_argument("b")]);
+    call("polars.when", json!({ "predicates": predicates }))
+}
+
+/// A numeric literal without an explicit dtype as an argument.
+fn literal_argument(value: &Value) -> Value {
+    expression_from(literal(value), Vec::new())
+}
+
+#[test]
+fn a_mixed_condition_that_a_group_cannot_end_with_stays_refused() {
+    // Polars refuses a list for each group as the predicate of a `having`.
+    let one = literal_argument(&json!(1));
+    let then_one = call("When.then", json!({ "statement": one }));
+    let b = json!({ "statement": column_argument("b") });
+    let predicates = json!({ "predicates": many(vec![column_argument("b")]) });
+    for goes_on in [
+        vec![call("Then.otherwise", b.clone())],
+        vec![call("Then.when", predicates), call("ChainedWhen.then", b)],
+    ] {
+        let methods = [vec![then_one.clone()], goes_on].concat();
+        let condition = expression_from(when_b(), methods);
+        let walk = walk_of(grouping(
+            "s",
+            json!({ "by": many(vec![column_argument("i8")]) }),
+            vec![
+                call(
+                    "LazyGroupBy.having",
+                    json!({ "predicates": many(vec![condition]) }),
+                ),
+                call("LazyGroupBy.len", json!({})),
+            ],
+        ));
+        assert_eq!(
+            walk.refusal().map(|refusal| refusal.refusal().source()),
+            Some(RefusalSource::Rule(Rule::HavingGivesOneValue))
+        );
+    }
+}
+
+#[test]
+fn a_condition_of_a_struct_of_a_literal_is_no_literal_as_a_fill() {
+    // Polars' in-memory engine and streaming engine fill the struct with each of these conditions.
+    let named = call("Expr.alias", json!({ "name": { "string": "x" } }));
+    let field = expression_from(literal(&json!(1)), vec![named]);
+    let held = call("polars.struct", json!({ "exprs": many(vec![field]) }));
+    let held = expression_from(held, Vec::new());
+    let null = json!({ "value": { "boolean": null } });
+    let null = expression_from(call("polars.lit", null), Vec::new());
+    let always = json!({ "value": { "boolean": true } });
+    let always = expression_from(call("polars.lit", always), Vec::new());
+    let condition = |first: &Value, second: &Value| {
+        expression_from(
+            call(
+                "polars.when",
+                json!({ "predicates": many(vec![always.clone()]) }),
+            ),
+            vec![
+                call("When.then", json!({ "statement": first })),
+                call("Then.otherwise", json!({ "statement": second })),
+            ],
+        )
+    };
+    let nested = condition(&held, &null);
+    for filled in [
+        &nested,
+        &condition(&null, &held),
+        &condition(&nested, &null),
+    ] {
+        let shift = call(
+            "Expr.shift",
+            json!({ "n": literal_argument(&json!(1)), "fill_value": filled }),
+        );
+        let column = call("polars.col", json!({ "name": { "columns": ["st"] } }));
+        let walk = walk_of(step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![expression_from(column, vec![shift])]) }),
+        ));
+        assert_eq!(walk.refusal().map(|refusal| format!("{refusal:?}")), None);
     }
 }

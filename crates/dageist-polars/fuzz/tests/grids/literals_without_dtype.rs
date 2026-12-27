@@ -98,6 +98,7 @@ enum Form {
     InAStructOfAbs,
     InAStructOfRepeat,
     StructValues,
+    StructBesideANull,
     CountedValues,
 }
 
@@ -115,6 +116,7 @@ impl Form {
             Self::InAStructOfAbs => "a struct of the absolute literal",
             Self::InAStructOfRepeat => "a struct of repeat of the literal",
             Self::StructValues => "a condition with both values structs of the literal",
+            Self::StructBesideANull => "a condition with a struct of the literal and a null",
             Self::CountedValues => "a condition with both values the counts of the literal",
         }
     }
@@ -126,6 +128,7 @@ impl Form {
                 | Self::InAStructOfAbs
                 | Self::InAStructOfRepeat
                 | Self::StructValues
+                | Self::StructBesideANull
                 | Self::CountedValues
         )
     }
@@ -404,7 +407,13 @@ fn expressions(repeated: bool, integers_only: bool) -> Choices<CellExpression> {
         }
         return axis.map(|(expression, _)| expression);
     }
-    for form in [Form::Alone, Form::Repeated, Form::BothValues, Form::Scalar] {
+    for form in [
+        Form::Alone,
+        Form::Repeated,
+        Form::BothValues,
+        Form::Scalar,
+        Form::BesideANull,
+    ] {
         if form == Form::Repeated && !repeated {
             continue;
         }
@@ -413,11 +422,7 @@ fn expressions(repeated: bool, integers_only: bool) -> Choices<CellExpression> {
         }
     }
     // No method follows a condition that has no `otherwise`.
-    for form in [
-        Form::NoOtherwise,
-        Form::ChainedNoOtherwise,
-        Form::BesideANull,
-    ] {
+    for form in [Form::NoOtherwise, Form::ChainedNoOtherwise] {
         add(form, "alone", Vec::new(), None);
     }
     for form in [
@@ -425,6 +430,7 @@ fn expressions(repeated: bool, integers_only: bool) -> Choices<CellExpression> {
         Form::InAStructOfAbs,
         Form::InAStructOfRepeat,
         Form::StructValues,
+        Form::StructBesideANull,
         Form::CountedValues,
     ] {
         debug_assert!(form.is_a_struct());
@@ -557,15 +563,20 @@ fn expression(number: &Written, chosen: &CellExpression, explicit: bool) -> Valu
                 )),
                 _ => {}
             }
+            methods.extend(chosen.calls.iter().cloned());
             return expression_from(call("polars.when", predicates()), methods);
         }
-        Form::BothValues | Form::Scalar | Form::StructValues | Form::CountedValues => {
+        Form::BothValues
+        | Form::Scalar
+        | Form::StructValues
+        | Form::StructBesideANull
+        | Form::CountedValues => {
             // A value of the condition, with the literal unresolved or with an explicit dtype as
             // asked.
             let value = |explicit: bool| {
                 let number = expression_from(literal(number, explicit), vec![]);
                 match chosen.form {
-                    Form::StructValues => expression_from(
+                    Form::StructValues | Form::StructBesideANull => expression_from(
                         call("polars.struct", json!({ "exprs": many(vec![number]) })),
                         vec![],
                     ),
@@ -573,10 +584,10 @@ fn expression(number: &Written, chosen: &CellExpression, explicit: bool) -> Valu
                     _ => number,
                 }
             };
-            let second = if chosen.form == Form::Scalar {
-                value(true)
-            } else {
-                value(explicit)
+            let second = match chosen.form {
+                Form::Scalar => value(true),
+                Form::StructBesideANull => Written::Null.expression(None),
+                _ => value(explicit),
             };
             let condition = expression_from(
                 call(
@@ -781,6 +792,17 @@ fn known_keys() -> Vec<Known<Kind>> {
             "the walk does not carry the fields of a condition whose values are structs, so it \
              cannot tell a field read from it, though the field is as unresolved as the structs \
              are",
+        ),
+        refused_for_the_number(
+            Pattern::new()
+                .starts("expression", "a condition with a dynamic value and a null")
+                .is(
+                    "context",
+                    "a right key dynamic, the left with an explicit dtype",
+                ),
+            "the left key is a condition of a value with an explicit dtype and a null, whose dtype \
+             the walk does not tell where a method follows it. The walk keeps the reason of the \
+             left key, so it does not say that the right key keeps a dynamic dtype",
         ),
         refused_for_the_number(
             Pattern::new().has_one_of("expression", ["Expr.product"]),
