@@ -29,7 +29,8 @@ values a call can combine.
 
 A step is written as a line of code in a monospaced face. A word that can be changed is drawn as
 its letters in the color of what it names. The things that a word can name are a column, a
-method, a value, a comparison and a connected input. A word has no fill, bracket, rail or
+method, a value, a comparison and a connected input. The words `when`, `then` and `otherwise` all
+have the color of a method, although only `when` can be pressed. A word has no fill, bracket, rail or
 animation. The pointer changes one thing: a word that can be pressed gets a faint flat fill.
 
 The code face has no ligatures. Two signs side by side stay two signs, so `==` is drawn as two

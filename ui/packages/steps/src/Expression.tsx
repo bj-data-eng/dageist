@@ -36,6 +36,7 @@ import {
   Token,
   ArgumentName,
   Chain,
+  FixedWord,
   FreshContext,
   Hint,
   Line,
@@ -46,7 +47,6 @@ import {
   Popover,
   Seam,
   Picker,
-  Word,
   useOpen,
   Remark,
 } from '@dageist/design';
@@ -965,7 +965,9 @@ export function ExpressionBlocks({
                 />
               </Line>
               <Line>
-                <Word title={thenWord.hint}>{thenWord.text}</Word>
+                <FixedWord tone="function" look="plain" title={thenWord.hint}>
+                  {thenWord.text}
+                </FixedWord>
                 {given(
                   held.thenIndex,
                   held.thenCall,
@@ -996,7 +998,9 @@ export function ExpressionBlocks({
           />
         </Line>
         <Line>
-          <Word title={otherwiseWord.hint}>{otherwiseWord.text}</Word>
+          <FixedWord tone="function" look="plain" title={otherwiseWord.hint}>
+            {otherwiseWord.text}
+          </FixedWord>
           {given(
             when.otherwise,
             when.otherwiseCall,

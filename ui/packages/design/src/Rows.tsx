@@ -180,14 +180,17 @@ export function ArgumentCell({
 export function FixedWord({
   tone,
   look,
+  title,
   children,
 }: {
   readonly tone: Tone;
   readonly look: Look;
+  /** A note on the word, shown when it is pointed at. */
+  readonly title?: string;
   readonly children: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <span data-tone={tone} data-look={look} className="dg-token dg-fixed">
+    <span data-tone={tone} data-look={look} title={title} className="dg-token dg-fixed">
       {children}
     </span>
   );

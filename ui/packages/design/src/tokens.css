@@ -129,7 +129,7 @@
   text-indent: -3ch;
 }
 
-/* The quiet words: by, on, then, otherwise, a comma, the equals sign and the caret. */
+/* The quiet words: by, on, a comma, the equals sign and the caret. */
 .dg-quiet {
   color: var(--color-muted);
   font-style: normal;
