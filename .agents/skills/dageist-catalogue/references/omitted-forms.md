@@ -35,6 +35,9 @@ except the cells that a `Known` line names.
 
 | Rule | The form that it refuses | Grid |
 | --- | --- | --- |
+| `csv-compression-level-fits-the-compression` | `compression_level` from 10 to `2^32 - 2` of `sink_csv` with `compression="gzip"`. Polars panics as it writes. | [`writers_csv.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_csv.rs) |
+| `float-precision-fits` | `float_precision` of 65536 or more of `sink_csv`. Polars panics where a float column has a value. | [`writers_csv.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_csv.rs) |
+| `row-group-size-fits-the-index` | `row_group_size` of 2^32 or more of `sink_parquet`. Polars panics as it writes. | [`writers.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers.rs) |
 | `asof-nearest-needs-a-distance` | `strategy="nearest"` of `join_asof` beside a `Boolean`, `String`, `Binary` or `Categorical` key. Polars panics where `by` is given. | [`join_asof.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) |
 | `asof-tolerance-fits-the-key` | A duration string as `tolerance` of `join_asof` beside a key that is not temporal, among other keys that do not fit. Polars panics at schema resolution. | [`join_asof.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) |
 | `is-in-takes-a-list` | `is_in` of a collection nested as deeply as the value it follows. Polars deprecates this form. | [`membership.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/membership.rs) |
@@ -54,6 +57,10 @@ form.
 
 The worker answers each of these as "Polars panicked". The grid that holds the
 cells names the outcome in a `Known` line.
+
+- `sink_csv` of a `Date` or a `Datetime` outside the calendar that Polars
+  formats by. The values decide it. The `Known` lines are in
+  [`writers_csv.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_csv.rs).
 
 - `is_in` with a literal receiver and a literal argument that are both numeric
   literals without an explicit dtype, whatever the values are. The `Known` line

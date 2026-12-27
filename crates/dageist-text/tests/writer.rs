@@ -144,3 +144,23 @@ fn a_writer_stands_in_no_expression_and_takes_what_the_catalogue_offers() {
             .contains("not a string or a dict, which dageist does not offer yet"),
     );
 }
+
+#[test]
+fn each_argument_of_sink_csv_is_written_and_read_back() {
+    let writer = |arguments: &str| {
+        call(
+            "sink_csv",
+            "LazyFrame.sink_csv",
+            &format!(r#""path":{{"path":"out.csv"}},{arguments}"#),
+        )
+    };
+    written_as(
+        &document(
+            &[head("head")],
+            &writer(
+                r#""include_bom":{"boolean":true},"compression":{"choice":"zstd"},"compression_level":{"integer":9},"check_extension":{"boolean":false},"include_header":{"boolean":false},"separator":{"string":";"},"line_terminator":{"string":"\r\n"},"quote_char":{"string":"'"},"datetime_format":{"string":"%F %T"},"date_format":{"string":"%Y%m%d"},"time_format":{"string":"%H%M"},"float_scientific":{"boolean":true},"float_precision":{"integer":2},"decimal_comma":{"boolean":true},"null_value":{"string":"NA"},"quote_style":{"choice":"non_numeric"},"maintain_order":{"boolean":false},"mkdir":{"boolean":true}"#,
+            ),
+        ),
+        "(\n    lf\n    .head(5)\n    .sink_csv(\n        \"out.csv\",\n        include_bom=True,\n        compression=\"zstd\",\n        compression_level=9,\n        check_extension=False,\n        include_header=False,\n        separator=\";\",\n        line_terminator=\"\\r\\n\",\n        quote_char=\"'\",\n        datetime_format=\"%F %T\",\n        date_format=\"%Y%m%d\",\n        time_format=\"%H%M\",\n        float_scientific=True,\n        float_precision=2,\n        decimal_comma=True,\n        null_value=\"NA\",\n        quote_style=\"non_numeric\",\n        maintain_order=False,\n        mkdir=True,\n    )\n)\n",
+    );
+}

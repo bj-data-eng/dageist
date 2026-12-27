@@ -345,7 +345,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.show", Reason::NeverOffered),
     LeftOut::new("LazyFrame.show_graph", Reason::NeverOffered),
     LeftOut::new("LazyFrame.sink_batches", Reason::TakesPythonFunction),
-    LeftOut::new("LazyFrame.sink_csv", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.sink_delta", Reason::PythonObject),
     LeftOut::new("LazyFrame.sink_iceberg", Reason::PythonObject),
     LeftOut::new("LazyFrame.sink_ipc", Reason::NotYetCatalogued),

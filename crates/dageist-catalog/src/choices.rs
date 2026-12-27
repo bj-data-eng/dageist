@@ -32,6 +32,10 @@ pub const EXTRA_COLUMNS: &[&str] = &["ignore", "raise"];
 /// The words Python's `match_to_schema` takes for `integer_cast` and `float_cast`: whether a column
 /// is cast to the wider dtype that `schema` gives it.
 pub const UPCAST: &[&str] = &["upcast", "forbid"];
+/// The words Python's `sink_csv` takes for `compression`, the codec of the whole file.
+pub const CSV_COMPRESSION: &[&str] = &["uncompressed", "gzip", "zstd"];
+/// The words Python's `sink_csv` takes for `quote_style`: which fields it quotes.
+pub const CSV_QUOTE_STYLE: &[&str] = &["necessary", "always", "non_numeric", "never"];
 /// The words Python's `sink_parquet` takes for `compression`, the codec of its data pages.
 pub const PARQUET_COMPRESSION: &[&str] =
     &["lz4", "uncompressed", "snappy", "gzip", "brotli", "zstd"];

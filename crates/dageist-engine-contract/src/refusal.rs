@@ -981,11 +981,70 @@ pub enum Rule {
     /// A table written to a Parquet file holds no `Struct` with no field, at any depth. Polars
     /// refuses it at execution, on a table with no rows too.
     ParquetStructHasAField,
+    /// The `separator` and the `quote_char` of a CSV writer are no line end, ASCII letter or
+    /// digit, `+`, `-` or `.`, and its `quote_char` is no `,` where `decimal_comma` is `True`.
+    /// Polars writes these in numeric values, dates and Booleans and at the end of a line, and
+    /// does not quote them there by default, so that the file can read back with other rows or
+    /// fields and no error. A `separator` of `,` is allowed beside `decimal_comma`: Polars quotes
+    /// such a value, except under a `quote_style` of `"never"`.
+    CsvByteStandsApartFromValues,
+    /// A table written to a CSV file holds no column of a `List`, an `Array`, a `Struct`, a
+    /// `Duration`, a `Binary`, a `Map` or an extension dtype. Polars refuses a `List` and a
+    /// `Struct` as it writes, a table with no rows too, and the others on a table with rows: on
+    /// one with no rows it writes the header alone.
+    CsvColumnDtypeIsWritten,
+    /// The `compression_level` of a CSV writer is in `0..=9` for `gzip`, and in the range of a
+    /// `UInt32` for `zstd` and `uncompressed`, as Python takes it. Polars' `gzip` panics on a
+    /// level from 10 to `2^32 - 2`, on a table with no rows too, and writes `2^32 - 1` as its
+    /// default level. Its `zstd` reads a level past 22 as 22, or past `2^31 - 1` as a fast
+    /// level, and `uncompressed` reads none.
+    CsvCompressionLevelFitsTheCompression,
+    /// A table written to a CSV file has a column. Polars refuses to write the rows of a table
+    /// with no column, and writes a line end alone of one with no rows, which its reader
+    /// refuses.
+    CsvTableHasAColumn,
+    /// The `separator` and the `quote_char` of a CSV writer are one byte each. Python's wrapper
+    /// refuses another length when the write is planned.
+    CsvWriterByteIsOneByte,
+    /// The `quote_char` of a CSV writer is not its `separator`, their defaults included. Polars
+    /// does not check it, and can write a file whose fields cannot be told apart.
+    CsvWriterQuoteCharDiffers,
+    /// The path of a writer with `check_extension` has an ending that fits its `compression`:
+    /// `.gz` or none for `gzip`, `.zst` or none for `zstd`, and no `.gz`, `.zst` or `.zstd` for
+    /// `uncompressed`. Polars checks this for a path that it opens, and not for an opened file,
+    /// which the engine gives it.
+    ExtensionFitsTheCompression,
+    /// The `float_precision` of a CSV writer is `0 <= n <= 65535`. Python takes it as an
+    /// unsigned integer, and Polars formats a float with at most that many decimals: it panics
+    /// on a larger one where a float column has a value.
+    FloatPrecisionFits,
+    /// The `line_terminator` of a CSV writer is not empty, holds neither the `separator` nor the
+    /// `quote_char`, their defaults included, and holds a character apart from ASCII letters,
+    /// digits, `+`, `-`, `.` and, where `decimal_comma` is `True`, `,`. Polars writes it after
+    /// each row as it is, so a reader cannot always tell the end of a row from a separator, a
+    /// quote or a value.
+    LineTerminatorEndsARow,
+    /// The `null_value` of a CSV writer holds no `quote_char`, and no `separator` or character
+    /// of a line end unless `quote_style` is `"always"`. Polars writes it as it is, without
+    /// escaping it, and quotes it only there, so that the file can read back with other rows or
+    /// fields and no error.
+    NullValueNeedsNoQuotes,
+    /// A CSV writer with `decimal_comma` and `float_scientific` at `True` has a
+    /// `float_precision`. Without one, Polars' writer of such a float does not clear its buffer,
+    /// and writes each float of a column after those before it. The rule goes when the pinned
+    /// release clears the buffer of `float_serializer_no_precision_scientific_decimal_comma`.
+    ScientificDecimalCommaNeedsAPrecision,
+    /// The text that the `date_format`, `time_format` or `datetime_format` of a CSV writer
+    /// writes as it is holds no `quote_char`, and no `separator` or character of a line end
+    /// under a `quote_style` of `"necessary"`, the default, or `"never"`. Polars escapes no
+    /// temporal value and quotes it only under `"always"` and `"non_numeric"`, so that the file
+    /// can read back with other rows or fields and no error.
+    TemporalFormatNeedsNoQuotes,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 161] = [
+    pub const ALL: [Self; 173] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -1016,6 +1075,12 @@ impl Rule {
         Self::ConcatTakesNoStrict,
         Self::ConditionPredicateIsBoolean,
         Self::CsvByteIsOneByte,
+        Self::CsvByteStandsApartFromValues,
+        Self::CsvColumnDtypeIsWritten,
+        Self::CsvCompressionLevelFitsTheCompression,
+        Self::CsvTableHasAColumn,
+        Self::CsvWriterByteIsOneByte,
+        Self::CsvWriterQuoteCharDiffers,
         Self::DataPageSizeIsUnsigned,
         Self::DateDiffTakesDatesOrTimes,
         Self::DecimalScaleIsInRange,
@@ -1027,6 +1092,7 @@ impl Rule {
         Self::ExcludeFollowsASelection,
         Self::ExplodeTakesAColumn,
         Self::ExplodeTakesListsAndArrays,
+        Self::ExtensionFitsTheCompression,
         Self::FieldIndexIsInTheStruct,
         Self::FieldIsOfTheStruct,
         Self::FieldNamesFitTheStruct,
@@ -1035,6 +1101,7 @@ impl Rule {
         Self::FilterPredicateIsBoolean,
         Self::FirstSortedColumnIsInTheTable,
         Self::FlatNumberIsNoList,
+        Self::FloatPrecisionFits,
         Self::FoldedFunctionIsNoJoinKey,
         Self::FormatPlacesAreTheArguments,
         Self::GatherIndicesAreWholeNumbers,
@@ -1062,6 +1129,7 @@ impl Rule {
         Self::KeyFlagsAreOneForEachKey,
         Self::KeyIsElementwise,
         Self::KeyMatchesTheValues,
+        Self::LineTerminatorEndsARow,
         Self::LiteralBesideValuesInAGroup,
         Self::LookupListIsTyped,
         Self::MatchedColumnCastsToItsDtype,
@@ -1074,6 +1142,7 @@ impl Rule {
         Self::NanosecondMomentHasAYear,
         Self::NewColumnsAreNamedOnce,
         Self::NewColumnsBesideSchemaNeedAHeader,
+        Self::NullValueNeedsNoQuotes,
         Self::OneColumnIsNeeded,
         Self::OneOrZeroFitsTheDtype,
         Self::OpenNumberIsNotFloorDividedByANull,
@@ -1111,6 +1180,7 @@ impl Rule {
         Self::SchemaColumnsAreInTheTable,
         Self::SchemaColumnsAreNamedOnce,
         Self::SchemaOverridesStandWithoutSchema,
+        Self::ScientificDecimalCommaNeedsAPrecision,
         Self::SeedIsUnsigned,
         Self::ShiftFillMeetsTheShiftedDtype,
         Self::StrptimeDtypeIsATime,
@@ -1119,6 +1189,7 @@ impl Rule {
         Self::StructIsNoBoundOfALiteral,
         Self::StructKeyIsNotFilledWithANumber,
         Self::TableColumnsAreInTheSchema,
+        Self::TemporalFormatNeedsNoQuotes,
         Self::TimeFormatIsReadable,
         Self::TimeRangeBoundIsNoStruct,
         Self::TimeZoneIsValid,
@@ -1267,6 +1338,22 @@ impl Rule {
             Self::MetadataKeepsArrowSchema => "metadata-keeps-arrow-schema",
             Self::MetadataKeysAreNamedOnce => "metadata-keys-are-named-once",
             Self::ParquetStructHasAField => "parquet-struct-has-a-field",
+            Self::CsvByteStandsApartFromValues => "csv-byte-stands-apart-from-values",
+            Self::CsvColumnDtypeIsWritten => "csv-column-dtype-is-written",
+            Self::CsvCompressionLevelFitsTheCompression => {
+                "csv-compression-level-fits-the-compression"
+            }
+            Self::CsvTableHasAColumn => "csv-table-has-a-column",
+            Self::CsvWriterByteIsOneByte => "csv-writer-byte-is-one-byte",
+            Self::CsvWriterQuoteCharDiffers => "csv-writer-quote-char-differs",
+            Self::ExtensionFitsTheCompression => "extension-fits-the-compression",
+            Self::FloatPrecisionFits => "float-precision-fits",
+            Self::LineTerminatorEndsARow => "line-terminator-ends-a-row",
+            Self::NullValueNeedsNoQuotes => "null-value-needs-no-quotes",
+            Self::ScientificDecimalCommaNeedsAPrecision => {
+                "scientific-decimal-comma-needs-a-precision"
+            }
+            Self::TemporalFormatNeedsNoQuotes => "temporal-format-needs-no-quotes",
             Self::RowIndexNameIsNoLineColumn => "row-index-name-is-no-line-column",
             Self::RowIndexNameIsNoSchemaColumn => "row-index-name-is-no-schema-column",
             Self::RowIndexOffsetFitsTheIndex => "row-index-offset-fits-the-index",

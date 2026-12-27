@@ -5,10 +5,14 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use dageist_catalog::DefaultValue;
-use dageist_catalog::allowed::{forbids_written, rule_refusal_because};
+use dageist_catalog::allowed::{
+    forbids_written, forbids_written_without_a_column, rule_refusal_because,
+};
 use dageist_engine_contract::{Call, Location, Refusal, Rule, Schema, Segment, Value};
 
 use super::reader::named_file;
+
+mod csv;
 
 /// The parameter of a writer that names its file.
 const PATH: &str = "path";
@@ -68,10 +72,12 @@ impl std::error::Error for WriterRefusal {}
 /// adapter alone refuses `None` for a Boolean of a writer, as Python does.
 /// Whether the path can be written is not judged here.
 ///
-/// The rules answer in an order of dageist's own: the path, the level of the codec,
-/// `row_group_size`, `data_page_size`, `metadata` and the table. Python's binding refuses a
-/// negative `row_group_size` or `data_page_size` before the codec checks the range of its level,
-/// so of a call that has both faults, dageist names the level and Python the size.
+/// The rules answer in an order of dageist's own. For a CSV file it is the path, its ending, the
+/// level of the codec, `float_precision`, the characters and the formats, `decimal_comma` and
+/// the table. For a Parquet file it is the path, the level, `row_group_size`, `data_page_size`,
+/// `metadata` and the table: Python's binding refuses a negative `row_group_size` or
+/// `data_page_size` before the codec checks the range of its level, so of a call that has both
+/// faults, dageist names the level and Python the size.
 ///
 /// # Errors
 ///
@@ -84,10 +90,14 @@ pub fn writer_file(
 ) -> Result<PathBuf, WriterRefusal> {
     let path = named_file(call, PATH, folder)
         .map_err(|refusal| WriterRefusal::at_parameter(PATH, refusal))?;
-    judge_level(call)?;
-    judge_row_group_size(call)?;
-    judge_data_page_size(call)?;
-    judge_metadata(call)?;
+    if call.entry_id() == csv::ENTRY {
+        csv::judge(call, &path)?;
+    } else {
+        judge_level(call)?;
+        judge_row_group_size(call)?;
+        judge_data_page_size(call)?;
+        judge_metadata(call)?;
+    }
     if let Some(table) = table {
         judge_table(call, table)?;
     }
@@ -201,8 +211,17 @@ fn judge_metadata(call: &Call) -> Result<(), WriterRefusal> {
     Ok(())
 }
 
-/// Refuses the first column of `table` that the writer cannot write.
+/// Refuses a `table` of zero columns, or else the first column of it, that the writer cannot
+/// write.
 fn judge_table(call: &Call, table: &Schema) -> Result<(), WriterRefusal> {
+    if table.columns().is_empty()
+        && let Some(rule) = forbids_written_without_a_column(call.entry_id())
+    {
+        return Err(WriterRefusal::at(
+            [],
+            rule_refusal_because(rule, &"The table has zero columns."),
+        ));
+    }
     for column in table.columns() {
         if let Some((rule, words)) = forbids_written(call.entry_id(), column.name(), column.dtype())
         {

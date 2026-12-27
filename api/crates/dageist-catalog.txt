@@ -418,6 +418,7 @@ pub fn dageist_catalog::allowed::forbids_weekday_start(start_by: &str, dtype: &d
 pub fn dageist_catalog::allowed::forbids_window_index(entry: &str, index: &str, dtype: core::option::Option<&dageist_engine_contract::types::Dtype>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_window_key(result_length: dageist_catalog::allowed::table::ResultLength) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_written(entry: &str, name: &str, dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_written_without_a_column(entry: &str) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::format_refusal(template: &str, arguments: usize) -> core::option::Option<alloc::string::String>
 pub fn dageist_catalog::allowed::governing(entry: &str, context: dageist_catalog::allowed::Context) -> alloc::vec::Vec<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::is_a_having_predicate(context: dageist_catalog::allowed::Context) -> bool
@@ -562,7 +563,9 @@ pub const dageist_catalog::choices::CLOSED: &[&str]
 pub const dageist_catalog::choices::COLUMN_NAMING: &[&str]
 pub const dageist_catalog::choices::CONCAT_HOW: &[&str]
 pub const dageist_catalog::choices::CORRELATION_METHOD: &[&str]
+pub const dageist_catalog::choices::CSV_COMPRESSION: &[&str]
 pub const dageist_catalog::choices::CSV_ENCODING: &[&str]
+pub const dageist_catalog::choices::CSV_QUOTE_STYLE: &[&str]
 pub const dageist_catalog::choices::DATE_DIFF_UNIT: &[&str]
 pub const dageist_catalog::choices::EPOCH_UNIT: &[&str]
 pub const dageist_catalog::choices::ERROR_TIGHTNESS: &[&str]
@@ -620,6 +623,8 @@ pub fn dageist_catalog::fill::scalar_without_dtype(expression: &dageist_engine_c
 pub mod dageist_catalog::interval
 pub fn dageist_catalog::interval::negated_duration(duration: &str) -> alloc::string::String
 pub fn dageist_catalog::interval::range_interval(interval: &str) -> alloc::string::String
+pub mod dageist_catalog::temporal_format
+pub fn dageist_catalog::temporal_format::literal_text(format: &str) -> alloc::string::String
 pub enum dageist_catalog::Applies
 pub dageist_catalog::Applies::Condition
 pub dageist_catalog::Applies::Expression

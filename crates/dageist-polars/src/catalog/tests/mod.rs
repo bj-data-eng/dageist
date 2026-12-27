@@ -10,6 +10,7 @@ mod by_and_bounds;
 mod column_functions;
 mod condition;
 mod csv_reader;
+mod csv_writers;
 mod dates;
 mod durations;
 mod ewm;

@@ -1,9 +1,9 @@
 //! The writer entries of the catalogue: the parameters each one offers and holds, and what their
 //! arguments are refused for.
 
-use dageist_engine_contract::{BuildError, Dtype, Field, Rule};
+use dageist_engine_contract::{BuildError, Dtype, Field, Rule, TimeUnit};
 
-use crate::allowed::forbids_written;
+use crate::allowed::{forbids_written, forbids_written_without_a_column};
 use crate::{Applies, ArgumentValue, ArgumentView, Held, Kind, entry, validate_arguments};
 
 /// An argument of any kind, which a held parameter refuses before it reads it.
@@ -173,4 +173,109 @@ fn sink_parquet_refuses_a_struct_of_no_field_at_any_depth() {
             "{dtype}"
         );
     }
+}
+
+#[test]
+fn sink_csv_offers_what_writes_its_file_and_refuses_each_argument_it_holds_with_the_reason() {
+    let expected = [
+        "path",
+        "include_bom",
+        "compression",
+        "compression_level",
+        "check_extension",
+        "include_header",
+        "separator",
+        "line_terminator",
+        "quote_char",
+        "datetime_format",
+        "date_format",
+        "time_format",
+        "float_scientific",
+        "float_precision",
+        "decimal_comma",
+        "null_value",
+        "quote_style",
+        "maintain_order",
+        "mkdir",
+    ];
+    let held = [
+        ("batch_size", Held::WriteChoice),
+        ("storage_options", Held::WriteCredential),
+        ("credential_provider", Held::WriteCredential),
+        ("sync_on_close", Held::WriteChoice),
+        ("lazy", Held::WriteChoice),
+        ("engine", Held::WriteChoice),
+        ("optimizations", Held::WriteChoice),
+    ];
+    let entry = entry("LazyFrame.sink_csv").expect("a writer entry");
+    assert_eq!(entry.applies(), Applies::Writer);
+    let offered: Vec<&str> = entry
+        .parameters()
+        .iter()
+        .filter(|parameter| parameter.offered())
+        .map(crate::Parameter::name)
+        .collect();
+    assert_eq!(offered, expected);
+    assert_eq!(entry.parameters().len(), expected.len() + held.len());
+    for (name, why) in held {
+        let refused = validate_arguments(entry, &[(name, Given)]).expect_err(name);
+        let error = BuildError::from(refused);
+        assert!(
+            matches!(&error, BuildError::Held { parameter, reason }
+                if parameter.as_ref() == name && reason.as_ref() == why.reason()),
+            "{name}: {error}"
+        );
+    }
+}
+
+/// A CSV file holds no `List`, `Array`, `Struct` or `Duration`, and no dtype that the contract does
+/// not name apart from `Categorical` and `Enum`.
+#[test]
+fn sink_csv_refuses_each_dtype_that_polars_writes_no_value_of() {
+    let unnamed = |name: &str| Dtype::Unclassified {
+        name: name.to_owned(),
+        display: name.to_owned(),
+    };
+    let rule =
+        |dtype: &Dtype| forbids_written("LazyFrame.sink_csv", "c", dtype).map(|(rule, _)| rule);
+    for dtype in [
+        Dtype::List(Box::new(Dtype::Int64)),
+        Dtype::Array(Box::new(Dtype::Int64), 2),
+        Dtype::Array(Box::new(Dtype::Int64), 0),
+        Dtype::Struct(Vec::new()),
+        Dtype::Struct(vec![Field::new("x", Dtype::Int64)]),
+        Dtype::Duration(TimeUnit::Microseconds),
+        unnamed("Binary"),
+        unnamed("BinaryOffset"),
+        unnamed("Map"),
+        unnamed("Extension"),
+        unnamed("Object"),
+    ] {
+        assert_eq!(rule(&dtype), Some(Rule::CsvColumnDtypeIsWritten), "{dtype}");
+    }
+    for dtype in [
+        Dtype::Int8,
+        Dtype::UInt128,
+        Dtype::Float16,
+        Dtype::Decimal(10, 2),
+        Dtype::String,
+        Dtype::Boolean,
+        Dtype::Null,
+        Dtype::Date,
+        Dtype::Time,
+        Dtype::Datetime(TimeUnit::Nanoseconds, Some("UTC".to_owned())),
+        unnamed("Categorical"),
+        unnamed("Enum"),
+    ] {
+        assert_eq!(rule(&dtype), None, "{dtype}");
+    }
+    // A table of zero columns is refused too, and by no other writer.
+    assert_eq!(
+        forbids_written_without_a_column("LazyFrame.sink_csv"),
+        Some(Rule::CsvTableHasAColumn)
+    );
+    assert_eq!(
+        forbids_written_without_a_column("LazyFrame.sink_parquet"),
+        None
+    );
 }

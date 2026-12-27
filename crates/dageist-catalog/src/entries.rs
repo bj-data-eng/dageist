@@ -6,12 +6,12 @@
 
 use crate::choices::{
     AMBIGUOUS, APPROX_QUANTILE_METHOD, ASOF_STRATEGY, BUILD_SIDE, BUSINESS_ROLL, CLOSED,
-    COLUMN_NAMING, CONCAT_HOW, CORRELATION_METHOD, CSV_ENCODING, DATE_DIFF_UNIT, EPOCH_UNIT,
-    ERROR_TIGHTNESS, EXTRA_COLUMNS, FILL_STRATEGY, HOW, INTERPOLATION, JOIN_WHERE_HOW, LABEL,
-    MAINTAIN_ORDER, MAPPING_STRATEGY, MISSING_COLUMNS, NON_EXISTENT, NULL_BEHAVIOR,
-    PARQUET_COMPRESSION, QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE,
-    SEARCH_SIDE, START_BY, STRING_ENCODING, TIME_UNIT, UNICODE_FORM, UNIQUE_KEEP, UPCAST,
-    UPDATE_HOW, VALIDATE,
+    COLUMN_NAMING, CONCAT_HOW, CORRELATION_METHOD, CSV_COMPRESSION, CSV_ENCODING, CSV_QUOTE_STYLE,
+    DATE_DIFF_UNIT, EPOCH_UNIT, ERROR_TIGHTNESS, EXTRA_COLUMNS, FILL_STRATEGY, HOW, INTERPOLATION,
+    JOIN_WHERE_HOW, LABEL, MAINTAIN_ORDER, MAPPING_STRATEGY, MISSING_COLUMNS, NON_EXISTENT,
+    NULL_BEHAVIOR, PARQUET_COMPRESSION, QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD,
+    ROUND_MODE, SEARCH_SIDE, START_BY, STRING_ENCODING, TIME_UNIT, UNICODE_FORM, UNIQUE_KEEP,
+    UPCAST, UPDATE_HOW, VALIDATE,
 };
 
 use super::{
@@ -4681,6 +4681,111 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[SHIFT_COUNT, SHIFT_FILL],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.sink_csv"),
+        family: Family::Writers,
+        accepts: &[],
+        parameters: &[
+            required("path", Kind::Path, Shape::One),
+            boolean("include_bom", "False").keyword_only(),
+            optional(
+                "compression",
+                Kind::Choice(CSV_COMPRESSION),
+                Shape::One,
+                "'uncompressed'",
+            )
+            .keyword_only(),
+            optional(
+                "compression_level",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            boolean("check_extension", "True").keyword_only(),
+            boolean("include_header", "True").keyword_only(),
+            optional(
+                "separator",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "','",
+            )
+            .keyword_only(),
+            optional(
+                "line_terminator",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "'\\n'",
+            )
+            .keyword_only(),
+            optional(
+                "quote_char",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "'\"'",
+            )
+            .keyword_only(),
+            held("batch_size", "1024", Held::WriteChoice),
+            optional(
+                "datetime_format",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            optional(
+                "date_format",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            optional(
+                "time_format",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            boolean("float_scientific", "None").keyword_only(),
+            optional(
+                "float_precision",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            boolean("decimal_comma", "False").keyword_only(),
+            optional(
+                "null_value",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            optional(
+                "quote_style",
+                Kind::Choice(CSV_QUOTE_STYLE),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            boolean("maintain_order", "True").keyword_only(),
+            held("storage_options", "None", Held::WriteCredential),
+            held("credential_provider", "'auto'", Held::WriteCredential),
+            held("sync_on_close", "None", Held::WriteChoice),
+            boolean("mkdir", "False").keyword_only(),
+            held("lazy", "False", Held::WriteChoice),
+            held("engine", "'auto'", Held::WriteChoice),
+            held(
+                "optimizations",
+                "DEFAULT_QUERY_OPT_FLAGS",
+                Held::WriteChoice,
+            ),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Writer,
     },
     Entry {
         id: EntryId("LazyFrame.sink_parquet"),

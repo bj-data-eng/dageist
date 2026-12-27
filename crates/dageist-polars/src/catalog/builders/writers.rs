@@ -2,10 +2,13 @@
 //! with each option as Python's wrapper and binding pass it.
 
 use std::fs::File;
+use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex};
 
 use dageist_catalog::KindName;
-use dageist_catalog::choices::PARQUET_COMPRESSION;
+use dageist_catalog::choices::{CSV_COMPRESSION, CSV_QUOTE_STYLE, PARQUET_COMPRESSION};
+use polars::io::ExternalCompression;
+use polars::io::csv::write::{CsvWriterOptions, QuoteStyle, SerializeOptions};
 use polars::io::parquet::write::{
     KeyValueMetadata, ParquetCompression, ParquetWriteOptions, StatisticsOptions,
 };
@@ -15,11 +18,135 @@ use polars::polars_utils::compression::{BrotliLevel, GzipLevel, ZstdLevel};
 use polars::prelude::LazyFrame;
 
 use super::super::{Argument, Arguments, BuildError, backend_error};
-use super::reading::{binding_boolean, count};
+use super::reading::{binding_boolean, boolean_or_none, count, wrapper_refused};
+
+/// `LazyFrame.sink_csv` into an opened file, which Python writes as it writes a file object. The
+/// bytes are those that it writes to a path. Polars makes no folder and checks no ending for an
+/// opened file, so `mkdir` and `check_extension` have no effect on the write.
+///
+/// The arguments are taken as Python's wrapper and binding take them, `batch_size` at its default.
+pub(super) fn sink_csv(
+    file: File,
+    frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    named(arguments)?;
+    // The wrapper counts the bytes of `separator` and `quote_char` in UTF-8, each one.
+    let separator = one_byte(arguments, "separator", ",")?;
+    let quote_char = one_byte(arguments, "quote_char", "\"")?;
+    // The wrapper gives the binding `None` for an empty `null_value`, and the binding's default
+    // of it is the empty string.
+    let null = arguments.string("null_value")?.unwrap_or_default();
+    let quote_style = match arguments.choice("quote_style", CSV_QUOTE_STYLE, "necessary")? {
+        "always" => QuoteStyle::Always,
+        "non_numeric" => QuoteStyle::NonNumeric,
+        "never" => QuoteStyle::Never,
+        _ => QuoteStyle::Necessary,
+    };
+    let format = |parameter| {
+        arguments
+            .string(parameter)
+            .map(|format| format.map(Into::into))
+    };
+    let line_terminator = arguments.string("line_terminator")?;
+    // `float_scientific` is a `bool | None`, whose `None` leaves the notation to each value.
+    let float_scientific = match arguments.get("float_scientific") {
+        None => None,
+        Some(_) => boolean_or_none(arguments, "float_scientific", false)?,
+    };
+    let serialize_options = SerializeOptions {
+        date_format: format("date_format")?,
+        time_format: format("time_format")?,
+        datetime_format: format("datetime_format")?,
+        float_scientific,
+        float_precision: count(arguments, "float_precision")?,
+        decimal_comma: binding_boolean(arguments, "decimal_comma", false)?,
+        separator,
+        quote_char,
+        null: null.into(),
+        line_terminator: line_terminator.as_deref().unwrap_or("\n").into(),
+        quote_style,
+    };
+    let word = arguments.choice("compression", CSV_COMPRESSION, "uncompressed")?;
+    let level = match arguments.get("compression_level") {
+        None => None,
+        Some(Argument::Integer(level)) => Some(
+            u32::try_from(*level)
+                .map_err(|_| out_of_range("compression_level", "0 <= n <= 2^32 - 1"))?,
+        ),
+        Some(other) => {
+            return Err(Arguments::wrong(
+                "compression_level",
+                KindName::Integer.name(),
+                other,
+            ));
+        }
+    };
+    let options = CsvWriterOptions {
+        include_bom: binding_boolean(arguments, "include_bom", false)?,
+        compression: ExternalCompression::try_from(word, level).map_err(backend_error)?,
+        check_extension: binding_boolean(arguments, "check_extension", true)?,
+        include_header: binding_boolean(arguments, "include_header", true)?,
+        // Python's default, which the streaming sink does not read.
+        batch_size: const { NonZeroUsize::new(1024).expect("a size above zero") },
+        serialize_options: Arc::new(serialize_options),
+    };
+    sink(file, frame, arguments, FileWriteFormat::Csv(options))
+}
+
+/// The one byte of `parameter`, or of `default` where the call does not give it, as Python's
+/// wrapper takes it: a string of another number of bytes is refused.
+fn one_byte(
+    arguments: &Arguments,
+    parameter: &'static str,
+    default: &str,
+) -> Result<u8, BuildError> {
+    let given = arguments.string(parameter)?;
+    let given = given.as_deref().unwrap_or(default);
+    match given.as_bytes() {
+        [byte] => Ok(*byte),
+        bytes => Err(wrapper_refused(format!(
+            "{parameter}={given:?} should be a single byte character, but is {} bytes long",
+            bytes.len()
+        ))),
+    }
+}
+
+/// Refuses a call of a writer with no `path`. The caller opens the file that the path names, so
+/// the path itself is not read here.
+fn named(arguments: &Arguments) -> Result<(), BuildError> {
+    if arguments.get("path").is_none() {
+        return Err(BuildError::Missing {
+            parameter: "path".into(),
+        });
+    }
+    Ok(())
+}
+
+/// The plan of the write of `frame` as `format` into `file`, with `mkdir` and `maintain_order` as
+/// Python gives them for every writer.
+fn sink(
+    file: File,
+    frame: LazyFrame,
+    arguments: &Arguments,
+    format: FileWriteFormat,
+) -> Result<LazyFrame, BuildError> {
+    let sink_args = UnifiedSinkArgs {
+        mkdir: binding_boolean(arguments, "mkdir", false)?,
+        maintain_order: binding_boolean(arguments, "maintain_order", true)?,
+        ..UnifiedSinkArgs::default()
+    };
+    let target = SinkTarget::Dyn(SpecialEq::new(Arc::new(Mutex::new(Some(Writable::Local(
+        file,
+    ))))));
+    frame
+        .sink(SinkDestination::File { target }, format, sink_args)
+        .map_err(backend_error)
+}
 
 /// `LazyFrame.sink_parquet` into an opened file, which Python writes as it writes a file object.
 /// The bytes are those that it writes to a path. Polars makes no folder and checks no ending for
-/// an opened file, so `mkdir` has no effect on the plan.
+/// an opened file, so `mkdir` has no effect on the write.
 ///
 /// The arguments are taken as Python's binding takes them, except a `compression_level` of `gzip`
 /// that is not a `UInt8`, or of `brotli` that is not a `UInt32`: the binding casts it, so that
@@ -29,12 +156,7 @@ pub(super) fn sink_parquet(
     frame: LazyFrame,
     arguments: &Arguments,
 ) -> Result<LazyFrame, BuildError> {
-    // The caller opens the file that the path names, so the path itself is not read here.
-    if arguments.get("path").is_none() {
-        return Err(BuildError::Missing {
-            parameter: "path".into(),
-        });
-    }
+    named(arguments)?;
     let level = level(arguments)?;
     let statistics = statistics(arguments)?;
     let row_group_size = count(arguments, "row_group_size")?;
@@ -50,21 +172,12 @@ pub(super) fn sink_parquet(
         compat_level: None,
         encryption: None,
     };
-    let sink_args = UnifiedSinkArgs {
-        mkdir: binding_boolean(arguments, "mkdir", false)?,
-        maintain_order: binding_boolean(arguments, "maintain_order", true)?,
-        ..UnifiedSinkArgs::default()
-    };
-    let target = SinkTarget::Dyn(SpecialEq::new(Arc::new(Mutex::new(Some(Writable::Local(
+    sink(
         file,
-    ))))));
-    frame
-        .sink(
-            SinkDestination::File { target },
-            FileWriteFormat::Parquet(Arc::new(options)),
-            sink_args,
-        )
-        .map_err(backend_error)
+        frame,
+        arguments,
+        FileWriteFormat::Parquet(Arc::new(options)),
+    )
 }
 
 /// The `compression_level`, which Python's binding takes as an `i32` for each `compression`.

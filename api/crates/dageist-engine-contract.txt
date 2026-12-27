@@ -1421,6 +1421,12 @@ pub dageist_engine_contract::Rule::ConcatDecimalsAreOneDtype
 pub dageist_engine_contract::Rule::ConcatTakesNoStrict
 pub dageist_engine_contract::Rule::ConditionPredicateIsBoolean
 pub dageist_engine_contract::Rule::CsvByteIsOneByte
+pub dageist_engine_contract::Rule::CsvByteStandsApartFromValues
+pub dageist_engine_contract::Rule::CsvColumnDtypeIsWritten
+pub dageist_engine_contract::Rule::CsvCompressionLevelFitsTheCompression
+pub dageist_engine_contract::Rule::CsvTableHasAColumn
+pub dageist_engine_contract::Rule::CsvWriterByteIsOneByte
+pub dageist_engine_contract::Rule::CsvWriterQuoteCharDiffers
 pub dageist_engine_contract::Rule::DataPageSizeIsUnsigned
 pub dageist_engine_contract::Rule::DateDiffTakesDatesOrTimes
 pub dageist_engine_contract::Rule::DecimalScaleIsInRange
@@ -1432,6 +1438,7 @@ pub dageist_engine_contract::Rule::EwmDecayIsValid
 pub dageist_engine_contract::Rule::ExcludeFollowsASelection
 pub dageist_engine_contract::Rule::ExplodeTakesAColumn
 pub dageist_engine_contract::Rule::ExplodeTakesListsAndArrays
+pub dageist_engine_contract::Rule::ExtensionFitsTheCompression
 pub dageist_engine_contract::Rule::FieldIndexIsInTheStruct
 pub dageist_engine_contract::Rule::FieldIsOfTheStruct
 pub dageist_engine_contract::Rule::FieldNamesFitTheStruct
@@ -1440,6 +1447,7 @@ pub dageist_engine_contract::Rule::FillNullTakesAValueOrAStrategy
 pub dageist_engine_contract::Rule::FilterPredicateIsBoolean
 pub dageist_engine_contract::Rule::FirstSortedColumnIsInTheTable
 pub dageist_engine_contract::Rule::FlatNumberIsNoList
+pub dageist_engine_contract::Rule::FloatPrecisionFits
 pub dageist_engine_contract::Rule::FoldedFunctionIsNoJoinKey
 pub dageist_engine_contract::Rule::FormatPlacesAreTheArguments
 pub dageist_engine_contract::Rule::GatherIndicesAreWholeNumbers
@@ -1467,6 +1475,7 @@ pub dageist_engine_contract::Rule::KeptOrderNeedsKeysOfTheRows
 pub dageist_engine_contract::Rule::KeyFlagsAreOneForEachKey
 pub dageist_engine_contract::Rule::KeyIsElementwise
 pub dageist_engine_contract::Rule::KeyMatchesTheValues
+pub dageist_engine_contract::Rule::LineTerminatorEndsARow
 pub dageist_engine_contract::Rule::LiteralBesideValuesInAGroup
 pub dageist_engine_contract::Rule::LookupListIsTyped
 pub dageist_engine_contract::Rule::MatchedColumnCastsToItsDtype
@@ -1479,6 +1488,7 @@ pub dageist_engine_contract::Rule::NanosecondMomentHasAYear
 pub dageist_engine_contract::Rule::NanosecondMomentIsHeld
 pub dageist_engine_contract::Rule::NewColumnsAreNamedOnce
 pub dageist_engine_contract::Rule::NewColumnsBesideSchemaNeedAHeader
+pub dageist_engine_contract::Rule::NullValueNeedsNoQuotes
 pub dageist_engine_contract::Rule::OneColumnIsNeeded
 pub dageist_engine_contract::Rule::OneOrZeroFitsTheDtype
 pub dageist_engine_contract::Rule::OpenNumberIsNotFloorDividedByANull
@@ -1516,6 +1526,7 @@ pub dageist_engine_contract::Rule::SampleTakesNOrAFraction
 pub dageist_engine_contract::Rule::SchemaColumnsAreInTheTable
 pub dageist_engine_contract::Rule::SchemaColumnsAreNamedOnce
 pub dageist_engine_contract::Rule::SchemaOverridesStandWithoutSchema
+pub dageist_engine_contract::Rule::ScientificDecimalCommaNeedsAPrecision
 pub dageist_engine_contract::Rule::SeedIsUnsigned
 pub dageist_engine_contract::Rule::ShiftFillMeetsTheShiftedDtype
 pub dageist_engine_contract::Rule::StrptimeDtypeIsATime
@@ -1524,6 +1535,7 @@ pub dageist_engine_contract::Rule::StructIsFilledForwardOrBackward
 pub dageist_engine_contract::Rule::StructIsNoBoundOfALiteral
 pub dageist_engine_contract::Rule::StructKeyIsNotFilledWithANumber
 pub dageist_engine_contract::Rule::TableColumnsAreInTheSchema
+pub dageist_engine_contract::Rule::TemporalFormatNeedsNoQuotes
 pub dageist_engine_contract::Rule::TimeFormatIsReadable
 pub dageist_engine_contract::Rule::TimeRangeBoundIsNoStruct
 pub dageist_engine_contract::Rule::TimeZoneIsValid
@@ -1553,7 +1565,7 @@ pub dageist_engine_contract::Rule::WindowKeyGivesEachRowAValue
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 161]
+pub const dageist_engine_contract::Rule::ALL: [Self; 173]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

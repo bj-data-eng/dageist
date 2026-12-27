@@ -526,3 +526,422 @@ fn a_writer_refuses_a_table_that_it_cannot_write() {
         "{refused}"
     );
 }
+
+/// The call of `sink_csv` of `path` with `arguments` beside it.
+fn csv_writer(path: &str, arguments: Vec<(&str, Value)>) -> Call {
+    let mut given = vec![NamedArgument::new("path", Value::Path(path.to_owned()))];
+    given.extend(
+        arguments
+            .into_iter()
+            .map(|(name, value)| NamedArgument::new(name, value)),
+    );
+    Call::from_parts("LazyFrame.sink_csv", given)
+}
+
+fn string(parameter: &'static str, value: &str) -> (&'static str, Value) {
+    (parameter, Value::String(value.to_owned()))
+}
+
+fn word(parameter: &'static str, value: &str) -> (&'static str, Value) {
+    (parameter, Value::Choice(value.to_owned()))
+}
+
+fn flag(parameter: &'static str, value: bool) -> (&'static str, Value) {
+    (parameter, Value::Boolean(Some(value)))
+}
+
+fn integer(parameter: &'static str, value: i64) -> (&'static str, Value) {
+    (parameter, Value::Integer(value))
+}
+
+/// The ending of the path is judged against `compression` where `check_extension` is not `False`,
+/// as Polars judges a path that it opens: `.gz` or none for `gzip`, `.zst` or none for `zstd`, and
+/// none of the three for `uncompressed`. A file name that begins with a dot has no ending.
+#[test]
+fn a_csv_writer_judges_the_ending_of_its_path_against_its_compression() {
+    let file = |path: &str, arguments| writer_file(&csv_writer(path, arguments), None, None);
+    for (path, compression) in [
+        ("/a.csv", None),
+        ("/a", None),
+        ("/a.GZ", None),
+        ("/.gz", None),
+        ("/a.gz.", None),
+        ("/a.csv.gz", Some("gzip")),
+        ("/a", Some("gzip")),
+        ("/a.zst", Some("zstd")),
+        ("/a", Some("zstd")),
+    ] {
+        let arguments = compression
+            .map(|word_| vec![word("compression", word_)])
+            .unwrap_or_default();
+        file(path, arguments).unwrap_or_else(|refused| panic!("{path}: {refused}"));
+    }
+    for (path, compression) in [
+        ("/a.gz", "uncompressed"),
+        ("/a.zst", "uncompressed"),
+        ("/a.zstd", "uncompressed"),
+        ("/a.csv", "gzip"),
+        ("/a.GZ", "gzip"),
+        ("/a.", "gzip"),
+        ("/a.zstd", "zstd"),
+        ("/a.csv.gz", "zstd"),
+    ] {
+        let refused = file(path, vec![word("compression", compression)]).expect_err("the ending");
+        assert_eq!(refused.location().to_string(), "the writer, path");
+        assert_eq!(
+            refused.refusal().source(),
+            RefusalSource::Rule(Rule::ExtensionFitsTheCompression),
+            "{refused}"
+        );
+        assert!(
+            refused.to_string().ends_with(&format!(
+                "The path is `{path}`, with `compression` `\"{compression}\"`."
+            )),
+            "{refused}"
+        );
+        file(
+            path,
+            vec![
+                word("compression", compression),
+                flag("check_extension", false),
+            ],
+        )
+        .expect("an ending that is not checked");
+    }
+    // Without `compression`, the ending is judged as of `uncompressed`, the default.
+    let refused = file("/a.gz", vec![]).expect_err("the ending");
+    assert_eq!(
+        refused.refusal().source(),
+        RefusalSource::Rule(Rule::ExtensionFitsTheCompression),
+        "{refused}"
+    );
+    // A `check_extension` of `None` is no Boolean, which the builder refuses, not this rule.
+    file("/a.gz", vec![("check_extension", Value::Boolean(None))])
+        .expect("an ending that no rule judges");
+}
+
+/// The rules of the arguments of `sink_csv` but that of the ending of its path, with values at each
+/// side of their edges.
+#[test]
+fn a_csv_writer_refuses_each_argument_that_is_wrong_whatever_the_table_holds() {
+    let file = |arguments| writer_file(&csv_writer("/a", arguments), None, None);
+    for taken in [
+        vec![word("compression", "gzip"), integer("compression_level", 0)],
+        vec![word("compression", "gzip"), integer("compression_level", 9)],
+        vec![
+            word("compression", "zstd"),
+            integer("compression_level", i64::from(u32::MAX)),
+        ],
+        vec![integer("compression_level", i64::from(u32::MAX))],
+        vec![integer("float_precision", 0)],
+        vec![integer("float_precision", 65_535)],
+        vec![string("separator", ";")],
+        vec![string("separator", "\t")],
+        vec![string("separator", " ")],
+        vec![string("separator", ":")],
+        vec![string("quote_char", "'")],
+        vec![string("separator", "\""), string("quote_char", "'")],
+        vec![string("line_terminator", "\r\n")],
+        vec![string("line_terminator", "|\n")],
+        vec![string("line_terminator", "x\n")],
+        vec![string("separator", ";"), string("line_terminator", ",")],
+        vec![string("separator", ";"), string("line_terminator", "1,")],
+        // Beside `decimal_comma` a `separator` of `,` stays, and a line end or another
+        // character ends a row apart from the values.
+        vec![flag("decimal_comma", true), string("separator", ",")],
+        vec![
+            flag("decimal_comma", true),
+            string("separator", ";"),
+            string("line_terminator", ",\n"),
+        ],
+        vec![flag("decimal_comma", true), string("line_terminator", "|")],
+        vec![
+            flag("decimal_comma", false),
+            string("separator", ";"),
+            string("quote_char", ","),
+        ],
+        vec![string("null_value", "")],
+        vec![string("null_value", "NA")],
+        vec![string("null_value", "a,b"), word("quote_style", "always")],
+        vec![string("null_value", "a\nb"), word("quote_style", "always")],
+        vec![string("date_format", "%Y%m%d")],
+        vec![string("date_format", "%d/%m/%Y")],
+        vec![string("datetime_format", "%F %T")],
+        vec![
+            string("time_format", "%H,%M"),
+            word("quote_style", "always"),
+        ],
+        vec![
+            string("time_format", "%H,%M"),
+            word("quote_style", "non_numeric"),
+        ],
+        vec![string("date_format", "%n"), word("quote_style", "always")],
+        vec![string("separator", "%"), string("date_format", "%Y%m%d")],
+        vec![flag("decimal_comma", true)],
+        vec![flag("float_scientific", true)],
+        vec![flag("decimal_comma", true), flag("float_scientific", false)],
+        vec![
+            flag("decimal_comma", true),
+            flag("float_scientific", true),
+            integer("float_precision", 2),
+        ],
+    ] {
+        file(taken.clone()).unwrap_or_else(|refused| panic!("{taken:?}: {refused}"));
+    }
+
+    let level = Rule::CsvCompressionLevelFitsTheCompression;
+    let apart = Rule::CsvByteStandsApartFromValues;
+    let terminator = Rule::LineTerminatorEndsARow;
+    let null = Rule::NullValueNeedsNoQuotes;
+    let format = Rule::TemporalFormatNeedsNoQuotes;
+    let mut refused = vec![
+        (
+            vec![
+                word("compression", "gzip"),
+                integer("compression_level", 10),
+            ],
+            level,
+            "compression_level",
+        ),
+        (
+            vec![
+                word("compression", "gzip"),
+                integer("compression_level", i64::from(u32::MAX)),
+            ],
+            level,
+            "compression_level",
+        ),
+        (
+            vec![
+                word("compression", "zstd"),
+                integer("compression_level", -1),
+            ],
+            level,
+            "compression_level",
+        ),
+        (
+            vec![integer("compression_level", 1 << 32)],
+            level,
+            "compression_level",
+        ),
+        (
+            vec![integer("float_precision", -1)],
+            Rule::FloatPrecisionFits,
+            "float_precision",
+        ),
+        (
+            vec![integer("float_precision", 65_536)],
+            Rule::FloatPrecisionFits,
+            "float_precision",
+        ),
+        (
+            vec![string("separator", "ab")],
+            Rule::CsvWriterByteIsOneByte,
+            "separator",
+        ),
+        (
+            vec![string("separator", "")],
+            Rule::CsvWriterByteIsOneByte,
+            "separator",
+        ),
+        (
+            vec![string("quote_char", "")],
+            Rule::CsvWriterByteIsOneByte,
+            "quote_char",
+        ),
+        (
+            vec![string("quote_char", "é")],
+            Rule::CsvWriterByteIsOneByte,
+            "quote_char",
+        ),
+        (
+            vec![string("separator", "\"")],
+            Rule::CsvWriterQuoteCharDiffers,
+            "separator",
+        ),
+        (
+            vec![string("quote_char", ",")],
+            Rule::CsvWriterQuoteCharDiffers,
+            "quote_char",
+        ),
+        // `,` is written by a numeric value beside `decimal_comma`.
+        (
+            vec![
+                flag("decimal_comma", true),
+                string("separator", ";"),
+                string("quote_char", ","),
+            ],
+            apart,
+            "quote_char",
+        ),
+        (
+            vec![flag("decimal_comma", true), string("line_terminator", ",")],
+            terminator,
+            "line_terminator",
+        ),
+        (
+            vec![
+                flag("decimal_comma", true),
+                string("separator", ";"),
+                string("line_terminator", "1,"),
+            ],
+            terminator,
+            "line_terminator",
+        ),
+        // A `line_terminator` of characters that values are written with.
+        (
+            vec![string("line_terminator", "x")],
+            terminator,
+            "line_terminator",
+        ),
+        (
+            vec![string("line_terminator", "END")],
+            terminator,
+            "line_terminator",
+        ),
+        (
+            vec![string("line_terminator", "1+-.")],
+            terminator,
+            "line_terminator",
+        ),
+        (
+            vec![string("line_terminator", "")],
+            terminator,
+            "line_terminator",
+        ),
+        (
+            vec![string("line_terminator", ",\n")],
+            terminator,
+            "line_terminator",
+        ),
+        (
+            vec![string("line_terminator", "\"")],
+            terminator,
+            "line_terminator",
+        ),
+        (
+            vec![string("separator", ";"), string("line_terminator", ";")],
+            terminator,
+            "line_terminator",
+        ),
+        (vec![string("null_value", "\"")], null, "null_value"),
+        (
+            vec![string("null_value", "\""), word("quote_style", "always")],
+            null,
+            "null_value",
+        ),
+        (vec![string("null_value", "a,b")], null, "null_value"),
+        (vec![string("null_value", "\r")], null, "null_value"),
+        (
+            vec![string("null_value", "\n"), word("quote_style", "never")],
+            null,
+            "null_value",
+        ),
+        (
+            vec![
+                string("null_value", ","),
+                word("quote_style", "non_numeric"),
+            ],
+            null,
+            "null_value",
+        ),
+        (
+            vec![string("line_terminator", ";"), string("null_value", "a;b")],
+            null,
+            "null_value",
+        ),
+        (vec![string("date_format", "%Y\"")], format, "date_format"),
+        (
+            vec![string("date_format", "%Y\""), word("quote_style", "always")],
+            format,
+            "date_format",
+        ),
+        (vec![string("date_format", "%Y,%m")], format, "date_format"),
+        (vec![string("time_format", "%n")], format, "time_format"),
+        (
+            vec![
+                string("separator", "\t"),
+                string("datetime_format", "%F%t%T"),
+            ],
+            format,
+            "datetime_format",
+        ),
+        (
+            vec![string("separator", ":"), string("time_format", "%T")],
+            format,
+            "time_format",
+        ),
+        (
+            vec![string("separator", "/"), string("date_format", "%D")],
+            format,
+            "date_format",
+        ),
+        (
+            vec![
+                string("datetime_format", "%Y\n"),
+                word("quote_style", "never"),
+            ],
+            format,
+            "datetime_format",
+        ),
+        (
+            vec![flag("decimal_comma", true), flag("float_scientific", true)],
+            Rule::ScientificDecimalCommaNeedsAPrecision,
+            "float_scientific",
+        ),
+    ];
+    // A separator or a quote character that numeric values, dates, Booleans or the ends of lines
+    // write.
+    for character in ["1", "a", "Z", "+", "-", ".", "\n", "\r"] {
+        refused.push((vec![string("separator", character)], apart, "separator"));
+        refused.push((vec![string("quote_char", character)], apart, "quote_char"));
+    }
+    for (arguments, rule, parameter) in refused {
+        let case = format!("{arguments:?}");
+        let refusal = file(arguments).expect_err(&case);
+        assert_eq!(
+            refusal.location().to_string(),
+            format!("the writer, {parameter}"),
+            "{case}"
+        );
+        assert_eq!(
+            refusal.refusal().source(),
+            RefusalSource::Rule(rule),
+            "{case}: {refusal}"
+        );
+    }
+}
+
+/// A CSV file holds no table of zero columns, and no nested value, with rows or none.
+#[test]
+fn a_csv_writer_refuses_a_table_that_it_cannot_write() {
+    let call = csv_writer("/a.csv", vec![]);
+    let table = |columns: Vec<Field>| Schema::try_from_columns(columns).expect("columns");
+    let none = writer_file(&call, Some(&table(Vec::new())), None).expect_err("no column");
+    assert_eq!(none.location(), &Location::of_writer());
+    assert_eq!(
+        none.refusal().source(),
+        RefusalSource::Rule(Rule::CsvTableHasAColumn)
+    );
+    assert!(
+        none.to_string().ends_with("The table has zero columns."),
+        "{none}"
+    );
+    let list = Field::new("l", Dtype::List(Box::new(Dtype::Int64)));
+    let refused = writer_file(
+        &call,
+        Some(&table(vec![Field::new("n", Dtype::Int64), list])),
+        None,
+    )
+    .expect_err("a list");
+    assert_eq!(
+        refused.refusal().source(),
+        RefusalSource::Rule(Rule::CsvColumnDtypeIsWritten)
+    );
+    assert!(
+        refused
+            .to_string()
+            .ends_with("The column `l` is `List(Int64)`."),
+        "{refused}"
+    );
+}

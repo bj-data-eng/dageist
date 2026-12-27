@@ -1026,6 +1026,7 @@ dependencies = [
 name = "dageist-catalog"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "dageist-engine-contract",
 ]
 
