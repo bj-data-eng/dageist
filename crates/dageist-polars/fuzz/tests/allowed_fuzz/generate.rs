@@ -417,8 +417,8 @@ struct Gen<'a> {
     /// How many more calls may be added.
     budget: usize,
     /// Whether a numeric literal without an explicit dtype may be drawn. It is not among the
-    /// values of a condition: alone there Polars cannot resolve it at execution, in a sort
-    /// key, for one, which the tables cannot say.
+    /// values of a condition, whose dtype the tables, measured with one dtype for both values,
+    /// cannot say.
     numeric_literals_without_dtype: bool,
     /// What the tables said of the temporal root function that an expression just got: its result
     /// length, or `None` where they refused the call.

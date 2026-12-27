@@ -16,12 +16,13 @@
 //! literal and its call beside a column of every class that is not numeric, and adds a numeric
 //! column to what that gives, which shows whether the literal is one still. The fifth asks the rows
 //! of a pair. The sixth makes such literals the values of a condition, and adds a numeric column to
-//! it.
+//! it. The last looks a literal that a call keeps up in a column, and the column in the literal, by
+//! `search_sorted`, whose parameter has no role.
 //!
 //! The walk does not tell what some literals give beside a column, such as an integer that the
 //! column cannot hold (#227). `literal.rs` crosses those literals alone. In the second and the
-//! third grid, a cell that the walk cannot tell is a difference where the walk tells the
-//! same cell with each literal alone in place of the call.
+//! third grid, a cell that the walk cannot tell is a difference where the walk tells
+//! the same cell with each literal alone in place of the call.
 
 use dageist_catalog::allowed::{Context, Outer, Representative, is_numeric};
 use dageist_catalog::{Entry, Kind as ParameterKind, Role};
@@ -110,9 +111,46 @@ fn parameters_alone() -> Choices<Param> {
         })
         .one_of_each(
             Scale::of_run(),
-            "role, call family and table behaviour",
-            |_, param| format!("{:?} {}", param.role(), axes::behaviour(param.entry)),
+            "role, call family and table behaviour, and each method that joins the two values",
+            |_, param| of_run_beside_a_value(param, &axes::behaviour(param.entry)),
         )
+}
+
+/// The method that looks a value up in the one it follows by a parameter with no role. Polars
+/// casts the two to a supertype.
+fn searches() -> Choices<Param> {
+    let label = "Expr.search_sorted(element)";
+    let all = axes::expression_parameters("outer");
+    let (_, param) = all
+        .iter()
+        .find(|(found, _)| *found == label)
+        .expect("the catalogue has the parameter");
+    Choices::of("outer", [(label, *param)]).leave_out(
+        "every other parameter",
+        "the other grids put a literal that a call keeps beside a column by each parameter with a \
+         role. This parameter has none",
+    )
+}
+
+/// What a quick run keeps one of among the methods beside a value: each method that puts the two
+/// values in one column or looks one up in the other, and of the others one of each role and
+/// `behaviour`.
+fn of_run_beside_a_value(param: &Param, behaviour: &str) -> String {
+    let method = param.method();
+    let joins = matches!(
+        method,
+        "Expr.append"
+            | "Expr.extend_constant"
+            | "Expr.fill_nan"
+            | "Expr.fill_null"
+            | "Expr.index_of"
+            | "Expr.shift"
+    );
+    format!(
+        "{:?} {behaviour} {}",
+        param.role(),
+        if joins { method } else { "" }
+    )
 }
 
 /// The calls with no argument that give back the dtype they follow, for each value or for them all.
@@ -128,33 +166,43 @@ fn calls_that_keep(name: &'static str) -> Choices<&'static Entry> {
 }
 
 /// The calls after which a literal is still one: those with no argument that give back the dtype
-/// they follow, one given another literal, and those given a typed operand beside which what they
-/// follow keeps its dtype.
-fn calls_after_a_literal(name: &'static str) -> Choices<Value> {
+/// they follow, one given another literal, another call and such a call as its operand, and those
+/// given a typed operand beside which what they follow keeps its dtype.
+fn calls_after_a_literal(name: &'static str) -> Choices<Vec<Value>> {
     let one = || Written::Integer(1).expression(Some("Int8"));
+    let plus = |other: Value| call("Expr.add", json!({ "other": other }));
+    let plus_one = || plus(Written::Integer(1).expression(None));
+    let sum = expression_from(Written::Integer(1).call(None), vec![plus_one()]);
     calls_that_keep(name)
-        .map(|entry| call(entry.id().as_str(), json!({})))
-        .with(
-            "Expr.add of a literal",
-            call(
-                "Expr.add",
-                json!({ "other": Written::Integer(1).expression(None) }),
-            ),
-        )
+        .map(|entry| vec![call(entry.id().as_str(), json!({}))])
+        .with("Expr.add of a literal", vec![plus_one()])
+        .with("Expr.add of a literal, twice", vec![plus_one(), plus_one()])
+        .with("Expr.add of a sum of literals", vec![plus(sum)])
         .with(
             "Expr.clip by an Int8",
-            call(
+            vec![call(
                 "Expr.clip",
                 json!({ "lower_bound": one(), "upper_bound": one() }),
-            ),
+            )],
+        )
+        .with(
+            "Expr.replace of an Int8 by one",
+            vec![call("Expr.replace", json!({ "old": one(), "new": one() }))],
+        )
+        .with(
+            "Expr.extend_constant by an Int8",
+            vec![call(
+                "Expr.extend_constant",
+                json!({ "value": one(), "n": Written::Integer(0).expression(None) }),
+            )],
         )
         .with(
             "Expr.pow by an Int8",
-            call("Expr.pow", json!({ "exponent": one() })),
+            vec![call("Expr.pow", json!({ "exponent": one() }))],
         )
         .with(
             "Expr.log to an Int8",
-            call("Expr.log", json!({ "base": one() })),
+            vec![call("Expr.log", json!({ "base": one() }))],
         )
 }
 
@@ -291,11 +339,14 @@ fn beside_a_column<P: Default + Sync + AsMut<Beside> + 'static>(
         })
 }
 
-/// The methods beside a numeric column: a quick run keeps one of each role.
+/// The methods beside a numeric column: a quick run keeps one of each role, and each method that
+/// joins the two values.
 fn outers() -> Choices<Param> {
-    parameters("outer").one_of_each(Scale::of_run(), "role", |_, param| {
-        format!("{:?}", param.role())
-    })
+    parameters("outer").one_of_each(
+        Scale::of_run(),
+        "role, and each method that joins the two values",
+        |_, param| of_run_beside_a_value(param, ""),
+    )
 }
 
 #[derive(Default)]
@@ -380,6 +431,26 @@ fn pairs_at_the_rows_verdicts() -> Verdicts<Outcome> {
     })
 }
 
+/// The columns of one value for each row that are no list, array or struct.
+fn columns_that_are_not_nested() -> Choices<Column> {
+    World::get().classes("column").keep_unless(|_, column| {
+        let class = column.class.expect("a column of a class");
+        (class.is_nested() || class == Representative::Struct).then(|| {
+            "what the walk and Polars say of a numeric value beside a list, an array or a struct is \
+             about that column, not about the literal: `literal.rs` crosses them"
+                .to_owned()
+        })
+    })
+}
+
+/// A literal that a call keeps, looked up in a column or the reverse.
+fn kept_literal_searched_verdicts() -> Verdicts<Outcome> {
+    let question = Question::any_refusal().with_dtypes().cannot_tell(|_| true);
+    let grid = kept("kept-literal-searched", numeric_literals("literal"));
+    beside_a_column(grid, searches(), columns_that_are_not_nested())
+        .judge(|point| question.judge(point.case()))
+}
+
 /// The columns that a grid adds to an expression, which a literal that is one still adapts to, or
 /// none.
 fn columns_added(name: &'static str) -> Choices<Option<&'static str>> {
@@ -393,8 +464,9 @@ fn columns_added(name: &'static str) -> Choices<Option<&'static str>> {
     )
     .leave_out(
         "every other class",
-        "a literal that is settled is an `Int32`, an `Int64` or a `Float64`, whose sum with either \
-         of these columns has another dtype than that of an open literal",
+        "a literal that is settled is an `Int32`, an `Int64` or a `Float64`. The sum of each with \
+         the `Float16` column has another dtype than that of an open literal, and the sum of an \
+         integer with the `UInt8` column too",
     )
 }
 
@@ -412,7 +484,7 @@ fn plus_column(expression: Value, added: Option<&str>) -> Value {
 #[derive(Default)]
 struct Kept {
     literal: Option<Written>,
-    call: Option<Value>,
+    calls: Vec<Value>,
     beside: Beside,
 }
 
@@ -427,8 +499,8 @@ fn kept(name: &'static str, literals: Choices<Written>) -> Grid<Kept> {
         .axis(literals, |point, written| {
             point.literal = Some(written.clone());
         })
-        .axis(calls_after_a_literal("call"), |point, call| {
-            point.call = Some(call.clone());
+        .axis(calls_after_a_literal("call"), |point, calls| {
+            point.calls.clone_from(calls);
         })
 }
 
@@ -439,8 +511,9 @@ impl Kept {
 
     /// The case of the literal through the call beside the column.
     fn case(&self) -> Result<Case, String> {
-        let call = self.call.clone().expect("a call");
-        self.beside.case(Held::literal(self.literal()).then(call))
+        let held = Held::literal(self.literal());
+        self.beside
+            .case(self.calls.iter().cloned().fold(held, Held::then))
     }
 }
 
@@ -527,7 +600,7 @@ fn known_of_pairs() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of("context", KEYS_OF_A_JOIN),
             "the walk judges each key apart, so where a key holds an unresolved literal it cannot \
-             tell the key, though Polars matches the two keys, which hold the same pair",
+             tell the key, though Polars matches the two keys, which hold the same pair (#227)",
         )
         .saying("keeps a dynamic dtype"),
         Known::new(
@@ -587,8 +660,8 @@ fn known_of_pairs() -> Vec<Known<Kind>> {
                 .is("method", "Expr.extend_constant(value)")
                 .contains_one_of("context", ["aggregate", "having"]),
             "the grid extends the literal by no value, so it stays one value, which the walk counts. \
-             Polars plans a list of the values for each group whatever the count is, for a typed \
-             literal too",
+             Polars resolves the schema as a list of the values for each group whatever the count \
+             is, for a typed literal too (#244)",
         )
         .saying("Polars gives List("),
         known_of_a_strict_replacement(),
@@ -602,7 +675,7 @@ pub(super) const TWO_WIDTHS: &str = "one of two integer literals without an expl
      range of `Int32`. Polars resolves the dtype that holds both and then gives each literal the \
      dtype it has alone at execution, so that the kernel gets an `Int32` and an `Int64`. It casts \
      the same two literals with explicit dtypes, and a literal beside a column, so it is meant to \
-     accept the call: a Polars bug candidate";
+     accept the call (a Polars bug candidate, #292)";
 
 /// The labels of the integers of an axis of [`numeric_literals`] that an `Int32` holds, or of the
 /// others.
@@ -666,7 +739,8 @@ fn known_of_pairs_at_the_rows() -> Vec<Known<Kind>> {
             Pattern::new().is("method", "Expr.index_of(element)"),
             "one of two integer literals without an explicit dtype is out of the range of `Int32`, \
              and `search_sorted` takes no `Int32` beside an `Int64` at execution. The walk refuses \
-             the pairs that the tables refuse and allows the others (#504)",
+             the pairs that the tables refuse (#504) and allows the others, which Polars casts with \
+             explicit dtypes (a Polars bug candidate, #292)",
         )
         .saying("search_sorted operation not supported"),
         Known::new(
@@ -763,11 +837,14 @@ fn known_beside_another_dtype() -> Vec<Known<Kind>> {
 }
 
 /// The values of a condition that are literals without an explicit dtype.
-const INTEGERS: [&str; 3] = [
+const INTEGERS: [&str; 4] = [
     "an integer literal",
+    WIDE,
     "a sum of integer literals",
     "an integer literal through abs",
 ];
+/// An integer literal out of the range of `Int32`.
+const WIDE: &str = "an integer literal that needs an Int64";
 const FLOATS: [&str; 2] = [
     "a float literal",
     "a sum of a float literal and an integer one",
@@ -790,10 +867,11 @@ fn of_another_dtype(value: &str) -> Vec<&'static str> {
     let numeric = ["an Int32 literal", "an Int8 column"];
     let others = ["a Date column", "a List column"];
     let mut found: Vec<&str> = others.into_iter().filter(|other| *other != value).collect();
-    if FLOATS.contains(&value) {
+    if FLOATS.contains(&value) || value == WIDE {
         found.extend(numeric);
     } else if numeric.contains(&value) {
         found.extend(FLOATS);
+        found.push(WIDE);
         found.extend(numeric.into_iter().filter(|other| *other != value));
     } else if others.contains(&value) {
         found.extend(numeric);
@@ -859,6 +937,44 @@ fn known_of_conditions() -> Vec<Known<Kind>> {
             Known::new(Kind::CannotTellPolarsAllows, pattern, beside_a_null).saying("is not known"),
         );
     }
+    let of_integers = [INTEGERS.as_slice(), &["a null"]].concat();
+    for pattern in [
+        Pattern::new().is("then", WIDE).one_of(
+            "second",
+            as_second(of_integers.clone())
+                .into_iter()
+                .chain(["nothing".to_owned()]),
+        ),
+        Pattern::new()
+            .one_of("then", of_integers)
+            .one_of("second", as_second(vec![WIDE])),
+    ] {
+        known.push(
+            Known::new(
+                Kind::CannotTellPolarsAllows,
+                pattern.one_of("added", ["UInt8", "Float16"]),
+                "the condition gives an integer literal without an explicit dtype that needs an \
+                 `Int64`. The walk does not tell what such a literal gives beside a column that \
+                 cannot hold it, for the literal alone too (#227)",
+            )
+            .saying("is not known"),
+        );
+    }
+    known.push(
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .one_of("then", INTEGERS.into_iter().filter(|value| *value != WIDE))
+                .is("second", format!("then {WIDE}"))
+                .is("added", "nothing"),
+            "the first of two chained values fits an `Int32` and the second needs an `Int64`, \
+             neither with an explicit dtype. Polars resolves the schema as `Int64`, and its \
+             streaming engine panics on a table with rows, where it gives the first value an \
+             `Int32`. Its in-memory engine takes the condition, and both take the two values with \
+             explicit dtypes, so it is meant to accept it (a Polars bug candidate, #292)",
+        )
+        .saying("Polars panicked"),
+    );
     let of_a_literal = [INTEGERS.as_slice(), FLOATS.as_slice(), &["a null"]].concat();
     known.push(
         Known::new(
@@ -874,16 +990,93 @@ fn known_of_conditions() -> Vec<Known<Kind>> {
                 )
                 .is("added", "nothing"),
             "the walk judges each key apart, so where a key holds an unresolved literal it cannot \
-             tell the key, though Polars matches the two keys, which hold the same condition",
+             tell the key, though Polars matches the two keys, which hold the same condition (#227)",
         )
         .saying("keeps a dynamic dtype"),
     );
     known
 }
 
+/// What Polars refuses of `index_of` beside a column of a literal without an explicit dtype, or of
+/// what a call gives of one.
+fn known_of_index_of_beside_a_column() -> [Known<Kind>; 2] {
+    let pattern = || {
+        Pattern::new()
+            .is("outer", "Expr.index_of(element)")
+            .is("order", "the column first")
+    };
+    [
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            pattern(),
+            "Polars casts the element of `index_of` to the dtype of the column without a loss, and \
+             refuses at schema resolution an integer literal without an explicit dtype that this \
+             dtype cannot hold. The walk does not read the value, of the literal alone either \
+             (#225, #504)",
+        )
+        .saying_one_of(&[
+            "losslessly to i",
+            "losslessly to u",
+            "losslessly to f",
+            "losslessly to decimal",
+        ]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            pattern(),
+            "Polars casts no float literal without an explicit dtype without a loss to floats of \
+             fewer than 64 bits or to a decimal, and refuses `index_of` at schema resolution. The \
+             walk allows it, for the literal alone too (#504)",
+        )
+        .saying("losslessly from dyn float"),
+    ]
+}
+
 fn known_of_pairs_beside_a_column() -> Vec<Known<Kind>> {
     let mut known = vec![known_of_a_strict_replacement()];
     known.extend(known_of_index_of());
+    known.extend(known_of_index_of_beside_a_column());
+    known.extend([
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.replace_strict(old)")
+                .is("outer", "Expr.index_of(element)"),
+            "a strict replacement gives the dtype of its new value, which the walk does not tell \
+             (#227). Polars finds that the dtype of the element is not cast to the other without a \
+             loss (#504)",
+        )
+        .saying_one_of(&[
+            "losslessly from i",
+            "losslessly from u",
+            "losslessly from f",
+            "losslessly from decimal",
+        ]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.replace_strict(old)")
+                .one_of(
+                    "outer",
+                    ["Expr.index_of(element)", "Expr.shift(fill_value)"],
+                )
+                .is("order", "the literal first"),
+            "Polars takes a scalar as the element of `index_of` and as the fill of a shift, and \
+             the column is none. The walk does not reach this check, because it does not tell the \
+             dtype that the strict replacement gives (#227)",
+        )
+        .saying("must be a scalar value"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("outer", "Expr.shift(fill_value)")
+                .is("column", "Decimal(10, 2)")
+                .is("order", "the column first"),
+            "the call compares the two literals, and Polars' streaming engine panics at execution \
+             where a shift fills a decimal column with a Boolean, for a Boolean literal too. The \
+             walk refuses it by the tables, and the grid asks for the schema alone",
+        )
+        .saying("is incompatible with expected type Boolean"),
+    ]);
     known
 }
 
@@ -896,6 +1089,7 @@ fn values(name: &'static str) -> Choices<Value> {
         name,
         [
             ("an integer literal", literal(&one).expression()),
+            (WIDE, literal(&Written::Integer(1 << 40)).expression()),
             (
                 "a float literal",
                 literal(&Written::Float(1.5)).expression(),
@@ -925,8 +1119,7 @@ fn values(name: &'static str) -> Choices<Value> {
     .leave_out(
         "every other value",
         "the axis holds a literal of each class, alone and through a call, a null, a value that \
-         such a literal adapts to, one that it has a supertype with and one that it has none with. \
-         `pairs-of-literals` holds the integers that need another dtype than an `Int32`",
+         such a literal adapts to, one that it has a supertype with and one that it has none with",
     )
 }
 
@@ -952,8 +1145,8 @@ fn seconds() -> Choices<Second> {
             axis = axis.leave_out(
                 format!("then {label}"),
                 "Polars and the walk read the value after another predicate as they read an \
-                 `otherwise`, which every value stands in: one literal, one value that a literal \
-                 adapts to and one that it has no supertype with stand there",
+                 `otherwise`, which every value stands in: an integer literal of each dtype, one \
+                 value that a literal adapts to and one that it has no supertype with stand there",
             );
         }
     }
@@ -961,7 +1154,12 @@ fn seconds() -> Choices<Second> {
 }
 
 /// The values of the axis [`values`] that stand after another predicate too.
-const CHAINED: [&str; 3] = ["an integer literal", "an Int8 column", "a List column"];
+const CHAINED: [&str; 4] = [
+    "an integer literal",
+    WIDE,
+    "an Int8 column",
+    "a List column",
+];
 
 #[derive(Default)]
 struct Condition {
@@ -1048,7 +1246,13 @@ fn a_call_of_two_literals_without_an_explicit_dtype_adapts_to_a_column_as_polars
 
 #[test]
 fn a_literal_without_an_explicit_dtype_that_a_call_keeps_adapts_to_a_column_as_polars_adapts_it() {
-    kept_literal_beside_a_column_verdicts().assert_agree(&[], 10_000);
+    kept_literal_beside_a_column_verdicts()
+        .assert_agree(&known_of_index_of_beside_a_column(), 10_000);
+}
+
+#[test]
+fn a_literal_that_a_call_keeps_is_searched_in_a_column_as_polars_searches_it() {
+    kept_literal_searched_verdicts().assert_agree(&[], 1_000);
 }
 
 #[test]

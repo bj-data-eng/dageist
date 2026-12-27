@@ -45,8 +45,8 @@
 //! counts is by the rule that holds Python's refusal, and for a literal without an explicit dtype
 //! whose dtype stays unresolved it is by the rule of the unresolved literals, so that no such cell
 //! is agreed on because the walk refuses it for another cause. A `clip` given a bound with an
-//! explicit dtype and a `pow` given an exponent with an explicit dtype leave such a literal
-//! unresolved too.
+//! explicit dtype and a `pow` given an exponent with the dtype that the literal falls back to leave
+//! such a literal unresolved too.
 //!
 //! What the axes leave out, and why, each on its axis:
 //!

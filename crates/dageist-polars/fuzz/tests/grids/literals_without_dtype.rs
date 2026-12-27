@@ -811,7 +811,7 @@ fn known_keys() -> Vec<Known<Kind>> {
                 ),
             "the left key is a condition of a value with an explicit dtype and a null, whose dtype \
              the walk does not tell where a method follows it. The walk keeps the reason of the \
-             left key, so it does not say that the right key keeps a dynamic dtype",
+             left key, so it does not say that the right key keeps a dynamic dtype (#227)",
         ),
         refused_for_the_number(
             Pattern::new().has_one_of("expression", ["Expr.product"]),

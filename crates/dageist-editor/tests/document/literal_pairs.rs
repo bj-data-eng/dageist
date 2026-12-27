@@ -1,10 +1,12 @@
 //! What the walk says of a call that follows a numeric literal without an explicit dtype and is
-//! given another one, and of such a literal through a call with no argument.
+//! given another one, of such a literal through a call with no argument, and of a condition of such
+//! literals.
 //!
-//! Each expected dtype is what `collect_schema` of Python Polars 2.2.0 gives for the same
-//! expression up to that position, in a select of a table with the columns `u8` (`UInt8`), `i8`
-//! (`Int8`), `f32` (`Float32`), `s` (`String`), `b` (`Boolean`) and `st` (a struct of the
-//! `Int64` field `x`).
+//! Each expected dtype after a call is what `collect_schema` of Python Polars 2.2.0 gives for the
+//! same expression up to that position, in a select of a table with the columns `u8` (`UInt8`),
+//! `i8` (`Int8`), `f32` (`Float32`), `s` (`String`), `b` (`Boolean`), `d` (`Date`) and `st` (a
+//! struct of the `Int64` field `x`). At the position of a literal that a method with an operand
+//! follows, it is the dtype that the literal takes beside that operand.
 
 use dageist_catalog::allowed::Representative::{
     self, Boolean, Float32, Float64, Int8, Int32, String as Text, UInt8,
@@ -57,6 +59,7 @@ fn walk_of(written: Value) -> Walk {
                 ("f32", Dtype::Float32),
                 ("s", Dtype::String),
                 ("b", Dtype::Boolean),
+                ("d", Dtype::Date),
                 ("st", Dtype::Struct(vec![Field::new("x", Dtype::Int64)])),
             ]),
             &Inputs::new().facts(context.engine, context.request),
@@ -221,14 +224,71 @@ fn what_a_call_gives_of_a_literal_has_its_own_dtype_beside_a_string() {
 }
 
 #[test]
+fn what_a_call_gives_of_literals_is_not_told_after_a_fill_of_nan_by_a_float32() {
+    // Polars gives a `Float32`, as it does for the literal alone.
+    let filled = || call("Expr.fill_nan", json!({ "value": column_argument("f32") }));
+    for (methods, position) in [
+        (vec![given("add", "other", &json!(1)), filled()], 2),
+        (vec![call("Expr.abs", json!({})), filled()], 2),
+    ] {
+        assert_eq!(classes(literal(&json!(1.5)), methods)[position], None);
+    }
+}
+
+#[test]
+fn what_a_call_gives_of_literals_has_no_dtype_beside_a_date() {
+    // Polars gives a shift filled with a date no dtype in its schema, and finds no supertype for a
+    // search.
+    let filled = call(
+        "Expr.shift",
+        json!({ "n": literal_argument(&json!(1)), "fill_value": date_argument() }),
+    );
+    let searched = call("Expr.search_sorted", json!({ "element": date_argument() }));
+    for method in [filled, searched] {
+        let after_a_call = vec![given("add", "other", &json!(1)), method.clone()];
+        assert_eq!(
+            classes(literal(&json!(1)), after_a_call)[2],
+            None,
+            "{method}"
+        );
+        let after_a_condition = vec![
+            call(
+                "When.then",
+                json!({ "statement": literal_argument(&json!(1)) }),
+            ),
+            call(
+                "Then.otherwise",
+                json!({ "statement": literal_argument(&json!(2)) }),
+            ),
+            method.clone(),
+        ];
+        assert_eq!(classes(when_b(), after_a_condition)[3], None, "{method}");
+    }
+    let sum = call(
+        "Expr.search_sorted",
+        json!({ "element": sum_with_one(&json!(1)) }),
+    );
+    let date = call("polars.col", json!({ "name": { "columns": ["d"] } }));
+    assert_eq!(classes(date, vec![sum])[1], None);
+}
+
+/// The first value of the column `d`, a `Date`.
+fn date_argument() -> Value {
+    expression_from(
+        call("polars.col", json!({ "name": { "columns": ["d"] } })),
+        vec![call("Expr.first", json!({}))],
+    )
+}
+
+#[test]
 fn a_literal_between_two_bounds_of_one_dtype_adapts_to_it() {
     let between = call(
         "Expr.is_between",
         json!({ "lower_bound": column_argument("u8"), "upper_bound": column_argument("u8") }),
     );
     assert_eq!(
-        classes(literal(&json!(1)), vec![between])[1..],
-        [Some(Boolean)]
+        classes(literal(&json!(1)), vec![between]),
+        [Some(UInt8), Some(Boolean)]
     );
 }
 
