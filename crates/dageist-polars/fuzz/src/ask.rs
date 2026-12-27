@@ -413,6 +413,17 @@ pub fn schema_of(
     )
 }
 
+/// The plan of `step`, the first of a document, on `working`, as [`collect_on`] builds it, or the
+/// first line of why it cannot be built. Nothing is executed, so no size is guarded.
+pub fn plan_of_step(step: &Step, working: &DataFrame, tables: Tables) -> Result<LazyFrame, String> {
+    let mut asking = Asking::new(step, 0, working, tables, true);
+    match asking.step(step, working.clone().lazy()) {
+        Ok(frame) => Ok(frame),
+        Err(Stop::Refused(refused)) => Err(refused.reason),
+        Err(Stop::CannotAsk) => Err("the step cannot be asked".to_owned()),
+    }
+}
+
 /// The first `limit` rows of the table `step` gives on `working`, or the first line of why not.
 pub fn collect(
     step: &Step,

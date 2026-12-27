@@ -1195,6 +1195,32 @@ fn a_key_with_a_call_without_a_known_dtype_is_left_to_polars() {
 }
 
 #[test]
+fn a_comparison_of_a_first_or_last_value_with_a_list_or_a_column_is_left_to_polars() {
+    let is_in = |other: Value| first_of_c(vec![call("Expr.is_in", json!({ "other": other }))]);
+    let of_l = |method: &str, arguments: Value| col_then("l", vec![call(method, arguments)]);
+    let both = root_of(
+        "polars.concat_list",
+        json!({ "exprs": column_argument("c"), "more_exprs": many(vec![column_argument("d")]) }),
+        Vec::new(),
+    );
+    let last = root_of(
+        "polars.last",
+        json!({ "columns": many(vec![json!({ "columns": ["c"] })]) }),
+        vec![call("Expr.ne", json!({ "other": column_argument("c") }))],
+    );
+    // Each gives a value for each row of a table of three rows.
+    for key in [
+        is_in(of_l("Expr.list.unique", json!({}))),
+        is_in(of_l("Expr.reverse", json!({}))),
+        is_in(of_l("Expr.head", json!({ "n": integer_literal(3) }))),
+        is_in(both),
+        last,
+    ] {
+        assert_eq!(walked_over_unclassed(key.clone()), (false, true), "{key}");
+    }
+}
+
+#[test]
 fn a_condition_without_a_known_dtype_leaves_its_key_to_polars() {
     let one = || integer_literal(1);
     let otherwise =

@@ -589,3 +589,135 @@ fn the_first_values_of_every_step_are_the_first_rows_the_preview_gives_for_it() 
         }
     }
 }
+
+/// What the preview, the count and the run of a `rolling` over the index of the documents say
+/// where the step does not give its rows, grouped by `key`.
+fn said_of_a_window_key(key: serde_json::Value) -> [String; 3] {
+    let text = document(vec![
+        step("numbered", "LazyFrame.with_row_index", json!({})),
+        json!({
+            "id": "windows",
+            "call": call("LazyFrame.rolling", json!({
+                "index_column": { "columns": ["index"] },
+                "period": { "duration": "2i" },
+                "group_by": many(vec![key]),
+            })),
+            "methods": [call("LazyGroupBy.len", json!({}))],
+        }),
+    ]);
+    let counted_on = run_on(&text);
+    let StepRows::Failed(count) = counted_on.steps()[1].rows() else {
+        panic!("{:?}", counted_on.steps()[1].rows());
+    };
+
+    let request = RequestContext::within(std::time::Duration::from_secs(3600));
+    let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
+    let preview = document
+        .preview(
+            &inputs(),
+            &working_rows(&documents()),
+            &dageist_engine_contract::StepId::new("windows").expect("an id"),
+            3,
+            engine_context(&request),
+        )
+        .expect_err("the preview is refused");
+
+    let source = fixture_engine().frame_from_lazy(documents().lazy());
+    let report = document
+        .run_frame(&inputs(), &source, engine_context(&request))
+        .expect("the documents have a schema");
+    let output = report.output().expect("the plan of the output");
+    let run = fixture_engine()
+        .frame_native(&output)
+        .expect("the fixture engine owns the output")
+        .clone()
+        .collect()
+        .expect_err("the run is refused");
+    [count.to_string(), preview.to_string(), run.to_string()]
+}
+
+#[test]
+fn a_window_key_of_more_values_than_the_rows_gets_one_refusal_in_preview_count_and_run() {
+    // The walk allows `coalesce` of any expression as a key, and Polars would take rows of the
+    // table by the fourteen values that this one gives for seven rows, so the engine's check
+    // refuses it.
+    let appended = col_then(
+        "row_days",
+        vec![call(
+            "Expr.append",
+            json!({ "other": column_argument("row_days") }),
+        )],
+    );
+    let key = expression_from(
+        call("polars.coalesce", json!({ "exprs": appended })),
+        Vec::new(),
+    );
+    let refused = "Each `group_by` key beside `index_column` must give one value per row. Use a \
+                   column, or an elementwise expression of columns. The key `row_days` gives 14 \
+                   values where the table has 7 rows.";
+    let [count, preview, run] = said_of_a_window_key(key);
+    assert_eq!(count, refused);
+    assert_eq!(preview, refused);
+    // The run's collect is Polars', whose words the check's own frame would follow.
+    assert_eq!(run.trim_end().lines().next(), Some(refused));
+}
+
+#[test]
+fn a_window_key_that_fails_of_its_own_is_reported_without_the_check_in_preview_and_count() {
+    // The documents' identifiers are no duration strings, so that `dt.offset_by` fails as it
+    // executes, and Polars names the key as the expression where it failed.
+    let key = col_then(
+        "timestamp",
+        vec![call(
+            "Expr.dt.offset_by",
+            json!({ "by": column_argument("document_id") }),
+        )],
+    );
+    let [count, preview, _] = said_of_a_window_key(key);
+    for said in [count, preview] {
+        assert!(said.contains("offset_by"), "{said}");
+        assert!(!said.contains("held_to_the_rows"), "{said}");
+        assert!(!said.contains("pipe_with_dtype"), "{said}");
+    }
+}
+
+#[test]
+fn a_step_that_polars_refuses_to_plan_after_a_window_grouping_is_reported_without_the_check() {
+    // Polars writes the plan into its refusal of the `drop`, and the plan holds the key: a column,
+    // and a list of a date and `1`, which Polars plans as a list of an unknown dtype.
+    let date = col_then("timestamp", vec![call("Expr.dt.date", json!({}))]);
+    let listed = expression_from(
+        call(
+            "polars.concat_list",
+            json!({ "exprs": date, "more_exprs": many(vec![integer_literal(1)]) }),
+        ),
+        Vec::new(),
+    );
+    for key in [column_argument("document_id"), listed] {
+        let text = document(vec![
+            step("numbered", "LazyFrame.with_row_index", json!({})),
+            json!({
+                "id": "windows",
+                "call": call("LazyFrame.rolling", json!({
+                    "index_column": { "columns": ["index"] },
+                    "period": { "duration": "2i" },
+                    "group_by": many(vec![key]),
+                })),
+                "methods": [call("LazyGroupBy.len", json!({}))],
+            }),
+            step(
+                "dropped",
+                "LazyFrame.drop",
+                json!({ "columns": many(vec![json!({ "columns": ["absent"] })]) }),
+            ),
+        ]);
+        let report = run_on(&text);
+        let Outcome::Refused(refusal) = report.steps()[2].outcome() else {
+            panic!("{:?}", report.steps()[2].outcome());
+        };
+        let reason = refusal.cause().to_string();
+        assert!(reason.contains("[len()] BY [col(\""), "{reason}");
+        assert!(!reason.contains("held_to_the_rows"), "{reason}");
+        assert!(!reason.contains("ext.storage"), "{reason}");
+    }
+}
