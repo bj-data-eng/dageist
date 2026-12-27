@@ -320,7 +320,9 @@ function planParameters(census: Census, found: Findings): void {
     }
     // A Boolean and a choice are first set to the word the engine's table of options gives, and no
     // other kind is.
-    if (startsWithEngineWord(kind) !== census.optionKinds.includes(word)) {
+    if (
+      startsWithEngineWord({ kind, shape: { shape: 'one' } }) !== census.optionKinds.includes(word)
+    ) {
       found.lacks(`option kind ${word}`);
     }
   }

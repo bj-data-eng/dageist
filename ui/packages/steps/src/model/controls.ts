@@ -158,12 +158,16 @@ export function offersFields(control: ParameterControl): boolean {
 }
 
 /**
- * Returns why a parameter of `kind` that is added as an option has to wait for the engine to say
- * its first value: a Boolean and a choice are first set to the word the engine's table of options
- * gives, and every other kind is added by asking the engine for its first value.
+ * Returns whether a parameter that is added as an option waits for the engine to say its first
+ * word: a Boolean and a choice are first set to the word that the engine's table of options gives.
+ * Every other kind, and a list, as `week_mask` is, is added by asking the engine for its first
+ * value.
  */
-export function startsWithEngineWord(kind: ParameterKindView): boolean {
-  return kind.kind === 'boolean' || kind.kind === 'choice';
+export function startsWithEngineWord({
+  kind,
+  shape,
+}: Pick<ParameterView, 'kind' | 'shape'>): boolean {
+  return shape.shape !== 'many' && (kind.kind === 'boolean' || kind.kind === 'choice');
 }
 
 /**

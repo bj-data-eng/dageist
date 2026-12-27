@@ -156,10 +156,16 @@ describe('how a parameter is drawn', () => {
 
 describe('what an option waits for', () => {
   it('is the engine’s word for a Boolean and a choice, and none for any other kind', () => {
-    expect(startsWithEngineWord({ kind: 'boolean' })).toBe(true);
-    expect(startsWithEngineWord({ kind: 'choice', words: [] })).toBe(true);
-    expect(startsWithEngineWord({ kind: 'dtype' })).toBe(false);
-    expect(startsWithEngineWord({ kind: 'expression' })).toBe(false);
+    const shape = { shape: 'one' } as const;
+    expect(startsWithEngineWord({ kind: { kind: 'boolean' }, shape })).toBe(true);
+    expect(startsWithEngineWord({ kind: { kind: 'choice', words: [] }, shape })).toBe(true);
+    expect(startsWithEngineWord({ kind: { kind: 'dtype' }, shape })).toBe(false);
+    expect(startsWithEngineWord({ kind: { kind: 'expression' }, shape })).toBe(false);
+  });
+
+  it('is a word for one value for each key, and none for a list of Booleans', () => {
+    expect(startsWithEngineWord(parameterOf('Expr.sort_by', 'descending'))).toBe(true);
+    expect(startsWithEngineWord(parameterOf('Expr.dt.is_business_day', 'week_mask'))).toBe(false);
   });
 });
 

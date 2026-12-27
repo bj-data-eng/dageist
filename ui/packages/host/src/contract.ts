@@ -1713,8 +1713,8 @@ export interface OptionView {
 }
 
 /**
- * The Boolean options and choices of an entry. Mirrors `OptionsView` in
- * crates/dageist-tauri/src/offers.rs.
+ * The Boolean options and choices of an entry that have one word. Mirrors
+ * `OptionsView` in crates/dageist-tauri/src/offers.rs.
  */
 export interface OptionsView {
   readonly options: readonly OptionView[];
@@ -1894,8 +1894,9 @@ export interface Host {
    */
   readonly readLiteral: (request: LiteralTargetRequest) => Promise<ReadingsView>;
   /**
-   * Asks what the Boolean options and choices of the entry `entry` may be set to,
-   * beside the options already `chosen`. It rejects with `unknownName` for an
+   * Asks what the Boolean options and choices of the entry `entry` that have one
+   * word may be set to, beside the options already `chosen`. A list, as `week_mask`
+   * is, has no one word and is not in the answer. It rejects with `unknownName` for an
    * entry or a parameter the catalogue lacks.
    */
   readonly optionOffers: (entry: string, chosen: readonly ChosenOption[]) => Promise<OptionsView>;
