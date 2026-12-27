@@ -32,7 +32,7 @@
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: dark only;
   --canvas: #1b1d22;
   --panel: #23262c;
   --raised: #272a31;

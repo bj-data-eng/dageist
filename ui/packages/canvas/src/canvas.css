@@ -22,6 +22,11 @@
   --xy-minimap-node-background-color: var(--color-line-strong);
 }
 
+/* React Flow declares `dark` for its dark mode, which leaves out the `only` of the page. */
+.dageist-flow.react-flow.dark {
+  color-scheme: dark only;
+}
+
 /*
  * A box's pin: a small ring on its edge, level with the line it belongs to. It
  * lies above the zones that resize the box, so pressing a pin draws a wire

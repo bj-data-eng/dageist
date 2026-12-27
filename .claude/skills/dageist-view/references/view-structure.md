@@ -54,6 +54,13 @@ controls, so the shell shows the name of the application there.
 The application window turns off the menu and the keys of the browser, such as reload and print.
 A browser keeps them, because the page is in development.
 
+## The Color Scheme
+
+The view is dark by design. A browser can recolor a page and make faint text brighter some time
+after it is drawn. For this reason, the head of the page and its stylesheet declare the color scheme
+`dark only`, which asks the browser to keep the colors. A library that declares a color scheme of
+its own, as React Flow does, gets the same declaration in the styles of the package that uses it.
+
 ## Keyboard And Assistive Technology
 
 The view works from the keyboard. What it draws does not announce what it cannot do. The source
