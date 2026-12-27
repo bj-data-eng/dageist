@@ -147,6 +147,12 @@ mod tests {
     }
 
     #[test]
+    fn a_panic_that_writes_a_checked_key_reads_without_the_check() {
+        let payload = String::from("no col(\"g\").__dageist_held_to_the_rows__([len()]) here");
+        assert_eq!(caught(&payload).message(), "no col(\"g\") here");
+    }
+
+    #[test]
     fn a_payload_that_is_a_string_is_the_panics_message() {
         assert_eq!(message_of(&"literal"), "literal");
         assert_eq!(message_of(&String::from("formatted")), "formatted");
