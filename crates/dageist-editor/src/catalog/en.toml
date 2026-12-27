@@ -84,7 +84,7 @@ title = "Condition · when, then, otherwise"
 title = "Readers · scan_csv, scan_ipc, scan_lines, scan_ndjson, scan_parquet"
 
 [families.writers]
-title = "Writers · sink_parquet"
+title = "Writers · sink_csv, sink_parquet"
 
 [dtypes.any]
 name = "any"
@@ -2300,6 +2300,125 @@ hint = "columns to select"
 [entries."LazyFrame.select_seq".parameters.named_exprs]
 name = "named_exprs"
 hint = "more columns to select, each named by its keyword"
+
+[entries."LazyFrame.sink_csv"]
+name = "sink_csv"
+hint = "write the table of the query to a CSV file"
+
+[entries."LazyFrame.sink_csv".parameters.path]
+name = "path"
+hint = "path of the file that is written, inside the workspace or absolute"
+
+[entries."LazyFrame.sink_csv".parameters.include_bom]
+name = "include_bom"
+hint = "UTF-8 byte order mark at the start of the file"
+
+[entries."LazyFrame.sink_csv".parameters.compression]
+name = "compression"
+hint = "codec of the whole file"
+
+[entries."LazyFrame.sink_csv".parameters.compression.choices]
+uncompressed = "uncompressed"
+gzip = "gzip"
+zstd = "zstd"
+
+[entries."LazyFrame.sink_csv".parameters.compression_level]
+name = "compression_level"
+hint = "level of the codec, for `gzip` and `zstd`"
+
+[entries."LazyFrame.sink_csv".parameters.check_extension]
+name = "check_extension"
+hint = "ending of the path held to `compression`"
+
+[entries."LazyFrame.sink_csv".parameters.include_header]
+name = "include_header"
+hint = "first row of the column names"
+
+[entries."LazyFrame.sink_csv".parameters.separator]
+name = "separator"
+hint = "byte between two fields"
+
+[entries."LazyFrame.sink_csv".parameters.line_terminator]
+name = "line_terminator"
+hint = "string after each row"
+
+[entries."LazyFrame.sink_csv".parameters.quote_char]
+name = "quote_char"
+hint = "byte around a quoted field"
+
+[entries."LazyFrame.sink_csv".parameters.batch_size]
+name = "batch_size"
+hint = "rows of each batch that is serialised"
+
+[entries."LazyFrame.sink_csv".parameters.datetime_format]
+name = "datetime_format"
+hint = "strftime format string of each `Datetime` value, such as %F %T"
+
+[entries."LazyFrame.sink_csv".parameters.date_format]
+name = "date_format"
+hint = "strftime format string of each `Date` value, such as %Y%m%d"
+
+[entries."LazyFrame.sink_csv".parameters.time_format]
+name = "time_format"
+hint = "strftime format string of each `Time` value, such as %H%M"
+
+[entries."LazyFrame.sink_csv".parameters.float_scientific]
+name = "float_scientific"
+hint = "scientific notation for each float; unset leaves it to the value"
+
+[entries."LazyFrame.sink_csv".parameters.float_precision]
+name = "float_precision"
+hint = "decimals of each float"
+
+[entries."LazyFrame.sink_csv".parameters.decimal_comma]
+name = "decimal_comma"
+hint = "comma as the decimal separator of floats and decimals"
+
+[entries."LazyFrame.sink_csv".parameters.null_value]
+name = "null_value"
+hint = "string written for a null"
+
+[entries."LazyFrame.sink_csv".parameters.quote_style]
+name = "quote_style"
+hint = "which fields are quoted"
+
+[entries."LazyFrame.sink_csv".parameters.quote_style.choices]
+necessary = "necessary"
+always = "always"
+non_numeric = "non_numeric"
+never = "never"
+
+[entries."LazyFrame.sink_csv".parameters.maintain_order]
+name = "maintain_order"
+hint = "rows in the order of the table"
+
+[entries."LazyFrame.sink_csv".parameters.storage_options]
+name = "storage_options"
+hint = "options of a connection to cloud storage"
+
+[entries."LazyFrame.sink_csv".parameters.credential_provider]
+name = "credential_provider"
+hint = "function that gives cloud credentials"
+
+[entries."LazyFrame.sink_csv".parameters.sync_on_close]
+name = "sync_on_close"
+hint = "file synchronised to disk before it is closed"
+
+[entries."LazyFrame.sink_csv".parameters.mkdir]
+name = "mkdir"
+hint = "missing folders of the path made"
+
+[entries."LazyFrame.sink_csv".parameters.lazy]
+name = "lazy"
+hint = "plan returned without execution"
+
+[entries."LazyFrame.sink_csv".parameters.engine]
+name = "engine"
+hint = "Polars engine that runs the plan"
+
+[entries."LazyFrame.sink_csv".parameters.optimizations]
+name = "optimizations"
+hint = "optimizer passes of the plan"
 
 [entries."LazyFrame.sink_parquet"]
 name = "sink_parquet"

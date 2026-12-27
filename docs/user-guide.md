@@ -554,7 +554,7 @@ because Polars reads no string of the file as one. The other arguments of
 
 A `writer` ends a query: it writes the table of the last step to a file. The
 writer has an `id` that no step and no reader has, and a call of
-`LazyFrame.sink_parquet`:
+`LazyFrame.sink_csv` or `LazyFrame.sink_parquet`:
 
 ```json
 {
@@ -602,6 +602,53 @@ dageist refuses these arguments and tables:
 
 The `"full"` word and the dict form of `statistics` are not offered. The other
 arguments of `pl.LazyFrame.sink_parquet` stay at their defaults.
+
+Beside `path`, `LazyFrame.sink_csv` takes these arguments, as Python's
+`LazyFrame.sink_csv` does:
+
+| Argument | Value in `steps.json` | Effect |
+| --- | --- | --- |
+| `include_bom` | `{ "boolean": true }` | Begin the file with a UTF-8 byte order mark. |
+| `compression` | `{ "choice": "gzip" }` | Compress the file with `gzip` or `zstd`. The default is `uncompressed`. |
+| `compression_level` | `{ "integer": 9 }` | Set the level of `gzip` or `zstd`. An uncompressed file ignores it. |
+| `check_extension` | `{ "boolean": false }` | Accept an ending of the path that does not fit `compression`. |
+| `include_header` | `{ "boolean": false }` | Write no row of the column names. |
+| `separator` | `{ "string": ";" }` | Separate the fields with this byte. |
+| `line_terminator` | `{ "string": "\r\n" }` | End each row with this string. |
+| `quote_char` | `{ "string": "'" }` | Quote a field with this byte. |
+| `datetime_format`, `date_format`, `time_format` | `{ "string": "%Y%m%d" }` | Format each value of a temporal dtype. |
+| `float_scientific` | `{ "boolean": true }` | Write each float in scientific notation, or with `false` none. Without it, the value decides. |
+| `float_precision` | `{ "integer": 2 }` | Write each float with this many decimals. |
+| `decimal_comma` | `{ "boolean": true }` | Write a comma as the decimal separator. |
+| `null_value` | `{ "string": "NA" }` | Write this string for a null. The default is the empty string. |
+| `quote_style` | `{ "choice": "always" }` | Quote each field (`always`), each field that is not numeric (`non_numeric`), none (`never`) or each that needs it (`necessary`, the default). |
+| `maintain_order` | `{ "boolean": false }` | Let the order of the rows change. The default is `true`. |
+| `mkdir` | `{ "boolean": true }` | Make the missing folders of the path. |
+
+dageist refuses these arguments and tables of `sink_csv`:
+
+- an ending of the path that does not fit `compression`, unless
+  `check_extension` is `false`: `.gz` or none for `gzip`, `.zst` or none for
+  `zstd`, and not `.gz`, `.zst` or `.zstd` for an uncompressed file;
+- a `compression_level` out of `0..=9` for `gzip`, or out of the `UInt32` range,
+  and a `float_precision` out of `0 <= n <= 65535`;
+- a `separator` or `quote_char` that is not one byte, or that is a line end, an
+  ASCII letter or digit, `+`, `-` or `.`;
+- a `separator` and a `quote_char` that are the same byte, and a `quote_char`
+  of `,` with `decimal_comma`;
+- a `line_terminator` that is empty, that holds the `separator` or the
+  `quote_char`, or that consists of ASCII letters, digits, `+`, `-` and `.`
+  alone, with `,` among them under `decimal_comma`;
+- a `null_value` that holds the `quote_char`, or, unless `quote_style` is
+  `always`, the `separator` or a line end;
+- a temporal format that writes the `quote_char`, or, under the `quote_style`
+  `necessary` or `never`, the `separator` or a line end;
+- `decimal_comma` with `float_scientific` and no `float_precision`;
+- a table of zero columns, or with a column of `List`, `Array`, `Struct`,
+  `Duration`, `Binary`, `Map` or an extension dtype.
+
+The other arguments of `pl.LazyFrame.sink_csv` stay at their defaults. A CSV
+file holds no dtypes, so a reader of the file must be given them.
 
 No command and no control writes a reader or a writer, and the step editor draws
 neither. To give a transform a reader or a writer, do these steps:

@@ -889,6 +889,18 @@ export const RULE_NAMES = [
   'metadata-keys-are-named-once',
   'metadata-keeps-arrow-schema',
   'parquet-struct-has-a-field',
+  'csv-byte-stands-apart-from-values',
+  'csv-column-dtype-is-written',
+  'csv-compression-level-fits-the-compression',
+  'csv-table-has-a-column',
+  'csv-writer-byte-is-one-byte',
+  'csv-writer-quote-char-differs',
+  'extension-fits-the-compression',
+  'float-precision-fits',
+  'line-terminator-ends-a-row',
+  'null-value-needs-no-quotes',
+  'scientific-decimal-comma-needs-a-precision',
+  'temporal-format-needs-no-quotes',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

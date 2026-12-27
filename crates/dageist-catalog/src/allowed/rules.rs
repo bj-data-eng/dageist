@@ -864,6 +864,60 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ParquetStructHasAField => {
             "A table written to Parquet must hold no `Struct` with no field, at any depth, because Parquet has no group without a field. Remove the column, or give the `Struct` a field."
         }
+        // Polars writes a numeric value, a Boolean and a temporal value without a quote under the
+        // default `quote_style`, and a line end after each row.
+        Rule::CsvByteStandsApartFromValues => {
+            "`separator` and `quote_char` of a CSV writer must not be a line end, an ASCII letter or digit, `+`, `-` or `.`, and `quote_char` beside `decimal_comma` must also differ from `,`, because Polars writes these characters unquoted in numeric values, dates and line ends. Write another character, such as `;`, `|` or a tab."
+        }
+        // Polars refuses a `List` and a `Struct` when it makes its serializer, and each other such
+        // dtype when it serializes a value of one.
+        Rule::CsvColumnDtypeIsWritten => {
+            "A table written to a CSV file must not hold a `List`, `Array`, `Struct`, `Duration`, `Binary`, `Map` or extension column, because Polars fails to write a value of these dtypes to a CSV file. Cast the column to a dtype that CSV holds, or remove it."
+        }
+        // Python takes the level as a `UInt32`, and Polars' `gzip` panics on most levels past 9.
+        Rule::CsvCompressionLevelFitsTheCompression => {
+            "`compression_level` of a CSV writer must be `0..=9` for `gzip` and a `UInt32` for `zstd` and `uncompressed`, because Python takes it as a `UInt32` and the levels of `gzip` are `0..=9`. Write a level in that range, or remove `compression_level`."
+        }
+        // Python's wrapper takes a string of one byte for each.
+        Rule::CsvWriterByteIsOneByte => {
+            "`separator` and `quote_char` of a CSV writer must be one byte each, because Python refuses a string of another number of bytes. Write one ASCII character."
+        }
+        // Polars does not check the two bytes against each other.
+        Rule::CsvWriterQuoteCharDiffers => {
+            "`quote_char` and `separator` of a CSV writer must be two different bytes, their defaults included, because one byte cannot both quote a field and end it. Change one of them."
+        }
+        // Polars refuses the rows of a table with no column, and writes a line end alone of one
+        // with no rows.
+        Rule::CsvTableHasAColumn => {
+            "A table written to a CSV file must have a column, because Polars cannot read back a CSV file of a table of zero columns. Keep a column in the table, or remove the writer."
+        }
+        // Polars checks the ending of a path that it opens, and not of an opened file.
+        Rule::ExtensionFitsTheCompression => {
+            "With `check_extension` at `True`, the ending of `path` must be `.gz` or none for `gzip`, `.zst` or none for `zstd`, and another than `.gz`, `.zst` and `.zstd` for `uncompressed`, because Polars refuses another ending of a path. Change the ending, or set `check_extension` to `False`."
+        }
+        // Rust formats a float with at most `u16::MAX` decimals and panics on more.
+        Rule::FloatPrecisionFits => {
+            "`float_precision` must be `0 <= n <= 65535`, because Python takes it as an unsigned integer and Polars formats a float with at most 65535 decimals. Write an integer in that range, or remove `float_precision`."
+        }
+        // Polars writes the terminator after the header and each row as it is.
+        Rule::LineTerminatorEndsARow => {
+            "`line_terminator` must not be empty, hold the `separator` or the `quote_char`, their defaults included, or consist of ASCII letters, digits, `+`, `-`, `.` and the `,` of `decimal_comma` alone, because Polars writes it as it is after each row, and a reader then cannot always tell the end of a row from a separator, a quote or a value. Write a line end such as `\\n` or `\\r\\n`."
+        }
+        // Polars writes the `null_value` as it is given in the place of a null, inside quotes
+        // under `"always"` alone.
+        Rule::NullValueNeedsNoQuotes => {
+            "`null_value` must not hold the `quote_char`, nor, unless `quote_style` is `\"always\"`, the `separator` or a line end, because Polars writes it as it is given. Write a `null_value` of other characters, or set `quote_style` to `\"always\"` for a separator or a line end."
+        }
+        // Polars' writer of a float in scientific notation with a comma keeps the text of each
+        // float in a buffer that it does not clear.
+        Rule::ScientificDecimalCommaNeedsAPrecision => {
+            "`float_precision` must be set where `float_scientific` and `decimal_comma` are both `True`, because Polars then writes each float after the text of the floats before it. Set `float_precision`, or remove `float_scientific`."
+        }
+        // Polars writes a temporal value with no escape, inside quotes under `"always"` and
+        // `"non_numeric"` alone.
+        Rule::TemporalFormatNeedsNoQuotes => {
+            "`date_format`, `time_format` and `datetime_format` must not write the `quote_char`, nor, under a `quote_style` of `\"necessary\"`, its default, or `\"never\"`, the `separator` or a line end, because Polars writes a temporal value as the format gives it there. Write the format without these characters, or set `quote_style` to `\"always\"`."
+        }
         // Python raises when the scan is built for `0`, beside `schema` too, and for a negative
         // integer. Polars' native reader of JSON lines reads each line of the file for `0`.
         Rule::InferSchemaLengthIsPositive => {
@@ -1154,6 +1208,18 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::MetadataKeysAreNamedOnce
         | Rule::MetadataKeepsArrowSchema
         | Rule::ParquetStructHasAField
+        | Rule::CsvByteStandsApartFromValues
+        | Rule::CsvColumnDtypeIsWritten
+        | Rule::CsvCompressionLevelFitsTheCompression
+        | Rule::CsvTableHasAColumn
+        | Rule::CsvWriterByteIsOneByte
+        | Rule::CsvWriterQuoteCharDiffers
+        | Rule::ExtensionFitsTheCompression
+        | Rule::FloatPrecisionFits
+        | Rule::LineTerminatorEndsARow
+        | Rule::NullValueNeedsNoQuotes
+        | Rule::ScientificDecimalCommaNeedsAPrecision
+        | Rule::TemporalFormatNeedsNoQuotes
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
         | Rule::ReshapeDimensionsAreValid
@@ -1430,17 +1496,39 @@ pub fn forbids_explode_of(dtype: &Dtype) -> Option<(Rule, String)> {
 }
 
 /// The rule that forbids the writer entry `entry` a table with the column `name` of `dtype`, with
-/// the words that say why: `sink_parquet` writes no `Struct` with no field, at any depth of a
-/// `List`, an `Array` or a `Struct`. A `Map` and an extension dtype are not looked inside, since
-/// the dtype that the contract gives them holds no inner dtype.
+/// the words that say why. `sink_parquet` writes no `Struct` with no field, at any depth of a
+/// `List`, an `Array` or a `Struct`; a `Map` and an extension dtype are not looked inside, since
+/// the dtype that the contract gives them holds no inner dtype. `sink_csv` writes no `List`,
+/// `Array`, `Struct` or `Duration`, and no dtype that the contract does not name apart from
+/// `Categorical` and `Enum`, such as a `Binary`, a `Map` or an extension dtype.
 #[must_use]
 pub fn forbids_written(entry: &str, name: &str, dtype: &Dtype) -> Option<(Rule, String)> {
-    (entry == "LazyFrame.sink_parquet" && holds_a_struct_of_no_field(dtype)).then(|| {
-        (
-            Rule::ParquetStructHasAField,
-            format!("The column `{name}` is `{}`.", dtype_name(dtype)),
-        )
-    })
+    let rule = match entry {
+        "LazyFrame.sink_parquet" if holds_a_struct_of_no_field(dtype) => {
+            Rule::ParquetStructHasAField
+        }
+        "LazyFrame.sink_csv" if !is_written_to_csv(dtype) => Rule::CsvColumnDtypeIsWritten,
+        _ => return None,
+    };
+    Some((
+        rule,
+        format!("The column `{name}` is `{}`.", dtype_name(dtype)),
+    ))
+}
+
+/// The rule that forbids the writer entry `entry` a table of zero columns.
+#[must_use]
+pub fn forbids_written_without_a_column(entry: &str) -> Option<Rule> {
+    (entry == "LazyFrame.sink_csv").then_some(Rule::CsvTableHasAColumn)
+}
+
+/// Whether Polars writes a value of `dtype` to a CSV file.
+fn is_written_to_csv(dtype: &Dtype) -> bool {
+    match dtype {
+        Dtype::List(_) | Dtype::Array(..) | Dtype::Struct(_) | Dtype::Duration(_) => false,
+        Dtype::Unclassified { name, .. } => matches!(name.as_str(), "Categorical" | "Enum"),
+        _ => true,
+    }
 }
 
 fn holds_a_struct_of_no_field(dtype: &Dtype) -> bool {
@@ -3123,6 +3211,18 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::MetadataKeysAreNamedOnce
         | Rule::MetadataKeepsArrowSchema
         | Rule::ParquetStructHasAField
+        | Rule::CsvByteStandsApartFromValues
+        | Rule::CsvColumnDtypeIsWritten
+        | Rule::CsvCompressionLevelFitsTheCompression
+        | Rule::CsvTableHasAColumn
+        | Rule::CsvWriterByteIsOneByte
+        | Rule::CsvWriterQuoteCharDiffers
+        | Rule::ExtensionFitsTheCompression
+        | Rule::FloatPrecisionFits
+        | Rule::LineTerminatorEndsARow
+        | Rule::NullValueNeedsNoQuotes
+        | Rule::ScientificDecimalCommaNeedsAPrecision
+        | Rule::TemporalFormatNeedsNoQuotes
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
         | Rule::ReshapeDimensionsAreValid

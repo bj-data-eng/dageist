@@ -1,4 +1,5 @@
-//! The grids of this file hold `LazyFrame.sink_parquet` to Polars. dageist judges the path, the
+//! The grids of this file hold `LazyFrame.sink_parquet` to Polars, and hold the harness of the
+//! writers that the grids of `LazyFrame.sink_csv` share. dageist judges the path, the
 //! arguments of the writer and the table, and writes through the builder of the adapter into a file
 //! that the harness opened. The harness writes the same table to a path of its own, as Python's
 //! `sink_parquet` writes to a path, and reads each argument as Python's wrapper and binding read
@@ -40,7 +41,7 @@ use std::fs::{self, File};
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use dageist_catalog::choices::PARQUET_COMPRESSION;
 use dageist_catalog::{DefaultValue, Kind as ParameterKind, ValueType};
@@ -89,7 +90,7 @@ const SIZES: [i64; 7] = [-1, 0, 1, 2, u32::MAX as i64, 1 << 32, i64::MAX];
 
 /// What a side of a cell says.
 #[derive(Debug, Clone)]
-enum Said {
+pub(super) enum Said {
     /// Refused before the writer is built: by a rule of the walk, or by Python's conversions as
     /// the harness writes them.
     Refused(String),
@@ -101,7 +102,7 @@ enum Said {
 }
 
 #[derive(Debug, Clone)]
-enum Wrote {
+pub(super) enum Wrote {
     BothAllow,
     BothRefuse,
     DageistRefusesOnly(String),
@@ -115,7 +116,7 @@ enum Wrote {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Kind {
+pub(super) enum Kind {
     BothAllow,
     BothRefuse,
     DageistRefusesOnly,
@@ -189,6 +190,26 @@ impl grid::Outcome for Wrote {
     }
 }
 
+/// What reading a written file gives, against the table that the writer writes.
+pub(super) enum Read {
+    /// The table: its names, dtypes and values.
+    Table,
+    /// Another table, in words.
+    Another(String),
+    /// No table, in the words of why Polars does not read it.
+    Unread(String),
+}
+
+/// How the files of one format are written apart from the builder, and read.
+#[derive(Clone, Copy)]
+pub(super) struct Format {
+    /// The write of the table to the path as Python's method plans it with the arguments of the
+    /// writer, which the harness writes apart from the builder of the adapter.
+    pub(super) python_write: fn(&Call, &DataFrame, &Path) -> Result<LazyFrame, String>,
+    /// What reading the bytes of a written file gives against the table.
+    pub(super) read_back: fn(&[u8], &Call, &DataFrame) -> Read,
+}
+
 /// The schema and the rows of the file of `bytes`, or why Polars does not read it.
 fn read(bytes: &[u8]) -> Result<DataFrame, String> {
     let bytes = bytes.to_vec();
@@ -201,21 +222,36 @@ fn read(bytes: &[u8]) -> Result<DataFrame, String> {
 }
 
 /// Whether `read` is `table`: the same names and dtypes in the same order, and the same values.
-fn is_the_table(read: &DataFrame, table: &DataFrame) -> bool {
+pub(super) fn is_the_table(read: &DataFrame, table: &DataFrame) -> bool {
     read.schema() == table.schema() && read.equals_missing(table)
 }
 
-/// What becomes of a file that Polars writes and dageist refuses, in words.
-fn read_back(bytes: &[u8], table: &DataFrame) -> String {
+/// What reading the Parquet file of `bytes` gives against `table`.
+fn read_parquet(bytes: &[u8], _: &Call, table: &DataFrame) -> Read {
     match read(bytes) {
-        Ok(read) if is_the_table(&read, table) => "it reads back".to_owned(),
-        Ok(_) => "it reads back another table".to_owned(),
-        Err(words) => format!("the read fails: {words}"),
+        Ok(read) if is_the_table(&read, table) => Read::Table,
+        Ok(read) => Read::Another(format!("{:?} and {read}", read.schema())),
+        Err(words) => Read::Unread(words),
     }
 }
 
-/// The verdict of a cell of the two sides of the write of `table`.
-fn compared(dageist: Said, polars: Said, table: &DataFrame) -> Wrote {
+/// The Parquet format.
+const PARQUET: Format = Format {
+    python_write,
+    read_back: read_parquet,
+};
+
+/// What becomes of a file that Polars writes and dageist refuses, in words.
+fn read_back(read: Read) -> String {
+    match read {
+        Read::Table => "it reads back".to_owned(),
+        Read::Another(_) => "it reads back another table".to_owned(),
+        Read::Unread(words) => format!("the read fails: {words}"),
+    }
+}
+
+/// The verdict of a cell of the two sides of a write, whose written file `read` reads.
+fn compared(dageist: Said, polars: Said, read: impl Fn(&[u8]) -> Read) -> Wrote {
     match (dageist, polars) {
         (Said::Panicked(words), _) => Wrote::PolarsPanicked(format!("in the engine: {words}")),
         (Said::Refused(words) | Said::Later(words), Said::Panicked(panic)) => {
@@ -225,7 +261,7 @@ fn compared(dageist: Said, polars: Said, table: &DataFrame) -> Wrote {
         (Said::Refused(_), Said::Refused(_) | Said::Later(_)) => Wrote::BothRefuse,
         (Said::Refused(words), Said::Written(theirs)) => Wrote::DageistRefusesOnly(format!(
             "{words}; Polars writes it, and {}",
-            read_back(&theirs, table)
+            read_back(read(&theirs))
         )),
         // The walk allows the writer from here on.
         (Said::Later(words), Said::Refused(theirs) | Said::Later(theirs)) => {
@@ -233,39 +269,25 @@ fn compared(dageist: Said, polars: Said, table: &DataFrame) -> Wrote {
         }
         (Said::Later(words), Said::Written(theirs)) => Wrote::DageistRefusesOnly(format!(
             "{words}; Polars writes it, and {}",
-            read_back(&theirs, table)
+            read_back(read(&theirs))
         )),
         (Said::Written(_), Said::Refused(words) | Said::Later(words)) => {
             Wrote::PolarsRefusesOnly(format!("the engine writes it; Polars: {words}"))
         }
         (Said::Written(ours), Said::Written(theirs)) => {
-            let reads = [read(&ours), read(&theirs)];
-            match reads {
-                [Ok(one), Ok(other)] => {
-                    if ours != theirs {
-                        Wrote::Differ(format!(
-                            "other bytes: {} and Polars writes {}",
-                            ours.len(),
-                            theirs.len()
-                        ))
-                    } else if !is_the_table(&one, table) || !is_the_table(&other, table) {
-                        Wrote::Differ(format!(
-                            "both read back {:?} and {one}, not the table {:?}",
-                            one.schema(),
-                            table.schema()
-                        ))
-                    } else if !is_the_table(&one, &other) {
-                        Wrote::Differ("the two files read back other tables".to_owned())
-                    } else {
-                        Wrote::BothAllow
-                    }
+            if ours != theirs {
+                return Wrote::Differ(format!(
+                    "other bytes: {} and Polars writes {}",
+                    ours.len(),
+                    theirs.len()
+                ));
+            }
+            match read(&ours) {
+                Read::Table => Wrote::BothAllow,
+                Read::Another(words) => {
+                    Wrote::Unread(format!("it reads back another table: {words}"))
                 }
-                [Err(one), Err(other)] if ours == theirs && one == other => Wrote::Unread(one),
-                [one, other] => Wrote::Differ(format!(
-                    "the reads differ: {:?} and {:?}",
-                    one.map(|table| table.shape()),
-                    other.map(|table| table.shape())
-                )),
+                Read::Unread(words) => Wrote::Unread(words),
             }
         }
     }
@@ -300,7 +322,7 @@ fn dageist_says(folder: &Folder, side: &Path, writer: &Call, table: &DataFrame) 
 
 /// The file that Polars writes of `table` by `writer` at the path that the writer names, read as
 /// Python reads it from the folder `side`.
-fn polars_says(side: &Path, writer: &Call, table: &DataFrame) -> Said {
+fn polars_says(format: Format, side: &Path, writer: &Call, table: &DataFrame) -> Said {
     let Some(Value::Path(text)) = writer.argument("path") else {
         return Said::Refused("no path".to_owned());
     };
@@ -311,7 +333,7 @@ fn polars_says(side: &Path, writer: &Call, table: &DataFrame) -> Said {
     } else {
         side.join(text)
     };
-    let plan = match python_write(writer, table, &path) {
+    let plan = match (format.python_write)(writer, table, &path) {
         Ok(plan) => plan,
         Err(words) => return Said::Refused(words),
     };
@@ -438,13 +460,26 @@ fn placed(writer: &Call, side: &Path) -> Call {
     Call::from_parts(writer.entry_id().to_owned(), arguments)
 }
 
-/// Judges the cell of `writer`, a writer of the path `text`, on `table`, in a folder of its own
-/// that the harness made inside `folder`, whose other files stay apart. The folders that the path
-/// of a form reads through are made in each side.
-fn judge_cell(folder: &Folder, number: usize, writer: &Call, table: &DataFrame) -> Wrote {
+/// Judges the cell of `writer` on `table`, written as `format` says, in a folder of its own that
+/// the harness made inside `folder`, whose other files stay apart. The folders that the path of a
+/// form reads through are made in each side. Of the cells whose level of compression reserves
+/// much memory, one runs at a time.
+pub(super) fn judge_cell(
+    format: Format,
+    folder: &Folder,
+    number: usize,
+    writer: &Call,
+    table: &DataFrame,
+) -> Wrote {
+    static ONE_LARGE_LEVEL: Mutex<()> = Mutex::new(());
     if write_size::writes_too_much(writer, table) {
         return Wrote::Unbuildable(write_size::HELD_BACK.to_owned());
     }
+    let _turn = write_size::runs_one_at_a_time(writer).then(|| {
+        ONE_LARGE_LEVEL
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    });
     let cell = folder.path().join(number.to_string());
     let [ours, theirs] = ["dageist", "polars"].map(|side| {
         let side = cell.join(side);
@@ -460,23 +495,30 @@ fn judge_cell(folder: &Folder, number: usize, writer: &Call, table: &DataFrame) 
     }
     let dageist = panics::watch(|| dageist_says(folder, &ours, &our_writer, table))
         .unwrap_or_else(|panic| Said::Panicked(panic.message().to_owned()));
-    let polars = panics::watch(|| polars_says(&theirs, &their_writer, table))
+    let polars = panics::watch(|| polars_says(format, &theirs, &their_writer, table))
         .unwrap_or_else(|panic| Said::Panicked(panic.message().to_owned()));
-    let outcome = compared(dageist, polars, table);
+    let outcome = compared(dageist, polars, |bytes| {
+        (format.read_back)(bytes, writer, table)
+    });
     let _ = fs::remove_dir_all(&cell);
     outcome
 }
 
-/// The writer of `path` with `arguments` beside it.
-fn writer(path: &str, arguments: Vec<(&'static str, Value)>) -> Call {
+/// The writer of `entry` of `path` with `arguments` beside it.
+pub(super) fn writer_of(entry: &str, path: &str, arguments: Vec<(&'static str, Value)>) -> Call {
     let path = NamedArgument::new("path", Value::Path(path.to_owned()));
     let given = arguments
         .into_iter()
         .map(|(name, value)| NamedArgument::new(name, value));
     Call::from_parts(
-        "LazyFrame.sink_parquet",
+        entry.to_owned(),
         std::iter::once(path).chain(given).collect(),
     )
+}
+
+/// The writer of a Parquet file of `path` with `arguments` beside it.
+fn writer(path: &str, arguments: Vec<(&'static str, Value)>) -> Call {
+    writer_of("LazyFrame.sink_parquet", path, arguments)
 }
 
 /// The absolute path of the file in the folder of a side.
@@ -484,7 +526,7 @@ const ABSOLUTE: &str = "{side}/out.parquet";
 
 /// How a column stands in a table.
 #[derive(Debug, Clone, Copy)]
-enum Wrap {
+pub(super) enum Wrap {
     Alone,
     List,
     Array,
@@ -521,17 +563,17 @@ fn wrapped(column: &Series, wrap: Wrap) -> Result<Series, String> {
 }
 
 /// The table of a cell of the dtypes: the column as it is wrapped, with its three rows or none.
-fn table_of(column: &Series, wrap: Wrap, rows: usize) -> Result<DataFrame, String> {
+pub(super) fn table_of(column: &Series, wrap: Wrap, rows: usize) -> Result<DataFrame, String> {
     let column = wrapped(column, wrap)?;
     let column = column.slice((0_i64, rows));
     DataFrame::new(column.len(), vec![column.into()]).map_err(|error| error.to_string())
 }
 
 /// The label of the column of [`map_of_an_empty_struct`].
-const MAP_OF_AN_EMPTY_STRUCT: &str = "map of a struct of no field";
+pub(super) const MAP_OF_AN_EMPTY_STRUCT: &str = "map of a struct of no field";
 
 /// The label of the column of an extension dtype of a `Struct` of no field.
-const EXTENSION_OF_AN_EMPTY_STRUCT: &str = "extension of a struct of no field";
+pub(super) const EXTENSION_OF_AN_EMPTY_STRUCT: &str = "extension of a struct of no field";
 
 /// A `Map` of strings to a `Struct` of no field, of one entry, a null and one entry.
 fn map_of_an_empty_struct() -> Series {
@@ -561,7 +603,7 @@ fn map_of_an_empty_struct() -> Series {
         .expect("a list of entries as a map")
 }
 
-fn columns() -> Choices<Series> {
+pub(super) fn columns() -> Choices<Series> {
     let mut columns: Vec<(String, Series)> = files::every_dtype()
         .columns()
         .iter()
@@ -600,7 +642,7 @@ fn columns() -> Choices<Series> {
     )
 }
 
-fn wraps() -> Choices<Wrap> {
+pub(super) fn wraps() -> Choices<Wrap> {
     Choices::of(
         "wrap",
         [
@@ -612,7 +654,7 @@ fn wraps() -> Choices<Wrap> {
     )
 }
 
-fn rows() -> Choices<usize> {
+pub(super) fn rows() -> Choices<usize> {
     Choices::of("rows", [("three rows", 3_usize), ("no row", 0)])
 }
 
@@ -625,7 +667,9 @@ fn changed_writers() -> Choices<Call> {
     for parameter in entry.parameters() {
         let name = parameter.name();
         let changed: Vec<(String, Value)> = match (parameter.kind(), parameter.default().value()) {
-            (ParameterKind::Path | ParameterKind::Held(_), _) => Vec::new(),
+            // The writer of each cell names its path. A path of another name stops the grid.
+            (ParameterKind::Path, _) if name == "path" => Vec::new(),
+            (ParameterKind::Held(_), _) => Vec::new(),
             (ParameterKind::Choice(words), _) => words
                 .iter()
                 .map(|&word| (word.to_owned(), Value::Choice(word.to_owned())))
@@ -725,7 +769,7 @@ fn every_dtype_that_sink_parquet_writes_is_what_polars_writes() {
             let outcome = match table_of(column, wrap, rows) {
                 Ok(table) => {
                     let number = numbers.fetch_add(1, Ordering::Relaxed);
-                    judge_cell(&folder, number, call, &table)
+                    judge_cell(PARQUET, &folder, number, call, &table)
                 }
                 Err(words) => Wrote::Unbuildable(words),
             };
@@ -781,7 +825,7 @@ static ANOTHER_SCHEMA: LazyLock<String> = LazyLock::new(|| {
         .expect("a file of Polars holds its schema")
 });
 
-fn pairs(entries: &[(&str, &str)]) -> Value {
+pub(super) fn pairs(entries: &[(&str, &str)]) -> Value {
     Value::Pairs(
         entries
             .iter()
@@ -1031,7 +1075,7 @@ fn every_option_of_sink_parquet_is_what_polars_writes() {
             let table = point.table.as_ref().expect("a table");
             let call = point.writer.as_ref().expect("a writer");
             let number = numbers.fetch_add(1, Ordering::Relaxed);
-            let outcome = judge_cell(&folder, number, call, table);
+            let outcome = judge_cell(PARQUET, &folder, number, call, table);
             Judged::new(outcome).second_judge(parity::unwired())
         });
     verdicts.assert_agree(&known_of_the_options(), 400);

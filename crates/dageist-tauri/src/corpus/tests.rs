@@ -483,7 +483,7 @@ fn the_corpus_holds_each_outcome_of_a_step_each_state_of_its_rows_and_each_cause
 }
 
 /// Why no document of the corpus is refused by a rule of a writer.
-const WRITER_RULE: &str = "a rule of a writer refuses a writer, and no report of a step holds it; the editor's tests and the grids of sink_parquet hold each rule of a writer";
+const WRITER_RULE: &str = "a rule of a writer refuses a writer, and no report of a step holds it; the editor's tests and the grids of the writers hold each rule of a writer";
 
 /// The rules that no document of the corpus is refused by, each with why. The offers give a call
 /// three rules at its insertion point and the walk the others the corpus meets, among them those of
@@ -497,6 +497,18 @@ const NOT_HELD: &[(&str, &str)] = &[
     ("metadata-keys-are-named-once", WRITER_RULE),
     ("metadata-keeps-arrow-schema", WRITER_RULE),
     ("parquet-struct-has-a-field", WRITER_RULE),
+    ("csv-byte-stands-apart-from-values", WRITER_RULE),
+    ("csv-column-dtype-is-written", WRITER_RULE),
+    ("csv-compression-level-fits-the-compression", WRITER_RULE),
+    ("csv-table-has-a-column", WRITER_RULE),
+    ("csv-writer-byte-is-one-byte", WRITER_RULE),
+    ("csv-writer-quote-char-differs", WRITER_RULE),
+    ("extension-fits-the-compression", WRITER_RULE),
+    ("float-precision-fits", WRITER_RULE),
+    ("line-terminator-ends-a-row", WRITER_RULE),
+    ("null-value-needs-no-quotes", WRITER_RULE),
+    ("scientific-decimal-comma-needs-a-precision", WRITER_RULE),
+    ("temporal-format-needs-no-quotes", WRITER_RULE),
     (
         "path-does-not-begin-with-a-tilde",
         "a rule of the path of a reader or a writer refuses a start or a writer, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",

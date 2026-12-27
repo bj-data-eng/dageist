@@ -220,6 +220,12 @@ Project Authors:
 * License: [SIL Open Font License 1.1](licenses/jetbrains-mono/OFL.txt)
 * Homepage: [JetBrains Mono](https://www.jetbrains.com/lp/mono/)
 
+This product depends on chrono 0.4.45, distributed by Kang Seonghoon and
+contributors, under your choice of either license:
+
+* License: [MIT License or Apache License 2.0](licenses/chrono/LICENSE.txt)
+* Homepage: [chrono](https://github.com/chronotope/chrono)
+
 This product depends on chrono-tz 0.10.4, distributed by Benjamin Sago and
 the chronotope maintainers, under your choice of either license:
 

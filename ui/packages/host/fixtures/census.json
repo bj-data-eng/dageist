@@ -891,6 +891,30 @@
       "statement": "`separator` and `eol_char` must be one byte each, and `quote_char` one byte or empty, because Polars splits a CSV file at single bytes. Write one ASCII character."
     },
     {
+      "name": "csv-byte-stands-apart-from-values",
+      "statement": "`separator` and `quote_char` of a CSV writer must not be a line end, an ASCII letter or digit, `+`, `-` or `.`, and `quote_char` beside `decimal_comma` must also differ from `,`, because Polars writes these characters unquoted in numeric values, dates and line ends. Write another character, such as `;`, `|` or a tab."
+    },
+    {
+      "name": "csv-column-dtype-is-written",
+      "statement": "A table written to a CSV file must not hold a `List`, `Array`, `Struct`, `Duration`, `Binary`, `Map` or extension column, because Polars fails to write a value of these dtypes to a CSV file. Cast the column to a dtype that CSV holds, or remove it."
+    },
+    {
+      "name": "csv-compression-level-fits-the-compression",
+      "statement": "`compression_level` of a CSV writer must be `0..=9` for `gzip` and a `UInt32` for `zstd` and `uncompressed`, because Python takes it as a `UInt32` and the levels of `gzip` are `0..=9`. Write a level in that range, or remove `compression_level`."
+    },
+    {
+      "name": "csv-table-has-a-column",
+      "statement": "A table written to a CSV file must have a column, because Polars cannot read back a CSV file of a table of zero columns. Keep a column in the table, or remove the writer."
+    },
+    {
+      "name": "csv-writer-byte-is-one-byte",
+      "statement": "`separator` and `quote_char` of a CSV writer must be one byte each, because Python refuses a string of another number of bytes. Write one ASCII character."
+    },
+    {
+      "name": "csv-writer-quote-char-differs",
+      "statement": "`quote_char` and `separator` of a CSV writer must be two different bytes, their defaults included, because one byte cannot both quote a field and end it. Change one of them."
+    },
+    {
       "name": "data-page-size-is-unsigned",
       "statement": "`data_page_size` must not be negative, because Python takes it as an unsigned integer. Write `0` or a larger integer, or remove `data_page_size`."
     },
@@ -935,6 +959,10 @@
       "statement": "`explode` takes `List` or `Array` columns only. Cast the column to a `List`, or remove it from `columns` or `more_columns`."
     },
     {
+      "name": "extension-fits-the-compression",
+      "statement": "With `check_extension` at `True`, the ending of `path` must be `.gz` or none for `gzip`, `.zst` or none for `zstd`, and another than `.gz`, `.zst` and `.zstd` for `uncompressed`, because Polars refuses another ending of a path. Change the ending, or set `check_extension` to `False`."
+    },
+    {
       "name": "field-index-is-in-the-struct",
       "statement": "`struct[index]` must give an index of a field of the `Struct`: from `-n` to `n - 1` for a `Struct` of `n` fields."
     },
@@ -965,6 +993,10 @@
     {
       "name": "flat-number-is-no-list",
       "statement": "`indices` of `list.gather`, `other` of `arr.dot` and `list.concat` beside an `Array` take no integer or float literal without an explicit dtype, nor an expression of such literals. Give a list literal or a column."
+    },
+    {
+      "name": "float-precision-fits",
+      "statement": "`float_precision` must be `0 <= n <= 65535`, because Python takes it as an unsigned integer and Polars formats a float with at most 65535 decimals. Write an integer in that range, or remove `float_precision`."
     },
     {
       "name": "folded-function-is-no-join-key",
@@ -1075,6 +1107,10 @@
       "statement": "`by` of `ewm_mean_by`, `ewm_sum_by` and `interpolate_by` must be as long as the expression it follows. Use a column of the same table, or an expression of the same length."
     },
     {
+      "name": "line-terminator-ends-a-row",
+      "statement": "`line_terminator` must not be empty, hold the `separator` or the `quote_char`, their defaults included, or consist of ASCII letters, digits, `+`, `-`, `.` and the `,` of `decimal_comma` alone, because Polars writes it as it is after each row, and a reader then cannot always tell the end of a row from a separator, a quote or a value. Write a line end such as `\\n` or `\\r\\n`."
+    },
+    {
       "name": "literal-beside-values-in-a-group",
       "statement": "In `agg`, `having` or a `pivot` aggregate, `old` and `new` of `replace` and `replace_strict` of a literal never take values read from the group or an aggregation; other parameters take them where an aggregation follows. Use a column."
     },
@@ -1121,6 +1157,10 @@
     {
       "name": "new-columns-beside-schema-need-a-header",
       "statement": "`new_columns` must hold no name beside `schema` where `has_header` is `False`, because Polars then names the columns by `schema` alone. Write the names in `schema`, or remove `new_columns`."
+    },
+    {
+      "name": "null-value-needs-no-quotes",
+      "statement": "`null_value` must not hold the `quote_char`, nor, unless `quote_style` is `\"always\"`, the `separator` or a line end, because Polars writes it as it is given. Write a `null_value` of other characters, or set `quote_style` to `\"always\"` for a separator or a line end."
     },
     {
       "name": "one-column-is-needed",
@@ -1271,6 +1311,10 @@
       "statement": "`schema_overrides` must not stand beside `schema`, because Polars does not read the overrides there and gives no error. Write each dtype in `schema`, or remove `schema`."
     },
     {
+      "name": "scientific-decimal-comma-needs-a-precision",
+      "statement": "`float_precision` must be set where `float_scientific` and `decimal_comma` are both `True`, because Polars then writes each float after the text of the floats before it. Set `float_precision`, or remove `float_scientific`."
+    },
+    {
       "name": "seed-is-unsigned",
       "statement": "`seed` must be an integer `>= 0`. Set `seed` to such an integer, or remove it."
     },
@@ -1301,6 +1345,10 @@
     {
       "name": "table-columns-are-in-the-schema",
       "statement": "`match_to_schema` refuses a column of the table that `schema` lacks. Set `extra_columns` to `ignore`, or add the column to `schema`."
+    },
+    {
+      "name": "temporal-format-needs-no-quotes",
+      "statement": "`date_format`, `time_format` and `datetime_format` must not write the `quote_char`, nor, under a `quote_style` of `\"necessary\"`, its default, or `\"never\"`, the `separator` or a line end, because Polars writes a temporal value as the format gives it there. Write the format without these characters, or set `quote_style` to `\"always\"`."
     },
     {
       "name": "time-format-is-readable",

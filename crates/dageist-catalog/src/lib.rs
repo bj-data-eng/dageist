@@ -48,6 +48,7 @@ mod kind_name;
 mod left_out;
 mod omitted;
 mod parsing;
+pub mod temporal_format;
 
 #[cfg(test)]
 mod tests;
