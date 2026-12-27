@@ -1,7 +1,7 @@
 //! Native Polars builders registered by catalogue entry identifier.
 
 use dageist_catalog::EntryId;
-use dageist_engine_contract::{BuildError, EngineError};
+use dageist_engine_contract::BuildError;
 use polars::prelude::PolarsError;
 
 mod arguments;
@@ -27,8 +27,11 @@ pub(crate) use duration::{TOO_LARGE, fits_polars};
 pub use duration::{any_datetime, check_duration, counted_key};
 pub use join_where::columns_of_a_join_where;
 pub(crate) use join_where::predicate_that_is_not_elementwise;
+#[cfg(feature = "test-util")]
+pub use refusals::KEY_CHECK;
 pub(crate) use refusals::{
     WindowIn, engine_error, key_that_panics_a_count_of_groups, window_resolved_without_a_column,
+    without_check_words, without_checks,
 };
 pub use timezone::check_time_zone;
 
@@ -56,5 +59,5 @@ pub fn list_lookup(id: &EntryId) -> Option<&'static str> {
 }
 
 fn backend_error(error: PolarsError) -> BuildError {
-    BuildError::Rejected(EngineError::backend(error))
+    BuildError::Rejected(engine_error("", error))
 }

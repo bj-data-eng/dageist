@@ -112,7 +112,7 @@ fn describe(engine: &InProcessEngine, binding: &InputBinding) -> Result<InputKin
                 .map_err(handle_error)?
                 .clone()
                 .collect_schema()
-                .map_err(EngineError::backend)?;
+                .map_err(|error| crate::catalog::engine_error("", error))?;
             Ok(InputKind::Table(describe_columns(&from_polars_schema(
                 &schema,
             ))))

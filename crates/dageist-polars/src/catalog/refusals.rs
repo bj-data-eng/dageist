@@ -1,4 +1,5 @@
-//! The calls Polars panics on because of a size or a count, refused where the call is built.
+//! The calls Polars panics on, or reads outside a table by, because of a size or a count, refused
+//! where the call is built.
 //!
 //! A width given as a literal is refused where the call is built, with a typed [`BuildError`]. A
 //! width or a count that is not a literal is wrapped in a check that Polars executes on it before
@@ -16,18 +17,196 @@
 //! engine answers with the typed limit. The error of a check of a count is in the words of Polars'
 //! own in-memory engine, which refuses the count with an error where the streaming engine unwraps
 //! it.
+//!
+//! Each key of `rolling` and of `group_by_dynamic` beside the index is wrapped in a check too.
+//! Polars takes the rows of the table in the order of the keys and compares no numbers
+//! (`sort_and_groups` of `group_by_rolling.rs` of `polars-mem-engine`): a longer key makes it read
+//! outside the table, and a shorter one drops rows. The check is given the key and the number of
+//! rows, and ends the execution before Polars takes a row where the two differ. It compares two
+//! numbers and reads no value. [`without_checks`] takes the check out of the errors of a key, of
+//! its grouping and of the steps after it, which read as they do without it.
 
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
+use dageist_catalog::allowed::rule_statement;
 use dageist_engine_contract::limits::{Limit, LimitExceeded};
-use dageist_engine_contract::{BuildError, EngineError};
+use dageist_engine_contract::{BuildError, EngineError, Rule};
+use polars::datatypes::extension::get_extension_type_or_generic;
 use polars::prelude::{
-    AnyValue, ChunkAgg, Column, DataType, Expr, Field, PolarsError, PolarsResult, Schema,
-    WindowMapping,
+    AnyValue, ChunkAgg, Column, DataType, Expr, Field, PlSmallStr, PlanCallback, PolarsError,
+    PolarsResult, Schema, WindowMapping, len,
 };
 
 /// The words every error of a check begins with.
 const MARKER: &str = "str.zfill width";
+
+/// The name a plan writes the check of a key of a window grouping under.
+#[cfg(feature = "test-util")]
+pub const KEY_CHECK: &str = KEY_CHECK_NAME;
+
+/// A name that the document of a step does not write, so that the words of the check are told
+/// apart from every word of a document.
+const KEY_CHECK_NAME: &str = "__dageist_held_to_the_rows__";
+
+/// The name of the extension dtype that the check of a key declares where the key's planned dtype
+/// holds an unknown part.
+const PLANNED: &str = "dageist.planned";
+
+/// The check of a key whose planned dtype Polars knows in full, and the check of a key whose
+/// planned dtype holds an unknown part. Each is built once, so that every plan holds the same
+/// function, and Polars reads two groupings by the same keys as one.
+static CHECK: LazyLock<Expr> = LazyLock::new(|| check_of(false));
+static CHECK_AS_AN_EXTENSION: LazyLock<Expr> = LazyLock::new(|| check_of(true));
+
+/// Wraps `key`, a key of a window grouping, in the check that ends the execution where it gives
+/// another number of values than the table has rows, in the words of
+/// `window-key-gives-each-row-a-value`. A key that selects several columns is checked column by
+/// column. The key keeps its name, its planned dtype and its values.
+///
+/// The check is a function of the key and of the number of rows, which Polars evaluates where it
+/// evaluates the key, so that it reads the values that the grouping takes, before the grouping
+/// takes a row. A function may declare no dtype with an unknown part, such as the `List(Unknown)`
+/// that Polars plans for `concat_list` of a `Date` column. For such a key the check declares an
+/// extension dtype stored as the planned dtype, gives the key on as that extension, and takes its
+/// storage.
+pub(super) fn one_value_per_row(key: Expr) -> Expr {
+    key.pipe_with_dtype(PlanCallback::new(
+        |(mut keys, dtypes): (Vec<Expr>, Vec<DataType>)| {
+            let (Some(key), [dtype]) = (keys.pop(), dtypes.as_slice()) else {
+                return Err(PolarsError::ComputeError(
+                    "the check of a window key reads one key".into(),
+                ));
+            };
+            let known = dtype.clone().materialize_unknown(true)?.is_known();
+            let mut checked = if known {
+                CHECK.clone()
+            } else {
+                CHECK_AS_AN_EXTENSION.clone()
+            };
+            // The function is built over a column of no name, in the place of the key.
+            if let Expr::AnonymousFunction { input, .. } = &mut checked {
+                input[0] = key;
+            }
+            Ok(if known {
+                checked
+            } else {
+                checked.ext().storage()
+            })
+        },
+    ))
+}
+
+/// The function of [`one_value_per_row`], which declares the planned dtype of its key and gives
+/// the key on, or, where `as_an_extension` says so, declares and gives the extension dtype stored
+/// as that dtype.
+fn check_of(as_an_extension: bool) -> Expr {
+    let extension = |storage: &DataType| get_extension_type_or_generic(PLANNED, storage, None);
+    let mut check = Expr::Column(PlSmallStr::EMPTY).apply_many(
+        move |columns: &mut [Column]| {
+            let rows = columns[1].get(0)?.extract::<usize>();
+            let given = columns[0].len();
+            if rows != Some(given) {
+                return Err(key_of_another_length(
+                    columns[0].name(),
+                    given,
+                    rows.unwrap_or_default(),
+                ));
+            }
+            let key = std::mem::take(&mut columns[0]);
+            if !as_an_extension {
+                return Ok(key);
+            }
+            let extension = extension(key.dtype());
+            Ok(key
+                .take_materialized_series()
+                .into_extension(extension)
+                .into())
+        },
+        &[len()],
+        move |_: &Schema, fields: &[Field]| {
+            let planned = fields[0].dtype().clone().materialize_unknown(true)?;
+            let declared = if as_an_extension {
+                DataType::Extension(extension(&planned), Box::new(planned))
+            } else {
+                planned
+            };
+            Ok(Field::new(fields[0].name().clone(), declared))
+        },
+    );
+    if let Expr::AnonymousFunction { fmt_str, .. } = &mut check {
+        **fmt_str = KEY_CHECK_NAME.into();
+    }
+    check
+}
+
+/// `error` as it reads without the checks of [`one_value_per_row`]: without the frame that a check
+/// adds to an error of its key, which also wraps the refusal, and without the words of the checks
+/// in the rest of its text, such as the plan that Polars writes into a step that it refuses.
+pub(crate) fn without_checks(error: PolarsError) -> PolarsError {
+    let error = without_check_frames(error);
+    if !error.to_string().contains(KEY_CHECK_NAME) {
+        return error;
+    }
+    // The text of an error holds its frames and its plan, which this writes into its message.
+    error.context_trace().wrap_msg(without_check_words)
+}
+
+/// `text` without the words that Polars writes a check under after its key.
+pub(crate) fn without_check_words(text: &str) -> String {
+    check_calls()
+        .iter()
+        .fold(text.to_owned(), |text, call| text.replace(call, ""))
+}
+
+/// The words that Polars writes a check under after its key: the call of the function and, before
+/// it in this list, that call with the one that takes the storage of the extension of a key with
+/// an unknown part, which Polars writes with a second pair of brackets in a plan and in a frame.
+fn check_calls() -> [String; 2] {
+    let call = format!(".{KEY_CHECK_NAME}([len()])");
+    [format!("{call}.ext.storage()()"), call]
+}
+
+/// `error` without the frames of the checks: each frame whose expression ends with a check.
+fn without_check_frames(error: PolarsError) -> PolarsError {
+    let without = |error: Box<PolarsError>| Box::new(without_check_frames(*error));
+    match error {
+        PolarsError::ExprContext { error, expr }
+            if check_calls().iter().any(|call| expr.ends_with(call)) =>
+        {
+            without_check_frames(*error)
+        }
+        PolarsError::ExprContext { error, expr } => PolarsError::ExprContext {
+            error: without(error),
+            expr,
+        },
+        PolarsError::Context { error, msg } => PolarsError::Context {
+            error: without(error),
+            msg,
+        },
+        PolarsError::Attached { error, attachment } => PolarsError::Attached {
+            error: without(error),
+            attachment,
+        },
+        error => error,
+    }
+}
+
+/// The error of [`one_value_per_row`] for the key `name` of `given` values beside `rows` rows.
+fn key_of_another_length(name: &str, given: usize, rows: usize) -> PolarsError {
+    let counted = |count: usize, noun: &str| {
+        let plural = if count == 1 { "" } else { "s" };
+        format!("{count} {noun}{plural}")
+    };
+    PolarsError::ComputeError(
+        format!(
+            "{} The key `{name}` gives {} where the table has {}.",
+            rule_statement(Rule::WindowKeyGivesEachRowAValue),
+            counted(given, "value"),
+            counted(rows, "row"),
+        )
+        .into(),
+    )
+}
 
 /// Wraps `length`, the width `str.zfill` pads to, in a check that ends the execution where a width
 /// of it is more than Polars writes, or refuses it where it is a literal.
@@ -432,8 +611,10 @@ fn exceeded_by(error: &PolarsError) -> Option<LimitExceeded> {
 }
 
 /// The error an execution is refused with where `error` is the error of a check, and
-/// otherwise the diagnostic of Polars, under the context of the operation that collected.
+/// otherwise the diagnostic of Polars, under the context of the operation that planned or
+/// collected. It reads without the checks of the keys, as [`without_checks`] says.
 pub(crate) fn engine_error(context: &'static str, error: PolarsError) -> EngineError {
+    let error = without_checks(error);
     match exceeded_by(&error) {
         Some(exceeded) => EngineError::limit_exceeded(exceeded),
         None => EngineError::with_backend(context, error),

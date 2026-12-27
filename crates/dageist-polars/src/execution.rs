@@ -33,7 +33,7 @@ mod admission;
 pub(crate) use admission::reader as admit_reader;
 
 fn native_diagnostic(error: PolarsError) -> Arc<EngineError> {
-    Arc::new(EngineError::backend(error))
+    Arc::new(crate::catalog::engine_error("", error))
 }
 
 // Builder-side probes retain native dtypes for rules that depend on the actual arrays,
@@ -122,7 +122,7 @@ pub(crate) fn execute_native<'doc>(
     } else {
         let schema = read_schema(&mut frame);
         request.check().map_err(QueryError::Engine)?;
-        schema.map_err(|error| QueryError::Rejected(EngineError::backend(error)))?
+        schema.map_err(|error| QueryError::Rejected(crate::catalog::engine_error("", error)))?
     };
     let source = from_polars_schema(&schema);
     let mut prefix = Some(frame);

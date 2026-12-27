@@ -13,6 +13,7 @@ change to one. Each fact has one owner. Read the fact there.
 | The contexts that take a count, in Polars' words | [counts.txt](../../../../api/catalogue/counts.txt) and `count_refusal` in [eligibility.rs](../../../../crates/dageist-catalog/src/allowed/eligibility.rs) |
 | How the walk works a count out, a taken value, the values that Polars broadcasts, and the connected list | the module comment of [counts.rs](../../../../crates/dageist-editor/src/document/walk/counts.rs) |
 | The statement of each rule of counts, and the evidence for it | `rule_statement` in [rules.rs](../../../../crates/dageist-catalog/src/allowed/rules.rs): the statement and the comment of each arm |
+| The check of the engine that holds each window key to one value for each row | `one_value_per_row` in [refusals.rs](../../../../crates/dageist-polars/src/catalog/refusals.rs) |
 | The aggregations that give a scalar | `AGGREGATIONS` in [counts.rs](../../../../crates/dageist-editor/src/document/walk/counts.rs), held to the tables by [aggregates.rs](../../../../crates/dageist-editor/src/document/tests/aggregates.rs) |
 | How a method that gives a count joins the catalogue, and what the tables write for it | [add-entries.md](add-entries.md) |
 | How to refresh `counts.txt` | [refresh-the-tables.md](refresh-the-tables.md) |

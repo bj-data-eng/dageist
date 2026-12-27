@@ -121,7 +121,11 @@ pub(super) fn caught(payload: &(dyn Any + Send)) -> PolarsPanic {
         .flatten()
         .find(|recorded| recorded.message == message)
         .and_then(|recorded| recorded.location);
-    PolarsPanic::new(message, location.as_deref())
+    // A panic of Polars can write an expression into its words, with the check of a window key.
+    PolarsPanic::new(
+        crate::catalog::without_check_words(&message),
+        location.as_deref(),
+    )
 }
 
 #[cfg(test)]

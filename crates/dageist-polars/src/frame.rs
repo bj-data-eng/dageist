@@ -203,7 +203,7 @@ pub(crate) fn schema(frame: &LazyFrame) -> Result<Schema, EngineError> {
     let schema = frame
         .clone()
         .collect_schema()
-        .map_err(|error| EngineError::with_backend("working out the columns", error))?;
+        .map_err(|error| crate::catalog::engine_error("working out the columns", error))?;
     Ok(from_polars_schema(&schema))
 }
 
@@ -244,7 +244,10 @@ pub(crate) fn rows_error(
     error: PolarsError,
 ) -> EngineError {
     match file {
-        Some(file) => EngineError::with_backend(operation, OfFile::new(file, error)),
+        Some(file) => EngineError::with_backend(
+            operation,
+            OfFile::new(file, crate::catalog::without_checks(error)),
+        ),
         None => crate::catalog::engine_error(operation, error),
     }
 }
