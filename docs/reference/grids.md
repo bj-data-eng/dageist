@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 89 grid files with 536 grids. The engine worker judges the cells of 484 of them.
+The folder has 90 grid files with 538 grids. The engine worker judges the cells of 486 of them.
 
 ## Grid files
 
@@ -40,6 +40,7 @@ The folder has 89 grid files with 536 grids. The engine worker judges the cells 
 | [`join_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_keys.rs) | 1 | No | The grid of this file asks Polars alone about each join-key case, at schema resolution. The engine tests of the same join keys check the walk's refusal paths, rules and contexts. |
 | [`join_where.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_where.rs) | 8 | Partly | The grids of this file hold to Polars the step `LazyFrame.join_where`, and the refusal of an alias in a key of `join` and of `join_asof`. |
 | [`json_decode.rs`](../../crates/dageist-polars/fuzz/tests/grids/json_decode.rs) | 5 | Yes | The grids of this file hold to Polars `Expr.str.json_decode`. They check that the walk and Polars both allow or both refuse the call of each cell, and that they give it the same dtype, with its time unit and time zone. |
+| [`json_encode.rs`](../../crates/dageist-polars/fuzz/tests/grids/json_encode.rs) | 2 | Yes | The grids of this file hold `Expr.struct.json_encode` to Polars: it writes each row as a JSON string, and Polars has no JSON form for `Binary`. They check that the walk and Polars both allow or both refuse the step of each cell, and that the walk's dtype of the result is the one Polars resolves. |
 | [`kernels.rs`](../../crates/dageist-polars/fuzz/tests/grids/kernels.rs) | 3 | Yes | The grids of this file hold to Polars what a group by evaluates on the values of each group, in `agg` and in `having`. They check that the walk and Polars both allow or both refuse the step of each cell. Each case is also asked in a select. The select shows whether a refusal comes from the group. |
 | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | 19 | Yes | The grids of this file hold to Polars the lists of keys and of Booleans of five entries. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`lengths.rs`](../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) | 11 | Yes | The grids of this file hold three methods to Polars. These methods give a column of another length than the column that they follow. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
@@ -314,6 +315,8 @@ The folder has 89 grid files with 536 grids. The engine worker judges the cells 
 | `json-decode-receivers` | [`json_decode.rs`](../../crates/dageist-polars/fuzz/tests/grids/json_decode.rs) | Yes |
 | `json-decode-receivers-in-contexts` | [`json_decode.rs`](../../crates/dageist-polars/fuzz/tests/grids/json_decode.rs) | Yes |
 | `json-decode-strings` | [`json_decode.rs`](../../crates/dageist-polars/fuzz/tests/grids/json_decode.rs) | Yes |
+| `json-encode-of-every-dtype` | [`json_encode.rs`](../../crates/dageist-polars/fuzz/tests/grids/json_encode.rs) | Yes |
+| `json-encode-through-calls` | [`json_encode.rs`](../../crates/dageist-polars/fuzz/tests/grids/json_encode.rs) | Yes |
 | `kernel-conditions` | [`kernels.rs`](../../crates/dageist-polars/fuzz/tests/grids/kernels.rs) | Yes |
 | `kernel-methods` | [`kernels.rs`](../../crates/dageist-polars/fuzz/tests/grids/kernels.rs) | Yes |
 | `kernel-window-keys` | [`kernels.rs`](../../crates/dageist-polars/fuzz/tests/grids/kernels.rs) | Yes |

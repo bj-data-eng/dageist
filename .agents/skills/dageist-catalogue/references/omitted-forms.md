@@ -41,6 +41,7 @@ except the cells that a `Known` line names.
 | `asof-nearest-needs-a-distance` | `strategy="nearest"` of `join_asof` beside a `Boolean`, `String`, `Binary` or `Categorical` key. Polars panics where `by` is given. | [`join_asof.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) |
 | `asof-tolerance-fits-the-key` | A duration string as `tolerance` of `join_asof` beside a key that is not temporal, among other keys that do not fit. Polars panics at schema resolution. | [`join_asof.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) |
 | `is-in-takes-a-list` | `is_in` of a collection nested as deeply as the value it follows. Polars deprecates this form. | [`membership.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/membership.rs) |
+| `json-encode-takes-no-binary` | `struct.json_encode` of a value that holds `Binary` at any depth. Polars panics at execution. | [`json_encode.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/json_encode.rs) |
 | `lookup-list-is-typed` | `is_in` of a value made of literals alone, or of an integer other than `Int32`, in a list of numeric literals without an explicit dtype. | [`lookup_without_dtype.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/lookup_without_dtype.rs) |
 | `open-number-is-not-floor-divided-by-a-null` | `floordiv` or `truncdiv` of a numeric literal without an explicit dtype by a null without a numeric dtype. | [`floor_division.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/floor_division.rs) |
 | `moment-is-not-shifted-in-an-open-number` | `shift` of a `Date`, `Datetime`, `Duration` or `Time` with a fill that is a numeric literal without an explicit dtype. | [`shift_fill.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/shift_fill.rs), [`shift_contexts.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/shift_contexts.rs) |
@@ -61,6 +62,10 @@ cells names the outcome in a `Known` line.
 - `sink_csv` of a `Date` or a `Datetime` outside the calendar that Polars
   formats by. The values decide it. The `Known` lines are in
   [`writers_csv.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_csv.rs).
+- `struct.json_encode` of a value whose `Binary` the planned dtype does not show, such as a value
+  planned with an unknown part or a set method of lists that takes the `Binary` from its second
+  list ([#620](https://github.com/bj-data-eng/dageist/issues/620)). The `Known` lines are in
+  [`json_encode.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/json_encode.rs).
 
 - `is_in` with a literal receiver and a literal argument that are both numeric
   literals without an explicit dtype, whatever the values are. The `Known` line

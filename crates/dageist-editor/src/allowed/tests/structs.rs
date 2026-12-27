@@ -725,3 +725,33 @@ fn a_struct_given_as_an_exponent_is_named_by_its_dtype_where_every_field_is_know
         Some("`exponent` `Struct`")
     );
 }
+
+#[test]
+fn json_encode_is_not_offered_after_a_struct_that_holds_binary() {
+    let binary = Dtype::Unclassified {
+        name: "Binary".to_owned(),
+        display: "binary".to_owned(),
+    };
+    let after = |fields: Option<&Fields>| {
+        offer(
+            entry("Expr.struct.json_encode"),
+            &after_a_struct(),
+            &Chosen::default().following_fields(fields),
+        )
+    };
+    let held = Fields::of_dtype(&Dtype::Struct(vec![
+        Field::new("x", Dtype::Int64),
+        Field::new("y", Dtype::List(Box::new(binary))),
+    ]))
+    .expect("a struct");
+    let verdict = after(Some(&held));
+    let Verdict::Refused(refusal) = &verdict else {
+        panic!("refused: {verdict:?}");
+    };
+    let RefusalSource::Rule(rule) = refusal.source() else {
+        panic!("a rule refuses it: {refusal:?}");
+    };
+    assert_eq!(rule.name(), "json-encode-takes-no-binary");
+    allowed(&after(Some(&xy())));
+    allowed(&after(None));
+}

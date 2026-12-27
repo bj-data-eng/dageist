@@ -4,8 +4,8 @@
 use dageist_catalog::allowed::{
     Context, Outer, Representative, ResultLength, ShiftFill, Shifted, forbids_argument_of_classes,
     forbids_shift_fill, rule_forbids_a_literal_beside_values_in_a_group,
-    rule_forbids_a_name_kept_of_no_column, rule_forbids_a_range_that_cannot_be_made, rule_refusal,
-    rule_refusal_because,
+    rule_forbids_a_name_kept_of_no_column, rule_forbids_a_range_that_cannot_be_made,
+    rule_forbids_a_receiver, rule_refusal, rule_refusal_because,
 };
 use dageist_catalog::call::{
     hist_bin_count_refused, hist_given_refused, hist_list_null_refused, hist_list_type_refused,
@@ -38,12 +38,22 @@ impl Walker<'_> {
             widened,
             literal: receiver_is_literal,
             opaque: receiver_opaque,
+            carried,
             alone,
             followed_by_an_aggregation,
             reads_no_column,
             ..
         } = around;
         let entry = admitted_entry(method);
+        // A value of no class is not asked of the tables. `struct.json_encode` panics in Polars on
+        // one that holds `Binary`, which the dtype that the walk carries says.
+        if matches!(cur, Cur::Value { dtype: None, .. })
+            && entry.id().as_str() == "Expr.struct.json_encode"
+            && let Some(dtype) = carried
+            && let Err(refusal) = rule_forbids_a_receiver(entry, dtype)
+        {
+            return Ok(Some(refusal));
+        }
         // `name.keep` keeps the name of the first column the expression reads, and Polars refuses
         // an expression that reads none, whatever the rows.
         if reads_no_column

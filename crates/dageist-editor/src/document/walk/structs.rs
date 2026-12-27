@@ -14,6 +14,8 @@ pub(super) struct StructInput {
     pub(super) fields: Option<Fields>,
     pub(super) from_literal_without_dtype: bool,
     pub(super) width: Option<usize>,
+    /// The dtype in full of a value of no class, where the walk carries it.
+    pub(super) dtype: Option<Dtype>,
 }
 
 /// The values a call of `polars.struct` makes a struct of, in order, each with the name it is given
@@ -44,6 +46,35 @@ pub(super) fn struct_inputs(root: &Call) -> Vec<(Option<String>, &Expression)> {
         }
     }
     inputs
+}
+
+/// Whether the call of `entry` gives some of the values it follows, of their dtype: one value of
+/// them, or a head or a tail.
+fn gives_the_dtype_it_follows(entry: &str) -> bool {
+    matches!(
+        entry,
+        "Expr.first" | "Expr.item" | "Expr.last" | "Expr.head" | "Expr.tail"
+    )
+}
+
+/// The dtype in full of what `method` gives after a value of the dtype `followed`, where the walk
+/// carries it: a `List` of what `implode` follows, what a call that gives some of the values
+/// follows, and otherwise what the walk says the call gives.
+pub(super) fn carried_after(
+    method: &Call,
+    followed: Option<Dtype>,
+    walked_call: &WalkedCall,
+) -> Option<Dtype> {
+    match method.entry_id() {
+        "Expr.implode" => followed.map(|dtype| Dtype::List(Box::new(dtype))),
+        entry if gives_the_dtype_it_follows(entry) => followed,
+        _ => walked_call
+            .verdict()?
+            .allowance()?
+            .result()?
+            .dtype()
+            .cloned(),
+    }
 }
 
 /// The width of the array the expression gives after a call that follows one of the width `before`:
@@ -110,6 +141,10 @@ impl Walker<'_> {
                 from_literal_without_dtype: !sums
                     && (operand.literal_without_dtype.is_some() || operand.dynamic),
                 width: operand.width.filter(|_| !sums),
+                dtype: operand
+                    .carried
+                    .filter(|_| !sums)
+                    .map(|at| self.fulls[at.0].clone()),
             })
             .collect()
     }
@@ -244,12 +279,7 @@ impl Walker<'_> {
         expression
             .methods()
             .iter()
-            .all(|method| {
-                matches!(
-                    method.entry_id(),
-                    "Expr.first" | "Expr.item" | "Expr.last" | "Expr.head" | "Expr.tail"
-                )
-            })
+            .all(|method| gives_the_dtype_it_follows(method.entry_id()))
             .then(|| self.root_opaque(root))
             .flatten()
     }

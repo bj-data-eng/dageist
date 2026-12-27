@@ -1264,6 +1264,7 @@ pub(super) fn imploded(values: Operand) -> Operand {
         decimal: None,
         fields: None,
         opaque: None,
+        carried: None,
         ..values
     }
 }

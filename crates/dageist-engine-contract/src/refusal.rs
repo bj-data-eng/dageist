@@ -212,6 +212,13 @@ pub enum Rule {
     /// "expected join keys/predicates", whatever the rows, in the in-memory and the streaming
     /// engine.
     JoinWhereTakesAPredicate,
+    /// `struct.json_encode` is not applied to a value that holds `Binary` at any depth: a
+    /// `Binary`, a field, or the inner dtype of a `List`, an `Array`, a `Map` or an extension.
+    /// Polars writes no `Binary` to JSON and panics at execution, in the in-memory and the
+    /// streaming engine, of a table with no rows too in a `select`. Where it evaluates no value,
+    /// as its streaming engine does in `agg` of a table with no rows, it does not panic. A value
+    /// whose planned dtype does not show its `Binary` is not refused (#620).
+    JsonEncodeTakesNoBinary,
     /// A duration literal, where a method parses a string as a duration, is a duration string
     /// Polars parses.
     DurationIsValid,
@@ -1044,7 +1051,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 173] = [
+    pub const ALL: [Self; 174] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -1124,6 +1131,7 @@ impl Rule {
         Self::JoinWherePredicateIsElementwise,
         Self::JoinWherePredicateIsNoSelection,
         Self::JoinWhereTakesAPredicate,
+        Self::JsonEncodeTakesNoBinary,
         Self::JsonPathIsValid,
         Self::KeptOrderNeedsKeysOfTheRows,
         Self::KeyFlagsAreOneForEachKey,
@@ -1295,6 +1303,7 @@ impl Rule {
             Self::HistTakesBinsOrABinCount => "hist-takes-bins-or-a-bin-count",
             Self::HolidaysAreAListOfDates => "holidays-are-a-list-of-dates",
             Self::IntegerBaseFitsThirtyTwoBits => "integer-base-fits-thirty-two-bits",
+            Self::JsonEncodeTakesNoBinary => "json-encode-takes-no-binary",
             Self::JsonPathIsValid => "json-path-is-valid",
             Self::IsInTakesAList => "is-in-takes-a-list",
             Self::ItemTakesOneValue => "item-takes-one-value",

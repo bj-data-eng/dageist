@@ -91,6 +91,7 @@
     "join-where-predicate-is-elementwise",
     "join-where-predicate-is-no-selection",
     "join-where-takes-a-predicate",
+    "json-encode-takes-no-binary",
     "json-path-is-valid",
     "kept-order-needs-keys-of-the-rows",
     "key-flags-are-one-for-each-key",

@@ -497,6 +497,10 @@ struct Operand {
     /// that the calls that give back the dtype they follow took: a binary, a categorical or an
     /// enum.
     opaque: Option<Opaque>,
+    /// The dtype in full of a value of no class of the tables, where the walk carries it: a
+    /// column, what `exclude` leaves or a field read of a `Struct`, and what `implode` and the
+    /// calls that give the dtype they follow make of one of these.
+    carried: Option<FullAt>,
     /// The name it is written under, where the expression knows it.
     name: Option<NameAt>,
     /// Whether it is what gives no expression: what picks no column, an unnest of a struct of no
@@ -578,6 +582,9 @@ struct Around<'a> {
     /// The dtype in full of the value the method follows, where it is the root of the expression
     /// and its arguments decide it: a column or a typed literal.
     received: Option<&'a Dtype>,
+    /// The dtype in full of the value the method follows, where the walk carries it, as
+    /// [`Operand::carried`] says.
+    carried: Option<&'a Dtype>,
     /// Whether the root of the expression the method is part of is a connected list.
     from_a_list: bool,
     /// The name the value the method follows is written under, where the expression knows it.

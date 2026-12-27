@@ -19,6 +19,7 @@ mod horizontal;
 mod inputs;
 mod join_keys;
 mod json_decode;
+mod json_encode;
 mod lengths;
 mod list_literal;
 mod list_pairs;

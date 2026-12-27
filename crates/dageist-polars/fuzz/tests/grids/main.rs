@@ -43,6 +43,7 @@ mod join_asof;
 mod join_keys;
 mod join_where;
 mod json_decode;
+mod json_encode;
 mod kernels;
 mod keys_and_boolean_parameters;
 mod lengths;

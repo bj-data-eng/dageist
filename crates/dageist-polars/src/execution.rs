@@ -21,7 +21,7 @@ use polars::prelude::{
 use crate::InProcessEngine;
 use crate::catalog::{
     Argument, Arguments, Build, Conditional, WindowIn, builder, group_aggregates, group_conditions,
-    group_keys, list_lookup, written_columns,
+    group_keys, is_of_binary_written_as_json, list_lookup, written_columns,
 };
 use crate::engine::handle_error;
 use crate::inputs::{literal, table, validate_handles};
@@ -1147,15 +1147,23 @@ impl Builder<'_> {
             } else {
                 Vec::new()
             };
+            // The builder of `json_encode` refuses `Binary` by the dtype Polars has where the call
+            // stands. A receiver here is asked by a select on the table of the step, which takes
+            // the keys of a group into `all()`.
+            let encodes = method_entry.id().as_str() == "Expr.struct.json_encode";
             for receiver in &receivers {
-                let refused =
-                    allowed::rule_forbids_a_receiver(method_entry, receiver).and_then(|()| {
-                        if self.blind {
-                            allowed::refuse_a_receiver_not_judged(method_entry, receiver)
-                        } else {
-                            Ok(())
-                        }
-                    });
+                let judged = if encodes {
+                    Ok(())
+                } else {
+                    allowed::rule_forbids_a_receiver(method_entry, receiver)
+                };
+                let refused = judged.and_then(|()| {
+                    if self.blind {
+                        allowed::refuse_a_receiver_not_judged(method_entry, receiver)
+                    } else {
+                        Ok(())
+                    }
+                });
                 if let Err(refusal) = refused {
                     return self.stop(RunCause::NotAllowed(refusal));
                 }
@@ -1220,8 +1228,17 @@ impl Builder<'_> {
                 }
                 _ => return self.out_of_order(EXPRESSION_METHOD, method_entry),
             };
+            let resolution = self.traced(&state, from_element);
+            if encodes
+                && let Some(NativeResolution::Refused(error)) = &resolution
+                && is_of_binary_written_as_json(error)
+            {
+                return self.stop(RunCause::NotAllowed(allowed::rule_refusal(
+                    Rule::JsonEncodeTakesNoBinary,
+                )));
+            }
             self.path.pop();
-            methods.push(self.traced(&state, from_element));
+            methods.push(resolution);
         }
         if let (Some(root), true) = (root, self.probe.is_some()) {
             self.traces.push(ExpressionDtypes::new(
@@ -1410,10 +1427,19 @@ impl Builder<'_> {
         })
     }
 
-    /// The refusal for a step Polars refused: at the first method of an
-    /// expression Polars refused on its own if there is one, and Polars' reason
-    /// for that method; at the step otherwise, with Polars' reason for it.
+    /// The refusal for a step Polars refused: by the rule of `json_encode` at the step where the
+    /// error is that of its check; at the first method of an expression Polars refused on its own
+    /// if there is one, and Polars' reason for that method; at the step otherwise, with Polars'
+    /// reason for it.
     fn polars_refusal(&self, error: PolarsError) -> StepRefusal {
+        // Where no trace of the call saw the check, as in a pivot's aggregate, the trace of an
+        // expression may hold another error, of a context the expression does not stand in.
+        if is_of_binary_written_as_json(&error) {
+            return StepRefusal::new(
+                self.base.clone(),
+                RunCause::NotAllowed(allowed::rule_refusal(Rule::JsonEncodeTakesNoBinary)),
+            );
+        }
         for trace in &self.traces {
             let refused = std::iter::once((Segment::Root, trace.root()))
                 .chain(

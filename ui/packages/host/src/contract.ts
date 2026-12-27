@@ -793,6 +793,7 @@ export const RULE_NAMES = [
   'nanosecond-moment-has-a-year',
   'seed-is-unsigned',
   'json-path-is-valid',
+  'json-encode-takes-no-binary',
   'bound-needs-a-dtype',
   'angle-is-not-of-a-struct',
   'append-without-upcast-meets-one-dtype',

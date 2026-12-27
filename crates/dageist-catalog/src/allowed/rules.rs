@@ -502,6 +502,11 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::SeedIsUnsigned => {
             "`seed` must be an integer `>= 0`. Set `seed` to such an integer, or remove it."
         }
+        // Polars' writer of JSON has no case for `Binary` and panics on it at execution, in the
+        // in-memory and the streaming engine, of a table with no rows too in a `select`.
+        Rule::JsonEncodeTakesNoBinary => {
+            "`struct.json_encode` does not take a value that holds `Binary`, at any depth. Cast the `Binary` to `String`, or leave it out."
+        }
         // Polars compiles the path before it reads a row and refuses one it cannot compile, whether
         // the table has rows or not, in the in-memory and the streaming engine. A string that is
         // not JSON, or has no value at the path, gives null.
@@ -1128,6 +1133,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::JoinWherePredicateIsElementwise
         | Rule::JoinWherePredicateIsNoSelection
         | Rule::JoinWhereTakesAPredicate
+        | Rule::JsonEncodeTakesNoBinary
         | Rule::JsonPathIsValid
         | Rule::FieldIndexIsInTheStruct
         | Rule::FieldIsOfTheStruct
@@ -1300,6 +1306,40 @@ pub(crate) fn is_made_with_an_alias(entry: &str) -> bool {
     )
 }
 
+/// Whether one of several parts holds `Binary`, each as [`holds_binary`] says of it: a part that
+/// does answers for the whole, and otherwise a part that does not say leaves the whole unsaid.
+#[must_use]
+pub fn any_holds_binary(parts: impl IntoIterator<Item = Option<bool>>) -> Option<bool> {
+    let mut all = Some(false);
+    for part in parts {
+        match part {
+            Some(true) => return Some(true),
+            Some(false) => {}
+            None => all = None,
+        }
+    }
+    all
+}
+
+/// Whether a value of `dtype` holds `Binary` at any depth, and `None` where `dtype` does not say:
+/// a `Map` and an extension dtype hold no inner dtype here, and a field whose dtype is not known
+/// is written `?`.
+#[must_use]
+pub fn holds_binary(dtype: &Dtype) -> Option<bool> {
+    match dtype {
+        Dtype::List(inner) | Dtype::Array(inner, _) => holds_binary(inner),
+        Dtype::Struct(fields) => {
+            any_holds_binary(fields.iter().map(|field| holds_binary(field.dtype())))
+        }
+        Dtype::Unclassified { name, .. } => match name.as_str() {
+            "Binary" => Some(true),
+            "Categorical" | "Enum" => Some(false),
+            _ => None,
+        },
+        _ => Some(false),
+    }
+}
+
 /// The rule that forbids `entry` to follow a value of the dtype `receiver`, if one does: Polars
 /// panics at execution on `arr.min`, `arr.max` and `reverse` of an `Array` of any inner dtype but
 /// integers and floats, on `list.mean` of a `List` of `Float16`, and on the rolling mean, median,
@@ -1333,6 +1373,9 @@ pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<Rule> {
             | "Expr.rolling_var_by",
             Dtype::Struct(_),
         ) => Some(Rule::RollingValuesAreNotAStruct),
+        ("Expr.struct.json_encode", receiver) if holds_binary(receiver) == Some(true) => {
+            Some(Rule::JsonEncodeTakesNoBinary)
+        }
         _ => None,
     }
 }
@@ -3246,6 +3289,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::JoinWherePredicateIsElementwise
         | Rule::JoinWherePredicateIsNoSelection
         | Rule::JoinWhereTakesAPredicate
+        | Rule::JsonEncodeTakesNoBinary
         | Rule::JsonPathIsValid
         | Rule::FieldIndexIsInTheStruct
         | Rule::FieldIsOfTheStruct
