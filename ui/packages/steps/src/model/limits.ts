@@ -2,9 +2,10 @@
  * @file The one list of what the step editor does not yet express of what the engine allows. Each
  * declared gap names what it covers, an entry, a position, the root of an expression, a
  * parameter, a step, a parameter of a step, the columns of a second table of a step, an expression
- * the walk gives no context, the start of a query, a kind of literal, something a document or a
- * report holds that the editor does not show, or an action on a part, and says why. The gaps of the actions are those
- * that the table in `parts.ts` states. Three tests find the others, each of the kinds that
+ * the walk gives no context, the start or the writer of a query, a kind of literal, something a
+ * document or a report holds that the editor does not show, or an action on a part, and says why.
+ * The gaps of the actions are those that the table in `parts.ts` states. Three tests find the
+ * others, each of the kinds that
  * `FOUND_BY` names for it, and fail on a gap that is found and not declared, and on a gap that is
  * declared and not found. The grid test runs the
  * model's functions for every position the engine was asked about; the census test holds every
@@ -79,6 +80,8 @@ export type Cover =
   | { readonly kind: 'literal'; readonly literal: string }
   /** A start of a query other than the connected table, which the editor does not draw. */
   | { readonly kind: 'start'; readonly start: StartView['kind'] }
+  /** The writer of a query, which the editor does not draw. */
+  | { readonly kind: 'writer' }
   /** What a document or a report holds that the editor does not show, by what it is. */
   | { readonly kind: 'shown'; readonly what: string }
   /** An action on a part that the editor draws and does not offer it on. */
@@ -99,6 +102,7 @@ export const FOUND_BY = {
   stepParameter: 'corpus',
   secondTable: 'corpus',
   start: 'corpus',
+  writer: 'corpus',
   literal: 'census',
   shown: 'census',
   action: 'parts',
@@ -133,6 +137,8 @@ export function coverKey(cover: Cover): string {
       return `secondTable ${cover.entry} ${cover.parameter}`;
     case 'start':
       return `start ${cover.start}`;
+    case 'writer':
+      return 'writer';
     case 'literal':
       return `literal ${cover.literal}`;
     case 'shown':
@@ -229,6 +235,11 @@ export const GAPS: readonly Gap[] = [
     cover: { kind: 'start', start: 'reader' },
     reason:
       'the editor does not draw a reader of a file: its inputs show no table, and no control sets the reader or its path',
+  },
+  {
+    cover: { kind: 'writer' },
+    reason:
+      'the editor does not draw a writer of a file: its steps show the table that the writer writes, and no control sets the writer or its path',
   },
   { cover: { kind: 'shown', what: 'resolution several' }, reason: SEVERAL_NOT_SHOWN },
   // The actions on the parts, which the table of parts declares where it lacks them.

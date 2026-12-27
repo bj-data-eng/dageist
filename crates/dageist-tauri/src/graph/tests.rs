@@ -23,6 +23,7 @@ use super::workspace::Workspace;
 pub(crate) mod recovery;
 #[cfg(unix)]
 mod restart;
+mod writer;
 
 /// The ids of the corpus's nodes, in the order of their ids, as the view sends them.
 pub(crate) const DOCUMENTS: &str = "00000000-0000-7000-8000-000000000001";

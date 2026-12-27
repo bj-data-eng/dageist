@@ -332,6 +332,7 @@ const fn is_root_kind(kind: EntryKind) -> bool {
     match kind {
         EntryKind::Function | EntryKind::Condition => true,
         EntryKind::Reader
+        | EntryKind::Writer
         | EntryKind::Expression
         | EntryKind::Frame
         | EntryKind::Grouping
@@ -714,10 +715,11 @@ fn shapes() -> Vec<dageist_catalog::Shape> {
 /// view draws one way each.
 fn parameter_forms() -> Vec<Value> {
     let mut forms: BTreeSet<String> = BTreeSet::new();
-    // The view holds no reader entry, so no form of a parameter of one is a form that it draws.
+    // The view holds no reader entry and no writer entry, so no form of a parameter of one is a
+    // form that it draws.
     for entry in dageist_catalog::entries()
         .iter()
-        .filter(|entry| entry.applies() != Applies::Reader)
+        .filter(|entry| !matches!(entry.applies(), Applies::Reader | Applies::Writer))
     {
         for parameter in entry
             .parameters()
@@ -837,6 +839,7 @@ fn things() -> Vec<ThingView> {
     every_variant!(ThingView;
         Step => [ThingView::Step],
         Start => [ThingView::Start],
+        Writer => [ThingView::Writer],
         Call => [ThingView::Call],
         Parameter => [ThingView::Parameter],
         Item => [ThingView::Item],

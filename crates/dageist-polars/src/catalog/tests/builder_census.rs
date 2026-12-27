@@ -413,6 +413,9 @@ fn invoke(
         .audit_lookups(entry);
     let result = match build {
         Build::Reader(build) => build(an_opened_file(), &arguments).map(drop),
+        // The builder takes the file into the plan and writes it only when the plan is
+        // collected, which the census does not do.
+        Build::Writer(build) => build(an_opened_file(), frames.left.clone(), &arguments).map(drop),
         Build::Expression(build) => {
             // `exclude` follows a selection of columns, which a literal is not.
             let receiver = if entry.id().as_str() == "Expr.exclude" {
@@ -439,7 +442,7 @@ fn invoke(
     result
 }
 
-/// An opened file, which the builder of a reader entry takes and does not read.
+/// An opened file, which the builder of a reader or a writer entry takes and does not use.
 fn an_opened_file() -> File {
     File::open(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")).expect("the crate's manifest")
 }

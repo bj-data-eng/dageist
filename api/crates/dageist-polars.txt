@@ -35,6 +35,7 @@ pub dageist_polars::catalog::Build::GroupedEnd(fn(polars_lazy::frame::LazyGroupB
 pub dageist_polars::catalog::Build::GroupedMethod(fn(polars_lazy::frame::LazyGroupBy, &dageist_polars::catalog::Arguments) -> core::result::Result<polars_lazy::frame::LazyGroupBy, dageist_engine_contract::build_error::BuildError>)
 pub dageist_polars::catalog::Build::Grouping(fn(polars_lazy::frame::LazyFrame, &dageist_polars::catalog::Arguments) -> core::result::Result<polars_lazy::frame::LazyGroupBy, dageist_engine_contract::build_error::BuildError>)
 pub dageist_polars::catalog::Build::Reader(fn(std::fs::File, &dageist_polars::catalog::Arguments) -> core::result::Result<polars_lazy::frame::LazyFrame, dageist_engine_contract::build_error::BuildError>)
+pub dageist_polars::catalog::Build::Writer(fn(std::fs::File, polars_lazy::frame::LazyFrame, &dageist_polars::catalog::Arguments) -> core::result::Result<polars_lazy::frame::LazyFrame, dageist_engine_contract::build_error::BuildError>)
 impl core::fmt::Debug for dageist_polars::catalog::Build
 pub fn dageist_polars::catalog::Build::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_polars::catalog::Conditional

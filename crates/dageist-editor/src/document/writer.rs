@@ -1,0 +1,213 @@
+//! Judging the writer of a query before the engine writes by it: which file it writes, and
+//! whether a rule refuses an argument of it or the table that it writes.
+
+use std::fmt;
+use std::path::{Path, PathBuf};
+
+use dageist_catalog::DefaultValue;
+use dageist_catalog::allowed::{forbids_written, rule_refusal_because};
+use dageist_engine_contract::{Call, Location, Refusal, Rule, Schema, Segment, Value};
+
+use super::reader::named_file;
+
+/// The parameter of a writer that names its file.
+const PATH: &str = "path";
+
+/// The `compression` of a writer and its level.
+const COMPRESSION: &str = "compression";
+const LEVEL: &str = "compression_level";
+
+/// Why a writer cannot write, and where in the writer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WriterRefusal {
+    location: Location,
+    refusal: Refusal,
+}
+
+impl WriterRefusal {
+    fn at(path: impl IntoIterator<Item = Segment>, refusal: Refusal) -> Self {
+        Self {
+            location: path.into_iter().fold(Location::of_writer(), Location::then),
+            refusal,
+        }
+    }
+
+    fn at_parameter(parameter: &str, refusal: Refusal) -> Self {
+        Self::at([Segment::Parameter(parameter.to_owned())], refusal)
+    }
+
+    /// Where, in the writer.
+    #[must_use]
+    pub const fn location(&self) -> &Location {
+        &self.location
+    }
+
+    /// Why.
+    #[must_use]
+    pub const fn refusal(&self) -> &Refusal {
+        &self.refusal
+    }
+}
+
+impl fmt::Display for WriterRefusal {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}: {}", self.location, self.refusal)
+    }
+}
+
+impl std::error::Error for WriterRefusal {}
+
+/// The absolute path of the one file that `call`, the call of a writer, writes, where no rule
+/// refuses the call or `table`, the columns and dtypes of the table that it writes. A relative
+/// path is inside `folder`, the folder of the workspace. `table` is `None` where the steps of the
+/// query give no table, and the rules on the table are then not judged.
+///
+/// The rules on a writer are judged here and not where a document is read, so that one argument
+/// that they refuse does not stop a workspace from opening. The rules on the arguments judge what
+/// the document writes. Not each argument that Python refuses has a rule: the builder of the
+/// adapter alone refuses `None` for a Boolean of a writer, as Python does.
+/// Whether the path can be written is not judged here.
+///
+/// The rules answer in an order of dageist's own: the path, the level of the codec,
+/// `row_group_size`, `data_page_size`, `metadata` and the table. Python's binding refuses a
+/// negative `row_group_size` or `data_page_size` before the codec checks the range of its level,
+/// so of a call that has both faults, dageist names the level and Python the size.
+///
+/// # Errors
+///
+/// When the call gives no path, when a rule refuses the path, another argument or a column of the
+/// table, or when the path is relative and there is no folder.
+pub fn writer_file(
+    call: &Call,
+    table: Option<&Schema>,
+    folder: Option<&Path>,
+) -> Result<PathBuf, WriterRefusal> {
+    let path = named_file(call, PATH, folder)
+        .map_err(|refusal| WriterRefusal::at_parameter(PATH, refusal))?;
+    judge_level(call)?;
+    judge_row_group_size(call)?;
+    judge_data_page_size(call)?;
+    judge_metadata(call)?;
+    if let Some(table) = table {
+        judge_table(call, table)?;
+    }
+    Ok(path)
+}
+
+/// Refuses a `compression_level` out of the range of the `compression` of the call, or, for a
+/// `compression` that takes no level, out of the range of an `Int32`, as Python takes it.
+fn judge_level(call: &Call) -> Result<(), WriterRefusal> {
+    let Some(Value::Integer(level)) = call.argument(LEVEL) else {
+        return Ok(());
+    };
+    let Some(word) = word_of(call, COMPRESSION) else {
+        return Ok(());
+    };
+    let range = match word.as_str() {
+        "gzip" => 0..=9,
+        "brotli" => 0..=11,
+        "zstd" => 1..=22,
+        _ => i64::from(i32::MIN)..=i64::from(i32::MAX),
+    };
+    if range.contains(level) {
+        return Ok(());
+    }
+    Err(WriterRefusal::at_parameter(
+        LEVEL,
+        rule_refusal_because(
+            Rule::CompressionLevelFitsTheCompression,
+            &format_args!("`compression_level` is `{level}`, with `compression` `\"{word}\"`."),
+        ),
+    ))
+}
+
+/// The word of the choice `parameter` as the call writes it, or else the default of the parameter
+/// of the entry that the call calls.
+fn word_of(call: &Call, parameter: &str) -> Option<String> {
+    if let Some(Value::Choice(word)) = call.argument(parameter) {
+        return Some(word.clone());
+    }
+    let declared = dageist_catalog::entry(call.entry_id())?
+        .parameters()
+        .iter()
+        .find(|declared| declared.name() == parameter)?;
+    match declared.default().value() {
+        DefaultValue::String(word) => Some(word),
+        _ => None,
+    }
+}
+
+/// Refuses a `row_group_size` out of the range of the row index.
+fn judge_row_group_size(call: &Call) -> Result<(), WriterRefusal> {
+    judge_integer(
+        call,
+        "row_group_size",
+        Rule::RowGroupSizeFitsTheIndex,
+        |size| u32::try_from(size).is_ok(),
+    )
+}
+
+/// Refuses a negative `data_page_size`.
+fn judge_data_page_size(call: &Call) -> Result<(), WriterRefusal> {
+    judge_integer(
+        call,
+        "data_page_size",
+        Rule::DataPageSizeIsUnsigned,
+        |size| size >= 0,
+    )
+}
+
+/// Refuses by `rule` an integer of `parameter` that `fits` does not take.
+fn judge_integer(
+    call: &Call,
+    parameter: &str,
+    rule: Rule,
+    fits: impl Fn(i64) -> bool,
+) -> Result<(), WriterRefusal> {
+    match call.argument(parameter) {
+        Some(Value::Integer(value)) if !fits(*value) => Err(WriterRefusal::at_parameter(
+            parameter,
+            rule_refusal_because(rule, &format_args!("`{parameter}` is `{value}`.")),
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// Refuses `metadata` that holds a key twice, or the key `ARROW:schema`.
+fn judge_metadata(call: &Call) -> Result<(), WriterRefusal> {
+    const METADATA: &str = "metadata";
+    let Some(Value::Pairs(pairs)) = call.argument(METADATA) else {
+        return Ok(());
+    };
+    let refused = |at: usize, rule: Rule, key: &str| {
+        WriterRefusal::at(
+            [Segment::Parameter(METADATA.to_owned()), Segment::Key(at)],
+            rule_refusal_because(rule, &format_args!("The key is `{key}`.")),
+        )
+    };
+    let mut keys = Vec::with_capacity(pairs.len());
+    for (at, (key, _)) in pairs.iter().enumerate() {
+        let Value::String(key) = key else {
+            continue;
+        };
+        if keys.contains(&key) {
+            return Err(refused(at, Rule::MetadataKeysAreNamedOnce, key));
+        }
+        if key == "ARROW:schema" {
+            return Err(refused(at, Rule::MetadataKeepsArrowSchema, key));
+        }
+        keys.push(key);
+    }
+    Ok(())
+}
+
+/// Refuses the first column of `table` that the writer cannot write.
+fn judge_table(call: &Call, table: &Schema) -> Result<(), WriterRefusal> {
+    for column in table.columns() {
+        if let Some((rule, words)) = forbids_written(call.entry_id(), column.name(), column.dtype())
+        {
+            return Err(WriterRefusal::at([], rule_refusal_because(rule, &words)));
+        }
+    }
+    Ok(())
+}

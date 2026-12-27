@@ -47,12 +47,16 @@ impl fmt::Display for StepId {
     }
 }
 
-/// One step of the way from a step to the thing inside it, or from the document to its start.
+/// One step of the way from a step to the thing inside it, or from the document to its start or
+/// its writer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Segment {
     /// The start of the query, which gives the table of the first step. A way that begins with
     /// it stands in no step.
     Start,
+    /// The writer of the query, which writes the table of the last step. A way that begins with
+    /// it stands in no step.
+    Writer,
     /// The argument for a parameter, by Python's name for it.
     Parameter(String),
     /// An item of a list.
@@ -70,8 +74,8 @@ pub enum Segment {
     Method(usize),
 }
 
-/// A location in a document: a step, then the way down through its arguments, or the start of
-/// the query.
+/// A location in a document: a step, then the way down through its arguments, or the start or the
+/// writer of the query.
 ///
 /// The way is as long as it needs to be: `named_exprs`, the value of its
 /// first pair, the third method of that expression, the argument `other` of that
@@ -105,6 +109,18 @@ impl Location {
     #[must_use]
     pub fn is_of_start(&self) -> bool {
         self.index.is_none() && self.path.first() == Some(&Segment::Start)
+    }
+
+    /// The location of the writer of the query.
+    #[must_use]
+    pub fn of_writer() -> Self {
+        Self::default().then(Segment::Writer)
+    }
+
+    /// Whether the location is the writer of the query or a thing inside it.
+    #[must_use]
+    pub fn is_of_writer(&self) -> bool {
+        self.index.is_none() && self.path.first() == Some(&Segment::Writer)
     }
 
     /// Where the step is in the document, counted from zero. `None` for a
@@ -162,7 +178,7 @@ impl fmt::Display for Location {
         match (&self.step, self.index) {
             (Some(id), _) => write!(formatter, "step {:?}", id.as_str())?,
             (None, Some(index)) => write!(formatter, "step number {}", index.saturating_add(1))?,
-            (None, None) if self.is_of_start() => {}
+            (None, None) if self.is_of_start() || self.is_of_writer() => {}
             (None, None) => formatter.write_str("the document")?,
         }
         for (at, segment) in self.path.iter().enumerate() {
@@ -172,6 +188,12 @@ impl fmt::Display for Location {
                         formatter.write_str(", ")?;
                     }
                     formatter.write_str("the start")?;
+                }
+                Segment::Writer => {
+                    if self.step.is_some() || self.index.is_some() || at > 0 {
+                        formatter.write_str(", ")?;
+                    }
+                    formatter.write_str("the writer")?;
                 }
                 Segment::Parameter(name) => write!(formatter, ", {name}")?,
                 Segment::Item(item) => write!(formatter, " item {}", item.saturating_add(1))?,

@@ -45,6 +45,18 @@
 //! )
 //! ```
 //!
+//! A query that ends in a writer writes the table of its last step to a file, by its last call:
+//!
+//! ```text
+//! (
+//!     lf
+//!     .head(5)
+//!     .sink_parquet("data/first.parquet", compression="gzip")
+//! )
+//! ```
+//!
+//! A call after a writer is refused, as is a writer on the first table of a function of tables.
+//!
 //! Python reads a path that holds `*`, `?` or `[` as a pattern. A reader that has `glob`, such as
 //! `pl.scan_parquet`, writes such a path with `glob=False`; reading drops `glob=False` and refuses
 //! another `glob`. A reader that has no `glob`, `pl.scan_ndjson`, writes each of these characters

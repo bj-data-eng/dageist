@@ -33,7 +33,8 @@ const fn next_applies(applies: Applies) -> Option<Applies> {
         Applies::Grouped => Some(Applies::Function),
         Applies::Function => Some(Applies::Condition),
         Applies::Condition => Some(Applies::Reader),
-        Applies::Reader => None,
+        Applies::Reader => Some(Applies::Writer),
+        Applies::Writer => None,
     }
 }
 

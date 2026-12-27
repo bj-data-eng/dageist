@@ -163,6 +163,16 @@ impl Report {
         &self.steps
     }
 
+    /// The columns and dtypes of the table that the query gives, which its writer writes: that of
+    /// the last step, or of the table that a document of no step is run on. `None` where a step
+    /// is refused, incomplete or not run.
+    #[must_use]
+    pub fn table_schema(&self) -> Option<&Schema> {
+        self.steps
+            .last()
+            .map_or(Some(&self.source), StepReport::schema)
+    }
+
     /// The output plan attached to this report.
     ///
     /// A run attaches the table the last step gives, or the starting

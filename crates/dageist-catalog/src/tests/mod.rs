@@ -24,5 +24,6 @@ mod sample;
 mod shapes;
 mod timezones;
 mod week_mask;
+mod writers;
 mod writes;
 mod zfill_width;

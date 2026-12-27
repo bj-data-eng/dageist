@@ -34,6 +34,9 @@ mod engine_stop;
 #[path = "session/start.rs"]
 mod start;
 
+#[path = "session/writer.rs"]
+mod writer;
+
 fn engine() -> &'static InProcessEngine {
     static ENGINE: OnceLock<InProcessEngine> = OnceLock::new();
     ENGINE.get_or_init(InProcessEngine::new)

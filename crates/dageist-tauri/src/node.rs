@@ -163,9 +163,11 @@ fn from_workings<T>(
     let (mut workings, stage) = work_out()?;
     let worked = workings.take(node).unwrap_or_default();
     let bindings = worked.bindings.ok_or_else(|| {
+        // A refused writer stops no step, so it is no reason here.
         let why = worked
             .problems
             .iter()
+            .filter(|problem| !matches!(problem, dageist::Problem::WriterRefused(_)))
             .map(ToString::to_string)
             .collect::<Vec<_>>()
             .join("; ");

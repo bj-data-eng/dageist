@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use dageist::WorkedCache;
-use dageist_editor::document::{Outcome, Start};
+use dageist_editor::document::{Outcome, Start, Writer};
 use dageist_engine_contract::polars::{
     DateParseError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
     QueryError, QuestionContext, RangeCount, RangeError, RangeRequest, TemporalDtype,
@@ -17,8 +17,9 @@ use dageist_engine_contract::polars::{
 use dageist_engine_contract::{
     Call, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
     DocumentMode, Dtype, EngineContext, EngineError, FileFormat, Frame as EngineFrame, FrameCache,
-    FrameCacheGeneration, InputDescription, InputError, Inputs, LiteralValue, OperationResult,
-    ParkedFrame, Preview, Scalar, StepDecision, StepId, TimeZonePolicy, WalkTurn,
+    FrameCacheGeneration, InputDescription, InputError, Inputs, LiteralValue, NamedArgument,
+    OperationResult, ParkedFrame, Preview, Scalar, StepDecision, StepId, TimeZonePolicy, Value,
+    WalkTurn,
 };
 use dageist_graph::{InputKind, InputName, Parameter, ParameterName, Reference, Slot};
 
@@ -692,6 +693,64 @@ fn equal_document_content_reuses_work_even_as_revisions_advance() {
         [],
         "the other content still hits"
     );
+}
+
+/// The writer of `path` in the query of `transform`, or no writer for `None`.
+fn set_writer(session: &mut Session, transform: &NodeId, path: Option<&str>) {
+    let writer = path.map(|path| {
+        Writer::new(
+            StepId::new("sink_parquet").unwrap(),
+            Call::from_parts(
+                "LazyFrame.sink_parquet",
+                vec![NamedArgument::new("path", Value::Path(path.to_owned()))],
+            ),
+        )
+        .unwrap()
+    });
+    let revision = session.document(transform).unwrap().1;
+    session
+        .edit_document(transform, revision, |document| document.with_writer(writer))
+        .unwrap()
+        .unwrap();
+}
+
+#[test]
+fn an_edit_of_the_writer_alone_keeps_the_work_and_judges_the_writer_again() {
+    let mut fixture = Fixture::new();
+    let engine = TestEngine::new();
+    fixture.result(&engine, &["22"]);
+    fixture.assert_cold_walk(&engine, 0);
+
+    let changed = fixture.changed.clone();
+    for path in [Some("/out.parquet"), Some("/other.parquet"), None] {
+        set_writer(&mut fixture.session, &changed, path);
+        fixture.result(&engine, &["22"]);
+        assert_eq!(
+            engine.take_observations(),
+            [],
+            "{path:?} reads no file and resolves no schema"
+        );
+    }
+
+    // A writer that a rule refuses is reported on the kept work too, and the work stays.
+    set_writer(&mut fixture.session, &changed, Some("../out.parquet"));
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    let (worked, _) = fixture
+        .session
+        .work_out_cached(EngineContext::new(&engine, &request), &fixture.cache)
+        .unwrap();
+    let worked = worked.node(&changed).unwrap();
+    assert!(
+        matches!(
+            worked.problems.as_slice(),
+            [dageist::Problem::WriterRefused(refusal)]
+                if refusal.location().is_of_writer()
+        ),
+        "{:?}",
+        worked.problems
+    );
+    assert!(worked.columns.is_some() && worked.report.is_some());
+    assert_eq!(engine.take_observations(), []);
 }
 
 #[test]

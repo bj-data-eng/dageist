@@ -33,6 +33,8 @@
 //!   asked of a case that holds one.
 //! - [`window_size`] reads the size of what `rolling` and `group_by_dynamic` of a table make before
 //!   Polars is asked of a case that holds one.
+//! - [`write_size`] counts the bytes of the file of a writer and of its compression level before
+//!   Polars is asked of a case that writes one.
 //! - [`timezones`] are the strings a time zone is written as: every name of the zone database the
 //!   contract pins, its misspellings, and the fixed offsets by the rule that writes one.
 //! - [`axes`] are what the catalogue and the tables give a grid to cross: methods, parameters by
@@ -73,6 +75,7 @@ pub mod timezones;
 pub mod two_tables;
 pub mod window_size;
 pub mod world;
+pub mod write_size;
 
 /// Supplies the production editor's in-process questions for one fuzz operation.
 pub fn with_questions<T>(run: impl FnOnce(QuestionContext<'_>) -> T) -> T {

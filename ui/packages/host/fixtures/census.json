@@ -863,6 +863,10 @@
       "statement": "`comment_prefix` must not be empty, because each line begins with the empty string and would be a comment. Write the characters that begin a comment line, or remove `comment_prefix`."
     },
     {
+      "name": "compression-level-fits-the-compression",
+      "statement": "`compression_level` must be `0..=9` for `gzip`, `0..=11` for `brotli` and `1..=22` for `zstd`, and an `Int32` for a `compression` that takes no level, because Python refuses another level or writes a different one. Write a level in that range, or remove `compression_level`."
+    },
+    {
       "name": "concat-arr-meets-one-dtype",
       "statement": "The expressions of `concat_arr` must have one inner dtype, time unit and `Decimal` precision, and a literal without an explicit dtype stands only beside such literals, all integers or all floats. Cast them to one dtype."
     },
@@ -885,6 +889,10 @@
     {
       "name": "csv-byte-is-one-byte",
       "statement": "`separator` and `eol_char` must be one byte each, and `quote_char` one byte or empty, because Polars splits a CSV file at single bytes. Write one ASCII character."
+    },
+    {
+      "name": "data-page-size-is-unsigned",
+      "statement": "`data_page_size` must not be negative, because Python takes it as an unsigned integer. Write `0` or a larger integer, or remove `data_page_size`."
     },
     {
       "name": "date-diff-takes-dates-or-times",
@@ -1079,6 +1087,14 @@
       "statement": "`match_to_schema` casts a column to the dtype of `schema` only from `Null`, between a naive and a `UTC` `Datetime` of one time unit, or under `upcast`: to an integer that holds every value of the column's dtype (`integer_cast`), or to a wider float (`float_cast`). It casts a `List` column by its inner dtype in the same cases. Give the column's dtype in `schema`, set `integer_cast` or `float_cast` to `upcast`, or cast the column in a step before."
     },
     {
+      "name": "metadata-keeps-arrow-schema",
+      "statement": "`metadata` must hold no key `ARROW:schema`, because Polars reads the schema of the file from that key, and a value there can give a file that Polars cannot read. Write the entry under another key."
+    },
+    {
+      "name": "metadata-keys-are-named-once",
+      "statement": "`metadata` must name each key once, as a Python `dict` holds a key once. Remove one of the two entries of the key."
+    },
+    {
       "name": "moment-is-not-shifted-in-an-open-number",
       "statement": "An integer or float literal, or an expression of such literals, given as `fill_value` of `shift` on a `Date`, `Datetime`, `Duration` or `Time` expression must have an explicit dtype. Give it one, or remove `fill_value`."
     },
@@ -1129,6 +1145,10 @@
     {
       "name": "parameter-takes-one-value",
       "statement": "The parameter must be a scalar, and the result of a method such as `head`, `filter` or `unique` is not a scalar. Write a literal, or an aggregation such as `sum` or `first`."
+    },
+    {
+      "name": "parquet-struct-has-a-field",
+      "statement": "A table written to Parquet must hold no `Struct` with no field, at any depth, because Parquet has no group without a field. Remove the column, or give the `Struct` a field."
     },
     {
       "name": "path-does-not-begin-with-a-tilde",
@@ -1217,6 +1237,10 @@
     {
       "name": "row-count-is-unsigned",
       "statement": "A count of rows or of lines must not be negative, because Python takes it as an unsigned integer. Write `0` or a larger integer, or remove the argument."
+    },
+    {
+      "name": "row-group-size-fits-the-index",
+      "statement": "`row_group_size` must be `0 <= n <= 2^32 - 1`, because Polars counts the rows of a row group in a `UInt32`. Write an integer in that range, or remove `row_group_size`."
     },
     {
       "name": "row-index-name-is-no-line-column",
@@ -1574,6 +1598,7 @@
   "thingKinds": [
     "step",
     "start",
+    "writer",
     "call",
     "parameter",
     "item",

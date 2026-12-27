@@ -3,7 +3,7 @@
 
 use super::VERSION;
 use super::json::Json;
-use super::model::{Document, Start, Step};
+use super::model::{Document, Start, Step, Writer};
 use dageist_engine_contract::{Call, Expression, Root, Value};
 
 impl Document {
@@ -37,6 +37,10 @@ impl Document {
             "steps".to_owned(),
             Json::Array(self.steps().iter().map(step).collect()),
         ));
+        fields.extend(
+            self.writer()
+                .map(|writer| ("writer".to_owned(), written_writer(writer))),
+        );
         Json::Object(fields)
     }
 }
@@ -58,6 +62,14 @@ fn start(start: &Start) -> Option<Json> {
             ]),
         )])),
     }
+}
+
+/// The value of `writer`.
+fn written_writer(writer: &Writer) -> Json {
+    Json::Object(vec![
+        entry("id", Json::String(writer.id().as_str().to_owned())),
+        entry("call", call(writer.call())),
+    ])
 }
 
 /// How many arrays and objects `step` opens inside each other when written,

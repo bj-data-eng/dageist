@@ -12,7 +12,7 @@ use super::VERSION;
 use super::error::{CallPosition, Cause, DocumentRefusal, ReadError, Segment};
 use super::json::{Json, Number};
 use super::model::{
-    Document, Reader, Start, Step, check_position, checked_call, checked_expression,
+    Document, Reader, Start, Step, Writer, check_position, checked_call, checked_expression,
 };
 use dageist_engine_contract::{Call, Expression, Root, StepId, Value};
 use dageist_engine_contract::{DocumentDtype, TimeZonePolicy};
@@ -22,7 +22,9 @@ impl Document {
     /// which is the policy the engine that executes the document resolves them under.
     ///
     /// The JSON is an object of the fields `version`, which is 1, and `steps`, and may have
-    /// `start`. A document without `start` starts from the connected table. `start` is an object
+    /// `start` and `writer`. A document without `start` starts from the connected table, and one
+    /// without `writer` ends in no writer. `writer` is `{ "id": …, "call": … }`, a writer of a
+    /// file, whose identifier no step and no reader has. `start` is an object
     /// of one key, which says what the query starts from: `empty`, an empty table, given `{}`,
     /// or `reader`, given `{ "id": …, "call": … }`, a reader of a file, whose identifier no
     /// step has.
@@ -120,7 +122,14 @@ fn read_document(json: &Json, policy: TimeZonePolicy) -> Result<Document, Docume
             )));
         }
     }
-    let entries = object("the document", json, &["version", "start", "steps"])?;
+    let entries = object(
+        "the document",
+        json,
+        &["version", "start", "steps", "writer"],
+    )?;
+    let writer = find(entries, "writer")
+        .map(|json| read_writer(json, policy).map_err(|refusal| refusal.under(Segment::Writer)))
+        .transpose()?;
     let start = match find(entries, "start") {
         None => Start::ConnectedTable,
         Some(json) => read_start(json, policy).map_err(|refusal| refusal.under(Segment::Start))?,
@@ -130,7 +139,17 @@ fn read_document(json: &Json, policy: TimeZonePolicy) -> Result<Document, Docume
         .enumerate()
         .map(|(at, step)| read_step(at, step, policy))
         .collect::<Result<Vec<_>, _>>()?;
-    Document::new(steps)?.with_start(start)
+    Document::new(steps)?.with_start(start)?.with_writer(writer)
+}
+
+/// The value of `writer`: an object of the identifier and the call. A refusal is at a location
+/// relative to the writer.
+fn read_writer(json: &Json, policy: TimeZonePolicy) -> Result<Writer, DocumentRefusal> {
+    let fields = object("`writer`", json, &["id", "call"])?;
+    let id = string("id", field(fields, "id")?)?;
+    let id = StepId::new(id).map_err(|_| DocumentRefusal::new(Cause::EmptyStepId))?;
+    let call = read_call(field(fields, "call")?, CallPosition::Writer, policy)?;
+    Writer::new(id, call)
 }
 
 /// The value of `start`: an object of one key, which names what the query starts from. A refusal

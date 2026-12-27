@@ -332,6 +332,7 @@ fn reason(entry: &Entry) -> &'static str {
         Applies::Grouped => "the batch has no complete grouped step",
         Applies::Condition => "the batch has no complete conditional expression",
         Applies::Reader => "the batch reads no file",
+        Applies::Writer => "the batch writes no file",
     }
 }
 

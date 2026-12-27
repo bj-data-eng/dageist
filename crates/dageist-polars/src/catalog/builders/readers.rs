@@ -10,12 +10,12 @@ use dageist_catalog::choices::{CSV_ENCODING, EXTRA_COLUMNS, MISSING_COLUMNS};
 use polars::prelude::{
     CastColumnsPolicy, CsvEncoding, DslBuilder, ExtraColumnsPolicy, HiveOptions, IpcScanOptions,
     LazyCsvReader, LazyFileListReader, LazyFrame, LazyJsonLineReader, MissingColumnsPolicy,
-    NullValues, ParallelStrategy, ParquetOptions, PolarsError, RowIndex, ScanSources, Schema,
-    Slice, UnifiedScanArgs,
+    NullValues, ParallelStrategy, ParquetOptions, RowIndex, ScanSources, Schema, Slice,
+    UnifiedScanArgs,
 };
 
 use super::super::{Argument, Arguments, BuildError, backend_error};
-use super::reading::{boolean_or_none, name_of, unsigned};
+use super::reading::{binding_boolean, boolean_or_none, count, name_of, unsigned, wrapper_refused};
 
 /// `pl.scan_csv` of a file, which Python scans as the opened file of a Python file object is
 /// scanned, so that the path is no pattern. Each argument is taken as Python's wrapper and binding
@@ -155,25 +155,6 @@ fn computed(arguments: &Arguments, parameter: &'static str) -> Result<Option<boo
         None => Ok(None),
         Some(_) => boolean_or_none(arguments, parameter, false),
     }
-}
-
-/// A refusal of an argument of a reader, as Python refuses it.
-fn wrapper_refused(message: String) -> BuildError {
-    backend_error(PolarsError::InvalidOperation(message.into()))
-}
-
-/// The Boolean of a parameter that Python's binding takes as a `bool`, which refuses `None`, or
-/// `default` where the call does not give it.
-fn binding_boolean(
-    arguments: &Arguments,
-    parameter: &'static str,
-    default: bool,
-) -> Result<bool, BuildError> {
-    boolean_or_none(arguments, parameter, default)?.ok_or_else(|| BuildError::WrongKind {
-        parameter: parameter.into(),
-        expected: format!("{}, `True` or `False`", KindName::Boolean).into(),
-        found: "`None`".into(),
-    })
 }
 
 /// `pl.scan_ndjson` of a file, which Python scans as the opened file of a Python file object is
@@ -323,23 +304,6 @@ fn python_scan_args(arguments: &Arguments, cache: bool) -> Result<UnifiedScanArg
 /// The first `n_rows` rows of the file, where `n_rows` is given.
 fn pre_slice(arguments: &Arguments) -> Result<Option<Slice>, BuildError> {
     Ok(count(arguments, "n_rows")?.map(|len| Slice::from((0_i64, len))))
-}
-
-/// The count of rows or of lines given for `parameter`, which Python takes as an unsigned
-/// integer, where it is given.
-fn count(arguments: &Arguments, parameter: &'static str) -> Result<Option<usize>, BuildError> {
-    match arguments.get(parameter) {
-        None => Ok(None),
-        Some(Argument::Integer(count)) => {
-            usize::try_from(*count)
-                .map(Some)
-                .map_err(|_| BuildError::OutOfRange {
-                    parameter: parameter.into(),
-                    expected: format!("{} `0 <= n <= 2^64 - 1`", KindName::Integer).into(),
-                })
-        }
-        Some(other) => Err(Arguments::wrong(parameter, KindName::Integer.name(), other)),
-    }
 }
 
 /// The row index that `row_index_name` and `row_index_offset` give. Python passes the offset only

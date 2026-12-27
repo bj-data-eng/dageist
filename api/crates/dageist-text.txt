@@ -3,6 +3,8 @@
 
 pub mod dageist_text
 pub enum dageist_text::Problem
+pub dageist_text::Problem::AfterTheWriter
+pub dageist_text::Problem::AfterTheWriter::entry: &'static str
 pub dageist_text::Problem::CallWithoutName
 pub dageist_text::Problem::Dtype(dageist_engine_contract::dtype::DtypeError)
 pub dageist_text::Problem::EagerSelect

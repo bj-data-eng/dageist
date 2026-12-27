@@ -83,6 +83,9 @@ title = "Condition · when, then, otherwise"
 [families.readers]
 title = "Readers · scan_csv, scan_ipc, scan_lines, scan_ndjson, scan_parquet"
 
+[families.writers]
+title = "Writers · sink_parquet"
+
 [dtypes.any]
 name = "any"
 hint = "every dtype"
@@ -2297,6 +2300,90 @@ hint = "columns to select"
 [entries."LazyFrame.select_seq".parameters.named_exprs]
 name = "named_exprs"
 hint = "more columns to select, each named by its keyword"
+
+[entries."LazyFrame.sink_parquet"]
+name = "sink_parquet"
+hint = "write the table of the query to a Parquet file"
+
+[entries."LazyFrame.sink_parquet".parameters.path]
+name = "path"
+hint = "path of the file that is written, inside the workspace or absolute"
+
+[entries."LazyFrame.sink_parquet".parameters.compression]
+name = "compression"
+hint = "codec of the data pages"
+
+[entries."LazyFrame.sink_parquet".parameters.compression.choices]
+lz4 = "lz4"
+uncompressed = "uncompressed"
+snappy = "snappy"
+gzip = "gzip"
+brotli = "brotli"
+zstd = "zstd"
+
+[entries."LazyFrame.sink_parquet".parameters.compression_level]
+name = "compression_level"
+hint = "level of the codec, for `gzip`, `brotli` and `zstd`"
+
+[entries."LazyFrame.sink_parquet".parameters.statistics]
+name = "statistics"
+hint = "`min`, `max` and `null_count` of each column chunk"
+
+[entries."LazyFrame.sink_parquet".parameters.row_group_size]
+name = "row_group_size"
+hint = "rows of each row group; `0` or unset leaves the size to Polars"
+
+[entries."LazyFrame.sink_parquet".parameters.data_page_size]
+name = "data_page_size"
+hint = "target size of each data page, in bytes"
+
+[entries."LazyFrame.sink_parquet".parameters.maintain_order]
+name = "maintain_order"
+hint = "rows in the order of the table"
+
+[entries."LazyFrame.sink_parquet".parameters.storage_options]
+name = "storage_options"
+hint = "options of a connection to cloud storage"
+
+[entries."LazyFrame.sink_parquet".parameters.credential_provider]
+name = "credential_provider"
+hint = "function that gives cloud credentials"
+
+[entries."LazyFrame.sink_parquet".parameters.sync_on_close]
+name = "sync_on_close"
+hint = "file synchronised to disk before it is closed"
+
+[entries."LazyFrame.sink_parquet".parameters.metadata]
+name = "metadata"
+hint = "key-value metadata of the file"
+
+[entries."LazyFrame.sink_parquet".parameters.arrow_schema]
+name = "arrow_schema"
+hint = "Arrow schema written instead of the schema of the table"
+
+[entries."LazyFrame.sink_parquet".parameters.encryption]
+name = "encryption"
+hint = "Parquet modular encryption"
+
+[entries."LazyFrame.sink_parquet".parameters.mkdir]
+name = "mkdir"
+hint = "missing folders of the path made"
+
+[entries."LazyFrame.sink_parquet".parameters.lazy]
+name = "lazy"
+hint = "plan returned without execution"
+
+[entries."LazyFrame.sink_parquet".parameters.engine]
+name = "engine"
+hint = "Polars engine that runs the plan"
+
+[entries."LazyFrame.sink_parquet".parameters.optimizations]
+name = "optimizations"
+hint = "optimizer passes of the plan"
+
+[entries."LazyFrame.sink_parquet".parameters.sinked_paths_callback]
+name = "sinked_paths_callback"
+hint = "function called with the paths that are written"
 
 [entries."LazyFrame.slice"]
 name = "slice"

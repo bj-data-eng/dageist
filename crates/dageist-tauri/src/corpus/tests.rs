@@ -138,8 +138,8 @@ fn held() -> &'static [Fact] {
     FACTS.get_or_init(|| facts(&documents()))
 }
 
-/// The calls of a document: the reader of its start, its steps, and each root call and method
-/// of every expression inside them.
+/// The calls of a document: the reader of its start, its steps, its writer, and each root call and
+/// method of every expression inside them.
 fn calls_of(document: &Document) -> Vec<&Call> {
     fn in_value<'a>(value: &'a Value, found: &mut Vec<&'a Call>) {
         match value {
@@ -175,6 +175,9 @@ fn calls_of(document: &Document) -> Vec<&Call> {
         for call in step.calls() {
             in_call(call, &mut found);
         }
+    }
+    if let Some(writer) = document.writer() {
+        in_call(writer.call(), &mut found);
     }
     found
 }
@@ -275,7 +278,8 @@ fn every_root_function_and_every_call_of_a_condition_is_held_where_the_engine_al
             | Applies::Function
             | Applies::Frame
             | Applies::Grouped
-            | Applies::Reader => {}
+            | Applies::Reader
+            | Applies::Writer => {}
         }
     }
 }
@@ -478,35 +482,44 @@ fn the_corpus_holds_each_outcome_of_a_step_each_state_of_its_rows_and_each_cause
     assert_eq!(rows, words("rowsStates"));
 }
 
+/// Why no document of the corpus is refused by a rule of a writer.
+const WRITER_RULE: &str = "a rule of a writer refuses a writer, and no report of a step holds it; the editor's tests and the grids of sink_parquet hold each rule of a writer";
+
 /// The rules that no document of the corpus is refused by, each with why. The offers give a call
 /// three rules at its insertion point and the walk the others the corpus meets, among them those of
 /// a pattern, a duration, a time zone, a range, a join's keys, a window given a count of values, a
 /// replacement and two `Datetime`s of different time zones, for each of which a document is made by
 /// editing one that is allowed. These are the rest.
 const NOT_HELD: &[(&str, &str)] = &[
+    ("compression-level-fits-the-compression", WRITER_RULE),
+    ("row-group-size-fits-the-index", WRITER_RULE),
+    ("data-page-size-is-unsigned", WRITER_RULE),
+    ("metadata-keys-are-named-once", WRITER_RULE),
+    ("metadata-keeps-arrow-schema", WRITER_RULE),
+    ("parquet-struct-has-a-field", WRITER_RULE),
     (
         "path-does-not-begin-with-a-tilde",
-        "a rule of the path of a reader refuses a start, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
+        "a rule of the path of a reader or a writer refuses a start or a writer, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
     ),
     (
         "path-has-no-parent-part",
-        "a rule of the path of a reader refuses a start, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
+        "a rule of the path of a reader or a writer refuses a start or a writer, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
     ),
     (
         "path-is-not-a-url",
-        "a rule of the path of a reader refuses a start, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
+        "a rule of the path of a reader or a writer refuses a start or a writer, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
     ),
     (
         "path-is-not-empty",
-        "a rule of the path of a reader refuses a start, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
+        "a rule of the path of a reader or a writer refuses a start or a writer, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
     ),
     (
         "relative-path-has-plain-parts",
-        "a rule of the path of a reader refuses a start, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
+        "a rule of the path of a reader or a writer refuses a start or a writer, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
     ),
     (
         "relative-path-needs-a-workspace",
-        "a rule of the path of a reader refuses a start, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
+        "a rule of the path of a reader or a writer refuses a start or a writer, and no report of a step holds it; the catalogue's and the editor's tests hold each rule of a path",
     ),
     (
         "row-count-is-unsigned",

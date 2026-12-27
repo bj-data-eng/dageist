@@ -36,6 +36,7 @@ pub dageist::Problem::SchemaResolutionFailed(alloc::string::String)
 pub dageist::Problem::StartRefused(dageist_editor::document::reader::ReaderRefusal)
 pub dageist::Problem::StepsStopped
 pub dageist::Problem::TableBesideStart
+pub dageist::Problem::WriterRefused(dageist_editor::document::writer::WriterRefusal)
 impl core::fmt::Display for dageist::Problem
 pub fn dageist::Problem::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist::SavedError

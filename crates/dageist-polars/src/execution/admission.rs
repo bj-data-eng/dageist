@@ -105,6 +105,13 @@ pub(crate) fn reader(call: &Call) -> Result<&'static Entry, AdmissionError> {
     checked(call, CallPosition::Reader).map_err(|error| error.under(Segment::Start))
 }
 
+/// The entry of `call`, the call of the writer of a query, admitted as a step's calls are. A
+/// refusal names its location in the writer.
+#[cfg(feature = "test-util")]
+pub(crate) fn writer(call: &Call) -> Result<&'static Entry, AdmissionError> {
+    checked(call, CallPosition::Writer).map_err(|error| error.under(Segment::Writer))
+}
+
 pub(super) fn validate(step: &AllowedStep<'_>) -> Result<(), AdmissionError> {
     group(step.call, step.methods).map_err(|mut error| {
         error.location = error.location.in_step(step.index, Some(step.id.clone()));

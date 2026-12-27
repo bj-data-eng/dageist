@@ -93,6 +93,7 @@ impl WireLocation {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum WireSegment {
     Start {},
+    Writer {},
     Parameter { name: String },
     Item { index: u64 },
     Key { index: u64 },
@@ -105,6 +106,7 @@ impl WireSegment {
     fn from_model(segment: &Segment) -> Result<Self, ModelError> {
         Ok(match segment {
             Segment::Start => Self::Start {},
+            Segment::Writer => Self::Writer {},
             Segment::Parameter(name) => Self::Parameter { name: name.clone() },
             Segment::Item(index) => Self::Item {
                 index: encode_index("path item index", *index)?,
@@ -125,6 +127,7 @@ impl WireSegment {
     fn into_model(self) -> Result<Segment, ModelError> {
         Ok(match self {
             Self::Start {} => Segment::Start,
+            Self::Writer {} => Segment::Writer,
             Self::Parameter { name } => Segment::Parameter(name),
             Self::Item { index } => Segment::Item(decode_index("path item index", index)?),
             Self::Key { index } => Segment::Key(decode_index("path key index", index)?),

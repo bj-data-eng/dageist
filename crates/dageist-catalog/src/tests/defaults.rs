@@ -188,6 +188,9 @@ fn every_default_the_catalogue_writes_is_parsed_as_the_value_its_argument_kind_h
                 (Kind::Boolean, DefaultValue::Booleans(_)) => {
                     assert_eq!(parameter.shape(), Shape::Many, "{context}");
                 }
+                // A held parameter's default is never read, such as `DEFAULT_QUERY_OPT_FLAGS` of
+                // `optimizations`.
+                (Kind::Held(_), DefaultValue::Other) => {}
                 (_, DefaultValue::Other) => panic!("{context}: a default that is not read"),
                 (_, DefaultValue::Required) => {
                     assert_eq!(parameter.default(), ParameterDefault::Required, "{context}");

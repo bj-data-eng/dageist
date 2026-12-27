@@ -68,7 +68,7 @@ impl std::error::Error for ReaderRefusal {}
 /// When the call gives no path, when a rule refuses the path or another argument, or when the path
 /// is relative and there is no folder.
 pub fn reader_file(call: &Call, folder: Option<&Path>) -> Result<PathBuf, ReaderRefusal> {
-    let path = path_of(call, folder)?;
+    let path = named_file(call, SOURCE, folder).map_err(ReaderRefusal::at_the_source)?;
     // The arguments in the order in which Python refuses them: the bytes and the policies that
     // the wrapper of `scan_csv` checks, then the `infer_schema_length` below 1 that the wrapper
     // and then the binding of `scan_ndjson` refuse before any other argument, then the unsigned
@@ -94,22 +94,25 @@ pub fn reader_file(call: &Call, folder: Option<&Path>) -> Result<PathBuf, Reader
     Ok(path)
 }
 
-/// The absolute path that `source` names, or the refusal of its text.
-fn path_of(call: &Call, folder: Option<&Path>) -> Result<PathBuf, ReaderRefusal> {
-    let Some(Value::Path(text)) = call.argument(SOURCE) else {
+/// The absolute path that the parameter `parameter` of `call`, the call of a reader or a writer,
+/// names, or the refusal of its text. A relative path is inside `folder`.
+pub(super) fn named_file(
+    call: &Call,
+    parameter: &'static str,
+    folder: Option<&Path>,
+) -> Result<PathBuf, Refusal> {
+    let Some(Value::Path(text)) = call.argument(parameter) else {
         let missing = BuildError::Missing {
-            parameter: SOURCE.into(),
+            parameter: parameter.into(),
         };
-        return Err(ReaderRefusal::at_the_source(Refusal::structure(
-            missing.to_string(),
-        )));
+        return Err(Refusal::structure(missing.to_string()));
     };
     let refused = |rule: Rule| {
-        ReaderRefusal::at_the_source(if text.is_empty() {
+        if text.is_empty() {
             rule_refusal(rule)
         } else {
             rule_refusal_because(rule, &format_args!("The path is `{text}`."))
-        })
+        }
     };
     if let Some(rule) = path_refused(text) {
         return Err(refused(rule));

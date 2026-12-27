@@ -39,6 +39,11 @@ pub(super) fn by_structure(
                 "`{id}` reads the file of the start of a query, and stands in no expression"
             )));
         }
+        (Applies::Writer, _) => {
+            return Some(Refusal::structure(format!(
+                "`{id}` writes the file at the end of a query, and stands in no expression"
+            )));
+        }
         (Applies::Expression, After::Value { .. }) => {}
         (Applies::Expression, After::Root) => {
             return Some(Refusal::structure(format!(

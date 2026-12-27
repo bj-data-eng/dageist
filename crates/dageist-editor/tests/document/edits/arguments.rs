@@ -935,7 +935,7 @@ fn a_week_mask_is_added_as_the_seven_days_that_polars_takes_without_one() {
 }
 
 /// A step that holds a call of `entry` with no argument, and the `Location` of the call. `None` for
-/// a reader entry, which stands in no step.
+/// a reader or a writer entry, which stands in no step.
 fn bare(entry: &Entry) -> Option<(Json, Location)> {
     let id = entry.id().as_str();
     let grouped = |begins: &str, methods: Vec<Json>| {
@@ -999,7 +999,7 @@ fn bare(entry: &Entry) -> Option<(Json, Location)> {
             grouped("LazyFrame.group_by", vec![call(id, json!({}))]),
             method(0),
         ),
-        EntryKind::Reader => return None,
+        EntryKind::Reader | EntryKind::Writer => return None,
     })
 }
 

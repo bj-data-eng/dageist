@@ -7,7 +7,7 @@ use dageist_catalog::{
 };
 use dageist_editor::allowed::Literal as EditorLiteral;
 use dageist_editor::document::{
-    Document, DocumentRefusal, Reader, Start, Step, checked_call, checked_expression,
+    Document, DocumentRefusal, Reader, Start, Step, Writer, checked_call, checked_expression,
     value_from_literal,
 };
 use dageist_engine_contract::{
@@ -25,7 +25,9 @@ use crate::spans::{self, CallSpans, ExpressionSpans, Parts, ValueSpans};
 ///
 /// The source text is a sequence of method calls on the table of the start: `lf`, the connected
 /// table, `pl.LazyFrame()`, an empty table, or a reader such as `pl.scan_parquet("a.parquet")`.
-/// `pl.select(..., eager=False)` is `pl.LazyFrame().select(...)`. A path that holds `*`, `?` or `[`
+/// `pl.select(..., eager=False)` is `pl.LazyFrame().select(...)`. A writer such as
+/// `.sink_parquet("out.parquet")` is the last call of the text, and ends the query. A path of a
+/// reader that holds `*`, `?` or `[`
 /// is given `glob=False`, without which Python reads it as a pattern, and a reader that has no
 /// `glob`, such as `pl.scan_ndjson`, writes each of these characters in brackets, as `[*]`. Each
 /// call after the start is a step, a method of `LazyFrame`. A
@@ -51,9 +53,10 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
     let chain = Chain::of(&source.expression, 0, &mut comments)?;
     comments.all_claimed()?;
     let mut made = Vec::new();
-    chain.steps(&mut made, policy)?;
+    let writer = chain.steps(&mut made, policy)?;
     // The reader is named with the steps, before them, since no step may have its name.
     let reader = chain.reader(policy)?;
+    // The writer is named with them too, after them.
     let stems: Vec<&str> = reader
         .iter()
         .map(|reader| names::stem(names::entry_of(&reader.call)))
@@ -61,11 +64,17 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
             made.iter()
                 .map(|made: &Made| names::stem(names::entry_of(made.step.call()))),
         )
+        .chain(
+            writer
+                .iter()
+                .map(|writer| names::stem(names::entry_of(&writer.call))),
+        )
         .collect();
     let given: Vec<Option<&str>> = reader
         .iter()
         .map(|reader| reader.given.as_ref())
         .chain(made.iter().map(|made| made.given.as_ref()))
+        .chain(writer.iter().map(|writer| writer.given.as_ref()))
         .map(|given| given.map(|(name, _)| name.as_str()))
         .collect();
     let mut chosen = names::default_names(&stems, &given).into_iter();
@@ -82,7 +91,7 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
         None => chain.start(),
     };
     let mut steps = Vec::with_capacity(made.len());
-    for (made, name) in made.iter().zip(chosen) {
+    for (made, name) in made.iter().zip(&mut chosen) {
         let id = StepId::new(name)
             .map_err(|_| ReadError::new(Span::default(), Problem::EmptyStepName))?;
         let step = Step::with_methods(id, made.step.call().clone(), made.step.methods().to_vec())
@@ -101,7 +110,20 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
         refused(span, refusal)
     };
     let document = Document::new(steps).map_err(refused_step)?;
-    document.with_start(start).map_err(refused_step)
+    let document = document.with_start(start).map_err(refused_step)?;
+    let Some(writer) = writer else {
+        return Ok(document);
+    };
+    let span = writer
+        .given
+        .as_ref()
+        .map_or(writer.named_at, |(_, span)| *span);
+    let id = StepId::new(chosen.next().unwrap_or_default())
+        .map_err(|_| ReadError::new(span, Problem::EmptyStepName))?;
+    let writer = Writer::new(id, writer.call).map_err(|refusal| refused(span, refusal))?;
+    document
+        .with_writer(Some(writer))
+        .map_err(|refusal| refused(span, refusal))
 }
 
 /// A step as it is read, with the name a `# step:` comment gives it and where its own name
@@ -115,6 +137,14 @@ struct Made {
 /// The reader of a start as it is read, with the name a `# step:` comment gives it and where its
 /// own name stands.
 struct MadeReader {
+    call: Call,
+    given: Option<(String, Span)>,
+    named_at: Span,
+}
+
+/// The writer at the end of a query as it is read, with the name a `# step:` comment gives it and
+/// where its own name stands.
+struct MadeWriter {
     call: Call,
     given: Option<(String, Span)>,
     named_at: Span,
@@ -282,8 +312,13 @@ impl<'a> Chain<'a> {
         }
     }
 
-    /// Adds the steps of the chain to `made`, in the order they run.
-    fn steps(&self, made: &mut Vec<Made>, policy: TimeZonePolicy) -> Result<(), ReadError> {
+    /// Adds the steps of the chain to `made`, in the order they run, and gives the writer that
+    /// ends the chain, where one does.
+    fn steps(
+        &self,
+        made: &mut Vec<Made>,
+        policy: TimeZonePolicy,
+    ) -> Result<Option<MadeWriter>, ReadError> {
         match &self.head {
             Head::Connected | Head::Empty | Head::Reader(_) => {}
             Head::Select(selected) => {
@@ -300,7 +335,15 @@ impl<'a> Chain<'a> {
                 )?);
             }
             Head::OfTables(of_tables) => {
-                of_tables.first.steps(made, policy)?;
+                // A writer ends the query, so the first table of a function of tables has none.
+                if let Some(writer) = of_tables.first.steps(made, policy)? {
+                    return Err(ReadError::new(
+                        writer.named_at,
+                        Problem::AfterTheWriter {
+                            entry: writer_id(&writer.call),
+                        },
+                    ));
+                }
                 let group = &of_tables.function;
                 let entry = resolve(Owner::Function("polars"), group)?;
                 let (call, _) = bind(entry, &of_tables.arguments, group.name_span(), policy)?;
@@ -330,6 +373,21 @@ impl<'a> Chain<'a> {
                 ));
             }
             let (call, _) = bind(entry, arguments, group.name_span(), policy)?;
+            if entry.applies() == Applies::Writer {
+                if let Some(next) = groups.get(at + 1) {
+                    return Err(ReadError::new(
+                        next.name_span(),
+                        Problem::AfterTheWriter {
+                            entry: entry.id().as_str(),
+                        },
+                    ));
+                }
+                return Ok(Some(MadeWriter {
+                    call,
+                    given,
+                    named_at: group.name_span(),
+                }));
+            }
             // The calls on a group by that follow a step that groups are the step's, as far as the
             // call that finishes the grouping: Python gives a table again there, and what follows
             // is a step. What follows and is no call on a group by leaves the grouping unfinished.
@@ -359,8 +417,13 @@ impl<'a> Chain<'a> {
             )?);
             at += 1;
         }
-        Ok(())
+        Ok(None)
     }
+}
+
+/// The identifier of the entry of the call of a writer.
+fn writer_id(call: &Call) -> &'static str {
+    names::entry_of(call).id().as_str()
 }
 
 impl ReaderHead<'_> {
@@ -1071,6 +1134,13 @@ fn read_bound(
         (_, ExprKind::Dict(_)) if parameter.later_form() == Some(LaterForm::DictOfStrings) => {
             read_kind(
                 Kind::Pairs(&Kind::Column, &Kind::Value(ValueType::String)),
+                written,
+                policy,
+            )?
+        }
+        (_, ExprKind::Dict(_)) if parameter.later_form() == Some(LaterForm::StatisticsByName) => {
+            read_kind(
+                Kind::Pairs(&Kind::Value(ValueType::String), &Kind::Boolean),
                 written,
                 policy,
             )?
