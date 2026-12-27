@@ -8,6 +8,9 @@
  * equals sign.
  */
 
+import { useState } from 'react';
+
+import { useArranged } from './arrange';
 import { cx } from './cx';
 
 /** What a block names, which decides its colour. */
@@ -138,9 +141,34 @@ export function OpenBracket({ kind }: { readonly kind: BracketKind }): React.JSX
   );
 }
 
-/** The bracket after the things. */
+/** The bracket after the things. It stays with the last word before it where a line has room for both. */
 export function CloseBracket({ kind }: { readonly kind: BracketKind }): React.JSX.Element {
-  return <i className="dg-quiet dg-close">{BRACKETS[kind][1]}</i>;
+  const [bracket, setBracket] = useState<HTMLElement | null>(null);
+  // The word before it can be another after a drawing.
+  useArranged(bracket);
+  return (
+    <i ref={setBracket} className="dg-quiet dg-close">
+      {BRACKETS[kind][1]}
+    </i>
+  );
+}
+
+/**
+ * What is said of a thing beside it on its line, in the face of text: a note, or what is wrong. It
+ * keeps the room after it that a word does, which a closing bracket is tucked into.
+ */
+export function Remark({
+  children,
+  wrong = false,
+}: {
+  readonly children: React.ReactNode;
+  readonly wrong?: boolean;
+}): React.JSX.Element {
+  return (
+    <span className={cx('dg-remark pr-1.5 font-sans text-xs', wrong ? 'text-wrong' : 'text-muted')}>
+      {children}
+    </span>
+  );
 }
 
 /** The equals sign between the name a step makes and what it holds. */

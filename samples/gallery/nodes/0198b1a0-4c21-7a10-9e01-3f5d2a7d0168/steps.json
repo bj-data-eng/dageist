@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "id": "with_columns",
+      "call": {
+        "entry": "LazyFrame.with_columns",
+        "arguments": {
+          "named_exprs": {
+            "pairs": [
+              [
+                {
+                  "columns": [
+                    "is_open"
+                  ]
+                },
+                {
+                  "expression": {
+                    "root": {
+                      "entry": "polars.col",
+                      "arguments": {
+                        "name": {
+                          "columns": [
+                            "ordered_at"
+                          ]
+                        }
+                      }
+                    },
+                    "methods": [
+                      {
+                        "entry": "Expr.dt.date",
+                        "arguments": {}
+                      },
+                      {
+                        "entry": "Expr.dt.is_business_day",
+                        "arguments": {
+                          "week_mask": {
+                            "list": [
+                              {
+                                "boolean": true
+                              },
+                              {
+                                "boolean": true
+                              },
+                              {
+                                "boolean": true
+                              },
+                              {
+                                "boolean": true
+                              },
+                              {
+                                "boolean": true
+                              },
+                              {
+                                "boolean": true
+                              },
+                              {
+                                "boolean": false
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -48,6 +48,7 @@ import {
   Picker,
   Word,
   useOpen,
+  Remark,
 } from '@dageist/design';
 
 import { useCandidateFits, useOffers, useOptions, useReadLiteral, useWraps } from './ask';
@@ -538,9 +539,7 @@ function MethodToken({
           follows={argument !== null}
           waits={waiting}
         />
-        {entry === null && (
-          <span className="font-sans text-xs text-wrong">{`not in the catalogue as ${methodId(shown)}`}</span>
-        )}
+        {entry === null && <Remark wrong>{`not in the catalogue as ${methodId(shown)}`}</Remark>}
       </PartUnit>
     </Method>
   );
@@ -1006,7 +1005,7 @@ export function ExpressionBlocks({
         </Line>
         {lacking.length > 0 && (
           <Line>
-            <span className="font-sans text-xs text-wrong">{`not in the catalogue as ${lacking.join(', ')}`}</span>
+            <Remark wrong>{`not in the catalogue as ${lacking.join(', ')}`}</Remark>
           </Line>
         )}
         {methodsDrawn !== false && <Line>{methodsDrawn}</Line>}

@@ -580,9 +580,16 @@ export const PARTS = {
     place: 'item',
     word: null,
     actions: {
-      append: FAINT_PLUS,
+      append: {
+        state: 'elsewhere',
+        by: 'the faint `+` after the last one, which a list of a fixed length, as `week_mask` is, has only while it lacks an item',
+      },
       add: ADDS_AT_THE_END,
-      remove: OFFERED,
+      remove: {
+        state: 'sometimes',
+        unless:
+          'the list has a fixed length, as `week_mask` has, and holds no more items than that',
+      },
       move: MOVES_BY_POINTER,
     },
   },
