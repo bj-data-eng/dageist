@@ -247,21 +247,22 @@ fn repeated_by(value: Value, by: Value) -> Value {
     then(value, [call("Expr.repeat_by", json!({ "by": by }))])
 }
 
-/// A condition that gives `first` or `second` for each row.
-fn condition(first: Value, second: Value) -> Value {
+/// A condition that gives `first` or `second` for each row, or a null where there is no `second`.
+fn condition(first: Value, second: Option<Value>) -> Value {
     let predicate = then(
         column("n"),
         [call("Expr.gt", json!({ "other": integer_literal(1) }))],
     );
+    let otherwise = second.map(|second| call("Then.otherwise", json!({ "statement": second })));
     expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![predicate]) }),
         ),
-        vec![
-            call("When.then", json!({ "statement": first })),
-            call("Then.otherwise", json!({ "statement": second })),
-        ],
+        [call("When.then", json!({ "statement": first }))]
+            .into_iter()
+            .chain(otherwise)
+            .collect(),
     )
 }
 
@@ -361,7 +362,11 @@ fn lists() -> Choices<Value> {
             ),
             (
                 "a condition of two integer literals, gathered",
-                gathered(condition(integer_literal(1), integer_literal(2))),
+                gathered(condition(integer_literal(1), Some(integer_literal(2)))),
+            ),
+            (
+                "a list of a condition of an integer literal with no otherwise",
+                listed(vec![condition(integer_literal(1), None)]),
             ),
             ("a column of integers, gathered", gathered(column("n"))),
         ],

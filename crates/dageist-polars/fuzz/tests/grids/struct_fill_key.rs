@@ -11,7 +11,9 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
-use dageist_polars_fuzz::doc::{call, column, column_then, float_literal, integer_literal, then};
+use dageist_polars_fuzz::doc::{
+    call, column, column_then, expression_from, float_literal, integer_literal, many, then,
+};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 
@@ -121,7 +123,25 @@ fn fills() -> Choices<Value> {
     ] {
         axis = axis.with(label, value);
     }
-    axis
+    let a_struct = || {
+        let named = call("Expr.alias", json!({ "name": { "string": "x" } }));
+        let field = many(vec![then(integer_literal(1), [named])]);
+        expression_from(call("polars.struct", json!({ "exprs": field })), vec![])
+    };
+    let root = || {
+        let always = Written::Boolean(true).expression(None);
+        call("polars.when", json!({ "predicates": many(vec![always]) }))
+    };
+    let value = || call("When.then", json!({ "statement": a_struct() }));
+    let otherwise = call("Then.otherwise", json!({ "statement": a_struct() }));
+    axis.with(
+        "a condition of a struct of a dynamic integer with no otherwise",
+        expression_from(root(), vec![value()]),
+    )
+    .with(
+        "a condition of two structs of a dynamic integer",
+        expression_from(root(), vec![value(), otherwise]),
+    )
 }
 
 fn case(point: &Point) -> Result<Case, String> {

@@ -92,6 +92,8 @@ enum Form {
     BothValues,
     Scalar,
     NoOtherwise,
+    ChainedNoOtherwise,
+    BesideANull,
     InAStruct,
     InAStructOfAbs,
     InAStructOfRepeat,
@@ -107,6 +109,8 @@ impl Form {
             Self::BothValues => "a condition with both values dynamic",
             Self::Scalar => "a condition with one value dynamic",
             Self::NoOtherwise => "a condition with a dynamic value and no otherwise",
+            Self::ChainedNoOtherwise => "a condition with two dynamic values and no otherwise",
+            Self::BesideANull => "a condition with a dynamic value and a null",
             Self::InAStruct => "a struct of the literal",
             Self::InAStructOfAbs => "a struct of the absolute literal",
             Self::InAStructOfRepeat => "a struct of repeat of the literal",
@@ -409,7 +413,13 @@ fn expressions(repeated: bool, integers_only: bool) -> Choices<CellExpression> {
         }
     }
     // No method follows a condition that has no `otherwise`.
-    add(Form::NoOtherwise, "alone", Vec::new(), None);
+    for form in [
+        Form::NoOtherwise,
+        Form::ChainedNoOtherwise,
+        Form::BesideANull,
+    ] {
+        add(form, "alone", Vec::new(), None);
+    }
     for form in [
         Form::InAStruct,
         Form::InAStructOfAbs,
@@ -532,14 +542,22 @@ fn expression(number: &Written, chosen: &CellExpression, explicit: bool) -> Valu
             "polars.struct",
             json!({ "exprs": many(vec![expression_from(literal(number, explicit), vec![call("Expr.abs", json!({}))])]) }),
         ),
-        Form::NoOtherwise => {
-            return expression_from(
-                call(
-                    "polars.when",
-                    json!({ "predicates": many(vec![Written::Boolean(true).expression(None)]) }),
-                ),
-                vec![call("When.then", json!({ "statement": own() }))],
-            );
+        Form::NoOtherwise | Form::ChainedNoOtherwise | Form::BesideANull => {
+            let predicates =
+                || json!({ "predicates": many(vec![Written::Boolean(true).expression(None)]) });
+            let mut methods = vec![call("When.then", json!({ "statement": own() }))];
+            match chosen.form {
+                Form::ChainedNoOtherwise => methods.extend([
+                    call("Then.when", predicates()),
+                    call("ChainedWhen.then", json!({ "statement": own() })),
+                ]),
+                Form::BesideANull => methods.push(call(
+                    "Then.otherwise",
+                    json!({ "statement": Written::Null.expression(None) }),
+                )),
+                _ => {}
+            }
+            return expression_from(call("polars.when", predicates()), methods);
         }
         Form::BothValues | Form::Scalar | Form::StructValues | Form::CountedValues => {
             // A value of the condition, with the literal unresolved or with an explicit dtype as

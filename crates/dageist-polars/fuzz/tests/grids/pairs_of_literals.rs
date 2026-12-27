@@ -758,93 +758,6 @@ fn known_beside_another_dtype() -> Vec<Known<Kind>> {
     ]
 }
 
-/// The values of a condition that are literals without an explicit dtype.
-const INTEGERS: [&str; 3] = [
-    "an integer literal",
-    "a sum of integer literals",
-    "an integer literal through abs",
-];
-const FLOATS: [&str; 2] = [
-    "a float literal",
-    "a sum of a float literal and an integer one",
-];
-
-/// The other values of a condition that have another dtype than `value`, which is one of an axis
-/// of [`values`], and that it does not adapt to.
-fn of_another_dtype(value: &str) -> Vec<&'static str> {
-    let numeric = ["an Int32 literal", "an Int8 column"];
-    let others = ["a Date column", "a List column"];
-    let mut found: Vec<&str> = others.into_iter().filter(|other| *other != value).collect();
-    if FLOATS.contains(&value) {
-        found.extend(numeric);
-    } else if numeric.contains(&value) {
-        found.extend(FLOATS);
-        found.extend(numeric.into_iter().filter(|other| *other != value));
-    } else if others.contains(&value) {
-        found.extend(numeric);
-        found.extend(INTEGERS);
-        found.extend(FLOATS);
-    }
-    found
-}
-
-fn known_of_conditions() -> Vec<Known<Kind>> {
-    let mut known = Vec::new();
-    for (value, _) in values("then").iter() {
-        let pair = || {
-            Pattern::new()
-                .is("then", value)
-                .one_of("otherwise", of_another_dtype(value))
-        };
-        known.push(
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                pair(),
-                "the two values have two dtypes, and Polars gives their supertype, which the \
-                 tables do not say",
-            )
-            .saying("is not known"),
-        );
-        if !INTEGERS.contains(&value) && !FLOATS.contains(&value) {
-            known.push(
-                Known::new(
-                    Kind::PolarsRefusesOnly,
-                    pair(),
-                    "both values have an explicit dtype and no supertype, for which Polars refuses \
-                     the condition at execution. The walk has no rule for it, and the tables \
-                     measured conditions of one dtype",
-                )
-                .saying("failed to determine supertype"),
-            );
-        }
-    }
-    let literals = || [INTEGERS.as_slice(), FLOATS.as_slice()].concat();
-    let of_literals = || {
-        Pattern::new()
-            .one_of("then", literals())
-            .one_of("otherwise", literals().into_iter().chain(["nothing"]))
-            .is("added", "nothing")
-    };
-    known.extend([
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            of_literals().contains_one_of("context", ["condition.value"]),
-            "the condition is a value beside a null in another condition. Polars gives the literal \
-             there, and the walk does not tell the dtype of a condition of a literal and a null \
-             (#227)",
-        )
-        .saying("the dtype the arguments decide is not known"),
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            of_literals().is("context", "join_left"),
-            "the walk judges each key apart, so where a key holds an unresolved literal it cannot \
-             tell the key, though Polars matches the two keys, which hold the same condition",
-        )
-        .saying("keeps a dynamic dtype"),
-    ]);
-    known
-}
-
 fn known_of_pairs_beside_a_column() -> Vec<Known<Kind>> {
     let mut known = vec![known_of_a_strict_replacement()];
     known.extend(known_of_index_of());
@@ -876,6 +789,7 @@ fn values(name: &'static str) -> Choices<Value> {
                 "an integer literal through abs",
                 literal(&one).then(call("Expr.abs", json!({}))).expression(),
             ),
+            ("a null", Written::Null.expression(None)),
             ("an Int32 literal", one.expression(Some("Int32"))),
             ("an Int8 column", column(&World::get().column("Int8").name)),
             ("a Date column", column(&World::get().column("Date").name)),
@@ -887,17 +801,43 @@ fn values(name: &'static str) -> Choices<Value> {
     )
     .leave_out(
         "every other value",
-        "a value with an explicit dtype is one that a literal adapts to, one that it does not \
-         fit, one that it has a supertype with or one that it has none with: the axis holds one of \
-         each, and the literals hold the class of a literal, which its value does not decide",
+        "the axis holds a literal of each class, alone and through a call, a null, a value that \
+         such a literal adapts to, one that it has a supertype with and one that it has none with. \
+         `pairs-of-literals` holds the integers that need another dtype than an `Int32`",
     )
 }
+
+/// How a condition goes on after its first value.
+#[derive(Clone, Default)]
+enum Second {
+    /// It ends, with no `otherwise`.
+    #[default]
+    Nothing,
+    /// Another predicate with this value, and no `otherwise`.
+    Chained(Value),
+    Otherwise(Value),
+}
+
+/// The ways a condition goes on: with each value as its `otherwise`, with one value of each kind
+/// after another predicate, and with nothing.
+fn seconds() -> Choices<Second> {
+    let mut axis = values("second").map(Second::Otherwise);
+    for (label, value) in values("chained").iter() {
+        if CHAINED.contains(&label) {
+            axis = axis.with(format!("then {label}"), Second::Chained(value.clone()));
+        }
+    }
+    axis.with("nothing", Second::Nothing)
+}
+
+/// The values of the axis [`values`] that stand after another predicate too.
+const CHAINED: [&str; 3] = ["an integer literal", "an Int8 column", "a List column"];
 
 #[derive(Default)]
 struct Condition {
     context: Option<Context>,
     first: Option<Value>,
-    second: Option<Value>,
+    second: Second,
     added: Option<&'static str>,
     engine: Option<Engine>,
 }
@@ -907,21 +847,29 @@ impl Condition {
     /// first where the condition has no `otherwise`, which no method follows.
     fn case(&self) -> Result<Case, String> {
         let boolean = column(&World::get().column("Boolean").name);
-        let root = call("polars.when", json!({ "predicates": many(vec![boolean]) }));
-        let value = call("When.then", json!({ "statement": self.first }));
+        let root = call(
+            "polars.when",
+            json!({ "predicates": many(vec![boolean.clone()]) }),
+        );
+        let mut methods = vec![call("When.then", json!({ "statement": self.first }))];
+        match &self.second {
+            Second::Nothing => {}
+            Second::Chained(value) => methods.extend([
+                call("Then.when", json!({ "predicates": many(vec![boolean]) })),
+                call("ChainedWhen.then", json!({ "statement": value })),
+            ]),
+            Second::Otherwise(value) => {
+                methods.push(call("Then.otherwise", json!({ "statement": value })));
+            }
+        }
+        let condition = expression_from(root, methods);
         let expression = match (&self.second, self.added) {
-            (Some(second), added) => {
-                let otherwise = call("Then.otherwise", json!({ "statement": second }));
-                plus_column(expression_from(root, vec![value, otherwise]), added)
-            }
-            (None, None) => expression_from(root, vec![value]),
-            (None, Some(class)) => {
-                let condition = expression_from(root, vec![value]);
-                then(
-                    column(&World::get().column(class).name),
-                    [call("Expr.add", json!({ "other": condition }))],
-                )
-            }
+            (Second::Otherwise(_), added) => plus_column(condition, added),
+            (_, None) => condition,
+            (_, Some(class)) => then(
+                column(&World::get().column(class).name),
+                [call("Expr.add", json!({ "other": condition }))],
+            ),
         };
         let labels = ["Boolean", "Int8", "Date", "List(Int64)", "UInt8", "Float16"];
         contexts::at(
@@ -944,10 +892,7 @@ fn condition_verdicts() -> Verdicts<Outcome> {
         .axis(values("then"), |point, value| {
             point.first = Some(value.clone());
         })
-        .axis(
-            values("otherwise").map(Some).with("nothing", None),
-            |point, value| point.second = value.clone(),
-        )
+        .axis(seconds(), |point, second| point.second = second.clone())
         .axis(columns_added("added"), |point, added| {
             point.added = *added;
         })
@@ -988,5 +933,5 @@ fn a_call_of_two_literals_without_an_explicit_dtype_is_what_polars_says_at_the_r
 
 #[test]
 fn a_condition_of_literals_without_an_explicit_dtype_gives_the_dtype_polars_gives() {
-    condition_verdicts().assert_agree(&known_of_conditions(), 1_000);
+    condition_verdicts().assert_agree(&[], 1_000);
 }
