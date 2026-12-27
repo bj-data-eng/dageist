@@ -13,8 +13,10 @@
 //! beside a column of every numeric class, before a method of each role and as its argument. The
 //! third does the same with one literal and each call that gives back the dtype it follows: with no
 //! argument, or with a typed operand beside which the literal keeps its dtype. The fourth puts the
-//! literal and its call beside a column of every class that is not numeric. The fifth asks the rows
-//! of a pair.
+//! literal and its call beside a column of every class that is not numeric, and adds a numeric
+//! column to what that gives, which shows whether the literal is one still. The fifth asks the rows
+//! of a pair. The sixth makes such literals the values of a condition, and adds a numeric column to
+//! it.
 //!
 //! The walk does not tell what some literals give beside a column, such as an integer that the
 //! column cannot hold (#227). `literal.rs` crosses those literals alone. In the second and the
@@ -26,7 +28,7 @@ use dageist_catalog::{Entry, Kind as ParameterKind, Role};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes::{self, Does, Param};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{call, column_call, expression_from, many};
+use dageist_polars_fuzz::doc::{call, column, column_call, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::world::{Column, World};
@@ -125,11 +127,19 @@ fn calls_that_keep(name: &'static str) -> Choices<&'static Entry> {
 }
 
 /// The calls after which a literal is still one: those with no argument that give back the dtype
-/// they follow, and those given a typed operand beside which what they follow keeps its dtype.
+/// they follow, one given another literal, and those given a typed operand beside which what they
+/// follow keeps its dtype.
 fn calls_after_a_literal(name: &'static str) -> Choices<Value> {
     let one = || Written::Integer(1).expression(Some("Int8"));
     calls_that_keep(name)
         .map(|entry| call(entry.id().as_str(), json!({})))
+        .with(
+            "Expr.add of a literal",
+            call(
+                "Expr.add",
+                json!({ "other": Written::Integer(1).expression(None) }),
+            ),
+        )
         .with(
             "Expr.clip by an Int8",
             call(
@@ -179,16 +189,27 @@ fn pair(first: &Written, param: &Param, second: &Written) -> Result<Held, String
     Ok(Held::literal(first).then(call(param.method(), arguments)))
 }
 
+/// The case of a select of `expression` on the columns `labels`.
+fn selected(expression: Value, labels: &[&str]) -> Result<Case, String> {
+    Case::of_step(
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![expression]) }),
+        World::get().of(labels),
+        Connections::new(),
+    )
+}
+
 /// What stands beside a column: the column, the method between the two, and which comes first.
 #[derive(Default)]
 struct Beside {
     outer: Option<Param>,
     column: Option<Column>,
     column_first: bool,
+    added: Option<&'static str>,
 }
 
 impl Beside {
-    /// The case of a select of `held` beside the column.
+    /// The case of a select of `held` beside the column, and of the column added to that.
     fn case(&self, held: Held) -> Result<Case, String> {
         let column = self.column.as_ref().expect("a column");
         let outer = self.outer.as_ref().expect("an outer method");
@@ -203,12 +224,11 @@ impl Beside {
             let arguments = axes::arguments(outer, &other, column)?;
             held.then(call(outer.method(), arguments)).expression()
         };
-        Case::of_step(
-            "LazyFrame.select",
-            json!({ "exprs": many(vec![expression]) }),
-            World::get().of(&[&column.label]),
-            Connections::new(),
-        )
+        let labels: Vec<&str> = [column.label.as_str()]
+            .into_iter()
+            .chain(self.added)
+            .collect();
+        selected(plus_column(expression, self.added), &labels)
     }
 
     /// What is asked of a step that holds a call of `literals` beside the column. A walk that
@@ -247,13 +267,11 @@ fn columns(numeric: bool) -> Choices<Column> {
 fn columns_that_are_not_numeric() -> Choices<Column> {
     columns(false).keep_unless(|_, column| {
         let class = column.class.expect("a column of a class");
-        (class.is_nested() || matches!(class, Representative::Struct | Representative::Null)).then(
-            || {
-                "what the walk and Polars say of a number beside a list, an array, a struct or a \
-                 null is about that column, not about the literal: `literal.rs` crosses them"
-                    .to_owned()
-            },
-        )
+        (class.is_nested() || class == Representative::Struct).then(|| {
+            "what the walk and Polars say of a numeric value beside a list, an array or a struct is \
+             about that column, not about the literal: `literal.rs` crosses them"
+                .to_owned()
+        })
     })
 }
 
@@ -361,6 +379,35 @@ fn pairs_at_the_rows_verdicts() -> Verdicts<Outcome> {
     })
 }
 
+/// The columns that a grid adds to an expression, which a literal that is one still adapts to, or
+/// none.
+fn columns_added(name: &'static str) -> Choices<Option<&'static str>> {
+    Choices::of(
+        name,
+        [
+            ("nothing", None),
+            ("UInt8", Some("UInt8")),
+            ("Float16", Some("Float16")),
+        ],
+    )
+    .leave_out(
+        "every other class",
+        "a literal that is settled is an `Int32`, an `Int64` or a `Float64`, whose sum with either \
+         of these columns has another dtype than that of an open literal",
+    )
+}
+
+/// `expression` plus the column of the class `added`, where there is one.
+fn plus_column(expression: Value, added: Option<&str>) -> Value {
+    then(
+        expression,
+        added.map(|class| {
+            let other = column(&World::get().column(class).name);
+            call("Expr.add", json!({ "other": other }))
+        }),
+    )
+}
+
 #[derive(Default)]
 struct Kept {
     literal: Option<Written>,
@@ -419,6 +466,9 @@ fn kept_literal_beside_another_dtype_verdicts() -> Verdicts<Outcome> {
     let question = Question::any_refusal().with_dtypes().cannot_tell(|_| true);
     let grid = kept("kept-literal-beside-another-dtype", literals);
     beside_a_column(grid, parameters_alone(), columns_that_are_not_numeric())
+        .axis(columns_added("added"), |point, added| {
+            point.beside.added = *added;
+        })
         .judge(|point| question.judge(point.case()))
 }
 
@@ -679,6 +729,78 @@ fn known_of_pairs_beside_a_column() -> Vec<Known<Kind>> {
     known
 }
 
+/// The values of a condition.
+fn values(name: &'static str) -> Choices<Value> {
+    let one = Written::Integer(1);
+    let literal = |written: &Written| Held::literal(written);
+    let plus_one = || call("Expr.add", json!({ "other": one.expression(None) }));
+    Choices::of(
+        name,
+        [
+            ("an integer literal", literal(&one).expression()),
+            (
+                "a float literal",
+                literal(&Written::Float(1.5)).expression(),
+            ),
+            (
+                "a sum of integer literals",
+                literal(&one).then(plus_one()).expression(),
+            ),
+            (
+                "a sum of a float literal and an integer one",
+                literal(&Written::Float(1.5)).then(plus_one()).expression(),
+            ),
+            (
+                "an integer literal through abs",
+                literal(&one).then(call("Expr.abs", json!({}))).expression(),
+            ),
+            ("an Int32 literal", one.expression(Some("Int32"))),
+            ("an Int8 column", column(&World::get().column("Int8").name)),
+        ],
+    )
+    .leave_out(
+        "every other value",
+        "the grid holds the dtype of a condition of literals without an explicit dtype and of \
+         typed values, which no other number and no other column decides",
+    )
+}
+
+#[derive(Default)]
+struct Condition {
+    first: Option<Value>,
+    second: Option<Value>,
+    added: Option<&'static str>,
+}
+
+fn condition_verdicts() -> Verdicts<Outcome> {
+    let question = Question::any_refusal().with_dtypes().cannot_tell(|_| true);
+    Grid::<Condition>::new("literals-in-a-condition")
+        .axis(values("then"), |point, value| {
+            point.first = Some(value.clone());
+        })
+        .axis(values("otherwise"), |point, value| {
+            point.second = Some(value.clone());
+        })
+        .axis(columns_added("added"), |point, added| {
+            point.added = *added;
+        })
+        .judge(|point| {
+            let [first, second] = [&point.first, &point.second].map(|value| value.clone());
+            let boolean = column(&World::get().column("Boolean").name);
+            let condition = expression_from(
+                call("polars.when", json!({ "predicates": many(vec![boolean]) })),
+                vec![
+                    call("When.then", json!({ "statement": first })),
+                    call("Then.otherwise", json!({ "statement": second })),
+                ],
+            );
+            question.judge(selected(
+                plus_column(condition, point.added),
+                &["Boolean", "Int8", "UInt8", "Float16"],
+            ))
+        })
+}
+
 #[test]
 fn a_call_of_two_literals_without_an_explicit_dtype_gives_the_dtype_polars_gives() {
     pair_verdicts().assert_agree(&known_of_pairs(), 100_000);
@@ -702,4 +824,9 @@ fn a_call_that_keeps_a_literal_gives_it_a_dtype_beside_what_is_not_numeric_as_po
 #[test]
 fn a_call_of_two_literals_without_an_explicit_dtype_is_what_polars_says_at_the_rows() {
     pairs_at_the_rows_verdicts().assert_agree(&known_of_pairs_at_the_rows(), 5_000);
+}
+
+#[test]
+fn a_condition_of_literals_without_an_explicit_dtype_gives_the_dtype_polars_gives() {
+    condition_verdicts().assert_agree(&[], 100);
 }

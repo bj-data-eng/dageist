@@ -4,7 +4,7 @@
 //! Polars gives, or that it does not know, and never another.
 
 use dageist_catalog::allowed::Representative;
-use dageist_editor::allowed::{After, Ending, Unknown};
+use dageist_editor::allowed::{After, Ending};
 use dageist_editor::document::Document;
 use dageist_engine_contract::{Inputs, TimeZonePolicy};
 use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
@@ -608,85 +608,70 @@ fn a_numeric_literal_that_is_a_conditions_predicate_is_refused_as_polars_refuses
     assert!(refused.is_err());
 }
 
-#[test]
-fn numeric_literals_without_an_explicit_dtype_alone_in_a_condition_have_no_dtype_to_give() {
-    // `when(f).then(1).otherwise(1)` holds numeric literals that Polars cannot always resolve: as
-    // a key of a sort it refuses it, as the fuzz target found. The walk does not say what it gives.
-    let item = expression_from(
+/// A condition on the column `f` that gives `value`, followed by `then`.
+fn condition_that_gives(value: Value, then: Vec<Value>) -> Value {
+    let given = call("When.then", json!({ "statement": value }));
+    expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![column_argument("f")]) }),
         ),
-        vec![
-            call("When.then", json!({ "statement": integer_literal(1) })),
-            call("Then.otherwise", json!({ "statement": integer_literal(2) })),
-        ],
-    );
-    assert_eq!(walked(item), None);
+        [vec![given], then].concat(),
+    )
 }
 
 #[test]
-fn a_condition_with_no_otherwise_that_holds_a_numeric_literal_is_not_known_to_end() {
+fn a_condition_of_numeric_literals_without_an_explicit_dtype_gives_the_dtype_that_holds_them() {
+    let integer = |number: i64| (integer_literal(number), lit(number));
+    let float = |number: f64| (float_literal(number), lit(number));
+    for (first, second, given) in [
+        (integer(1), integer(2), Representative::Int32),
+        (integer(1), integer(3_000_000_000), Representative::Int64),
+        (integer(1), float(1.5), Representative::Float64),
+        (float(1.5), integer(1), Representative::Float64),
+    ] {
+        let otherwise = call("Then.otherwise", json!({ "statement": second.0 }));
+        let native = when(col("f")).then(first.1).otherwise(second.1);
+        assert_eq!(
+            walked(condition_that_gives(first.0, vec![otherwise])),
+            Some(given),
+            "{native}"
+        );
+        assert_eq!(polars(native.clone()), Some(given), "{native}");
+    }
+}
+
+#[test]
+fn a_condition_of_a_numeric_literal_with_no_otherwise_may_end() {
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let context = engine_context(&request);
-    // Polars refuses `when(f).then(1)` where it runs, as the fuzz target found, so whether the
-    // expression may end in its context is not known, though the tables allow it.
-    let item = expression_from(
-        call(
-            "polars.when",
-            json!({ "predicates": many(vec![column_argument("f")]) }),
-        ),
-        vec![call(
-            "When.then",
-            json!({ "statement": integer_literal(1) }),
-        )],
-    );
-    let text = document(vec![step(
-        "s",
-        "LazyFrame.select",
-        json!({ "exprs": many(vec![item]) }),
-    )]);
-    let read = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
-    let walk = read.steps()[0]
-        .walk(
-            0,
-            &from_polars_schema(source().schema()),
-            &Inputs::new().facts(context.engine, context.request),
-            context.questions(),
-        )
-        .expect("the in-process engine answers");
-    let expression = walk.expressions().last().expect("the item");
-    assert_eq!(
-        expression.ending(),
-        Some(&Ending::NotKnown(Unknown::TheResultsDtype))
-    );
-    // With a value of an explicit dtype, the tables are not contradicted: it may end.
-    let literal_with_dtype = expression_from(
-        call(
-            "polars.when",
-            json!({ "predicates": many(vec![column_argument("f")]) }),
-        ),
-        vec![call(
-            "When.then",
-            json!({ "statement": column_argument("a") }),
-        )],
-    );
-    let text = document(vec![step(
-        "s",
-        "LazyFrame.select",
-        json!({ "exprs": many(vec![literal_with_dtype]) }),
-    )]);
-    let read = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
-    let walk = read.steps()[0]
-        .walk(
-            0,
-            &from_polars_schema(source().schema()),
-            &Inputs::new().facts(context.engine, context.request),
-            context.questions(),
-        )
-        .expect("the in-process engine answers");
-    assert_ne!(
-        walk.expressions().last().expect("the item").ending(),
-        Some(&Ending::NotKnown(Unknown::TheResultsDtype))
-    );
+    for (value, native) in [
+        (integer_literal(1), lit(1)),
+        (column_argument("a"), col("a")),
+    ] {
+        let text = document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![condition_that_gives(value, vec![])]) }),
+        )]);
+        let read = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
+        let walk = read.steps()[0]
+            .walk(
+                0,
+                &from_polars_schema(source().schema()),
+                &Inputs::new().facts(context.engine, context.request),
+                context.questions(),
+            )
+            .expect("the in-process engine answers");
+        assert_eq!(
+            walk.expressions().last().expect("the item").ending(),
+            Some(&Ending::Allowed),
+            "{native}"
+        );
+        // Python Polars gives the condition a null as its `otherwise`.
+        let given = source()
+            .lazy()
+            .select([when(col("f")).then(native.clone()).otherwise(lit(NULL))]);
+        assert!(given.collect().is_ok(), "{native}");
+    }
 }

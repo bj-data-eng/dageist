@@ -3,7 +3,7 @@
 //!
 //! Each expected dtype is what `collect_schema` of Python Polars 2.2.0 gives for the same
 //! expression up to that position, in a select of a table with the columns `u8` (`UInt8`), `i8`
-//! (`Int8`), `f32` (`Float32`) and `s` (`String`).
+//! (`Int8`), `f32` (`Float32`), `s` (`String`) and `b` (`Boolean`).
 
 use dageist_catalog::allowed::Representative::{
     self, Boolean, Float32, Float64, Int8, Int32, String as Text, UInt8,
@@ -61,6 +61,7 @@ fn classes(root: Value, methods: Vec<Value>) -> Vec<Option<Representative>> {
                 ("i8", Dtype::Int8),
                 ("f32", Dtype::Float32),
                 ("s", Dtype::String),
+                ("b", Dtype::Boolean),
             ]),
             &Inputs::new().facts(context.engine, context.request),
             context.questions(),
@@ -223,4 +224,59 @@ fn a_literal_between_two_bounds_of_one_dtype_adapts_to_it() {
         classes(literal(&json!(1)), vec![between])[1..],
         [Some(Boolean)]
     );
+}
+
+/// The sum of the numeric literal `value` and 1, neither with an explicit dtype, as an argument.
+fn sum_with_one(value: &Value) -> Value {
+    expression_from(literal(value), vec![given("add", "other", &json!(1))])
+}
+
+#[test]
+fn a_condition_of_such_literals_gives_one_that_adapts_to_a_column() {
+    for (second, column, own, beside) in [
+        (sum_with_one(&json!(1)), "u8", Int32, UInt8),
+        (sum_with_one(&json!(1.5)), "f32", Float64, Float32),
+    ] {
+        let root = call(
+            "polars.when",
+            json!({ "predicates": many(vec![column_argument("b")]) }),
+        );
+        let methods = vec![
+            call("When.then", json!({ "statement": sum_with_one(&json!(1)) })),
+            call("Then.otherwise", json!({ "statement": second })),
+            plus_column(column),
+        ];
+        assert_eq!(classes(root, methods)[2..], [Some(own), Some(beside)]);
+    }
+}
+
+#[test]
+fn a_float_literal_beside_a_boolean_is_one_still_and_an_integer_is_settled() {
+    for (value, column, own, beside) in [
+        (json!(1.5), "f32", Float64, Float32),
+        (json!(1), "u8", Int32, Int32),
+    ] {
+        let after = vec![
+            given("add", "other", &json!(1)),
+            plus_column("b"),
+            plus_column(column),
+        ];
+        assert_eq!(
+            classes(literal(&value), after)[2..],
+            [Some(own), Some(beside)],
+            "{value} before the Boolean"
+        );
+        let before = vec![
+            call("Expr.add", json!({ "other": sum_with_one(&value) })),
+            plus_column(column),
+        ];
+        assert_eq!(
+            classes(
+                call("polars.col", json!({ "name": { "columns": ["b"] } })),
+                before
+            )[1..],
+            [Some(own), Some(beside)],
+            "{value} after the Boolean"
+        );
+    }
 }
