@@ -9,7 +9,7 @@
 //! float literal is a float.
 
 use crate::catalog::starts_left_out;
-use dageist_catalog::{DefaultValue, Entry, Kind, ListItems, ParameterDefault};
+use dageist_catalog::{DefaultValue, Entry, Kind, ListItems, ParameterDefault, Shape};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Dtype, EngineError};
 
@@ -453,13 +453,14 @@ impl OptionOffer {
 /// and, for each word it may be set to, what the option table says of it set
 /// beside the options `chosen`, each by the parameter's name and its word as
 /// the table writes it. The option being judged is not held to its own chosen
-/// word, so that every word of it is judged against the others.
+/// word, so that every word of it is judged against the others. A list of
+/// Booleans, as `week_mask` is, has no one word and is not among them.
 #[must_use]
 pub fn option_offers(entry: &Entry, chosen: &[(&str, &str)]) -> Vec<OptionOffer> {
     entry
         .parameters()
         .iter()
-        .filter(|parameter| parameter.offered())
+        .filter(|parameter| parameter.offered() && parameter.shape() != Shape::Many)
         .filter_map(|parameter| {
             let words: Vec<String> = match parameter.kind() {
                 Kind::Boolean => vec!["true".to_owned(), "false".to_owned()],

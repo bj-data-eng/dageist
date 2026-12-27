@@ -2596,9 +2596,42 @@
             "shape": "many"
           },
           "default": {
-            "kind": "other"
+            "kind": "booleans",
+            "values": [true, true, true, true, true, false, false]
           },
-          "defaultSetting": null,
+          "defaultSetting": {
+            "kind": "list",
+            "items": [
+              {
+                "kind": "boolean",
+                "value": true
+              },
+              {
+                "kind": "boolean",
+                "value": true
+              },
+              {
+                "kind": "boolean",
+                "value": true
+              },
+              {
+                "kind": "boolean",
+                "value": true
+              },
+              {
+                "kind": "boolean",
+                "value": true
+              },
+              {
+                "kind": "boolean",
+                "value": false
+              },
+              {
+                "kind": "boolean",
+                "value": false
+              }
+            ]
+          },
           "contextPosition": null,
           "columnsOf": null,
           "keywordOnly": true,
@@ -2962,9 +2995,42 @@
             "shape": "many"
           },
           "default": {
-            "kind": "other"
+            "kind": "booleans",
+            "values": [true, true, true, true, true, false, false]
           },
-          "defaultSetting": null,
+          "defaultSetting": {
+            "kind": "list",
+            "items": [
+              {
+                "kind": "boolean",
+                "value": true
+              },
+              {
+                "kind": "boolean",
+                "value": true
+              },
+              {
+                "kind": "boolean",
+                "value": true
+              },
+              {
+                "kind": "boolean",
+                "value": true
+              },
+              {
+                "kind": "boolean",
+                "value": true
+              },
+              {
+                "kind": "boolean",
+                "value": false
+              },
+              {
+                "kind": "boolean",
+                "value": false
+              }
+            ]
+          },
           "contextPosition": null,
           "columnsOf": null,
           "keywordOnly": true,
@@ -21237,9 +21303,42 @@
             "shape": "many"
           },
           "default": {
-            "kind": "other"
+            "kind": "booleans",
+            "values": [true, true, true, true, true, false, false]
           },
-          "defaultSetting": null,
+          "defaultSetting": {
+            "kind": "list",
+            "items": [
+              {
+                "kind": "boolean",
+                "value": true
+              },
+              {
+                "kind": "boolean",
+                "value": true
+              },
+              {
+                "kind": "boolean",
+                "value": true
+              },
+              {
+                "kind": "boolean",
+                "value": true
+              },
+              {
+                "kind": "boolean",
+                "value": true
+              },
+              {
+                "kind": "boolean",
+                "value": false
+              },
+              {
+                "kind": "boolean",
+                "value": false
+              }
+            ]
+          },
           "contextPosition": null,
           "columnsOf": null,
           "keywordOnly": true,

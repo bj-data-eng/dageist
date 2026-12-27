@@ -154,8 +154,9 @@ export type ShapeView =
 /**
  * What a parameter holds when it is not given, mirroring `DefaultView` in
  * crates/dageist-tauri/src/catalogue.rs. `none` is Python's `None`: unset,
- * which leaves the choice to Polars. `empty` is an empty `*` or `**`
- * parameter. `other` is a default the engine does not parse as a value.
+ * which leaves the choice to Polars. `booleans` is a tuple of Booleans, as
+ * that of `week_mask` is. `empty` is an empty `*` or `**` parameter. `other`
+ * is a default the engine does not parse as a value.
  */
 export type DefaultView =
   | { readonly kind: 'required' }
@@ -164,6 +165,7 @@ export type DefaultView =
   | { readonly kind: 'integer'; readonly value: number }
   | { readonly kind: 'float'; readonly value: number }
   | { readonly kind: 'string'; readonly value: string }
+  | { readonly kind: 'booleans'; readonly values: readonly boolean[] }
   | { readonly kind: 'empty' }
   | { readonly kind: 'other' };
 
@@ -1711,8 +1713,8 @@ export interface OptionView {
 }
 
 /**
- * The Boolean options and choices of an entry. Mirrors `OptionsView` in
- * crates/dageist-tauri/src/offers.rs.
+ * The Boolean options and choices of an entry that have one word. Mirrors
+ * `OptionsView` in crates/dageist-tauri/src/offers.rs.
  */
 export interface OptionsView {
   readonly options: readonly OptionView[];
@@ -1892,8 +1894,9 @@ export interface Host {
    */
   readonly readLiteral: (request: LiteralTargetRequest) => Promise<ReadingsView>;
   /**
-   * Asks what the Boolean options and choices of the entry `entry` may be set to,
-   * beside the options already `chosen`. It rejects with `unknownName` for an
+   * Asks what the Boolean options and choices of the entry `entry` that have one
+   * word may be set to, beside the options already `chosen`. A list, as `week_mask`
+   * is, has no one word and is not in the answer. It rejects with `unknownName` for an
    * entry or a parameter the catalogue lacks.
    */
   readonly optionOffers: (entry: string, chosen: readonly ChosenOption[]) => Promise<OptionsView>;

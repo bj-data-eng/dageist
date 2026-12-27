@@ -712,6 +712,7 @@ pub fn dageist_catalog::Decay::of_parameter(name: &str) -> core::option::Option<
 pub const fn dageist_catalog::Decay::parameter(self) -> &'static str
 pub enum dageist_catalog::DefaultValue
 pub dageist_catalog::DefaultValue::Boolean(bool)
+pub dageist_catalog::DefaultValue::Booleans(alloc::vec::Vec<bool>)
 pub dageist_catalog::DefaultValue::Empty
 pub dageist_catalog::DefaultValue::Float(f64)
 pub dageist_catalog::DefaultValue::Integer(i64)

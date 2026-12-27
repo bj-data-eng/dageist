@@ -1878,16 +1878,16 @@ export function ParameterDrawing({
 }
 
 /**
- * Returns what a parameter that is added is first set to, and why it cannot be: the engine says
- * which word a Boolean or a choice parameter is first set to, and where Polars refuses every word
- * but the default, the reason. Any other kind is added by asking the engine for its first value.
- * While the engine has not said, a Boolean or a choice waits for it.
+ * Returns why `parameter` cannot be added yet, or `null` where it can. A Boolean or a choice that is
+ * no list waits until the engine says which word it is first set to, and cannot be added where Polars
+ * refuses every word but the default. Any other parameter is added by asking the engine for its first
+ * value.
  */
 function reasonToWait(
   parameter: ParameterView,
   engine: Asked<ReadonlyMap<string, PreparedOption>>,
 ): string | null {
-  if (!startsWithEngineWord(parameter.kind)) return null;
+  if (!startsWithEngineWord(parameter)) return null;
   if (engine.state === 'failed') return engine.reason;
   if (engine.state !== 'ready') return 'waiting for the engine';
   const option = engine.answer.get(parameter.name);
@@ -1897,8 +1897,9 @@ function reasonToWait(
 
 /**
  * Lists the parameters that can be added, with those that are given ticked: picking one adds it or
- * takes it away. A Boolean or a choice parameter is first set to the word the engine says it may
- * have beside what is already set, and cannot be added where Polars refuses every other word.
+ * takes it away. A Boolean or a choice parameter that is no list is first set to the word the engine
+ * says it may have beside what is already set, and cannot be added where Polars refuses every other
+ * word.
  */
 export function optionOffers(
   parameters: readonly ParameterView[],

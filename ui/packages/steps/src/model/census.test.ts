@@ -100,7 +100,7 @@ describe('the census the host wrote', () => {
     expect(census.problemKinds).toHaveLength(16);
     expect(census.valueKinds).toHaveLength(17);
     expect(census.settingKinds).toHaveLength(11);
-    expect(census.defaultKinds).toHaveLength(8);
+    expect(census.defaultKinds).toHaveLength(9);
   });
 
   it('parses the entered input of a date and of a duration where a literal target takes one, and no other temporal value', () => {

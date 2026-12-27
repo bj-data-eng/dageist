@@ -450,7 +450,7 @@ struct OptionView {
     words: Vec<OptionWordView>,
 }
 
-/// The Boolean options and choices of an entry.
+/// The Boolean options and choices of an entry that have one word.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct OptionsView {
     options: Vec<OptionView>,
@@ -677,8 +677,8 @@ pub fn read_view(
     Ok(ReadingsView { readings })
 }
 
-/// The Boolean options and choices of the entry `entry`, each with its default and what
-/// Polars says of every word it may be set to, beside the options already
+/// The Boolean options and choices of the entry `entry` that have one word, each with its default
+/// and what Polars says of every word it may be set to, beside the options already
 /// `chosen`.
 pub fn options_view(entry: &str, chosen: &[ChosenOptionRequest]) -> Result<OptionsView, ErrorView> {
     let entry = entry_named(entry)?;
@@ -879,8 +879,8 @@ pub async fn read_literal<R: Runtime>(
     .await
 }
 
-/// Answers what the Boolean options and choices of `entry` may be set to, beside the
-/// options already `chosen`.
+/// Answers what the Boolean options and choices of `entry` that have one word may be set to, beside
+/// the options already `chosen`. A list, as `week_mask` is, has no one word.
 #[tauri::command(async)]
 pub fn option_offers(
     entry: String,

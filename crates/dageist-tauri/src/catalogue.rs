@@ -125,6 +125,10 @@ pub(crate) enum DefaultView {
     String {
         value: String,
     },
+    /// A tuple of Booleans.
+    Booleans {
+        values: Vec<bool>,
+    },
     /// An empty `*` or `**` parameter.
     Empty,
     /// A default the engine does not parse as a value.
@@ -406,6 +410,7 @@ fn default_view(default: ParameterDefault) -> DefaultView {
         DefaultValue::Integer(value) => DefaultView::Integer { value },
         DefaultValue::Float(value) => DefaultView::Float { value },
         DefaultValue::String(value) => DefaultView::String { value },
+        DefaultValue::Booleans(values) => DefaultView::Booleans { values },
         DefaultValue::Empty => DefaultView::Empty,
         DefaultValue::Other => DefaultView::Other,
     }

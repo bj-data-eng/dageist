@@ -32,10 +32,12 @@ pub enum DefaultValue {
     Float(f64),
     /// A string, with the escapes Python wrote in it resolved.
     String(String),
+    /// A tuple of Booleans, such as the `week_mask` of `Expr.dt.is_business_day`.
+    Booleans(Vec<bool>),
     /// An empty `*` or `**` parameter: `()` or `{}`.
     Empty,
     /// Anything else Python can write: a name such as `DEFAULT_QUERY_OPT_FLAGS`,
-    /// a tuple, an integer in hexadecimal. The engine does not read it as a value.
+    /// a tuple of other values, an integer in hexadecimal. The engine does not read it as a value.
     Other,
 }
 
@@ -56,7 +58,7 @@ impl DefaultValue {
     /// Python's literals are parsed as Python writes them: `None`, `True` and
     /// `False`; decimal integers and floats, signed, with the underscores
     /// Python allows between digits; single- or double-quoted strings, with the
-    /// escapes `\\`, `\'`, `\"`, `\n`, `\t` and `\r`; the empty `()` and
+    /// escapes `\\`, `\'`, `\"`, `\n`, `\t` and `\r`; a tuple of Booleans; the empty `()` and
     /// `{}`; `NO_DEFAULT` as unset; and the names of the inventory's defaults that are numbers:
     /// `math.e` as Euler's number, `N_INFER_DEFAULT` as `100` and `_N_INFER_FILES_DEFAULT` as
     /// `10`, the constants that Python Polars gives the lengths of `scan_csv`. A string with any
@@ -74,6 +76,7 @@ impl DefaultValue {
             "_N_INFER_FILES_DEFAULT" => Self::Integer(10),
             _ => numeric_literal(text)
                 .or_else(|| string(text).map(Self::String))
+                .or_else(|| booleans(text).map(Self::Booleans))
                 .unwrap_or(Self::Other),
         }
     }
@@ -142,6 +145,28 @@ fn numeric_literal(text: &str) -> Option<DefaultValue> {
             .filter(|value| value.is_finite())
             .map(DefaultValue::Float),
     }
+}
+
+/// The items of a tuple of Booleans, written as Python prints one: `(True, False)`, or `(True,)`
+/// for a tuple of one.
+fn booleans(text: &str) -> Option<Vec<bool>> {
+    let inner = text.strip_prefix('(')?.strip_suffix(')')?;
+    let items: Vec<&str> = match inner.strip_suffix(',') {
+        Some(only) => vec![only],
+        // Without a comma the brackets hold one value, not a tuple.
+        None => Some(inner)
+            .filter(|inner| inner.contains(", "))?
+            .split(", ")
+            .collect(),
+    };
+    items
+        .into_iter()
+        .map(|item| match item {
+            "True" => Some(true),
+            "False" => Some(false),
+            _ => None,
+        })
+        .collect()
 }
 
 fn string(text: &str) -> Option<String> {

@@ -1,14 +1,17 @@
 //! Setting, clearing and adding arguments, and putting items and entries into
 //! the lists and pairs they are made of.
 
+use dageist_catalog::{Entry, EntryKind};
 use dageist_editor::allowed::Literal;
-use dageist_editor::document::{Cause, EditProblem, column_expression, literal_expression};
-use dageist_engine_contract::{BuildError, Expression, Segment, TimeZonePolicy, Value};
+use dageist_editor::document::{
+    Cause, Document, EditProblem, column_expression, literal_expression,
+};
+use dageist_engine_contract::{BuildError, Expression, Location, Segment, TimeZonePolicy, Value};
 use serde_json::{Value as Json, json};
 
 use super::{assert_steps, hole, inside, parameter, read, refused, step_at};
 use crate::support::{
-    call, col_then, column_argument, expression_from, integer_literal, many, named, step,
+    call, col_then, column_argument, document, expression_from, integer_literal, many, named, step,
 };
 
 fn boolean(value: bool) -> Json {
@@ -876,6 +879,158 @@ fn an_option_that_polars_refuses_every_other_word_of_cannot_be_added_and_says_wh
         error.location(),
         &inside(0, "joined", vec![parameter("validate")])
     );
+}
+
+/// A step that selects one expression: the method or the function `id` with `arguments`.
+fn selecting(id: &str, arguments: Json) -> Json {
+    let called = call(id, arguments);
+    let expression = if id.starts_with("polars.") {
+        expression_from(called, Vec::new())
+    } else {
+        col_then("a", vec![called])
+    };
+    step(
+        "selected",
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![expression]) }),
+    )
+}
+
+/// The `Location` of the call that [`selecting`] makes of `id`.
+fn selected(id: &str) -> Location {
+    let segment = if id.starts_with("polars.") {
+        Segment::Root
+    } else {
+        Segment::Method(0)
+    };
+    inside(
+        0,
+        "selected",
+        vec![parameter("exprs"), Segment::Item(0), segment],
+    )
+}
+
+#[test]
+fn a_week_mask_is_added_as_the_seven_days_that_polars_takes_without_one() {
+    // `week_mask=(True, True, True, True, True, False, False)` in the signature of each function:
+    // Monday to Friday are business days.
+    let working_week = many(
+        [true, true, true, true, true, false, false]
+            .map(boolean)
+            .to_vec(),
+    );
+    for id in [
+        "Expr.dt.add_business_days",
+        "Expr.dt.is_business_day",
+        "polars.business_day_count",
+    ] {
+        let edited = read(vec![selecting(id, json!({}))])
+            .add_option(&selected(id), "week_mask")
+            .unwrap_or_else(|error| panic!("{id}: {error:?}"));
+        assert_steps(
+            &edited,
+            vec![selecting(id, json!({ "week_mask": working_week }))],
+        );
+    }
+}
+
+/// A step that holds a call of `entry` with no argument, and the `Location` of the call. `None` for
+/// a reader entry, which stands in no step.
+fn bare(entry: &Entry) -> Option<(Json, Location)> {
+    let id = entry.id().as_str();
+    let grouped = |begins: &str, methods: Vec<Json>| {
+        let mut step = step("grouped", begins, json!({}));
+        step["methods"] = Json::Array(methods);
+        step
+    };
+    let finishing = || call("LazyGroupBy.first", json!({}));
+    let method = |at: usize| inside(0, "grouped", vec![Segment::Method(at)]);
+    Some(match entry.kind() {
+        EntryKind::Expression | EntryKind::Function => (selecting(id, json!({})), selected(id)),
+        EntryKind::Condition | EntryKind::ConditionStep | EntryKind::ConditionEnd => {
+            // A condition that holds the call.
+            let condition: &[&str] = if id == "Then.otherwise" {
+                &["When.then", "Then.otherwise"]
+            } else {
+                &[
+                    "When.then",
+                    "Then.when",
+                    "ChainedWhen.then",
+                    "ChainedThen.when",
+                    "ChainedWhen.then",
+                    "ChainedThen.otherwise",
+                ]
+            };
+            let segment = if id == "polars.when" {
+                Segment::Root
+            } else {
+                Segment::Method(
+                    condition
+                        .iter()
+                        .position(|method| *method == id)
+                        .unwrap_or_else(|| panic!("the condition has no {id}")),
+                )
+            };
+            let methods = condition
+                .iter()
+                .map(|method| call(method, json!({})))
+                .collect();
+            let expression = expression_from(call("polars.when", json!({})), methods);
+            (
+                step(
+                    "selected",
+                    "LazyFrame.select",
+                    json!({ "exprs": many(vec![expression]) }),
+                ),
+                inside(
+                    0,
+                    "selected",
+                    vec![parameter("exprs"), Segment::Item(0), segment],
+                ),
+            )
+        }
+        EntryKind::Frame => (step("framed", id, json!({})), step_at(0, "framed")),
+        EntryKind::Grouping => (grouped(id, vec![finishing()]), step_at(0, "grouped")),
+        EntryKind::GroupedStep => (
+            grouped("LazyFrame.group_by", vec![call(id, json!({})), finishing()]),
+            method(0),
+        ),
+        EntryKind::GroupedEnd => (
+            grouped("LazyFrame.group_by", vec![call(id, json!({}))]),
+            method(0),
+        ),
+        EntryKind::Reader => return None,
+    })
+}
+
+#[test]
+fn an_option_of_any_entry_is_added_unless_it_needs_a_value_or_polars_refuses_its_words() {
+    let mut added = 0;
+    let mut faults = Vec::new();
+    for entry in dageist_catalog::entries() {
+        let Some((step, location)) = bare(entry) else {
+            continue;
+        };
+        let written = Document::read(&document(vec![step]), TimeZonePolicy::Validate)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", entry.id().as_str()));
+        for option in entry.parameters().iter().filter(|option| option.offered()) {
+            match written.add_option(&location, option.name()) {
+                Ok(_) => added += 1,
+                Err(error)
+                    if matches!(
+                        error.problem(),
+                        EditProblem::NeedsValue { .. } | EditProblem::CannotAdd(_)
+                    ) => {}
+                Err(error) => faults.push(format!(
+                    "{} {}: {error:?}",
+                    entry.id().as_str(),
+                    option.name()
+                )),
+            }
+        }
+    }
+    assert!(faults.is_empty(), "{}", faults.join("\n"));
+    assert!(added > 0, "no option is added");
 }
 
 #[test]

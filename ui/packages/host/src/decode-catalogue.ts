@@ -153,6 +153,13 @@ const readDefault: Decode<DefaultView> = readTagged<DefaultView>('kind', {
       value: readProperty(properties, path, 'value', readString),
     }),
   },
+  booleans: {
+    properties: ['values'],
+    read: (properties, path) => ({
+      kind: 'booleans',
+      values: readProperty(properties, path, 'values', readList(readBoolean)),
+    }),
+  },
   empty: { properties: [], read: () => ({ kind: 'empty' }) },
   other: { properties: [], read: () => ({ kind: 'other' }) },
 });

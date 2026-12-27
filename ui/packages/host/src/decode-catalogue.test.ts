@@ -417,6 +417,14 @@ describe('the default setting of a parameter', () => {
       shown: '1',
     });
     expect(parameterOf('LazyFrame.join', 'coalesce').defaultSetting).toBeNull();
+    // `is_business_day(week_mask=(True, True, True, True, True, False, False))`.
+    const days = [true, true, true, true, true, false, false];
+    const mask = parameterOf('Expr.dt.is_business_day', 'week_mask');
+    expect(mask.default).toEqual({ kind: 'booleans', values: days });
+    expect(mask.defaultSetting).toEqual({
+      kind: 'list',
+      items: days.map((value) => ({ kind: 'boolean', value })),
+    });
   });
 
   it('are refused where a setting is of a kind the contract lacks or holds another kind of value', () => {
@@ -445,5 +453,9 @@ describe('the default setting of a parameter', () => {
         }),
       ).message,
     ).toContain(`${here}.defaultSetting.items[0].kind`);
+    expect(
+      refusal(replaced(catalogue, [...how, 'default'], { kind: 'booleans', values: [true, 'no'] }))
+        .message,
+    ).toBe(`${here}.default.values[1]: must be a Boolean, not a string`);
   });
 });
