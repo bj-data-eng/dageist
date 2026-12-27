@@ -1,0 +1,226 @@
+//! What the walk says of a call that follows a numeric literal without an explicit dtype and is
+//! given another one, and of such a literal through a call with no argument.
+//!
+//! Each expected dtype is what `collect_schema` of Python Polars 2.2.0 gives for the same
+//! expression up to that position, in a select of a table with the columns `u8` (`UInt8`), `i8`
+//! (`Int8`), `f32` (`Float32`) and `s` (`String`).
+
+use dageist_catalog::allowed::Representative::{
+    self, Boolean, Float32, Float64, Int8, Int32, String as Text, UInt8,
+};
+use dageist_editor::allowed::After;
+use dageist_editor::document::Document;
+use dageist_engine_contract::{Dtype, Inputs, Segment, TimeZonePolicy};
+use serde_json::{Value, json};
+
+use crate::support::{
+    RequestContext, call, column_argument, document, engine_context, expression_from, many, schema,
+    step,
+};
+
+/// A numeric literal without an explicit dtype.
+fn literal(value: &Value) -> Value {
+    let value = if value.is_f64() {
+        json!({ "float": value })
+    } else {
+        json!({ "integer": value })
+    };
+    call("polars.lit", json!({ "value": value }))
+}
+
+/// The call of the method `name` with the literal `value` as its operand.
+fn given(name: &str, parameter: &str, value: &Value) -> Value {
+    call(
+        &format!("Expr.{name}"),
+        json!({ parameter: expression_from(literal(value), Vec::new()) }),
+    )
+}
+
+/// The call that adds the column `name`.
+fn plus_column(name: &str) -> Value {
+    call("Expr.add", json!({ "other": column_argument(name) }))
+}
+
+/// The class at each position of the one expression of a select, after its root and after each of
+/// its methods, and `None` where the walk does not know it.
+fn classes(root: Value, methods: Vec<Value>) -> Vec<Option<Representative>> {
+    let written = document(vec![step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![expression_from(root, methods)]) }),
+    )]);
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    let context = engine_context(&request);
+    let walk = Document::read(&written, TimeZonePolicy::Validate)
+        .expect("a document")
+        .steps()[0]
+        .walk(
+            0,
+            &schema([
+                ("u8", Dtype::UInt8),
+                ("i8", Dtype::Int8),
+                ("f32", Dtype::Float32),
+                ("s", Dtype::String),
+            ]),
+            &Inputs::new().facts(context.engine, context.request),
+            context.questions(),
+        )
+        .expect("the in-process engine answers");
+    walk.expressions()
+        .iter()
+        .find(|expression| {
+            expression.location().path()
+                == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
+        })
+        .expect("the item of the select")
+        .insertion_points()
+        .iter()
+        .map(|insertion_point| match insertion_point.as_ref()?.after() {
+            After::Value { dtype, .. } => Some(dtype),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn both_positions_of_a_call_of_two_literals_are_known() {
+    let int = json!(1);
+    let float = json!(1.5);
+    for (first, method, parameter, second, expected) in [
+        (&int, "truediv", "other", &int, [Int32, Float64]),
+        (&int, "add", "other", &int, [Int32, Int32]),
+        (&int, "add", "other", &float, [Float64, Float64]),
+        (&int, "pow", "exponent", &int, [Int32, Int32]),
+        (&int, "eq", "other", &int, [Int32, Boolean]),
+    ] {
+        assert_eq!(
+            classes(literal(first), vec![given(method, parameter, second)]),
+            expected.map(Some),
+            "{first}.{method}({second})"
+        );
+    }
+}
+
+#[test]
+fn what_a_call_of_two_literals_gives_adapts_to_a_column_as_a_literal_does() {
+    // Two integers of one sign need the dtype of the one farther from zero. A negative and a
+    // positive one need a signed dtype that holds both: -1 and 200 need an `Int16`.
+    for (first, method, second, column, own, beside) in [
+        (json!(1), "add", json!(2), "u8", Int32, UInt8),
+        (json!(1), "add", json!(2), "i8", Int32, Int8),
+        (json!(1), "mul", json!(1.5), "f32", Float64, Float32),
+    ] {
+        let methods = vec![given(method, "other", &second), plus_column(column)];
+        let found = classes(literal(&first), methods);
+        assert_eq!(
+            found[1..],
+            [Some(own), Some(beside)],
+            "{first}.{method}({second}) beside {column}"
+        );
+    }
+    // The walk does not say what a literal gives beside a column that cannot hold it, and neither
+    // does it for a pair, whose own dtype it still says.
+    let methods = vec![given("add", "other", &json!(200)), plus_column("i8")];
+    assert_eq!(
+        classes(literal(&json!(-1)), methods),
+        [Some(Int32), Some(Int32), None]
+    );
+}
+
+#[test]
+fn a_division_a_logarithm_of_x_a_fill_and_a_cumulative_sum_settle_the_literals() {
+    for (methods, expected) in [
+        (
+            vec![given("x_log_y", "y", &json!(1.5)), plus_column("f32")],
+            [Some(Float64), Some(Float64)],
+        ),
+        (
+            vec![given("truediv", "other", &json!(2)), plus_column("f32")],
+            [Some(Float64), Some(Float64)],
+        ),
+        (
+            vec![given("fill_null", "value", &json!(2)), plus_column("i8")],
+            [Some(Int32), Some(Int32)],
+        ),
+        (
+            vec![call("Expr.cum_sum", json!({})), plus_column("u8")],
+            [Some(Int32), Some(Int32)],
+        ),
+    ] {
+        assert_eq!(classes(literal(&json!(1)), methods)[1..], expected);
+    }
+}
+
+#[test]
+fn a_literal_through_a_call_that_keeps_it_adapts_to_a_column() {
+    for name in ["abs", "neg", "reverse"] {
+        let methods = vec![call(&format!("Expr.{name}"), json!({})), plus_column("u8")];
+        assert_eq!(
+            classes(literal(&json!(1)), methods)[1..],
+            [Some(Int32), Some(UInt8)],
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn an_integer_raised_to_a_float_or_its_logarithm_to_one_is_a_float_literal() {
+    for (method, parameter) in [("pow", "exponent"), ("log", "base")] {
+        let methods = vec![given(method, parameter, &json!(1.5)), plus_column("f32")];
+        assert_eq!(
+            classes(literal(&json!(1)), methods)[1..],
+            [Some(Float64), Some(Float32)],
+            "{method}"
+        );
+    }
+}
+
+#[test]
+fn a_literal_keeps_its_dtype_beside_a_typed_bound_and_a_typed_exponent() {
+    let typed = || {
+        expression_from(
+            call(
+                "polars.lit",
+                json!({ "value": { "integer": 1 }, "dtype": { "dtype": "Int8" } }),
+            ),
+            Vec::new(),
+        )
+    };
+    let clip = call(
+        "Expr.clip",
+        json!({ "lower_bound": typed(), "upper_bound": typed() }),
+    );
+    let power = call("Expr.pow", json!({ "exponent": typed() }));
+    for (value, method, column, expected) in [
+        (json!(1.5), clip, "f32", [Float64, Float32]),
+        (json!(2), power, "u8", [Int32, UInt8]),
+    ] {
+        assert_eq!(
+            classes(literal(&value), vec![method, plus_column(column)])[1..],
+            expected.map(Some),
+            "{value}"
+        );
+    }
+}
+
+#[test]
+fn what_a_call_gives_of_a_literal_has_its_own_dtype_beside_a_string() {
+    let filled = call("Expr.fill_null", json!({ "value": column_argument("s") }));
+    let absolute = call("Expr.abs", json!({}));
+    assert_eq!(
+        classes(literal(&json!(1)), vec![absolute, filled]),
+        [Some(Int32), Some(Int32), Some(Text)]
+    );
+}
+
+#[test]
+fn a_literal_between_two_bounds_of_one_dtype_adapts_to_it() {
+    let between = call(
+        "Expr.is_between",
+        json!({ "lower_bound": column_argument("u8"), "upper_bound": column_argument("u8") }),
+    );
+    assert_eq!(
+        classes(literal(&json!(1)), vec![between])[1..],
+        [Some(Boolean)]
+    );
+}

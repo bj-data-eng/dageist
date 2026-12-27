@@ -1324,9 +1324,7 @@ fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_ow
                 refused_by_the_bound_rule(&kept_dynamic),
                 "{bound_id} of {value} through abs"
             );
-            // A sum of two such literals is open too, which the walk does not follow: it says it
-            // cannot tell the dtype before the bound, and does not offer it, where
-            // Polars refuses it.
+            // The sum of two such literals is one again.
             let summed = walk_of_expression(
                 literal_without_dtype(value.clone()),
                 vec![
@@ -1338,13 +1336,7 @@ fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_ow
                 ],
             );
             assert!(
-                summed.refusal().is_none(),
-                "{bound_id} of {value} through a sum"
-            );
-            assert!(
-                summed
-                    .not_known()
-                    .is_some_and(|reason| reason.contains("is not known")),
+                refused_by_the_bound_rule(&summed),
                 "{bound_id} of {value} through a sum"
             );
             let (root, mut methods) = condition(

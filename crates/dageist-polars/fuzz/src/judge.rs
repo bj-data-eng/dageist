@@ -119,6 +119,21 @@ pub struct Case {
 }
 
 impl Case {
+    /// Whether the walk tells the one step of the case: it refuses the step, or it knows all of it.
+    #[must_use]
+    pub fn is_told(&self) -> bool {
+        let inputs = self.connections.inputs();
+        with_engine(|context| {
+            self.document.steps()[0].walk(
+                0,
+                &from_polars_schema(self.working.schema()),
+                &inputs.facts(context.engine, context.request),
+                context.questions(),
+            )
+        })
+        .is_ok_and(|walk| walk.refusal().is_some() || walk.not_known().is_none())
+    }
+
     /// The case of the one step that calls `entry` with `arguments`, run on `working`.
     ///
     /// # Errors
