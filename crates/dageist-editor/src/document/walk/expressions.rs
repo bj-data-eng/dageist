@@ -1024,16 +1024,13 @@ impl Walker<'_> {
             self.record_a_value_without_dtype(&arguments);
             if let Some((_, operand)) = arguments.iter().find(|(name, _)| name == "statement") {
                 values_adapt_as.push((operand.dtype, operand.adapts_as));
-                // A null leaves the dtype to the other values.
-                if operand.dtype != Some(Representative::Null) {
-                    values_dynamic.push(
-                        operand.literal_without_dtype.is_some()
-                            || operand.dynamic
-                            || operand.fields.is_some_and(|at| {
-                                self.fieldsets[at.0].has_a_literal_without_dtype_field()
-                            }),
-                    );
-                }
+                values_dynamic.push(
+                    operand.literal_without_dtype.is_some()
+                        || operand.dynamic
+                        || operand.fields.is_some_and(|at| {
+                            self.fieldsets[at.0].has_a_literal_without_dtype_field()
+                        }),
+                );
             }
             let follows_dynamic = dynamic;
             let receiver_class = match &cur {
@@ -1172,48 +1169,53 @@ impl Walker<'_> {
                 && keeps_the_class(given_class, receiver_class);
             let beside =
                 receiver_literal_without_dtype.and_then(|_| literals_beside(entry, &arguments));
-            (dynamic, adapts_as) = if let Some((literal, beside)) =
-                receiver_literal_without_dtype.zip(beside)
-            {
-                let kept = literal_after(entry, literal, &beside, given_class);
-                (kept.is_some(), kept)
-            } else {
-                let dynamic = dynamic_after(
-                    entry,
-                    &arguments,
-                    follows_dynamic && !settled_by_an_aggregate,
-                    receiver_class,
-                    &walked_call,
-                    &values_dynamic,
-                    self.questions,
-                )?;
-                // A cumulative sum is made on the dtype the literal falls back to, and an array
-                // that holds the literal is none.
-                let kept = match method.entry_id() {
-                    "Then.otherwise" | "ChainedThen.otherwise" => literal_of_all(&values_adapt_as),
-                    "Expr.cum_sum" => None,
-                    _ => {
-                        adapts_as.filter(|literal| dynamic && given_class == Some(literal.alone()))
-                    }
-                };
-                // Beside a null, and a float beside a Boolean, the literal is what the call
-                // gives, whichever comes first.
-                let kept = kept.or_else(|| {
-                    literal_beside_none_with_a_dtype(
+            (dynamic, adapts_as) =
+                if let Some((literal, beside)) = receiver_literal_without_dtype.zip(beside) {
+                    let kept = literal_after(entry, literal, &beside, given_class);
+                    (kept.is_some(), kept)
+                } else {
+                    let dynamic = dynamic_after(
                         entry,
                         &arguments,
-                        adapts_as,
-                        receiver_class?,
-                        given_class?,
-                    )
-                });
-                (dynamic || kept.is_some(), kept)
-            };
+                        follows_dynamic && !settled_by_an_aggregate,
+                        receiver_class,
+                        &walked_call,
+                        &values_dynamic,
+                        self.questions,
+                    )?;
+                    // A cumulative sum is made on the dtype the literal falls back to, and an array
+                    // that holds the literal is none.
+                    let kept = match method.entry_id() {
+                        "When.then"
+                        | "ChainedWhen.then"
+                        | "Then.otherwise"
+                        | "ChainedThen.otherwise" => literal_of_all(&values_adapt_as),
+                        "Expr.cum_sum" => None,
+                        _ => adapts_as
+                            .filter(|literal| dynamic && given_class == Some(literal.alone())),
+                    };
+                    // Beside a null, and a float beside a Boolean, the literal is what the call
+                    // gives, whichever comes first.
+                    let kept = kept.or_else(|| {
+                        literal_beside_none_with_a_dtype(
+                            entry,
+                            &arguments,
+                            adapts_as,
+                            receiver_class?,
+                            given_class?,
+                        )
+                    });
+                    (dynamic || kept.is_some(), kept)
+                };
             // A cumulative sum is made on the dtype the literal falls back to, so that what it
             // gives is typed. A list keeps what it gathers through the calls that give
             // a list back.
             for_lookup = match followed_for_lookup {
-                _ if dynamic && entry.applies() == Applies::Condition => ForLookup::Dynamic,
+                // A condition is such a literal where its values are, and no other is followed.
+                _ if entry.applies() == Applies::Condition => match adapts_as {
+                    Some(_) => ForLookup::Dynamic,
+                    None => ForLookup::Concrete,
+                },
                 ForLookup::Dynamic
                     if matches!(method.entry_id(), "Expr.implode" | "Expr.repeat_by")
                         || reshape_dimensions(method).is_some_and(|given| given.len() > 1) =>
@@ -1233,6 +1235,8 @@ impl Walker<'_> {
             };
             dynamic_value = match method.entry_id() {
                 "Then.otherwise" | "ChainedThen.otherwise" => dynamic,
+                // The structure refuses a method after a condition that has not ended.
+                _ if entry.applies() == Applies::Condition => false,
                 "Expr.cum_sum" => false,
                 _ => dynamic && (dynamic_value || adapts_as.is_some()),
             };
@@ -1585,7 +1589,7 @@ impl Walker<'_> {
                 literal_without_dtype: None,
                 adapts_as: literal_of_all(&values),
                 dynamic,
-                dynamic_in_supertype: dynamic,
+                dynamic_in_supertype: for_lookup == ForLookup::Dynamic,
                 gathered_dynamic: false,
                 // A condition that is given one value for each group, and gives one for each, as
                 // its predicates and its values are scalars, is a scalar in a group and in a key

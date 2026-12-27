@@ -794,6 +794,15 @@ fn known_keys() -> Vec<Known<Kind>> {
              are",
         ),
         refused_for_the_number(
+            Pattern::new().starts(
+                "expression",
+                "a condition with a struct of the literal and a null",
+            ),
+            "the walk takes a condition that holds a struct of the literal as unresolved only \
+             where each of its values is, and a null is not, so it does not say that the key is \
+             unresolved, though Polars leaves the field of the struct unresolved (#459)",
+        ),
+        refused_for_the_number(
             Pattern::new()
                 .starts("expression", "a condition with a dynamic value and a null")
                 .is(

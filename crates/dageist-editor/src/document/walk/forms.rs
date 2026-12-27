@@ -329,11 +329,9 @@ impl Walker<'_> {
         ) && context.outer() == Outer::GroupKey
             && context.nested().is_none()
             && method.entry_id() == "Expr.fill_null"
-            && arguments.iter().any(|(name, operand)| {
-                name == "value"
-                    && operand.dynamic_in_supertype
-                    && operand.dtype != Some(Representative::Struct)
-            })
+            && arguments
+                .iter()
+                .any(|(name, operand)| name == "value" && operand.dynamic_in_supertype)
         {
             return Ok(Some(rule_refusal(Rule::StructKeyIsNotFilledWithANumber)));
         }
