@@ -21,8 +21,15 @@ import { listsOf } from './model/words';
 /** What a list says while the engine has not answered. */
 const WAITING = 'waiting for the engine';
 
-/** What a list says where the position it would ask about is not known yet. */
-const NOT_KNOWN = 'the engine has not reported on the position in the expression yet';
+/**
+ * What a list of calls says where the engine has no offers for the expression at a position, as
+ * after a call whose dtype it does not tell. The report is of the very document that is drawn, so
+ * no later answer brings them.
+ */
+const CALLS_NOT_KNOWN = 'the engine cannot tell which calls the expression at this position takes';
+
+/** What the list of a root says where no named position of a step holds the expression. */
+const POSITION_NOT_KNOWN = 'the engine does not know the context position of the expression';
 
 /** Returns one row that says why the list has no offers, for a list that has none to show. */
 function saying(label: string, reason: string): Offer {
@@ -31,11 +38,12 @@ function saying(label: string, reason: string): Offer {
 
 /**
  * Returns a group that says why there are no offers while the engine has not
- * answered, or `null` when it has. A position that is not known says so, and
- * does not show offers for another.
+ * answered, or `null` when it has. A list that asks for nothing, because what
+ * it would ask about is not known, says `notKnown`, and does not show offers
+ * for another position.
  */
-export function unlessAnswered(asked: Asked<unknown>, known: boolean): OfferGroup | null {
-  if (!known) return { title: null, counted: false, offers: [saying('…', NOT_KNOWN)] };
+function unlessAnswered(asked: Asked<unknown>, notKnown: string | null): OfferGroup | null {
+  if (notKnown !== null) return { title: null, counted: false, offers: [saying('…', notKnown)] };
   switch (asked.state) {
     case 'idle':
     case 'waiting':
@@ -237,8 +245,8 @@ export function columnGroup(rows: CandidateRows): OfferGroup {
 
 /**
  * Returns the groups of methods the engine offers at the position it was asked
- * about, or the one row that says why there are none yet. `known` says whether
- * the engine has reported on the position at all. `onPick` is given the method
+ * about, or the one row that says why there are none. `known` says whether the
+ * engine knows the dtype there. `onPick` is given the method
  * and what the engine said of it.
  */
 export function methodGroups(
@@ -248,7 +256,7 @@ export function methodGroups(
   typed: string,
   onPick: (name: string, offered: PreparedOffer) => void,
 ): OfferGroup[] {
-  const unanswered = unlessAnswered(asked, known);
+  const unanswered = unlessAnswered(asked, known ? null : CALLS_NOT_KNOWN);
   if (unanswered !== null) return [unanswered];
   if (asked.state !== 'ready') return [];
   return offerGroups(methodFamilies(catalogue, asked.answer), typed, (offered) => {
@@ -259,8 +267,8 @@ export function methodGroups(
 
 /**
  * Returns the group of root functions the engine offers at the position it was
- * asked about, or the one row that says why there are none
- * yet. `onPick` is given the identifier of the function that was picked.
+ * asked about, or the one row that says why there are none. `onPick` is given the
+ * identifier of the function that was picked.
  */
 export function rootFunctions(
   catalogue: Catalogue,
@@ -269,7 +277,7 @@ export function rootFunctions(
   typed: string,
   onPick: (id: string) => void,
 ): OfferGroup[] {
-  const unanswered = unlessAnswered(asked, known);
+  const unanswered = unlessAnswered(asked, known ? null : POSITION_NOT_KNOWN);
   if (unanswered !== null) return [unanswered];
   if (asked.state !== 'ready') return [];
   const rows = rootOffers(catalogue, asked.answer)
@@ -293,7 +301,7 @@ const WRAPS_TITLE = 'Pass the expression to a function';
 
 /**
  * Returns the group of functions the engine says may hold the expression so far as their first
- * value, each with its reason where it may not, or the one row that says why there are none yet.
+ * value, each with its reason where it may not, or the one row that says why there are none.
  * `onPick` is given the identifier of the function that was picked.
  */
 export function wrapFunctions(
@@ -303,7 +311,7 @@ export function wrapFunctions(
   typed: string,
   onPick: (id: string) => void,
 ): OfferGroup[] {
-  const unanswered = unlessAnswered(asked, known);
+  const unanswered = unlessAnswered(asked, known ? null : CALLS_NOT_KNOWN);
   if (unanswered !== null) return [{ ...unanswered, title: WRAPS_TITLE }];
   if (asked.state !== 'ready') return [];
   const rows = wrapOffers(catalogue, asked.answer)
