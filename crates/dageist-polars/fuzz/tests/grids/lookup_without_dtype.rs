@@ -557,20 +557,24 @@ fn lists_after(calls: &[&str], only_without_dtype: bool) -> Vec<String> {
         .collect()
 }
 
-/// The line for a value given `Int32` beside a list `repeat_by` gives each row, which Polars takes
+/// The line for a value given `Int32` beside a list that is given to each row, which Polars takes
 /// where a group by evaluates it.
 fn repeated_for_each_row_known() -> Known<Kind> {
     Known::new(
         Kind::Stricter,
         Pattern::new()
             .is("value", "an integer literal, cast to Int32")
-            .is(
+            .one_of(
                 "list",
-                "an integer literal repeated by a count for each row",
+                [
+                    "an integer literal repeated by a count for each row",
+                    "a list of a condition of an integer literal with no otherwise",
+                ],
             )
             .one_of("context", of_groups()),
         "in the aggregation of a group by and in a `having`, Polars looks a value of `Int32` up in \
-         the list that `repeat_by` gives each row, which it evaluates as a list of `Int32`, where \
+         the list that `repeat_by`, or `polars.list` of a condition, gives each row, which it \
+         evaluates as a list of `Int32`, where \
          the walk refuses every value made of literals alone beside a list of such a literal: \
          stricter by design",
     )

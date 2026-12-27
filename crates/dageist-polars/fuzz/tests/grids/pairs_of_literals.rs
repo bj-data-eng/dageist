@@ -509,6 +509,10 @@ fn known_of_a_strict_replacement() -> Known<Kind> {
     .saying("is not known")
 }
 
+/// The contexts that hold the expression as a join key, or as a value of a condition beside a null
+/// that is one.
+const KEYS_OF_A_JOIN: [&str; 2] = ["join_left", "join_left > condition.value"];
+
 fn known_of_pairs() -> Vec<Known<Kind>> {
     let mut known = vec![
         Known::new(
@@ -521,7 +525,7 @@ fn known_of_pairs() -> Vec<Known<Kind>> {
         .saying("rule filter-predicate-is-boolean"),
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().is("context", "join_left"),
+            Pattern::new().one_of("context", KEYS_OF_A_JOIN),
             "the walk judges each key apart, so where a key holds an unresolved literal it cannot \
              tell the key, though Polars matches the two keys, which hold the same pair",
         )
@@ -758,6 +762,125 @@ fn known_beside_another_dtype() -> Vec<Known<Kind>> {
     ]
 }
 
+/// The values of a condition that are literals without an explicit dtype.
+const INTEGERS: [&str; 3] = [
+    "an integer literal",
+    "a sum of integer literals",
+    "an integer literal through abs",
+];
+const FLOATS: [&str; 2] = [
+    "a float literal",
+    "a sum of a float literal and an integer one",
+];
+
+/// The choices of [`seconds`] whose value is one of `values`.
+fn as_second(values: Vec<&'static str>) -> Vec<String> {
+    let chained = values.iter().filter(|value| CHAINED.contains(value));
+    let chained: Vec<String> = chained.map(|value| format!("then {value}")).collect();
+    values
+        .into_iter()
+        .map(str::to_owned)
+        .chain(chained)
+        .collect()
+}
+
+/// The other values of a condition that have another dtype than `value`, which is one of an axis
+/// of [`values`], and that it does not adapt to.
+fn of_another_dtype(value: &str) -> Vec<&'static str> {
+    let numeric = ["an Int32 literal", "an Int8 column"];
+    let others = ["a Date column", "a List column"];
+    let mut found: Vec<&str> = others.into_iter().filter(|other| *other != value).collect();
+    if FLOATS.contains(&value) {
+        found.extend(numeric);
+    } else if numeric.contains(&value) {
+        found.extend(FLOATS);
+        found.extend(numeric.into_iter().filter(|other| *other != value));
+    } else if others.contains(&value) {
+        found.extend(numeric);
+        found.extend(INTEGERS);
+        found.extend(FLOATS);
+    }
+    found
+}
+
+fn known_of_conditions() -> Vec<Known<Kind>> {
+    let mut known = Vec::new();
+    let is_a_literal = |value: &str| INTEGERS.contains(&value) || FLOATS.contains(&value);
+    for (value, _) in values("then").iter() {
+        if value == "a null" {
+            continue;
+        }
+        let others = of_another_dtype(value);
+        // A list has a supertype with none of them.
+        if value != "a List column" {
+            known.push(
+                Known::new(
+                    Kind::CannotTellPolarsAllows,
+                    Pattern::new()
+                        .is("then", value)
+                        .one_of("second", as_second(others.clone())),
+                    "the two values have two dtypes, and Polars gives their supertype, which the \
+                     tables do not say",
+                )
+                .saying("is not known"),
+            );
+        }
+        if !is_a_literal(value) {
+            let typed = others.into_iter().filter(|other| !is_a_literal(other));
+            known.push(
+                Known::new(
+                    Kind::PolarsRefusesOnly,
+                    Pattern::new()
+                        .is("then", value)
+                        .one_of("second", as_second(typed.collect())),
+                    "both values have an explicit dtype and no supertype, for which Polars refuses \
+                     the condition at execution. The walk has no rule for it, and the tables \
+                     measured conditions of one dtype",
+                )
+                .saying("failed to determine supertype"),
+            );
+        }
+    }
+    let typed = [
+        "an Int32 literal",
+        "an Int8 column",
+        "a Date column",
+        "a List column",
+    ];
+    let beside_a_null = "Polars gives a condition of a null and a value with an explicit dtype that \
+         dtype, which the walk does not tell";
+    for pattern in [
+        Pattern::new()
+            .is("then", "a null")
+            .one_of("second", as_second(typed.to_vec())),
+        Pattern::new().one_of("then", typed).is("second", "a null"),
+    ] {
+        known.push(
+            Known::new(Kind::CannotTellPolarsAllows, pattern, beside_a_null).saying("is not known"),
+        );
+    }
+    let of_a_literal = [INTEGERS.as_slice(), FLOATS.as_slice(), &["a null"]].concat();
+    known.push(
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .one_of("context", KEYS_OF_A_JOIN)
+                .one_of("then", of_a_literal.clone())
+                .one_of(
+                    "second",
+                    as_second(of_a_literal)
+                        .into_iter()
+                        .chain(["nothing".to_owned()]),
+                )
+                .is("added", "nothing"),
+            "the walk judges each key apart, so where a key holds an unresolved literal it cannot \
+             tell the key, though Polars matches the two keys, which hold the same condition",
+        )
+        .saying("keeps a dynamic dtype"),
+    );
+    known
+}
+
 fn known_of_pairs_beside_a_column() -> Vec<Known<Kind>> {
     let mut known = vec![known_of_a_strict_replacement()];
     known.extend(known_of_index_of());
@@ -933,5 +1056,5 @@ fn a_call_of_two_literals_without_an_explicit_dtype_is_what_polars_says_at_the_r
 
 #[test]
 fn a_condition_of_literals_without_an_explicit_dtype_gives_the_dtype_polars_gives() {
-    condition_verdicts().assert_agree(&[], 1_000);
+    condition_verdicts().assert_agree(&known_of_conditions(), 1_000);
 }

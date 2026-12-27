@@ -877,7 +877,7 @@ impl Walker<'_> {
         };
         // Whether each value of the condition the expression holds is a dynamic literal.
         let mut values_dynamic: Vec<bool> = Vec::new();
-        let mut values_adapt_as: Vec<Option<LiteralWithoutDtype>> = Vec::new();
+        let mut values_adapt_as: Vec<Valued> = Vec::new();
         // What the expression is to a lookup: a dynamic literal, or the list that
         // gathers such literals.
         let mut for_lookup = if dynamic {
@@ -1023,14 +1023,17 @@ impl Walker<'_> {
             let arguments = without_what_is_left_out(method, arguments);
             self.record_a_value_without_dtype(&arguments);
             if let Some((_, operand)) = arguments.iter().find(|(name, _)| name == "statement") {
-                values_adapt_as.push(operand.adapts_as);
-                values_dynamic.push(
-                    operand.literal_without_dtype.is_some()
-                        || operand.dynamic
-                        || operand.fields.is_some_and(|at| {
-                            self.fieldsets[at.0].has_a_literal_without_dtype_field()
-                        }),
-                );
+                values_adapt_as.push((operand.dtype, operand.adapts_as));
+                // A null leaves the dtype to the other values.
+                if operand.dtype != Some(Representative::Null) {
+                    values_dynamic.push(
+                        operand.literal_without_dtype.is_some()
+                            || operand.dynamic
+                            || operand.fields.is_some_and(|at| {
+                                self.fieldsets[at.0].has_a_literal_without_dtype_field()
+                            }),
+                    );
+                }
             }
             let follows_dynamic = dynamic;
             let receiver_class = match &cur {
@@ -1169,43 +1172,43 @@ impl Walker<'_> {
                 && keeps_the_class(given_class, receiver_class);
             let beside =
                 receiver_literal_without_dtype.and_then(|_| literals_beside(entry, &arguments));
-            (dynamic, adapts_as) =
-                if let Some((literal, beside)) = receiver_literal_without_dtype.zip(beside) {
-                    let kept = literal_after(entry, literal, &beside, given_class);
-                    (kept.is_some(), kept)
-                } else {
-                    let dynamic = dynamic_after(
+            (dynamic, adapts_as) = if let Some((literal, beside)) =
+                receiver_literal_without_dtype.zip(beside)
+            {
+                let kept = literal_after(entry, literal, &beside, given_class);
+                (kept.is_some(), kept)
+            } else {
+                let dynamic = dynamic_after(
+                    entry,
+                    &arguments,
+                    follows_dynamic && !settled_by_an_aggregate,
+                    receiver_class,
+                    &walked_call,
+                    &values_dynamic,
+                    self.questions,
+                )?;
+                // A cumulative sum is made on the dtype the literal falls back to, and an array
+                // that holds the literal is none.
+                let kept = match method.entry_id() {
+                    "Then.otherwise" | "ChainedThen.otherwise" => literal_of_all(&values_adapt_as),
+                    "Expr.cum_sum" => None,
+                    _ => {
+                        adapts_as.filter(|literal| dynamic && given_class == Some(literal.alone()))
+                    }
+                };
+                // Beside a null, and a float beside a Boolean, the literal is what the call
+                // gives, whichever comes first.
+                let kept = kept.or_else(|| {
+                    literal_beside_none_with_a_dtype(
                         entry,
                         &arguments,
-                        follows_dynamic && !settled_by_an_aggregate,
-                        receiver_class,
-                        &walked_call,
-                        &values_dynamic,
-                        self.questions,
-                    )?;
-                    // A cumulative sum is made on the dtype the literal falls back to, and an array
-                    // that holds the literal is none.
-                    let kept = match method.entry_id() {
-                        "Then.otherwise" | "ChainedThen.otherwise" => {
-                            literal_of_all(values_adapt_as.iter().copied())
-                        }
-                        "Expr.cum_sum" => None,
-                        _ => adapts_as
-                            .filter(|literal| dynamic && given_class == Some(literal.alone())),
-                    };
-                    // Beside a null, and a float beside a Boolean, the literal is what the call
-                    // gives, whichever comes first.
-                    let kept = kept.or_else(|| {
-                        literal_beside_none_with_a_dtype(
-                            entry,
-                            &arguments,
-                            adapts_as,
-                            receiver_class?,
-                            given_class?,
-                        )
-                    });
-                    (dynamic || kept.is_some(), kept)
-                };
+                        adapts_as,
+                        receiver_class?,
+                        given_class?,
+                    )
+                });
+                (dynamic || kept.is_some(), kept)
+            };
             // A cumulative sum is made on the dtype the literal falls back to, so that what it
             // gives is typed. A list keeps what it gathers through the calls that give
             // a list back.
@@ -1305,6 +1308,7 @@ impl Walker<'_> {
         if let Cur::Condition { values, .. } = &cur
             && unify(values).is_none()
             && values.iter().any(|(_, literal)| literal.is_some())
+            && !matches!(last_end, Some(Ending::Refused(_)))
         {
             last_end = Some(Ending::NotKnown(Unknown::TheResultsDtype));
         }
@@ -1579,7 +1583,7 @@ impl Walker<'_> {
             } => Operand {
                 dtype: unify(&values),
                 literal_without_dtype: None,
-                adapts_as: literal_of_all(values.iter().map(|(_, literal)| *literal)),
+                adapts_as: literal_of_all(&values),
                 dynamic,
                 dynamic_in_supertype: dynamic,
                 gathered_dynamic: false,
@@ -2866,7 +2870,10 @@ impl Walker<'_> {
                         }
                         // A numeric literal without an explicit dtype beside a value of another
                         // dtype, for which Polars may find no supertype.
-                        if dtype.is_none() && values.iter().any(|(_, literal)| literal.is_some()) {
+                        if dtype.is_none()
+                            && values.iter().any(|(_, literal)| literal.is_some())
+                            && !matches!(last_end, Some(Ending::Refused(_)))
+                        {
                             *last_end = Some(Ending::NotKnown(Unknown::TheResultsDtype));
                         }
                         return Ok((

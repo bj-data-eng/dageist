@@ -54,12 +54,13 @@ pub(super) fn structs_of_other_fields(values: &[Valued], structs: &[Option<Field
 /// The class every value of a condition has, when they have the same one. A
 /// numeric literal without an explicit dtype adapts to the values beside it
 /// that have a dtype, as Polars gives it: an integer to integers and floats it
-/// fits, and a float only to floats. Such literals alone have the dtype of the
-/// literal that Polars gives for them all, which [`literal_of_all`] says.
+/// fits, and a float only to floats. Such literals alone, or beside nulls, have
+/// the dtype of the literal that Polars gives for them all, which
+/// [`literal_of_all`] says.
 /// A condition of values of different dtypes has the supertype, which the
 /// tables do not give.
 pub(super) fn unify(values: &[Valued]) -> Option<Representative> {
-    if let Some(literal) = literal_of_all(values.iter().map(|(_, literal)| *literal)) {
+    if let Some(literal) = literal_of_all(values) {
         return Some(literal.alone());
     }
     let classes: Option<Vec<(Representative, Option<LiteralWithoutDtype>)>> = values
@@ -76,12 +77,12 @@ pub(super) fn unify(values: &[Valued]) -> Option<Representative> {
 }
 
 /// The numeric literal without an explicit dtype that the values of a condition are together, where
-/// each of `values` is one: the supertype of them all.
-pub(super) fn literal_of_all(
-    values: impl IntoIterator<Item = Option<LiteralWithoutDtype>>,
-) -> Option<LiteralWithoutDtype> {
+/// each of `values` is one or a null: the supertype of them all.
+pub(super) fn literal_of_all(values: &[Valued]) -> Option<LiteralWithoutDtype> {
     values
-        .into_iter()
+        .iter()
+        .filter(|(class, _)| *class != Some(Representative::Null))
+        .map(|(_, literal)| *literal)
         .collect::<Option<Vec<_>>>()?
         .into_iter()
         .reduce(LiteralWithoutDtype::joined)

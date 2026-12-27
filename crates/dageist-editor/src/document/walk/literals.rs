@@ -382,9 +382,10 @@ pub(super) fn literal_after(
 /// the dynamic literal through a call as it keeps its dtype, and a call that turns an integer into
 /// a float settles it, as one that turns it into a string does. An operand the
 /// literal adapts to settles it where that is typed, and leaves it open where it is open too. A
-/// condition is open where every value it has so far is. A field read from a
-/// struct that holds a dynamic literal is dynamic, which the call's own words say where it stands
-/// in a key; what else follows such a struct, as the string it is encoded as does, is not.
+/// condition is open where every value it has so far is, or is a null beside such a value. A field
+/// read from a struct that holds a dynamic literal is dynamic, which the call's own words say where
+/// it stands in a key; what else follows such a struct, as the string it is encoded as does, is
+/// not.
 pub(super) fn dynamic_after(
     entry: &'static Entry,
     arguments: &[(String, Operand)],

@@ -176,7 +176,33 @@ fn known() -> Vec<Known<Kind>> {
         "a struct of two numeric fields",
         "a struct of a numeric field and a string field",
     ];
+    let conditions = [
+        "a condition of a struct of a dynamic integer with no otherwise",
+        "a condition of two structs of a dynamic integer",
+    ];
     vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("column", &structs[1..])
+                .one_of("fill", conditions),
+            "the struct that fills has the one field `x`, and Polars casts no struct to one with \
+             another set of fields at execution, for fields with an explicit dtype too. The walk \
+             does not compare the fields of a fill",
+        )
+        .saying("not supported"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("column", ["a column of Float64", "a column of String"])
+                .one_of("fill", conditions),
+            "the tables measured the fill of a column with a struct of two fields, which Polars \
+             casts to no other dtype, and the struct that fills has one field, which it casts",
+        )
+        .saying_one_of(&[
+            "must specify one field in the struct",
+            "conversion from `struct",
+        ]),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().one_of("column", structs),
