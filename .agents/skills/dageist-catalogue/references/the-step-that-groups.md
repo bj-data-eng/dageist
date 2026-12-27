@@ -80,11 +80,22 @@ those of `group_by`, which stand in the context of the keys of a group by.
 - A window grouping has the aggregation context of a grouping with keys, whatever its keys are:
   `has_no_key` is false for it. Polars' two engines differ where it has no key: the streaming
   engine takes a literal beside the values of a window where the in-memory engine refuses it.
-- Each key gives one value for each row, as Polars does not broadcast these keys. The walk
-  refuses a key that it takes to give one value or a count of values.
+- Each key gives one value for each row, as Polars does not broadcast these keys. It takes the
+  rows of the table in the order of the keys and compares no numbers, so that a longer key can
+  make it read outside the table.
+- The engine holds each key to the rows where it executes the step: a check in the plan
+  (`one_value_per_row` in
+  [refusals.rs](../../../../crates/dageist-polars/src/catalog/refusals.rs)) refuses another number
+  of values before Polars takes a row. A preview, a count and a run execute it. A key keeps its
+  planned dtype, one with an unknown part such as `List(Unknown)` too.
+- An error of a key, of the grouping or of a later step names nothing of the check
+  (`without_checks`). In the plan that Polars writes into an error, a key that is a binary
+  expression can have one more pair of brackets. The check is built once, so that Polars computes
+  a grouping one time where a plan reads it twice.
+- The walk refuses a key that it takes to give one value or a count of values.
 - A key that holds a call on, or with, a value of no known dtype, or a condition whose values are
-  `Struct`s of other fields, is left to Polars, and no length or count in it refuses anything
-  (`find_untold_keys` in
+  `Struct`s of other fields, is left to the engine's check, and no length or count in it refuses
+  anything (`find_untold_keys` in
   [windows.rs](../../../../crates/dageist-editor/src/document/walk/windows.rs)). A column is no
   such call, nor is a function that reads a column by its name, such as `pl.first("c")`. A
   constraint on a column of no known dtype is a use of such a value.
@@ -104,10 +115,10 @@ those of `group_by`, which stand in the context of the keys of a group by.
 - Polars can give wrong windows for an unsorted index, and raise no error. This happens where the
   step has no `group_by` keys. The streaming engine of `group_by_dynamic` skips the check of the
   order. The in-memory engine trusts a `set_sorted` that claims an ascending order, for `rolling`
-  too. With keys, both engines refuse such an index.
+  too. With keys, both engines refuse an index that is not sorted within a group.
 - In a key of a window grouping, a condition whose predicates and values are each a scalar is a
-  scalar, with or without `otherwise`. The walk refuses it unless the key is left to Polars, as
-  above.
+  scalar, with or without `otherwise`. The walk refuses it unless the key is left to the engine,
+  as above.
 - A constraint compares a column with its value. A condition that holds one is not such a
   condition: its predicate gives one value for each row.
 - A condition whose values are one expression is there as long as its predicate, as Polars keeps

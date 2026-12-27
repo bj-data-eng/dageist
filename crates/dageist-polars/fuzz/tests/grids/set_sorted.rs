@@ -1280,7 +1280,7 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
             "`rolling` and `group_by_dynamic` refuse each of these cells, whose index holds a null on \
              a table with rows, as the data decide. Polars names the null, or says first that the \
              index is not sorted. The streaming engine of `group_by_dynamic` checks the null, and \
-             skips the order (#292)",
+             skips the check of the order (#292)",
         )
         .saying_one_of(&[
             "null values in `rolling`",

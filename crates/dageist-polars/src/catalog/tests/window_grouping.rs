@@ -2,13 +2,23 @@
 //! functions and executed on a table small enough to write the answer by hand, as Python's
 //! documentation of each call gives it. The released Python Polars gives the same values.
 
-use polars::prelude::{DataFrame, DataType, IntoLazy, LazyFrame, SortMultipleOptions, col, df};
+use std::collections::HashSet;
+use std::path::Path;
+
+use polars::prelude::{
+    Categories, ClosedWindow, Column, DataFrame, DataType, Duration, DynamicGroupOptions, Engine,
+    Expr, IntoLazy, JoinArgs, JoinType, LazyFrame, NULL, NamedFrom, RollingGroupOptions, Series,
+    SortMultipleOptions, TimeUnit, as_struct, col, cols, concat_arr, concat_list, concat_str, df,
+    lit, when,
+};
 
 use crate::catalog::{Argument, Arguments, Build};
-use dageist_catalog::entry;
+use dageist_catalog::{Counting, entries, entry};
 use dageist_engine_contract::BuildError;
 
-use super::build::{boolean, builder_for, choice, expression_arg, many, run};
+use super::build::{boolean, builder_for, choice, expression_arg, function, many, method, run};
+use crate::catalog::engine_error;
+use crate::frame::rows_error;
 
 /// Three rows: the index `t` of 0, 1 and 3, the values `v` of 10, 20 and 30, and the key `g`,
 /// whose first two rows share a group.
@@ -304,4 +314,596 @@ fn group_by_dynamic_windows_the_rows_of_each_key_of_group_by_alone() {
     // The group of `a` holds the rows 0 and 1, in the window from 0, and that of `b` the row 3.
     assert_eq!(integers(&frame, "t"), [0, 2]);
     assert_eq!(integers(&frame, "v"), [30, 30]);
+}
+
+/// The statement of `window-key-gives-each-row-a-value`, written by hand.
+const EACH_ROW: &str = "Each `group_by` key beside `index_column` must give one value per row. Use \
+                        a column, or an elementwise expression of columns.";
+
+/// The grouping of `frame` by `keys` of `rolling` and of `group_by_dynamic`, each finished by the
+/// sum of `v`.
+fn grouped_by(frame: &LazyFrame, keys: &[Expr]) -> [(&'static str, LazyFrame); 2] {
+    [
+        ("LazyFrame.rolling", "period"),
+        ("LazyFrame.group_by_dynamic", "every"),
+    ]
+    .map(|(id, window)| {
+        let keys = many(keys.iter().cloned().map(expression_arg).collect());
+        let given = vec![("group_by", keys), (window, duration("2i"))];
+        (id, summed(frame.clone(), id, given).expect("a grouping"))
+    })
+}
+
+#[test]
+fn a_key_of_another_number_of_values_than_the_rows_is_refused_as_it_is_executed() {
+    // Polars takes the rows of the table in the order of the keys and compares no numbers: it reads
+    // outside the table by the first key, whose values are in no order, drops rows by the others or
+    // refuses them in other words.
+    let keys = [
+        (
+            lit(Series::new("k".into(), [1_i64, 2, 1, 2])),
+            "The key `k` gives 4 values where the table has 3 rows.",
+        ),
+        (
+            col("g").head(Some(2)),
+            "The key `g` gives 2 values where the table has 3 rows.",
+        ),
+        (
+            lit(1),
+            "The key `literal` gives 1 value where the table has 3 rows.",
+        ),
+    ];
+    // A key named as a column that a grouping writes.
+    let named = col("g").head(Some(2)).alias("len");
+    let keys = keys.into_iter().chain([(
+        named,
+        "The key `len` gives 2 values where the table has 3 rows.",
+    )]);
+    for (key, case) in keys {
+        // Alone, and after a key of each row.
+        for keys in [vec![key.clone()], vec![col("g").alias("each"), key.clone()]] {
+            for (id, grouped) in grouped_by(&table(), &keys) {
+                for engine in [Engine::InMemory, Engine::Streaming] {
+                    let error = grouped
+                        .clone()
+                        .collect_with_engine(engine)
+                        .map(drop)
+                        .expect_err(id)
+                        .to_string();
+                    assert!(
+                        error.starts_with(&format!("{EACH_ROW} {case}")),
+                        "{id}: {error}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// What builds the two window groupings of a table by some keys, such as [`grouped_by`].
+type Groupings = fn(&LazyFrame, &[Expr]) -> [(&'static str, LazyFrame); 2];
+
+/// The groupings of [`grouped_by`], built by Polars with the options the builders give them, with
+/// no check of their keys.
+fn bare(frame: &LazyFrame, keys: &[Expr]) -> [(&'static str, LazyFrame); 2] {
+    let rolling = RollingGroupOptions {
+        index_column: "".into(),
+        period: Duration::parse("2i"),
+        offset: Duration::parse("-2i"),
+        closed_window: ClosedWindow::Right,
+    };
+    let dynamic = DynamicGroupOptions {
+        index_column: "".into(),
+        every: Duration::parse("2i"),
+        period: Duration::parse("2i"),
+        offset: Duration::parse("0ns"),
+        ..Default::default()
+    };
+    [
+        (
+            "LazyFrame.rolling",
+            frame.clone().rolling(col("t"), keys, rolling),
+        ),
+        (
+            "LazyFrame.group_by_dynamic",
+            frame.clone().group_by_dynamic(col("t"), keys, dynamic),
+        ),
+    ]
+    .map(|(id, grouped)| (id, grouped.agg([col("v").sum()])))
+}
+
+/// What the engine says of `error` where it executes or plans a step.
+fn said(error: polars::prelude::PolarsError) -> String {
+    engine_error("", error).to_string()
+}
+
+/// The table of [`table`] with the columns `day` and `later` of `Date`s.
+fn dated() -> LazyFrame {
+    table().with_columns([
+        col("t").cast(DataType::Date).alias("day"),
+        col("v").cast(DataType::Date).alias("later"),
+    ])
+}
+
+/// Keys that Polars plans with a dtype that holds an unknown one, such as `List(Unknown)`: the
+/// lists that `concat_list` and `list.concat` make of temporal columns.
+fn keys_of_an_unknown_dtype() -> Vec<Expr> {
+    let concatenated = method(
+        "Expr.list.concat",
+        col("day"),
+        &arguments(
+            "Expr.list.concat",
+            vec![("other", many(vec![expression_arg(lit(1))]))],
+        ),
+    )
+    .expect("a key");
+    let listed = concat_list([col("day"), col("later")]).expect("a list");
+    vec![
+        concatenated,
+        listed.clone(),
+        as_struct(vec![listed.clone()]),
+        // A key of several columns, each a key of its own.
+        concat_list([cols(["day", "later"]).as_expr(), lit(1)]).expect("a list"),
+        listed.clone().over([col("g")]).expect("a window"),
+        listed.sample_frac(lit(1.0), false, Some(true), Some(7)),
+    ]
+}
+
+#[test]
+fn a_key_of_each_row_groups_as_it_does_without_the_check() {
+    let mut keys = keys_of_an_unknown_dtype();
+    // Literals without an explicit dtype, whose dtype Polars chooses, a condition that Polars
+    // plans with no known dtype at all, and several columns.
+    keys.extend([
+        when(col("v").gt(lit(10)))
+            .then(col("day"))
+            .otherwise(lit(1)),
+        lit(1) + col("v"),
+        lit(1.5) + col("v"),
+        col("g"),
+        cols(["g", "v"]).as_expr().name().suffix("_key"),
+    ]);
+    for key in keys {
+        for frame in [dated(), dated().limit(0)] {
+            let held = grouped_by(&frame, std::slice::from_ref(&key));
+            for ((id, held), (_, bare)) in held
+                .into_iter()
+                .zip(bare(&frame, std::slice::from_ref(&key)))
+            {
+                assert_eq!(
+                    held.clone().collect_schema().map_err(said),
+                    bare.clone().collect_schema().map_err(said),
+                    "{id}: {key:?}"
+                );
+                for engine in [Engine::InMemory, Engine::Streaming] {
+                    let sorted = |grouped: LazyFrame| {
+                        let frame = grouped.collect_with_engine(engine).map_err(said)?;
+                        frame
+                            .unwrap_single()
+                            .sort(
+                                ["t"],
+                                SortMultipleOptions::default().with_maintain_order(true),
+                            )
+                            .map_err(said)
+                    };
+                    let (held, bare) = (sorted(held.clone()), sorted(bare.clone()));
+                    let (held, bare) = (held.expect("rows"), bare.expect("rows"));
+                    assert!(held.equals_missing(&bare), "{id}: {key:?}\n{held}\n{bare}");
+                    let flags = |frame: &DataFrame| -> Vec<_> {
+                        frame.columns().iter().map(Column::get_flags).collect()
+                    };
+                    // A column of no rows may be held as one value, which reports flags of its
+                    // own.
+                    if held.height() > 0 {
+                        assert_eq!(flags(&held), flags(&bare), "{id}: {key:?}");
+                    }
+                }
+            }
+        }
+    }
+    // A literal of one value on a table of one row.
+    for (key, dtype) in [
+        (lit(1), DataType::Int32),
+        (lit(1.5), DataType::Float64),
+        (lit("a"), DataType::String),
+    ] {
+        for (id, grouped) in grouped_by(&table().limit(1), std::slice::from_ref(&key)) {
+            let frame = run(grouped);
+            assert_eq!(names(&frame), ["literal", "t", "v"], "{id}");
+            assert_eq!(
+                frame.column("literal").expect("the key").dtype(),
+                &dtype,
+                "{id}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_key_of_an_unknown_dtype_of_another_number_of_values_is_refused() {
+    // Five values of three rows: the first two days and all three, listed.
+    let appended = col("day").head(Some(2)).append(col("day"), false);
+    let key = concat_list([appended, lit(1)]).expect("a list");
+    let case = "The key `day` gives 5 values where the table has 3 rows.";
+    for (id, grouped) in grouped_by(&dated(), &[key]) {
+        // A step that keeps fewer rows or columns of the result executes the check too.
+        for grouped in [
+            grouped.clone(),
+            grouped.clone().limit(1),
+            grouped.clone().select([col("v")]),
+            grouped.filter(col("v").gt(lit(0))),
+        ] {
+            for engine in [Engine::InMemory, Engine::Streaming] {
+                let error = grouped
+                    .clone()
+                    .collect_with_engine(engine)
+                    .map(drop)
+                    .expect_err(id);
+                assert_eq!(said(error), format!("{EACH_ROW} {case}"), "{id}");
+            }
+        }
+    }
+}
+
+#[test]
+fn an_error_of_a_key_reads_as_it_does_without_the_check() {
+    let frame = table();
+    let keys = [
+        // At execution.
+        col("g").strict_cast(DataType::Int64),
+        // At schema resolution.
+        col("g").struct_().field_by_name("a"),
+        col("absent"),
+        concat_list([col("absent"), col("v")]).expect("a list"),
+        // Polars refuses it only as the whole expression of a key.
+        col("t").cast(DataType::Date).append(lit(1), true),
+    ];
+    for key in keys {
+        let held = grouped_by(&frame, std::slice::from_ref(&key));
+        for ((id, held), (_, bare)) in held
+            .into_iter()
+            .zip(bare(&frame, std::slice::from_ref(&key)))
+        {
+            for engine in [Engine::InMemory, Engine::Streaming] {
+                let error = |grouped: &LazyFrame| {
+                    let planned = grouped.clone().collect_schema().map(drop).map_err(said);
+                    let collected = grouped.clone().collect_with_engine(engine).map(drop);
+                    (planned, collected.map_err(said))
+                };
+                let (planned, collected) = error(&bare);
+                assert!(collected.is_err(), "{id}: {key:?}");
+                assert_eq!(error(&held), (planned, collected), "{id}: {key:?}");
+                // The working rows of a reader's table name its file.
+                let of_a_file = |grouped: &LazyFrame| {
+                    grouped
+                        .clone()
+                        .collect_with_engine(engine)
+                        .map(drop)
+                        .map_err(|error| {
+                            rows_error("", Some(Path::new("table.csv")), error).to_string()
+                        })
+                };
+                assert_eq!(of_a_file(&held), of_a_file(&bare), "{id}: {key:?}");
+            }
+        }
+    }
+}
+
+/// What a `select` of an absent column after `grouped` is refused with, which holds the plan of
+/// the grouping as far as Polars resolved it.
+fn refused_after(grouped: LazyFrame) -> String {
+    let mut after = grouped.select([col("absent")]);
+    said(after.collect_schema().expect_err("an absent column"))
+}
+
+#[test]
+fn a_later_error_after_a_key_that_is_not_binary_reads_as_it_does_without_the_check() {
+    let mut keys: Vec<Vec<Expr>> = keys_of_an_unknown_dtype()
+        .into_iter()
+        .map(|key| vec![key])
+        .collect();
+    // No key writes `v`, which the sum of the grouping writes.
+    keys.extend([
+        vec![col("g")],
+        vec![col("g").alias("name"), col("t").alias("index")],
+        vec![cols(["day", "later"]).as_expr()],
+    ]);
+    for keys in keys {
+        let frame = dated();
+        let held = grouped_by(&frame, &keys);
+        for ((id, held), (_, bare)) in held.into_iter().zip(bare(&frame, &keys)) {
+            let bare = refused_after(bare);
+            assert!(bare.contains("BY ["), "{id}: {bare}");
+            assert_eq!(refused_after(held), bare, "{id}: {keys:?}");
+        }
+    }
+}
+
+#[test]
+fn a_later_error_after_a_binary_key_writes_the_key_in_one_more_pair_of_brackets() {
+    // The check is a call on the key, and Polars writes a binary expression that a call is made
+    // on in brackets.
+    let equal = col("g").eq(lit("a"));
+    let keys = [
+        (equal.clone(), r#"(col("g") == "a")"#),
+        (equal.alias("k"), r#"(col("g") == "a").alias("k")"#),
+    ];
+    for (key, written) in keys {
+        let frame = table();
+        let held = grouped_by(&frame, std::slice::from_ref(&key));
+        for ((id, held), (_, bare)) in held
+            .into_iter()
+            .zip(bare(&frame, std::slice::from_ref(&key)))
+        {
+            let bare = refused_after(bare);
+            let by = format!("BY [{written}]");
+            assert!(bare.contains(&by), "{id}: {bare}");
+            let expected = bare.replace(&by, &format!("BY [({written})]"));
+            assert_eq!(refused_after(held), expected, "{id}: {key:?}");
+        }
+    }
+}
+
+#[test]
+fn an_expression_that_holds_the_words_of_the_check_keeps_its_frame_in_an_error() {
+    // Polars names the expression of an error, here one of a document whose text holds the words
+    // that a plan writes a check of a key under.
+    for name in ["held_to_the_rows", "__dageist_held_to_the_rows__"] {
+        let words = lit(format!(".{name}([len()])"));
+        let text = concat_str([col("g"), words], "", false).strict_cast(DataType::Int64);
+        let error = table()
+            .select([text])
+            .collect()
+            .expect_err("a text that is no integer");
+        let said = said(error);
+        assert!(
+            said.contains("This error occurred in the following expression"),
+            "{said}"
+        );
+        assert!(said.contains("strict_cast(Int64)"), "{said}");
+    }
+}
+
+#[test]
+fn a_grouping_read_twice_is_planned_once_as_it_is_without_the_check() {
+    let planned_nodes = |left: LazyFrame, right: LazyFrame| {
+        let joined = left
+            .join(
+                right,
+                [col("t")],
+                [col("t")],
+                JoinArgs::new(JoinType::Inner),
+            )
+            .expect("a join");
+        let plan = joined.explain(true).expect("an optimized plan");
+        (
+            plan.matches("CACHE").count(),
+            plan.matches("AGGREGATE").count(),
+        )
+    };
+    // A key of a known dtype and one that Polars plans with an unknown part.
+    let listed = concat_list([col("day"), col("later")]).expect("a list");
+    for key in [col("g"), listed] {
+        let frame = dated();
+        let keys = std::slice::from_ref(&key);
+        let pairs = |groupings: Groupings| {
+            let once = groupings(&frame, keys);
+            // Read twice, and built twice, as two steps of the same words are.
+            let again = groupings(&frame, keys);
+            once.into_iter()
+                .zip(again)
+                .flat_map(|((_, once), (_, again))| [(once.clone(), once.clone()), (once, again)])
+                .map(|(left, right)| planned_nodes(left, right))
+                .collect::<Vec<_>>()
+        };
+        let bare = pairs(bare);
+        assert!(
+            bare.iter()
+                .all(|&(cache, grouped)| cache > 0 && grouped == 1),
+            "{bare:?}"
+        );
+        assert_eq!(pairs(grouped_by), bare, "{key:?}");
+    }
+}
+
+/// The table of [`table`] with a fourth row, the column `c` of a `Categorical` whose values are
+/// `a`, `a`, `b` and null, the list `l` of them, of two elements in the first row and one in each
+/// other, and the array `a` of two of each.
+fn unclassed() -> LazyFrame {
+    let c = df!(
+        "t" => [0_i64, 1, 2, 3],
+        "v" => [10_i64, 20, 30, 40],
+        "c" => [Some("a"), Some("a"), Some("b"), None],
+    )
+    .expect("a table")
+    .lazy()
+    .with_column(col("c").cast(DataType::from_categories(Categories::global())));
+    let one = concat_list([col("c")]).expect("a list");
+    let two = concat_list([col("c"), col("c")]).expect("a list");
+    c.with_columns([
+        when(col("t").eq(lit(0)))
+            .then(two)
+            .otherwise(one)
+            .alias("l"),
+        concat_arr(vec![col("c"), col("c")])
+            .expect("an array")
+            .alias("a"),
+    ])
+}
+
+/// Each call of the catalogue that decides how many values it gives, built as dageist builds it
+/// over a column of no known dtype, so that it gives another number of values than the four rows
+/// of [`unclassed`].
+fn counted_keys() -> Vec<(&'static str, Expr)> {
+    let c = || col("c");
+    let integer = |value: i64| expression_arg(lit(value));
+    let of = |id: &'static str, receiver: Expr, given: Vec<(&str, Argument)>| {
+        (
+            id,
+            method(id, receiver, &arguments(id, given)).expect("a key"),
+        )
+    };
+    let root = |id: &'static str, given: Vec<(&str, Argument)>| {
+        (id, function(id, &arguments(id, given)).expect("a key"))
+    };
+    // Three different values, the null among them.
+    let different = || c().n_unique();
+    let range = |id: &'static str, dtype: DataType, interval: &str| {
+        let bound = |bound: Expr| expression_arg(bound.cast(dtype.clone()));
+        let given = vec![
+            ("start", bound(c().to_physical().min())),
+            ("end", bound(c().to_physical().max())),
+            ("interval", Argument::Duration(interval.to_owned())),
+        ];
+        root(id, given)
+    };
+    vec![
+        of("Expr.head", c(), vec![("n", integer(2))]),
+        of("Expr.limit", c(), vec![("n", integer(2))]),
+        of("Expr.tail", c(), vec![("n", integer(2))]),
+        of("Expr.top_k", c(), vec![("k", integer(2))]),
+        of("Expr.bottom_k", c(), vec![("k", integer(2))]),
+        of(
+            "Expr.top_k_by",
+            c(),
+            vec![
+                ("by", many(vec![expression_arg(col("v"))])),
+                ("k", integer(2)),
+            ],
+        ),
+        of(
+            "Expr.bottom_k_by",
+            c(),
+            vec![
+                ("by", many(vec![expression_arg(col("v"))])),
+                ("k", integer(2)),
+            ],
+        ),
+        of(
+            "Expr.slice",
+            c(),
+            vec![("offset", integer(1)), ("length", integer(2))],
+        ),
+        of("Expr.gather_every", c(), vec![("n", Argument::Integer(2))]),
+        of("Expr.unique", c(), vec![]),
+        of("Expr.mode", c(), vec![]),
+        of("Expr.arg_unique", c(), vec![]),
+        of("Expr.unique_counts", c(), vec![]),
+        of("Expr.value_counts", c(), vec![]),
+        of("Expr.rle", c(), vec![]),
+        of("Expr.explode", col("l"), vec![]),
+        of("Expr.list.explode", col("l"), vec![]),
+        of("Expr.arr.explode", col("a"), vec![]),
+        of(
+            "Expr.filter",
+            c(),
+            vec![("predicates", many(vec![expression_arg(c().is_not_null())]))],
+        ),
+        of("Expr.arg_true", c().is_not_null(), vec![]),
+        root(
+            "polars.arg_where",
+            vec![("condition", expression_arg(c().is_not_null()))],
+        ),
+        of("Expr.append", c(), vec![("other", expression_arg(c()))]),
+        of(
+            "Expr.extend_constant",
+            c(),
+            vec![("value", expression_arg(lit(NULL))), ("n", integer(1))],
+        ),
+        of("Expr.sample", c(), vec![("n", integer(2))]),
+        of(
+            "Expr.reshape",
+            col("l"),
+            vec![("dimensions", many(vec![Argument::Integer(-1)]))],
+        ),
+        of(
+            "Expr.hist",
+            c().to_physical(),
+            vec![("bin_count", Argument::Integer(2))],
+        ),
+        of(
+            "Expr.gather",
+            c(),
+            vec![(
+                "indices",
+                expression_arg(lit(Series::new("i".into(), [0_i64, 1]))),
+            )],
+        ),
+        of(
+            "Expr.search_sorted",
+            c(),
+            vec![("element", expression_arg(c().first()))],
+        ),
+        of(
+            "Expr.diff",
+            c().to_physical(),
+            vec![("null_behavior", choice("drop"))],
+        ),
+        root(
+            "polars.int_range",
+            vec![("start", integer(0)), ("end", expression_arg(different()))],
+        ),
+        root(
+            "polars.repeat",
+            vec![("value", expression_arg(c().first())), ("n", integer(2))],
+        ),
+        root("polars.ones", vec![("n", expression_arg(different()))]),
+        root("polars.zeros", vec![("n", expression_arg(different()))]),
+        root(
+            "polars.linear_space",
+            vec![
+                ("start", integer(0)),
+                ("end", integer(1)),
+                ("num_samples", expression_arg(different())),
+            ],
+        ),
+        range("polars.date_range", DataType::Date, "1d"),
+        range(
+            "polars.datetime_range",
+            DataType::Datetime(TimeUnit::Microseconds, None),
+            "1d",
+        ),
+        range("polars.time_range", DataType::Time, "1ns"),
+    ]
+}
+
+#[test]
+fn each_call_that_decides_a_number_of_values_is_refused_where_it_gives_another_than_the_rows() {
+    let keys = counted_keys();
+    // Each call of the catalogue that decides a number of values has a key here.
+    let listed: HashSet<&str> = keys.iter().map(|(id, _)| *id).collect();
+    let counting: HashSet<&str> = entries()
+        .iter()
+        .filter(|entry| {
+            [&[][..], &[("null_behavior", "drop")][..]]
+                .iter()
+                .any(|options| Counting::of(entry, options).is_some())
+        })
+        .map(|entry| entry.id().as_str())
+        .collect();
+    assert_eq!(listed, counting);
+    for (id, key) in keys {
+        let selected = run(unclassed().select([key.clone()]));
+        assert_ne!(selected.height(), 4, "{id}");
+        let values = if selected.height() == 1 {
+            "value"
+        } else {
+            "values"
+        };
+        let case = format!(
+            "The key `{}` gives {} {values} where the table has 4 rows.",
+            selected.get_column_names()[0],
+            selected.height()
+        );
+        for (step, grouped) in grouped_by(&unclassed(), &[key]) {
+            for engine in [Engine::InMemory, Engine::Streaming] {
+                let error = grouped
+                    .clone()
+                    .collect_with_engine(engine)
+                    .map(drop)
+                    .expect_err(id);
+                assert_eq!(said(error), format!("{EACH_ROW} {case}"), "{step}: {id}");
+            }
+        }
+    }
 }

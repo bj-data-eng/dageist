@@ -1,5 +1,6 @@
 //! Builders of the calls of a group by.
 
+use super::super::refusals::one_value_per_row;
 use super::super::{Argument, Arguments, BuildError, TOO_LARGE, fits_polars};
 use super::reading::{float, index, named_expressions, refused};
 use dageist_catalog::choices::{CLOSED, LABEL, QUANTILE_METHOD, START_BY};
@@ -41,7 +42,9 @@ pub(super) fn rolling(frame: LazyFrame, arguments: &Arguments) -> Result<LazyGro
         offset: duration(&offset)?,
         closed_window,
     };
-    Ok(frame.rolling(index, keys, options))
+    Ok(held_to_the_rows(keys, |keys| {
+        frame.clone().rolling(index.clone(), keys, options.clone())
+    }))
 }
 
 /// Python's `group_by_dynamic`: windows of `period` at each `every` of the `index_column`, placed
@@ -90,7 +93,25 @@ pub(super) fn group_by_dynamic(
         closed_window,
         start_by,
     };
-    Ok(frame.group_by_dynamic(index, keys, options))
+    Ok(held_to_the_rows(keys, |keys| {
+        frame
+            .clone()
+            .group_by_dynamic(index.clone(), keys, options.clone())
+    }))
+}
+
+/// The window grouping that `grouping` makes of the keys `keys` of `group_by`, each held to one
+/// value for each row of the table, which Polars does not ask of them.
+///
+/// Where Polars refuses to plan the grouping of the keys as they are, it takes them as they are,
+/// so that Polars refuses the step in its own words: such a grouping reads no row. Polars refuses
+/// some keys only where the key is the whole of its expression, such as `append` of a `Date` and a
+/// literal without an explicit dtype, and the check would be around them.
+fn held_to_the_rows(keys: Vec<Expr>, grouping: impl Fn(Vec<Expr>) -> LazyGroupBy) -> LazyGroupBy {
+    if grouping(keys.clone()).agg([]).collect_schema().is_err() {
+        return grouping(keys);
+    }
+    grouping(keys.into_iter().map(one_value_per_row).collect())
 }
 
 /// The `index_column` of a window grouping, which Python reads as the name of a column.

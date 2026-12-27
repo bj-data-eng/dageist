@@ -121,7 +121,11 @@ pub(super) fn caught(payload: &(dyn Any + Send)) -> PolarsPanic {
         .flatten()
         .find(|recorded| recorded.message == message)
         .and_then(|recorded| recorded.location);
-    PolarsPanic::new(message, location.as_deref())
+    // A panic of Polars can write an expression into its words, with the check of a window key.
+    PolarsPanic::new(
+        crate::catalog::without_check_words(&message),
+        location.as_deref(),
+    )
 }
 
 #[cfg(test)]
@@ -144,6 +148,12 @@ mod tests {
             "/home/user/.cargo/registry/src/index/chrono-0.4/src/lib.rs:1:1"
         )));
         assert!(!is_own_source(None));
+    }
+
+    #[test]
+    fn a_panic_that_writes_a_checked_key_reads_without_the_check() {
+        let payload = String::from("no col(\"g\").__dageist_held_to_the_rows__([len()]) here");
+        assert_eq!(caught(&payload).message(), "no col(\"g\") here");
     }
 
     #[test]

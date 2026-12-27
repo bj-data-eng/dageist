@@ -19,9 +19,10 @@
 //! - every class of column and every form of a key beside the index, and, as a key, every function
 //!   of the catalogue, a condition of each shape, conditions and calls after a first value over the
 //!   columns of a dtype that the walk has no class for, keys in which a rule would read a length
-//!   that the walk does not have, conditions and a `filter` with a constraint on such a column, and
-//!   a connected list. The walk leaves to Polars a key that holds a call on, or with, a value of no
-//!   known dtype, or a condition whose values are `Struct`s of other fields;
+//!   that the walk does not have, keys over such a column whose number of values a call decides,
+//!   conditions and a `filter` with a constraint on such a column, functions of a counted number of
+//!   values, and a connected list. The walk leaves to Polars a key that holds a call on, or with, a
+//!   value of no known dtype, or a condition whose values are `Struct`s of other fields;
 //! - the names of the columns of the result, where two of them would be one: the index, the keys
 //!   and what the aggregations name, whose collected columns are compared, as the planned schema
 //!   gives such a name once;
@@ -31,10 +32,12 @@
 //! - every setting of `closed`, `label`, `include_boundaries`, `start_by` and `offset` of
 //!   `group_by_dynamic`, and the names of the columns of the bounds of its windows.
 //!
-//! In a build without debug assertions, such as the profile `measure`, the grids of the keys hold
-//! back each case where a key gives more values than the table has rows, and more than one, because
-//! such a key can make Polars read outside the table. Those cases include the ones where Polars
-//! panics before it reads, or gives no row. A build with debug assertions asks each of them.
+//! Polars takes the rows of the table in the order of the keys without a check of their number,
+//! so that a key of another number of values than the table has rows can make it read outside the
+//! table. In each build, the grids of the keys ask a case with such a key only where its plan
+//! checks the number of values of each column that its keys give, as the engine builds it. A case
+//! whose plan checks fewer is held back, and so is a case whose plan panics where no key of it
+//! alone does. No line names a case that is held back.
 //!
 //! `group_by_dynamic` makes no window of no rows. The harness holds back a zero `every`, on which
 //! Polars panics or does not end, so that no grid asks it: the engine refuses it itself, which a
@@ -44,6 +47,7 @@ use std::collections::HashSet;
 
 use dageist_catalog::{Applies, Entry, Kind as ParameterKind, Role, Shape};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
+use dageist_polars::catalog::KEY_CHECK;
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::axes::{self, TableRows, shaped};
 use dageist_polars_fuzz::doc::{self, call, column, column_then, integer_literal, many, named};
@@ -1510,89 +1514,181 @@ fn connected_items() -> Series {
     Series::new("items".into(), [1_i64, 2])
 }
 
-/// The forms of a key of a quick run that give more than one value and more values than the table
-/// has rows, so that a build without debug assertions holds cases of them back.
-const FORMS_LONGER_THAN_THE_TABLE: [&str; 8] = [
-    "Expr.append",
-    "Expr.append and n, two keys",
-    "Expr.arr.explode",
-    "Expr.arr.explode and n, two keys",
-    "Expr.explode",
-    "Expr.explode and n, two keys",
-    "Expr.hist",
-    "Expr.hist and n, two keys",
-];
+/// The words of the case that [`held_where_a_key_is_not_checked`] holds back for a key of another
+/// number of values than the rows, which its plan does not check.
+const AN_UNCHECKED_KEY: &str = "a key gives another number of values than the table has rows, and \
+                                the plan of the grouping does not check it";
 
-/// The roots of a key that give more than one value and more values than a table of the grid has
-/// rows.
-const ROOTS_LONGER_THAN_THE_TABLE: [&str; 2] =
-    ["a connected list", "polars.time_range of literals"];
+/// The words of the case that [`held_where_a_key_is_not_checked`] holds back for a plan that
+/// panics where its keys alone plan, as a check that declares a dtype Polars refuses would.
+const A_PANIC_OF_THE_PLAN: &str = "the plan of the grouping panics where no key of it alone does";
 
-/// The words of the cases that [`held_without_debug_assertions`] holds back.
-const A_LONGER_KEY: &str = "a key gives more values than the table has rows";
-
-/// In a build without debug assertions, this holds back `built` where a key of the case gives more
-/// values than the table has rows, and more than one. The grouping of a window takes the rows of
-/// the table in the order of the keys without a check of their number (`group_by_rolling.rs` of
-/// `polars-mem-engine`), so that a longer key can make Polars read outside the table and end the
-/// process of the run. Each case with a longer key of more than one value is held back, those where
-/// Polars panics before it reads or gives no row among them.
-fn held_without_debug_assertions(built: Result<Case, String>) -> Result<Case, String> {
-    if cfg!(debug_assertions) {
-        return built;
-    }
+/// Holds back `built` for the reason that [`held_back_for`] gives, with the plan of the case as
+/// `planned` writes it, which in a grid is [`plan_written`]. The grouping of a window takes
+/// the rows of the table in the order of the keys without a check of their number
+/// (`group_by_rolling.rs` of `polars-mem-engine`), so that a longer key can make Polars read
+/// outside the table and end the process of the run: such a case is not asked unless its plan
+/// checks each key. No line names a case that is held back, so that it fails the grid.
+fn held_where_a_key_is_not_checked(
+    built: Result<Case, String>,
+    planned: impl Fn(&Case) -> Plan,
+) -> Result<Case, String> {
     built.and_then(|case| {
-        if has_a_longer_key(&case)? {
-            Err(A_LONGER_KEY.to_owned())
-        } else {
-            Ok(case)
+        let alone = keys_alone(&case)?;
+        match held_back_for(&alone, &planned(&case)) {
+            Some(reason) => Err(reason.to_owned()),
+            None => Ok(case),
         }
     })
 }
 
-/// Whether a key of `case`, selected alone, gives more values than the table of the case has
-/// rows, and more than one. A key that Polars refuses or panics on in the select gives no count,
-/// so that the case is asked. A case with no list of keys is an error. In a build without debug
-/// assertions, that error fails the grid, so that a change of the form of a document shows there.
-fn has_a_longer_key(case: &Case) -> Result<bool, String> {
+/// What the keys of a case give where each is selected alone, without a check.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Alone {
+    /// The columns that the keys give together.
+    columns: usize,
+    /// Whether a key gives another number of values than the table has rows.
+    another_length: bool,
+    /// Whether Polars panics where it plans a key.
+    planning_panics: bool,
+}
+
+/// The plan of a case, as Polars writes it.
+enum Plan {
+    Written(String),
+    /// Polars refuses the plan, so that no row is read.
+    Refused,
+    Panicked,
+}
+
+/// Why a case whose keys give `alone` and whose plan is `plan` is held back, if it is: its plan
+/// panics where no key alone does, or a key gives another number of values than the rows and the
+/// plan checks fewer columns than the keys give.
+fn held_back_for(alone: &Alone, plan: &Plan) -> Option<&'static str> {
+    match plan {
+        Plan::Written(plan) => (alone.another_length
+            && plan.matches(KEY_CHECK).count() < alone.columns)
+            .then_some(AN_UNCHECKED_KEY),
+        Plan::Panicked => (!alone.planning_panics).then_some(A_PANIC_OF_THE_PLAN),
+        Plan::Refused => None,
+    }
+}
+
+/// The keys of the window grouping of `case`, as its document writes them.
+fn keys_written(case: &Case) -> Result<Vec<Value>, String> {
     let written: Value = serde_json::from_str(&case.document.write())
         .map_err(|error| format!("not a document: {error}"))?;
     let keys = written["steps"][0]["call"]["arguments"]["group_by"]["list"]
         .as_array()
-        .ok_or("the guard of a longer key finds no list of keys in the case")?;
-    let rows = case.working.height().max(1);
+        .ok_or("the guard of a key finds no list of keys in the case")?;
+    Ok(keys.clone())
+}
+
+/// What the keys of `case` give where each is selected alone. A key that Polars refuses or panics
+/// on in the select gives no column. A case with no list of keys is an error, which fails the
+/// grid, so that a change of the form of a document shows there.
+fn keys_alone(case: &Case) -> Result<Alone, String> {
+    let rows = case.working.height();
     let literals = |name: &str| (name == "items").then(|| lit(connected_items()));
-    for key in keys {
-        let alone = Case::of_step(
+    let mut alone = Alone::default();
+    for key in keys_written(case)? {
+        let selected = Case::of_step(
             "LazyFrame.select",
-            json!({ "exprs": many(vec![key.clone()]) }),
+            json!({ "exprs": many(vec![key]) }),
             case.working.clone(),
             Connections::new().list("items", connected_items()),
         )?;
-        let selected = panics::watch(|| {
-            let connected = Connected::new(&|_| None, &literals);
-            let step = &alone.document.steps()[0];
-            ask::collect(step, 0, &alone.working, connected, rows + 1)
-        });
-        if matches!(&selected, Ok(Ok(frame)) if frame.height() > rows) {
-            return Ok(true);
+        let step = &selected.document.steps()[0];
+        let connected = Connected::new(&|_| None, &literals);
+        let planned = panics::watch(|| ask::schema_of(step, 0, &selected.working, connected));
+        alone.planning_panics |= planned.is_err();
+        let collected =
+            panics::watch(|| ask::collect(step, 0, &selected.working, connected, rows + 1));
+        if let Ok(Ok(frame)) = collected {
+            alone.columns += frame.width();
+            alone.another_length |= frame.width() > 0 && frame.height() != rows;
         }
     }
-    Ok(false)
+    Ok(alone)
+}
+
+/// The plan of `case`, written without executing it.
+fn plan_written(case: &Case) -> Plan {
+    let literals = |name: &str| (name == "items").then(|| lit(connected_items()));
+    let written = panics::watch(|| {
+        let connected = Connected::new(&|_| None, &literals);
+        ask::plan_of_step(&case.document.steps()[0], &case.working, connected)
+            .and_then(|plan| plan.describe_plan().map_err(|error| error.to_string()))
+    });
+    match written {
+        Ok(Ok(plan)) => Plan::Written(plan),
+        Ok(Err(_)) => Plan::Refused,
+        Err(_) => Plan::Panicked,
+    }
 }
 
 #[test]
-fn the_guard_of_a_longer_key_counts_each_key_alone_and_fails_where_it_finds_no_keys() {
-    let asked = |rows: TableRows, keys: Vec<Value>| {
+fn the_guard_of_a_key_holds_back_a_key_that_no_check_reads_and_a_panic_of_the_plan() {
+    let alone = |columns, another_length, planning_panics| Alone {
+        columns,
+        another_length,
+        planning_panics,
+    };
+    let checked = |keys: usize| Plan::Written(format!("BY [{}]", KEY_CHECK.repeat(keys)));
+    let longer = alone(2, true, false);
+    assert_eq!(held_back_for(&longer, &checked(0)), Some(AN_UNCHECKED_KEY));
+    assert_eq!(held_back_for(&longer, &checked(1)), Some(AN_UNCHECKED_KEY));
+    assert_eq!(held_back_for(&longer, &checked(2)), None);
+    assert_eq!(held_back_for(&alone(2, false, false), &checked(0)), None);
+    assert_eq!(held_back_for(&longer, &Plan::Refused), None);
+    let right = alone(1, false, false);
+    assert_eq!(
+        held_back_for(&right, &Plan::Panicked),
+        Some(A_PANIC_OF_THE_PLAN)
+    );
+    assert_eq!(held_back_for(&alone(1, false, true), &Plan::Panicked), None);
+}
+
+#[test]
+fn the_guard_of_a_key_gives_back_a_case_only_where_its_plan_checks_each_key() {
+    // Four values of three rows. The guard plans the case and reads no row of it.
+    let longer = || {
         let held = table(Series::new("i".into(), [0_i64, 1, 2]))?;
-        let case = Case::of_windows(
+        let head = |count| call("Expr.head", json!({ "n": integer_literal(count) }));
+        let other = json!({ "other": column_then("v", vec![head(1)]) });
+        let key = column_then("v", vec![head(3), call("Expr.append", other)]);
+        Case::of_windows(
+            "LazyFrame.rolling",
+            arguments(json!({ "period": duration("2i") }), vec![key]),
+            vec![agg(vec![aliased("v", "total")])],
+            shaped(&held, TableRows::AsTheyAre),
+            Connections::new(),
+        )
+    };
+    let guarded =
+        |planned: fn(&Case) -> Plan| held_where_a_key_is_not_checked(longer(), planned).map(drop);
+    let unchecked: fn(&Case) -> Plan = |_| Plan::Written("BY [col(\"v\")]".to_owned());
+    let checked: fn(&Case) -> Plan = |_| Plan::Written(KEY_CHECK.to_owned());
+    assert_eq!(guarded(unchecked), Err(AN_UNCHECKED_KEY.to_owned()));
+    assert_eq!(guarded(checked), Ok(()));
+    // The plan that the product builds checks the key.
+    assert_eq!(guarded(plan_written), Ok(()));
+}
+
+#[test]
+fn the_guard_of_a_key_reads_each_key_alone_and_the_checks_that_a_plan_writes() {
+    let case_of = |rows: TableRows, keys: Vec<Value>| {
+        let held = table(Series::new("i".into(), [0_i64, 1, 2]))?;
+        Case::of_windows(
             "LazyFrame.rolling",
             arguments(json!({ "period": duration("2i") }), keys),
-            vec![agg(vec![column("v")])],
+            vec![agg(vec![aliased("v", "total")])],
             shaped(&held, rows),
             Connections::new(),
-        )?;
-        has_a_longer_key(&case)
+        )
+    };
+    let read = |rows, keys| {
+        keys_alone(&case_of(rows, keys)?).map(|alone| (alone.columns, alone.another_length))
     };
     let head = |count| {
         let n = json!({ "n": integer_literal(count) });
@@ -1606,43 +1702,65 @@ fn the_guard_of_a_longer_key_counts_each_key_alone_and_fails_where_it_finds_no_k
         ];
         column_then("v", methods)
     };
+    let both = root("polars.col", json!({ "name": { "columns": ["g", "v"] } }));
     let three = TableRows::AsTheyAre;
-    // Four values of three rows, alone and beside a key of each row.
-    assert_eq!(asked(three, vec![appended(3)]), Ok(true));
-    assert_eq!(asked(three, vec![column("v"), appended(3)]), Ok(true));
-    // Three values of three rows.
-    assert_eq!(asked(three, vec![appended(2)]), Ok(false));
-    // One value of no rows.
+    // Four values of three rows, alone and beside a key of each row; two values of three rows.
+    assert_eq!(read(three, vec![appended(3)]), Ok((1, true)));
+    assert_eq!(read(three, vec![column("g"), appended(3)]), Ok((2, true)));
+    assert_eq!(read(three, vec![head(2)]), Ok((1, true)));
+    // Three values of three rows, in one column and in two.
+    assert_eq!(read(three, vec![appended(2)]), Ok((1, false)));
+    assert_eq!(read(three, vec![both.clone()]), Ok((2, false)));
+    // One value of no rows, and no value of none.
     let scalar = Written::Integer(1).expression(None);
-    assert_eq!(asked(TableRows::None, vec![scalar]), Ok(false));
-    // The select refuses a column that the table lacks, so the case is asked.
-    assert_eq!(asked(three, vec![column("absent")]), Ok(false));
+    assert_eq!(read(TableRows::None, vec![scalar]), Ok((1, true)));
+    assert_eq!(read(TableRows::None, vec![column("v")]), Ok((1, false)));
+    // The select refuses a column that the table lacks.
+    assert_eq!(read(three, vec![column("absent")]), Ok((0, false)));
     // A case of no keys holds no list where the guard reads the keys.
-    let no_keys = "the guard of a longer key finds no list of keys in the case";
-    assert_eq!(asked(three, Vec::new()), Err(no_keys.to_owned()));
+    let no_keys = "the guard of a key finds no list of keys in the case";
+    assert_eq!(read(three, Vec::new()), Err(no_keys.to_owned()));
+    // The plan of a case writes a check for each column that its keys give.
+    let named = column_then(
+        "v",
+        vec![
+            call("Expr.head", json!({ "n": integer_literal(2) })),
+            call("Expr.alias", json!({ "name": { "string": "k" } })),
+        ],
+    );
+    for (keys, columns) in [(vec![appended(3)], 1), (vec![both, named], 3)] {
+        let written = case_of(three, keys).map(|case| match plan_written(&case) {
+            Plan::Written(plan) => Some(plan.matches(KEY_CHECK).count()),
+            Plan::Refused | Plan::Panicked => None,
+        });
+        assert_eq!(written, Ok(Some(columns)));
+    }
 }
 
-/// The line of the cases that [`held_without_debug_assertions`] holds back.
-fn known_a_key_longer_than_the_table(pattern: Pattern) -> Known<Kind> {
+/// The line of the keys that the walk allows as one value for each row, as a function gives the
+/// number of rows to it whatever its inputs give, and that the check of the engine refuses.
+fn known_a_key_the_check_refuses(pattern: Pattern) -> Known<Kind> {
     Known::new(
-        Kind::Unbuildable,
+        Kind::PolarsRefusesOnly,
         pattern,
-        "a key of more than one value that is longer than the table can make Polars read outside the \
-         table. Each case with such a key is held back here, those where Polars panics before it \
-         reads or gives no row among them (#292)",
+        "the walk takes a function of a counted number of values for one value for each row, so it \
+         allows the key, and the check of the engine refuses it where it executes the key (#673)",
     )
-    .saying(A_LONGER_KEY)
+    .saying(A_KEY_OF_ANOTHER_LENGTH)
 }
+
+/// The words of the refusal of the check of a key.
+const A_KEY_OF_ANOTHER_LENGTH: &str = "where the table has";
 
 /// The line of the keys named by `pattern`, which give a scalar or a counted number of values.
 fn known_a_key_not_of_each_row(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         pattern,
-        "Polars does not broadcast a key beside the index: it takes a scalar or a \
-        counted key on a table with no rows, or where it happens to give as many \
-        values as the rows, and on other rows it can group wrongly with no error, \
-        so the walk refuses it whatever the rows (#292)",
+        "Polars does not broadcast a key beside the index, and the engine's check \
+        passes a counted key that gives as many values as the table has rows, such \
+        as none on a table with no rows: Polars takes it, and the walk refuses a \
+        counted key whatever the rows (#292)",
     )
     .saying("rule window-key-gives-each-row-a-value")
 }
@@ -1710,7 +1828,7 @@ fn every_form_of_a_key_beside_the_index_is_what_polars_says() {
                 true,
                 point.rows,
             );
-            let built = held_without_debug_assertions(built);
+            let built = held_where_a_key_is_not_checked(built, plan_written);
             let asked = question(point.engine.unwrap_or(Engine::Auto));
             if holds_one_of(&built, &UNTOLD_IN_KEYS) {
                 asked.cannot_tell(|_| true).judge(built)
@@ -1744,11 +1862,6 @@ fn every_form_of_a_key_beside_the_index_is_what_polars_says() {
                         "rule struct-key-is-not-filled-with-a-number",
                     ]),
                 ])
-                .chain(cfg!(not(debug_assertions)).then(|| {
-                    known_a_key_longer_than_the_table(
-                        Pattern::new().one_of("form", FORMS_LONGER_THAN_THE_TABLE),
-                    )
-                }))
                 .collect::<Vec<_>>(),
             1_000,
         );
@@ -2192,6 +2305,104 @@ fn unclassed_conditions(name: &str) -> [(&'static str, Value); 4] {
     ]
 }
 
+/// The keys over the column `name`, of a dtype the walk has no class for, whose number of values a
+/// call of the catalogue decides whatever the dtype: the call itself, a call after it that keeps
+/// the number, and a function or a condition that is given it.
+fn keys_of_a_count(name: &str) -> [(&'static str, Value); 6] {
+    let appended = || {
+        column_then(
+            name,
+            vec![call("Expr.append", json!({ "other": column(name) }))],
+        )
+    };
+    let two = || {
+        column_then(
+            name,
+            vec![call("Expr.head", json!({ "n": integer_literal(2) }))],
+        )
+    };
+    let then = |statement: Value| {
+        doc::expression_from(
+            call(
+                "polars.when",
+                json!({ "predicates": many(vec![Written::Boolean(true).expression(None)]) }),
+            ),
+            vec![call("When.then", json!({ "statement": statement }))],
+        )
+    };
+    let counted = column_then(name, vec![call("Expr.len", json!({}))]);
+    [
+        ("the column.append(the column)", appended()),
+        ("the column.head(2).shift(1)", {
+            let mut key = two();
+            if let Some(methods) = key["expression"]["methods"].as_array_mut() {
+                methods.push(call("Expr.shift", json!({})));
+            }
+            key
+        }),
+        (
+            "format(the column.append(the column))",
+            root(
+                "polars.format",
+                json!({ "f_string": { "string": "{}" }, "args": many(vec![appended()]) }),
+            ),
+        ),
+        ("when(true).then(the column.head(2))", then(two())),
+        (
+            "coalesce(the column.append(the column))",
+            root("polars.coalesce", json!({ "exprs": appended() })),
+        ),
+        (
+            "int_range(0, the column.len())",
+            root(
+                "polars.int_range",
+                json!({ "start": integer_literal(0), "end": counted }),
+            ),
+        ),
+    ]
+}
+
+/// The shapes of [`keys_of_a_count`], which the walk leaves to the engine.
+const COUNTED: [&str; 6] = [
+    "the column.append(the column)",
+    "the column.head(2).shift(1)",
+    "format(the column.append(the column))",
+    "when(true).then(the column.head(2))",
+    "coalesce(the column.append(the column))",
+    "int_range(0, the column.len())",
+];
+
+/// The keys in which a function is given a counted number of values of a column of a known dtype,
+/// which the walk takes for one value for each row.
+fn keys_through_a_function() -> [(&'static str, Value); 3] {
+    let n = |method: &str, arguments: Value| column_then("n", vec![call(method, arguments)]);
+    let coalesced = |given: Value| root("polars.coalesce", json!({ "exprs": given }));
+    [
+        (
+            "coalesce(n.append(n))",
+            coalesced(n("Expr.append", json!({ "other": column("n") }))),
+        ),
+        (
+            "coalesce(n.head(2))",
+            coalesced(n("Expr.head", json!({ "n": integer_literal(2) }))),
+        ),
+        (
+            "coalesce(int_range(0, 4))",
+            coalesced(root(
+                "polars.int_range",
+                json!({ "start": integer_literal(0), "end": integer_literal(4) }),
+            )),
+        ),
+    ]
+}
+
+/// The shapes of [`keys_through_a_function`].
+const THROUGH_A_FUNCTION: [&str; 3] = [
+    "coalesce(n.append(n))",
+    "coalesce(n.head(2))",
+    "coalesce(int_range(0, 4))",
+];
+
 /// The keys over a column of a dtype without a class, by their shape, that the walk leaves to
 /// Polars for what goes on from a receiver it has no class for.
 const UNTOLD_RECEIVERS: [&str; 9] = [
@@ -2273,6 +2484,7 @@ fn root_keys() -> Choices<(Value, bool)> {
     untold.extend(over_each_unclassed(&UNTOLD_AND_REFUSED));
     untold.extend(over_each_unclassed(&UNTOLD_LENGTHS));
     untold.extend(over_each_unclassed(&UNTOLD_CONSTRAINTS));
+    untold.extend(over_each_unclassed(&COUNTED));
     untold
         .extend([UNTOLD_LITERAL_SUM, UNTOLD_PLACE, UNTOLD_STRUCTS, UNTOLD_SUM].map(str::to_owned));
     let held = move |label: &str, key: Value| (key, untold.iter().any(|held| held == label));
@@ -2299,7 +2511,10 @@ fn root_keys() -> Choices<(Value, bool)> {
             }
         }
     }
-    for (label, key) in condition_keys() {
+    for (label, key) in condition_keys()
+        .into_iter()
+        .chain(keys_through_a_function())
+    {
         axis = axis.with(label, held(label, key));
     }
     for label in ["Binary", "Enum", "Categorical"] {
@@ -2309,6 +2524,7 @@ fn root_keys() -> Choices<(Value, bool)> {
             .chain(keys_after_a_first_value(name))
             .chain(keys_a_count_rule_reads(name))
             .chain(keys_of_a_constraint(name))
+            .chain(keys_of_a_count(name))
         {
             let labelled = format!("{shape} of a {label} column");
             let held = held(&labelled, key);
@@ -2430,7 +2646,7 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
         .axis(rows_shaped(), |point, rows| point.rows = *rows)
         .axis(both_engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| {
-            let built = held_without_debug_assertions(rooted_case(point));
+            let built = held_where_a_key_is_not_checked(rooted_case(point), plan_written);
             let asked = question(point.engine.unwrap_or(Engine::Auto));
             if point.untold {
                 asked.cannot_tell(|_| true).judge(built)
@@ -2441,6 +2657,13 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
         .assert_agree(
             &[
                 known_a_key_not_of_each_row(Pattern::new().one_of("root", ROOTS_NOT_OF_EACH_ROW)),
+                Known::new(
+                    Kind::CannotTellPolarsAllows,
+                    Pattern::new().one_of("root", over_each_unclassed(&COUNTED)),
+                    "the key holds a call on a value of no known dtype, so the walk leaves it to the \
+                     engine, whose check passes it where it gives as many values as the table has \
+                     rows, such as none on a table with no rows (#292)",
+                ),
                 known_a_receiver_the_walk_cannot_tell(
                     Pattern::new().one_of("root", over_each_unclassed(&UNTOLD_RECEIVERS)),
                 ),
@@ -2474,42 +2697,19 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
                     Pattern::new().one_of("root", over_each_unclassed(&A_FILTER_OF_A_CONSTRAINT)),
                     "the tables hold no line for the value of a constraint of `filter`, so the walk \
                      refuses it by the structure of the call; Polars takes the key on a table with no \
-                     rows, and `group_by_dynamic` takes it on three rows too and drops rows with \
-                     no error (#179)",
+                     rows (#179)",
                 )
                 .saying("`Expr.filter` is not supported"),
-                Known::new(
-                    Kind::CannotTellPolarsAllows,
-                    Pattern::new().is("root", UNTOLD_LITERAL_SUM),
-                    "the walk does not tell the dtype of a literal without an explicit dtype beside \
-                     a condition of such literals, so it leaves the key to Polars, which does not \
-                     broadcast it beside the index: on a table of several rows `rolling` refuses \
-                     it, and `group_by_dynamic` drops rows with no error (#292)",
-                )
-                .saying("the dtype of the expression before"),
-                Known::new(
-                    Kind::CannotTellPolarsAllows,
-                    Pattern::new().is("root", UNTOLD_STRUCTS),
-                    "the values of the condition are structs of other fields, whose supertype the \
-                     walk does not have, so it leaves the key to Polars, which does not broadcast \
-                     it beside the index: on a table of several rows `rolling` refuses it, and \
-                     `group_by_dynamic` drops rows with no error (#292)",
-                )
-                .saying("whether the key gives one value for each row is not known"),
                 Known::new(
                     Kind::CannotTellPolarsAllows,
                     Pattern::new().is("root", UNTOLD_PLACE),
                     "the key selects a column by its place, which the walk does not tell",
                 )
                 .saying("gives no expression"),
-            ]
-            .into_iter()
-            .chain(cfg!(not(debug_assertions)).then(|| {
-                known_a_key_longer_than_the_table(
-                    Pattern::new().one_of("root", ROOTS_LONGER_THAN_THE_TABLE),
-                )
-            }))
-            .collect::<Vec<_>>(),
+                known_a_key_the_check_refuses(
+                    Pattern::new().one_of("root", THROUGH_A_FUNCTION),
+                ),
+            ],
             200,
         );
 }
