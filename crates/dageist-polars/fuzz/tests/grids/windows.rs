@@ -47,6 +47,7 @@ use std::collections::HashSet;
 
 use dageist_catalog::{Applies, Entry, Kind as ParameterKind, Role, Shape};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
+use dageist_polars::catalog::KEY_CHECK;
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::axes::{self, TableRows, shaped};
 use dageist_polars_fuzz::doc::{self, call, column, column_then, integer_literal, many, named};
@@ -1513,10 +1514,6 @@ fn connected_items() -> Series {
     Series::new("items".into(), [1_i64, 2])
 }
 
-/// The name under which a plan writes the check that the engine holds a key of a window grouping
-/// to the rows of the table with.
-const KEY_CHECK: &str = "__dageist_held_to_the_rows__";
-
 /// The words of the case that [`held_where_a_key_is_not_checked`] holds back for a key of another
 /// number of values than the rows, which its plan does not check.
 const AN_UNCHECKED_KEY: &str = "a key gives another number of values than the table has rows, and \
@@ -1740,15 +1737,30 @@ fn the_guard_of_a_key_reads_each_key_alone_and_the_checks_that_a_plan_writes() {
     }
 }
 
+/// The line of the keys that the walk allows as one value for each row, as a function gives the
+/// number of rows to it whatever its inputs give, and that the check of the engine refuses.
+fn known_a_key_the_check_refuses(pattern: Pattern) -> Known<Kind> {
+    Known::new(
+        Kind::PolarsRefusesOnly,
+        pattern,
+        "the walk takes a function of a counted number of values for one value for each row, so it \
+         allows the key, and the check of the engine refuses it where it executes the key (#673)",
+    )
+    .saying(A_KEY_OF_ANOTHER_LENGTH)
+}
+
+/// The words of the refusal of the check of a key.
+const A_KEY_OF_ANOTHER_LENGTH: &str = "where the table has";
+
 /// The line of the keys named by `pattern`, which give a scalar or a counted number of values.
 fn known_a_key_not_of_each_row(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         pattern,
-        "Polars does not broadcast a key beside the index: it takes a scalar or a \
-        counted key on a table with no rows, or where it happens to give as many \
-        values as the rows, and on other rows it can group wrongly with no error, \
-        so the walk refuses it whatever the rows (#292)",
+        "Polars does not broadcast a key beside the index, and the engine's check \
+        passes a counted key that gives as many values as the table has rows, such \
+        as none on a table with no rows: Polars takes it, and the walk refuses a \
+        counted key whatever the rows (#292)",
     )
     .saying("rule window-key-gives-each-row-a-value")
 }
@@ -2384,6 +2396,13 @@ fn keys_through_a_function() -> [(&'static str, Value); 3] {
     ]
 }
 
+/// The shapes of [`keys_through_a_function`].
+const THROUGH_A_FUNCTION: [&str; 3] = [
+    "coalesce(n.append(n))",
+    "coalesce(n.head(2))",
+    "coalesce(int_range(0, 4))",
+];
+
 /// The keys over a column of a dtype without a class, by their shape, that the walk leaves to
 /// Polars for what goes on from a receiver it has no class for.
 const UNTOLD_RECEIVERS: [&str; 9] = [
@@ -2638,6 +2657,13 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
         .assert_agree(
             &[
                 known_a_key_not_of_each_row(Pattern::new().one_of("root", ROOTS_NOT_OF_EACH_ROW)),
+                Known::new(
+                    Kind::CannotTellPolarsAllows,
+                    Pattern::new().one_of("root", over_each_unclassed(&COUNTED)),
+                    "the key holds a call on a value of no known dtype, so the walk leaves it to the \
+                     engine, whose check passes it where it gives as many values as the table has \
+                     rows, such as none on a table with no rows (#292)",
+                ),
                 known_a_receiver_the_walk_cannot_tell(
                     Pattern::new().one_of("root", over_each_unclassed(&UNTOLD_RECEIVERS)),
                 ),
@@ -2671,34 +2697,18 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
                     Pattern::new().one_of("root", over_each_unclassed(&A_FILTER_OF_A_CONSTRAINT)),
                     "the tables hold no line for the value of a constraint of `filter`, so the walk \
                      refuses it by the structure of the call; Polars takes the key on a table with no \
-                     rows, and `group_by_dynamic` takes it on three rows too and drops rows with \
-                     no error (#179)",
+                     rows (#179)",
                 )
                 .saying("`Expr.filter` is not supported"),
-                Known::new(
-                    Kind::CannotTellPolarsAllows,
-                    Pattern::new().is("root", UNTOLD_LITERAL_SUM),
-                    "the walk does not tell the dtype of a literal without an explicit dtype beside \
-                     a condition of such literals, so it leaves the key to Polars, which does not \
-                     broadcast it beside the index: on a table of several rows `rolling` refuses \
-                     it, and `group_by_dynamic` drops rows with no error (#292)",
-                )
-                .saying("the dtype of the expression before"),
-                Known::new(
-                    Kind::CannotTellPolarsAllows,
-                    Pattern::new().is("root", UNTOLD_STRUCTS),
-                    "the values of the condition are structs of other fields, whose supertype the \
-                     walk does not have, so it leaves the key to Polars, which does not broadcast \
-                     it beside the index: on a table of several rows `rolling` refuses it, and \
-                     `group_by_dynamic` drops rows with no error (#292)",
-                )
-                .saying("whether the key gives one value for each row is not known"),
                 Known::new(
                     Kind::CannotTellPolarsAllows,
                     Pattern::new().is("root", UNTOLD_PLACE),
                     "the key selects a column by its place, which the walk does not tell",
                 )
                 .saying("gives no expression"),
+                known_a_key_the_check_refuses(
+                    Pattern::new().one_of("root", THROUGH_A_FUNCTION),
+                ),
             ],
             200,
         );
