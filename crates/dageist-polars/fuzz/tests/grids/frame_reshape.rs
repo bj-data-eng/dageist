@@ -2900,6 +2900,19 @@ fn known_polars_bugs() -> Vec<Known<Kind>> {
         "Enum",
     ];
     vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", STRUCT)
+                .is("target", "Binary")
+                .one_of("strict", ["true", "unset"]),
+            "Polars plans a `Binary` for a cast of a `Struct` to `Binary` and gives a `Struct` of \
+             its fields cast to it where the table holds values, so the tables record a planned \
+             dtype that differs from the rows, and the walk refuses the cast; on a table of no row \
+             or of nulls alone, Polars gives the `Binary` it planned: stricter by design there \
+             (a Polars bug candidate, #292)",
+        )
+        .saying("the schema says Binary and the rows give Struct"),
         schema_resolves_a_binary(
             Pattern::new()
                 .is("third column", "Binary")

@@ -1101,12 +1101,9 @@ fn a_json_lines_writer_refuses_a_table_that_holds_binary() {
     };
     let writer = |entry: &'static str| call_of(entry, "/a", vec![]);
     for (dtype, named) in [
-        (unnamed("Binary"), "`Binary`."),
-        (Dtype::List(Box::new(unnamed("Binary"))), "`List(Binary)`."),
-        (
-            Dtype::Struct(vec![Field::new("x", unnamed("Binary"))]),
-            "`.",
-        ),
+        (Dtype::Binary, "`Binary`."),
+        (Dtype::List(Box::new(Dtype::Binary)), "`List(Binary)`."),
+        (Dtype::Struct(vec![Field::new("x", Dtype::Binary)]), "`."),
         (Dtype::Array(Box::new(unnamed("Map")), 1), "`."),
         (unnamed("Extension"), "`."),
     ] {

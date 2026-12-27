@@ -643,7 +643,7 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "unpivot-values-share-a-dtype",
-        "no document the corpus plans unpivots a binary, a categorical or an enum beside a column it has no dtype in common with, for the tables it plans on hold no column of those dtypes; the grid of the unpivot's columns holds each cell of it to Polars, which panics on them where the walk refuses",
+        "no document the corpus plans unpivots a binary, a categorical or an enum beside a column it has no dtype in common with: its unpivots read no column other than an `Int64` and a `Float64`, and no table of the corpus holds a `Categorical` or an `Enum` column; the grids of the unpivot's columns hold each cell of it to Polars, which panics on them where the walk refuses",
     ),
     (
         "append-without-upcast-meets-one-dtype",
@@ -774,12 +774,8 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans gives a window function a value of one row that an expression widens. Whether one is possible is untested",
     ),
     (
-        "json-encode-takes-no-binary",
-        "no table of the corpus holds a `Binary` column, and a step document has no word for the dtype. The editor's tests and the grids of `struct.json_encode` hold the rule",
-    ),
-    (
         "update-columns-share-a-dtype",
-        "no table of the corpus holds a `Binary`, a `Categorical` or an `Enum` column, or two `Struct` columns of other field names, and a step document has no word for one. The grids of `update` hold each such cell to Polars",
+        "no `update` the corpus plans has a column of one name in both of its tables, for the names of the columns of the connected table start with `r_`. The grids of `update` hold each cell of it to Polars",
     ),
 ];
 

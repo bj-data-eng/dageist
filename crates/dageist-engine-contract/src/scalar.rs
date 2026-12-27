@@ -223,7 +223,11 @@ fn check_value(dtype: &Dtype, value: &ScalarValue) -> Result<(), ScalarError> {
     }
     if matches!(
         leaf,
-        Dtype::Decimal(..) | Dtype::Array(..) | Dtype::Struct(_) | Dtype::Unclassified { .. }
+        Dtype::Binary
+            | Dtype::Decimal(..)
+            | Dtype::Array(..)
+            | Dtype::Struct(_)
+            | Dtype::Unclassified { .. }
     ) {
         return Err(ScalarError::UnsupportedDtype(dtype.clone()));
     }
@@ -461,9 +465,10 @@ mod tests {
             Dtype::Decimal(10, 2),
             Dtype::Array(Box::new(Dtype::Int64), 2),
             Dtype::Struct(Vec::new()),
+            Dtype::Binary,
             Dtype::Unclassified {
-                name: "Binary".to_owned(),
-                display: "Binary".to_owned(),
+                name: "Object".to_owned(),
+                display: "object".to_owned(),
             },
         ] {
             assert_eq!(

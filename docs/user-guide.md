@@ -484,7 +484,8 @@ dageist refuses these arguments:
   `false`, because Polars then takes the names of `schema`;
 - `extra_columns` at `ignore` beside `truncate_ragged_lines` at `false`, as
   Python does;
-- a dtype of `Null`, `Duration` or `List`, of which the CSV reader reads no value.
+- a dtype of `Null`, `Duration`, `Binary` or `List`, of which the CSV reader reads
+  no value.
 
 The list form of `schema_overrides` and the dict form of `null_values` are not
 offered yet. The other arguments of `pl.scan_csv` stay at their defaults.
@@ -709,10 +710,7 @@ Polars writes some values that do not read back as the table:
 - every `Decimal`, `Duration` and `Time`, which its reader does not read.
 
 Polars panics on a `Date` or a `Datetime` outside the calendar that it formats
-by, and on the smallest `Duration` of `ms`. It also panics on a `Binary` where
-the planned dtype of a column names another dtype. An example is
-`list.set_union` of a `List` of `String` and a `List` of `Binary`, which Polars
-plans as `List(String)`. dageist allows `sink_ndjson` of a table with such a column.
+by, and on the smallest `Duration` of `ms`.
 
 No command and no control writes a reader or a writer, and the step editor draws
 neither. To give a transform a reader or a writer, do these steps:

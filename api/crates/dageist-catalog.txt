@@ -97,7 +97,7 @@ impl dageist_catalog::allowed::table::Tables
 pub fn dageist_catalog::allowed::table::Tables::dtype(&self, entry: &'static str, parameter: core::option::Option<&'static str>, receiver: core::option::Option<dageist_catalog::allowed::Representative>, argument: core::option::Option<dageist_catalog::allowed::Representative>) -> dageist_catalog::allowed::table::Looked
 pub const dageist_catalog::allowed::table::COERCING: [&str; 17]
 pub const dageist_catalog::allowed::table::CONTEXTS: &str
-pub const dageist_catalog::allowed::table::CORE_NESTED: [dageist_catalog::allowed::Representative; 9]
+pub const dageist_catalog::allowed::table::CORE_NESTED: [dageist_catalog::allowed::Representative; 11]
 pub const dageist_catalog::allowed::table::COUNTS: &str
 pub const dageist_catalog::allowed::table::DTYPES: &str
 pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 21]
@@ -143,6 +143,7 @@ pub const fn dageist_catalog::allowed::Count::plus(self, other: Self) -> Self
 impl core::fmt::Display for dageist_catalog::allowed::Count
 pub fn dageist_catalog::allowed::Count::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_catalog::allowed::Inner
+pub dageist_catalog::allowed::Inner::Binary
 pub dageist_catalog::allowed::Inner::Boolean
 pub dageist_catalog::allowed::Inner::Date
 pub dageist_catalog::allowed::Inner::Datetime
@@ -166,7 +167,7 @@ pub dageist_catalog::allowed::Inner::UInt32
 pub dageist_catalog::allowed::Inner::UInt64
 pub dageist_catalog::allowed::Inner::UInt8
 impl dageist_catalog::allowed::Inner
-pub const dageist_catalog::allowed::Inner::ALL: [Self; 22]
+pub const dageist_catalog::allowed::Inner::ALL: [Self; 23]
 pub const fn dageist_catalog::allowed::Inner::class(self) -> dageist_catalog::allowed::Representative
 pub fn dageist_catalog::allowed::Inner::of(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<Self>
 pub fn dageist_catalog::allowed::Inner::of_class(class: dageist_catalog::allowed::Representative) -> core::option::Option<Self>
@@ -186,7 +187,6 @@ pub const dageist_catalog::allowed::Nested::ALL: [Self; 4]
 pub const fn dageist_catalog::allowed::Nested::name(self) -> &'static str
 pub const fn dageist_catalog::allowed::Nested::step_and_parameter(self) -> (&'static str, &'static str)
 pub enum dageist_catalog::allowed::Opaque
-pub dageist_catalog::allowed::Opaque::Binary
 pub dageist_catalog::allowed::Opaque::Categorical
 pub dageist_catalog::allowed::Opaque::Enum
 impl dageist_catalog::allowed::Opaque
@@ -216,6 +216,7 @@ pub dageist_catalog::allowed::Receiver::Adapts
 pub dageist_catalog::allowed::Receiver::Keeps
 pub enum dageist_catalog::allowed::Representative
 pub dageist_catalog::allowed::Representative::Array(dageist_catalog::allowed::Inner)
+pub dageist_catalog::allowed::Representative::Binary
 pub dageist_catalog::allowed::Representative::Boolean
 pub dageist_catalog::allowed::Representative::Date
 pub dageist_catalog::allowed::Representative::Datetime
@@ -241,8 +242,8 @@ pub dageist_catalog::allowed::Representative::UInt32
 pub dageist_catalog::allowed::Representative::UInt64
 pub dageist_catalog::allowed::Representative::UInt8
 impl dageist_catalog::allowed::Representative
-pub const dageist_catalog::allowed::Representative::ALL: [Self; 67]
-pub const dageist_catalog::allowed::Representative::MEASURED: [Self; 26]
+pub const dageist_catalog::allowed::Representative::ALL: [Self; 70]
+pub const dageist_catalog::allowed::Representative::MEASURED: [Self; 27]
 pub const fn dageist_catalog::allowed::Representative::element(self) -> core::option::Option<dageist_catalog::allowed::Inner>
 pub fn dageist_catalog::allowed::Representative::example_dtype(self) -> dageist_engine_contract::types::Dtype
 pub const fn dageist_catalog::allowed::Representative::holds_a_part_the_class_does_not_say(self) -> bool
@@ -932,6 +933,7 @@ pub fn dageist_catalog::TemporalParse::dtype(&self, format: core::option::Option
 pub fn dageist_catalog::TemporalParse::forbids_format(&self, format: &str, exact: bool) -> core::option::Option<&'static str>
 pub fn dageist_catalog::TemporalParse::of_dtype(dtype: &dageist_engine_contract::types::Dtype) -> core::result::Result<Self, alloc::string::String>
 pub enum dageist_catalog::UnreadDtype
+pub dageist_catalog::UnreadDtype::Binary
 pub dageist_catalog::UnreadDtype::Duration
 pub dageist_catalog::UnreadDtype::DurationAtAnyDepth
 pub dageist_catalog::UnreadDtype::List

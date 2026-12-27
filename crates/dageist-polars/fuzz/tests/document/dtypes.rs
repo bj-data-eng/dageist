@@ -25,6 +25,7 @@ fn spellings() -> Vec<(&'static str, DataType)> {
         ("Float32", DataType::Float32),
         ("Float64", DataType::Float64),
         ("String", DataType::String),
+        ("Binary", DataType::Binary),
         ("Boolean", DataType::Boolean),
         ("Date", DataType::Date),
         ("Time", DataType::Time),
@@ -54,6 +55,7 @@ fn spellings() -> Vec<(&'static str, DataType)> {
             DataType::Duration(TimeUnit::Nanoseconds),
         ),
         ("List(Int64)", DataType::List(Box::new(DataType::Int64))),
+        ("List(Binary)", DataType::List(Box::new(DataType::Binary))),
         (
             "List(List(String))",
             DataType::List(Box::new(DataType::List(Box::new(DataType::String)))),
@@ -118,8 +120,8 @@ fn a_polars_dtype_of_lists_nests_up_to_the_same_limit() {
 #[test]
 fn a_dtype_the_document_cannot_hold_is_refused() {
     for dtype in [
-        DataType::Binary,
-        DataType::List(Box::new(DataType::Binary)),
+        DataType::Decimal(10, 2),
+        DataType::List(Box::new(DataType::Decimal(10, 2))),
         DataType::Struct(vec![Field::new("a".into(), DataType::Int64)]),
     ] {
         let neutral = from_polars_dtype(&dtype);

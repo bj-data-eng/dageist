@@ -1008,6 +1008,17 @@ fn known() -> Vec<Known<Kind>> {
                  (#292)",
             )
             .saying("lower_group_by.rs"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new()
+                    .is("function", "Expr.extend_constant")
+                    .is("receiver", "Binary")
+                    .is("value", "List(UInt8) a scalar"),
+                "the tables do not measure the method on a list of that inner dtype, which Polars \
+                 may panic on, so the rule element-dtype-is-measured leaves it out; Polars casts \
+                 the `List(UInt8)` to the `Binary` of the receiver: stricter by design",
+            )
+            .saying("rule element-dtype-is-measured"),
         ]
         .map(Known::shared),
     );

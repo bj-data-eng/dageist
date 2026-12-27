@@ -979,7 +979,21 @@ fn whole_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn every_step_over_the_whole_world_is_what_polars_says() {
-    whole_verdicts().assert_agree(&known(), 50);
+    let mut known = known();
+    // The walk refuses the step at the first column of the world that a rule refuses, a `Binary`
+    // before the temporal columns.
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("step", "shift filled")
+                .is("table", "no rows"),
+            NO_SUPERTYPE,
+        )
+        .saying("rule shift-fill-meets-the-shifted-dtype")
+        .shared(),
+    );
+    whole_verdicts().assert_agree(&known, 50);
 }
 
 // ---------------------------------------------------------------------------
@@ -1505,11 +1519,21 @@ fn known_unbuildable_here() -> Vec<Known<Kind>> {
 /// explicit dtype.
 const WITHOUT_DTYPE: &str = " as none";
 
-/// The columns the tables have no class of, and the nested ones whose inner dtype no rule reads, as
-/// the rule `shift-fill-meets-the-shifted-dtype` reads them. A struct is not among them: it takes
-/// the one fill, a numeric literal without an explicit dtype, that a list does not, with the
-/// results of its own.
-const NO_CLASS_AND_NESTED: [&str; 5] = ["List(", "Array(", "Categorical", "Enum", "empty lists"];
+/// The columns whose shift the rule `shift-fill-meets-the-shifted-dtype` judges by their dtype
+/// alone: a binary, a categorical and an enum, and the nested ones whose inner dtype no rule reads.
+/// A struct is not among them: it takes the one fill, a numeric literal without an explicit dtype,
+/// that a list does not, with the results of its own.
+const JUDGED_BY_THE_SHIFTED_DTYPE: [&str; 6] = [
+    "List(",
+    "Array(",
+    "Binary",
+    "Categorical",
+    "Enum",
+    "empty lists",
+];
+
+/// The dtypes whose values fill a `String`, a `Null` and their own dtype alone.
+const OWN_DTYPE_FILLS: [&str; 3] = ["Binary", "Categorical", "Enum"];
 
 /// Why the walk refuses a shift whose fill has no supertype with what it shifts, where
 /// Polars' streaming engine, which is the one it picks, runs it on some counts and tables.
@@ -1715,19 +1739,19 @@ fn known_by_design() -> Vec<Known<Kind>> {
         )
         .saying("moment-is-not-shifted-in-an-open-number"),
     );
-    let nested_or_unclassified = Pattern::new().contains_one_of("column", NO_CLASS_AND_NESTED);
+    let by_shifted_dtype = Pattern::new().contains_one_of("column", JUDGED_BY_THE_SHIFTED_DTYPE);
     known.push(streaming_line(
-        &nested_or_unclassified,
+        &by_shifted_dtype,
         NO_SUPERTYPE,
         "rule shift-fill-meets-the-shifted-dtype",
     ));
     known.push(dtypes_line(
-        &nested_or_unclassified,
+        &by_shifted_dtype,
         NO_SUPERTYPE,
         "rule shift-fill-meets-the-shifted-dtype",
     ));
     known.push(streaming_line(
-        &Pattern::new().contains_one_of("value", NO_CLASS),
+        &Pattern::new().contains_one_of("value", OWN_DTYPE_FILLS),
         NO_SUPERTYPE,
         "rule shift-fill-meets-the-shifted-dtype",
     ));
@@ -1809,7 +1833,7 @@ fn known_in_memory_methods() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .contains_one_of("value", NO_CLASS)
+                .contains_one_of("value", OWN_DTYPE_FILLS)
                 .is("engine", "in memory"),
             "the in-memory engine casts the count of a shift to an integer before it reads it and \
              refuses a categorical, an enum or a binary in the cast, where the streaming engine \

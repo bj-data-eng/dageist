@@ -241,7 +241,13 @@ struct Dtypes {
 }
 
 /// The columns that hold a `Binary`, the dtype of one of them in a `Map` and in an extension dtype.
-const HOLD_BINARY: [&str; 3] = ["c_Binary binary", MAP_OF_BINARY, EXTENSION_OF_BINARY];
+const HOLD_BINARY: [&str; 5] = [
+    "c_Binary binary",
+    "c_List_Binary_ list[binary]",
+    "c_Array_Binary__2_ array[binary, 2]",
+    MAP_OF_BINARY,
+    EXTENSION_OF_BINARY,
+];
 
 /// The lines of the dtypes.
 fn known_of_the_dtypes() -> Vec<Known<Kind>> {

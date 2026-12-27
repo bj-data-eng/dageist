@@ -264,7 +264,7 @@ impl Walker<'_> {
     }
 
     /// The dtype of no class of the tables a root gives, where its arguments decide it: the
-    /// column of a binary, a categorical or an enum.
+    /// column of a categorical or an enum.
     pub(super) fn root_opaque(&self, root: &Call) -> Option<Opaque> {
         Opaque::of(self.root_dtype(root)?.as_ref())
     }

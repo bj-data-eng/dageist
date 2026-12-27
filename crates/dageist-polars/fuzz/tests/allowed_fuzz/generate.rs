@@ -5547,7 +5547,7 @@ mod tests {
         let (mut counts, mut repeated, mut absent) = (std::collections::BTreeSet::new(), 0, 0);
         let (mut strict, mut lenient, mut unset) = (0, 0, 0);
         let mut dropped = 0;
-        for case in focused_cases("struct.rename_fields,struct.drop", 3000) {
+        for case in focused_cases("struct.rename_fields,struct.drop", 6000) {
             let names = field_names_of(&case);
             for arguments in arguments_of(&case, "Expr.struct.rename_fields") {
                 let given = listed(&arguments, "names")

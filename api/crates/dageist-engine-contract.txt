@@ -1245,6 +1245,7 @@ pub dageist_engine_contract::DocumentMode::SchemaResolution::source: &'a dageist
 pub dageist_engine_contract::DocumentMode::SchemaResolution::stop: &'a dyn core::ops::function::Fn() -> bool
 pub enum dageist_engine_contract::Dtype
 pub dageist_engine_contract::Dtype::Array(alloc::boxed::Box<dageist_engine_contract::Dtype>, usize)
+pub dageist_engine_contract::Dtype::Binary
 pub dageist_engine_contract::Dtype::Boolean
 pub dageist_engine_contract::Dtype::Date
 pub dageist_engine_contract::Dtype::Datetime(dageist_engine_contract::TimeUnit, core::option::Option<alloc::string::String>)

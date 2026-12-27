@@ -245,7 +245,7 @@ fn sink_csv_refuses_each_dtype_that_polars_writes_no_value_of() {
         Dtype::Struct(Vec::new()),
         Dtype::Struct(vec![Field::new("x", Dtype::Int64)]),
         Dtype::Duration(TimeUnit::Microseconds),
-        unnamed("Binary"),
+        Dtype::Binary,
         unnamed("BinaryOffset"),
         unnamed("Map"),
         unnamed("Extension"),
@@ -362,7 +362,7 @@ fn sink_ndjson_refuses_each_dtype_that_holds_or_may_hold_binary() {
     };
     let rule =
         |dtype: &Dtype| forbids_written("LazyFrame.sink_ndjson", "c", dtype).map(|(rule, _)| rule);
-    let binary = unnamed("Binary");
+    let binary = Dtype::Binary;
     let list = |dtype| Dtype::List(Box::new(dtype));
     let fields = |dtype| Dtype::Struct(vec![Field::new("x", dtype)]);
     for dtype in [

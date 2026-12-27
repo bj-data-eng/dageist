@@ -2454,6 +2454,15 @@ fn over_each_unclassed(shapes: &[&str]) -> Vec<String> {
         .collect()
 }
 
+/// The labels of the root keys of `shapes` over the column of `Binary`, which the walk judges by
+/// its class.
+fn over_binary(shapes: &[&str]) -> Vec<String> {
+    shapes
+        .iter()
+        .map(|shape| format!("{shape} of a Binary column"))
+        .collect()
+}
+
 /// The key that the walk leaves to Polars and Polars refuses on every table, so that no line
 /// names its cells.
 const UNTOLD_AND_REFUSED: [&str; 1] = ["first().sort_by(n)"];
@@ -2691,6 +2700,58 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
                 known_a_key_the_check_refuses(
                     Pattern::new().one_of("root", THROUGH_A_FUNCTION),
                 ),
+                known_a_key_not_of_each_row(Pattern::new().one_of(
+                    "root",
+                    over_binary(&[
+                        "format(the column.append(the column))",
+                        "int_range(0, the column.len())",
+                        "the column.append(the column)",
+                        "the column.head(2).shift(1)",
+                        "when(the column == '1').then(n.head(1))",
+                        "when(true).then(n.first()).when(the column == '1').then(n.head(1))",
+                        "when(true).then(n.first()).when(true).then(n.first()).when(the column == '1').then(n.head(1))",
+                        "when(true).then(the column.head(2))",
+                    ]),
+                )),
+                known_a_key_the_check_refuses(Pattern::new().one_of(
+                    "root",
+                    over_binary(&["coalesce(the column.append(the column))"]),
+                )),
+                Known::new(
+                    Kind::WalkRefusesOnly,
+                    Pattern::new().one_of("root", over_binary(&["format(the column, n.head(1))"])),
+                    "`head` gives a count that the data decide, which the walk takes as neither a \
+                     scalar nor the table's rows, where Polars takes the one value it gives beside \
+                     the column: stricter by design",
+                )
+                .saying("rule values-meet-in-count"),
+                Known::new(
+                    Kind::WalkRefusesOnly,
+                    Pattern::new().one_of("root", over_binary(&A_FILTER_OF_A_CONSTRAINT)),
+                    "the tables hold no line for the value of a constraint of `filter`, so the walk \
+                     refuses it by the structure of the call; Polars takes the key on a table with \
+                     no rows (#179)",
+                )
+                .saying("`Expr.filter` is not supported"),
+                Known::new(
+                    Kind::PolarsRefusesOnly,
+                    Pattern::new().one_of("root", over_binary(&UNTOLD_AND_REFUSED)),
+                    "as the key of a window, Polars refuses one value sorted by the values of each \
+                     row in the in-memory and the streaming engine, where its streaming engine \
+                     takes it in a select; the walk does not judge the count of the key of \
+                     `sort_by` beside one value, and allows the call (#430)",
+                )
+                .saying("`sort_by` produced different length"),
+                Known::new(
+                    Kind::PolarsRefusesOnly,
+                    Pattern::new().one_of(
+                        "root",
+                        over_binary(&["n.shift(when(first().is_null()).then(0))"]),
+                    ),
+                    "the count of `shift` is null where the first value of the column is not, which \
+                     the data decide; the walk reads no value of a count (#229)",
+                )
+                .saying("shift value 'n' must not be null"),
             ],
             200,
         );

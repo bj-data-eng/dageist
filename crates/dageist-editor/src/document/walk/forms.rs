@@ -45,8 +45,9 @@ impl Walker<'_> {
             ..
         } = around;
         let entry = admitted_entry(method);
-        // A value of no class is not asked of the tables. `struct.json_encode` panics in Polars on
-        // one that holds `Binary`, which the dtype that the walk carries says.
+        // A value of no class, such as a list of lists, is not asked of the tables.
+        // `struct.json_encode` panics in Polars on one that holds `Binary`, which the dtype that
+        // the walk carries says.
         if matches!(cur, Cur::Value { dtype: None, .. })
             && entry.id().as_str() == "Expr.struct.json_encode"
             && let Some(dtype) = carried

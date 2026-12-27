@@ -11,8 +11,9 @@ use polars::prelude::{DataType, TimeUnit, TimeZone};
 use dageist_catalog::allowed::{Inner, Representative, ResultDtype, dtype_name};
 use dageist_polars::polars_types::from_polars_dtype;
 
-/// The twenty-two scalar dtypes the tables cover, each as Polars writes it: every integer dtype,
-/// the floats, `String`, `Boolean`, the temporal dtypes, `Null` and a decimal.
+/// The twenty-three scalar dtypes the tables cover, each as Polars writes it: every integer dtype,
+/// the floats, `String`, `Boolean`, the temporal dtypes, `Null`, a decimal and
+/// `Binary`.
 fn scalars() -> Vec<DataType> {
     vec![
         DataType::Int8,
@@ -37,6 +38,7 @@ fn scalars() -> Vec<DataType> {
         DataType::Duration(TimeUnit::Microseconds),
         DataType::Null,
         DataType::Decimal(10, 2),
+        DataType::Binary,
     ]
 }
 
@@ -78,7 +80,7 @@ fn a_list_and_an_array_of_each_scalar_dtype_is_a_class_of_its_own() {
             );
         }
     }
-    assert_eq!(names.len(), 44, "a list and an array of each of 22 dtypes");
+    assert_eq!(names.len(), 46, "a list and an array of each of 23 dtypes");
 }
 
 #[test]

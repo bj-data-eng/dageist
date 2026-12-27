@@ -60,7 +60,12 @@ const FORMS: &[(&str, &str)] = &[
 ];
 
 /// The forms of a count of the frame's values and of its sample values.
-const VALUES: &[&str] = &[" out of ", "values: [", "the input DataFrame: "];
+const VALUES: &[&str] = &[
+    " out of ",
+    "values: [",
+    "the input DataFrame: ",
+    "BinaryOwned(",
+];
 
 /// Whether `error` holds `form` with `name` between its two halves, and, where nothing follows the
 /// name in the form, no more of a word after it.
@@ -238,6 +243,11 @@ fn each_shape_of_error_that_names_the_frame_loses_what_names_it_and_nothing_else
             Execution,
             "conversion from `str` to `f64` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]",
             "conversion from `str` to `f64` failed",
+        ),
+        (
+            Execution,
+            "invalid value of 'k' in top_k: BinaryOwned([49])",
+            "invalid value of 'k' in top_k",
         ),
         (
             Execution,
@@ -494,6 +504,13 @@ fn quoted_names_outside_dtypes(error: &str) -> Vec<String> {
         rest = rest[end..].strip_prefix(')').unwrap_or(&rest[end..]);
     }
     outside.push_str(rest);
+    // The name that Polars writes there is that of its parameter.
+    if let Some((_, after)) = outside
+        .strip_prefix("invalid value of '")
+        .and_then(|rest| rest.split_once("' in "))
+    {
+        outside = after.to_owned();
+    }
     let mut found = Vec::new();
     for quote in ['\'', '"', '`'] {
         for name in COLUMNS.iter().chain(SERIES).filter(|name| !name.is_empty()) {

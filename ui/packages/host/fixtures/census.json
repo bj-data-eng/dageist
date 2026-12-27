@@ -708,6 +708,7 @@
     "Float32",
     "Float64",
     "String",
+    "Binary",
     "Boolean",
     "Date",
     "Time",
@@ -732,6 +733,7 @@
     "List(Float16)",
     "List(Float32)",
     "List(Float64)",
+    "List(Binary)",
     "List(Boolean)",
     "List(Date)",
     "List(Time)",
@@ -753,6 +755,7 @@
     "Array(Float32, 2)",
     "Array(Float64, 2)",
     "Array(String, 2)",
+    "Array(Binary, 2)",
     "Array(Boolean, 2)",
     "Array(Date, 2)",
     "Array(Time, 2)",
@@ -932,7 +935,7 @@
     },
     {
       "name": "element-dtype-is-measured",
-      "statement": "This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Date` or `Datetime` only. Cast the inner dtype to one of them."
+      "statement": "This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Binary`, `Date` or `Datetime` only. Cast the inner dtype to one of them."
     },
     {
       "name": "element-only-in-pivot-aggregate",
@@ -1240,7 +1243,7 @@
     },
     {
       "name": "reader-reads-the-dtype",
-      "statement": "The dtype of a column must be one that Polars reads from the file of the reader, because the reader has no parser of the file's text for another dtype. Write `Int64` for a `Duration` and `cast` it, `String` for a `Time` and use `str.to_time`, `String` for a `List` of `Time` and use `str.json_decode`, and for a `List` or `Null` of `scan_csv` write `String` and use `str.split`, `str.json_decode` or `cast` with `strict=False`."
+      "statement": "The dtype of a column must be one that Polars reads from the file of the reader, because the reader has no parser of the file's text for another dtype. Write `Int64` for a `Duration` and `cast` it, `String` for a `Time` and use `str.to_time`, `String` for a `List` of `Time` and use `str.json_decode`, `String` for a `Binary` of `scan_csv` and `cast` it, and for a `List` or `Null` of `scan_csv` write `String` and use `str.split`, `str.json_decode` or `cast` with `strict=False`."
     },
     {
       "name": "reinterpret-takes-signed-or-a-dtype",
@@ -1336,7 +1339,7 @@
     },
     {
       "name": "struct-arithmetic-needs-numbers",
-      "statement": "`abs`, `neg`, `sign`, `clip` and `pow` take no `Struct`, and `+`, `-`, `*`, `/`, `//`, `%` and `truncdiv` take no `List` after a `Struct`, nor a numeric or `Boolean` operand beside a `Struct` with a `String`, `Date`, `Datetime` or `Time` field. Apply the operation to a field with `struct.field`."
+      "statement": "`abs`, `neg`, `sign`, `clip` and `pow` take no `Struct`, and `+`, `-`, `*`, `/`, `//`, `%` and `truncdiv` take no `List` after a `Struct`, nor a numeric or `Boolean` operand beside a `Struct` with a `String`, `Binary`, `Date`, `Datetime` or `Time` field. Apply the operation to a field with `struct.field`."
     },
     {
       "name": "struct-is-filled-forward-or-backward",

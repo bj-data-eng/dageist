@@ -1219,8 +1219,7 @@ fn the_dtypes_an_unpivot_coerces_without_a_class_coerce_as_polars_finds() {
         name: name.to_owned(),
         display: name.to_lowercase(),
     };
-    let (binary, categorical, enumeration) =
-        (opaque("Binary"), opaque("Categorical"), opaque("Enum"));
+    let (binary, categorical, enumeration) = (Dtype::Binary, opaque("Categorical"), opaque("Enum"));
     let supertype = |held: &Dtype, next: &Dtype| unpivot_opaque_supertype(held, next);
     // The supertype of the dtype Null and any other dtype is that dtype, whichever comes first.
     for dtype in [&Dtype::Int64, &binary, &categorical, &enumeration] {
@@ -1257,6 +1256,11 @@ fn the_dtypes_an_unpivot_coerces_without_a_class_coerce_as_polars_finds() {
         Dtype::Date,
         Dtype::List(Box::new(Dtype::Int64)),
         Dtype::Struct(vec![]),
+        // A list or an array of a dtype without a class, and a list of `Binary`.
+        Dtype::List(Box::new(Dtype::List(Box::new(Dtype::Int64)))),
+        Dtype::List(Box::new(Dtype::Struct(vec![]))),
+        Dtype::Array(Box::new(Dtype::Array(Box::new(Dtype::Int64), 2)), 2),
+        Dtype::List(Box::new(Dtype::Binary)),
     ] {
         for kind in [&binary, &categorical, &enumeration] {
             for (held, next) in [(kind, &other), (&other, kind)] {

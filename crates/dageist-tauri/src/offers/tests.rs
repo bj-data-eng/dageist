@@ -676,9 +676,7 @@ fn a_struct_column_is_a_candidate_whatever_dtypes_its_fields_have() {
         .collect();
     assert_eq!(
         kinds,
-        [
-            "judged", "judged", "judged", "judged", "unjudged", "unjudged"
-        ]
+        ["judged", "judged", "judged", "judged", "judged", "unjudged"]
     );
 }
 
@@ -1330,9 +1328,9 @@ fn the_grid_holds_a_cell_for_every_context_and_value_and_a_bit_for_every_entry_t
     let contexts = grid["contexts"].as_array().expect("contexts").len();
     let afters = grid["afters"].as_array().expect("afters").len();
     // Nine positions of a step, each alone and with each of four positions inside an expression;
-    // no value yet, sixty-seven classes of dtypes in three result lengths, and four condition
+    // no value yet, seventy classes of dtypes in three result lengths, and four condition
     // states.
-    assert_eq!((contexts, afters), (45, 206));
+    assert_eq!((contexts, afters), (45, 215));
     let rows = grid["allowed"].as_array().expect("rows");
     assert_eq!(rows.len(), contexts);
     assert!(

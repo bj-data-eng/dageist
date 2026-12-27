@@ -1300,6 +1300,16 @@ fn known_of_strings() -> Vec<Known<Kind>> {
         )
         .saying("rule filter-predicate-is-boolean"),
     );
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("target", "Binary"),
+            "Polars reads no JSON into a `Binary` and says so where it evaluates the call; where it \
+             does not, such as in a value of a condition that no row takes, it allows the step: the \
+             walk refuses the call whatever the rows and the context, stricter by design",
+        )
+        .saying("deserialization from JSON is not implemented for `BinaryView`"),
+    );
     let strings = |shapes: &[&'static str]| Pattern::new().one_of("strings", shapes.to_vec());
     let mut holding = HOLDING_A_VALUE.to_vec();
     holding.extend(LITERALS_HOLDING_A_VALUE);
@@ -1717,7 +1727,9 @@ fn the_contexts_that_hold_a_count_of_rows_give_it_whatever_the_values() {
             // For the words of more than one value and for `Null`, whether a step runs and a
             // word of which the count differs.
             let (mut ran, mut differs) = ([false; 2], [None, None]);
-            for (label, word) in words() {
+            // Polars reads no JSON into a `Binary`, which the walk refuses as the tables say, so
+            // there is no value of one to count.
+            for (label, word) in words().into_iter().filter(|(label, _)| label != "Binary") {
                 let read_again = column_then(
                     "d",
                     vec![call("Expr.cast", json!({ "dtype": dtype(&word) }))],

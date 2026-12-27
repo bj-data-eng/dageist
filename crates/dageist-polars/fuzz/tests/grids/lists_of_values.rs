@@ -906,6 +906,17 @@ fn known() -> Vec<Known<Kind>> {
         )
         .saying("conversion from `str` to `u32` failed"),
         Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of(
+                "by",
+                ["Binary a null with an explicit dtype", "null as Binary"],
+            ),
+            "Polars takes a null of `Binary` as the count of `repeat_by` and gives a null list; \
+             the tables measured the cast of the non-null values of `Binary`, which Polars refuses \
+             (#228)",
+        )
+        .saying("casting from BinaryView to"),
+        Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of("receiver", NO_CLASS),
             "the tables have no class for Categorical or Enum, so the walk cannot tell what \

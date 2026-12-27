@@ -217,7 +217,9 @@ pub enum Rule {
     /// Polars writes no `Binary` to JSON and panics at execution, in the in-memory and the
     /// streaming engine, of a table with no rows too in a `select`. Where it evaluates no value,
     /// as its streaming engine does in `agg` of a table with no rows, it does not panic. A value
-    /// whose planned dtype does not show its `Binary` is not refused (#620).
+    /// whose dtype the walk cannot tell, and whose planned dtype does not show its `Binary`, is not
+    /// refused, such as a `coalesce` with a condition of a `Date` and an integer literal without a
+    /// dtype (#227).
     JsonEncodeTakesNoBinary,
     /// A duration literal, where a method parses a string as a duration, is a duration string
     /// Polars parses.
@@ -407,7 +409,8 @@ pub enum Rule {
     StructIsFilledForwardOrBackward,
     /// Arithmetic with a `Struct` needs numeric fields: Polars refuses `abs`, `neg`, `sign`, `clip`
     /// and `pow` of a `Struct` whatever its fields are, and the operators of one that has a
-    /// `String`, `Date`, `Datetime` or `Time` field.
+    /// `String`, `Binary`, `Date`,
+    /// `Datetime` or `Time` field.
     StructArithmeticNeedsNumbers,
     /// A time zone is one Polars accepts: a name of the time zone database, or a fixed offset, and
     /// not the selector `*` for the `Datetime` a `str` method parses, which Polars refuses at
@@ -942,9 +945,9 @@ pub enum Rule {
     IgnoredExtraColumnsAreTruncated,
     /// Each dtype of the `schema` and of the `schema_overrides` of a reader is one that Polars'
     /// reader of the file parses the file's text into. The CSV reader reads no value of `Null`,
-    /// `Duration` or `List`, and refuses the rows of a file that has one. The reader of JSON
-    /// lines reads no string of a file as a `Time` or a `Duration`, inside a `List` either: it
-    /// refuses the rows of a file that has one, or gives it as null in a `List` beside
+    /// `Duration`, `Binary` or `List`, and refuses the rows of a file that has one. The reader of
+    /// JSON lines reads no string of a file as a `Time` or a `Duration`, inside a `List` either:
+    /// it refuses the rows of a file that has one, or gives it as null in a `List` beside
     /// `ignore_errors`, which also casts a number in a `List` into either.
     ReaderReadsTheDtype,
     /// `index_column` of `rolling` and `group_by_dynamic` names one column of the table. Polars
@@ -992,8 +995,8 @@ pub enum Rule {
     /// any depth. Polars writes no `Binary` to JSON and panics on one at execution where the table
     /// has a row; on a table with no rows it writes an empty file. A `Map` and an extension dtype
     /// can hold a `Binary` that the walk does not see. The rule reads the planned dtype of each
-    /// column, so it allows a column for which this dtype names another dtype in place of the
-    /// `Binary`, as for a set method of lists (#620).
+    /// column, and the walk refuses a set method of lists that takes `Binary` values from its
+    /// second list, which the planned dtype would hide from the rule.
     JsonLinesHoldNoBinary,
     /// The `separator` and the `quote_char` of a CSV writer are no line end, ASCII letter or
     /// digit, `+`, `-` or `.`, and its `quote_char` is no `,` where `decimal_comma` is `True`.

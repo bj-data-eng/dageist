@@ -559,13 +559,15 @@ fn json_encode_of_a_hidden_binary_is_refused_in_a_pivot() {
         ),
         ("a struct of Binary values", pivot(&["b"], made(), encode())),
         ("a struct of Map values", pivot(&["m"], made(), encode())),
-        (
-            "a condition of Binary values",
-            pivot(&["b"], the_element_where_it_is_not_null(), chosen()),
-        ),
     ] {
         assert_eq!(refused_at(what, step), "step \"s\"", "{what}");
     }
+    // The walk follows a condition of the elements of a `Binary` column, and refuses the call.
+    let condition = pivot(&["b"], the_element_where_it_is_not_null(), chosen());
+    assert_eq!(
+        refused_at("a condition of Binary values", condition),
+        "step \"s\", aggregate_function, method 3"
+    );
 }
 
 #[test]

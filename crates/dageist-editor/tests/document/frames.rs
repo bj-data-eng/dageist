@@ -358,7 +358,7 @@ fn a_shift_of_a_nested_or_unclassified_column_refuses_a_numeric_fill() {
             Dtype::Struct(vec![dageist_engine_contract::Field::new("x", Dtype::Int64)]),
         ),
     ];
-    let opaque = ["Binary", "Categorical", "Enum"].map(|name| {
+    let [categorical, enumeration] = ["Categorical", "Enum"].map(|name| {
         (
             name,
             Dtype::Unclassified {
@@ -367,6 +367,8 @@ fn a_shift_of_a_nested_or_unclassified_column_refuses_a_numeric_fill() {
             },
         )
     });
+    // The dtypes that have a dtype in common with strings, nulls and their own alone.
+    let opaque = [("Binary", Dtype::Binary), categorical, enumeration];
     let rule = |source: Dtype, fill: Value| {
         rule_of(&walked_over(
             &one("LazyFrame.shift", json!({ "fill_value": fill })),
@@ -393,8 +395,8 @@ fn a_shift_of_a_nested_or_unclassified_column_refuses_a_numeric_fill() {
             );
         }
     }
-    // A fill of a dtype of its own is the rule's where the shifted dtype has no class, and the
-    // tables' where it has one.
+    // A fill of a dtype of its own is the rule's where the shifted dtype is one of these, and the
+    // tables' where it is another.
     for (label, source) in &opaque {
         for fill in [
             literal(json!({ "boolean": true }), None),
@@ -1001,13 +1003,17 @@ fn an_unpivot_of_a_binary_a_categorical_or_an_enum_is_refused_where_polars_finds
     let table = schema([
         ("k", Dtype::Int64),
         ("a", Dtype::Int64),
-        ("b", opaque("Binary", "binary")),
+        ("b", Dtype::Binary),
         ("c", opaque("Categorical", "cat")),
         ("e", opaque("Enum", "enum")),
         ("s", Dtype::String),
         ("n", Dtype::Null),
         ("d", Dtype::Date),
-        ("b2", opaque("Binary", "binary")),
+        ("b2", Dtype::Binary),
+        (
+            "ll",
+            Dtype::List(Box::new(Dtype::List(Box::new(Dtype::Int64)))),
+        ),
     ]);
     let unpivot = |on: &[&str]| {
         walked_over(
@@ -1026,6 +1032,8 @@ fn an_unpivot_of_a_binary_a_categorical_or_an_enum_is_refused_where_polars_finds
         ["a", "b"],
         ["b", "d"],
         ["b", "c"],
+        ["b", "ll"],
+        ["ll", "b"],
         ["c", "e"],
         ["c", "a"],
         ["e", "a"],
@@ -1094,7 +1102,7 @@ fn an_unpivot_of_any_number_of_columns_is_refused_where_polars_folds_their_dtype
         ("l", list()),
         ("s", Dtype::String),
         ("n", Dtype::Null),
-        ("b", opaque("Binary", "binary")),
+        ("b", Dtype::Binary),
         ("c", opaque("Categorical", "cat")),
         (
             "z1",
@@ -1482,11 +1490,28 @@ fn an_update_is_judged_by_the_supertype_of_each_column_that_both_tables_hold() {
     allowed(Dtype::Int8, Dtype::Int64);
     allowed(Dtype::String, opaque("Categorical"));
     allowed(opaque("Enum"), opaque("Enum"));
-    allowed(Dtype::Null, opaque("Binary"));
+    allowed(Dtype::Null, Dtype::Binary);
     assert_eq!(
-        refused(Dtype::Int64, opaque("Binary")),
+        refused(Dtype::Int64, Dtype::Binary),
         "update-columns-share-a-dtype"
     );
+    // A binary beside a list or an array of a dtype without a class, in either table.
+    let listed = |inner: Dtype| Dtype::List(Box::new(inner));
+    for beside in [
+        listed(listed(Dtype::Int64)),
+        listed(structure("x")),
+        Dtype::Array(Box::new(Dtype::Array(Box::new(Dtype::Int64), 2)), 2),
+        listed(listed(Dtype::Binary)),
+    ] {
+        assert_eq!(
+            refused(beside.clone(), Dtype::Binary),
+            "update-columns-share-a-dtype"
+        );
+        assert_eq!(
+            refused(Dtype::Binary, beside),
+            "update-columns-share-a-dtype"
+        );
+    }
     assert_eq!(
         refused(structure("x"), structure("z")),
         "update-columns-share-a-dtype"
@@ -1608,14 +1633,10 @@ fn a_refusal_of_update_shows_its_clause_as_its_detail_and_quotes_no_error_of_pol
             json!({ "on": keys(&["k"]) }),
         )
     };
-    let binary = Dtype::Unclassified {
-        name: "Binary".to_owned(),
-        display: "binary".to_owned(),
-    };
     let structure = |name: &str| Dtype::Struct(vec![Field::new(name, Dtype::Int64)]);
     let shared = |words| detail("update-columns-share-a-dtype", words);
     assert_eq!(
-        columns(Dtype::Int64, binary),
+        columns(Dtype::Int64, Dtype::Binary),
         shared("failed to determine supertype of binary and i64")
     );
     assert_eq!(

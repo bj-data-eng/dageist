@@ -28,6 +28,8 @@ mod dtypes {
             ("Float32", Dtype::Float32),
             ("Float64", Dtype::Float64),
             ("String", Dtype::String),
+            ("Binary", Dtype::Binary),
+            ("List(Binary)", Dtype::List(Box::new(Dtype::Binary))),
             ("Boolean", Dtype::Boolean),
             ("Date", Dtype::Date),
             ("Time", Dtype::Time),
@@ -184,13 +186,13 @@ mod dtypes {
 
     #[test]
     fn a_dtype_the_document_cannot_hold_is_refused() {
-        let binary = Dtype::Unclassified {
-            name: "Binary".to_owned(),
-            display: "binary".to_owned(),
+        let categorical = Dtype::Unclassified {
+            name: "Categorical".to_owned(),
+            display: "cat".to_owned(),
         };
         for dtype in [
-            binary.clone(),
-            Dtype::List(Box::new(binary)),
+            categorical.clone(),
+            Dtype::List(Box::new(categorical)),
             Dtype::Struct(vec![Field::new("a", Dtype::Int64)]),
         ] {
             assert!(
@@ -236,6 +238,7 @@ mod dtypes {
                 "Duration(time_unit='us')",
                 "Null",
                 "String",
+                "Binary",
                 "Float16",
                 "Float32",
                 "Float64",

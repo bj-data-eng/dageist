@@ -408,6 +408,17 @@ mod tests {
     }
 
     #[test]
+    fn a_method_refused_after_a_cast_to_binary_is_applied_to_the_cast() {
+        let cast = json!({ "entry": "Expr.cast", "arguments": { "dtype": { "dtype": "Binary" } } });
+        let refused = document(&adds(
+            "total",
+            &column("name", &[cast, method("Expr.dt.year")]),
+        ));
+        let expected = json!({ "text": "pl.col(\"name\").cast(pl.Binary)", "dtype": "Binary" });
+        assert_eq!(cases(&refused), (expected.clone(), expected));
+    }
+
+    #[test]
     fn a_method_refused_first_is_applied_to_the_function_it_follows() {
         let refused = document(&adds("total", &column("name", &[method("Expr.sum")])));
         let expected = json!({ "text": "pl.col(\"name\")", "dtype": "String" });

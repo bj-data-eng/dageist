@@ -917,24 +917,26 @@ pub fn later_expressions_of(entry: &catalog::Entry) -> Option<&'static str> {
 }
 
 /// The lists and arrays of the core inner dtypes besides those the tables hold lines for: an
-/// integer, a float, `String`, `Boolean`, `Date` and `Datetime`. A method that
+/// integer, a float, `String`, `Binary`, `Boolean`, `Date` and `Datetime`. A method that
 /// [depends on the inner dtype](SENSITIVE) is measured on them, and a call that follows another
 /// list or array is not judged.
-pub const CORE_NESTED: [Representative; 9] = [
+pub const CORE_NESTED: [Representative; 11] = [
     Representative::List(Inner::Float64),
+    Representative::List(Inner::Binary),
     Representative::List(Inner::Boolean),
     Representative::List(Inner::Date),
     Representative::List(Inner::Datetime),
     Representative::Array(Inner::Float64),
     Representative::Array(Inner::String),
+    Representative::Array(Inner::Binary),
     Representative::Array(Inner::Boolean),
     Representative::Array(Inner::Date),
     Representative::Array(Inner::Datetime),
 ];
 
 /// The classes a method that [depends on the inner dtype](SENSITIVE) is measured on.
-const MEASURED_AND_CORE: [Representative; 35] = {
-    let mut all = [Representative::Int8; 35];
+const MEASURED_AND_CORE: [Representative; 38] = {
+    let mut all = [Representative::Int8; 38];
     let mut at = 0;
     while at < Representative::MEASURED.len() {
         all[at] = Representative::MEASURED[at];
@@ -952,8 +954,16 @@ const MEASURED_AND_CORE: [Representative; 35] = {
 /// The classes the tables hold lines for `entry` on, as the receiver and as an argument.
 pub fn measured_classes(entry: &str) -> &'static [Representative] {
     // `is_in` looks a value up in a list or an array of an inner dtype that fits it, which each
-    // class has its own of, so it is measured on every class beside the methods of lists.
-    if is_of_nested_dtypes(entry) || entry == "Expr.is_in" {
+    // class has its own of, so it is measured on every class beside the methods of lists. So are
+    // `struct.json_encode`, which a rule refuses a list or an array of `Binary`, and `from_epoch`,
+    // which Polars refuses a list of `Binary` at schema resolution and the list that stands for it
+    // at execution.
+    if is_of_nested_dtypes(entry)
+        || matches!(
+            entry,
+            "Expr.is_in" | "Expr.struct.json_encode" | "polars.from_epoch"
+        )
+    {
         &Representative::ALL
     } else if SENSITIVE.contains(&entry) {
         &MEASURED_AND_CORE
@@ -1200,6 +1210,7 @@ impl Inner {
             Self::Float32 => "List(Float32)",
             Self::Float64 => "List(Float64)",
             Self::String => "List(String)",
+            Self::Binary => "List(Binary)",
             Self::Boolean => "List(Boolean)",
             Self::Date => "List(Date)",
             Self::Time => "List(Time)",
@@ -1228,6 +1239,7 @@ impl Inner {
             Self::Float32 => "Array(Float32, 2)",
             Self::Float64 => "Array(Float64, 2)",
             Self::String => "Array(String, 2)",
+            Self::Binary => "Array(Binary, 2)",
             Self::Boolean => "Array(Boolean, 2)",
             Self::Date => "Array(Date, 2)",
             Self::Time => "Array(Time, 2)",
@@ -1260,6 +1272,7 @@ impl Representative {
             Self::Float32 => "Float32",
             Self::Float64 => "Float64",
             Self::String => "String",
+            Self::Binary => "Binary",
             Self::Boolean => "Boolean",
             Self::Date => "Date",
             Self::Time => "Time",
@@ -1769,17 +1782,17 @@ mod tests {
         for dtype in [
             unclassified("Categorical"),
             unclassified(UNKNOWN_DTYPE),
-            Dtype::List(Box::new(unclassified("Binary"))),
+            Dtype::List(Box::new(unclassified("Object"))),
             Dtype::Array(Box::new(unclassified("Object")), 3),
             Dtype::Struct(vec![
                 Field::new("a", unclassified("Categorical")),
-                Field::new("b", Dtype::List(Box::new(unclassified("Binary")))),
+                Field::new("b", Dtype::List(Box::new(unclassified("Object")))),
                 Field::new("c", Dtype::Int64),
                 Field::new("d", unknown_dtype()),
             ]),
             Dtype::Struct(vec![
                 Field::new("a: b", Dtype::Int64),
-                Field::new("\"c\", d: ", unclassified("Binary")),
+                Field::new("\"c\", d: ", unclassified("Object")),
                 Field::new(
                     "e",
                     Dtype::Struct(vec![Field::new("f: g", unclassified("Object"))]),
@@ -1795,8 +1808,8 @@ mod tests {
         // A name is written one way only.
         for text in [
             "",
-            "Binary(",
-            "Binary)",
+            "Object(",
+            "Object)",
             "Struct(a: )",
             "Struct(\"a: Int64)",
             "List(Int64",
@@ -1805,7 +1818,7 @@ mod tests {
         }
         // The tables' results are of the words the catalogue knows alone.
         assert_eq!(read_dtype("Categorical"), None);
-        assert_eq!(read_dtype("Struct(a: Binary)"), None);
+        assert_eq!(read_dtype("Struct(a: Object)"), None);
         // A field may be a `Categorical`, which the bins of `hist` are written as, with the display
         // that Polars gives it.
         let binned = read_dtype("Struct(category: Categorical, count: UInt32)");
@@ -1853,12 +1866,12 @@ mod tests {
         for dtype in [
             Dtype::Struct(vec![Field::new("a", unclassified("Categorical"))]),
             Dtype::Struct(vec![
-                Field::new("a", unclassified("Binary")),
+                Field::new("a", unclassified("Object")),
                 Field::new("b", Dtype::Int64),
             ]),
             Dtype::Struct(vec![Field::new(
                 "a",
-                Dtype::List(Box::new(unclassified("Binary"))),
+                Dtype::List(Box::new(unclassified("Object"))),
             )]),
             Dtype::Struct(vec![Field::new(
                 "inner",
@@ -1876,9 +1889,9 @@ mod tests {
 
     #[test]
     fn a_dtype_that_has_no_class_has_none_where_it_stands_alone_or_is_nested() {
-        assert_eq!(Representative::of_name("List(Binary)"), None);
+        assert_eq!(Representative::of_name("List(Object)"), None);
         assert_eq!(Representative::of_name("Array(Categorical, 2)"), None);
-        assert_eq!(Representative::of_name("Binary"), None);
+        assert_eq!(Representative::of_name("Object"), None);
         assert_eq!(Representative::of_name("Categorical"), None);
     }
 

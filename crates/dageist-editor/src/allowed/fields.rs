@@ -180,7 +180,6 @@ fn physical_dtype(dtype: &Dtype) -> Option<Dtype> {
                 })
                 .collect::<Option<Vec<_>>>()?,
         ),
-        Dtype::Unclassified { name, .. } if name == "Binary" => dtype.clone(),
         Dtype::Unclassified { .. } => return None,
         other => other.clone(),
     })
@@ -972,6 +971,7 @@ pub(super) fn arithmetic_refused(
                 field.class(),
                 Some(
                     Representative::String
+                        | Representative::Binary
                         | Representative::Date
                         | Representative::Time
                         | Representative::Datetime

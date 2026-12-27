@@ -8,7 +8,7 @@ use dageist_catalog::Reason;
 use dageist_editor::document::{Cause, Document};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Location, RequestContext, Root, Segment, StepId, TimeZonePolicy, Value,
+    DocumentDtype, Location, RequestContext, Root, Segment, StepId, TimeZonePolicy, Value,
 };
 use dageist_text::{Problem, WriteProblem, read, write};
 
@@ -530,6 +530,33 @@ fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_bypass_only() {
     let kept = read(text, TimeZonePolicy::Bypass).expect("the bypass keeps the zone");
     let written = write(&kept).expect("written");
     assert_eq!(read(&written, TimeZonePolicy::Bypass).expect("read"), kept);
+}
+
+#[test]
+fn every_dtype_word_of_a_document_is_written_and_read_back() {
+    let listed = DocumentDtype::listed();
+    let words = listed
+        .iter()
+        .map(ToString::to_string)
+        .chain(["List(Binary)".to_owned()]);
+    let mut written = Vec::new();
+    for word in words {
+        let json = format!(
+            r#"{{"version":1,"steps":[{{"id":"with_columns","call":{{"entry":"LazyFrame.with_columns","arguments":{{"named_exprs":{{"pairs":[[{{"columns":["x"]}},{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"Expr.cast","arguments":{{"dtype":{{"dtype":"{word}"}}}}}}]}}}}]]}}}}}}}}]}}"#
+        );
+        let document = Document::read(&json, TimeZonePolicy::Validate).expect("the document reads");
+        let text = write(&document).expect("written");
+        assert_eq!(
+            read(&text, TimeZonePolicy::Validate).expect("read"),
+            document,
+            "{word}: {text}"
+        );
+        written.push(text);
+    }
+    for dtype in ["pl.Binary", "pl.List(pl.Binary)"] {
+        let cast = format!(".cast({dtype})");
+        assert!(written.iter().any(|text| text.contains(&cast)), "{dtype}");
+    }
 }
 
 #[test]

@@ -177,9 +177,27 @@ fn chosen_or_one(statement: Value) -> Value {
 }
 
 #[test]
-fn the_walk_refuses_json_encode_of_a_binary_that_the_planned_dtype_hides() {
-    // Polars plans no dtype for the `coalesce` and the dtype of the first list for the set method,
-    // gives a `Binary` for both, and panics as it writes it to JSON.
+fn the_walk_refuses_a_set_method_that_takes_a_binary_from_its_second_list() {
+    // Polars plans the dtype of the first list, a `List(String)`, gives a `List(Binary)`, and
+    // panics as it writes it to JSON.
+    let walk = walked(
+        col_call("ls"),
+        vec![
+            given("Expr.list.set_union", "other", column_argument("l")),
+            method("Expr.struct.json_encode"),
+        ],
+    );
+    assert!(
+        walk.refusal().is_some(),
+        "the walk refuses list.set_union: {:?}",
+        walk.not_known()
+    );
+}
+
+#[test]
+fn the_walk_cannot_tell_a_coalesce_of_a_binary_and_a_condition_of_a_date_and_an_integer() {
+    // Polars plans no dtype for the `coalesce`, and the walk tells no dtype of the condition, a
+    // `Date` beside an integer literal without a dtype (#227).
     let coalesce = call(
         "polars.coalesce",
         json!({
@@ -187,23 +205,11 @@ fn the_walk_refuses_json_encode_of_a_binary_that_the_planned_dtype_hides() {
             "more_exprs": many(vec![chosen_or_one(column_argument("day"))]),
         }),
     );
-    let union = vec![
-        given("Expr.list.set_union", "other", column_argument("l")),
-        method("Expr.struct.json_encode"),
-    ];
-    for (what, root, methods) in [
-        (
-            "coalesce",
-            coalesce,
-            vec![method("Expr.struct.json_encode")],
-        ),
-        ("list.set_union", col_call("ls"), union),
-    ] {
-        let walk = walked(root, methods);
-        assert!(
-            walk.refusal().is_some(),
-            "the walk refuses {what}: {:?}",
-            walk.not_known()
-        );
-    }
+    let walk = walked(coalesce, vec![method("Expr.struct.json_encode")]);
+    assert_eq!(walk.refusal(), None);
+    let said = walk.not_known().unwrap_or_default();
+    assert!(
+        said.ends_with("the dtype of an argument of `polars.coalesce` is not known"),
+        "{said:?}"
+    );
 }

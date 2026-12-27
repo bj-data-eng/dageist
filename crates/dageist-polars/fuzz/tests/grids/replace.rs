@@ -1373,6 +1373,18 @@ fn known_stricter() -> Vec<Known<Kind>> {
         .shared(),
         Known::new(
             Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("receiver", "Binary")
+                .is("param", "new")
+                .is("other", "Struct(x: Int64, y: String)"),
+            "Polars plans a `Binary` where it casts a `Struct` to the `Binary` of the receiver, \
+             and gives a `Struct`; the tables record the refusal, which the walk keeps (a Polars \
+             bug candidate, #292)",
+        )
+        .saying("the schema says Binary and the rows give Struct")
+        .shared(),
+        Known::new(
+            Kind::WalkRefusesOnly,
             Pattern::new().contains_one_of("receiver", ["List(", "Array("]),
             "the tables measured a replacement of a list or an array with a scalar `new`, a null \
              or a column of another dtype, so they refuse at schema resolution what Polars \

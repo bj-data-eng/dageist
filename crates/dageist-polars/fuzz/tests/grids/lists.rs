@@ -2106,6 +2106,18 @@ fn known_literal_casts() -> Vec<Known<Kind>> {
 fn known_literals() -> Vec<Known<Kind>> {
     let mut known = vec![
         Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .contains_one_of("call", INDEX_AND_COUNT_PARAMETERS)
+                .is("dtype", "Binary")
+                .is("value", "null"),
+            "Polars takes a null of `Binary` as an index or a count and gives a null for each \
+             sub-list or sub-array; the tables measured the cast of the non-null values of \
+             `Binary`, which Polars refuses (#228)",
+        )
+        .saying("casting from BinaryView to")
+        .shared(),
+        Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().contains_one_of("call", ["count_matches(element)"]),
             "an `Int128` literal beside decimals is cast to the column's decimal at execution, and \

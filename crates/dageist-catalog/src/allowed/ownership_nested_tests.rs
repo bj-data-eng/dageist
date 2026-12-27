@@ -3,9 +3,9 @@
 use crate::allowed::{Inner, Representative, ResultDtype, dtype_name};
 use dageist_engine_contract::{Dtype, Field, TimeUnit};
 
-/// The twenty-two scalar dtypes the tables cover: every integer dtype, the float dtypes, `String`,
-/// `Boolean`, `Date`, `Time`, `Datetime` naive and time-zone-aware, `Duration`, `Null` and
-/// `Decimal`.
+/// The twenty-three scalar dtypes the tables cover: every integer dtype, the float dtypes,
+/// `String`, `Boolean`, `Date`, `Time`, `Datetime` naive and time-zone-aware, `Duration`, `Null`,
+/// `Decimal` and `Binary`.
 fn scalars() -> Vec<Dtype> {
     vec![
         Dtype::Int8,
@@ -30,6 +30,7 @@ fn scalars() -> Vec<Dtype> {
         Dtype::Duration(TimeUnit::Microseconds),
         Dtype::Null,
         Dtype::Decimal(10, 2),
+        Dtype::Binary,
     ]
 }
 

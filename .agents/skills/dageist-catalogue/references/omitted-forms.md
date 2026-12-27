@@ -63,13 +63,12 @@ cells names the outcome in a `Known` line.
 - `sink_csv` of a `Date` or a `Datetime` outside the calendar that Polars
   formats by. The values decide it. The `Known` lines are in
   [`writers_csv.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_csv.rs).
-- `struct.json_encode` of a value whose `Binary` the planned dtype does not show, such as a value
-  planned with an unknown part or a set method of lists that takes the `Binary` from its second
-  list ([#620](https://github.com/bj-data-eng/dageist/issues/620)). The `Known` lines are in
-  [`json_encode.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/json_encode.rs).
-  `json-lines-hold-no-binary` reads the planned dtype too. It refuses an unknown part. It allows
-  `sink_ndjson` of a table with the column that such a set method gives, and Polars panics as it
-  writes the `Binary`. No grid holds this case.
+- `struct.json_encode` of a value that Polars plans with an unknown part, so that the planned dtype
+  does not show its `Binary`. An example is a `coalesce` of a `Binary` and a condition of a `Date`
+  and an integer literal without a dtype
+  ([#227](https://github.com/bj-data-eng/dageist/issues/227)). The walk cannot tell its dtype, and
+  [`json_encode.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/json_encode.rs) counts the
+  cells. `json-lines-hold-no-binary` reads the planned dtype too, and refuses an unknown part.
 
 - `sink_ndjson` of a `Date` or a `Datetime` outside the calendar that Polars
   formats by, or of the smallest `Duration` of `ms`. The values decide it. The

@@ -944,8 +944,8 @@ pub(super) fn known_in_the_grids_of_every_method(axis: &'static str) -> Vec<Know
             Kind::PolarsRefusesOnly,
             Pattern::new().contains_one_of(axis, ["Expr.index_of"]),
             "Polars casts the element of index_of to the dtype of the receiver without a loss, and \
-             refuses a numeric literal without an explicit dtype beside a Boolean, a string, \
-             nulls, a list, an array or a struct, or a value of another dtype beside a numeric \
+             refuses a numeric literal without an explicit dtype beside a Boolean, a string, a \
+             binary, nulls, a list, an array or a struct, or a value of another dtype beside a numeric \
              literal as the receiver, or a float literal without an explicit dtype, whether it has \
              a fraction or not, beside floats of fewer than 64 bits, where the walk allows it \
              beside another dtype (#227, #504)",
@@ -953,6 +953,7 @@ pub(super) fn known_in_the_grids_of_every_method(axis: &'static str) -> Vec<Know
         .saying_one_of(&[
             "losslessly to bool",
             "losslessly to str",
+            "losslessly to binary",
             "losslessly to null",
             "losslessly to list",
             "losslessly to array",

@@ -133,6 +133,10 @@
     },
     {
       "kind": "simple",
+      "name": "Binary"
+    },
+    {
+      "kind": "simple",
       "name": "Float16"
     },
     {

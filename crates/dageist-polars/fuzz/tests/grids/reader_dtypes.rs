@@ -94,9 +94,9 @@ struct Point {
     engine: Option<Engine>,
 }
 
-/// The words of the dtypes of which the CSV reader reads no value, one list for each of the three
-/// dtype groups: `Null`, each unit of `Duration` and each `List`.
-fn unread(samples: &[DtypeSample]) -> [Vec<&'static str>; 3] {
+/// The words of the dtypes of which the CSV reader reads no value, one list for each of the four
+/// dtype groups: `Null`, each unit of `Duration`, each `List` and `Binary`.
+fn unread(samples: &[DtypeSample]) -> [Vec<&'static str>; 4] {
     let words = |of_group: fn(&str) -> bool| {
         samples
             .iter()
@@ -108,6 +108,7 @@ fn unread(samples: &[DtypeSample]) -> [Vec<&'static str>; 3] {
         words(|word| word == "Null"),
         words(|word| word.starts_with("Duration(")),
         words(|word| word.starts_with("List(")),
+        words(|word| word == "Binary"),
     ]
 }
 
@@ -128,8 +129,8 @@ fn known(samples: &[DtypeSample]) -> Vec<Known<Kind>> {
                 Known::new(
                     Kind::DageistRefusesOnly,
                     pattern(),
-                    "Polars' CSV reader reads no value of `Null`, `Duration` or `List`, and \
-                     dageist refuses the dtype before it reads; Polars gives the schema, and it \
+                    "Polars' CSV reader reads no value of `Null`, `Duration`, `List` or \
+                     `Binary`, and dageist refuses the dtype before it reads; Polars gives the schema, and it \
                      gives the rows of a file with no row and the `len()` of the rows of each file",
                 )
                 .saying(rule),

@@ -215,6 +215,7 @@ enum DtypeNode {
         name: String,
         display: String,
     },
+    Binary {},
 }
 
 impl DtypeNode {
@@ -235,6 +236,7 @@ impl DtypeNode {
             Dtype::Float32 => Self::Float32 {},
             Dtype::Float64 => Self::Float64 {},
             Dtype::String => Self::String {},
+            Dtype::Binary => Self::Binary {},
             Dtype::Boolean => Self::Boolean {},
             Dtype::Null => Self::Null {},
             Dtype::Date => Self::Date {},
@@ -302,6 +304,7 @@ impl DtypeNode {
             Self::Float32 {} => Dtype::Float32,
             Self::Float64 {} => Dtype::Float64,
             Self::String {} => Dtype::String,
+            Self::Binary {} => Dtype::Binary,
             Self::Boolean {} => Dtype::Boolean,
             Self::Null {} => Dtype::Null,
             Self::Date {} => Dtype::Date,
