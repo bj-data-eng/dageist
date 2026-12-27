@@ -222,11 +222,31 @@ pub(super) fn adapts_after_a_call(
             || operand_adapts(entry, name) && receiver.is_none_or(is_numeric))
 }
 
+/// Whether `literal`, filled by `fill_nan` with a value of the class `class`, may give a dtype of
+/// another class than a value of the dtype that it has alone does: each literal beside a `Float16`
+/// or a `Float32`, an integer also beside an unsigned integer, and an integer that an `Int32` holds
+/// also beside an `Int8` or an `Int16`. Some integers keep their own dtype there, as a negative one
+/// beside a `UInt16` does, and the walk does not tell those either.
+fn takes_the_dtype_of_a_fill(literal: LiteralWithoutDtype, class: Representative) -> bool {
+    match class {
+        Representative::Float16 | Representative::Float32 => true,
+        Representative::Int8 | Representative::Int16 => literal.alone() == Representative::Int32,
+        Representative::UInt8
+        | Representative::UInt16
+        | Representative::UInt32
+        | Representative::UInt64
+        | Representative::UInt128 => literal.is_integer(),
+        _ => false,
+    }
+}
+
 /// Whether `literal`, which a call gives, adapts as the value `entry` follows to the `arguments`,
 /// as the literal at the root of an expression does. The arguments that adapt to that value are all
 /// such literals. Otherwise each is a numeric value that the literal adapts to or keeps its dtype
 /// beside, or that `entry` puts in one column with it, or a temporal value with which it has no
-/// supertype. Beside anything else it has the dtype that the call gives.
+/// supertype. A fill of NaN is one only where the literal may take its dtype, and a value that
+/// Polars takes as a scalar only where it is one. Beside anything else it has the dtype that the
+/// call gives.
 pub(super) fn is_followed_as_a_literal(
     entry: &Entry,
     literal: LiteralWithoutDtype,
@@ -234,8 +254,9 @@ pub(super) fn is_followed_as_a_literal(
 ) -> bool {
     let joins = matches!(
         entry.id().as_str(),
-        "Expr.fill_null" | "Expr.fill_nan" | "Expr.append" | "Expr.shift" | "Expr.index_of"
+        "Expr.fill_null" | "Expr.append" | "Expr.shift" | "Expr.index_of"
     );
+    let fills_nan = entry.id().as_str() == "Expr.fill_nan";
     let has_none = |name: &str, operand: &Operand| {
         (operand.dtype).is_some_and(|class| has_no_supertype_with(entry, name, class))
     };
@@ -247,11 +268,13 @@ pub(super) fn is_followed_as_a_literal(
         && (literals_beside(entry, arguments).is_some()
             || beside.all(|(name, operand)| {
                 operand.adapts_as.is_none()
+                    && is_taken_for_its_count(entry, operand)
                     && operand.dtype.is_some_and(|class| {
                         has_none(name, operand)
                             || is_numeric(class)
-                                && is_taken_for_its_count(entry, operand)
-                                && (joins || receiver_beside(entry, name, literal).is_some())
+                                && (joins
+                                    || fills_nan && takes_the_dtype_of_a_fill(literal, class)
+                                    || receiver_beside(entry, name, literal).is_some())
                     })
             }))
 }
