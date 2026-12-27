@@ -44,7 +44,7 @@ This table lists the families in the order that the step editor offers them. A s
 | [`Functions`](#functions) | Functions · col, lit, int_range, sum_horizontal | 51 |
 | [`Condition`](#condition) | Condition · when, then, otherwise | 7 |
 | [`Readers`](#readers) | Readers · scan_csv, scan_ipc, scan_lines, scan_ndjson, scan_parquet | 5 |
-| [`Writers`](#writers) | Writers · sink_csv, sink_parquet | 2 |
+| [`Writers`](#writers) | Writers · sink_csv, sink_ipc, sink_ndjson, sink_parquet | 4 |
 
 In a signature, `list[T]` is an ordered list of `T`, and `T | list[T]` is one `T` or one for each item of another parameter. A parameter after `*` takes its argument by name. The section [Parameter kinds](#parameter-kinds) gives the other names of a signature. The column `Accepts` gives the dtype groups that a method takes for its receiver.
 
@@ -798,11 +798,13 @@ The step editor shows this family as "Readers · scan_csv, scan_ipc, scan_lines,
 
 The writer entries, whose calls write the table of the last step of a query to a file.
 
-The step editor shows this family as "Writers · sink_csv, sink_parquet".
+The step editor shows this family as "Writers · sink_csv, sink_ipc, sink_ndjson, sink_parquet".
 
 | Entry | Signature | Hint |
 | --- | --- | --- |
 | [`LazyFrame.sink_csv`](../../crates/dageist-catalog/src/entries.rs) | `sink_csv(path: path, *, include_bom: bool = False, compression: Literal['uncompressed', 'gzip', 'zstd'] = 'uncompressed', compression_level: int = None, check_extension: bool = True, include_header: bool = True, separator: str = ',', line_terminator: str = '\n', quote_char: str = '"', batch_size: held[WriteChoice] = 1024, datetime_format: str = None, date_format: str = None, time_format: str = None, float_scientific: bool = None, float_precision: int = None, decimal_comma: bool = False, null_value: str = None, quote_style: Literal['necessary', 'always', 'non_numeric', 'never'] = None, maintain_order: bool = True, storage_options: held[WriteCredential] = None, credential_provider: held[WriteCredential] = 'auto', sync_on_close: held[WriteChoice] = None, mkdir: bool = False, lazy: held[WriteChoice] = False, engine: held[WriteChoice] = 'auto', optimizations: held[WriteChoice] = DEFAULT_QUERY_OPT_FLAGS)` | write the table of the query to a CSV file |
+| [`LazyFrame.sink_ipc`](../../crates/dageist-catalog/src/entries.rs) | `sink_ipc(path: path, *, compression: Literal['uncompressed', 'lz4', 'zstd'] = 'uncompressed', compat_level: held[PythonObject] = None, record_batch_size: int = None, maintain_order: bool = True, storage_options: held[WriteCredential] = None, credential_provider: held[WriteCredential] = 'auto', sync_on_close: held[WriteChoice] = None, mkdir: bool = False, lazy: held[WriteChoice] = False, engine: held[WriteChoice] = 'auto', optimizations: held[WriteChoice] = DEFAULT_QUERY_OPT_FLAGS, _record_batch_statistics: held[Private] = False, sinked_paths_callback: held[PythonObject] = None)` | write the table of the query to an IPC file |
+| [`LazyFrame.sink_ndjson`](../../crates/dageist-catalog/src/entries.rs) | `sink_ndjson(path: path, *, compression: Literal['uncompressed', 'gzip', 'zstd'] = 'uncompressed', compression_level: int = None, check_extension: bool = True, maintain_order: bool = True, storage_options: held[WriteCredential] = None, credential_provider: held[WriteCredential] = 'auto', sync_on_close: held[WriteChoice] = None, mkdir: bool = False, lazy: held[WriteChoice] = False, engine: held[WriteChoice] = 'auto', optimizations: held[WriteChoice] = DEFAULT_QUERY_OPT_FLAGS)` | write the table of the query to a file of JSON lines |
 | [`LazyFrame.sink_parquet`](../../crates/dageist-catalog/src/entries.rs) | `sink_parquet(path: path, *, compression: Literal['lz4', 'uncompressed', 'snappy', 'gzip', 'brotli', 'zstd'] = 'zstd', compression_level: int = None, statistics: bool = True, row_group_size: int = None, data_page_size: int = None, maintain_order: bool = True, storage_options: held[WriteCredential] = None, credential_provider: held[WriteCredential] = 'auto', sync_on_close: held[WriteChoice] = None, metadata: dict[str, str] = None, arrow_schema: held[PythonObject] = None, encryption: held[PythonObject] = None, mkdir: bool = False, lazy: held[WriteChoice] = False, engine: held[WriteChoice] = 'auto', optimizations: held[WriteChoice] = DEFAULT_QUERY_OPT_FLAGS, sinked_paths_callback: held[PythonObject] = None)` | write the table of the query to a Parquet file |
 
 ## What an entry applies to
@@ -817,7 +819,7 @@ What an entry is applied to.
 | [`Function`](../../crates/dageist-catalog/src/lib.rs) | 51 | A function that makes an expression from its arguments, such as `col`. |
 | [`Grouped`](../../crates/dageist-catalog/src/lib.rs) | 15 | A method of the `LazyGroupBy` that a call that groups gives, such as `group_by`. `having` filters the groups. `agg`, its shortcuts, `head` and `tail` finish the `LazyGroupBy`. The call comes after the call that groups, which begins its step. |
 | [`Reader`](../../crates/dageist-catalog/src/lib.rs) | 5 | A reader entry, such as `polars.scan_parquet`, which a reader calls. A reader gives the table of the start of a query. The entry is no step and stands in no expression. |
-| [`Writer`](../../crates/dageist-catalog/src/lib.rs) | 2 | A writer entry, such as `LazyFrame.sink_parquet`, which a writer calls. A writer is the end of a query: it writes the table of the last step to a file. The entry is no step and stands in no expression. |
+| [`Writer`](../../crates/dageist-catalog/src/lib.rs) | 4 | A writer entry, such as `LazyFrame.sink_parquet`, which a writer calls. A writer is the end of a query: it writes the table of the last step to a file. The entry is no step and stands in no expression. |
 
 ## Dtype groups
 
@@ -881,14 +883,14 @@ Why a parameter of Python's signature stays at its default.
 | Reason | Parameters | Description |
 | --- | --- | --- |
 | [`NotYetOffered`](../../crates/dageist-catalog/src/lib.rs) | 6 | The catalogue does not offer it yet. |
-| [`PythonObject`](../../crates/dageist-catalog/src/lib.rs) | 6 | It takes a Python object, which a step document cannot hold. |
+| [`PythonObject`](../../crates/dageist-catalog/src/lib.rs) | 8 | It takes a Python object, which a step document cannot hold. |
 | [`Credential`](../../crates/dageist-catalog/src/lib.rs) | 10 | It takes credentials for cloud storage, of a reader. |
-| [`WriteCredential`](../../crates/dageist-catalog/src/lib.rs) | 4 | It takes credentials for cloud storage, of a writer. |
+| [`WriteCredential`](../../crates/dageist-catalog/src/lib.rs) | 8 | It takes credentials for cloud storage, of a writer. |
 | [`RunChoice`](../../crates/dageist-catalog/src/lib.rs) | 7 | The run chooses it: it changes how a file is read and not what is read. |
-| [`WriteChoice`](../../crates/dageist-catalog/src/lib.rs) | 9 | The run chooses it: it changes how a file is written and not what is written. |
+| [`WriteChoice`](../../crates/dageist-catalog/src/lib.rs) | 17 | The run chooses it: it changes how a file is written and not what is written. |
 | [`SeveralFiles`](../../crates/dageist-catalog/src/lib.rs) | 6 | It is for a scan of a folder, a pattern or several files. |
 | [`MachinePath`](../../crates/dageist-catalog/src/lib.rs) | 5 | It puts an absolute path of the machine in a column. |
-| [`Private`](../../crates/dageist-catalog/src/lib.rs) | 11 | Python keeps it private: its name begins with `_`. |
+| [`Private`](../../crates/dageist-catalog/src/lib.rs) | 12 | Python keeps it private: its name begins with `_`. |
 
 ## Left-out items
 
@@ -898,7 +900,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | --- | --- | --- |
 | [`Deprecated`](../../crates/dageist-catalog/src/left_out.rs) | 2 | Polars marks the item deprecated. |
 | [`NeverOffered`](../../crates/dageist-catalog/src/left_out.rs) | 110 | The item is not an operation that a step can use. It always raises an error, is Python's syntax for an operation with its own entry, returns its input, sets state of the Python process, gives several tables, or runs, reads or shows a query or an expression. The host runs, reads and shows queries and expressions itself. The comment before `LEFT_OUT` gives the reason for each item. |
-| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 49 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
+| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 47 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
 | [`PythonObject`](../../crates/dageist-catalog/src/left_out.rs) | 10 | The item needs an object that exists in Python alone, such as a pyarrow dataset or a Delta table. |
 | [`TakesPythonFunction`](../../crates/dageist-catalog/src/left_out.rs) | 19 | A parameter takes a Python function. The item belongs to the custom expression language, and not to an entry. |
 
@@ -1044,8 +1046,6 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`LazyFrame.sink_batches`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
 | [`LazyFrame.sink_delta`](../../crates/dageist-catalog/src/left_out.rs) | `PythonObject` |
 | [`LazyFrame.sink_iceberg`](../../crates/dageist-catalog/src/left_out.rs) | `PythonObject` |
-| [`LazyFrame.sink_ipc`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`LazyFrame.sink_ndjson`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`LazyFrame.sql`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`LazyFrame.width`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`LazyGroupBy.map_groups`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |

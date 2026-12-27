@@ -84,7 +84,7 @@ title = "Condition · when, then, otherwise"
 title = "Readers · scan_csv, scan_ipc, scan_lines, scan_ndjson, scan_parquet"
 
 [families.writers]
-title = "Writers · sink_csv, sink_parquet"
+title = "Writers · sink_csv, sink_ipc, sink_ndjson, sink_parquet"
 
 [dtypes.any]
 name = "any"
@@ -2417,6 +2417,128 @@ name = "engine"
 hint = "Polars engine that runs the plan"
 
 [entries."LazyFrame.sink_csv".parameters.optimizations]
+name = "optimizations"
+hint = "optimizer passes of the plan"
+
+[entries."LazyFrame.sink_ipc"]
+name = "sink_ipc"
+hint = "write the table of the query to an IPC file"
+
+[entries."LazyFrame.sink_ipc".parameters.path]
+name = "path"
+hint = "path of the file that is written, inside the workspace or absolute"
+
+[entries."LazyFrame.sink_ipc".parameters.compression]
+name = "compression"
+hint = "codec of the record batches"
+
+[entries."LazyFrame.sink_ipc".parameters.compression.choices]
+uncompressed = "uncompressed"
+lz4 = "lz4"
+zstd = "zstd"
+
+[entries."LazyFrame.sink_ipc".parameters.compat_level]
+name = "compat_level"
+hint = "compatibility level of the written dtypes"
+
+[entries."LazyFrame.sink_ipc".parameters.record_batch_size]
+name = "record_batch_size"
+hint = "rows of each record batch"
+
+[entries."LazyFrame.sink_ipc".parameters.maintain_order]
+name = "maintain_order"
+hint = "rows in the order of the table"
+
+[entries."LazyFrame.sink_ipc".parameters.storage_options]
+name = "storage_options"
+hint = "options of a connection to cloud storage"
+
+[entries."LazyFrame.sink_ipc".parameters.credential_provider]
+name = "credential_provider"
+hint = "function that gives cloud credentials"
+
+[entries."LazyFrame.sink_ipc".parameters.sync_on_close]
+name = "sync_on_close"
+hint = "file synchronised to disk before it is closed"
+
+[entries."LazyFrame.sink_ipc".parameters.mkdir]
+name = "mkdir"
+hint = "missing folders of the path made"
+
+[entries."LazyFrame.sink_ipc".parameters.lazy]
+name = "lazy"
+hint = "plan returned without execution"
+
+[entries."LazyFrame.sink_ipc".parameters.engine]
+name = "engine"
+hint = "Polars engine that runs the plan"
+
+[entries."LazyFrame.sink_ipc".parameters.optimizations]
+name = "optimizations"
+hint = "optimizer passes of the plan"
+
+[entries."LazyFrame.sink_ipc".parameters._record_batch_statistics]
+name = "_record_batch_statistics"
+hint = "private parameter of Python's wrapper"
+
+[entries."LazyFrame.sink_ipc".parameters.sinked_paths_callback]
+name = "sinked_paths_callback"
+hint = "function called with the paths that are written"
+
+[entries."LazyFrame.sink_ndjson"]
+name = "sink_ndjson"
+hint = "write the table of the query to a file of JSON lines"
+
+[entries."LazyFrame.sink_ndjson".parameters.path]
+name = "path"
+hint = "path of the file that is written, inside the workspace or absolute"
+
+[entries."LazyFrame.sink_ndjson".parameters.compression]
+name = "compression"
+hint = "codec of the whole file"
+
+[entries."LazyFrame.sink_ndjson".parameters.compression.choices]
+uncompressed = "uncompressed"
+gzip = "gzip"
+zstd = "zstd"
+
+[entries."LazyFrame.sink_ndjson".parameters.compression_level]
+name = "compression_level"
+hint = "level of the codec, for `gzip` and `zstd`"
+
+[entries."LazyFrame.sink_ndjson".parameters.check_extension]
+name = "check_extension"
+hint = "ending of the path held to `compression`"
+
+[entries."LazyFrame.sink_ndjson".parameters.maintain_order]
+name = "maintain_order"
+hint = "rows in the order of the table"
+
+[entries."LazyFrame.sink_ndjson".parameters.storage_options]
+name = "storage_options"
+hint = "options of a connection to cloud storage"
+
+[entries."LazyFrame.sink_ndjson".parameters.credential_provider]
+name = "credential_provider"
+hint = "function that gives cloud credentials"
+
+[entries."LazyFrame.sink_ndjson".parameters.sync_on_close]
+name = "sync_on_close"
+hint = "file synchronised to disk before it is closed"
+
+[entries."LazyFrame.sink_ndjson".parameters.mkdir]
+name = "mkdir"
+hint = "missing folders of the path made"
+
+[entries."LazyFrame.sink_ndjson".parameters.lazy]
+name = "lazy"
+hint = "plan returned without execution"
+
+[entries."LazyFrame.sink_ndjson".parameters.engine]
+name = "engine"
+hint = "Polars engine that runs the plan"
+
+[entries."LazyFrame.sink_ndjson".parameters.optimizations]
 name = "optimizations"
 hint = "optimizer passes of the plan"
 

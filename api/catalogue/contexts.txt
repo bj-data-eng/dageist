@@ -94,7 +94,6 @@
 #   csv-byte-is-one-byte: `separator` and `eol_char` must be one byte each, and `quote_char` one byte or empty, because Polars splits a CSV file at single bytes. Write one ASCII character.
 #   csv-byte-stands-apart-from-values: `separator` and `quote_char` of a CSV writer must not be a line end, an ASCII letter or digit, `+`, `-` or `.`, and `quote_char` beside `decimal_comma` must also differ from `,`, because Polars writes these characters unquoted in numeric values, dates and line ends. Write another character, such as `;`, `|` or a tab.
 #   csv-column-dtype-is-written: A table written to a CSV file must not hold a `List`, `Array`, `Struct`, `Duration`, `Binary`, `Map` or extension column, because Polars fails to write a value of these dtypes to a CSV file. Cast the column to a dtype that CSV holds, or remove it.
-#   csv-compression-level-fits-the-compression: `compression_level` of a CSV writer must be `0..=9` for `gzip` and a `UInt32` for `zstd` and `uncompressed`, because Python takes it as a `UInt32` and the levels of `gzip` are `0..=9`. Write a level in that range, or remove `compression_level`.
 #   csv-table-has-a-column: A table written to a CSV file must have a column, because Polars cannot read back a CSV file of a table of zero columns. Keep a column in the table, or remove the writer.
 #   csv-writer-byte-is-one-byte: `separator` and `quote_char` of a CSV writer must be one byte each, because Python refuses a string of another number of bytes. Write one ASCII character.
 #   csv-writer-quote-char-differs: `quote_char` and `separator` of a CSV writer must be two different bytes, their defaults included, because one byte cannot both quote a field and end it. Change one of them.
@@ -110,6 +109,7 @@
 #   explode-takes-a-column: `explode` must name at least one column in `columns` or `more_columns`. Name the columns to explode.
 #   explode-takes-lists-and-arrays: `explode` takes `List` or `Array` columns only. Cast the column to a `List`, or remove it from `columns` or `more_columns`.
 #   extension-fits-the-compression: With `check_extension` at `True`, the ending of `path` must be `.gz` or none for `gzip`, `.zst` or none for `zstd`, and another than `.gz`, `.zst` and `.zstd` for `uncompressed`, because Polars refuses another ending of a path. Change the ending, or set `check_extension` to `False`.
+#   external-compression-level-fits-the-compression: `compression_level` of `sink_csv` and `sink_ndjson` must be `0..=9` for `gzip` and a `UInt32` for `zstd` and `uncompressed`, because Python takes it as a `UInt32` and the levels of `gzip` are `0..=9`. Write a level in that range, or remove `compression_level`.
 #   field-index-is-in-the-struct: `struct[index]` must give an index of a field of the `Struct`: from `-n` to `n - 1` for a `Struct` of `n` fields.
 #   field-is-of-the-struct: `struct.field` and `struct.drop` must name a field of the `Struct`. Name one of its fields, or set `strict=False` on `struct.drop`.
 #   field-names-fit-the-struct: `struct.rename_fields` and `arr.to_struct` take one name per field, and the fields of a `Struct` must have distinct names. Give one distinct name per field.
@@ -142,6 +142,7 @@
 #   join-where-predicate-is-no-selection: A predicate of `join_where` must not select columns, as `pl.first()`, `pl.nth`, `pl.all()`, `pl.exclude`, a pattern, `pl.col` of several names, `struct.unnest` and a field by its index do. Write `pl.col` of one name, or `struct.field` of one name, for each column.
 #   join-where-takes-a-predicate: `join_where` takes at least one predicate. Add one over a column of each table, or use `join` with `how="cross"` for every pair of rows.
 #   json-encode-takes-no-binary: `struct.json_encode` does not take a value that holds `Binary`, at any depth. Cast the `Binary` to `String`, or leave it out.
+#   json-lines-hold-no-binary: A table written by `sink_ndjson` must not hold `Binary`, `Map` or extension dtypes, at any depth, because Polars panics where it writes a `Binary` to JSON, and a `Map` or an extension dtype can hold one. Cast the column to another dtype, or remove it.
 #   json-path-is-valid: `json_path` of `str.json_path_match` must be a valid JSON path, such as `$.a` or `$[0]`. Correct it.
 #   kept-order-needs-keys-of-the-rows: With `maintain_order=True`, a `group_by` key must be a scalar or as long as the table. Use a column, or set `maintain_order=False`.
 #   key-flags-are-one-for-each-key: `descending`, `nulls_last` and `reverse` must each be one Boolean, or a list of one Boolean per key with no null. Give one per key, or a single Boolean.
@@ -190,7 +191,6 @@
 #   rolling-min-samples-fits-the-window: `min_samples` of `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`, `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile`, `rolling_rank`, `rolling_corr` and `rolling_cov` must be `<= window_size`. Decrease `min_samples`, or increase `window_size`.
 #   rolling-values-are-not-a-struct: `rolling_mean`, `rolling_median`, `rolling_quantile`, `rolling_std` and `rolling_var`, and their `_by` forms, do not take a `Struct`. Apply it to a field, as `struct.field("<name>")` does, or to another column.
 #   row-count-is-unsigned: A count of rows or of lines must not be negative, because Python takes it as an unsigned integer. Write `0` or a larger integer, or remove the argument.
-#   row-group-size-fits-the-index: `row_group_size` must be `0 <= n <= 2^32 - 1`, because Polars counts the rows of a row group in a `UInt32`. Write an integer in that range, or remove `row_group_size`.
 #   row-index-name-is-no-line-column: `row_index_name` must differ from `name`, its default `line` included, because Polars puts the row index in the place of the column of the lines and gives no error. Give the row index or the column of the lines another name.
 #   row-index-name-is-no-schema-column: `row_index_name` must not be a column of `schema`, because Polars puts the row index in the place of that column. Give the row index a name that `schema` does not have.
 #   row-index-offset-fits-the-index: `row_index_offset` beside `row_index_name` must be `0 <= n <= 2^32 - 1`, the range of the row index, a `UInt32`. Write an integer in that range.
@@ -201,6 +201,7 @@
 #   scientific-decimal-comma-needs-a-precision: `float_precision` must be set where `float_scientific` and `decimal_comma` are both `True`, because Polars then writes each float after the text of the floats before it. Set `float_precision`, or remove `float_scientific`.
 #   seed-is-unsigned: `seed` must be an integer `>= 0`. Set `seed` to such an integer, or remove it.
 #   shift-fill-meets-the-shifted-dtype: `fill_value` of `shift` must have a supertype with the shifted dtype, which an integer or float literal without an explicit dtype lacks with a nested, `Binary`, `Categorical` or `Enum` dtype. Cast it to the shifted dtype, or remove it.
+#   size-in-rows-fits-the-index: `row_group_size` and `record_batch_size` must be `0 <= n <= 2^32 - 1`, because Polars counts the rows of a row group and of a record batch in a `UInt32`. Write an integer in that range, or remove the argument.
 #   strptime-dtype-is-a-time: `dtype` of `str.strptime` must be `Date`, `Datetime` or `Time`. Set it to one of them.
 #   struct-arithmetic-needs-numbers: `abs`, `neg`, `sign`, `clip` and `pow` take no `Struct`, and `+`, `-`, `*`, `/`, `//`, `%` and `truncdiv` take no `List` after a `Struct`, nor a numeric or `Boolean` operand beside a `Struct` with a `String`, `Date`, `Datetime` or `Time` field. Apply the operation to a field with `struct.field`.
 #   struct-is-filled-forward-or-backward: `strategy` of `fill_null` on a `Struct` must be `forward` or `backward`. Set `strategy` to one of them, or give a `value`.

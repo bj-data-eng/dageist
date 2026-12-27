@@ -259,7 +259,7 @@ fn each_option_of_the_text_writes_what_python_writes() {
     reason = "Polars deprecates it for a large file, whose reader that replaces it takes a buffer \
               type that the adapter does not depend on"
 )]
-fn decompressed(bytes: &[u8]) -> Vec<u8> {
+pub(super) fn decompressed(bytes: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     polars::io::utils::compression::maybe_decompress_bytes(bytes, &mut out)
         .expect("a compressed file")

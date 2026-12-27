@@ -164,3 +164,38 @@ fn each_argument_of_sink_csv_is_written_and_read_back() {
         "(\n    lf\n    .head(5)\n    .sink_csv(\n        \"out.csv\",\n        include_bom=True,\n        compression=\"zstd\",\n        compression_level=9,\n        check_extension=False,\n        include_header=False,\n        separator=\";\",\n        line_terminator=\"\\r\\n\",\n        quote_char=\"'\",\n        datetime_format=\"%F %T\",\n        date_format=\"%Y%m%d\",\n        time_format=\"%H%M\",\n        float_scientific=True,\n        float_precision=2,\n        decimal_comma=True,\n        null_value=\"NA\",\n        quote_style=\"non_numeric\",\n        maintain_order=False,\n        mkdir=True,\n    )\n)\n",
     );
 }
+
+#[test]
+fn each_argument_of_sink_ipc_and_sink_ndjson_is_written_and_read_back() {
+    let writer = |id: &str, entry: &str, path: &str, arguments: &str| {
+        call(
+            id,
+            entry,
+            &format!(r#""path":{{"path":"{path}"}},{arguments}"#),
+        )
+    };
+    written_as(
+        &document(
+            &[head("head")],
+            &writer(
+                "sink_ipc",
+                "LazyFrame.sink_ipc",
+                "out.arrow",
+                r#""compression":{"choice":"lz4"},"record_batch_size":{"integer":2},"maintain_order":{"boolean":false},"mkdir":{"boolean":true}"#,
+            ),
+        ),
+        "(\n    lf\n    .head(5)\n    .sink_ipc(\n        \"out.arrow\",\n        compression=\"lz4\",\n        record_batch_size=2,\n        maintain_order=False,\n        mkdir=True,\n    )\n)\n",
+    );
+    written_as(
+        &document(
+            &[],
+            &writer(
+                "sink_ndjson",
+                "LazyFrame.sink_ndjson",
+                "out.ndjson.zst",
+                r#""compression":{"choice":"zstd"},"compression_level":{"integer":9},"check_extension":{"boolean":false},"maintain_order":{"boolean":false},"mkdir":{"boolean":true}"#,
+            ),
+        ),
+        "lf.sink_ndjson(\n    \"out.ndjson.zst\",\n    compression=\"zstd\",\n    compression_level=9,\n    check_extension=False,\n    maintain_order=False,\n    mkdir=True,\n)\n",
+    );
+}

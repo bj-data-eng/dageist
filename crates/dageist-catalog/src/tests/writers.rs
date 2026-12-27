@@ -279,3 +279,120 @@ fn sink_csv_refuses_each_dtype_that_polars_writes_no_value_of() {
         None
     );
 }
+
+/// The offered parameters of the writer entry `id` are `offered`, and each of `held` is refused
+/// with its reason.
+fn offers(id: &str, offered: &[&str], held: &[(&str, Held)]) {
+    let entry = entry(id).expect("a writer entry");
+    assert_eq!(entry.applies(), Applies::Writer);
+    let listed: Vec<&str> = entry
+        .parameters()
+        .iter()
+        .filter(|parameter| parameter.offered())
+        .map(crate::Parameter::name)
+        .collect();
+    assert_eq!(listed, offered);
+    assert_eq!(entry.parameters().len(), offered.len() + held.len());
+    for (name, why) in held {
+        let refused = validate_arguments(entry, &[(*name, Given)]).expect_err(name);
+        let error = BuildError::from(refused);
+        assert!(
+            matches!(&error, BuildError::Held { parameter, reason }
+                if parameter.as_ref() == *name && reason.as_ref() == why.reason()),
+            "{name}: {error}"
+        );
+    }
+}
+
+#[test]
+fn sink_ipc_offers_what_writes_its_file_and_refuses_each_argument_it_holds_with_the_reason() {
+    offers(
+        "LazyFrame.sink_ipc",
+        &[
+            "path",
+            "compression",
+            "record_batch_size",
+            "maintain_order",
+            "mkdir",
+        ],
+        &[
+            ("compat_level", Held::PythonObject),
+            ("storage_options", Held::WriteCredential),
+            ("credential_provider", Held::WriteCredential),
+            ("sync_on_close", Held::WriteChoice),
+            ("lazy", Held::WriteChoice),
+            ("engine", Held::WriteChoice),
+            ("optimizations", Held::WriteChoice),
+            ("_record_batch_statistics", Held::Private),
+            ("sinked_paths_callback", Held::PythonObject),
+        ],
+    );
+}
+
+#[test]
+fn sink_ndjson_offers_what_writes_its_file_and_refuses_each_argument_it_holds_with_the_reason() {
+    offers(
+        "LazyFrame.sink_ndjson",
+        &[
+            "path",
+            "compression",
+            "compression_level",
+            "check_extension",
+            "maintain_order",
+            "mkdir",
+        ],
+        &[
+            ("storage_options", Held::WriteCredential),
+            ("credential_provider", Held::WriteCredential),
+            ("sync_on_close", Held::WriteChoice),
+            ("lazy", Held::WriteChoice),
+            ("engine", Held::WriteChoice),
+            ("optimizations", Held::WriteChoice),
+        ],
+    );
+}
+
+/// A file of JSON lines holds no `Binary`, at any depth, and no dtype whose inner dtypes are not
+/// seen, which may hold one. An IPC file holds every dtype.
+#[test]
+fn sink_ndjson_refuses_each_dtype_that_holds_or_may_hold_binary() {
+    let unnamed = |name: &str| Dtype::Unclassified {
+        name: name.to_owned(),
+        display: name.to_owned(),
+    };
+    let rule =
+        |dtype: &Dtype| forbids_written("LazyFrame.sink_ndjson", "c", dtype).map(|(rule, _)| rule);
+    let binary = unnamed("Binary");
+    let list = |dtype| Dtype::List(Box::new(dtype));
+    let fields = |dtype| Dtype::Struct(vec![Field::new("x", dtype)]);
+    for dtype in [
+        binary.clone(),
+        list(binary.clone()),
+        Dtype::Array(Box::new(binary.clone()), 0),
+        list(fields(binary.clone())),
+        unnamed("BinaryOffset"),
+        unnamed("Map"),
+        unnamed("Extension"),
+        unnamed("Object"),
+        fields(unnamed("Map")),
+    ] {
+        assert_eq!(rule(&dtype), Some(Rule::JsonLinesHoldNoBinary), "{dtype}");
+        assert_eq!(forbids_written("LazyFrame.sink_ipc", "c", &dtype), None);
+    }
+    for dtype in [
+        Dtype::Int64,
+        Dtype::String,
+        Dtype::Decimal(10, 2),
+        Dtype::Duration(TimeUnit::Milliseconds),
+        unnamed("Categorical"),
+        unnamed("Enum"),
+        list(fields(Dtype::Float64)),
+        Dtype::Struct(Vec::new()),
+        Dtype::Array(Box::new(Dtype::Int64), 0),
+    ] {
+        assert_eq!(rule(&dtype), None, "{dtype}");
+    }
+    for entry in ["LazyFrame.sink_ipc", "LazyFrame.sink_ndjson"] {
+        assert_eq!(forbids_written_without_a_column(entry), None, "{entry}");
+    }
+}

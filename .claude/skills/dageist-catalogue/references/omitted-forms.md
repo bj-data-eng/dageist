@@ -35,9 +35,10 @@ except the cells that a `Known` line names.
 
 | Rule | The form that it refuses | Grid |
 | --- | --- | --- |
-| `csv-compression-level-fits-the-compression` | `compression_level` from 10 to `2^32 - 2` of `sink_csv` with `compression="gzip"`. Polars panics as it writes. | [`writers_csv.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_csv.rs) |
+| `external-compression-level-fits-the-compression` | `compression_level` from 10 to `2^32 - 2` of `sink_csv` or `sink_ndjson` with `compression="gzip"`. Polars panics as it writes. | [`writers_csv.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_csv.rs), [`writers_ndjson.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_ndjson.rs) |
 | `float-precision-fits` | `float_precision` of 65536 or more of `sink_csv`. Polars panics where a float column has a value. | [`writers_csv.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_csv.rs) |
-| `row-group-size-fits-the-index` | `row_group_size` of 2^32 or more of `sink_parquet`. Polars panics as it writes. | [`writers.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers.rs) |
+| `size-in-rows-fits-the-index` | `row_group_size` of `sink_parquet` or `record_batch_size` of `sink_ipc` of 2^32 or more. Polars panics as it writes. | [`writers.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers.rs), [`writers_ipc.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_ipc.rs) |
+| `json-lines-hold-no-binary` | `sink_ndjson` of a table that holds `Binary` at any depth. Polars panics as it writes a row. | [`writers_ndjson.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_ndjson.rs) |
 | `asof-nearest-needs-a-distance` | `strategy="nearest"` of `join_asof` beside a `Boolean`, `String`, `Binary` or `Categorical` key. Polars panics where `by` is given. | [`join_asof.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) |
 | `asof-tolerance-fits-the-key` | A duration string as `tolerance` of `join_asof` beside a key that is not temporal, among other keys that do not fit. Polars panics at schema resolution. | [`join_asof.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) |
 | `is-in-takes-a-list` | `is_in` of a collection nested as deeply as the value it follows. Polars deprecates this form. | [`membership.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/membership.rs) |
@@ -66,6 +67,14 @@ cells names the outcome in a `Known` line.
   planned with an unknown part or a set method of lists that takes the `Binary` from its second
   list ([#620](https://github.com/bj-data-eng/dageist/issues/620)). The `Known` lines are in
   [`json_encode.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/json_encode.rs).
+  `json-lines-hold-no-binary` reads the planned dtype too. It refuses an unknown part. It allows
+  `sink_ndjson` of a table with the column that such a set method gives, and Polars panics as it
+  writes the `Binary`. No grid holds this case.
+
+- `sink_ndjson` of a `Date` or a `Datetime` outside the calendar that Polars
+  formats by, or of the smallest `Duration` of `ms`. The values decide it. The
+  `Known` lines are in
+  [`writers_ndjson.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_ndjson.rs).
 
 - `is_in` with a literal receiver and a literal argument that are both numeric
   literals without an explicit dtype, whatever the values are. The `Known` line

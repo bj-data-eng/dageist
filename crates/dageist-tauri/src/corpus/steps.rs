@@ -149,6 +149,8 @@ pub(super) fn step_cases() -> Vec<Case> {
     cases.push(selected_from_a_json_lines_reader_of_a_schema());
     cases.push(selected_to_a_writer());
     cases.push(selected_to_a_csv_writer());
+    cases.push(selected_to_an_ipc_writer());
+    cases.push(selected_to_a_json_lines_writer());
     cases.extend(group_call_cases());
     cases
 }
@@ -437,80 +439,108 @@ fn selected_from_a_json_lines_reader_of_a_schema() -> Case {
 /// The document of a query that ends in a writer of a Parquet file given each argument it offers.
 /// The path names no file of a machine, since no report writes it.
 fn selected_to_a_writer() -> Case {
-    let id = "LazyFrame.select";
     let string = |text: &str| Value::String(text.to_owned());
     let flag = |flag| Value::Boolean(Some(flag));
-    let writer = Writer::new(
-        StepId::new("sink_parquet").expect("an identifier"),
-        call(
-            "LazyFrame.sink_parquet",
-            vec![
-                ("path", Value::Path("data/selected.parquet".to_owned())),
-                ("compression", Value::Choice("gzip".to_owned())),
-                ("compression_level", Value::Integer(9)),
-                ("statistics", flag(false)),
-                ("row_group_size", Value::Integer(100)),
-                ("data_page_size", Value::Integer(1024)),
-                ("maintain_order", flag(false)),
-                (
-                    "metadata",
-                    Value::Pairs(vec![(string("source"), string("orders"))]),
-                ),
-                ("mkdir", flag(true)),
-            ],
-        ),
+    selected_to(
+        "a writer",
+        "sink_parquet",
+        "LazyFrame.sink_parquet",
+        vec![
+            ("path", Value::Path("data/selected.parquet".to_owned())),
+            ("compression", Value::Choice("gzip".to_owned())),
+            ("compression_level", Value::Integer(9)),
+            ("statistics", flag(false)),
+            ("row_group_size", Value::Integer(100)),
+            ("data_page_size", Value::Integer(1024)),
+            ("maintain_order", flag(false)),
+            (
+                "metadata",
+                Value::Pairs(vec![(string("source"), string("orders"))]),
+            ),
+            ("mkdir", flag(true)),
+        ],
     )
-    .expect("a writer of a path");
-    Case {
-        name: format!("{id} to a writer"),
-        document: one_step(
-            id,
-            vec![(
-                "exprs",
-                Value::List(vec![column(&column_of(Representative::Int64))]),
-            )],
-        )
-        .with_writer(Some(writer))
-        .expect("a writer and a step of different identifiers"),
-    }
 }
 
 /// The document of a query that ends in a writer of a CSV file given each argument it offers, as
 /// [`selected_to_a_writer`] is for Parquet.
 fn selected_to_a_csv_writer() -> Case {
-    let id = "LazyFrame.select";
     let string = |text: &str| Value::String(text.to_owned());
     let flag = |flag| Value::Boolean(Some(flag));
+    selected_to(
+        "a CSV writer",
+        "sink_csv",
+        "LazyFrame.sink_csv",
+        vec![
+            ("path", Value::Path("data/selected.csv.gz".to_owned())),
+            ("include_bom", flag(true)),
+            ("compression", Value::Choice("gzip".to_owned())),
+            ("compression_level", Value::Integer(9)),
+            ("check_extension", flag(true)),
+            ("include_header", flag(false)),
+            ("separator", string(";")),
+            ("line_terminator", string("\r\n")),
+            ("quote_char", string("'")),
+            ("datetime_format", string("%F %T")),
+            ("date_format", string("%Y%m%d")),
+            ("time_format", string("%H%M")),
+            ("float_scientific", flag(true)),
+            ("float_precision", Value::Integer(2)),
+            ("decimal_comma", flag(true)),
+            ("null_value", string("NA")),
+            ("quote_style", Value::Choice("non_numeric".to_owned())),
+            ("maintain_order", flag(false)),
+            ("mkdir", flag(true)),
+        ],
+    )
+}
+
+/// The document of a query that ends in a writer of an IPC file given each argument it offers, as
+/// [`selected_to_a_writer`] is for Parquet.
+fn selected_to_an_ipc_writer() -> Case {
+    selected_to(
+        "an IPC writer",
+        "sink_ipc",
+        "LazyFrame.sink_ipc",
+        vec![
+            ("path", Value::Path("data/selected.arrow".to_owned())),
+            ("compression", Value::Choice("lz4".to_owned())),
+            ("record_batch_size", Value::Integer(2)),
+            ("maintain_order", Value::Boolean(Some(false))),
+            ("mkdir", Value::Boolean(Some(true))),
+        ],
+    )
+}
+
+/// The document of a query that ends in a writer of a file of JSON lines given each argument it
+/// offers, as [`selected_to_a_writer`] is for Parquet.
+fn selected_to_a_json_lines_writer() -> Case {
+    selected_to(
+        "a JSON lines writer",
+        "sink_ndjson",
+        "LazyFrame.sink_ndjson",
+        vec![
+            ("path", Value::Path("data/selected.ndjson.zst".to_owned())),
+            ("compression", Value::Choice("zstd".to_owned())),
+            ("compression_level", Value::Integer(9)),
+            ("check_extension", Value::Boolean(Some(true))),
+            ("maintain_order", Value::Boolean(Some(false))),
+            ("mkdir", Value::Boolean(Some(true))),
+        ],
+    )
+}
+
+/// The document whose `select` of one column ends in the writer of `entry` with `arguments`, which
+/// `to` names.
+fn selected_to(to: &str, writer: &str, entry: &str, arguments: Vec<(&str, Value)>) -> Case {
+    let id = "LazyFrame.select";
     let writer = Writer::new(
-        StepId::new("sink_csv").expect("an identifier"),
-        call(
-            "LazyFrame.sink_csv",
-            vec![
-                ("path", Value::Path("data/selected.csv.gz".to_owned())),
-                ("include_bom", flag(true)),
-                ("compression", Value::Choice("gzip".to_owned())),
-                ("compression_level", Value::Integer(9)),
-                ("check_extension", flag(true)),
-                ("include_header", flag(false)),
-                ("separator", string(";")),
-                ("line_terminator", string("\r\n")),
-                ("quote_char", string("'")),
-                ("datetime_format", string("%F %T")),
-                ("date_format", string("%Y%m%d")),
-                ("time_format", string("%H%M")),
-                ("float_scientific", flag(true)),
-                ("float_precision", Value::Integer(2)),
-                ("decimal_comma", flag(true)),
-                ("null_value", string("NA")),
-                ("quote_style", Value::Choice("non_numeric".to_owned())),
-                ("maintain_order", flag(false)),
-                ("mkdir", flag(true)),
-            ],
-        ),
+        StepId::new(writer).expect("an identifier"),
+        call(entry, arguments),
     )
     .expect("a writer of a path");
     Case {
-        name: format!("{id} to a CSV writer"),
+        name: format!("{id} to {to}"),
         document: one_step(
             id,
             vec![(

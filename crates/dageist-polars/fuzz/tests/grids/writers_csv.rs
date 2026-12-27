@@ -49,7 +49,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock};
 
-use dageist_catalog::choices::{CSV_COMPRESSION, CSV_QUOTE_STYLE};
+use dageist_catalog::choices::{CSV_QUOTE_STYLE, EXTERNAL_COMPRESSION};
 use dageist_catalog::{DefaultValue, Kind as ParameterKind, ValueType};
 use dageist_engine_contract::{Call, Value};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
@@ -394,7 +394,7 @@ fn tables() -> Choices<DataFrame> {
 }
 
 /// The edges of a level: each side of each range of `gzip` and of `zstd`, and of a `UInt32`.
-const LEVELS: [i64; 13] = [
+pub(super) const LEVELS: [i64; 13] = [
     -1,
     0,
     1,
@@ -414,7 +414,7 @@ const LEVELS: [i64; 13] = [
 const PRECISIONS: [i64; 8] = [-1, 0, 1, 65_535, 65_536, 1 << 32, i64::MAX, 2];
 
 /// The endings of a path that the check of the ending tells apart.
-const ENDINGS: [&str; 9] = [
+pub(super) const ENDINGS: [&str; 9] = [
     "out",
     "out.csv",
     "out.gz",
@@ -431,7 +431,7 @@ fn option_writers() -> Vec<(String, Call)> {
     let absolute = |arguments| writer(NO_ENDING, arguments);
     let mut writers = vec![("no option".to_owned(), absolute(Vec::new()))];
     let entry = dageist_catalog::entry("LazyFrame.sink_csv").expect("the writer entry");
-    for &codec in CSV_COMPRESSION {
+    for &codec in EXTERNAL_COMPRESSION {
         writers.push((
             format!("compression={codec}"),
             absolute(vec![("compression", choice(codec))]),
@@ -489,7 +489,7 @@ fn option_writers() -> Vec<(String, Call)> {
         writers.push((format!("path: {label}"), writer(path, Vec::new())));
     }
     for ending in ENDINGS {
-        for &codec in CSV_COMPRESSION {
+        for &codec in EXTERNAL_COMPRESSION {
             for check in [true, false] {
                 let path = format!("{{side}}/{ending}");
                 writers.push((
@@ -1696,7 +1696,7 @@ fn known_of_the_options() -> Vec<Known<Kind>> {
             "a release build of Polars writes a `gzip` level of `2^32 - 1` as its default level, \
              and a debug build panics on it; dageist refuses the level (#292)",
         )
-        .saying("`compression_level` of a CSV writer")
+        .saying("`compression_level` of `sink_csv` and `sink_ndjson`")
     });
     lines
 }

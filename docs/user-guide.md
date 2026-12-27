@@ -554,7 +554,8 @@ because Polars reads no string of the file as one. The other arguments of
 
 A `writer` ends a query: it writes the table of the last step to a file. The
 writer has an `id` that no step and no reader has, and a call of
-`LazyFrame.sink_csv` or `LazyFrame.sink_parquet`:
+`LazyFrame.sink_csv`, `LazyFrame.sink_ipc`, `LazyFrame.sink_ndjson` or
+`LazyFrame.sink_parquet`:
 
 ```json
 {
@@ -654,6 +655,64 @@ formats by, and its reader refuses the file.
 
 The other arguments of `pl.LazyFrame.sink_csv` stay at their defaults. A CSV
 file holds no dtypes, so a reader of the file must be given them.
+
+Beside `path`, `LazyFrame.sink_ipc` takes these arguments, as Python's
+`LazyFrame.sink_ipc` does:
+
+| Argument | Value in `steps.json` | Effect |
+| --- | --- | --- |
+| `compression` | `{ "choice": "zstd" }` | Compress the record batches with `lz4` or `zstd`. The default is `uncompressed`. |
+| `record_batch_size` | `{ "integer": 100000 }` | Write record batches of this many rows. Without it, or with `0`, Polars chooses the size. |
+| `maintain_order` | `{ "boolean": false }` | Let the order of the rows change. The default is `true`. |
+| `mkdir` | `{ "boolean": true }` | Make the missing folders of the path. |
+
+dageist refuses a `record_batch_size` out of `0 <= n <= 2^32 - 1`. An IPC file
+holds the dtypes of the table. Polars writes an `Array` of width 0, and fails to
+read back a file with rows of one. The other arguments of `pl.LazyFrame.sink_ipc`
+stay at their defaults.
+
+Beside `path`, `LazyFrame.sink_ndjson` takes these arguments, as Python's
+`LazyFrame.sink_ndjson` does:
+
+| Argument | Value in `steps.json` | Effect |
+| --- | --- | --- |
+| `compression` | `{ "choice": "gzip" }` | Compress the file with `gzip` or `zstd`. The default is `uncompressed`. |
+| `compression_level` | `{ "integer": 9 }` | Set the level of `gzip` or `zstd`. An uncompressed file ignores it. |
+| `check_extension` | `{ "boolean": false }` | Accept an ending of the path that does not fit `compression`. |
+| `maintain_order` | `{ "boolean": false }` | Let the order of the rows change. The default is `true`. |
+| `mkdir` | `{ "boolean": true }` | Make the missing folders of the path. |
+
+dageist refuses these arguments and tables of `sink_ndjson`:
+
+- an ending of the path that does not fit `compression`, unless
+  `check_extension` is `false`, as for `sink_csv`;
+- a `compression_level` out of `0..=9` for `gzip`, or out of the `UInt32` range;
+- a table with a column that holds `Binary` at any depth, or a `Map` or an
+  extension dtype.
+
+Each line of the file is a row. The other arguments of
+`pl.LazyFrame.sink_ndjson` stay at their defaults. A file of JSON lines holds no
+dtypes, so a reader of the file must be given them.
+
+Polars writes some values that do not read back as the table:
+
+- `NaN`, `inf` and `-inf`, which it writes as `null`;
+- the `Float32` of bits `0x15ae43fd` and its negation, which its reader reads as
+  their neighbours, with no error;
+- a time-zone-aware `Datetime` whose offset from UTC has seconds, as in most
+  zones before 1900. Polars writes the offset in whole minutes, so the file holds
+  another `Datetime`, with no error;
+- a naive `Datetime` of `ms` or `us` before year 0000 or past year 9999, and a
+  time-zone-aware one whose local time is outside the calendar that Polars
+  formats by, which its reader refuses;
+- a `UInt128` of 2^127 or more, which its reader refuses;
+- every `Decimal`, `Duration` and `Time`, which its reader does not read.
+
+Polars panics on a `Date` or a `Datetime` outside the calendar that it formats
+by, and on the smallest `Duration` of `ms`. It also panics on a `Binary` where
+the planned dtype of a column names another dtype. An example is
+`list.set_union` of a `List` of `String` and a `List` of `Binary`, which Polars
+plans as `List(String)`. dageist allows `sink_ndjson` of a table with such a column.
 
 No command and no control writes a reader or a writer, and the step editor draws
 neither. To give a transform a reader or a writer, do these steps:

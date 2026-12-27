@@ -458,13 +458,13 @@ fn a_writer_refuses_each_argument_that_is_wrong_whatever_the_table_holds() {
         ),
         (
             vec![rows(-1)],
-            Rule::RowGroupSizeFitsTheIndex,
+            Rule::SizeInRowsFitsTheIndex,
             "the writer, row_group_size",
             "`row_group_size` is `-1`.",
         ),
         (
             vec![rows(1 << 32)],
-            Rule::RowGroupSizeFitsTheIndex,
+            Rule::SizeInRowsFitsTheIndex,
             "the writer, row_group_size",
             "`row_group_size` is `4294967296`.",
         ),
@@ -689,7 +689,7 @@ fn a_csv_writer_refuses_each_argument_that_is_wrong_whatever_the_table_holds() {
         file(taken.clone()).unwrap_or_else(|refused| panic!("{taken:?}: {refused}"));
     }
 
-    let level = Rule::CsvCompressionLevelFitsTheCompression;
+    let level = Rule::ExternalCompressionLevelFitsTheCompression;
     let apart = Rule::CsvByteStandsApartFromValues;
     let terminator = Rule::LineTerminatorEndsARow;
     let null = Rule::NullValueNeedsNoQuotes;
@@ -944,4 +944,209 @@ fn a_csv_writer_refuses_a_table_that_it_cannot_write() {
             .ends_with("The column `l` is `List(Int64)`."),
         "{refused}"
     );
+}
+
+/// The call of the writer `entry` of `path` with `arguments` beside it.
+fn call_of(entry: &'static str, path: &str, arguments: Vec<(&str, Value)>) -> Call {
+    let mut given = vec![NamedArgument::new("path", Value::Path(path.to_owned()))];
+    given.extend(
+        arguments
+            .into_iter()
+            .map(|(name, value)| NamedArgument::new(name, value)),
+    );
+    Call::from_parts(entry, given)
+}
+
+/// `record_batch_size` is `0 <= n <= 2^32 - 1`, as `row_group_size` is, and `sink_ipc` takes any
+/// ending of a path.
+#[test]
+fn an_ipc_writer_refuses_a_record_batch_size_past_the_row_index() {
+    let file = |path: &str, arguments| {
+        writer_file(&call_of("LazyFrame.sink_ipc", path, arguments), None, None)
+    };
+    for taken in [
+        vec![integer("record_batch_size", 0)],
+        vec![integer("record_batch_size", 1)],
+        vec![integer("record_batch_size", i64::from(u32::MAX))],
+        vec![word("compression", "lz4")],
+    ] {
+        file("/a.gz", taken.clone()).unwrap_or_else(|refused| panic!("{taken:?}: {refused}"));
+    }
+    for size in [-1, 1 << 32, i64::MAX] {
+        let refused = file("/a.arrow", vec![integer("record_batch_size", size)]).expect_err("size");
+        assert_eq!(
+            refused.location().to_string(),
+            "the writer, record_batch_size"
+        );
+        assert_eq!(
+            refused.refusal().source(),
+            RefusalSource::Rule(Rule::SizeInRowsFitsTheIndex),
+            "{refused}"
+        );
+        assert!(
+            refused
+                .to_string()
+                .ends_with(&format!("`record_batch_size` is `{size}`.")),
+            "{refused}"
+        );
+    }
+}
+
+/// `sink_ndjson` judges the ending of its path and the level of its codec as `sink_csv` does.
+#[test]
+fn a_json_lines_writer_judges_the_ending_of_its_path_and_the_level_of_its_codec() {
+    let file = |path: &str, arguments| {
+        writer_file(
+            &call_of("LazyFrame.sink_ndjson", path, arguments),
+            None,
+            None,
+        )
+    };
+    for (path, arguments) in [
+        ("/a.ndjson", vec![]),
+        ("/a.ndjson.gz", vec![word("compression", "gzip")]),
+        ("/a.zst", vec![word("compression", "zstd")]),
+        ("/a.gz", vec![flag("check_extension", false)]),
+        (
+            "/a",
+            vec![word("compression", "gzip"), integer("compression_level", 9)],
+        ),
+        (
+            "/a",
+            vec![
+                word("compression", "zstd"),
+                integer("compression_level", i64::from(u32::MAX)),
+            ],
+        ),
+        ("/a", vec![integer("compression_level", 10)]),
+    ] {
+        file(path, arguments.clone())
+            .unwrap_or_else(|refused| panic!("{path} {arguments:?}: {refused}"));
+    }
+    let extension = Rule::ExtensionFitsTheCompression;
+    let level = Rule::ExternalCompressionLevelFitsTheCompression;
+    for (path, arguments, rule, at, case) in [
+        (
+            "/a.ndjson",
+            vec![word("compression", "gzip")],
+            extension,
+            "the writer, path",
+            "The path is `/a.ndjson`, with `compression` `\"gzip\"`.",
+        ),
+        (
+            "/a.zst",
+            vec![],
+            extension,
+            "the writer, path",
+            "The path is `/a.zst`, with `compression` `\"uncompressed\"`.",
+        ),
+        (
+            "/a",
+            vec![
+                word("compression", "gzip"),
+                integer("compression_level", 10),
+            ],
+            level,
+            "the writer, compression_level",
+            "`compression_level` is `10`, with `compression` `\"gzip\"`.",
+        ),
+        (
+            "/a",
+            vec![integer("compression_level", -1)],
+            level,
+            "the writer, compression_level",
+            "`compression_level` is `-1`, with `compression` `\"uncompressed\"`.",
+        ),
+        (
+            "/a",
+            vec![
+                word("compression", "zstd"),
+                integer("compression_level", 1 << 32),
+            ],
+            level,
+            "the writer, compression_level",
+            "`compression_level` is `4294967296`, with `compression` `\"zstd\"`.",
+        ),
+        // The ending answers before the level.
+        (
+            "/a.gz",
+            vec![integer("compression_level", -1)],
+            extension,
+            "the writer, path",
+            "The path is `/a.gz`, with `compression` `\"uncompressed\"`.",
+        ),
+    ] {
+        let refused = file(path, arguments).expect_err(case);
+        assert_eq!(refused.location().to_string(), at, "{refused}");
+        assert_eq!(
+            refused.refusal().source(),
+            RefusalSource::Rule(rule),
+            "{refused}"
+        );
+        assert!(refused.to_string().ends_with(case), "{refused}");
+    }
+}
+
+/// A file of JSON lines holds no `Binary`, at any depth, and no `Map` or extension dtype, whose
+/// inner dtypes are not seen; an IPC file takes each of them.
+#[test]
+fn a_json_lines_writer_refuses_a_table_that_holds_binary() {
+    let unnamed = |name: &str| Dtype::Unclassified {
+        name: name.to_owned(),
+        display: name.to_owned(),
+    };
+    let table = |dtype: Dtype| {
+        Schema::try_from_columns(vec![Field::new("n", Dtype::Int64), Field::new("b", dtype)])
+            .expect("two columns")
+    };
+    let writer = |entry: &'static str| call_of(entry, "/a", vec![]);
+    for (dtype, named) in [
+        (unnamed("Binary"), "`Binary`."),
+        (Dtype::List(Box::new(unnamed("Binary"))), "`List(Binary)`."),
+        (
+            Dtype::Struct(vec![Field::new("x", unnamed("Binary"))]),
+            "`.",
+        ),
+        (Dtype::Array(Box::new(unnamed("Map")), 1), "`."),
+        (unnamed("Extension"), "`."),
+    ] {
+        let refused = writer_file(
+            &writer("LazyFrame.sink_ndjson"),
+            Some(&table(dtype.clone())),
+            None,
+        )
+        .expect_err("binary");
+        assert_eq!(refused.location(), &Location::of_writer());
+        assert_eq!(
+            refused.refusal().source(),
+            RefusalSource::Rule(Rule::JsonLinesHoldNoBinary),
+            "{refused}"
+        );
+        assert!(
+            refused
+                .to_string()
+                .starts_with("the writer: A table written by `sink_ndjson`")
+                && refused.to_string().contains("The column `b` is `")
+                && refused.to_string().ends_with(named),
+            "{refused}"
+        );
+        writer_file(&writer("LazyFrame.sink_ipc"), Some(&table(dtype)), None)
+            .expect("an IPC file takes it");
+    }
+    for dtype in [
+        Dtype::Int64,
+        unnamed("Categorical"),
+        Dtype::List(Box::new(unnamed("Enum"))),
+        Dtype::Struct(Vec::new()),
+        Dtype::Array(Box::new(Dtype::Int64), 0),
+    ] {
+        writer_file(&writer("LazyFrame.sink_ndjson"), Some(&table(dtype)), None)
+            .expect("a table that is written");
+    }
+    writer_file(
+        &writer("LazyFrame.sink_ndjson"),
+        Some(&Schema::try_from_columns(Vec::new()).expect("no column")),
+        None,
+    )
+    .expect("a table of no column is written");
 }

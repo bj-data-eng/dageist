@@ -492,14 +492,18 @@ const WRITER_RULE: &str = "a rule of a writer refuses a writer, and no report of
 /// editing one that is allowed. These are the rest.
 const NOT_HELD: &[(&str, &str)] = &[
     ("compression-level-fits-the-compression", WRITER_RULE),
-    ("row-group-size-fits-the-index", WRITER_RULE),
+    ("size-in-rows-fits-the-index", WRITER_RULE),
     ("data-page-size-is-unsigned", WRITER_RULE),
     ("metadata-keys-are-named-once", WRITER_RULE),
     ("metadata-keeps-arrow-schema", WRITER_RULE),
     ("parquet-struct-has-a-field", WRITER_RULE),
     ("csv-byte-stands-apart-from-values", WRITER_RULE),
     ("csv-column-dtype-is-written", WRITER_RULE),
-    ("csv-compression-level-fits-the-compression", WRITER_RULE),
+    (
+        "external-compression-level-fits-the-compression",
+        WRITER_RULE,
+    ),
+    ("json-lines-hold-no-binary", WRITER_RULE),
     ("csv-table-has-a-column", WRITER_RULE),
     ("csv-writer-byte-is-one-byte", WRITER_RULE),
     ("csv-writer-quote-char-differs", WRITER_RULE),

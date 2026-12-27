@@ -6,16 +6,20 @@ use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex};
 
 use dageist_catalog::KindName;
-use dageist_catalog::choices::{CSV_COMPRESSION, CSV_QUOTE_STYLE, PARQUET_COMPRESSION};
+use dageist_catalog::choices::{
+    CSV_QUOTE_STYLE, EXTERNAL_COMPRESSION, IPC_COMPRESSION, PARQUET_COMPRESSION,
+};
 use polars::io::ExternalCompression;
 use polars::io::csv::write::{CsvWriterOptions, QuoteStyle, SerializeOptions};
+use polars::io::ipc::{IpcCompression, IpcWriterOptions};
+use polars::io::ndjson::NDJsonWriterOptions;
 use polars::io::parquet::write::{
     KeyValueMetadata, ParquetCompression, ParquetWriteOptions, StatisticsOptions,
 };
 use polars::io::utils::file::Writable;
 use polars::lazy::dsl::{FileWriteFormat, SinkDestination, SinkTarget, SpecialEq, UnifiedSinkArgs};
 use polars::polars_utils::compression::{BrotliLevel, GzipLevel, ZstdLevel};
-use polars::prelude::LazyFrame;
+use polars::prelude::{CompatLevel, LazyFrame};
 
 use super::super::{Argument, Arguments, BuildError, backend_error};
 use super::reading::{binding_boolean, boolean_or_none, count, wrapper_refused};
@@ -67,7 +71,22 @@ pub(super) fn sink_csv(
         line_terminator: line_terminator.as_deref().unwrap_or("\n").into(),
         quote_style,
     };
-    let word = arguments.choice("compression", CSV_COMPRESSION, "uncompressed")?;
+    let options = CsvWriterOptions {
+        include_bom: binding_boolean(arguments, "include_bom", false)?,
+        compression: external_compression(arguments)?,
+        check_extension: binding_boolean(arguments, "check_extension", true)?,
+        include_header: binding_boolean(arguments, "include_header", true)?,
+        // Python's default, which the streaming sink does not read.
+        batch_size: const { NonZeroUsize::new(1024).expect("a size above zero") },
+        serialize_options: Arc::new(serialize_options),
+    };
+    sink(file, frame, arguments, FileWriteFormat::Csv(options))
+}
+
+/// The codec of a whole file and its level, as the binding reads `compression` and
+/// `compression_level` of `sink_csv` and `sink_ndjson`, the level as a `UInt32`.
+fn external_compression(arguments: &Arguments) -> Result<ExternalCompression, BuildError> {
+    let word = arguments.choice("compression", EXTERNAL_COMPRESSION, "uncompressed")?;
     let level = match arguments.get("compression_level") {
         None => None,
         Some(Argument::Integer(level)) => Some(
@@ -82,16 +101,52 @@ pub(super) fn sink_csv(
             ));
         }
     };
-    let options = CsvWriterOptions {
-        include_bom: binding_boolean(arguments, "include_bom", false)?,
-        compression: ExternalCompression::try_from(word, level).map_err(backend_error)?,
-        check_extension: binding_boolean(arguments, "check_extension", true)?,
-        include_header: binding_boolean(arguments, "include_header", true)?,
-        // Python's default, which the streaming sink does not read.
-        batch_size: const { NonZeroUsize::new(1024).expect("a size above zero") },
-        serialize_options: Arc::new(serialize_options),
+    ExternalCompression::try_from(word, level).map_err(backend_error)
+}
+
+/// `LazyFrame.sink_ipc` into an opened file, which Python writes as it writes a file object. The
+/// bytes are those that it writes to a path. Polars makes no folder for an opened file, so `mkdir`
+/// has no effect on the write.
+///
+/// The arguments are taken as Python's wrapper and binding take them, `compat_level` and
+/// `_record_batch_statistics` at their defaults.
+pub(super) fn sink_ipc(
+    file: File,
+    frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    named(arguments)?;
+    let compression = match arguments.choice("compression", IPC_COMPRESSION, "uncompressed")? {
+        "lz4" => Some(IpcCompression::LZ4),
+        "zstd" => Some(IpcCompression::ZSTD(ZstdLevel::default())),
+        _ => None,
     };
-    sink(file, frame, arguments, FileWriteFormat::Csv(options))
+    let options = IpcWriterOptions {
+        compression,
+        // Python's default, `None`, which its wrapper gives the binding as the newest level.
+        compat_level: CompatLevel::newest(),
+        record_batch_size: count(arguments, "record_batch_size")?,
+        record_batch_statistics: false,
+    };
+    sink(file, frame, arguments, FileWriteFormat::Ipc(options))
+}
+
+/// `LazyFrame.sink_ndjson` into an opened file, which Python writes as it writes a file object.
+/// The bytes are those that it writes to a path. Polars makes no folder and checks no ending for
+/// an opened file, so `mkdir` and `check_extension` have no effect on the write.
+///
+/// The arguments are taken as Python's wrapper and binding take them.
+pub(super) fn sink_ndjson(
+    file: File,
+    frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    named(arguments)?;
+    let options = NDJsonWriterOptions {
+        compression: external_compression(arguments)?,
+        check_extension: binding_boolean(arguments, "check_extension", true)?,
+    };
+    sink(file, frame, arguments, FileWriteFormat::NDJson(options))
 }
 
 /// The one byte of `parameter`, or of `default` where the call does not give it, as Python's
