@@ -24,6 +24,9 @@
 //!   same tables and engines;
 //! - every dtype in both tables with each `maintain_order`, `how` and `include_nulls`, by a key and
 //!   by the row index, in each of Polars' engines;
+//! - a `Binary` beside each of the dtypes without a class that are a `List` or an `Array`, a column
+//!   of both tables, in both places, with each `include_nulls`, in each of Polars' engines. The
+//!   walk must refuse each of these, so a cell it cannot tell is a difference there;
 //! - each form of the keys, those that pair and repeat names and those that name no column, with
 //!   each `how`, `include_nulls`, the columns of the second table, among them a column of both
 //!   tables of a name that Polars reads as a pattern, and tables of rows, of no rows and of nulls,
@@ -36,7 +39,7 @@ use dageist_polars_fuzz::axes::{TableRows, engines, shaped, table_rows};
 use dageist_polars_fuzz::doc::{columns, many};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::two_tables::{UNEQUAL, dtype_pairs, dtypes, pair_label, table};
-use polars::prelude::{DataFrame, Engine, NamedFrom, Series};
+use polars::prelude::{DataFrame, DataType, Engine, IntoSeries, NamedFrom, Series, StructChunked};
 use serde_json::{Map, Value, json};
 
 const UPDATE: &str = "LazyFrame.update";
@@ -904,4 +907,92 @@ fn an_update_of_every_dtype_with_each_option_is_what_polars_says() {
 #[test]
 fn an_update_by_each_form_of_the_keys_is_what_polars_says() {
     names_verdicts().assert_agree(&known_of_the_names(), 5_000);
+}
+
+// ---------------------------------------------------------------------------
+// A binary beside a dtype without a class
+
+/// The dtypes without a class that are a `List` or an `Array`, each as a column of three rows.
+/// Polars finds no supertype of a `Binary` and any of them.
+pub(super) fn nested_without_a_class() -> Vec<(&'static str, Series)> {
+    let listed = |inner: &Series| Series::new("".into(), [inner.clone(), inner.clone()]);
+    let rows = |element: &Series| {
+        Series::new(
+            "v".into(),
+            [element.clone(), element.clone(), element.clone()],
+        )
+    };
+    let integers = Series::new("".into(), [1_i64, 2]);
+    let binary = Series::new("".into(), ["1", "2"])
+        .cast(&DataType::Binary)
+        .expect("strings as bytes");
+    let fields = [Series::new("x".into(), [1_i64, 2])];
+    let structs = StructChunked::from_series("".into(), 2, fields.iter())
+        .expect("fields of two rows")
+        .into_series();
+    let pairs = DataType::Array(Box::new(DataType::Int64), 2);
+    let arrays = rows(&listed(&integers))
+        .cast(&DataType::Array(Box::new(pairs), 2))
+        .expect("two lists of two as arrays of arrays");
+    vec![
+        ("List(List(Int64))", rows(&listed(&integers))),
+        ("List(List(Binary))", rows(&listed(&binary))),
+        ("List(Struct(x: Int64))", rows(&structs)),
+        ("Array(Array(Int64, 2), 2)", arrays),
+    ]
+}
+
+/// A column of `Binary` of three rows.
+pub(super) fn a_binary() -> Series {
+    Series::new("v".into(), ["1", "2", "3"])
+        .cast(&DataType::Binary)
+        .expect("strings as bytes")
+}
+
+#[derive(Default, Clone)]
+struct OfABinary {
+    other: Option<Series>,
+    binary_first: bool,
+    include_nulls: Option<bool>,
+    engine: Option<Engine>,
+}
+
+#[test]
+fn an_update_of_a_binary_beside_a_dtype_without_a_class_is_what_polars_says() {
+    let dtypes = nested_without_a_class();
+    Grid::<OfABinary>::new("update-binary-beside-nested")
+        .axis(Choices::of("beside", dtypes), |point, other| {
+            point.other = Some(other.clone());
+        })
+        .axis(
+            Choices::of(
+                "place",
+                [
+                    ("Binary in the first table", true),
+                    ("Binary in the second table", false),
+                ],
+            ),
+            |point, first| point.binary_first = *first,
+        )
+        .axis(include_nulls(), |point, given| point.include_nulls = *given)
+        .axis(engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| {
+            let (binary, other) = (a_binary(), point.other.clone().expect("a dtype"));
+            let (first, second) = if point.binary_first {
+                (&binary, &other)
+            } else {
+                (&other, &binary)
+            };
+            let built = Case::of_step(
+                UPDATE,
+                arguments(Keys::default(), None, point.include_nulls, None),
+                table(&[("v", first)]),
+                Connections::new().table("other", table(&[("v", second)])),
+            );
+            let question = Question::any_refusal()
+                .at(Depth::Execution)
+                .on(point.engine.expect("an engine"));
+            question.judge(built)
+        })
+        .assert_agree(&[], 40);
 }

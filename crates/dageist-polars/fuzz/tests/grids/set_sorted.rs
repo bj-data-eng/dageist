@@ -1328,7 +1328,7 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
                 ])
                 .chain(JOIN_WHERE_STEPS),
             ),
-            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell what \
+            "the tables have no class for Categorical or Enum, so the walk cannot tell what \
              a call on one of them gives, where Polars allows the calls it can make of them (#237)",
         )
         .saying_one_of(&[

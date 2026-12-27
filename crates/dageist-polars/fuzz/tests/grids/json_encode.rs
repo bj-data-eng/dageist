@@ -174,6 +174,7 @@ enum Source {
     ConditionOfADate,
     ConditionHidingBinary,
     CoalesceHidingBinary,
+    CoalesceOfFirstHidingBinary,
     SetUnionHidingBinary,
 }
 
@@ -192,6 +193,10 @@ fn sources() -> Choices<Source> {
                 Source::ConditionHidingBinary,
             ),
             ("coalesce that hides Binary", Source::CoalesceHidingBinary),
+            (
+                "coalesce of a first Binary that hides it",
+                Source::CoalesceOfFirstHidingBinary,
+            ),
             (
                 "a set method that hides Binary",
                 Source::SetUnionHidingBinary,
@@ -364,6 +369,19 @@ fn through_calls(point: &Point) -> Result<(DataFrame, Value), String> {
             );
             (struct_of(HELD, vec![binary("x")]), coalesce)
         }
+        // Polars plans `Unknown` for the `coalesce` of the first `Binary` and a condition of a
+        // `Date`, and gives a `Binary`.
+        Source::CoalesceOfFirstHidingBinary => {
+            let first = expression_from(column_call(HELD), vec![call("Expr.first", json!({}))]);
+            let coalesce = call(
+                "polars.coalesce",
+                json!({
+                    "exprs": first,
+                    "more_exprs": many(vec![json!({ "expression": chosen_or_one(column_call("d")) })]),
+                }),
+            );
+            (binary(HELD), coalesce)
+        }
         // Polars plans the dtype of the first list, here `ls`, for `list.set_union`.
         Source::SetUnionHidingBinary => {
             methods.push(call(
@@ -497,41 +515,9 @@ fn known_dtypes() -> Vec<Known<Kind>> {
     ]
 }
 
-/// The sources whose value holds `Binary` behind an unknown part of the dtype Polars plans.
-const UNKNOWN_HIDES: [&str; 2] = [
-    "a condition that hides Binary",
-    "coalesce that hides Binary",
-];
-
 /// The cells that the grid through calls is known to differ in.
 fn known_calls() -> Vec<Known<Kind>> {
     vec![
-        Known::new(
-            Kind::PolarsPanicked,
-            Pattern::new().one_of("source", UNKNOWN_HIDES),
-            "Polars plans the value with an unknown part, so the planned dtype that the check of \
-             the builder reads does not show the `Binary` that the value holds, and the walk does \
-             not refuse the call; Polars panics as it writes the value, in the in-memory and the \
-             streaming engine. The walk judges such a value once `Binary` has a class (#620)",
-        )
-        .saying("Writing BinaryView to JSON"),
-        Known::new(
-            Kind::PolarsPanicked,
-            Pattern::new().is("source", "a set method that hides Binary"),
-            "Polars plans the dtype of the first list for a set method of lists, here a \
-             `List(String)`, so neither the check of the builder, which reads the planned dtype, \
-             nor the walk sees the `Binary` of the second list, and Polars panics as it writes \
-             the value. The walk judges such a value once `Binary` has a class (#620)",
-        )
-        .saying("Writing BinaryView to JSON"),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new().is("source", "a condition that hides Binary"),
-            "Polars plans `List(Unknown)` for the condition and finds as it executes it that its \
-             two values, of integers and of `Binary`, have no supertype, where the walk does not \
-             refuse the step: the walk judges such a value once `Binary` has a class (#620)",
-        )
-        .saying("failed to determine supertype of i32 and binary"),
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new()

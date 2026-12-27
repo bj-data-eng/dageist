@@ -1518,7 +1518,7 @@ fn known_strings() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("receiver", NO_CLASS)
                 .contains_one_of("Boolean parameters", ["overlapping and leftmost"]),
-            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+            "the tables have no class for Categorical or Enum, so the walk cannot tell \
              what a call gives of one or whether it accepts one, and does not reach the rule that \
              refuses matches that overlap and the match that begins first together, which Python \
              refuses when the step is built (#237)",

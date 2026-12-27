@@ -66,9 +66,9 @@
 //!   in every other context, among them the key of the frame's `sort` step, the key of
 //!   `bottom_k_by` takes the parameters of `top_k_by` and stands for it, and `arg_sort_by` follows
 //!   no expression;
-//! - a column of no class (Binary, Categorical, Enum, and a list or an array of lists, arrays or
-//!   structs) is a receiver of the grids that cross every column, where the tables have no class
-//!   for it and the walk says it cannot tell (#237);
+//! - a column of no class (Categorical, Enum, and a list or an array of lists, arrays or structs)
+//!   is a receiver of the grids that cross every column, where the tables have no class for it and
+//!   the walk says it cannot tell (#237);
 //! - the lists, arrays and tables the receivers do not hold, which `receivers` names.
 
 use dageist_catalog::Entry;
@@ -1117,7 +1117,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
     [Known::new(
         Kind::CannotTellPolarsAllows,
         Pattern::new().one_of("receiver", NO_CLASS),
-        "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell what a \
+        "the tables have no class for Categorical or Enum, so the walk cannot tell what a \
          call gives of one or whether it takes it, and does not offer it (#237)",
     )
     .saying("is not known")]

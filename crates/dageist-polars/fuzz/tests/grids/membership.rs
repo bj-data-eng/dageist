@@ -369,7 +369,7 @@ fn known() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new().starts("form", "?"),
             "what is looked up in is of a dtype with no class of the tables (a list of lists, of \
-             structs, a binary, a categorical, an enum), so the walk cannot tell that Polars \
+             structs, a categorical, an enum), so the walk cannot tell that Polars \
              refuses it and leaves it to the step's execution (#237)",
         )
         .saying("cannot check for"),
@@ -378,8 +378,7 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().starts("receiver", "?"),
-            "the value is of a dtype with no class of the tables (a binary, a categorical, an \
-             enum), so the walk cannot tell what it may be looked up in and leaves it to the \
+            "the value is of a dtype with no class of the tables (a categorical, an enum), so the walk cannot tell what it may be looked up in and leaves it to the \
              step's execution (#237)",
         )
         .saying("cannot check for"),

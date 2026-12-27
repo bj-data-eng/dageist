@@ -1509,14 +1509,7 @@ const WITHOUT_DTYPE: &str = " as none";
 /// the rule `shift-fill-meets-the-shifted-dtype` reads them. A struct is not among them: it takes
 /// the one fill, a numeric literal without an explicit dtype, that a list does not, with the
 /// results of its own.
-const NO_CLASS_AND_NESTED: [&str; 6] = [
-    "List(",
-    "Array(",
-    "Binary",
-    "Categorical",
-    "Enum",
-    "empty lists",
-];
+const NO_CLASS_AND_NESTED: [&str; 5] = ["List(", "Array(", "Categorical", "Enum", "empty lists"];
 
 /// Why the walk refuses a shift whose fill has no supertype with what it shifts, where
 /// Polars' streaming engine, which is the one it picks, runs it on some counts and tables.
@@ -1932,7 +1925,7 @@ fn known_values() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().contains_one_of("column", NO_CLASS),
-            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+            "the tables have no class for Categorical or Enum, so the walk cannot tell \
              what a call gives of one beside another expression or whether it takes it, and does \
              not offer it (#237)",
         )
@@ -1943,7 +1936,7 @@ fn known_values() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().contains_one_of("value", NO_CLASS),
-            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+            "the tables have no class for Categorical or Enum, so the walk cannot tell \
              what a call gives of one beside another expression or whether it takes it, and does \
              not offer it (#237)",
         )
@@ -1981,11 +1974,13 @@ fn known_counts() -> Vec<Known<Kind>> {
 
 /// The strategies Polars does not take of a dtype whose tables hold no class.
 fn known_strategies() -> Vec<Known<Kind>> {
-    vec![Known::new(
-        Kind::CannotTellPolarsAllows,
-        Pattern::new().contains_one_of("column", NO_CLASS),
-        "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell what a \
+    vec![
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().contains_one_of("column", NO_CLASS),
+            "the tables have no class for Categorical or Enum, so the walk cannot tell what a \
          call gives of one or whether it takes it, and does not offer it (#237)",
-    )
-    .saying("is not known")]
+        )
+        .saying("is not known"),
+    ]
 }

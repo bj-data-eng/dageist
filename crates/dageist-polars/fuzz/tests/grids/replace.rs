@@ -906,7 +906,7 @@ fn known_unbuildable() -> Vec<Known<Kind>> {
 }
 
 /// The dtypes the tables have no class of, which no call is told of.
-const NO_CLASS: [&str; 3] = ["Binary", "Categorical", "Enum"];
+const NO_CLASS: [&str; 2] = ["Categorical", "Enum"];
 
 /// The scenarios whose `new` is a column of another dtype than what is replaced, so that Polars
 /// takes the supertype of it and of the default or the receiver.
@@ -929,14 +929,14 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().one_of("receiver", NO_CLASS),
-                "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+                "the tables have no class for Categorical or Enum, so the walk cannot tell \
                  what a call gives of one or whether it takes it, and does not offer it (#237)",
             )
             .saying("is not known"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().one_of("other", NO_CLASS),
-                "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+                "the tables have no class for Categorical or Enum, so the walk cannot tell \
                  what a call gives of one given as a value, or whether it takes it, and does not \
                  offer it (#237)",
             )
@@ -944,7 +944,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().one_of("first old", NO_CLASS),
-                "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+                "the tables have no class for Categorical or Enum, so the walk cannot tell \
                  what a call gives of one that a replacement before it is given to replace, or \
                  whether it takes it, and does not offer it (#237)",
             )

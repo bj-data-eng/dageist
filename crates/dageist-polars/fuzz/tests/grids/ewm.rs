@@ -654,14 +654,14 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().one_of("receiver", NO_CLASS),
-                "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+                "the tables have no class for Categorical or Enum, so the walk cannot tell \
                  what a call gives of one or whether it takes it, and does not offer it (#237)",
             )
             .saying("is not known"),
             Known::new(
                 Kind::BuildRefusesOnly,
                 Pattern::new().one_of("receiver", NO_CLASS),
-                "the tables have no class for Binary, Categorical or Enum, so the walk stops at the \
+                "the tables have no class for Categorical or Enum, so the walk stops at the \
                  receiver as one it cannot tell and does not reach a refusal of the call that does \
                  not read the receiver, which the build gives in Python's words (#237)",
             )

@@ -121,7 +121,7 @@ fn targets_named(labels: Option<&[&str]>) -> Choices<String> {
 
 fn targets() -> Choices<String> {
     targets_named(None).leave_out(
-        "an array, a struct, a decimal, a binary, a categorical or an enum",
+        "an array, a struct, a decimal, a categorical or an enum",
         "a document holds no word for the dtype, so no call gives it",
     )
 }
@@ -1262,7 +1262,7 @@ fn known_of_receivers_in_contexts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of("receiver", NO_CLASS),
-            "the tables have no class for `Binary`, `Categorical` or `Enum`, so the walk cannot \
+            "the tables have no class for `Categorical` or `Enum`, so the walk cannot \
              tell what a call gives of one or whether it takes it, where Polars does not evaluate \
              the call and takes it (#237)",
         )

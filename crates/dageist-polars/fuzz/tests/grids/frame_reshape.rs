@@ -65,11 +65,11 @@
 //!   `unpivot` of columns with no supertype; Polars keeps the table for an `unnest` of a pattern
 //!   that picks no column, which no cell crosses, since the walk does not read what a pattern picks
 //!   (#412); the patterns the grids hold pick what the step takes;
-//! - an array or a struct as the dtype of a pair, a decimal, a binary, a categorical and an enum,
-//!   for which a document has no word, a list of another inner dtype than integers and strings,
-//!   which the tables hold no cast to, and a datetime or a duration in a time zone or time unit the
-//!   targets do not hold, which the grammar writes as the others and the walk claims as the dtype
-//!   it is written with;
+//! - an array or a struct as the dtype of a pair, a decimal, a categorical and an enum, for which a
+//!   document has no word, a list of another inner dtype than integers and strings, which the
+//!   tables hold no cast to, and a datetime or a duration in a time zone or time unit the targets
+//!   do not hold, which the grammar writes as the others and the walk claims as the dtype it is
+//!   written with;
 //! - a quick run keeps one column of each dtype group of class (`Column::dtype_group`) for the
 //!   grids that cross the classes, as the axis says, which holds where the time unit, time zone,
 //!   precision or scale of a column does not change what a step does. An unpivot casts its values
@@ -104,6 +104,7 @@ use polars::prelude::{
 use serde_json::{Map, Value, json};
 
 use super::rolling::{NO_CLASS, known_unbuildable};
+use super::update::{a_binary, nested_without_a_class};
 
 const CAST: &str = "LazyFrame.cast";
 const EXPLODE: &str = "LazyFrame.explode";
@@ -398,7 +399,7 @@ fn targets_named(name: &'static str) -> Choices<Target> {
          `List(...)` alone",
     )
     .leave_out(
-        "Binary, Categorical or Enum",
+        "Categorical or Enum",
         "a document holds no word for the dtype",
     )
     .leave_out(
@@ -1371,6 +1372,50 @@ fn unpivot_pairs_verdicts() -> Verdicts<Outcome> {
 #[test]
 fn two_columns_unpivoted_are_what_polars_says() {
     unpivot_pairs_verdicts().assert_agree(&known(), 28_000);
+}
+
+/// A `Binary` beside each of the dtypes without a class that are a `List` or an `Array`, as the
+/// two columns of `on`, in either order. Polars finds no supertype of them and panics, so the walk
+/// must refuse each: a cell it cannot tell is a difference here.
+#[test]
+fn an_unpivot_of_a_binary_beside_a_dtype_without_a_class_is_what_polars_says() {
+    let beside = nested_without_a_class()
+        .into_iter()
+        .map(|(label, series)| (label, Pick { series }));
+    Grid::<Point>::new("frame-unpivot-binary-beside-nested")
+        .axis(Choices::of("beside", beside), |point, pick| {
+            point.entry = Some(UNPIVOT);
+            point.base = Some(table_of_picks(&[pick]));
+        })
+        .axis(
+            Choices::of("order", [("Binary first", true), ("Binary second", false)]),
+            |point, binary_first| {
+                let other = point.base.take().expect("the column beside");
+                let pick = |series: &polars::prelude::Column| Pick {
+                    series: series.as_materialized_series().clone(),
+                };
+                let other = pick(&other.columns()[0]);
+                let binary = Pick { series: a_binary() };
+                point.base = Some(if *binary_first {
+                    table_of_picks(&[&binary, &other])
+                } else {
+                    table_of_picks(&[&other, &binary])
+                });
+            },
+        )
+        .axis(on_written(), |point, given| {
+            let on = vec!["a".to_owned(), "b".to_owned()];
+            set_unpivot(point, given.then_some(on), vec!["n".to_owned()]);
+        })
+        .axis(tables(), |point, table| point.table = Some(*table))
+        .axis(engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| {
+            let question = Question::any_refusal()
+                .at(Depth::Execution)
+                .on(point.engine.expect("an engine"));
+            judged_with_dtypes(point, &question)
+        })
+        .assert_agree(&[], 140);
 }
 
 /// A column the grids of the supertype of an unpivot's values hold, as a series named by its
@@ -2645,7 +2690,7 @@ fn known_no_class() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of("column", NO_CLASS),
-            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell what a \
+            "the tables have no class for Categorical or Enum, so the walk cannot tell what a \
              cast of one to a dtype gives, where Polars allows the casts it can make of them (#237)",
         )
         .saying("the dtype of the expression before `Expr.cast` is not known"),

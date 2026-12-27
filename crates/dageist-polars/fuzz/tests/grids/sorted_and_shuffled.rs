@@ -75,9 +75,9 @@
 //!   Boolean parameter set by the grid of the explodes beside, which no other grid does,
 //!   `bottom_k_by` stands with `top_k_by`, `dt.offset_by` reads no sorted flag of its `by`,
 //!   `LazyFrame.group_by` is a step of a table and `polars.arg_sort_by` follows no expression;
-//! - a column of no class (Binary, Categorical, Enum, and a list or an array of lists, arrays or
-//!   structs) is a receiver of the grid of the receivers, where the tables have no class for it and
-//!   the walk says it cannot tell (#237).
+//! - a column of no class (Categorical, Enum, and a list or an array of lists, arrays or structs)
+//!   is a receiver of the grid of the receivers, where the tables have no class for it and the walk
+//!   says it cannot tell (#237).
 
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{Context, Outer};
@@ -1506,7 +1506,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().contains_one_of("receiver", NO_CLASS),
-                "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+                "the tables have no class for Categorical or Enum, so the walk cannot tell \
                  what a call gives of one or whether it accepts one, and does not offer it (#237)",
             )
             .saying("is not known"),

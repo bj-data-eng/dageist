@@ -2055,7 +2055,7 @@ fn known() -> Vec<Known<Kind>> {
     known.extend([Known::new(
         Kind::CannotTellPolarsAllows,
         Pattern::new().one_of("column", NO_CLASS),
-        "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell what a \
+        "the tables have no class for Categorical or Enum, so the walk cannot tell what a \
          call on one of them gives, where Polars allows the calls it can make on them (#237)",
     )
     .saying("is not known")

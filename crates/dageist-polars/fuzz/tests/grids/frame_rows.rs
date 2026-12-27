@@ -1526,7 +1526,7 @@ fn no_class_cannot_tell(calls: &'static [&'static str]) -> Known<Kind> {
     Known::new(
         Kind::CannotTellPolarsAllows,
         Pattern::new().one_of("column", NO_CLASS),
-        "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell what a \
+        "the tables have no class for Categorical or Enum, so the walk cannot tell what a \
          call on one of them gives, where Polars allows the calls it can make of them (#237)",
     )
     .saying_one_of(calls)
@@ -1679,7 +1679,7 @@ fn known_remove_pair() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("column", NO_CLASS)
                 .one_of("table", NO_VALUE_REACHES_THE_CAST),
-            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+            "the tables have no class for Categorical or Enum, so the walk cannot tell \
              whether a predicate that is a column of one of them is a Boolean, where Polars casts \
              it to one on a table of no rows and on one of nulls (#237)",
         )
@@ -1750,7 +1750,7 @@ fn known_gather_class() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of("column", NO_CLASS),
-            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+            "the tables have no class for Categorical or Enum, so the walk cannot tell \
              that indices of one of them are no integer, which Polars refuses (#237)",
         )
         .saying("`gather` indices must have integer dtype"),

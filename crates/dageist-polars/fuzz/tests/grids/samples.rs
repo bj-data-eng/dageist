@@ -1188,8 +1188,8 @@ fn known_of_the_forms() -> Vec<Known<Kind>> {
     known.extend(known_of_the_walk_counts());
     known.extend([Known::new(
         Kind::CannotTellPolarsAllows,
-        Pattern::new().contains_one_of("receiver", ["Binary ", "Categorical ", "Enum "]),
-        "the tables have no class for Binary, Categorical or Enum, so the walk does not know what \
+        Pattern::new().contains_one_of("receiver", ["Categorical ", "Enum "]),
+        "the tables have no class for Categorical or Enum, so the walk does not know what \
          a sample of one follows, where Polars accepts the call (#237)",
     )
     .saying_one_of(&[

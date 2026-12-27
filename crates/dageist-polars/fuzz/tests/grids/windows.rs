@@ -2449,7 +2449,7 @@ fn over_each_unclassed(shapes: &[&str]) -> Vec<String> {
     shapes
         .iter()
         .flat_map(|shape| {
-            ["Binary", "Enum", "Categorical"].map(|label| format!("{shape} of a {label} column"))
+            ["Enum", "Categorical"].map(|label| format!("{shape} of a {label} column"))
         })
         .collect()
 }

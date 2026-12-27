@@ -77,7 +77,7 @@ fn samples() -> Vec<Sample> {
         })
         .collect();
     let time = "\"10:11:12\"";
-    let lists: [(&str, usize, &str, &str); 12] = [
+    let lists: [(&str, usize, &str, &str); 13] = [
         ("List(Time)", 1, time, "1"),
         ("List(List(Time))", 2, time, "1"),
         ("List(Duration(time_unit='us'))", 1, "1", "\"x\""),
@@ -100,6 +100,7 @@ fn samples() -> Vec<Sample> {
         ("List(List(Null))", 2, "null", "1"),
         ("List(Float64)", 1, "1.5", "\"x\""),
         ("List(List(String))", 2, "\"a\"", "1"),
+        ("List(Binary)", 1, "\"a\"", "1"),
     ];
     samples.extend(lists.map(|(word, depth, value, other)| Sample {
         word,
