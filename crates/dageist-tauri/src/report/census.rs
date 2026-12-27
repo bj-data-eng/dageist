@@ -784,6 +784,7 @@ fn defaults() -> Vec<DefaultView> {
         Integer => [DefaultView::Integer { value: 0 }],
         Float => [DefaultView::Float { value: 0.0 }],
         String => [DefaultView::String { value: String::new() }],
+        Booleans => [DefaultView::Booleans { values: Vec::new() }],
         Empty => [DefaultView::Empty],
         Other => [DefaultView::Other],
     )

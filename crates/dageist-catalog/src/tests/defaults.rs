@@ -90,6 +90,12 @@ fn what_python_writes_otherwise_is_not_parsed_as_a_value() {
         // Containers other than the empty `()` and `{}`.
         "(0.25, 0.5, 0.75)",
         "(16.0, 12.0)",
+        "(True, 1)",
+        "(True, False,)",
+        "(True,False)",
+        "(True)",
+        "(,)",
+        "(True, False",
         "[]",
         "[1]",
         "{'a': 1}",
@@ -122,6 +128,15 @@ fn what_python_writes_otherwise_is_not_parsed_as_a_value() {
     for python in others {
         assert_eq!(read(python), DefaultValue::Other, "{python:?}");
     }
+}
+
+#[test]
+fn a_tuple_of_booleans_is_read_as_its_items() {
+    assert_eq!(
+        read("(True, True, True, True, True, False, False)"),
+        DefaultValue::Booleans(vec![true, true, true, true, true, false, false])
+    );
+    assert_eq!(read("(False,)"), DefaultValue::Booleans(vec![false]));
 }
 
 #[test]
@@ -169,11 +184,9 @@ fn every_default_the_catalogue_writes_is_parsed_as_the_value_its_argument_kind_h
                         "{context}"
                     );
                 }
-                // A week mask's default is the tuple of seven Booleans Python writes, which the
-                // builder gives where none is: no value of the argument kind, a list of Booleans,
-                // parses it.
-                (Kind::Boolean, DefaultValue::Other) => {
-                    assert!(parameter.shape() == Shape::Many, "{context}");
+                // A list of Booleans, as a week mask is.
+                (Kind::Boolean, DefaultValue::Booleans(_)) => {
+                    assert_eq!(parameter.shape(), Shape::Many, "{context}");
                 }
                 (_, DefaultValue::Other) => panic!("{context}: a default that is not read"),
                 (_, DefaultValue::Required) => {
@@ -284,7 +297,8 @@ fn every_default_of_the_inventory_that_python_writes_as_a_literal_is_read() {
             // tuple or a list begins with something else. What is not parsed must not be one.
             let literal = first.is_ascii_digit() || matches!(first, '-' | '+' | '.' | '\'' | '"');
             // The names that are parsed are `math.e`, as the float it is, and the two constants
-            // of `scan_csv`, as their integers. `NO_DEFAULT` is parsed as unset.
+            // of `scan_csv`, as their integers. `NO_DEFAULT` is parsed as unset. The one tuple
+            // that is parsed is the week mask, as its Booleans.
             let literal = literal
                 || matches!(
                     python,
@@ -296,7 +310,13 @@ fn every_default_of_the_inventory_that_python_writes_as_a_literal_is_read() {
                 !literal
                     && !matches!(
                         python,
-                        "None" | "NO_DEFAULT" | "True" | "False" | "()" | "{}"
+                        "None"
+                            | "NO_DEFAULT"
+                            | "True"
+                            | "False"
+                            | "()"
+                            | "{}"
+                            | "(True, True, True, True, True, False, False)"
                     ),
                 "{} {name}={python}: read as {value:?}",
                 item.id

@@ -51,7 +51,8 @@ pub enum Setting {
 /// What the parameter holds when it is not given, as a setting, or `None`
 /// where it must be given, where Polars decides, or where the default is
 /// not a value the engine reads: a numeric or string default is that, a
-/// Boolean is a Boolean, and the string of a choice is its word.
+/// Boolean is a Boolean, a tuple of Booleans is a list of them, and the string
+/// of a choice is its word.
 #[must_use]
 pub fn default_setting(parameter: &Parameter) -> Option<Setting> {
     match parameter.default().value() {
@@ -63,6 +64,9 @@ pub fn default_setting(parameter: &Parameter) -> Option<Setting> {
         } else {
             Setting::String(value)
         }),
+        DefaultValue::Booleans(values) => Some(Setting::List(
+            values.into_iter().map(Setting::Boolean).collect(),
+        )),
         DefaultValue::Required
         | DefaultValue::Unset
         | DefaultValue::Empty
@@ -90,13 +94,18 @@ pub(crate) fn starts_left_out(parameter: &Parameter) -> bool {
 /// given and pairs with no entry; a Boolean parameter is set to the opposite
 /// of its default, or `true` where Polars decides; a choice is set to its
 /// first word that is not the default; anything else is still to be given.
+/// A list whose default is Booleans, as `week_mask` is, is the exception: it is
+/// set to that default, written in full, and each item is then the person's to
+/// change.
 ///
 /// Where a Boolean or a choice stands beside other options, which words Polars
 /// allows is for the option table to say: see `allowed::option_offers`.
 #[must_use]
 pub(crate) fn start_setting(parameter: &Parameter) -> Setting {
     if parameter.shape() == Shape::Many {
-        return Setting::List(vec![Setting::ToGive]);
+        return default_setting(parameter)
+            .filter(|setting| matches!(setting, Setting::List(_)))
+            .unwrap_or_else(|| Setting::List(vec![Setting::ToGive]));
     }
     match parameter.kind() {
         Kind::Pairs(..) | Kind::ColumnDtypes => Setting::Pairs(Vec::new()),

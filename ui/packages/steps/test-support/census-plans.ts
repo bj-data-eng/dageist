@@ -716,6 +716,8 @@ function defaultOf(word: string): unknown {
       return { kind: word, value: 1.5 };
     case 'string':
       return { kind: word, value: 'a' };
+    case 'booleans':
+      return { kind: word, values: [true, false] };
     default:
       return null;
   }

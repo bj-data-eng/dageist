@@ -676,6 +676,7 @@
     "integer",
     "float",
     "string",
+    "booleans",
     "empty",
     "other"
   ],

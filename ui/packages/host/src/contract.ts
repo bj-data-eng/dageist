@@ -154,8 +154,9 @@ export type ShapeView =
 /**
  * What a parameter holds when it is not given, mirroring `DefaultView` in
  * crates/dageist-tauri/src/catalogue.rs. `none` is Python's `None`: unset,
- * which leaves the choice to Polars. `empty` is an empty `*` or `**`
- * parameter. `other` is a default the engine does not parse as a value.
+ * which leaves the choice to Polars. `booleans` is a tuple of Booleans, as
+ * that of `week_mask` is. `empty` is an empty `*` or `**` parameter. `other`
+ * is a default the engine does not parse as a value.
  */
 export type DefaultView =
   | { readonly kind: 'required' }
@@ -164,6 +165,7 @@ export type DefaultView =
   | { readonly kind: 'integer'; readonly value: number }
   | { readonly kind: 'float'; readonly value: number }
   | { readonly kind: 'string'; readonly value: string }
+  | { readonly kind: 'booleans'; readonly values: readonly boolean[] }
   | { readonly kind: 'empty' }
   | { readonly kind: 'other' };
 

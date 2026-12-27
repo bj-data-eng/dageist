@@ -131,7 +131,8 @@ impl Document {
     /// set to its initial value: the catalogue's first value for it, which
     /// for a Boolean or a choice is the word that differs from its default and
     /// that Polars allows beside the options already set, and for a list a
-    /// list of one that is still to be given. An option that is already given
+    /// list of one that is still to be given, or the whole default of a list of
+    /// Booleans. An option that is already given
     /// stays as it is. The call is the step itself, or the root or a method
     /// of an expression.
     ///

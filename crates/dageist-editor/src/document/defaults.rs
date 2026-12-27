@@ -21,8 +21,9 @@ use super::model::{Step, admitted_entry};
 /// rows, as `shift`'s `n` does, its default is an integer and the expression
 /// is that integer alone, as `polars.lit` makes it. A list or pairs are
 /// when they are empty where the default is the empty `*` or `**`
-/// parameter. The list a parameter that holds one value for each item of
-/// another holds is when it has one value for each of those items and every
+/// parameter. A list of Booleans is when it holds those of a default that is a
+/// tuple of Booleans, as `week_mask`'s is. The list a parameter that holds one value for each item
+/// of another holds is when it has one value for each of those items and every
 /// value is; a list of another length is refused by Polars and is never the
 /// default. No other argument is: a column, a dtype and a table never are, and a
 /// hole is not given yet.
@@ -49,7 +50,17 @@ fn is_default_for(call: &Call, entry: &Entry, parameter: &str) -> bool {
             items.len() == key_count(call, entry, of)
                 && items.iter().all(|item| equals(item, &default, Role::Plain))
         }
-        (Value::List(items), _) => items.is_empty() && default == DefaultValue::Empty,
+        (Value::List(items), _) => match default {
+            DefaultValue::Empty => items.is_empty(),
+            DefaultValue::Booleans(expected) => items
+                .iter()
+                .map(|item| match item {
+                    Value::Boolean(value) => *value,
+                    _ => None,
+                })
+                .eq(expected.into_iter().map(Some)),
+            _ => false,
+        },
         (Value::Pairs(pairs), _) => pairs.is_empty() && default == DefaultValue::Empty,
         (value, _) => equals(value, &default, found.role()),
     }
