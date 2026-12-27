@@ -25,6 +25,15 @@ fn parameter(entry_id: &str, name: &str) -> &'static dageist_catalog::Parameter 
         .unwrap_or_else(|| panic!("{entry_id} has {name}"))
 }
 
+/// The default of `week_mask`: Monday to Friday are business days.
+fn working_week() -> Setting {
+    Setting::List(
+        [true, true, true, true, true, false, false]
+            .map(Setting::Boolean)
+            .to_vec(),
+    )
+}
+
 fn word(text: &str) -> Setting {
     Setting::Word(text.to_owned())
 }
@@ -85,6 +94,8 @@ fn a_parameter_holds_when_it_is_not_given_what_polars_gives_it() {
         ),
         ("LazyFrame.fill_nan", "value", None),
         ("LazyFrame.drop_nulls", "subset", None),
+        // `is_business_day(week_mask=(True, True, True, True, True, False, False))`.
+        ("Expr.dt.is_business_day", "week_mask", Some(working_week())),
     ];
     for (entry_id, name, expected) in cases {
         assert_eq!(
@@ -96,8 +107,10 @@ fn a_parameter_holds_when_it_is_not_given_what_polars_gives_it() {
 }
 
 #[test]
-fn a_parameter_that_is_added_is_set_to_a_value_that_differs_from_its_default() {
+fn a_parameter_that_is_added_is_set_to_a_value_that_differs_from_its_default_except_a_week_mask() {
     let cases = [
+        // No other week is the likely one, so a week mask is set to its default, written in full.
+        ("Expr.dt.is_business_day", "week_mask", working_week()),
         // A Boolean parameter is set to the opposite of its default, and `true` where Polars
         // decides.
         ("LazyFrame.sort", "descending", Setting::Boolean(true)),

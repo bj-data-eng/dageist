@@ -124,6 +124,29 @@ fn a_list_and_pairs_are_at_the_default_when_they_are_empty_and_the_default_is_em
 }
 
 #[test]
+fn a_week_mask_is_at_the_default_when_it_is_monday_to_friday() {
+    // `is_business_day(*, week_mask=(True, True, True, True, True, False, False), holidays=())`
+    let masked = |days: &[bool]| {
+        let mask = many(days.iter().copied().map(boolean).collect());
+        defaulted(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![col_then(
+                "d",
+                vec![call("Expr.dt.is_business_day", json!({ "week_mask": mask }))],
+            )]) }),
+        )])
+    };
+    assert_eq!(
+        masked(&[true, true, true, true, true, false, false]),
+        ["exprs/item 0/method 0/week_mask"]
+    );
+    assert!(masked(&[true, true, true, true, true, true, false]).is_empty());
+    assert!(masked(&[true, true, true, true, true]).is_empty());
+    assert!(masked(&[]).is_empty());
+}
+
+#[test]
 fn a_single_boolean_for_every_key_is_at_the_default_when_it_equals_it() {
     let sort = |descending: Json| {
         is_default(

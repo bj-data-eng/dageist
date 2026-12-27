@@ -215,6 +215,22 @@ fn the_options_of_an_entry_come_with_their_default_and_the_words_it_may_be_set_t
 }
 
 #[test]
+fn a_list_of_booleans_has_no_word_and_is_not_among_the_options() {
+    // `week_mask` holds a Boolean for each day of the week, so no one word sets it.
+    for id in [
+        "Expr.dt.add_business_days",
+        "Expr.dt.is_business_day",
+        "polars.business_day_count",
+    ] {
+        let offers = option_offers(entry(id), &[]);
+        assert!(
+            offers.iter().all(|offer| offer.parameter() != "week_mask"),
+            "{id}: {offers:?}"
+        );
+    }
+}
+
+#[test]
 fn a_boolean_without_effect_on_a_pattern_literal_is_in_the_signature_and_is_not_offered() {
     use dageist_catalog::Kind;
     let parameter_names = |id: &str| -> Vec<&'static str> {
