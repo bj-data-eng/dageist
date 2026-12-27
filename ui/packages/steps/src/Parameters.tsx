@@ -89,6 +89,7 @@ import {
   defaultWordOf,
   isRequired,
   isWrongColumn,
+  itemOffers,
   newColumnKeyOf,
   oneControlOf,
   pairsJoiner,
@@ -936,12 +937,14 @@ interface OneProps {
 
 /** What drawing an argument that is an item of a list needs to know besides. */
 interface ItemProps {
+  /** Whether the item can be taken out of the list. An expression always can. */
+  readonly removable: boolean;
   /** Takes the item out of the list. */
   readonly onRemove: () => void;
 }
 
 /** Draws an item of a list, whose word offers what can be done to the item. */
-function ItemDrawing({ onRemove, ...one }: OneProps & ItemProps): React.JSX.Element {
+function ItemDrawing({ removable, onRemove, ...one }: OneProps & ItemProps): React.JSX.Element {
   // An expression says itself what can be done to it, in the words of what it is.
   if (oneControlOf(one.kind).control === 'expression') {
     return <OneDrawing {...one} item={{ part: 'item', onRemove }} />;
@@ -952,7 +955,9 @@ function ItemDrawing({ onRemove, ...one }: OneProps & ItemProps): React.JSX.Elem
         {
           part: 'kindItem',
           made: {
-            remove: { label: `Remove the item of ${one.parameter.shown}`, onPress: onRemove },
+            remove: removable
+              ? { label: `Remove the item of ${one.parameter.shown}`, onPress: onRemove }
+              : null,
           },
         },
       ]}
@@ -1106,11 +1111,14 @@ interface ListProps {
   readonly around: Surroundings;
   /** The brackets that what it holds stands in, or `null` for none. */
   readonly brackets: BracketKind | null;
-  /** Whether another argument follows on the line: the comma stands before the faint `+`. */
+  /** Whether another argument follows on the line: the comma stands before the faint `+`, if there is one. */
   readonly comma: boolean;
 }
 
-/** Draws several of one kind, in order: each can be taken away, and a faint word adds another. */
+/**
+ * Draws several of one kind, in order: each can be taken away, and a faint word adds another, except
+ * where a list of a fixed length is full.
+ */
 function ManyDrawing({
   parameter,
   argument,
@@ -1162,6 +1170,8 @@ function ManyDrawing({
   const isEmptyList =
     argument !== undefined && items.length === 0 && parameter.default.kind !== 'empty';
   const drawnBrackets = isEmptyList ? 'list' : brackets;
+  // An item that waits for its value counts as one that the list holds.
+  const { add, remove } = itemOffers(parameter, items.length + (drafting ? 1 : 0));
   return (
     <Ordered
       list={`items:${step.id}:${pathKey(path)}`}
@@ -1186,6 +1196,7 @@ function ManyDrawing({
             describedAs={describe(parameter)}
             around={around}
             openId={open(at)}
+            removable={remove}
             onRemove={() => {
               // The last item of an option takes the option with it, as the last column does.
               if (items.length === 1 && goesAwayEmpty(parameter)) void edits.clearArgument(path);
@@ -1209,6 +1220,7 @@ function ManyDrawing({
             describedAs={describe(parameter)}
             around={around}
             openId={open(items.length)}
+            removable
             onRemove={() => {
               drafts.clear(draftAt);
             }}
@@ -1222,24 +1234,26 @@ function ManyDrawing({
       )}
       {drawnBrackets !== null && <CloseBracket kind={drawnBrackets} />}
       {comma && <Comma />}
-      <Token
-        label="+"
-        tone="ink"
-        look="plain"
-        waits
-        describedAs={`Add an item to ${parameter.shown}`}
-        onPress={() => {
-          fresh.mark(open(items.length));
-          // An expression with no value picked is in the document; any other kind waits for its
-          // value.
-          if (canBeLeftUnpicked(kind)) {
-            if (argument === undefined) void edits.setArgument(path, listArgument([HOLE]));
-            else void edits.insertItem(path, items.length, HOLE);
-          } else {
-            drafts.set(draftAt, { kind: 'item', location: { step: step.id, path } });
-          }
-        }}
-      />
+      {add && (
+        <Token
+          label="+"
+          tone="ink"
+          look="plain"
+          waits
+          describedAs={`Add an item to ${parameter.shown}`}
+          onPress={() => {
+            fresh.mark(open(items.length));
+            // An expression with no value picked is in the document; any other kind waits for its
+            // value.
+            if (canBeLeftUnpicked(kind)) {
+              if (argument === undefined) void edits.setArgument(path, listArgument([HOLE]));
+              else void edits.insertItem(path, items.length, HOLE);
+            } else {
+              drafts.set(draftAt, { kind: 'item', location: { step: step.id, path } });
+            }
+          }}
+        />
+      )}
     </Ordered>
   );
 }

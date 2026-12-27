@@ -90,7 +90,9 @@ form also leaves out the name of a further argument that Python needs, which the
   value for every key is written once.
 - **Booleans:** They are `True` and `False`. A `week_mask` is added as its default, written in full: a
   Boolean for each of the seven days, Monday first. A click on a Boolean opens the list of `True` and
-  `False`, and a pick there changes that day.
+  `False`, and a pick there changes that day. The editor keeps the mask at seven days: it takes no day
+  away and draws no faint `+` after the last one. For a mask of another length, which a document can
+  hold, it offers only what brings the mask to seven.
 - **An argument that is not given:** It is not written. The list of the name of the method adds it,
   and takes it away again, but not an argument that the method needs. An option that is not starred
   goes away with its last item or column. Where the editor draws such an option that a document

@@ -285,6 +285,34 @@ export function typedNewColumn(
   return typed;
 }
 
+/**
+ * Returns how many items the list that `parameter` holds has, or `null` where it holds any number.
+ * A list whose default is Booleans has as many as its default: `week_mask` holds one for each day
+ * of the week, and the engine refuses another number of them.
+ */
+function fixedLengthOf({ default: held }: Pick<ParameterView, 'default'>): number | null {
+  return held.kind === 'booleans' ? held.values.length : null;
+}
+
+/** What the editor offers on the items of a list. */
+export interface ItemOffers {
+  /** Whether another item can be added. */
+  readonly add: boolean;
+  /** Whether an item can be taken away. */
+  readonly remove: boolean;
+}
+
+/**
+ * Returns what is offered on the items of a list of `parameter` that has `count` of them. A list of
+ * a fixed length takes an item only while it lacks one, and loses one only while it has too many.
+ */
+export function itemOffers(parameter: Pick<ParameterView, 'default'>, count: number): ItemOffers {
+  const length = fixedLengthOf(parameter);
+  return length === null
+    ? { add: true, remove: true }
+    : { add: count < length, remove: count > length };
+}
+
 /** Returns whether a call must be given `parameter`. */
 export function isRequired(parameter: ParameterView): boolean {
   return parameter.default.kind === 'required';

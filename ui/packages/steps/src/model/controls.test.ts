@@ -6,6 +6,7 @@ import { decodeCatalogue } from '@dageist/host';
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
 import {
   controlOf,
+  itemOffers,
   defaultWordOf,
   isWrongColumn,
   methodListParameters,
@@ -166,6 +167,37 @@ describe('what an option waits for', () => {
   it('is a word for one value for each key, and none for a list of Booleans', () => {
     expect(startsWithEngineWord(parameterOf('Expr.sort_by', 'descending'))).toBe(true);
     expect(startsWithEngineWord(parameterOf('Expr.dt.is_business_day', 'week_mask'))).toBe(false);
+  });
+});
+
+describe('the items of a list', () => {
+  const mask = parameterOf('Expr.dt.is_business_day', 'week_mask');
+  const names = parameterOf('Expr.struct.rename_fields', 'names');
+
+  it('are full at seven for a week mask, and for no other list', () => {
+    const full = catalogue.entries.flatMap(({ id, parameters }) =>
+      parameters
+        .filter((parameter) => !itemOffers(parameter, 7).add)
+        .map(({ name }) => `${id} ${name}`),
+    );
+    expect(full).toEqual([
+      'Expr.dt.add_business_days week_mask',
+      'Expr.dt.is_business_day week_mask',
+      'polars.business_day_count week_mask',
+    ]);
+  });
+
+  it('can be added and taken away where the list holds any number', () => {
+    for (const count of [0, 1, 7, 8]) {
+      expect(itemOffers(names, count)).toEqual({ add: true, remove: true });
+    }
+  });
+
+  it('are only brought to the number that a list of a fixed length holds', () => {
+    expect(itemOffers(mask, 0)).toEqual({ add: true, remove: false });
+    expect(itemOffers(mask, 6)).toEqual({ add: true, remove: false });
+    expect(itemOffers(mask, 7)).toEqual({ add: false, remove: false });
+    expect(itemOffers(mask, 8)).toEqual({ add: false, remove: true });
   });
 });
 
