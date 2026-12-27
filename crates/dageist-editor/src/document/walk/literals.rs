@@ -381,8 +381,8 @@ pub(super) fn literal_after(
 /// A call keeps the literal dynamic where the tables give back the dtype it follows: Polars keeps
 /// the dynamic literal through a call as it keeps its dtype, and a call that turns an integer into
 /// a float settles it, as one that turns it into a string does. An operand the
-/// literal adapts to settles it where that is typed, and leaves it open where it is open too. The
-/// last value of a condition is open where every value of the condition is. A field read from a
+/// literal adapts to settles it where that is typed, and leaves it open where it is open too. A
+/// condition is open where every value it has so far is. A field read from a
 /// struct that holds a dynamic literal is dynamic, which the call's own words say where it stands
 /// in a key; what else follows such a struct, as the string it is encoded as does, is not.
 pub(super) fn dynamic_after(
@@ -405,7 +405,7 @@ pub(super) fn dynamic_after(
         return Ok(true);
     }
     match entry.id().as_str() {
-        "Then.otherwise" | "ChainedThen.otherwise" => {
+        "When.then" | "ChainedWhen.then" | "Then.otherwise" | "ChainedThen.otherwise" => {
             return Ok(!values_dynamic.is_empty() && values_dynamic.iter().all(|dynamic| *dynamic));
         }
         _ if entry.applies() == Applies::Condition => return Ok(false),

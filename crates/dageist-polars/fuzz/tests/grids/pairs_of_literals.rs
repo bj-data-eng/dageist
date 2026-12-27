@@ -758,6 +758,93 @@ fn known_beside_another_dtype() -> Vec<Known<Kind>> {
     ]
 }
 
+/// The values of a condition that are literals without an explicit dtype.
+const INTEGERS: [&str; 3] = [
+    "an integer literal",
+    "a sum of integer literals",
+    "an integer literal through abs",
+];
+const FLOATS: [&str; 2] = [
+    "a float literal",
+    "a sum of a float literal and an integer one",
+];
+
+/// The other values of a condition that have another dtype than `value`, which is one of an axis
+/// of [`values`], and that it does not adapt to.
+fn of_another_dtype(value: &str) -> Vec<&'static str> {
+    let numeric = ["an Int32 literal", "an Int8 column"];
+    let others = ["a Date column", "a List column"];
+    let mut found: Vec<&str> = others.into_iter().filter(|other| *other != value).collect();
+    if FLOATS.contains(&value) {
+        found.extend(numeric);
+    } else if numeric.contains(&value) {
+        found.extend(FLOATS);
+        found.extend(numeric.into_iter().filter(|other| *other != value));
+    } else if others.contains(&value) {
+        found.extend(numeric);
+        found.extend(INTEGERS);
+        found.extend(FLOATS);
+    }
+    found
+}
+
+fn known_of_conditions() -> Vec<Known<Kind>> {
+    let mut known = Vec::new();
+    for (value, _) in values("then").iter() {
+        let pair = || {
+            Pattern::new()
+                .is("then", value)
+                .one_of("otherwise", of_another_dtype(value))
+        };
+        known.push(
+            Known::new(
+                Kind::CannotTellPolarsAllows,
+                pair(),
+                "the two values have two dtypes, and Polars gives their supertype, which the \
+                 tables do not say",
+            )
+            .saying("is not known"),
+        );
+        if !INTEGERS.contains(&value) && !FLOATS.contains(&value) {
+            known.push(
+                Known::new(
+                    Kind::PolarsRefusesOnly,
+                    pair(),
+                    "both values have an explicit dtype and no supertype, for which Polars refuses \
+                     the condition at execution. The walk has no rule for it, and the tables \
+                     measured conditions of one dtype",
+                )
+                .saying("failed to determine supertype"),
+            );
+        }
+    }
+    let literals = || [INTEGERS.as_slice(), FLOATS.as_slice()].concat();
+    let of_literals = || {
+        Pattern::new()
+            .one_of("then", literals())
+            .one_of("otherwise", literals().into_iter().chain(["nothing"]))
+            .is("added", "nothing")
+    };
+    known.extend([
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            of_literals().contains_one_of("context", ["condition.value"]),
+            "the condition is a value beside a null in another condition. Polars gives the literal \
+             there, and the walk does not tell the dtype of a condition of a literal and a null \
+             (#227)",
+        )
+        .saying("the dtype the arguments decide is not known"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            of_literals().is("context", "join_left"),
+            "the walk judges each key apart, so where a key holds an unresolved literal it cannot \
+             tell the key, though Polars matches the two keys, which hold the same condition",
+        )
+        .saying("keeps a dynamic dtype"),
+    ]);
+    known
+}
+
 fn known_of_pairs_beside_a_column() -> Vec<Known<Kind>> {
     let mut known = vec![known_of_a_strict_replacement()];
     known.extend(known_of_index_of());
@@ -901,5 +988,5 @@ fn a_call_of_two_literals_without_an_explicit_dtype_is_what_polars_says_at_the_r
 
 #[test]
 fn a_condition_of_literals_without_an_explicit_dtype_gives_the_dtype_polars_gives() {
-    condition_verdicts().assert_agree(&[], 1_000);
+    condition_verdicts().assert_agree(&known_of_conditions(), 1_000);
 }

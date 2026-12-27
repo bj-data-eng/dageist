@@ -1210,6 +1210,7 @@ impl Walker<'_> {
             // gives is typed. A list keeps what it gathers through the calls that give
             // a list back.
             for_lookup = match followed_for_lookup {
+                _ if dynamic && entry.applies() == Applies::Condition => ForLookup::Dynamic,
                 ForLookup::Dynamic
                     if matches!(method.entry_id(), "Expr.implode" | "Expr.repeat_by")
                         || reshape_dimensions(method).is_some_and(|given| given.len() > 1) =>
@@ -1297,6 +1298,15 @@ impl Walker<'_> {
             cur = next;
             calls.push(walked_call);
             self.path.pop();
+        }
+        // A condition that has no `otherwise` and holds a numeric literal without an explicit dtype
+        // beside a value of another dtype has no dtype to give, and Polars may find none for the
+        // two.
+        if let Cur::Condition { values, .. } = &cur
+            && unify(values).is_none()
+            && values.iter().any(|(_, literal)| literal.is_some())
+        {
+            last_end = Some(Ending::NotKnown(Unknown::TheResultsDtype));
         }
         // An expression that goes on from a connected list and still gives a count of its values is
         // the values of another table, which the words of a refusal of it say.
@@ -1571,7 +1581,7 @@ impl Walker<'_> {
                 literal_without_dtype: None,
                 adapts_as: literal_of_all(values.iter().map(|(_, literal)| *literal)),
                 dynamic,
-                dynamic_in_supertype: false,
+                dynamic_in_supertype: dynamic,
                 gathered_dynamic: false,
                 // A condition that is given one value for each group, and gives one for each, as
                 // its predicates and its values are scalars, is a scalar in a group and in a key
@@ -2853,6 +2863,11 @@ impl Walker<'_> {
                                 *last_end = Some(refreshed.can_end().clone());
                             }
                             walked_call.verdict = Some(again);
+                        }
+                        // A numeric literal without an explicit dtype beside a value of another
+                        // dtype, for which Polars may find no supertype.
+                        if dtype.is_none() && values.iter().any(|(_, literal)| literal.is_some()) {
+                            *last_end = Some(Ending::NotKnown(Unknown::TheResultsDtype));
                         }
                         return Ok((
                             Cur::Value {
