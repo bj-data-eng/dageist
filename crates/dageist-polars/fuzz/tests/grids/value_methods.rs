@@ -884,6 +884,14 @@ pub(super) fn known_arguments() -> Vec<Known<Kind>> {
     .into()
 }
 
+/// The cells of `method` where an integer literal without an explicit dtype follows another.
+fn two_literals(method: &'static str) -> Pattern {
+    Pattern::new()
+        .is("method", method)
+        .is("receiver", "a dynamic integer")
+        .contains_one_of("operand", [" as none"])
+}
+
 /// The operands, a numeric literal at an edge and the other expression of a method, that the walk
 /// and Polars read apart.
 pub(super) fn known_operands() -> Vec<Known<Kind>> {
@@ -936,6 +944,18 @@ pub(super) fn known_operands() -> Vec<Known<Kind>> {
              data decide, which is neither a scalar nor the table's rows: stricter by design",
         )
         .saying("rule values-meet-in-count"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            two_literals("Expr.x_log_y"),
+            super::pairs_of_literals::TWO_WIDTHS,
+        )
+        .saying("expects inputs of the same dtype"),
+        Known::new(
+            Kind::PolarsPanicked,
+            two_literals("Expr.truncdiv"),
+            super::pairs_of_literals::TWO_WIDTHS,
+        )
+        .saying("cannot get ref"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()

@@ -23,11 +23,11 @@
 
 use dageist_catalog::allowed::{Context, Outer, Representative, is_numeric};
 use dageist_catalog::{Entry, Kind as ParameterKind, Role};
-use dageist_fuzz::grid::{Choices, Grid, Scale, Verdicts};
+use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes::{self, Does, Param};
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{call, column_call, expression_from, many};
-use dageist_polars_fuzz::judge::{Case, Connections, Depth, Outcome, Question};
+use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::world::{Column, World};
 use serde_json::{Value, json};
@@ -422,14 +422,271 @@ fn kept_literal_beside_another_dtype_verdicts() -> Verdicts<Outcome> {
         .judge(|point| question.judge(point.case()))
 }
 
+/// What the walk and Polars say of an element of another dtype than the literal it is looked up in.
+fn known_of_index_of() -> [Known<Kind>; 2] {
+    let index_of = || Pattern::new().is("method", "Expr.index_of(element)");
+    [
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            index_of(),
+            "Polars casts neither of a float and an integer literal without an explicit dtype to \
+             the other without a loss, and refuses `index_of` at schema resolution. The tables \
+             allow a typed `Int32` or `Int64` element in floats (#504)",
+        )
+        .saying_one_of(&["losslessly to dyn float", "losslessly from dyn float"]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            index_of(),
+            "one of two integer literals without an explicit dtype is out of the range of `Int32`. \
+             Polars resolves the schema of `index_of` and refuses it at execution, because \
+             `search_sorted` takes no `Int32` beside an `Int64`. The walk refuses it by the tables, \
+             where Polars refuses the typed dtypes at schema resolution (#504)",
+        )
+        .saying("cannot cast losslessly from i64 to i32"),
+    ]
+}
+
+/// What `replace_strict` gives where its new value is a literal without an explicit dtype.
+fn known_of_a_strict_replacement() -> Known<Kind> {
+    Known::new(
+        Kind::CannotTellPolarsAllows,
+        Pattern::new().is("method", "Expr.replace_strict(old)"),
+        "a strict replacement gives the dtype of its new value, which the grid gives as a numeric \
+         literal without an explicit dtype. The walk does not tell the dtype of such a literal as a \
+         new value, after a typed column either (#227)",
+    )
+    .saying("is not known")
+}
+
+/// The scalar that a method takes beside a literal, given as a column.
+fn known_of_a_column_that_extends() -> Known<Kind> {
+    Known::new(
+        Kind::PolarsRefusesOnly,
+        Pattern::new()
+            .is("outer", "Expr.extend_constant(value)")
+            .is("order", "the literal first"),
+        "Polars requires a scalar value for `extend_constant`, and the grid gives it a column. The \
+         walk does not reach the scalar check where the receiver is a literal without an explicit \
+         dtype",
+    )
+    .saying("must be a scalar value")
+}
+
+fn known_of_pairs() -> Vec<Known<Kind>> {
+    let mut known = vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("context", "filter > condition.value"),
+            "the walk refuses a condition that gives the predicate of a filter and a null for the \
+             other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars \
+             takes the condition as a Boolean, and the call is not why it is refused",
+        )
+        .saying("rule filter-predicate-is-boolean"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().is("context", "join_left"),
+            "the walk judges each key apart, so where a key holds an unresolved literal it cannot \
+             tell the key, though Polars matches the two keys, which hold the same pair",
+        )
+        .saying("keeps a dynamic dtype"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.shift(fill_value)")
+                .is("context", "join_left"),
+            "a key made wholly of literals is a scalar that Polars takes whole whatever methods it \
+             holds, and the walk refuses a shift, which is not elementwise",
+        )
+        .saying("must be elementwise"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.shift(fill_value)")
+                .one_of(
+                    "context",
+                    [
+                        "aggregate > over.order_by",
+                        "aggregate > over.partition_by",
+                        "having > over.order_by",
+                        "having > over.partition_by",
+                    ],
+                ),
+            "Polars does not evaluate a key of a window that is made wholly of literals, whatever \
+             methods it holds. The walk refuses a shift there, which is not elementwise: stricter \
+             by design",
+        )
+        .saying("window expression with non-elementwise"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "method",
+                    ["Expr.and_(others)", "Expr.or_(others)", "Expr.xor(other)"],
+                )
+                .contains_one_of("context", ["sort", "over.order_by"]),
+            "one of the two literals is a float, for which Polars has no bitwise operation. Polars \
+             does not evaluate a sort key made wholly of literals, so it does not refuse the call \
+             there. The walk judges the call in each context: stricter by design",
+        )
+        .saying("operation not supported for dtype `f64`"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.or_(others)")
+                .is("context", "filter > over.partition_by"),
+            "the two floats are equal, and Polars simplifies `x | x` to `x` in the predicate of a \
+             filter, a key of a window in it included, before it evaluates the bitwise operation \
+             that it has none of for floats. The walk judges the call in each context: stricter by \
+             design",
+        )
+        .saying("operation not supported for dtype `f64`"),
+        Known::new(
+            Kind::DtypeDiffers,
+            Pattern::new()
+                .is("method", "Expr.extend_constant(value)")
+                .contains_one_of("context", ["aggregate", "having"]),
+            "the grid extends the literal by no value, so it stays one value, which the walk counts. \
+             Polars plans a list of the values for each group whatever the count is, for a typed \
+             literal too",
+        )
+        .saying("Polars gives List("),
+        known_of_a_strict_replacement(),
+    ];
+    known.extend(known_of_index_of());
+    known
+}
+
+/// Two integer literals, one of which is out of the range of `Int32`.
+pub(super) const TWO_WIDTHS: &str = "one of two integer literals without an explicit dtype is out of the \
+     range of `Int32`. Polars resolves the dtype that holds both and then gives each literal the \
+     dtype it has alone at execution, so that the kernel gets an `Int32` and an `Int64`. It casts \
+     the same two literals with explicit dtypes, and a literal beside a column, so it is meant to \
+     accept the call: a Polars bug candidate";
+
+fn known_of_pairs_at_the_rows() -> Vec<Known<Kind>> {
+    let mut known = vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("method", "Expr.append(other)"),
+            TWO_WIDTHS,
+        )
+        .saying("is incompatible with expected type"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("method", "Expr.x_log_y(y)"),
+            TWO_WIDTHS,
+        )
+        .saying("expects inputs of the same dtype"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().is("method", "Expr.truncdiv(other)"),
+            TWO_WIDTHS,
+        )
+        .saying("cannot get ref"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("method", "Expr.floordiv(other)")
+                .is("second", "0"),
+            TWO_WIDTHS,
+        )
+        .saying("cannot get ref"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("method", "Expr.index_of(element)"),
+            "one of two integer literals without an explicit dtype is out of the range of `Int32`, \
+             and `search_sorted` takes no `Int32` beside an `Int64` at execution. The walk refuses \
+             the pairs that the tables refuse and allows the others (#504)",
+        )
+        .saying("search_sorted operation not supported"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("method", "Expr.pow(exponent)"),
+            "Polars casts the exponent of an integer to `UInt32` at execution and refuses a value \
+             that it cannot hold, for a typed exponent too. The walk does not read the value (#224)",
+        )
+        .saying("to `u32` failed"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of(
+                "method",
+                [
+                    "Expr.clip(lower_bound)",
+                    "Expr.clip(upper_bound)",
+                    "Expr.replace(old)",
+                    "Expr.replace(new)",
+                ],
+            ),
+            "Polars casts a bound, an old value and a new value strictly to the dtype of what they \
+             stand beside at execution and refuses a value that this dtype cannot hold, for typed \
+             literals too. The walk does not read the value (#225)",
+        )
+        .saying("failed in column 'literal'"),
+        known_of_a_strict_replacement(),
+    ];
+    if cfg!(debug_assertions) {
+        known.push(
+            Known::new(
+                Kind::PolarsPanicked,
+                Pattern::new().is("method", "Expr.pow(exponent)"),
+                "the power overflows the integer dtype, which panics in a debug build of Polars \
+                 alone. A release build wraps the value",
+            )
+            .saying("attempt to exponentiate with overflow"),
+        );
+    }
+    let [refused_at_the_schema, _] = known_of_index_of();
+    known.push(refused_at_the_schema);
+    known
+}
+
+/// What the walk and Polars say of the dtype that a call gives a literal beside a value that is not
+/// numeric. They say it of a typed number too.
+fn known_beside_another_dtype() -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("outer", "Expr.shift(fill_value)")
+                .is("order", "the column first")
+                .contains_one_of("column", ["Date", "Datetime", "Duration", "Time"]),
+            "Polars panics where a shift keeps some of the rows of a temporal column and fills the \
+             others with a number without an explicit dtype. The walk requires a fill with an \
+             explicit dtype for every shift of such a column: stricter by design",
+        )
+        .saying("moment-is-not-shifted-in-an-open-number"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "String")
+                .is("order", "the literal first"),
+            "the tables were measured with the string 1d, which is not numeric, so they refuse at \
+             execution a numeric string that Polars casts to the dtype of the other operand (#226)",
+        )
+        .saying_one_of(&[
+            "tables of Polars at Execution: conversion from `str`",
+            "tables of Polars at Execution: cannot unpack series of type `str`",
+        ]),
+    ]
+}
+
+fn known_of_pairs_beside_a_column() -> Vec<Known<Kind>> {
+    let mut known = vec![
+        known_of_a_column_that_extends(),
+        known_of_a_strict_replacement(),
+    ];
+    known.extend(known_of_index_of());
+    known
+}
+
 #[test]
 fn a_call_of_two_literals_without_an_explicit_dtype_gives_the_dtype_polars_gives() {
-    pair_verdicts().assert_agree(&[], 100_000);
+    pair_verdicts().assert_agree(&known_of_pairs(), 100_000);
 }
 
 #[test]
 fn a_call_of_two_literals_without_an_explicit_dtype_adapts_to_a_column_as_polars_adapts_it() {
-    pair_beside_a_column_verdicts().assert_agree(&[], 100_000);
+    pair_beside_a_column_verdicts().assert_agree(&known_of_pairs_beside_a_column(), 100_000);
 }
 
 #[test]
@@ -439,10 +696,10 @@ fn a_literal_without_an_explicit_dtype_that_a_call_keeps_adapts_to_a_column_as_p
 
 #[test]
 fn a_call_that_keeps_a_literal_gives_it_a_dtype_beside_what_is_not_numeric_as_polars_does() {
-    kept_literal_beside_another_dtype_verdicts().assert_agree(&[], 1_000);
+    kept_literal_beside_another_dtype_verdicts().assert_agree(&known_beside_another_dtype(), 1_000);
 }
 
 #[test]
 fn a_call_of_two_literals_without_an_explicit_dtype_is_what_polars_says_at_the_rows() {
-    pairs_at_the_rows_verdicts().assert_agree(&[], 5_000);
+    pairs_at_the_rows_verdicts().assert_agree(&known_of_pairs_at_the_rows(), 5_000);
 }

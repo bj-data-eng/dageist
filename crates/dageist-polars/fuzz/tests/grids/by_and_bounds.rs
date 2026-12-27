@@ -1164,17 +1164,6 @@ fn known() -> Vec<Known<Kind>> {
             .saying("not allowed on"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
-                Pattern::new()
-                    .is("dtype", "without an explicit dtype")
-                    .is("between", "a fill with a literal"),
-                "a numeric literal without an explicit dtype that is filled with another numeric \
-                 literal is the supertype of the two, which Polars gives a dtype and the walk \
-                 leaves not known, as it leaves the dtype of such a literal beside another operand \
-                 (#227)",
-            )
-            .saying("the dtype of the expression before `Expr.fill_null` is not known"),
-            Known::new(
-                Kind::CannotTellPolarsAllows,
                 Pattern::new().is("dtype", "as its own dtype").one_of(
                     "between",
                     [

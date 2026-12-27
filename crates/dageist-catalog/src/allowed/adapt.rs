@@ -47,6 +47,35 @@ impl LiteralWithoutDtype {
         matches!(self.0, Numeric::Integer(value) if value < 0)
     }
 
+    /// The dtype Polars gives the literal where nothing beside it has one: an `Int32`, an `Int64`
+    /// for an integer that an `Int32` cannot hold, and a `Float64` for a float.
+    pub fn alone(self) -> Representative {
+        match self.0 {
+            Numeric::Integer(value) if i32::try_from(value).is_ok() => Representative::Int32,
+            Numeric::Integer(_) => Representative::Int64,
+            Numeric::Float => Representative::Float64,
+        }
+    }
+
+    /// The literal without an explicit dtype that Polars gives as the supertype of two: a float
+    /// where one of them is a float, and otherwise an integer that needs the smallest dtype that
+    /// holds both. A negative integer `-n - 1` fits the same signed dtypes as `n`, so it stands for
+    /// a positive one beside a negative one.
+    #[must_use]
+    pub fn joined(self, other: Self) -> Self {
+        match (self.0, other.0) {
+            (Numeric::Integer(first), Numeric::Integer(second)) => {
+                Self(Numeric::Integer(match (first < 0, second < 0) {
+                    (false, false) => first.max(second),
+                    (true, true) => first.min(second),
+                    (true, false) => first.min(-second - 1),
+                    (false, true) => second.min(-first - 1),
+                }))
+            }
+            _ => Self(Numeric::Float),
+        }
+    }
+
     /// Whether the literal fits `class`, as Polars adapts a literal without an explicit
     /// dtype to a column of it: an integer to an integer dtype it fits, and to a float,
     /// and a float to a float.
@@ -302,4 +331,87 @@ pub fn is_required(entry: &Entry, name: &str) -> bool {
         .parameters()
         .iter()
         .any(|parameter| parameter.name() == name && parameter.is_needed())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LiteralWithoutDtype, Representative};
+
+    /// The integer dtypes a value of a literal adapts to, of those of up to 32 bits.
+    fn held_by(literal: LiteralWithoutDtype) -> Vec<Representative> {
+        [
+            Representative::Int8,
+            Representative::Int16,
+            Representative::Int32,
+            Representative::UInt8,
+            Representative::UInt16,
+            Representative::UInt32,
+        ]
+        .into_iter()
+        .filter(|class| literal.fits(*class))
+        .collect()
+    }
+
+    #[test]
+    fn two_integers_join_into_one_that_the_dtypes_that_hold_both_hold() {
+        let edges = [
+            0_i64,
+            1,
+            127,
+            128,
+            255,
+            256,
+            32_767,
+            32_768,
+            65_535,
+            65_536,
+            i64::from(i32::MAX),
+            i64::from(i32::MAX) + 1,
+            i64::from(u32::MAX),
+            i64::from(u32::MAX) + 1,
+            i64::MAX,
+        ];
+        let integers: Vec<i64> = edges
+            .iter()
+            .flat_map(|value| [*value, -*value, -*value - 1])
+            .collect();
+        for &first in &integers {
+            for &second in &integers {
+                let [one, other] = [first, second].map(LiteralWithoutDtype::integer);
+                let both: Vec<Representative> = held_by(one)
+                    .into_iter()
+                    .filter(|class| other.fits(*class))
+                    .collect();
+                assert_eq!(held_by(one.joined(other)), both, "{first} and {second}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_float_joins_any_literal_into_a_float() {
+        let (float, integer) = (
+            LiteralWithoutDtype::float(),
+            LiteralWithoutDtype::integer(1),
+        );
+        for joined in [
+            float.joined(integer),
+            integer.joined(float),
+            float.joined(float),
+        ] {
+            assert_eq!(joined, float);
+            assert_eq!(joined.alone(), Representative::Float64);
+        }
+    }
+
+    #[test]
+    fn an_integer_alone_is_an_int32_or_an_int64() {
+        for (value, class) in [
+            (i64::from(i32::MIN), Representative::Int32),
+            (i64::from(i32::MAX), Representative::Int32),
+            (i64::from(i32::MAX) + 1, Representative::Int64),
+            (i64::MIN, Representative::Int64),
+        ] {
+            assert_eq!(LiteralWithoutDtype::integer(value).alone(), class);
+        }
+    }
 }

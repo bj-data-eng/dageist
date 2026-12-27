@@ -880,13 +880,6 @@ fn known() -> Vec<Known<Kind>> {
              engine refuses (#227, #430)",
         )
         .saying("the dtype of the expression before"),
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new().is("form", "a dynamic literal"),
-            "the form of the receiver is a numeric literal without an explicit dtype, which has no \
-             dtype in the walk, so that it cannot tell what `hist` of it gives (#227)",
-        )
-        .saying("the dtype of the expression before"),
     ]);
     // Each grid of this file holds the same list, and names the cells of some of its lines.
     known.into_iter().map(Known::shared).collect()

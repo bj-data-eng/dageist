@@ -949,14 +949,6 @@ fn known() -> Vec<Known<Kind>> {
             .saying("the dtype of an argument of"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
-                Pattern::new().is("receiver", "a dynamic literal"),
-                "an integer literal without an explicit dtype is a receiver whose dtype the walk \
-                 leaves not known beside another expression, where Polars infers it as `Int32` and \
-                 settles the pair (#227)",
-            )
-            .saying("the dtype of the expression before"),
-            Known::new(
-                Kind::CannotTellPolarsAllows,
                 Pattern::new().contains_one_of("count", [" as none"]),
                 "a float literal without an explicit dtype is a count whose dtype the walk leaves \
                  not known, where Polars truncates it toward zero and reads it as a count (#227)",

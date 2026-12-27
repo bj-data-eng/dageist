@@ -2824,14 +2824,18 @@ fn a_struct_is_no_index_for_a_list_method_as_polars_says() {
     .assert_agree(&known, 8_580);
 }
 
-/// What the walk does not tell of a calculation of numeric literals that stands as an index.
-fn known_calculations() -> Known<Kind> {
+/// An index of an array that a calculation of numeric literals gives.
+fn known_calculated_index_out_of_an_array() -> Known<Kind> {
     Known::new(
-        Kind::Unknown,
-        Pattern::new().contains_one_of("given", ["a calculation", "the difference"]),
-        "a calculation of numeric literals is dynamic: Polars settles its dtype with a supertype, \
-         which the walk does not tell (#227)",
+        Kind::PolarsRefusesOnly,
+        Pattern::new()
+            .starts("call", "Expr.arr.get(index)")
+            .starts("given", "a calculation"),
+        "the calculation gives an index out of the bounds of the array, which Polars refuses at \
+         execution. The walk reads an index that one literal writes, and not the value of a \
+         calculation",
     )
+    .saying("is out of bounds for array")
 }
 
 /// What the walk refuses and Polars takes of a difference of integer literals that goes beyond
@@ -2862,7 +2866,7 @@ fn known_differences_beyond_int64() -> Known<Kind> {
 fn a_calculation_is_an_index_for_a_list_method_as_polars_says() {
     let calls = value_calls(|need| need == Need::IndexOrCount);
     let mut known = known_values();
-    known.push(known_calculations());
+    known.push(known_calculated_index_out_of_an_array());
     given_grid(
         "list-and-array-calculated-indices",
         &[Context::Select],
@@ -2989,7 +2993,6 @@ fn an_array_sliced_as_an_array_by_every_integer_literal_is_what_polars_says() {
 #[test]
 fn an_array_sliced_as_an_array_by_a_column_or_a_calculation_is_what_polars_says() {
     let mut known = known_slices();
-    known.push(known_calculations());
     // An outcome of a release build alone: a build that checks overflow panics at the difference,
     // where the walk and Polars both refuse the cut.
     if cfg!(not(debug_assertions)) {

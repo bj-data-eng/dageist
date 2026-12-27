@@ -10,8 +10,10 @@ use super::counts::{
 use super::gathered::{Parts, has_a_part};
 use super::integers::{Fold, fold_of_a_missing_comparison};
 use super::literals::{
-    ForLookup, dynamic_after, is_an_operand_of_the_receiver, keeps_the_class, list_literal_of,
-    literal_without_dtype, takes_an_operand, widens,
+    ForLookup, adapts_after_a_call, dtype_beside_literals, dynamic_after,
+    is_an_operand_of_the_receiver, is_followed_as_a_literal, keeps_both_dtypes, keeps_the_class,
+    list_literal_of, literal_after, literal_without_dtype, literals_beside, takes_an_operand,
+    widens,
 };
 use super::nulls::{
     Comparisons, is_a_null, is_not_elementwise, keeps_a_null, root_is_a_null,
@@ -124,6 +126,7 @@ impl Walker<'_> {
         let unsaid = Operand {
             dtype: None,
             literal_without_dtype: None,
+            adapts_as: None,
             dynamic: false,
             dynamic_in_supertype: false,
             gathered_dynamic: false,
@@ -887,6 +890,12 @@ impl Walker<'_> {
         // It stays one through the calls that keep it open, until a call settles it or a
         // cumulative sum gives it the dtype it falls back to.
         let mut dynamic_value = dynamic;
+        // The numeric literal without an explicit dtype that the value the expression has so far
+        // is, which adapts to the operand beside it: the root, or what a call of two gives.
+        let mut adapts_as = match expression.root() {
+            Root::Call(root) => literal_without_dtype(root),
+            _ => None,
+        };
         // The `exclude` calls that are part of the selection at the root, and what the method
         // after them follows, which is what the root gives where there is none.
         let excludes = leading_excludes(expression.methods()).len();
@@ -1024,12 +1033,10 @@ impl Walker<'_> {
                 Cur::Value { dtype, .. } => *dtype,
                 _ => None,
             };
-            // The first method follows the root, which is a numeric literal without an
-            // explicit dtype when it is one.
-            let receiver_literal_without_dtype = match expression.root() {
-                Root::Call(root) if at == 0 => literal_without_dtype(root),
-                _ => None,
-            };
+            // The first method follows the root, and a later one what a call gives.
+            let receiver_literal_without_dtype = adapts_as.filter(|literal| {
+                at == 0 || is_followed_as_a_literal(admitted_entry(method), *literal, &arguments)
+            });
             // A condition whose predicates and values are all scalars gives a scalar whether
             // or not Polars drops its predicates, so what follows it need not wait on that.
             // Values that are many are many whether or not Polars drops the predicates.
@@ -1118,6 +1125,17 @@ impl Walker<'_> {
                     reads_no_column: root == RootName::Absent,
                 },
             )?;
+            // What a call gives of such literals has a dtype of its own, and so does the root where
+            // the call after it was not asked.
+            let walked_call = match (receiver_class, receiver_result_length) {
+                (Some(class), Some(result_length))
+                    if receiver_literal_without_dtype.is_some()
+                        && (at > 0 || walked_call.verdict().is_none()) =>
+                {
+                    walked_call.after_a_literal_of(class, result_length)
+                }
+                _ => walked_call,
+            };
             // An aggregate that directly follows a literal at the root of the expression is a value
             // Polars settles as it folds the literal, as it settles the literal that stands alone
             // as a key. An aggregate after a call that kept the literal dynamic keeps it open, as
@@ -1145,15 +1163,31 @@ impl Walker<'_> {
                     .filter(|(name, _)| operand_adapts(entry, name))
                     .all(|(_, operand)| operand.dynamic || operand.literal_without_dtype.is_some())
                 && keeps_the_class(given_class, receiver_class);
-            dynamic = dynamic_after(
-                entry,
-                &arguments,
-                follows_dynamic && !settled_by_an_aggregate,
-                receiver_class,
-                &walked_call,
-                &values_dynamic,
-                self.questions,
-            )?;
+            let beside =
+                receiver_literal_without_dtype.and_then(|_| literals_beside(entry, &arguments));
+            (dynamic, adapts_as) =
+                if let Some((literal, beside)) = receiver_literal_without_dtype.zip(beside) {
+                    let kept = literal_after(entry, literal, &beside, given_class);
+                    (kept.is_some(), kept)
+                } else {
+                    let dynamic = dynamic_after(
+                        entry,
+                        &arguments,
+                        follows_dynamic && !settled_by_an_aggregate,
+                        receiver_class,
+                        &walked_call,
+                        &values_dynamic,
+                        self.questions,
+                    )?;
+                    // A cumulative sum is made on the dtype the literal falls back to, and an array
+                    // that holds the literal is none.
+                    let kept = adapts_as.filter(|literal| {
+                        dynamic
+                            && given_class == Some(literal.alone())
+                            && method.entry_id() != "Expr.cum_sum"
+                    });
+                    (dynamic, kept)
+                };
             // A cumulative sum is made on the dtype the literal falls back to, so that what it
             // gives is typed. A list keeps what it gathers through the calls that give
             // a list back.
@@ -1489,6 +1523,7 @@ impl Walker<'_> {
                     }
                     _ => None,
                 },
+                adapts_as,
                 dynamic,
                 dynamic_in_supertype: for_lookup == ForLookup::Dynamic,
                 gathered_dynamic: for_lookup == ForLookup::Gathered,
@@ -1525,6 +1560,7 @@ impl Walker<'_> {
             } => Operand {
                 dtype: unify(&values),
                 literal_without_dtype: None,
+                adapts_as: None,
                 dynamic,
                 dynamic_in_supertype: false,
                 gathered_dynamic: false,
@@ -1705,7 +1741,24 @@ impl Walker<'_> {
         // adapts to it, as the dtype of that operand where it fits it, or keeps the dtype it has
         // alone, as the base of a power does. Where there is no such operand the tables, measured
         // with typed columns, cannot say what it follows.
+        // Beside another such literal it has the dtype that Polars gives the two.
+        let beside = receiver_literal_without_dtype.and_then(|_| literals_beside(entry, arguments));
+        let follows_a_pair = beside.is_some();
         let cur = match (cur, receiver_literal_without_dtype) {
+            (
+                Cur::Value {
+                    result_length,
+                    count,
+                    taken,
+                    ..
+                },
+                Some(literal),
+            ) if follows_a_pair => Cur::Value {
+                dtype: beside.map(|beside| dtype_beside_literals(entry, literal, &beside)),
+                result_length,
+                count,
+                taken,
+            },
             (
                 Cur::Value {
                     result_length,
@@ -1714,7 +1767,9 @@ impl Walker<'_> {
                     dtype: alone,
                 },
                 Some(literal),
-            ) if takes_an_operand(entry) => {
+            ) if takes_an_operand(entry)
+                && arguments.iter().any(|(name, _)| !is_count(entry, name)) =>
+            {
                 let besides: Vec<(Receiver, &Operand)> = arguments
                     .iter()
                     .filter_map(|(name, operand)| {
@@ -1729,12 +1784,14 @@ impl Walker<'_> {
                     besides
                         .iter()
                         .filter(|(beside, operand)| {
-                            *beside == Receiver::Adapts && operand.literal_without_dtype.is_none()
+                            *beside == Receiver::Adapts && operand.adapts_as.is_none()
                         })
                         .map(|(_, operand)| operand.dtype)
                         .collect::<Option<Vec<_>>>()
                         .and_then(|dtypes| match dtypes.as_slice() {
-                            [dtype] => literal.beside(*dtype),
+                            [dtype, others @ ..] if others.iter().all(|other| other == dtype) => {
+                                literal.beside(*dtype)
+                            }
                             _ => None,
                         })
                 };
@@ -1792,7 +1849,7 @@ impl Walker<'_> {
                         arguments
                             .iter()
                             .filter(|(name, operand)| {
-                                operand.literal_without_dtype.is_none()
+                                operand.adapts_as.is_none()
                                     && receiver_beside(entry, name, literal)
                                         == Some(Receiver::Adapts)
                             })
@@ -1849,7 +1906,11 @@ impl Walker<'_> {
         // what it follows. Its dtype is that of what the method follows where it fits it, and
         // otherwise not known to the tables, unless it counts rows.
         let receiver = match &cur {
-            Cur::Value { dtype, .. } if receiver_literal_without_dtype.is_none() => *dtype,
+            Cur::Value { dtype, .. }
+                if receiver_literal_without_dtype.is_none() || follows_a_pair =>
+            {
+                *dtype
+            }
             _ => None,
         };
         let resolved: Vec<(&str, Option<Representative>, Option<LiteralWithoutDtype>)> = arguments
@@ -1858,13 +1919,25 @@ impl Walker<'_> {
                 let counts = operand.literal_without_dtype.is_some_and(|literal| {
                     literal.is_integer() && !is_refused_as_a_count(entry, name, literal)
                 });
+                let literal = operand.literal_without_dtype.or_else(|| {
+                    operand
+                        .adapts_as
+                        .filter(|_| adapts_after_a_call(entry, name, operand, receiver))
+                });
                 let hidden = entry.applies() == Applies::Expression
-                    && operand.literal_without_dtype.is_some()
+                    && literal.is_some()
                     && !(counts && is_count(entry, name))
                     && !keeps_its_dtype(entry, name);
-                let dtype = if hidden {
-                    operand
-                        .literal_without_dtype
+                let dtype = if hidden && follows_a_pair && operand_adapts(entry, name) {
+                    // Each literal of a pair adapts to the dtype of the two, or keeps its own.
+                    literal.map(|literal| {
+                        receiver
+                            .filter(|_| !keeps_both_dtypes(entry))
+                            .and_then(|receiver| adapted_dtype(entry, name, literal, receiver))
+                            .unwrap_or_else(|| literal.alone())
+                    })
+                } else if hidden {
+                    literal
                         .zip(receiver)
                         .filter(|_| operand_adapts(entry, name))
                         .filter(|(literal, receiver)| {
@@ -1876,11 +1949,7 @@ impl Walker<'_> {
                 } else {
                     operand.dtype
                 };
-                (
-                    name.as_str(),
-                    dtype,
-                    operand.literal_without_dtype.filter(|_| hidden),
-                )
+                (name.as_str(), dtype, literal.filter(|_| hidden))
             })
             .collect();
         let given: Vec<(&str, Representative)> = resolved
@@ -3230,6 +3299,7 @@ mod tests {
         Operand {
             dtype: Some(dtype),
             literal_without_dtype: None,
+            adapts_as: None,
             dynamic: false,
             dynamic_in_supertype: false,
             gathered_dynamic: false,

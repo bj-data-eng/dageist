@@ -790,10 +790,12 @@ fn known_keys() -> Vec<Known<Kind>> {
              Polars leaves it unresolved where the values are floats",
         ),
         refused_for_the_number(
-            Pattern::new().contains_one_of("expression", ["add a dynamic float"]),
-            "the dtype of the sum of two literals without an explicit dtype is unknown to the \
-             walk, so the key is not said to be unresolved, though Polars leaves that sum \
-             unresolved",
+            Pattern::new()
+                .starts("expression", "a condition with both values dynamic")
+                .contains_one_of("expression", ["add a dynamic float"]),
+            "the walk does not know the dtype of the values of a condition of unresolved literals, \
+             and so not that of its sum with another, so the key is not said to be unresolved, \
+             though Polars leaves that sum unresolved",
         ),
         refused_for_the_number(
             Pattern::new().has_one_of("expression", ["Expr.product"]),

@@ -184,22 +184,6 @@ fn known() -> Vec<Known<Kind>> {
              `0` or `1`",
         )
         .saying("rule values-meet-in-count"),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new().one_of(
-                "fill",
-                [
-                    "a dynamic integer, Expr.log",
-                    "a dynamic integer, fill_null with a dynamic literal",
-                    "a dynamic float, fill_null with a dynamic literal",
-                ],
-            ),
-            "Polars refuses to fill a struct of more than one field with the logarithm of an \
-             integer or with the `fill_null` of an unresolved literal, and says it cannot tell \
-             which field to fill; the tables of the schema accept them: a disagreement of the \
-             tables, and no cell of the panic",
-        )
-        .saying("must specify one field in the struct"),
     ]
 }
 

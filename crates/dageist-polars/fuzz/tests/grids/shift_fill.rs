@@ -170,7 +170,7 @@ fn case(point: &Point) -> Result<Case, String> {
 }
 
 fn known() -> Vec<Known<Kind>> {
-    let mut known = vec![
+    vec![
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().one_of("count", ["0", "3", "-3", "100"]),
@@ -194,11 +194,7 @@ fn known() -> Vec<Known<Kind>> {
              tractable",
         )
         .saying("moment-is-not-shifted-in-an-open-number"),
-    ];
-    known.push(super::samples::known_a_sample_given_a_column(
-        Pattern::new().contains_one_of("fill", ["Expr.sample"]),
-    ));
-    known
+    ]
 }
 
 #[test]

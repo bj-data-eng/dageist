@@ -44,10 +44,9 @@
 //! For a call that gives neither or both of its two parameters the one refusal of the walk that
 //! counts is by the rule that holds Python's refusal, and for a literal without an explicit dtype
 //! whose dtype stays unresolved it is by the rule of the unresolved literals, so that no such cell
-//! is agreed on because the walk refuses it for another cause. After a `clip` given a bound with an
-//! explicit dtype and a `pow` given an exponent with an explicit dtype the walk does not refuse by
-//! the rule of the unresolved literals (#459), and `Known` lines name the cells where Polars then
-//! refuses alone.
+//! is agreed on because the walk refuses it for another cause. A `clip` given a bound with an
+//! explicit dtype and a `pow` given an exponent with an explicit dtype leave such a literal
+//! unresolved too.
 //!
 //! What the axes leave out, and why, each on its axis:
 //!
@@ -1011,12 +1010,6 @@ fn literals_of_a_float() -> Vec<String> {
         .collect()
 }
 
-/// The labels of the calls between a literal and the call that give another call an operand with an
-/// explicit dtype.
-fn betweens_with_an_explicit_operand() -> [&'static str; 2] {
-    [CLIP_WITH_AN_EXPLICIT_BOUND, POWER_WITH_AN_EXPLICIT_EXPONENT]
-}
-
 /// What the walk and Polars say apart in the grid of the literals without an explicit dtype.
 fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
@@ -1051,28 +1044,6 @@ fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()
-                .is("dtype", "without an explicit dtype")
-                .is("between", "a fill with a numeric literal"),
-            "a literal without an explicit dtype that is filled with another literal is the \
-             supertype of the two, which Polars gives a dtype and the walk leaves not known, as it \
-             leaves the dtype of such a literal beside another operand (#227)",
-        )
-        .saying("the dtype of the expression before `Expr.fill_null` is not known"),
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new()
-                .is("dtype", "without an explicit dtype")
-                .is("between", "a sum with a numeric literal")
-                .one_of("context", ORDER_KEYS),
-            "a literal without an explicit dtype that is added to another literal is the supertype \
-             of the two, which Polars gives a dtype and the walk leaves not known (#227), so that \
-             it stops before the reinterpretation and does not reach the rule that refuses it, \
-             where Polars does not evaluate the key and accepts it",
-        )
-        .saying("the dtype of the expression before `Expr.add` is not known"),
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new()
                 .is("dtype", "as its own dtype")
                 .is("between", "a cast to Int64")
                 .one_of("literal", literals_of_a_float()),
@@ -1081,33 +1052,6 @@ fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
              is (#258)",
         )
         .saying("the dtype of the expression before `Expr.reinterpret` is not known"),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new()
-                .is("dtype", "without an explicit dtype")
-                .one_of("between", betweens_with_an_explicit_operand()),
-            "Polars leaves the dtype of a literal without an explicit dtype unresolved through a \
-             `clip` given a bound with an explicit dtype and through a `pow` given an exponent of \
-             the dtype the literal falls back to, and refuses the call that follows at schema \
-             resolution or execution, where the walk takes the literal as one with an explicit \
-             dtype after them and does not refuse the call by the rule (#459)",
-        )
-        .saying("cannot reinterpret"),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new()
-                .is("context", "having > over.order_by")
-                .is("dtype", "without an explicit dtype")
-                .one_of("between", betweens_with_an_explicit_operand()),
-            "Polars refuses a window in the predicate of a group whatever literal orders it, as \
-             the values of the group are a list it cannot cast to a Boolean, and the walk refuses \
-             it there by the rule having-gives-one-value; after a literal without an explicit \
-             dtype whose dtype a `clip` given a bound with an explicit dtype or a `pow` given an \
-             exponent with an explicit dtype leaves unresolved, it does not refuse the call by the \
-             rule of the unresolved literals, the one refusal this grid counts of such a literal, \
-             as it takes the literal as one with an explicit dtype after them (#459)",
-        )
-        .saying("cannot cast List type"),
         Known::new(
             Kind::BuildRefusesOnly,
             Pattern::new()

@@ -212,24 +212,6 @@ fn known() -> Vec<Known<Kind>> {
         .saying("values-meet-in-count"),
         Known::new(
             Kind::Stricter,
-            Pattern::new()
-                .one_of(
-                    "count",
-                    [
-                        "a literal sum of 3",
-                        "a literal sum of 0",
-                        "a literal sum of -1",
-                    ],
-                )
-                .is("table", "no rows"),
-            "a table of zero rows has no group to evaluate the order of a window for, which Polars \
-             skips, and the walk refuses the key of a window in an aggregate or a having that \
-             holds a repeat by a count it cannot read as a literal, by the rule \
-             key-is-elementwise: stricter by design, where Polars skips a part",
-        )
-        .saying("key-is-elementwise"),
-        Known::new(
-            Kind::Stricter,
             Pattern::new().is("table", "no rows"),
             "a table of zero rows has no group to evaluate the key of a window for, so that Polars \
              accepts the window, and the walk refuses a key that is not elementwise: stricter by \
