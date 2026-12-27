@@ -54,6 +54,7 @@ import {
   ArgumentCell,
   Picker,
   Word,
+  Remark,
 } from '@dageist/design';
 
 import { PartUnit } from './PartUnit';
@@ -1089,7 +1090,7 @@ function OneDrawing({
         />
       );
     case 'none':
-      return <span className="font-sans text-xs text-wrong">{drawn.why}</span>;
+      return <Remark wrong>{drawn.why}</Remark>;
     default:
       return drawn satisfies never;
   }
@@ -1818,7 +1819,7 @@ export function ParameterDrawing({
     around,
     brackets: bracketsOf(parameter, argument, { named, followed: comma }),
   };
-  // What ends in a faint `+` draws the comma before it, unless a note follows it.
+  // What can end in a faint `+` draws the comma itself, before the `+`, unless a note follows it.
   const inside = comma && note === null;
   let endsInPlus = false;
   const notes = [`${parameter.shown} · ${parameter.hint}`];
@@ -2064,9 +2065,7 @@ export function OptionRows({
               named={named}
               comma={comma}
               note={
-                atDefault?.has(pathKey(path)) === true ? (
-                  <span className="pr-1.5 font-sans text-xs text-muted">same as the default</span>
-                ) : null
+                atDefault?.has(pathKey(path)) === true ? <Remark>same as the default</Remark> : null
               }
             />
           )}

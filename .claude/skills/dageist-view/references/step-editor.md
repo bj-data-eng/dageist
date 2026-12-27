@@ -83,7 +83,8 @@ form also leaves out the name of a further argument that Python needs, which the
 - **Commas:** A comma stands between two things on one line, directly after the first.
 - **Brackets:** Several things of one argument stand in square brackets where the argument has its
   name, or where another argument follows it on the line. One thing stands alone. The arguments of a
-  starred parameter without its name need no brackets.
+  starred parameter without its name need no brackets. A closing bracket stays with the last word
+  before it where a line has room for both.
 - **Dictionaries:** Pairs are `key: value`, and stand in curly brackets under the same rule. A value
   for each key of a sort is written so too, beside its key, though Python takes a list there. One
   value for every key is written once.
@@ -129,9 +130,11 @@ case is a `when` after `otherwise`.
 Several columns in one step, as in Sort table or Select, stay on the row. A list goes to the next
 line whole when only that line has room for it, together with its name where it has one. A list that
 is wider than a line folds to the room there is, with a count of the rest. The first column shows
-beside the count, unless both together are wider than a line.
-[`arrange.ts`](../../../../ui/packages/design/src/arrange.ts) breaks the long expressions and folds
-the lists after each drawing. These items are dragged to another position among those in view:
+beside the count, unless both together are wider than a line. The closing brackets after the list
+count as part of it, but they go to the next line where they would leave no column in view.
+[`arrange.ts`](../../../../ui/packages/design/src/arrange.ts) breaks the long expressions, folds the
+lists and keeps the closing brackets with the word before them after each drawing. These items are
+dragged to another position among those in view:
 
 - A column of such a list.
 - An item of a list of expressions.

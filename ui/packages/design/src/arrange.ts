@@ -3,13 +3,18 @@
  * new name goes to the next line with what it holds, a chain of methods that does not fit on one
  * line has a line for each method, and a list that no line has room for is folded, with a count of
  * the rest. The chains are broken before the lists are folded, since a list has more room in a line
- * of its own.
+ * of its own. The last word before closing brackets holds their room meanwhile, so that a line that
+ * has room for the word with its brackets does not part them. A folded list lets go of the brackets
+ * after it where they would leave no entry of it in view.
  */
 
 import { useLayoutEffect } from 'react';
 
 /** By how many pixels the widths of words that fill a line can add up to more than the line. */
 const INEXACT = 0.05;
+
+/** How many pixels a closing bracket goes into the room round the word before it. */
+const TUCKED = 6;
 
 /** The flows that are arranged once what is being drawn is drawn. */
 const waiting = new WeakSet<Element>();
@@ -38,9 +43,185 @@ export function useArranged(element: Element | null): void {
   });
 }
 
+/** What closing brackets can stand after, the brackets themselves, and the commas and colons. */
+const WORDS = '.dg-token, .dg-token-input, .dg-remark, .dg-open, .dg-close, .dg-tight, .dg-many';
+
+/** Closing brackets side by side in one box, such as a method. */
+interface Run {
+  readonly closers: [HTMLElement, ...HTMLElement[]];
+  /** The outermost box on the line that holds the word before them and not them, or `null` for none. */
+  readonly box: HTMLElement | null;
+  /** What stands directly before them: the word, or the last bracket of the run before. */
+  readonly last: HTMLElement;
+  /** The comma directly after them, or `null` for none. */
+  comma: HTMLElement | null;
+}
+
+/** A word, and the closing brackets directly after it, from the innermost box to the outermost. */
+interface Closed {
+  readonly word: HTMLElement;
+  readonly runs: Run[];
+}
+
+/** Returns whether `word` is a closing bracket that a line can part from what is before it. */
+function isCloser(word: Element): boolean {
+  return (
+    word.classList.contains('dg-close') &&
+    word.previousElementSibling?.classList.contains('dg-open') !== true
+  );
+}
+
 /**
- * Arranges `flow`: moves the new names that a line parts from what they hold, breaks the chains that
- * do not fit on a line, and folds the lists that do not.
+ * Returns the outermost box on the line that `word` is in and `closer`, a bracket after it, is not,
+ * or `null` where there is none. Returns `undefined` where `word` is on lines of its own, which the
+ * bracket stands below.
+ */
+function boxBefore(word: HTMLElement, closer: HTMLElement): HTMLElement | null | undefined {
+  let found: HTMLElement | null = null;
+  for (let box = word.parentElement; box?.contains(closer) === false; box = box.parentElement) {
+    const { display } = getComputedStyle(box);
+    if (display.startsWith('inline-')) {
+      found = box;
+    } else if (display !== 'inline') {
+      // What a box on the line holds is a block in it, and goes where the box goes.
+      const outer = box.parentElement;
+      if (outer === null || getComputedStyle(outer).display !== 'inline-flex') return undefined;
+    }
+  }
+  return found;
+}
+
+/**
+ * Returns every word of `flow` with the closing brackets directly after it. A list that folds is one
+ * word with its own brackets, and so are the brackets of an empty list.
+ */
+function closedWords(flow: Element): readonly Closed[] {
+  const found: Closed[] = [];
+  let closed: Closed | null = null;
+  let last: HTMLElement | null = null;
+  for (const element of flow.querySelectorAll<HTMLElement>(WORDS)) {
+    if (element.parentElement?.closest('.dg-many') !== null) continue;
+    const run: Run | undefined = closed?.runs.at(-1);
+    if (element.classList.contains('dg-tight')) {
+      if (run !== undefined && run.closers.at(-1) === last) run.comma = element;
+      closed = null;
+      continue;
+    }
+    const before = last;
+    last = element;
+    if (!isCloser(element)) {
+      closed = { word: element, runs: [] };
+      continue;
+    }
+    if (closed === null || before === null) continue;
+    const box = boxBefore(closed.word, element);
+    if (box === undefined) {
+      closed = null;
+    } else if (run !== undefined && run.box === box) {
+      run.closers.push(element);
+    } else {
+      if (run === undefined) found.push(closed);
+      closed.runs.push({ closers: [element], box, last: before, comma: null });
+    }
+  }
+  return found;
+}
+
+/** The marks that {@link holdClosers} and {@link settleClosers} leave, and the measures with them. */
+const HOLD_MARKS = ['dgHolds', 'dgBegins', 'dgEnds', 'dgMoved'] as const;
+const HOLD_MEASURES = ['--dg-closers', '--dg-after', '--dg-across', '--dg-down'] as const;
+
+/** Takes from `element` the room that it holds for brackets, or its place in such room. */
+function clearHold(element: HTMLElement): void {
+  for (const mark of HOLD_MARKS) delete element.dataset[mark];
+  for (const measure of HOLD_MEASURES) element.style.removeProperty(measure);
+}
+
+/**
+ * Lets each word before closing brackets in `flow` hold the room for all of them, and returns those
+ * words. The brackets are drawn in that room. Each run goes back from the end of the box before it
+ * to its place in the room, and leaves the room for the runs after it, so no run takes any room.
+ */
+function holdClosers(flow: Element): readonly Closed[] {
+  for (const element of flow.querySelectorAll<HTMLElement>(
+    '[data-dg-holds], [data-dg-begins], [data-dg-ends], [data-dg-moved]',
+  )) {
+    clearHold(element);
+  }
+  const words = closedWords(flow);
+  for (const { word, runs } of words) {
+    let after = runs.reduce((sum, { closers }) => sum + closers.length, 0);
+    word.dataset.dgHolds = '';
+    word.style.setProperty('--dg-closers', String(after));
+    for (const { closers } of runs) {
+      const [first] = closers;
+      const end = closers.at(-1) ?? first;
+      after -= closers.length;
+      first.dataset.dgBegins = '';
+      first.style.setProperty('--dg-closers', String(closers.length));
+      end.dataset.dgEnds = '';
+      for (const element of [first, end]) element.style.setProperty('--dg-after', String(after));
+    }
+  }
+  return words;
+}
+
+/** Returns where the last line of `element` is. */
+function lastBoxOf(element: Element): DOMRect {
+  return [...element.getClientRects()].at(-1) ?? element.getBoundingClientRect();
+}
+
+/** Returns whether `list` had to let go of the brackets after it to show its first entry. */
+function hasLetGo(list: HTMLElement): boolean {
+  return list.style.getPropertyValue('--dg-closers') !== '' && list.dataset.dgHolds === undefined;
+}
+
+/** Returns the room that `word` holds for the brackets after it. */
+function roomHeldBy(word: Element): number {
+  return word.matches('[data-dg-holds]')
+    ? Number.parseFloat(getComputedStyle(word).marginRight)
+    : 0;
+}
+
+/**
+ * Settles the brackets of `words` once the lines of `flow` are arranged. Where a line is too short
+ * for a word with its brackets, the word holds no room, so that it does not wrap within itself for
+ * them, and the brackets go to the next line and not past the edge. Brackets outside the box of the
+ * word are drawn at the last word in it, with the comma after them, where the box ends elsewhere: a
+ * method that wraps has its last word on another line, and WebKit makes some boxes a little too
+ * wide. The brackets keep their place among what is on the line, so nothing else moves.
+ */
+function settleClosers(flow: Element, words: readonly Closed[]): void {
+  const edge = flow.getBoundingClientRect().right + INEXACT;
+  const held = words.filter(({ word, runs }) => {
+    const isWhole = !word.matches('.dg-token, .dg-token-input') || !wraps(word);
+    const room = roomHeldBy(word);
+    if (isWhole && room > 0 && lastBoxOf(word).right + room <= edge) return true;
+    clearHold(word);
+    for (const closer of runs.flatMap(({ closers }) => closers)) clearHold(closer);
+    return false;
+  });
+  const height = Number.parseFloat(getComputedStyle(flow).lineHeight);
+  for (const { box, last, closers, comma } of held.flatMap(({ runs }) => runs)) {
+    if (box === null) continue;
+    const from = closers[0].getBoundingClientRect();
+    const to = lastBoxOf(last);
+    // A bracket is as far into the room round a word as it is after a word on its own line.
+    const across = to.right - TUCKED - from.left;
+    const lines = Math.round((to.top + to.bottom - from.top - from.bottom) / 2 / height);
+    if (lines === 0 && Math.abs(across) < 1) continue;
+    for (const moved of comma === null ? closers : [...closers, comma]) {
+      moved.dataset.dgMoved = '';
+      moved.style.setProperty('--dg-across', `${String(across)}px`);
+      moved.style.setProperty('--dg-down', `${String(lines * height)}px`);
+    }
+  }
+}
+
+/**
+ * Arranges `flow`: keeps closing brackets with the word before them, moves the new names that a line
+ * parts from what they hold, breaks the chains that do not fit on a line, and folds the lists that do
+ * not.
  */
 export function arrange(flow: Element): void {
   // What is dragged stands beside its line, and what it was among keeps its order, until it is put
@@ -58,6 +239,7 @@ export function arrange(flow: Element): void {
   const lists = [...flow.querySelectorAll<HTMLElement>('.dg-many')];
   const paired = [...flow.querySelectorAll<HTMLElement>('.dg-paired')];
   for (const { dataset } of paired) delete dataset.dgUnder;
+  const words = holdClosers(flow);
   arrangeUnits(units, lists);
   for (const pair of paired) {
     if (!lacksRoom(pair)) continue;
@@ -66,6 +248,7 @@ export function arrange(flow: Element): void {
     const isInside = (element: HTMLElement): boolean => pair.contains(element);
     arrangeUnits(units.filter(isInside), lists.filter(isInside));
   }
+  settleClosers(flow, words);
 }
 
 /**
@@ -77,7 +260,11 @@ function arrangeUnits(units: readonly HTMLElement[], lists: readonly HTMLElement
     delete dataset.dgDown;
     delete dataset.dgBroken;
   }
-  for (const list of lists) showFirst(list, Number.POSITIVE_INFINITY);
+  for (const list of lists) {
+    showFirst(list, Number.POSITIVE_INFINITY);
+    // It may have more room than it had when it let go of its brackets.
+    if (hasLetGo(list)) list.dataset.dgHolds = '';
+  }
   for (const unit of units) {
     if (unit.classList.contains('dg-chain')) {
       if (needsLines(unit)) unit.dataset.dgBroken = '';
@@ -124,16 +311,17 @@ function wraps(word: Element): boolean {
 
 /**
  * Returns whether the value of `pair` has too little room beside what says what it is: a word of it
- * wraps within itself, or a list in it shows none of its entries.
+ * wraps within itself, or a list in it shows none of its entries or had to let go of the brackets
+ * after it.
  */
 function lacksRoom(pair: HTMLElement): boolean {
   const value = pair.lastElementChild;
   if (value === null) return false;
   return (
     [...value.querySelectorAll('.dg-token')].some((word) => isDrawn(word) && wraps(word)) ||
-    [...value.querySelectorAll('.dg-many')].some((list) => {
+    [...value.querySelectorAll<HTMLElement>('.dg-many')].some((list) => {
       const entries = [...list.querySelectorAll('[data-dg-entry]')];
-      return entries.length > 0 && !entries.some(isDrawn);
+      return hasLetGo(list) || (entries.length > 0 && !entries.some(isDrawn));
     })
   );
 }
@@ -180,14 +368,14 @@ function advanceOf(element: Element): number {
 
 /**
  * Returns the room of the entries of `list`, from where it starts to the end of the line of code,
- * less the brackets it stands in. What follows the list takes none of it, since that can go to the
- * next line.
+ * less the brackets it stands in and the room that it holds for the brackets after it. What else
+ * follows the list takes none of it, since that can go to the next line.
  */
 function roomFor(list: HTMLElement): number {
   const flow = list.closest('[data-dg-flow]');
   if (flow === null) return Number.POSITIVE_INFINITY;
   const brackets = [...list.querySelectorAll(':scope > .dg-open, :scope > .dg-close')];
-  const taken = brackets.reduce((sum, bracket) => sum + advanceOf(bracket), 0);
+  const taken = brackets.reduce((sum, bracket) => sum + advanceOf(bracket), roomHeldBy(list));
   // The sums of widths are not exact, which does not fold what fits.
   return flow.getBoundingClientRect().right - list.getBoundingClientRect().left - taken + INEXACT;
 }
@@ -215,7 +403,8 @@ function fitting(
  * the rest. The entries are measured, not counted, so long names fold sooner than short ones. The
  * first entry shows beside the count, since a count alone says nothing of what the list holds, and
  * takes the list to the next line where this one has no room for them. Only a first entry that is
- * wider than a line together with the count leaves the count alone.
+ * wider than a line together with the count leaves the count alone. The brackets after the list count
+ * as part of it, except where that would leave the count alone.
  */
 function fold(list: HTMLElement): void {
   const entries = [...list.querySelectorAll('[data-dg-entry]')];
@@ -238,10 +427,12 @@ function fold(list: HTMLElement): void {
     measured.set(text.length, width);
     return width;
   };
-  // The list stands on the line that has room for all of it, if there is one.
   show(entries.length);
   const widths = entries.map((entry) => entry.getBoundingClientRect().width);
-  if (widths.reduce((sum, width) => sum + width, 0) > roomFor(list)) {
+  const fit = (): void => {
+    // The list stands on the line that has room for all of it, if there is one.
+    show(entries.length);
+    if (widths.reduce((sum, width) => sum + width, 0) <= roomFor(list)) return;
     // A list that folds starts with its first entry and the count.
     show(Math.min(1, entries.length));
     let room = roomFor(list);
@@ -252,6 +443,14 @@ function fold(list: HTMLElement): void {
       room = next;
       show(fitting(widths, countWidth, room));
     }
+  };
+  fit();
+  // The first entry is worth more than the brackets after the list, which then go to the next line.
+  if (shown === 0 && roomHeldBy(list) > 0) {
+    delete list.dataset.dgHolds;
+    fit();
+    // The count stands alone either way, so it keeps the brackets.
+    if (shown === 0) list.dataset.dgHolds = '';
   }
   // A mistake that is folded away shows on the count that stands for it.
   count.classList.toggle(

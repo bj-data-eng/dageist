@@ -29,7 +29,16 @@
  * line of code does. What a step takes that is more than one thing is set
  * out on lines of its own beneath, each set in under what it belongs to.
  */
+/* How far a closing bracket moves what follows it: the same length in every face on the line. */
+@property --dg-bracket {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
 .dg-code {
+  --dg-bracket: calc(round(up, 1ch, 1px) + 1px);
+
   flex: 1;
   padding-left: 3ch;
   min-width: 0;
@@ -151,7 +160,7 @@
 
 /* A quiet word after a comma stands where a word that can be pressed would. */
 .dg-tight + .dg-quiet,
-.dg-paired + .dg-quiet:not(.dg-tight),
+.dg-paired + .dg-quiet:not(.dg-tight, .dg-close),
 .dg-tight + .dg-paired > .dg-lead > .dg-quiet:first-child,
 .dg-paired + .dg-paired > .dg-lead > .dg-quiet:first-child,
 .dg-line > .dg-paired:first-child > .dg-lead > .dg-quiet:first-child {
@@ -168,14 +177,48 @@
   padding-left: 0;
 }
 
+/*
+ * A line can break after a closing bracket, so what follows never takes it to the next line. It takes
+ * whole pixels, since a browser rounds the widths of the parts of a line, and what brackets take and
+ * give back must be the same to the last bit.
+ */
 .dg-close {
+  display: inline-block;
   margin-left: -6px;
+  width: calc(var(--dg-bracket) + 6px);
+  text-indent: 0;
+}
+
+/* With nothing between them, neither is tucked into the room round a word, and no line parts them. */
+.dg-open + .dg-close {
+  display: inline;
+  margin-left: 6px;
   padding-right: 7px;
 }
 
-/* With nothing between them, neither is tucked into the room round a word. */
-.dg-open + .dg-close {
-  margin-left: 6px;
+/*
+ * The last word before closing brackets holds the room for all of them, and they are drawn in that
+ * room, so they do not go to the next line without the word. A word that has no room for them on its
+ * line holds none, and they go to the next line. After a box that does not end at its last word they
+ * are drawn at that word. What is dragged leaves its line, so nothing holds room for another
+ * meanwhile. arrange.ts counts the brackets and measures where the last word is.
+ */
+[data-dg-flow]:not(:has([data-dnd-dragging])) [data-dg-holds] {
+  margin-right: calc(var(--dg-closers) * var(--dg-bracket));
+}
+
+[data-dg-flow]:not(:has([data-dnd-dragging])) [data-dg-begins] {
+  margin-left: calc(-6px - (var(--dg-closers) + var(--dg-after)) * var(--dg-bracket));
+}
+
+[data-dg-flow]:not(:has([data-dnd-dragging])) [data-dg-ends] {
+  margin-right: calc(var(--dg-after) * var(--dg-bracket));
+}
+
+[data-dg-flow]:not(:has([data-dnd-dragging])) [data-dg-moved] {
+  position: relative;
+  top: var(--dg-down);
+  left: var(--dg-across);
 }
 
 /* A quiet word that starts a line stands where a word that can be pressed would. */
