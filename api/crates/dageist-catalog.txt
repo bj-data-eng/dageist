@@ -361,6 +361,7 @@ pub dageist_catalog::allowed::SampleGiven::fraction: bool
 pub dageist_catalog::allowed::SampleGiven::n: bool
 pub fn dageist_catalog::allowed::adapted_dtype(entry: &dageist_catalog::Entry, name: &str, number: dageist_catalog::allowed::LiteralWithoutDtype, receiver: dageist_catalog::allowed::Representative) -> core::option::Option<dageist_catalog::allowed::Representative>
 pub fn dageist_catalog::allowed::adapts_to_numeric_only(entry: &dageist_catalog::Entry, name: &str) -> bool
+pub fn dageist_catalog::allowed::any_holds_binary(parts: impl core::iter::traits::collect::IntoIterator<Item = core::option::Option<bool>>) -> core::option::Option<bool>
 pub fn dageist_catalog::allowed::argument_dtypes(entry: &dageist_catalog::Entry, parameter: &str, receiver: dageist_catalog::allowed::Representative) -> alloc::vec::Vec<(dageist_catalog::allowed::Representative, dageist_catalog::allowed::table::Outcome)>
 pub fn dageist_catalog::allowed::boolean_needed(context: dageist_catalog::allowed::Context) -> bool
 pub fn dageist_catalog::allowed::broadcasts(entry: &dageist_catalog::Entry, name: &str) -> bool
@@ -421,6 +422,7 @@ pub fn dageist_catalog::allowed::forbids_written(entry: &str, name: &str, dtype:
 pub fn dageist_catalog::allowed::forbids_written_without_a_column(entry: &str) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::format_refusal(template: &str, arguments: usize) -> core::option::Option<alloc::string::String>
 pub fn dageist_catalog::allowed::governing(entry: &str, context: dageist_catalog::allowed::Context) -> alloc::vec::Vec<dageist_engine_contract::refusal::Rule>
+pub fn dageist_catalog::allowed::holds_binary(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<bool>
 pub fn dageist_catalog::allowed::is_a_having_predicate(context: dageist_catalog::allowed::Context) -> bool
 pub fn dageist_catalog::allowed::is_a_pattern(name: &str) -> bool
 pub fn dageist_catalog::allowed::is_about_counts(refusal: &dageist_engine_contract::refusal::Refusal) -> bool

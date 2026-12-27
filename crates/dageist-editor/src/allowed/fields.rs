@@ -9,7 +9,8 @@
 
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{
-    Representative, ResultDtype, dtype_name, rule_refusal, rule_refusal_because, unknown_dtype,
+    Representative, ResultDtype, any_holds_binary, dtype_name, holds_binary, rule_refusal,
+    rule_refusal_because, unknown_dtype,
 };
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
 use dageist_engine_contract::{Dtype, EngineError, Refusal, Rule, TimeUnit};
@@ -275,6 +276,21 @@ impl Fields {
         })
     }
 
+    /// Whether a field holds `Binary` at any depth, and `None` where the walk does not say: a
+    /// field whose dtype it does not know, a `Struct` whose fields it does not know, a `Map` or an
+    /// extension dtype. A field that is `Binary` answers for the whole.
+    #[must_use]
+    pub fn holds_binary(&self) -> Option<bool> {
+        any_holds_binary(self.0.iter().map(|field| {
+            match (&field.fields, &field.dtype) {
+                (Some(fields), _) => fields.holds_binary(),
+                // The dtype of the class of a `Struct` is that of no field of this one.
+                (None, Some(Dtype::Struct(_)) | None) => None,
+                (None, Some(dtype)) => holds_binary(dtype),
+            }
+        }))
+    }
+
     /// The names of the fields, in order.
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.0.iter().map(Field::name)
@@ -322,6 +338,7 @@ pub struct StructArgument<'a> {
     fields: Option<&'a Fields>,
     literal_without_dtype: bool,
     width: Option<usize>,
+    dtype: Option<&'a Dtype>,
 }
 
 impl<'a> StructArgument<'a> {
@@ -339,7 +356,16 @@ impl<'a> StructArgument<'a> {
             fields,
             literal_without_dtype: false,
             width: None,
+            dtype: None,
         }
+    }
+
+    /// The same input, which is of the dtype `dtype` where the walk carries it in full, which an
+    /// input of no class is written with.
+    #[must_use]
+    pub const fn with_dtype(mut self, dtype: Option<&'a Dtype>) -> Self {
+        self.dtype = dtype;
+        self
     }
 
     /// The same input, which is an `Array` of the width `width` where that is known.
@@ -602,7 +628,12 @@ pub(super) fn gives(
                 .iter()
                 .map(|input| {
                     input.name.map(|name| {
-                        let mut field = Field::of_class(name, input.class);
+                        // A value of no class is written with the dtype that the walk carries, as
+                        // a stored field is.
+                        let mut field = match (input.class, input.dtype) {
+                            (None, Some(dtype)) => Field::of_dtype(name, dtype),
+                            _ => Field::of_class(name, input.class),
+                        };
                         field.from_literal_without_dtype = input.literal_without_dtype;
                         if let (Some(width), Some(Representative::Array(_))) =
                             (input.width, input.class)

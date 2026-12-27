@@ -24,7 +24,7 @@ use super::selection::{
     Picked, is_a_selection, is_a_value_of_named_columns, leading_excludes, may_be_excluded_from,
     picked, selected, without,
 };
-use super::structs::{StructInput, width_after};
+use super::structs::{StructInput, carried_after, width_after};
 use super::time::{
     Supertype, array_width_refused, date_diff_refused, incompatible_bounds,
     is_folded_into_a_literal, range_class, unit_after, unit_of,
@@ -140,6 +140,7 @@ impl Walker<'_> {
             fields: None,
             full: None,
             opaque: None,
+            carried: None,
             name: None,
             gives_none: false,
         };
@@ -273,6 +274,7 @@ impl Walker<'_> {
                         )
                         .literal_without_dtype_if(input.from_literal_without_dtype)
                         .with_width(input.width)
+                        .with_dtype(input.dtype.as_ref())
                     })
                     .collect();
                 root_given = inputs_made.first().and_then(|input| input.name.clone());
@@ -896,6 +898,16 @@ impl Walker<'_> {
             Root::Call(root) => self.root_opaque(root),
             _ => None,
         };
+        // The dtype in full of the value the expression has so far, where the walk carries it. A
+        // function that makes a `Struct` of a value of no class has no class itself, and is
+        // carried by its fields.
+        let mut carried: Option<Dtype> = match expression.root() {
+            Root::Call(root) => self.root_dtype(root).map(Cow::into_owned).or_else(|| {
+                let made = calls.first()?.verdict()?.allowance()?.fields()?;
+                Some(made.dtype())
+            }),
+            _ => None,
+        };
         for (at, method) in expression.methods().iter().enumerate() {
             self.path.push(Segment::Method(at));
             // `exclude` follows a selection and no other expression, which Python refuses as it
@@ -971,6 +983,7 @@ impl Walker<'_> {
                     _ => None,
                 };
                 opaque_of_start = excluded.dtype.as_ref().and_then(Opaque::of);
+                carried.clone_from(&excluded.dtype);
                 fields = excluded
                     .dtype
                     .as_ref()
@@ -1093,6 +1106,7 @@ impl Walker<'_> {
                     opaque: opaque_of_start.filter(|_| at == excludes),
                     from_a_list,
                     received: received.as_ref(),
+                    carried: carried.as_ref(),
                     output_name: name_before.as_deref(),
                     null_kept,
                     literal: is_made_of_literals(expression, at),
@@ -1200,6 +1214,14 @@ impl Walker<'_> {
             } else {
                 names_after(method, listed.as_deref(), fields_followed.as_ref(), &root)
             };
+            // What the method followed: the fields of a `Struct`, where the walk knows them, say
+            // more of it than the dtype it was read with.
+            let followed = fields_followed
+                .as_ref()
+                .filter(|_| receiver_class == Some(Representative::Struct))
+                .map(Fields::dtype)
+                .or_else(|| carried.take());
+            carried = carried_after(method, followed, &walked_call);
             fields = self.fields_after(&walked_call);
             held_fields.push(fields);
             held_names.push(listed.clone());
@@ -1452,6 +1474,7 @@ impl Walker<'_> {
             _ => None,
         };
         let full = full_dtype.map(|dtype| self.hold_full(dtype));
+        let carried = carried.map(|dtype| self.hold_full(dtype));
         let operand = match cur {
             Cur::Value {
                 dtype,
@@ -1487,6 +1510,7 @@ impl Walker<'_> {
                 } else {
                     None
                 },
+                carried: carried.filter(|_| dtype.is_none()),
                 name: name_at,
                 gives_none: false,
             },
@@ -1526,6 +1550,7 @@ impl Walker<'_> {
                 fields: None,
                 full: None,
                 opaque: None,
+                carried: None,
                 name: name_at,
                 gives_none: false,
                 // The width the arrays among the values share, where they are of one.
@@ -2343,6 +2368,24 @@ impl Walker<'_> {
             }
             Verdict::Allowed(allowance) => allowance,
         };
+        // What the walk does not know of the fields may be `Binary`, which Polars panics on as it
+        // writes it, so the walk cannot tell the call. The builder of the call judges what Polars'
+        // planned dtype shows of them.
+        if entry.id().as_str() == "Expr.struct.json_encode"
+            && matches!(
+                cur,
+                Cur::Value {
+                    dtype: Some(Representative::Struct),
+                    ..
+                }
+            )
+            && fields_followed
+                .as_ref()
+                .and_then(Fields::holds_binary)
+                .is_none()
+        {
+            self.blind("the dtype of a field before `Expr.struct.json_encode` is not known");
+        }
         // Arrays that are cast to a supertype and give an array, or that one is looked up in, or
         // that are joined into a list or multiplied, are of one width, which is known: Polars
         // refuses a sum of arrays of two widths or to look one up in the other, and gives a list
@@ -3203,6 +3246,7 @@ mod tests {
             fields: None,
             full: None,
             opaque: None,
+            carried: None,
             name: None,
             gives_none: false,
         }

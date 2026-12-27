@@ -7,6 +7,7 @@ use polars::prelude::{Expr, PlSmallStr, PolarsError, as_struct};
 
 use super::builders::functions::lazily;
 use super::builders::reading::{integer, name_of};
+use super::refusals::without_binary;
 use super::{Argument, Arguments, BuildError, backend_error};
 
 type Built = Result<Expr, BuildError>;
@@ -91,8 +92,9 @@ pub(super) fn struct_drop(expr: Expr, arguments: &Arguments) -> Built {
         .drop(names, arguments.boolean("strict", true)?))
 }
 
+/// `struct.json_encode`, of a receiver that [`without_binary`] checks.
 pub(super) fn struct_json_encode(expr: Expr, _arguments: &Arguments) -> Built {
-    Ok(expr.struct_().json_encode())
+    Ok(without_binary(expr).struct_().json_encode())
 }
 
 /// `field("*")`, as Python builds `unnest`: a column for each field.

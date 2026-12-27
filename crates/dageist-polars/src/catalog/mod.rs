@@ -30,8 +30,8 @@ pub(crate) use join_where::predicate_that_is_not_elementwise;
 #[cfg(feature = "test-util")]
 pub use refusals::KEY_CHECK;
 pub(crate) use refusals::{
-    WindowIn, engine_error, key_that_panics_a_count_of_groups, window_resolved_without_a_column,
-    without_check_words, without_checks,
+    WindowIn, engine_error, is_of_binary_written_as_json, key_that_panics_a_count_of_groups,
+    window_resolved_without_a_column, without_check_words, without_checks,
 };
 pub use timezone::check_time_zone;
 

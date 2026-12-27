@@ -770,6 +770,10 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans gives a window function a value of one row that an expression widens. Whether one is possible is untested",
     ),
     (
+        "json-encode-takes-no-binary",
+        "no table of the corpus holds a `Binary` column, and a step document has no word for the dtype. The editor's tests and the grids of `struct.json_encode` hold the rule",
+    ),
+    (
         "update-columns-share-a-dtype",
         "no table of the corpus holds a `Binary`, a `Categorical` or an `Enum` column, or two `Struct` columns of other field names, and a step document has no word for one. The grids of `update` hold each such cell to Polars",
     ),

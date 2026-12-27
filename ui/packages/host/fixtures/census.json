@@ -1087,6 +1087,10 @@
       "statement": "`join_where` takes at least one predicate. Add one over a column of each table, or use `join` with `how=\"cross\"` for every pair of rows."
     },
     {
+      "name": "json-encode-takes-no-binary",
+      "statement": "`struct.json_encode` does not take a value that holds `Binary`, at any depth. Cast the `Binary` to `String`, or leave it out."
+    },
+    {
       "name": "json-path-is-valid",
       "statement": "`json_path` of `str.json_path_match` must be a valid JSON path, such as `$.a` or `$[0]`. Correct it."
     },

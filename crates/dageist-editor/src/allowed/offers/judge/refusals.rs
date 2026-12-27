@@ -173,11 +173,16 @@ pub(super) fn by_rules(
         return Some(rule_refusal(rule));
     }
     // What Polars panics on is refused before it is asked, by the rule alone: the method and the
-    // dtype of the receiver at fault are the case, which the case line shows.
-    if let After::Value { dtype, .. } = insertion_point.after
-        && let Some(rule) = forbids_receiver(id, &dtype.example_dtype())
-    {
-        return Some(rule_refusal(rule));
+    // dtype of the receiver at fault are the case, which the case line shows. The fields of a
+    // `Struct` are those of the expression, where the walk knows them.
+    if let After::Value { dtype, .. } = insertion_point.after {
+        let receiver = match (dtype, chosen.fields) {
+            (Representative::Struct, Some(fields)) => fields.dtype(),
+            _ => dtype.example_dtype(),
+        };
+        if let Some(rule) = forbids_receiver(id, &receiver) {
+            return Some(rule_refusal(rule));
+        }
     }
     // What Polars deprecates in an argument is refused before it is asked, in the words of its
     // rule: a collection nested as deeply as the value `is_in` follows.

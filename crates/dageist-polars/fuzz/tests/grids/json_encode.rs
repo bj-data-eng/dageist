@@ -8,6 +8,15 @@
 //! scalar dtypes but `Binary`, on which it panics. The writer is built for each chunk, so in a
 //! `select` it panics on a table with no rows too.
 //!
+//! The grids ask Polars through the catalogue's builder, whose check of the receiver's planned
+//! dtype gives an error in place of that panic. So a cell whose planned dtype shows `Binary`
+//! compares the walk with that check, and not with Polars' own call. The check also refuses calls
+//! on `Binary` where Polars writes no row, such as `agg` of a table with no rows and a filter that
+//! leaves no row in the streaming engine, and `over` on a table with no rows. The test
+//! `polars_takes_binary_written_as_json_where_it_writes_no_row` of `dageist-polars` holds that
+//! Polars takes these, and its test `polars_panics_on_binary_written_as_json` that Polars' own
+//! call panics on `Binary` in each holder.
+//!
 //! The grids are named `json-encode-` and what follows. What they cross, each in the in-memory and
 //! the streaming engine, on a table of rows and a table of no rows:
 //!
@@ -22,12 +31,12 @@
 //!   `select` and in `agg`.
 //!
 //! A cell of a `Map` or an extension dtype is one that the walk cannot tell: the dtype that the
-//! walk is given of either holds no inner dtype. The run refuses such a step by Polars' own dtype,
-//! which the test `json_encode_of_a_hidden_binary_is_refused_by_the_run` of the `document` target
-//! holds.
+//! walk is given of either holds no inner dtype. The check of the builder reads Polars' planned
+//! dtype, and the test `json_encode_of_a_hidden_binary_is_refused_by_the_run` of the `document`
+//! target holds that the run refuses such a step by the rule.
 
 use dageist_catalog::allowed::{Context, Outer};
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Verdicts};
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{call, column_call, expression_from, integer_literal, many};
 use dageist_polars_fuzz::judge::{Case, Depth, Kind, Outcome, Question};
@@ -468,10 +477,107 @@ fn json_encode_after_a_call_is_what_polars_says() {
 
 /// The cells that the grid of every dtype is known to differ in.
 fn known_dtypes() -> Vec<Known<Kind>> {
-    Vec::new()
+    vec![
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().is("dtype", "Map(String, Int64)"),
+            "the walk is given no key or value dtype of a `Map`, so it cannot tell whether the \
+             value holds `Binary`, where Polars writes a `Map` of `String` to `Int64`; the check \
+             of the builder refuses one that holds `Binary` by Polars' planned dtype (#623)",
+        )
+        .saying_one_of(&NOT_TOLD),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().is("dtype", "Extension(Int64)"),
+            "the walk is given no storage dtype of an extension dtype, so it cannot tell whether \
+             the value holds `Binary`, where Polars writes an extension dtype over `Int64`; the \
+             check of the builder refuses one over `Binary` by Polars' planned dtype (#624)",
+        )
+        .saying_one_of(&NOT_TOLD),
+    ]
 }
+
+/// The sources whose value holds `Binary` behind an unknown part of the dtype Polars plans.
+const UNKNOWN_HIDES: [&str; 2] = [
+    "a condition that hides Binary",
+    "coalesce that hides Binary",
+];
 
 /// The cells that the grid through calls is known to differ in.
 fn known_calls() -> Vec<Known<Kind>> {
-    Vec::new()
+    vec![
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().one_of("source", UNKNOWN_HIDES),
+            "Polars plans the value with an unknown part, so the planned dtype that the check of \
+             the builder reads does not show the `Binary` that the value holds, and the walk does \
+             not refuse the call; Polars panics as it writes the value, in the in-memory and the \
+             streaming engine. The walk judges such a value once `Binary` has a class (#620)",
+        )
+        .saying("Writing BinaryView to JSON"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().is("source", "a set method that hides Binary"),
+            "Polars plans the dtype of the first list for a set method of lists, here a \
+             `List(String)`, so neither the check of the builder, which reads the planned dtype, \
+             nor the walk sees the `Binary` of the second list, and Polars panics as it writes \
+             the value. The walk judges such a value once `Binary` has a class (#620)",
+        )
+        .saying("Writing BinaryView to JSON"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("source", "a condition that hides Binary"),
+            "Polars plans `List(Unknown)` for the condition and finds as it executes it that its \
+             two values, of integers and of `Binary`, have no supertype, where the walk does not \
+             refuse the step: the walk judges such a value once `Binary` has a class (#620)",
+        )
+        .saying("failed to determine supertype of i32 and binary"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("source", "a condition that hides Binary")
+                .is("table", "no rows"),
+            "on a table with no rows Polars panics on the condition, planned `List(Unknown)`, \
+             itself: a Polars bug candidate (#292)",
+        )
+        .saying("not implemented"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "source",
+                    [
+                        "a condition of a Date",
+                        "a condition that hides Binary",
+                        "coalesce that hides Binary",
+                    ],
+                )
+                .one_of("before", ["first", "last", "item"])
+                .is("engine", "streaming"),
+            "Polars plans the value with an unknown part, and its streaming engine then fails as \
+             it executes the first or the last of it, or its `item`, where its in-memory engine \
+             gives the first and the last value of the condition of a `Date`: a Polars bug \
+             candidate (#292)",
+        )
+        .saying("failed to materialize unknown type"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "source",
+                    [
+                        "polars.struct of Int64",
+                        "an Int64 column",
+                        "a condition of a Date",
+                        "coalesce that hides Binary",
+                        "a set method that hides Binary",
+                    ],
+                )
+                .is("before", "item"),
+            "the rows decide how many values `item` reads, so the walk allows it, and Polars \
+             refuses it at execution on the three values of the column, the two of a group or \
+             none",
+        )
+        .saying("aggregation 'item' expected a single value"),
+    ]
 }

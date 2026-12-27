@@ -43,7 +43,7 @@ pub use measuring_frame::without_the_measuring_frame;
 pub(crate) use rules::is_made_with_an_alias;
 pub use rules::{
     AsofKey, AsofNames, AsofTolerance, FillGiven, Opaque, ReinterpretGiven, SampleGiven, ShiftFill,
-    Shifted, StringListLiteral, boolean_needed, clause_quotes_polars, forbids,
+    Shifted, StringListLiteral, any_holds_binary, boolean_needed, clause_quotes_polars, forbids,
     forbids_a_folded_function_in_a_key, forbids_an_array_slice_of, forbids_argument,
     forbids_argument_of_classes, forbids_asof_by_dtypes, forbids_asof_by_names, forbids_asof_key,
     forbids_asof_keys, forbids_asof_nested_by, forbids_asof_tolerance, forbids_constants,
@@ -57,9 +57,9 @@ pub use rules::{
     forbids_unique_key_without_dtype, forbids_unique_keys, forbids_unnest_name, forbids_unnest_of,
     forbids_unpivot_name, forbids_update_fields, forbids_update_keys, forbids_week_mask,
     forbids_weekday_start, forbids_window_index, forbids_window_key, forbids_written,
-    forbids_written_without_a_column, format_refusal, governing, is_a_having_predicate,
-    is_a_pattern, key_count_rule, rule_governs, rule_needs_boolean_end, rule_statement,
-    unpivot_opaque_supertype, update_opaque_supertype, width_of_an_array_slice,
+    forbids_written_without_a_column, format_refusal, governing, holds_binary,
+    is_a_having_predicate, is_a_pattern, key_count_rule, rule_governs, rule_needs_boolean_end,
+    rule_statement, unpivot_opaque_supertype, update_opaque_supertype, width_of_an_array_slice,
 };
 pub use several_tables::{ConcatRefusal, forbids_concat};
 pub use table::{Outcome, Produces, Reason, ResultLength, dtype_name, unknown_dtype};

@@ -1,5 +1,5 @@
-//! The calls Polars panics on, or reads outside a table by, because of a size or a count, refused
-//! where the call is built.
+//! The calls Polars panics on, or reads outside a table by, refused where the call is built:
+//! because of a size or a count, and, for `struct.json_encode`, because of the dtype it writes.
 //!
 //! A width given as a literal is refused where the call is built, with a typed [`BuildError`]. A
 //! width or a count that is not a literal is wrapped in a check that Polars executes on it before
@@ -26,6 +26,9 @@
 //! numbers and reads no value. [`without_checks`] takes the check out of the errors of a key, of
 //! its grouping and of the steps after it, so that they name nothing of it. In the plan that Polars
 //! writes into an error, a key that is a binary expression can have one more pair of brackets.
+//!
+//! The receiver of `struct.json_encode` is held to a check of the dtype Polars plans for it
+//! ([`without_binary`]): Polars panics on a value that holds `Binary` as it writes it.
 
 use std::sync::{Arc, LazyLock};
 
@@ -329,6 +332,50 @@ fn writes_a_size_past(expression: &Expr, most: f64) -> bool {
         },
         _ => true,
     })
+}
+
+/// `value`, what `struct.json_encode` writes, held to a check that gives an error where the dtype
+/// Polars plans for it holds `Binary` at any depth, on which Polars panics as it writes it, and
+/// otherwise gives `value` back as it is.
+///
+/// Polars asks the check as it plans the expression, where the call stands, and plans the
+/// expression the check gives, so the plan holds no function and is the one of Polars' own call.
+/// The check reads the planned dtype and no value, and Polars can plan a dtype that does not show
+/// the `Binary` of a value. The check does not see such a `Binary` (#620), such as one in
+///
+/// - a value whose planned dtype has an unknown part, as that of a `coalesce` with a condition of a
+///   `Date` and an integer literal without a dtype;
+/// - the result of a set method of lists, such as `list.set_union`, whose planned dtype is that of
+///   the first list, where the `Binary` is in the second.
+pub(super) fn without_binary(value: Expr) -> Expr {
+    value.pipe_with_dtype(PlanCallback::new(
+        |(mut values, dtypes): (Vec<Expr>, Vec<DataType>)| {
+            let (Some(value), [dtype]) = (values.pop(), dtypes.as_slice()) else {
+                return Err(PolarsError::ComputeError(
+                    "the check of `struct.json_encode` reads one value".into(),
+                ));
+            };
+            refuse_binary(dtype)?;
+            Ok(value)
+        },
+    ))
+}
+
+/// The error of [`without_binary`] where `dtype` holds `Binary`, in the words of its rule.
+fn refuse_binary(dtype: &DataType) -> PolarsResult<()> {
+    if dtype.contains_dtype_recursive(&DataType::Binary) {
+        return Err(PolarsError::InvalidOperation(
+            rule_statement(Rule::JsonEncodeTakesNoBinary).into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Whether `error` is, or holds, the error of [`without_binary`].
+pub(crate) fn is_of_binary_written_as_json(error: &PolarsError) -> bool {
+    error
+        .to_string()
+        .contains(rule_statement(Rule::JsonEncodeTakesNoBinary))
 }
 
 /// Wraps `count`, the number of times `repeat` repeats its value, in a check that ends the
