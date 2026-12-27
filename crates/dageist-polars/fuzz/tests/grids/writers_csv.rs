@@ -33,8 +33,9 @@
 //! - `writer-sink-csv-decimal-comma`: `decimal_comma` against a `quote_char` of `,`, a
 //!   `line_terminator` that holds `,`, `separator` and `quote_style`.
 //! - `writer-sink-csv-values`: a `Date` and a `Datetime` past the calendar that Polars formats by,
-//!   which the values alone decide, with no option, with a `date_format` and a `datetime_format`,
-//!   with a `quote_style` of `"always"` and with `gzip`.
+//!   a `Datetime` whose offset has seconds and a `Datetime` with a time zone whose local time is
+//!   outside that calendar, which the values alone decide, with no option, with a `date_format` and
+//!   a `datetime_format`, with a `quote_style` of `"always"` and with `gzip`.
 //!
 //! What the axes leave out, and why, each on its axis and named in the tally. What a CSV file
 //! cannot hold, such as the dtype of a column or a null beside an empty string, the lines that
@@ -1303,7 +1304,20 @@ fn each_notation_of_a_float_of_sink_csv_is_what_polars_writes() {
 
 /// A `Date` at the greatest day count, or a `Datetime` of milliseconds at the greatest value,
 /// each past the calendar that Polars formats by.
-fn past_the_calendar() -> Choices<DataFrame> {
+fn deciding_values() -> Choices<DataFrame> {
+    // The first and the last second of the calendar of chrono, each in a time zone at a whole hour
+    // from UTC, so that the local time leaves the calendar.
+    let outside = |second: i64, zone: &'static str| {
+        (
+            Series::new("".into(), [second * 1_000]),
+            DataType::Datetime(
+                TimeUnit::Milliseconds,
+                TimeZone::opt_try_new(Some(zone)).expect("a zone of the database"),
+            ),
+        )
+    };
+    let (before, before_dtype) = outside(-96_465_292 * 86_400, "Etc/GMT+12");
+    let (after, after_dtype) = outside(95_026_237 * 86_400 - 1, "Etc/GMT-14");
     let table = |name: &str, values: Series, dtype: DataType| {
         let column = values.cast(&dtype).expect("values of the dtype");
         DataFrame::new(1, vec![column.with_name(name.into()).into()]).expect("a column of one row")
@@ -1323,12 +1337,43 @@ fn past_the_calendar() -> Choices<DataFrame> {
                     DataType::Datetime(TimeUnit::Milliseconds, None),
                 ),
             ),
+            // 1960-06-01 12:00:00 UTC, when the offset of `Africa/Monrovia` had seconds.
+            (
+                "a Datetime whose offset has seconds",
+                table(
+                    "m",
+                    Series::new("".into(), [-302_443_200_000_000_i64]),
+                    DataType::Datetime(
+                        TimeUnit::Microseconds,
+                        TimeZone::opt_try_new(Some("Africa/Monrovia"))
+                            .expect("a zone of the database"),
+                    ),
+                ),
+            ),
+            (
+                "a Datetime whose local time is before the calendar",
+                table("m", before, before_dtype),
+            ),
+            (
+                "a Datetime whose local time is after the calendar",
+                table("m", after, after_dtype),
+            ),
         ],
     )
     .leave_out(
-        "a `Datetime` of microseconds or nanoseconds, or with a time zone",
+        "a `Datetime` whose UTC value is past the calendar, of microseconds or nanoseconds, or \
+         with a time zone",
         "microseconds are formatted as milliseconds are, Polars panics on such a value before \
          it applies a time zone, and no value of nanoseconds is past the calendar",
+    )
+    .leave_out(
+        "a `Datetime` whose local time is outside the calendar, in `us`",
+        "it is formatted as that of milliseconds is, and no value of nanoseconds is outside the \
+         calendar",
+    )
+    .leave_out(
+        "a `Datetime` whose offset has seconds, in `ms` or `ns`",
+        "the offset is written as that of microseconds is",
     )
 }
 
@@ -1359,11 +1404,11 @@ fn value_writers() -> Choices<Call> {
 }
 
 #[test]
-fn a_value_past_the_calendar_is_what_polars_writes_or_panics_on() {
+fn a_value_that_decides_the_file_is_what_polars_writes_or_panics_on() {
     hold_writers(
         "writer-sink-csv-values",
-        8,
-        past_the_calendar(),
+        20,
+        deciding_values(),
         value_writers(),
         &known_of_the_values(),
     );
@@ -1371,16 +1416,40 @@ fn a_value_past_the_calendar_is_what_polars_writes_or_panics_on() {
 
 /// The lines of the values.
 fn known_of_the_values() -> Vec<Known<Kind>> {
-    vec![Known::new(
-        Kind::PolarsPanicked,
-        Pattern::new().one_of(
-            "table",
-            ["a Date past the calendar", "a Datetime past the calendar"],
-        ),
-        "Polars panics where it formats a `Date` or a `Datetime` outside the calendar; the values \
-         decide it, and no rule judges them (#292)",
-    )
-    .saying_one_of(&["out-of-range date", "out-of-range datetime"])]
+    vec![
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().one_of(
+                "table",
+                ["a Date past the calendar", "a Datetime past the calendar"],
+            ),
+            "Polars panics where it formats a `Date` or a `Datetime` outside the calendar; the \
+             values decide it, and no rule judges them (#292)",
+        )
+        .saying_one_of(&["out-of-range date", "out-of-range datetime"]),
+        Known::new(
+            Kind::Unread,
+            Pattern::new().is("table", "a Datetime whose offset has seconds"),
+            "Polars writes the offset of a time zone in whole minutes, so a `Datetime` whose \
+             offset has seconds, such as one of `Africa/Monrovia` before 1972, reads back as \
+             another `Datetime`; the values decide it, and no rule judges them (#292)",
+        )
+        .saying("it reads back another table"),
+        Known::new(
+            Kind::Unread,
+            Pattern::new().one_of(
+                "table",
+                [
+                    "a Datetime whose local time is before the calendar",
+                    "a Datetime whose local time is after the calendar",
+                ],
+            ),
+            "the local time of each is outside the calendar of chrono, which Polars formats and \
+             reads by: Polars writes it, and its CSV reader refuses it; the values decide it, and \
+             no rule judges them (#292)",
+        )
+        .saying("could not parse"),
+    ]
 }
 
 /// The labels of `characters` on an axis.

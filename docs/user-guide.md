@@ -647,6 +647,11 @@ dageist refuses these arguments and tables of `sink_csv`:
 - a table of zero columns, or with a column of `List`, `Array`, `Struct`,
   `Duration`, `Binary`, `Map` or an extension dtype.
 
+Polars writes the offset of a time zone in whole minutes, so a `Datetime` whose
+offset has seconds reads back as another `Datetime`, with no error. It writes a
+time-zone-aware `Datetime` whose local time is outside the calendar that it
+formats by, and its reader refuses the file.
+
 The other arguments of `pl.LazyFrame.sink_csv` stay at their defaults. A CSV
 file holds no dtypes, so a reader of the file must be given them.
 
