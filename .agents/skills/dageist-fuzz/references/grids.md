@@ -35,8 +35,9 @@ that the catalogue gains is in every grid that crosses its kind.
 
 ## Run A Grid
 
-A full run judges every cell of every grid. Start one only when the user asks for it. For a change,
-use quick scale:
+Run each grid command of this page with [the lock](#take-the-lock-for-a-grid-command). A full run
+judges every cell of every grid. Start one only when the user asks for it. For a change, use quick
+scale:
 
 ```sh
 DAGEIST_GRID_SCALE=quick cargo test --offline --locked -p dageist-polars-fuzz --test grids
@@ -87,6 +88,25 @@ the two files.
 With `DAGEIST_GRID_WORKER`, a run can also have the real worker judge the cells a second time. For
 the procedure, see [how to hold a grid to the real worker](worker-parity.md). On its `second judge`
 line, every grid reports how many cells the worker judged, or that the run skipped worker parity.
+
+## Take The Lock For A Grid Command
+
+One command runs several grids at the same time, and each grid judges its cells on several threads.
+Thus, one command can use every core, and two commands together overload the machine. The worktrees
+share one lock file, `tmp/grids.lock` of the main checkout. On macOS, `lockf` waits for this lock
+and holds it until the command ends.
+
+1. Build the test binaries without the lock.
+2. Run the grids with the lock. If a timeout wraps the command, put the timeout after `lockf`. Then
+   the wait for the lock does not count.
+
+```sh
+main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+mkdir -p "$main/tmp"
+cargo test --offline --locked -p dageist-polars-fuzz --test grids --no-run
+DAGEIST_GRID_SCALE=quick lockf -k "$main/tmp/grids.lock" \
+  cargo test --offline --locked -p dageist-polars-fuzz --test grids
+```
 
 ## Write A Grid
 

@@ -193,6 +193,11 @@ The references of this skill hold the procedures and the commands:
 
 ## Run And Read A Grid
 
+- Run one grid command at a time on a machine. A grid command is one that runs
+  the `grids` target, alone or with the other targets of the harness. All
+  worktrees share [the lock for grid
+  commands](references/grids.md#take-the-lock-for-a-grid-command). Builds and all
+  other checks keep the parallelism that the repository guide gives.
 - Every `Known` line names cells. A quick run reports no line with zero cells,
   so read the count that the tally prints for each line. Justify each line that
   has a count of zero. A `shared` line is not checked for staleness or for an

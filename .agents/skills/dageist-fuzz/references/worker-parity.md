@@ -19,8 +19,9 @@ why each kind of grid is unwired. The tally of an unwired grid says
 
 Build the worker and the grid test binary in the `measure` profile. This profile builds Polars as
 its release runs. Set `DAGEIST_GRID_WORKER` to the absolute path of the worker. A run asks for the
-worker through this variable. These commands use Cargo's default target directory. With a different
-one, the worker is `measure/dageist-polars-engine` under it:
+worker through this variable. Run each grid command below with [the
+lock](grids.md#take-the-lock-for-a-grid-command). These commands use Cargo's default target
+directory. With a different one, the worker is `measure/dageist-polars-engine` under it:
 
 ```sh
 pisct run --timeout-seconds 3600 -- cargo build --offline --locked \
