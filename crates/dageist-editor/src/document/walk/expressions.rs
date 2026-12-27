@@ -894,7 +894,8 @@ impl Walker<'_> {
         // cumulative sum gives it the dtype it falls back to.
         let mut dynamic_value = dynamic;
         // The numeric literal without an explicit dtype that the value the expression has so far
-        // is, which adapts to the operand beside it: the root, or what a call of two gives.
+        // is, which adapts to the operand beside it: the root, what a call keeps of one or gives
+        // of two, or a condition of such literals.
         let mut adapts_as = match expression.root() {
             Root::Call(root) => literal_without_dtype(root),
             _ => None,
@@ -1371,7 +1372,8 @@ impl Walker<'_> {
             {
                 ending = Some(Ending::NotKnown(Unknown::ALiteralWithoutDtypeInAKey));
                 // What the key holds is the reason it is not told, rather than the dtype a call
-                // after a condition of dynamic literals lacks, which it is the first of to say.
+                // after a condition of a dynamic literal and another value may lack, which it is
+                // the first of to say.
                 if !not_known_before {
                     self.not_known = None;
                 }

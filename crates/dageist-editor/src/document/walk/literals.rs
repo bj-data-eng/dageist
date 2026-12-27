@@ -186,12 +186,16 @@ fn is_taken_for_its_count(entry: &Entry, operand: &Operand) -> bool {
 }
 
 /// Whether a numeric literal without an explicit dtype has none beside a value of the class
-/// `class`, where `entry` casts the two to a supertype: beside a `Date`, a `Datetime`, a `Duration`
-/// or a `Time` that it puts in one column with it or compares it with, for which Polars finds none.
-fn has_no_supertype_with(entry: &Entry, class: Representative) -> bool {
+/// `class` as the parameter `name` of `entry`, or before it, where `entry` casts the two to a
+/// supertype: beside a `Date`, a `Datetime`, a `Duration` or a `Time` that it puts in one column
+/// with it or compares it with, for which Polars finds none.
+fn has_no_supertype_with(entry: &Entry, name: &str, class: Representative) -> bool {
     matches!(
-        entry.id().as_str(),
-        "Expr.fill_null" | "Expr.append" | "Expr.search_sorted" | "Expr.is_close"
+        (entry.id().as_str(), name),
+        ("Expr.fill_null", "value")
+            | ("Expr.append" | "Expr.is_close", "other")
+            | ("Expr.shift", "fill_value")
+            | ("Expr.search_sorted", "element")
     ) && matches!(
         class,
         Representative::Date
@@ -213,16 +217,16 @@ pub(super) fn adapts_after_a_call(
     operand: &Operand,
     receiver: Option<Representative>,
 ) -> bool {
-    operand_adapts(entry, name)
-        && receiver.is_none_or(|class| is_numeric(class) || has_no_supertype_with(entry, class))
-        && is_taken_for_its_count(entry, operand)
+    is_taken_for_its_count(entry, operand)
+        && (receiver.is_some_and(|class| has_no_supertype_with(entry, name, class))
+            || operand_adapts(entry, name) && receiver.is_none_or(is_numeric))
 }
 
 /// Whether `literal`, which a call gives, adapts as the value `entry` follows to the `arguments`,
 /// as the literal at the root of an expression does. The arguments that adapt to that value are all
-/// such literals. Otherwise they are all numeric values that the literal adapts to or keeps its
-/// dtype beside, or that `entry` puts in one column with it. Beside anything else it has the dtype
-/// that the call gives.
+/// such literals. Otherwise each is a numeric value that the literal adapts to or keeps its dtype
+/// beside, or that `entry` puts in one column with it, or a temporal value with which it has no
+/// supertype. Beside anything else it has the dtype that the call gives.
 pub(super) fn is_followed_as_a_literal(
     entry: &Entry,
     literal: LiteralWithoutDtype,
@@ -230,18 +234,21 @@ pub(super) fn is_followed_as_a_literal(
 ) -> bool {
     let joins = matches!(
         entry.id().as_str(),
-        "Expr.fill_null" | "Expr.append" | "Expr.shift" | "Expr.index_of"
+        "Expr.fill_null" | "Expr.fill_nan" | "Expr.append" | "Expr.shift" | "Expr.index_of"
     );
+    let has_none = |name: &str, operand: &Operand| {
+        (operand.dtype).is_some_and(|class| has_no_supertype_with(entry, name, class))
+    };
     let mut beside = arguments
         .iter()
-        .filter(|(name, _)| operand_adapts(entry, name))
+        .filter(|(name, operand)| operand_adapts(entry, name) || has_none(name, operand))
         .peekable();
     beside.peek().is_some()
         && (literals_beside(entry, arguments).is_some()
             || beside.all(|(name, operand)| {
                 operand.adapts_as.is_none()
                     && operand.dtype.is_some_and(|class| {
-                        has_no_supertype_with(entry, class)
+                        has_none(name, operand)
                             || is_numeric(class)
                                 && is_taken_for_its_count(entry, operand)
                                 && (joins || receiver_beside(entry, name, literal).is_some())
@@ -424,11 +431,12 @@ pub(super) fn dynamic_after(
         .and_then(allowed::Allowance::result)
         .and_then(ResultDtype::class);
     // Where the walk cannot ask the call, because the dtype of what it follows or of what it gives
-    // is not known, as it does not know that of a condition of dynamic literals or of a field read
-    // from a struct that holds one, what the tables say of the call for every dtype that a numeric
-    // literal without an explicit dtype may fall back to says whether it keeps the literal dynamic.
-    // The tables say what a power gives only for the dtype of its exponent, and Polars gives the
-    // literal that is the base again where that is the dtype the base has.
+    // is not known, as it does not know that of a condition of a dynamic literal and another value
+    // or of a field read from a struct that holds one, what the tables say of the call for every
+    // dtype that a numeric literal without an explicit dtype may fall back to says whether it
+    // keeps the literal dynamic. The tables say what a power gives only for the dtype of its
+    // exponent, and Polars gives the literal that is the base again where that is the dtype the
+    // base has.
     let keeps_the_dtype = keeps_the_class(result, receiver)
         && (entry.id().as_str() == "Expr.pow"
             || gives_back_every_fallback_dtype(entry, questions)?);

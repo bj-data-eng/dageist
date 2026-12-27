@@ -460,7 +460,8 @@ struct Operand {
     /// the operand it is used with.
     literal_without_dtype: Option<LiteralWithoutDtype>,
     /// The numeric literal without an explicit dtype that it adapts to the operand it is used with
-    /// as: itself, where it is one and alone, or the one that a call of two gives.
+    /// as: itself, where it is one and alone, the one that a call keeps of one or gives of two, or
+    /// the one that a condition of such literals is.
     adapts_as: Option<LiteralWithoutDtype>,
     /// Whether it is a dynamic literal, `dyn int` or `dyn float`: a numeric
     /// literal without an explicit dtype, alone or through the calls that give back the dtype they
@@ -560,7 +561,8 @@ struct Around<'a> {
     /// Whether the values of the condition the method is part of are one expression.
     branches_are_one: bool,
     /// The numeric literal without an explicit dtype that the method follows: the root of the
-    /// expression, or the one that a call of two such literals gives.
+    /// expression, the one that a call keeps of one or gives of two, or the one that a condition
+    /// of such literals is.
     receiver_literal_without_dtype: Option<LiteralWithoutDtype>,
     /// Whether the value the method follows is a dynamic literal, as the numeric
     /// literal without an explicit dtype at the root of the expression is, or what the calls
