@@ -508,20 +508,6 @@ fn known_of_a_strict_replacement() -> Known<Kind> {
     .saying("is not known")
 }
 
-/// The scalar that a method takes beside a literal, given as a column.
-fn known_of_a_column_that_extends() -> Known<Kind> {
-    Known::new(
-        Kind::PolarsRefusesOnly,
-        Pattern::new()
-            .is("outer", "Expr.extend_constant(value)")
-            .is("order", "the literal first"),
-        "Polars requires a scalar value for `extend_constant`, and the grid gives it a column. The \
-         walk does not reach the scalar check where the receiver is a literal without an explicit \
-         dtype",
-    )
-    .saying("must be a scalar value")
-}
-
 fn known_of_pairs() -> Vec<Known<Kind>> {
     let mut known = vec![
         Known::new(
@@ -613,34 +599,63 @@ pub(super) const TWO_WIDTHS: &str = "one of two integer literals without an expl
      the same two literals with explicit dtypes, and a literal beside a column, so it is meant to \
      accept the call: a Polars bug candidate";
 
-fn known_of_pairs_at_the_rows() -> Vec<Known<Kind>> {
+/// The labels of the integers of an axis of [`numeric_literals`] that an `Int32` holds, or of the
+/// others.
+fn integers(held_by_int32: bool) -> Vec<String> {
+    numeric_literals("integers")
+        .iter()
+        .filter(|(_, written)| match written {
+            Written::Integer(value) => i32::try_from(*value).is_ok() == held_by_int32,
+            _ => false,
+        })
+        .map(|(label, _)| label.to_owned())
+        .collect()
+}
+
+/// The lines of the calls of two integer literals that Polars gives two dtypes at execution.
+fn known_of_two_widths() -> Vec<Known<Kind>> {
     let mut known = vec![
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new().is("method", "Expr.append(other)"),
-            TWO_WIDTHS,
-        )
-        .saying("is incompatible with expected type"),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new().is("method", "Expr.x_log_y(y)"),
-            TWO_WIDTHS,
-        )
-        .saying("expects inputs of the same dtype"),
-        Known::new(
-            Kind::PolarsPanicked,
-            Pattern::new().is("method", "Expr.truncdiv(other)"),
-            TWO_WIDTHS,
-        )
-        .saying("cannot get ref"),
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new()
                 .is("method", "Expr.floordiv(other)")
+                .one_of("first", integers(false))
                 .is("second", "0"),
             TWO_WIDTHS,
         )
         .saying("cannot get ref"),
+    ];
+    for (kind, method, words) in [
+        (
+            Kind::PolarsRefusesOnly,
+            "Expr.append(other)",
+            "is incompatible with expected type",
+        ),
+        (
+            Kind::PolarsRefusesOnly,
+            "Expr.x_log_y(y)",
+            "expects inputs of the same dtype",
+        ),
+        (
+            Kind::PolarsPanicked,
+            "Expr.truncdiv(other)",
+            "cannot get ref",
+        ),
+    ] {
+        for first_is_held in [true, false] {
+            let pattern = Pattern::new()
+                .is("method", method)
+                .one_of("first", integers(first_is_held))
+                .one_of("second", integers(!first_is_held));
+            known.push(Known::new(kind, pattern, TWO_WIDTHS).saying(words));
+        }
+    }
+    known
+}
+
+fn known_of_pairs_at_the_rows() -> Vec<Known<Kind>> {
+    let mut known = known_of_two_widths();
+    known.extend([
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("method", "Expr.index_of(element)"),
@@ -673,7 +688,7 @@ fn known_of_pairs_at_the_rows() -> Vec<Known<Kind>> {
         )
         .saying("failed in column 'literal'"),
         known_of_a_strict_replacement(),
-    ];
+    ]);
     if cfg!(debug_assertions) {
         known.push(
             Known::new(
@@ -691,7 +706,7 @@ fn known_of_pairs_at_the_rows() -> Vec<Known<Kind>> {
 }
 
 /// What the walk and Polars say of the dtype that a call gives a literal beside a value that is not
-/// numeric. They say it of a typed number too.
+/// numeric. They say it of a literal with an explicit dtype too.
 fn known_beside_another_dtype() -> Vec<Known<Kind>> {
     vec![
         Known::new(
@@ -701,7 +716,7 @@ fn known_beside_another_dtype() -> Vec<Known<Kind>> {
                 .is("order", "the column first")
                 .contains_one_of("column", ["Date", "Datetime", "Duration", "Time"]),
             "Polars panics where a shift keeps some of the rows of a temporal column and fills the \
-             others with a number without an explicit dtype. The walk requires a fill with an \
+             others with a numeric literal without an explicit dtype. The walk requires a fill with an \
              explicit dtype for every shift of such a column: stricter by design",
         )
         .saying("moment-is-not-shifted-in-an-open-number"),
@@ -717,14 +732,51 @@ fn known_beside_another_dtype() -> Vec<Known<Kind>> {
             "tables of Polars at Execution: conversion from `str`",
             "tables of Polars at Execution: cannot unpack series of type `str`",
         ]),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("outer", "Expr.append(other)")
+                .contains_one_of("column", ["Date", "Datetime", "Duration", "Time"])
+                .one_of("added", ["UInt8", "Float16"]),
+            "Polars finds no supertype of a temporal column and a numeric literal without an \
+             explicit dtype. It resolves a sum with their append as of an unknown dtype and \
+             refuses it at execution. The walk does not know what the append gives (#227)",
+        )
+        .saying("is not known"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("outer", "Expr.shift(fill_value)")
+                .is("order", "the column first")
+                .one_of("added", ["UInt8", "Float16"]),
+            "the tables do not say what the shift of a column gives that is filled with a value of \
+             another dtype, so the walk does not know what the column is added to, for a fill with \
+             an explicit dtype too",
+        )
+        .saying("the dtype of the expression before `Expr.add` is not known"),
     ]
 }
 
+/// The conditions whose values have two dtypes.
+fn known_of_conditions() -> Vec<Known<Kind>> {
+    ["then", "otherwise"]
+        .map(|axis| {
+            Known::new(
+                Kind::CannotTellPolarsAllows,
+                Pattern::new()
+                    .one_of(axis, ["an Int32 literal", "an Int8 column"])
+                    .one_of("added", ["UInt8", "Float16"]),
+                "one value has an explicit dtype and the other is of another dtype, or is a literal \
+                 that does not fit it. Polars gives the supertype of the two, which the tables do \
+                 not say",
+            )
+            .saying("the dtype of the expression before `Expr.add` is not known")
+        })
+        .into()
+}
+
 fn known_of_pairs_beside_a_column() -> Vec<Known<Kind>> {
-    let mut known = vec![
-        known_of_a_column_that_extends(),
-        known_of_a_strict_replacement(),
-    ];
+    let mut known = vec![known_of_a_strict_replacement()];
     known.extend(known_of_index_of());
     known
 }
@@ -828,5 +880,5 @@ fn a_call_of_two_literals_without_an_explicit_dtype_is_what_polars_says_at_the_r
 
 #[test]
 fn a_condition_of_literals_without_an_explicit_dtype_gives_the_dtype_polars_gives() {
-    condition_verdicts().assert_agree(&[], 100);
+    condition_verdicts().assert_agree(&known_of_conditions(), 100);
 }

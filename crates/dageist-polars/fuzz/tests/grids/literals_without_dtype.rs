@@ -694,26 +694,6 @@ fn not_elementwise() -> Vec<String> {
         .collect()
 }
 
-/// The bounds that Polars refuses of a literal whose dtype it leaves unresolved, where the walk
-/// does not say the literal is unresolved, because the dtype of a condition of such literals is not
-/// known to it.
-fn known_bounds_of_a_condition() -> Known<Kind> {
-    Known::new(
-        Kind::PolarsRefusesOnly,
-        Pattern::new().one_of(
-            "expression",
-            [
-                "a condition with both values dynamic, Expr.log, Expr.lower_bound",
-                "a condition with both values dynamic, Expr.log10, Expr.lower_bound",
-            ],
-        ),
-        "Polars leaves the logarithm of a float literal without an explicit dtype unresolved as it \
-         leaves the literal, which the walk cannot say of a condition of such literals, for it \
-         does not know the dtype of the condition (#227)",
-    )
-    .saying("cannot determine lower bound")
-}
-
 /// What the walk refuses of `item` in an input that Polars does not evaluate.
 fn known_bounds_of_an_item() -> Known<Kind> {
     Known::new(
@@ -742,7 +722,6 @@ fn known_keys() -> Vec<Known<Kind>> {
         Known::new(Kind::PolarsRefusesOnly, pattern, reason).saying("datatypes of join keys")
     };
     vec![
-        known_bounds_of_a_condition(),
         known_bounds_of_an_item(),
         Known::new(
             Kind::WalkRefusesOnly,
@@ -763,14 +742,6 @@ fn known_keys() -> Vec<Known<Kind>> {
         .saying("keeps a dynamic dtype"),
         refused_for_the_number(
             Pattern::new()
-                .starts("expression", "a condition with both values dynamic")
-                .has_one_of("expression", ["Expr.value_counts"]),
-            "the walk does not carry the fields of the counts that a condition of unresolved \
-             literals gives, so the key is not said to be unresolved, though Polars leaves the \
-             literal unresolved in them",
-        ),
-        refused_for_the_number(
-            Pattern::new()
                 .starts(
                     "expression",
                     "a condition with both values structs of the literal",
@@ -779,23 +750,6 @@ fn known_keys() -> Vec<Known<Kind>> {
             "the walk does not carry the fields of a condition whose values are structs, so it \
              cannot tell a field read from it, though the field is as unresolved as the structs \
              are",
-        ),
-        refused_for_the_number(
-            Pattern::new()
-                .starts("expression", "a condition with both values dynamic")
-                .has_one_of("expression", ["Expr.log", "Expr.log10"]),
-            "a logarithm leaves a float literal unresolved and resolves an integer literal, and \
-             the walk does not know the dtype of the values of a condition of unresolved literals, \
-             so that it cannot tell which the key is, and does not say it is unresolved, though \
-             Polars leaves it unresolved where the values are floats",
-        ),
-        refused_for_the_number(
-            Pattern::new()
-                .starts("expression", "a condition with both values dynamic")
-                .contains_one_of("expression", ["add a dynamic float"]),
-            "the walk does not know the dtype of the values of a condition of unresolved literals, \
-             and so not that of its sum with another, so the key is not said to be unresolved, \
-             though Polars leaves that sum unresolved",
         ),
         refused_for_the_number(
             Pattern::new().has_one_of("expression", ["Expr.product"]),
@@ -811,7 +765,6 @@ fn known_keys() -> Vec<Known<Kind>> {
 /// What the grid of the other contexts leaves, with the reason.
 fn known_elsewhere() -> Vec<Known<Kind>> {
     vec![
-        known_bounds_of_a_condition(),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().starts("context", "a filter,").one_of(

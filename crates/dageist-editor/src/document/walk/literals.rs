@@ -204,8 +204,9 @@ fn has_no_supertype_with(entry: &Entry, class: Representative) -> bool {
 
 /// Whether `operand`, which a call gives of a numeric literal without an explicit dtype, adapts as
 /// the parameter `name` of `entry` to a value of the class `receiver`, as the literal does. As a
-/// key or a count, beside a value that is not numeric and that a typed number meets, and where
-/// Polars takes a scalar and is given something else, it has the dtype that the call gives.
+/// key or a count, beside a value that is not numeric, and where Polars takes a scalar and is given
+/// something else, it has the dtype that the call gives. Beside a temporal value with which it has
+/// no supertype it has none.
 pub(super) fn adapts_after_a_call(
     entry: &Entry,
     name: &str,
@@ -304,24 +305,69 @@ pub(super) fn dtype_beside_literals(
     joined_with(entry, literal, beside).alone()
 }
 
+/// Whether `entry` settles the numeric literals without an explicit dtype that it is given: a
+/// division, a fill of nulls, an append and the logarithm `x_log_y`, which are made on the dtypes
+/// the literals have alone, and a strict replacement, which gives the dtype of its new value.
+fn settles(entry: &Entry) -> bool {
+    matches!(
+        entry.id().as_str(),
+        "Expr.fill_null" | "Expr.append" | "Expr.x_log_y" | "Expr.replace_strict"
+    ) || (entry.parameters().iter()).any(|parameter| parameter.role() == Role::Divisor)
+}
+
+/// Whether a value of the class `class` has no dtype for a numeric literal without an explicit
+/// dtype to take beside it, so that `entry` gives the literal again, a `float` or an integer: a
+/// null, and a Boolean beside a float. Beside a Boolean an integer is settled.
+fn gives_no_dtype(entry: &Entry, class: Representative, float: bool) -> bool {
+    !settles(entry) && (class == Representative::Null || class == Representative::Boolean && float)
+}
+
+/// The numeric literal without an explicit dtype that `entry` gives where one side is such a
+/// literal and the other has no dtype for it, as a null: `literal` where that is what it follows,
+/// and otherwise the literals it is given after a value of the class `receiver`. `given` is the
+/// class of what it gives.
+pub(super) fn literal_beside_none_with_a_dtype(
+    entry: &Entry,
+    arguments: &[(String, Operand)],
+    literal: Option<LiteralWithoutDtype>,
+    receiver: Representative,
+    given: Representative,
+) -> Option<LiteralWithoutDtype> {
+    let (literal, others) = if let Some(literal) = literal {
+        let others = arguments
+            .iter()
+            .filter(|(name, _)| operand_adapts(entry, name))
+            .map(|(_, operand)| operand.dtype)
+            .collect::<Option<Vec<_>>>()?;
+        (literal, others)
+    } else {
+        let given = literals_beside(entry, arguments)?;
+        let literal = given
+            .into_iter()
+            .map(|(_, literal)| literal)
+            .reduce(LiteralWithoutDtype::joined)?;
+        (literal, vec![receiver])
+    };
+    let float = !literal.is_integer();
+    (given == literal.alone()
+        && !others.is_empty()
+        && others
+            .into_iter()
+            .all(|class| gives_no_dtype(entry, class, float)))
+    .then_some(literal)
+}
+
 /// The numeric literal without an explicit dtype that `entry` gives after `literal` beside the
 /// literals `beside`, where `given` is the class of what it gives. A call that gives back the dtype
 /// it follows gives such a literal again, and so does one that gives the supertype of them all, as
-/// a power of an integer by a float does. A call that gives another dtype settles it. So do a
-/// division, a fill of nulls, an append and the logarithm `x_log_y`, which are made on the dtypes
-/// the literals have alone, and a strict replacement, which gives the dtype of its new value.
+/// a power of an integer by a float does. A call that gives another dtype settles it.
 pub(super) fn literal_after(
     entry: &Entry,
     literal: LiteralWithoutDtype,
     beside: &[(String, LiteralWithoutDtype)],
     given: Option<Representative>,
 ) -> Option<LiteralWithoutDtype> {
-    let settles = matches!(
-        entry.id().as_str(),
-        "Expr.fill_null" | "Expr.append" | "Expr.x_log_y" | "Expr.replace_strict"
-    ) || (entry.parameters().iter())
-        .any(|parameter| parameter.role() == Role::Divisor);
-    if settles {
+    if settles(entry) {
         return None;
     }
     [joined_with(entry, literal, beside), joined(literal, beside)]
@@ -392,15 +438,15 @@ pub(super) fn dynamic_after(
             receiver,
             Some(Representative::Float16 | Representative::Float32 | Representative::Float64)
         );
-    // The base of a power and of a logarithm and a value that is clipped or replaced keep the
-    // dtype they have beside an operand, so none of these operands settles it. A strict
-    // replacement gives the dtype of its new value.
+    // The base of a power and of a logarithm and a value that is clipped, replaced or extended keep
+    // the dtype they have beside an operand, so none of these operands settles it.
     let keeps_its_dtype_beside = |name: &str| {
-        entry.id().as_str() != "Expr.replace_strict"
-            && entry.parameters().iter().any(|parameter| {
-                parameter.name() == name
-                    && matches!(parameter.role(), Role::Exponent | Role::Base | Role::Bound)
-            })
+        entry.id().as_str() == "Expr.extend_constant"
+            || !settles(entry)
+                && entry.parameters().iter().any(|parameter| {
+                    parameter.name() == name
+                        && matches!(parameter.role(), Role::Exponent | Role::Base | Role::Bound)
+                })
     };
     let settled_by_an_operand_with_dtype = arguments.iter().any(|(name, operand)| {
         operand_adapts(entry, name)

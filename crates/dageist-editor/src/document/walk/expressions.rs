@@ -1,7 +1,9 @@
 //! Walking an expression: its root, then each method after it.
 
 use super::arguments::option_words;
-use super::conditions::{array_widths, arrays_of_other_widths, structs_of_other_fields, unify};
+use super::conditions::{
+    array_widths, arrays_of_other_widths, literal_of_all, structs_of_other_fields, unify,
+};
 use super::counts::{
     broadcast, broadcast_pair, differs_from_the_receiver_in_number, given_other_than_a_scalar,
     gives_other_numbers_of_values, is_an_aggregation, is_made_of_literals,
@@ -12,8 +14,8 @@ use super::integers::{Fold, fold_of_a_missing_comparison};
 use super::literals::{
     ForLookup, adapts_after_a_call, dtype_beside_literals, dynamic_after,
     is_an_operand_of_the_receiver, is_followed_as_a_literal, keeps_both_dtypes, keeps_the_class,
-    list_literal_of, literal_after, literal_without_dtype, literals_beside, takes_an_operand,
-    widens,
+    list_literal_of, literal_after, literal_beside_none_with_a_dtype, literal_without_dtype,
+    literals_beside, takes_an_operand, widens,
 };
 use super::nulls::{
     Comparisons, is_a_null, is_not_elementwise, keeps_a_null, root_is_a_null,
@@ -875,6 +877,7 @@ impl Walker<'_> {
         };
         // Whether each value of the condition the expression holds is a dynamic literal.
         let mut values_dynamic: Vec<bool> = Vec::new();
+        let mut values_adapt_as: Vec<Option<LiteralWithoutDtype>> = Vec::new();
         // What the expression is to a lookup: a dynamic literal, or the list that
         // gathers such literals.
         let mut for_lookup = if dynamic {
@@ -1020,6 +1023,7 @@ impl Walker<'_> {
             let arguments = without_what_is_left_out(method, arguments);
             self.record_a_value_without_dtype(&arguments);
             if let Some((_, operand)) = arguments.iter().find(|(name, _)| name == "statement") {
+                values_adapt_as.push(operand.adapts_as);
                 values_dynamic.push(
                     operand.literal_without_dtype.is_some()
                         || operand.dynamic
@@ -1181,12 +1185,26 @@ impl Walker<'_> {
                     )?;
                     // A cumulative sum is made on the dtype the literal falls back to, and an array
                     // that holds the literal is none.
-                    let kept = adapts_as.filter(|literal| {
-                        dynamic
-                            && given_class == Some(literal.alone())
-                            && method.entry_id() != "Expr.cum_sum"
+                    let kept = match method.entry_id() {
+                        "Then.otherwise" | "ChainedThen.otherwise" => {
+                            literal_of_all(values_adapt_as.iter().copied())
+                        }
+                        "Expr.cum_sum" => None,
+                        _ => adapts_as
+                            .filter(|literal| dynamic && given_class == Some(literal.alone())),
+                    };
+                    // Beside a null, and a float beside a Boolean, the literal is what the call
+                    // gives, whichever comes first.
+                    let kept = kept.or_else(|| {
+                        literal_beside_none_with_a_dtype(
+                            entry,
+                            &arguments,
+                            adapts_as,
+                            receiver_class?,
+                            given_class?,
+                        )
                     });
-                    (dynamic, kept)
+                    (dynamic || kept.is_some(), kept)
                 };
             // A cumulative sum is made on the dtype the literal falls back to, so that what it
             // gives is typed. A list keeps what it gathers through the calls that give
@@ -1212,7 +1230,7 @@ impl Walker<'_> {
             dynamic_value = match method.entry_id() {
                 "Then.otherwise" | "ChainedThen.otherwise" => dynamic,
                 "Expr.cum_sum" => false,
-                _ => dynamic_value && dynamic,
+                _ => dynamic && (dynamic_value || adapts_as.is_some()),
             };
             unit = unit_after(entry, unit, &walked_call);
             // A field read of an array has the width the field holds.
@@ -1279,15 +1297,6 @@ impl Walker<'_> {
             cur = next;
             calls.push(walked_call);
             self.path.pop();
-        }
-        // A condition that has no `otherwise` and holds a numeric literal without an explicit dtype
-        // has no dtype to give it: Polars cannot resolve the literal, and refuses at execution.
-        if let Cur::Condition { values, .. } = &cur
-            && values
-                .iter()
-                .any(|(_, literal_without_dtype)| literal_without_dtype.is_some())
-        {
-            last_end = Some(Ending::NotKnown(Unknown::TheResultsDtype));
         }
         // An expression that goes on from a connected list and still gives a count of its values is
         // the values of another table, which the words of a refusal of it say.
@@ -1560,7 +1569,7 @@ impl Walker<'_> {
             } => Operand {
                 dtype: unify(&values),
                 literal_without_dtype: None,
-                adapts_as: None,
+                adapts_as: literal_of_all(values.iter().map(|(_, literal)| *literal)),
                 dynamic,
                 dynamic_in_supertype: false,
                 gathered_dynamic: false,
@@ -1776,8 +1785,10 @@ impl Walker<'_> {
                         receiver_beside(entry, name, literal).map(|beside| (beside, operand))
                     })
                     .collect();
-                let keeps = !besides.is_empty()
-                    && besides.iter().all(|(beside, _)| *beside == Receiver::Keeps);
+                // A literal that is extended by a typed constant keeps its dtype too.
+                let keeps = entry.id().as_str() == "Expr.extend_constant"
+                    || !besides.is_empty()
+                        && besides.iter().all(|(beside, _)| *beside == Receiver::Keeps);
                 let dtype = if keeps {
                     alone
                 } else {
@@ -2243,7 +2254,7 @@ impl Walker<'_> {
             .map(|(_, operand)| *operand);
         let statement_class: Valued = (
             statement.and_then(|operand| operand.dtype),
-            statement.and_then(|operand| operand.literal_without_dtype),
+            statement.and_then(|operand| operand.adapts_as),
         );
         // Whether the predicates and the value this method is given are scalars.
         let given_known = arguments
@@ -2842,16 +2853,6 @@ impl Walker<'_> {
                                 *last_end = Some(refreshed.can_end().clone());
                             }
                             walked_call.verdict = Some(again);
-                        }
-                        // Numeric literals without an explicit dtype that have no typed value
-                        // beside them have none to give, and Polars cannot always resolve them
-                        // at execution, so whether the expression may end here is not known.
-                        if dtype.is_none()
-                            && values
-                                .iter()
-                                .any(|(_, literal_without_dtype)| literal_without_dtype.is_some())
-                        {
-                            *last_end = Some(Ending::NotKnown(Unknown::TheResultsDtype));
                         }
                         return Ok((
                             Cur::Value {

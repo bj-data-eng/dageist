@@ -884,12 +884,20 @@ pub(super) fn known_arguments() -> Vec<Known<Kind>> {
     .into()
 }
 
-/// The cells of `method` where an integer literal without an explicit dtype follows another.
+/// The cells of `method` where an integer literal without an explicit dtype that an `Int32` holds
+/// is followed by one that it does not hold.
 fn two_literals(method: &'static str) -> Pattern {
+    let out_of_int32 = integers()
+        .iter()
+        .filter(|(_, written)| {
+            matches!(written, Written::Integer(value) if i32::try_from(*value).is_err())
+        })
+        .map(|(label, _)| format!("{label} as none"))
+        .collect::<Vec<_>>();
     Pattern::new()
         .is("method", method)
         .is("receiver", "a dynamic integer")
-        .contains_one_of("operand", [" as none"])
+        .one_of("operand", out_of_int32)
 }
 
 /// The operands, a numeric literal at an edge and the other expression of a method, that the walk
