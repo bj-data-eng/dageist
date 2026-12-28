@@ -44,6 +44,7 @@ pub fn dageist_test_support::engine::FixtureEngine::matching(self, reply: dageis
 pub fn dageist_test_support::engine::FixtureEngine::range_requests(&self) -> alloc::vec::Vec<dageist_engine_contract::polars::range::RangeRequest>
 pub fn dageist_test_support::engine::FixtureEngine::with_cast_literal(reply: dageist_test_support::questions::CastLiteralReply) -> Self
 pub fn dageist_test_support::engine::FixtureEngine::with_duration(reply: dageist_test_support::questions::DurationReply) -> Self
+pub fn dageist_test_support::engine::FixtureEngine::with_failing_cast_literal() -> Self
 pub fn dageist_test_support::engine::FixtureEngine::with_failing_duration() -> Self
 pub fn dageist_test_support::engine::FixtureEngine::with_failing_matching() -> Self
 pub fn dageist_test_support::engine::FixtureEngine::with_matching(reply: dageist_test_support::questions::MatchingReply) -> Self
@@ -71,6 +72,7 @@ pub mod dageist_test_support::questions
 pub struct dageist_test_support::questions::FixtureQuestions
 pub dageist_test_support::questions::FixtureQuestions::basic_literals: bool
 pub dageist_test_support::questions::FixtureQuestions::cast_literal: core::option::Option<dageist_test_support::questions::CastLiteralReply>
+pub dageist_test_support::questions::FixtureQuestions::cast_literal_fails: bool
 pub dageist_test_support::questions::FixtureQuestions::duration: core::option::Option<dageist_test_support::questions::DurationReply>
 pub dageist_test_support::questions::FixtureQuestions::duration_fails: bool
 pub dageist_test_support::questions::FixtureQuestions::matching: core::option::Option<dageist_test_support::questions::MatchingReply>

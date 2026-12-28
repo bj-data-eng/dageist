@@ -949,12 +949,14 @@ pub fn measured_classes(entry: &str) -> &'static [Representative] {
 /// The classes whose dtypes the options of a parameter of `entry` that holds a dtype are measured
 /// on, those of them that a document writes. `bin.reinterpret` is measured on every class, since
 /// Polars refuses it a `List` of every inner dtype and the walk reads a dtype word by its own
-/// class. A cast is measured on the lists of `Categorical` and of `Enum` as well, which Polars
-/// takes of a list and of no scalar, and whose categories are those the cast is given.
+/// class. `cat.to` is measured on `Categorical` and `Enum` alone, which it takes. A cast is
+/// measured on the lists of `Categorical` and of `Enum` as well, which Polars takes of a list and
+/// of no scalar, and whose categories are those the cast is given.
 #[must_use]
 pub fn option_classes(entry: &str) -> &'static [Representative] {
     match entry {
         "Expr.bin.reinterpret" => &Representative::ALL,
+        "Expr.cat.to" => &[Representative::Categorical, Representative::Enum],
         "Expr.cast" => &MEASURED_AND_LISTS_OF_CATEGORIES,
         _ => &Representative::MEASURED,
     }

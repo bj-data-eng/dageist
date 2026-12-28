@@ -37,6 +37,8 @@ except the cells that a `Known` line names.
 
 | Rule | The form that it refuses | Grid |
 | --- | --- | --- |
+| `cat-method-takes-categories` | `cat.len_bytes`, `len_chars`, `starts_with`, `ends_with` and `slice` of a value that is no `Categorical` and no `Enum`. Polars panics at execution. | [`cat_methods.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/cat_methods.rs) |
+| `cat-to-takes-codes` | `cat.to` of a `String` or a `Struct`. Polars takes a `String` as codes, so that a string that is no number becomes a null with no error. It panics at execution on a `Struct` with rows. | [`cat_methods.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/cat_methods.rs) |
 | `external-compression-level-fits-the-compression` | `compression_level` from 10 to `2^32 - 2` of `sink_csv` or `sink_ndjson` with `compression="gzip"`. Polars panics as it writes. | [`writers_csv.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_csv.rs), [`writers_ndjson.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_ndjson.rs) |
 | `float-precision-fits` | `float_precision` of 65536 or more of `sink_csv`. Polars panics where a float column has a value. | [`writers_csv.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_csv.rs) |
 | `size-in-rows-fits-the-index` | `row_group_size` of `sink_parquet` or `record_batch_size` of `sink_ipc` of 2^32 or more. Polars panics as it writes. | [`writers.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers.rs), [`writers_ipc.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_ipc.rs) |

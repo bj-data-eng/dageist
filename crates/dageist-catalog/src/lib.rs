@@ -31,6 +31,7 @@
 
 pub mod allowed;
 mod arguments;
+pub mod binning;
 pub mod call;
 pub mod choices;
 mod comparison;

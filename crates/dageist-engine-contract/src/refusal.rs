@@ -275,12 +275,50 @@ pub enum Rule {
     /// concatenate them into a `List` only at execution, and accepts them on a table with no rows.
     /// It gives a `List` where it fills one with the other.
     ArraysMeetAtOneWidth,
+    /// `bin_intervals` is given a count or a list of breakpoints, `bin_quantiles` a count, a float
+    /// or a list of fractions, and `bin_ranks` a count or a list of fractions. The fractions are
+    /// numeric, `0 <= q <= 1`, and do not decrease, as Polars refuses them when the expression is
+    /// built. A Boolean is refused as a count and among the fractions of `bin_quantiles` and of
+    /// `bin_ranks`, which is stricter than Python. Python takes a count of `True` as 1. It takes a
+    /// Boolean among the fractions as 0 or 1, in any list of `bin_ranks` and in a list of
+    /// `bin_quantiles` that also holds a number; it refuses a list of `bin_quantiles` of Booleans
+    /// alone.
+    BinArgumentIsValid,
+    /// The breakpoints of `bin_intervals` given as a list are of one dtype, cast to the dtype of
+    /// the column, hold no null and do not decrease once they are cast. Polars refuses the other
+    /// lists at schema resolution, whatever the rows, in the in-memory and the streaming engine.
+    /// Where both are numeric, Polars casts both to their supertype, which each breakpoint fits.
+    /// Where the walk cannot tell the dtype of the column, its categories or the order of two cast
+    /// values, it leaves the list to Polars.
+    BinBreaksAreValid,
+    /// A count of bins is `1 <= n <= 100000`. Polars refuses zero bins when the expression is
+    /// built, and allocates a breakpoint for each bin of a count before it reads the column.
+    BinCountIsWithinBounds,
+    /// `bin_intervals` given a count takes a numeric column, as it takes the least and the
+    /// greatest of its values: Polars refuses another dtype at schema resolution.
+    BinCountTakesNumeric,
+    /// `labels` of the binning methods is `False`, which gives the index of each bin, or a list of
+    /// strings that differ, one for each bin: one more than the breakpoints or the fractions, or
+    /// as many as the count. Polars refuses the other lists at schema resolution. A string, which
+    /// Python takes as a list of its characters, is refused too.
+    BinLabelsAreOneForEachBin,
     /// The minimum and the maximum of a dtype, `lower_bound` and `upper_bound`, are not applied to
     /// a numeric literal without an explicit dtype, or to an expression that keeps it dynamic:
     /// Polars has no bound of the dynamic dtype `dyn int` or `dyn float`, and refuses it at schema
     /// resolution, whatever the values, in the in-memory and the streaming engine, whether the
     /// table has rows or not. Give the literal a dtype, or use a column.
     BoundNeedsADtype,
+    /// `cat.len_bytes`, `len_chars`, `starts_with`, `ends_with` and `slice` take a `Categorical`
+    /// or an `Enum`: Polars resolves their schema for any dtype and panics at execution on another,
+    /// with rows or none, in the in-memory and the streaming engine.
+    CatMethodTakesCategories,
+    /// The `dtype` of `cat.to` is a `Categorical` or an `Enum`: Polars refuses any other.
+    CatToTakesCategories,
+    /// `cat.to` takes no `String` and no `Struct`, neither of which holds codes. Polars takes a
+    /// `String` as codes all the same, so that a string that is no number becomes a null with no
+    /// error, and the engine is stricter there. It panics where it reads the codes of a `Struct`,
+    /// with rows, in the in-memory and the streaming engine.
+    CatToTakesCodes,
     /// Where `maintain_order` keeps the order of the groups, a key of a group by is a scalar or
     /// gives as many values as the table has rows. Polars refuses a key that keeps some of the
     /// values, as `first` or `drop_nulls` does, for lengths that differ.
@@ -361,7 +399,8 @@ pub enum Rule {
     PatternIsValid,
     /// A range or a repeat given as literals is one Polars can build and slice: a non-zero step, an
     /// interval of the time unit its bounds are in, bounds the dtype holds, a count `n >= 0` and,
-    /// of it, no negative length to slice any value or the bytes of a binary value by; the `n` of
+    /// of it, no negative length to slice any value, the bytes of a binary value or the string of a
+    /// category by; the `n` of
     /// `extend_constant`, an integer `n >= 0`; the `by` of `repeat_by`, a value that a `UInt32`
     /// holds or a null; and the `bin_count` of `hist`, an integer that a `UInt32` holds.
     RangeIsValid,
@@ -1090,7 +1129,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 178] = [
+    pub const ALL: [Self; 186] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -1111,7 +1150,15 @@ impl Rule {
         Self::AsofToleranceFitsTheKey,
         Self::AsofToleranceIsADistance,
         Self::AsofToleranceIsNotScaled,
+        Self::BinArgumentIsValid,
+        Self::BinBreaksAreValid,
+        Self::BinCountIsWithinBounds,
+        Self::BinCountTakesNumeric,
+        Self::BinLabelsAreOneForEachBin,
         Self::BoundNeedsADtype,
+        Self::CatMethodTakesCategories,
+        Self::CatToTakesCategories,
+        Self::CatToTakesCodes,
         Self::ColumnPlaceIsInTheTable,
         Self::CommentPrefixIsNotEmpty,
         Self::CompressionLevelFitsTheCompression,
@@ -1323,7 +1370,15 @@ impl Rule {
             Self::AsofToleranceFitsTheKey => "asof-tolerance-fits-the-key",
             Self::AsofToleranceIsADistance => "asof-tolerance-is-a-distance",
             Self::AsofToleranceIsNotScaled => "asof-tolerance-is-not-scaled",
+            Self::BinArgumentIsValid => "bin-argument-is-valid",
+            Self::BinBreaksAreValid => "bin-breaks-are-valid",
+            Self::BinCountIsWithinBounds => "bin-count-is-within-bounds",
+            Self::BinCountTakesNumeric => "bin-count-takes-numeric",
+            Self::BinLabelsAreOneForEachBin => "bin-labels-are-one-for-each-bin",
             Self::BoundNeedsADtype => "bound-needs-a-dtype",
+            Self::CatMethodTakesCategories => "cat-method-takes-categories",
+            Self::CatToTakesCategories => "cat-to-takes-categories",
+            Self::CatToTakesCodes => "cat-to-takes-codes",
             Self::ElementOnlyInPivotAggregate => "element-only-in-pivot-aggregate",
             Self::EwmDecayIsValid => "ewm-decay-is-valid",
             Self::FieldIndexIsInTheStruct => "field-index-is-in-the-struct",

@@ -218,6 +218,58 @@ hint = "inverse tangent, an angle in radians"
 name = "arctanh"
 hint = "inverse hyperbolic tangent"
 
+[entries."Expr.cat.ends_with"]
+name = "cat.ends_with"
+hint = "true where the string of the category ends with suffix"
+
+[entries."Expr.cat.ends_with".parameters.suffix]
+name = "suffix"
+hint = "suffix substring to check for"
+
+[entries."Expr.cat.len_bytes"]
+name = "cat.len_bytes"
+hint = "length of the string of each category in bytes"
+
+[entries."Expr.cat.len_chars"]
+name = "cat.len_chars"
+hint = "length of the string of each category in characters"
+
+[entries."Expr.cat.physical"]
+name = "cat.physical"
+hint = "the code of each value; the codes of a Categorical depend on the categorical columns that the process holds"
+
+[entries."Expr.cat.slice"]
+name = "cat.slice"
+hint = "substring of the string of each category from offset"
+
+[entries."Expr.cat.slice".parameters.offset]
+name = "offset"
+hint = "start index; negative indexing is supported"
+
+[entries."Expr.cat.slice".parameters.length]
+name = "length"
+hint = "length of the slice in characters"
+
+[entries."Expr.cat.starts_with"]
+name = "cat.starts_with"
+hint = "true where the string of the category starts with prefix"
+
+[entries."Expr.cat.starts_with".parameters.prefix]
+name = "prefix"
+hint = "prefix substring to check for"
+
+[entries."Expr.cat.to"]
+name = "cat.to"
+hint = "the Categorical or Enum value of each code; the codes of a Categorical depend on the categorical columns that the process holds"
+
+[entries."Expr.cat.to".parameters.dtype]
+name = "dtype"
+hint = "the Categorical or Enum dtype of the result"
+
+[entries."Expr.cat.to".parameters.strict]
+name = "strict"
+hint = "raise an error for a code past the last category, instead of a null; a negative code, or one too large for the physical dtype, is a null either way"
+
 [entries."Expr.cbrt"]
 name = "cbrt"
 hint = "cube root"
@@ -4689,6 +4741,62 @@ hint = "last n bytes of each binary value"
 [entries."Expr.bin.tail".parameters.n]
 name = "n"
 hint = "number of bytes to keep; a negative n drops bytes from the start"
+
+[entries."Expr.bin_intervals"]
+name = "bin_intervals"
+hint = "the bin of each value between breakpoints"
+
+[entries."Expr.bin_intervals".parameters.intervals]
+name = "intervals"
+hint = "a count of bins of equal width, or a list of breakpoints that do not decrease"
+
+[entries."Expr.bin_intervals".parameters.labels]
+name = "labels"
+hint = "a list of labels that differ, one for each bin, or False for the index of the bin"
+
+[entries."Expr.bin_intervals".parameters.include_intervals]
+name = "include_intervals"
+hint = "a Struct of the bin with the breakpoints left and right of it"
+
+[entries."Expr.bin_intervals".parameters.right_closed]
+name = "right_closed"
+hint = "bins closed on the right, (left, right], not on the left, [left, right)"
+
+[entries."Expr.bin_quantiles"]
+name = "bin_quantiles"
+hint = "the bin of each value between quantiles of the column"
+
+[entries."Expr.bin_quantiles".parameters.quantiles]
+name = "quantiles"
+hint = "a count of bins, or a list of quantiles from 0 to 1 that do not decrease"
+
+[entries."Expr.bin_quantiles".parameters.labels]
+name = "labels"
+hint = "a list of labels that differ, one for each bin, or False for the index of the bin"
+
+[entries."Expr.bin_quantiles".parameters.include_intervals]
+name = "include_intervals"
+hint = "a Struct of the bin with the breakpoints left and right of it"
+
+[entries."Expr.bin_quantiles".parameters.right_closed]
+name = "right_closed"
+hint = "bins closed on the right, (left, right], not on the left, [left, right)"
+
+[entries."Expr.bin_ranks"]
+name = "bin_ranks"
+hint = "the bin of each value by its position in sorted order"
+
+[entries."Expr.bin_ranks".parameters.ranks]
+name = "ranks"
+hint = "a count of bins of about one size, or a list of cumulative fractions from 0 to 1 that do not decrease"
+
+[entries."Expr.bin_ranks".parameters.labels]
+name = "labels"
+hint = "a list of labels that differ, one for each bin, or False for the index of the bin"
+
+[entries."Expr.bin_ranks".parameters.include_intervals]
+name = "include_intervals"
+hint = "a Struct of the bin with the breakpoints left and right of it"
 
 [entries."Expr.bitwise_and"]
 name = "bitwise_and"

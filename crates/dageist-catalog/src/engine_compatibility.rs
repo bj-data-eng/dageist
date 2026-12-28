@@ -40,6 +40,7 @@ const CATALOGUE: &[(&str, &[u8])] = &[
 /// The source files of the shared rules, named by their path under `src`; the raw text of each is
 /// hashed, as for [`CATALOGUE`].
 const RULES: &[(&str, &[u8])] = &[
+    ("binning.rs", include_bytes!("binning.rs")),
     ("call.rs", include_bytes!("call.rs")),
     ("datetime.rs", include_bytes!("datetime.rs")),
     ("fill.rs", include_bytes!("fill.rs")),

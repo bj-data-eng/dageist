@@ -1217,6 +1217,60 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.bin_intervals",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.bin_intervals` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.bin_quantiles",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.bin_quantiles` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.bin_ranks",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.bin_ranks` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.bitwise_and",
       "verdict": {
         "kind": "refused",
@@ -1423,6 +1477,132 @@
             "by": "structure"
           },
           "reason": "`Expr.cast` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.cat.ends_with",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.cat.ends_with` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.cat.len_bytes",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.cat.len_bytes` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.cat.len_chars",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.cat.len_chars` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.cat.physical",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.cat.physical` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.cat.slice",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.cat.slice` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.cat.starts_with",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.cat.starts_with` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.cat.to",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.cat.to` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null

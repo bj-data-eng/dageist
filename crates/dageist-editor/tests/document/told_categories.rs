@@ -94,7 +94,7 @@ const REFUSED_THROUGHOUT: [(&str, &str, &str); 3] = [
 /// give every column and every choice, so that some give what each refuses. A refused call gives
 /// no value for statement 2, and statement 1 is held of its walk. A form of a document that the
 /// walk refuses is not listed here: it fails the test.
-const REFUSALS: [&str; 50] = [
+const REFUSALS: [&str; 54] = [
     "Polars at rows",
     "Polars at schema",
     "angle-is-not-of-a-struct",
@@ -103,6 +103,10 @@ const REFUSALS: [&str; 50] = [
     "arrays-meet-at-one-width",
     "asof-key-is-ordered",
     "asof-keys-are-paired",
+    "bin-count-takes-numeric",
+    "cat-method-takes-categories",
+    "cat-to-takes-categories",
+    "cat-to-takes-codes",
     "categories-are-the-same",
     "duration-is-valid",
     "element-dtype-is-implemented",
@@ -1286,6 +1290,16 @@ fn values(parameter: &Parameter, kind: Kind, column: &str) -> Vec<Value> {
     }
     if parameter.name() == "as_array" {
         return vec![json!({ "boolean": false }), json!({ "boolean": true })];
+    }
+    // The bins of a binning method are a count or no breakpoint, without labels or with two.
+    if parameter.name() == "intervals" {
+        return vec![json!({ "integer": 2 }), json!({ "list": [] })];
+    }
+    if parameter.name() == "labels" {
+        return vec![
+            json!({ "boolean": false }),
+            json!({ "list": [{ "string": "p" }, { "string": "q" }] }),
+        ];
     }
     match kind {
         Kind::Expression(_) => operands(column)

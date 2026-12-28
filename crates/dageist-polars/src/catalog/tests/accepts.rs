@@ -139,6 +139,22 @@ const GIVE_SEVERAL_COLUMNS: [&str; 1] = ["Expr.struct.unnest"];
 /// catalogue claims of each in `accepts`, a struct and a list, is the narrower claim.
 const TAKEN_OF_ANY_DTYPE: [&str; 2] = ["Expr.struct.json_encode", "Expr.list.explode"];
 
+/// The methods that Polars panics on for a dtype they do not accept, which it resolves the schema
+/// of: the five that read the strings of categories. Their rule refuses each such call, and the
+/// panic tests of the engine-fuzz package run each in a process of its own.
+const PANICS_ON_OTHER_DTYPES: [&str; 5] = [
+    "Expr.cat.ends_with",
+    "Expr.cat.len_bytes",
+    "Expr.cat.len_chars",
+    "Expr.cat.slice",
+    "Expr.cat.starts_with",
+];
+
+/// The columns that Polars takes a method for and the catalogue refuses by a rule: `cat.to` of
+/// strings, which Polars takes as codes, so that a string that is no number becomes a null with no
+/// error.
+const REFUSED_THOUGH_TAKEN: [(&str, &str); 1] = [("Expr.cat.to", "s")];
+
 /// The methods that read a time zone a `Datetime` has: Polars refuses the sample's `ts`, which has
 /// none, and the sample's `tz` is the column of the group they take.
 const TIME_ZONE_AWARE_ONLY: [&str; 2] = ["Expr.dt.base_utc_offset", "Expr.dt.dst_offset"];
@@ -292,6 +308,10 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 Kind::Dtype if entry.id().as_str() == "Expr.bin.reinterpret" => {
                     Argument::Dtype(DataType::Int8)
                 }
+                // `cat.to`'s `dtype`: categories that hold the strings of the sample's `s`.
+                Kind::Dtype if entry.id().as_str() == "Expr.cat.to" => {
+                    Argument::Dtype(dtype_of("en"))
+                }
                 // `cast`'s `dtype`: the dtype the column has, which converts to itself.
                 Kind::Dtype => Argument::Dtype(dtype_of(column)),
                 // The path that every string reads as a JSON path: the value at the key `a`.
@@ -308,6 +328,13 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 Kind::Pattern => Argument::Pattern("(a)".to_owned()),
                 // The Boolean a method is given that a step always gives: `reinterpret`'s `signed`.
                 Kind::Boolean => Argument::Boolean(Some(true)),
+                // The bins of a binning method: no breakpoint, which every orderable dtype takes,
+                // or two bins, with no labels.
+                Kind::Value(ValueType::AnyOrList) => match parameter.name() {
+                    "intervals" => Argument::Many(Vec::new()),
+                    "labels" => Argument::Boolean(Some(false)),
+                    _ => Argument::Integer(2),
+                },
                 other => panic!("{} takes {other:?}", entry.id().as_str()),
             };
             let value = if matches!(value, Argument::Many(_)) {
@@ -322,6 +349,11 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
             (parameter.name(), value)
         })
         .collect();
+    // A code of no category is refused by the rows where `strict` is true, and the sample's
+    // values are no codes of the sample's categories.
+    if entry.id().as_str() == "Expr.cat.to" {
+        given.push(("strict", Argument::Boolean(Some(false))));
+    }
     // A replacement is refused where what it replaces holds a value twice, as the sample's
     // strings and Booleans do, and where it replaces too few values and gives no default, so
     // each is a scalar, one of the column and the one it is replaced by.
@@ -486,10 +518,10 @@ fn first_line(error: &PolarsError) -> String {
 fn polars_refuses_each_method_on_a_dtype_it_does_not_accept() {
     let mut refused = 0;
     let mut taken = Vec::new();
-    for entry in entries()
-        .iter()
-        .filter(|entry| entry.applies() == Applies::Expression)
-    {
+    for entry in entries().iter().filter(|entry| {
+        entry.applies() == Applies::Expression
+            && !PANICS_ON_OTHER_DTYPES.contains(&entry.id().as_str())
+    }) {
         let unclaimed: Vec<&str> = columns()
             .into_iter()
             .filter(|(column, groups)| {
@@ -497,6 +529,7 @@ fn polars_refuses_each_method_on_a_dtype_it_does_not_accept() {
                     && !(TAKEN_OF_NESTED_VALUES.contains(&entry.id().as_str())
                         && matches!(*column, "l" | "ar" | "st"))
                     && !TAKEN_OF_ANY_DTYPE.contains(&entry.id().as_str())
+                    && !REFUSED_THOUGH_TAKEN.contains(&(entry.id().as_str(), *column))
             })
             .map(|(column, _)| column)
             .collect();

@@ -10,6 +10,19 @@ use dageist_engine_contract::limits::LimitExceeded;
 use dageist_engine_contract::polars::DurationUse;
 use dageist_engine_contract::{Dtype, Rule, TimeUnit};
 
+/// What a binning method gives, as far as its arguments and the value it follows say it: the
+/// tables, measured with one list of breakpoints and no labels, say what none of the calls gives.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bins {
+    /// The dtype of a bin: an `Enum` of the labels, or `UInt32`. `None` where the call does not
+    /// say which.
+    pub dtype: Option<Dtype>,
+    /// Whether the call gives a `Struct` of the bin and the two breakpoints beside it.
+    pub with_intervals: bool,
+    /// The dtype of those breakpoints, where the walk knows it.
+    pub breakpoint: Option<Dtype>,
+}
+
 /// What has been chosen for a call of an entry, so far as it decides what the
 /// entry gives: the dtypes of the arguments given to its expression
 /// parameters, the options set, and the dtype of the value an entry makes that
@@ -39,6 +52,8 @@ pub struct Chosen<'a> {
     /// The rule and the words that refuse the lists of strings `replace_many` is given, where they
     /// are list literals.
     pub(super) replacement_lists: Option<&'a (Rule, String)>,
+    /// What the walk says of the bins of a binning method.
+    pub(in crate::allowed) bins: Option<&'a Bins>,
     pub(super) time_zones: &'a [(&'a str, Option<&'a str>)],
     pub(in crate::allowed) unit: Option<TimeUnit>,
     pub(in crate::allowed) width: Option<usize>,
@@ -186,6 +201,13 @@ impl<'a> Chosen<'a> {
     #[must_use]
     pub const fn with_replacement_lists(mut self, refused: Option<&'a (Rule, String)>) -> Self {
         self.replacement_lists = refused;
+        self
+    }
+
+    /// What the walk says of the bins of a binning method.
+    #[must_use]
+    pub const fn with_bins(mut self, bins: Option<&'a Bins>) -> Self {
+        self.bins = bins;
         self
     }
 

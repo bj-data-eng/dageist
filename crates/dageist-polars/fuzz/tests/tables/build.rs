@@ -64,6 +64,14 @@ pub(super) fn required_values(entry: &Entry) -> Vec<(&'static str, Argument)> {
                     // column or a field named.
                     _ => Argument::String("z".to_owned()),
                 },
+                // The bins of a binning method: no breakpoint, which every orderable dtype takes,
+                // or two bins, of whose labels none is given.
+                Kind::Value(dageist_catalog::ValueType::AnyOrList) => match parameter.name() {
+                    "intervals" => Argument::Many(Vec::new()),
+                    "quantiles" | "ranks" => Argument::Integer(2),
+                    "labels" => Argument::Boolean(Some(false)),
+                    _ => return None,
+                },
                 _ => return None,
             };
             Some((

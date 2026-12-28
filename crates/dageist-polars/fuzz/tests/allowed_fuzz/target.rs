@@ -33,7 +33,11 @@ use super::reduce::candidates;
 
 /// The named rules that are stricter than Polars by design, each with why. A
 /// rule that refuses what Polars allows and is not here is a disagreement.
-const STRICTER_BY_DESIGN: [(&str, &str); 11] = [
+const STRICTER_BY_DESIGN: [(&str, &str); 12] = [
+    (
+        "cat-to-takes-codes",
+        "`cat.to` of a `String` is refused, though Polars takes it as codes, so that a string that is no number becomes a null with no error",
+    ),
     (
         "array-width-is-a-literal",
         "the width of an `Array` of `linear_spaces` is an integer literal, though Polars takes such a literal cast to an integer dtype, too",

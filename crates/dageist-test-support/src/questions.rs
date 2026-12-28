@@ -25,6 +25,8 @@ pub struct FixtureQuestions {
     /// Whether the engine fails on a duration question, in place of answering it.
     pub duration_fails: bool,
     pub cast_literal: Option<CastLiteralReply>,
+    /// Whether the engine fails on a cast of a literal, in place of answering it.
+    pub cast_literal_fails: bool,
     pub range: Option<RangeReply>,
     /// Whether a string is a regular expression, for a test that asks the question.
     pub pattern: Option<PatternReply>,
@@ -87,6 +89,11 @@ impl LocalPolarsQuestions for FixtureQuestions {
         dtype: &DocumentDtype,
     ) -> Result<Scalar, QueryError<LiteralError>> {
         context.check().map_err(QueryError::Engine)?;
+        if self.cast_literal_fails {
+            return Err(QueryError::Engine(EngineError::cancelled(
+                "cast-literal question",
+            )));
+        }
         if let Some(reply) = self.cast_literal {
             return reply(value, dtype).map_err(QueryError::Rejected);
         }

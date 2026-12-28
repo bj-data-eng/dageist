@@ -1,0 +1,8 @@
+= - | measured | -
+* - List(*) String Binary Categorical Enum Struct Array(Int64) | - | allowed Enum many
+Array(Int64) | - | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt8')
+Binary | - | refused rows: casting from BinaryView to UInt8 not supported
+Categorical Enum | - | refused rows: cannot cast categorical types to UInt8. Instead of `.cast(UInt8)`, use `.cat.physical()`.
+List(Int64) | - | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt8')
+List(String) | - | refused rows: cannot cast List type (inner: 'String', to: 'UInt8')
+String Struct | - | refused rows: cat-to-takes-codes

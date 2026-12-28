@@ -27,6 +27,7 @@
 
 mod arguments;
 mod asof;
+mod binning;
 mod categories;
 mod conditions;
 pub(super) mod counts;

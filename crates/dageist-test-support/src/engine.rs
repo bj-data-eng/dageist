@@ -84,6 +84,14 @@ impl FixtureEngine {
         self
     }
 
+    /// An engine that fails on every cast of a literal, as one that is cancelled does.
+    #[must_use]
+    pub fn with_failing_cast_literal() -> Self {
+        let mut engine = Self::new();
+        engine.questions.cast_literal_fails = true;
+        engine
+    }
+
     /// This engine, which also answers a cast of a literal by `reply`.
     #[must_use]
     pub fn casting(mut self, reply: CastLiteralReply) -> Self {

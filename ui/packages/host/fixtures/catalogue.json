@@ -2476,6 +2476,277 @@
       ]
     },
     {
+      "id": "Expr.bin_intervals",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "bin_intervals",
+      "hint": "the bin of each value between breakpoints",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "intervals",
+          "shown": "intervals",
+          "hint": "a count of bins of equal width, or a list of breakpoints that do not decrease",
+          "kind": {
+            "kind": "value",
+            "type": "anyorlist"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        },
+        {
+          "name": "labels",
+          "shown": "labels",
+          "hint": "a list of labels that differ, one for each bin, or False for the index of the bin",
+          "kind": {
+            "kind": "value",
+            "type": "anyorlist"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "include_intervals",
+          "shown": "include_intervals",
+          "hint": "a Struct of the bin with the breakpoints left and right of it",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "right_closed",
+          "shown": "right_closed",
+          "hint": "bins closed on the right, (left, right], not on the left, [left, right)",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.bin_quantiles",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "bin_quantiles",
+      "hint": "the bin of each value between quantiles of the column",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "quantiles",
+          "shown": "quantiles",
+          "hint": "a count of bins, or a list of quantiles from 0 to 1 that do not decrease",
+          "kind": {
+            "kind": "value",
+            "type": "anyorlist"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        },
+        {
+          "name": "labels",
+          "shown": "labels",
+          "hint": "a list of labels that differ, one for each bin, or False for the index of the bin",
+          "kind": {
+            "kind": "value",
+            "type": "anyorlist"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "include_intervals",
+          "shown": "include_intervals",
+          "hint": "a Struct of the bin with the breakpoints left and right of it",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "right_closed",
+          "shown": "right_closed",
+          "hint": "bins closed on the right, (left, right], not on the left, [left, right)",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.bin_ranks",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "bin_ranks",
+      "hint": "the bin of each value by its position in sorted order",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "ranks",
+          "shown": "ranks",
+          "hint": "a count of bins of about one size, or a list of cumulative fractions from 0 to 1 that do not decrease",
+          "kind": {
+            "kind": "value",
+            "type": "anyorlist"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        },
+        {
+          "name": "labels",
+          "shown": "labels",
+          "hint": "a list of labels that differ, one for each bin, or False for the index of the bin",
+          "kind": {
+            "kind": "value",
+            "type": "anyorlist"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "include_intervals",
+          "shown": "include_intervals",
+          "hint": "a Struct of the bin with the breakpoints left and right of it",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.bitwise_and",
       "applies": "expression",
       "grouped": null,
@@ -2758,6 +3029,209 @@
           "defaultSetting": {
             "kind": "boolean",
             "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.cat.ends_with",
+      "applies": "expression",
+      "grouped": null,
+      "family": "compare",
+      "name": "cat.ends_with",
+      "hint": "true where the string of the category ends with suffix",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "suffix",
+          "shown": "suffix",
+          "hint": "suffix substring to check for",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.cat.len_bytes",
+      "applies": "expression",
+      "grouped": null,
+      "family": "substrings",
+      "name": "cat.len_bytes",
+      "hint": "length of the string of each category in bytes",
+      "head": null,
+      "lazy": true,
+      "parameters": []
+    },
+    {
+      "id": "Expr.cat.len_chars",
+      "applies": "expression",
+      "grouped": null,
+      "family": "substrings",
+      "name": "cat.len_chars",
+      "hint": "length of the string of each category in characters",
+      "head": null,
+      "lazy": true,
+      "parameters": []
+    },
+    {
+      "id": "Expr.cat.physical",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "cat.physical",
+      "hint": "the code of each value; the codes of a Categorical depend on the categorical columns that the process holds",
+      "head": null,
+      "lazy": true,
+      "parameters": []
+    },
+    {
+      "id": "Expr.cat.slice",
+      "applies": "expression",
+      "grouped": null,
+      "family": "substrings",
+      "name": "cat.slice",
+      "hint": "substring of the string of each category from offset",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "offset",
+          "shown": "offset",
+          "hint": "start index; negative indexing is supported",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        },
+        {
+          "name": "length",
+          "shown": "length",
+          "hint": "length of the slice in characters",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.cat.starts_with",
+      "applies": "expression",
+      "grouped": null,
+      "family": "compare",
+      "name": "cat.starts_with",
+      "hint": "true where the string of the category starts with prefix",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "prefix",
+          "shown": "prefix",
+          "hint": "prefix substring to check for",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.cat.to",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "cat.to",
+      "hint": "the Categorical or Enum value of each code; the codes of a Categorical depend on the categorical columns that the process holds",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "dtype",
+          "shown": "dtype",
+          "hint": "the Categorical or Enum dtype of the result",
+          "kind": {
+            "kind": "dtype"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        },
+        {
+          "name": "strict",
+          "shown": "strict",
+          "hint": "raise an error for a code past the last category, instead of a null; a negative code, or one too large for the physical dtype, is a null either way",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": true
           },
           "contextPosition": null,
           "columnsOf": null,

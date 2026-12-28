@@ -557,7 +557,7 @@ pub(super) fn judge(
     // one of each, so the walk says no dtype where it knows no categories.
     if matches!(
         id,
-        "Expr.to_physical" | "Expr.lower_bound" | "Expr.upper_bound"
+        "Expr.cat.physical" | "Expr.to_physical" | "Expr.lower_bound" | "Expr.upper_bound"
     ) && let Some(class) = receiver_class.filter(|class| class.holds_categories())
     {
         result = chosen
@@ -576,6 +576,13 @@ pub(super) fn judge(
     // What the walk works out a call gives the values in another shape.
     if let Some(shaped) = chosen.shaped {
         result = Some(shaped.clone());
+    }
+    // A bin is of the dtype that the labels of the call decide, which the tables, measured with
+    // no labels, do not say. A struct of bins and breakpoints is made below.
+    if let Some(bins) = chosen.bins
+        && !bins.with_intervals
+    {
+        result = bins.dtype.clone().map(ResultDtype::of_dtype);
     }
     // What the call says of what it gives, where the tables do not.
     if result.is_none() && !is_method(entry) {
