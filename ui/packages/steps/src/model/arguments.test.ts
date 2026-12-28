@@ -146,10 +146,31 @@ describe('the faint word after the items of a list', () => {
     expect(after(expressionFrom(calls(bare('polars.len'))), 'Expr.and_', 'others')).toBe('+');
   });
 
-  it('is a plus after an expression of a step, which stands in no brackets, and not after a function', () => {
+  it('is a plus after an expression of a step that ends in a word, since it stands in no brackets', () => {
     const by = parameterOf('LazyFrame.sort', 'by');
     expect(addingWord(by, list(chained), false, INDEXED)).toBe('+');
     expect(addingWord(by, list(called), false, INDEXED)).toBe('+ key');
+  });
+
+  it('says what it adds after an expression of a step whose last method ends in a bracket or a plus', () => {
+    const by = parameterOf('LazyFrame.sort', 'by');
+    // quantity.add(duration(days=quantity)) and quantity.sum().over(region)
+    const days = { parameter: 'days', value: QUANTITY };
+    const duration = expressionFrom(calls({ entry: 'polars.duration', arguments: [days] }));
+    const added = expressionFrom(calls(col('quantity')), [
+      { entry: 'Expr.add', arguments: [{ parameter: 'other', value: duration }] },
+    ]);
+    const windowed = expressionFrom(calls(col('quantity')), [
+      { entry: 'Expr.over', arguments: [{ parameter: 'partition_by', value: list(REGION) }] },
+    ]);
+    expect(addingWord(by, list(added), false, INDEXED)).toBe('+ key');
+    expect(addingWord(by, list(windowed), false, INDEXED)).toBe('+ key');
+  });
+
+  it('calls what a method sorts by a key, as it does for a step', () => {
+    for (const id of ['Expr.sort_by', 'Expr.top_k_by', 'Expr.bottom_k_by']) {
+      expect(after(chained, id, 'by'), id).toBe('+ key');
+    }
   });
 });
 

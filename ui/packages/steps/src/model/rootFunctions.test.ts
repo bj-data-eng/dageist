@@ -38,6 +38,11 @@ function layoutOf(id: string) {
   };
 }
 
+/** An expression that is the function `id`, given nothing, as an argument. */
+function functionArgument(id: string) {
+  return { kind: 'expression', root: { kind: 'call', call: call(id) }, methods: [] } as const;
+}
+
 /** A call of `entry` given `arguments`. */
 function call(entry: string, given: CallView['arguments'] = []): CallView {
   return { entry, arguments: given };
@@ -127,6 +132,19 @@ describe('a function whose values are named parts', () => {
     expect(layoutOf('polars.business_day_count')).toMatchObject({
       required: ['start', 'end'],
       options: ['week_mask', 'holidays'],
+    });
+  });
+});
+
+describe('a range', () => {
+  it('waits for its bounds where Polars has no default for them, and has them as options otherwise', () => {
+    expect(layoutOf('polars.date_range')).toMatchObject({
+      required: ['start', 'end'],
+      options: ['interval', 'closed'],
+    });
+    expect(layoutOf('polars.time_range')).toMatchObject({
+      required: [],
+      options: ['start', 'end', 'interval', 'closed'],
     });
   });
 });
@@ -230,12 +248,15 @@ describe('what a function is given', () => {
         { parameter: 'time_unit', value: { kind: 'choice', word: 'us' } },
       ]),
     ).toBe(true);
-    const len = {
-      kind: 'expression',
-      root: { kind: 'call', call: call('polars.len') },
-      methods: [],
-    } as const;
-    expect(onLines('polars.date', [{ parameter: 'year', value: len }])).toBe(true);
+    const coalesced = functionArgument('polars.coalesce');
+    expect(onLines('polars.date', [{ parameter: 'year', value: coalesced }])).toBe(true);
+  });
+
+  it('stands on one line beside a function that is one word, since it is given nothing', () => {
+    for (const id of ['polars.len', 'polars.element']) {
+      const word = functionArgument(id);
+      expect(onLines('polars.date', [{ parameter: 'year', value: word }]), id).toBe(false);
+    }
   });
 
   it('has a line for each thing where it holds named expressions beside others', () => {
