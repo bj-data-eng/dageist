@@ -14,6 +14,7 @@ import type { CallView, EntryView, ParameterView } from '@dageist/host';
 
 import { draftKey, useDrafts } from './drafts';
 import { useStepAt, useStepEdits } from './editor';
+import { useCatalogue } from './EngineProvider';
 import { OptionRows, describe, freshKey } from './Parameters';
 import { useContextPositions } from './contextPositions';
 import { ValueSlot } from './Values';
@@ -202,6 +203,7 @@ export function RootFunction({
 }: RootFunctionProps): React.JSX.Element {
   const drafts = useDrafts();
   const step = useStepAt();
+  const catalogue = useCatalogue();
   const layout = rootFunctionLayoutOf(entry);
   const around = { schema, items: (of: string) => valueLabels(entry, call, of) };
   // An option that waits for its value is not in the document yet.
@@ -217,7 +219,7 @@ export function RootFunction({
       {name}
       <Enclosed
         kind="call"
-        onLines={standsOnLines(layout, call)}
+        onLines={standsOnLines(layout, call, catalogue)}
         bare={!hasBrackets(layout, call) && !hasOptions}
       >
         <OptionRows

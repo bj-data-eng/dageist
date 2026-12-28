@@ -1170,7 +1170,16 @@ function ManyDrawing({
   const isEmptyList =
     argument !== undefined && items.length === 0 && parameter.default.kind !== 'empty';
   const drawnBrackets = isEmptyList ? 'list' : brackets;
-  const adds = addingWord(parameter, argument, around.method !== undefined, catalogue);
+  const adds = addingWord(
+    {
+      parameter,
+      argument,
+      inMethod: around.method !== undefined,
+      closed: drawnBrackets !== null || comma,
+      waits: drafting,
+    },
+    catalogue,
+  );
   // An item that waits for its value counts as one that the list holds.
   const { add, remove } = itemOffers(parameter, items.length + (drafting ? 1 : 0));
   return (
@@ -1395,6 +1404,7 @@ function PairsDrawing({
   const edits = useStepEdits();
   const step = useStepAt();
   const drafts = useDrafts();
+  const catalogue = useCatalogue();
   const { kind } = parameter;
   const entries = argument?.kind === 'pairs' ? argument.pairs : [];
   const draftAt = draftKey('entry', step.id, pathKey(path));
@@ -1442,6 +1452,16 @@ function PairsDrawing({
   if (kind.kind !== 'pairs') return <></>;
   // Keyword arguments are named; a dictionary maps one thing to another.
   const joiner = pairsJoiner(parameter);
+  const adds = addingWord(
+    {
+      parameter,
+      argument,
+      inMethod: around.method !== undefined,
+      closed: brackets !== null || comma,
+      waits: waiting.length > 0,
+    },
+    catalogue,
+  );
   const described = describe(parameter);
   /** Picks `request` for `side` of the entry numbered `id`. */
   const pick = (id: number, side: Side, request: ValueRequest): void => {
@@ -1582,7 +1602,7 @@ function PairsDrawing({
       {brackets !== null && <CloseBracket kind={brackets} />}
       {comma && <Comma />}
       <Token
-        label="+"
+        label={adds}
         tone="ink"
         look="plain"
         waits
@@ -2040,8 +2060,8 @@ export function OptionRows({
   });
   const rows = drawn.map(({ parameter, argument }, at, all) => {
     const path = under(callPath, parameterSegment(parameter.name));
-    // On a line of its own every argument has its name, and so has one that waits for its value,
-    // which says what is waited for.
+    // On a line of its own and in the brackets of a function every argument has its name, and so has
+    // one that waits for its value, which says what is waited for.
     const named =
       layout !== 'inline' || argument === undefined || !isByPosition(entry, call, parameter);
     const comma = layout === 'inline' && at < all.length - 1;

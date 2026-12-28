@@ -129,7 +129,7 @@ const WORD_WAITS = {
 /** What puts a thing after the others of a list. */
 const FAINT_PLUS = {
   state: 'elsewhere',
-  by: 'the faint `+` after the last one, which says what it adds where a bracket stands before it',
+  by: 'the faint `+` after the last one, which says what it adds where it does not follow a word of it',
 } as const satisfies Cell;
 
 /** What puts a value after the others of a function. */

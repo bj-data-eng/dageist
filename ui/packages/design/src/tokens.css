@@ -810,7 +810,6 @@ select.dg-given {
 /* What stands at the end of a row                                     */
 /* ------------------------------------------------------------------ */
 
-/* The dtype a step returns, or what it adds. */
 /* What the engine says of the code before it, as a comment is written: it is no word of the code. */
 .dg-comment {
   padding: 0 7px;
@@ -818,6 +817,7 @@ select.dg-given {
   overflow-wrap: break-word;
 }
 
+/* The dtype a step returns, or what it adds. */
 .dg-dtype {
   color: color-mix(in srgb, var(--color-dtype) 70%, var(--ground));
   font: 12px/24px var(--font-mono);

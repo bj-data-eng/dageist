@@ -60,8 +60,8 @@ export type ListedWord =
    */
   | { readonly word: 'insertion'; readonly wraps: boolean }
   /**
-   * The slot of a value: `fromPath` says whether the value is in the document, so that a function
-   * can be its root.
+   * The slot of a value: `fromPath` says whether the document holds an expression there, whose root
+   * can be a function.
    */
   | { readonly word: 'value'; readonly fromPath: boolean }
   /** The name of a step, which changes the step and sets its options. */

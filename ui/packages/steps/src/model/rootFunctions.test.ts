@@ -208,7 +208,7 @@ describe('the brackets of a function', () => {
 
 /** Whether each thing that the function `id` is given in `given` has a line of its own. */
 const onLines = (id: string, given: CallView['arguments'] = []): boolean =>
-  standsOnLines(rootFunctionLayoutOf(entryOf(id)), call(id, given));
+  standsOnLines(rootFunctionLayoutOf(entryOf(id)), call(id, given), catalogue);
 
 describe('what a function is given', () => {
   const chained = {

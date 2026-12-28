@@ -149,17 +149,17 @@ function clearHold(element: HTMLElement): void {
 }
 
 /**
- * Lets each word before closing brackets in `flow` hold the room for all of them. The brackets are
+ * Lets each word before closing brackets in `within` hold the room for all of them. The brackets are
  * drawn in that room. Each run goes back from the end of the box before it to its place in the
  * room, and leaves the room for the runs after it, so no run takes any room.
  */
-function holdClosers(flow: Element): void {
-  for (const element of flow.querySelectorAll<HTMLElement>(
+function holdClosers(within: Element): void {
+  for (const element of within.querySelectorAll<HTMLElement>(
     '[data-dg-holds], [data-dg-begins], [data-dg-ends], [data-dg-moved]',
   )) {
     clearHold(element);
   }
-  for (const { word, runs } of closedWords(flow)) {
+  for (const { word, runs } of closedWords(within)) {
     let after = runs.reduce((sum, { closers }) => sum + closers.length, 0);
     word.dataset.dgHolds = '';
     word.style.setProperty('--dg-closers', String(after));
@@ -248,6 +248,10 @@ export function arrange(flow: Element): void {
   const lists = [...flow.querySelectorAll<HTMLElement>('.dg-many')];
   const paired = [...flow.querySelectorAll<HTMLElement>('.dg-paired')];
   for (const { dataset } of paired) delete dataset.dgUnder;
+  // What stood in brackets when the flow was last arranged can have none now.
+  for (const { dataset } of flow.querySelectorAll<HTMLElement>('[data-dg-open]')) {
+    delete dataset.dgOpen;
+  }
   arrangeUnits(flow, units, lists);
   const edge = flow.getBoundingClientRect().right + INEXACT;
   for (const pair of paired) {
@@ -322,15 +326,22 @@ function isSplit(enclosed: HTMLElement): boolean {
  * and a closing bracket below those lines is no longer one that a word holds room for.
  */
 function open(flow: Element, enclosed: HTMLElement): void {
+  let outermost = enclosed;
   for (
     let unit: HTMLElement | null | undefined = enclosed;
     unit !== null && unit !== undefined && flow.contains(unit);
     unit = unit.parentElement?.closest<HTMLElement>('.dg-chain, .dg-enclosed')
   ) {
-    if (unit.classList.contains('dg-chain')) unit.dataset.dgBroken = '';
-    else unit.dataset.dgOpen = '';
+    if (unit.classList.contains('dg-chain')) {
+      unit.dataset.dgBroken = '';
+    } else if (unit.dataset.dgOpen === undefined) {
+      unit.dataset.dgOpen = '';
+      outermost = unit;
+    }
   }
-  holdClosers(flow);
+  // A word in the line that it stands in holds no room for a bracket outside the line: what the line
+  // is in was open before.
+  holdClosers(outermost.closest('.dg-given-to, .dg-line') ?? flow);
 }
 
 /** Returns whether `element` is drawn. */

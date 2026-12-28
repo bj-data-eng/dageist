@@ -208,7 +208,7 @@ export function settingOf(entry: EntryView, parameter: ParameterView): Setting {
   if (set !== undefined) return set.includes(parameter.name) ? { by: 'entry' } : { by: 'unset' };
   if (!parameter.offered) return { by: 'unoffered' };
   const control = controlOf(parameter);
-  return argumentOf(entry)?.parameter.name === parameter.name
+  return argumentOf(entry)?.name === parameter.name
     ? { by: 'argument', control }
     : { by: 'option', control };
 }
@@ -227,7 +227,7 @@ export function methodOptionParameters(entry: EntryView | null): readonly Parame
  * its options, but those that the method needs, which wait in the row where they are not given.
  */
 export function methodListParameters(entry: EntryView | null): readonly ParameterView[] {
-  const argument = entry === null ? null : argumentOf(entry)?.parameter;
+  const argument = argumentOf(entry);
   const options = methodOptionParameters(entry);
   const all = argument?.offered === true ? [argument, ...options] : options;
   return all.filter((parameter) => !isRequired(parameter));

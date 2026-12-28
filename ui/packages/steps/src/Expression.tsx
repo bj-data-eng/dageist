@@ -30,6 +30,7 @@ import type {
   EntryView,
   LiteralView,
   InsertionPointView,
+  ParameterView,
 } from '@dageist/host';
 import {
   Token,
@@ -76,7 +77,7 @@ import { useColumnHint } from './origins';
 import type { Catalogue, ConditionWord } from './model/catalogue';
 import {
   CONDITION_PREDICATES,
-  argumentRule,
+  argumentOf,
   conditionEntry,
   conditionId,
   elementEntry,
@@ -240,7 +241,7 @@ function MethodToken({
   const problemAt = usePreparedStep()?.problemAt ?? null;
   const toggle = useOptionToggle(path);
   const entry = catalogue.entries.get(call.entry) ?? null;
-  const rule = argumentRule(entry);
+  const first = argumentOf(entry);
   // What the catalogue calls the method; a method it lacks keeps its Polars name.
   const shown = entry?.name ?? methodNameOf(call.entry) ?? call.entry;
   const dtypeHint = methodHint(dtypes, index);
@@ -296,13 +297,13 @@ function MethodToken({
   const refused = problemAt !== null && pathKey(problemAt) === pathKey(path);
   const argument =
     entry !== null &&
-    rule !== null &&
-    isArgumentDrawn(rule.parameter, namedArgumentOf(call, rule.parameter.name), refused)
-      ? { rule, named: !isByPosition(entry, call, rule.parameter) }
+    first !== null &&
+    isArgumentDrawn(first, namedArgumentOf(call, first.name), refused)
+      ? { parameter: first, named: !isByPosition(entry, call, first) }
       : null;
   const waiting =
     entry === null ? [] : waitingParameters(entry, call, refused).map(({ name }) => name);
-  const argumentSlot = ({ parameter }: NonNullable<typeof rule>): React.JSX.Element => {
+  const argumentSlot = (parameter: ParameterView): React.JSX.Element => {
     const parameterPath = under(path, parameterSegment(parameter.name));
     const held = namedArgumentOf(call, parameter.name);
     // It stands in the context of the expression, and is the argument of the method where the engine
@@ -398,11 +399,11 @@ function MethodToken({
         </Hint>
         {argument !== null &&
           (argument.named ? (
-            <Paired lead={<ArgumentName>{argument.rule.parameter.shown}</ArgumentName>}>
-              {argumentSlot(argument.rule)}
+            <Paired lead={<ArgumentName>{argument.parameter.shown}</ArgumentName>}>
+              {argumentSlot(argument.parameter)}
             </Paired>
           ) : (
-            argumentSlot(argument.rule)
+            argumentSlot(argument.parameter)
           ))}
         <OptionRows
           entry={entry}

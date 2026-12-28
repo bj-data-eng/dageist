@@ -250,16 +250,15 @@ export function ValueSlot({
     );
     // The groups go from the shortest to the longest, so a long one never hides a short one.
     return listedGroups(
-      { word: 'value', fromPath: path !== null },
+      { word: 'value', fromPath: path !== null && expression !== null },
       {
         expression: () => [titled(null, listsExpressionRow(typed) ? [expressionOffer] : [])],
         values: () => [valueGroup({ ...rows, readings })],
         inputs: () => [inputGroup(rows)],
         columns: () => [columnGroup(rows)],
-        // A function becomes the root of the expression that is in the document, so it needs the
-        // location of that expression.
+        // A function becomes the root of the expression that is in the document, so there must be one.
         functions: () =>
-          path === null
+          path === null || expression === null
             ? []
             : rootFunctions(catalogue, rootOffers, rootKnown, typed, (id) => {
                 void edits.setRootFunction(path, id).then((sent) => {

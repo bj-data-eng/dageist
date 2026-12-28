@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ArgumentView, CallView, EntryView, ParameterView } from '@dageist/host';
+import type { ArgumentView, CallView, DtypeView, EntryView, ParameterView } from '@dageist/host';
 import { decodeCatalogue } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
@@ -122,17 +122,44 @@ describe('an expression inside what a method is given', () => {
   });
 });
 
+/**
+ * The word that adds to the parameter `name` of the step or the method `id`, which holds `argument`:
+ * `closed` where brackets stand round it or a comma after it, and `waits` where a word waits after it.
+ */
+function adding(
+  id: string,
+  name: string,
+  argument: ArgumentView | undefined,
+  { closed = false, waits = false } = {},
+): string {
+  const parameter = parameterOf(id, name);
+  return addingWord(
+    { parameter, argument, inMethod: id.startsWith('Expr.'), closed, waits },
+    INDEXED,
+  );
+}
+
 /** The word after `last`, the last item of the parameter `name` of the method `id`. */
-const after = (last: ArgumentView, id: string, name: string): string =>
-  addingWord(parameterOf(id, name), list(REGION, last), true, INDEXED);
+function after(last: ArgumentView, id: string, name: string): string {
+  return adding(id, name, list(REGION, last));
+}
+
+/** The dtype `dtype` for one column. */
+function dtypeOfOne(dtype: DtypeView): ArgumentView {
+  return {
+    kind: 'pairs',
+    pairs: [{ key: { kind: 'columns', names: ['a'] }, value: { kind: 'dtype', dtype } }],
+  };
+}
 
 describe('the faint word after the items of a list', () => {
   const chained = expressionFrom(calls(col('region')), [ABS]);
   const called = expressionFrom(calls(bare('polars.any_horizontal')));
+
   it('is a plus after a word, which shows what it adds', () => {
     expect(after(QUANTITY, 'Expr.over', 'partition_by')).toBe('+');
-    expect(addingWord(parameterOf('Expr.over', 'order_by'), undefined, true, INDEXED)).toBe('+');
-    expect(addingWord(parameterOf('Expr.over', 'order_by'), list(), true, INDEXED)).toBe('+');
+    expect(adding('Expr.over', 'order_by', undefined)).toBe('+');
+    expect(adding('Expr.over', 'order_by', list())).toBe('+');
   });
 
   it('says what it adds after a closing bracket', () => {
@@ -142,18 +169,43 @@ describe('the faint word after the items of a list', () => {
     expect(after(called, 'Expr.and_', 'others')).toBe('+ value');
   });
 
+  it('says what it adds after the brackets round the list and after a comma', () => {
+    // over([region, quantity], order_by=...) and over(region, order_by=...)
+    const keys = list(REGION, QUANTITY);
+    expect(adding('Expr.over', 'partition_by', keys, { closed: true })).toBe('+ key');
+    expect(adding('Expr.over', 'partition_by', list(REGION), { closed: true })).toBe('+ key');
+  });
+
+  it('is a plus after a word that waits for its value', () => {
+    expect(adding('Expr.over', 'partition_by', list(chained), { waits: true })).toBe('+');
+  });
+
+  it('says that it adds an entry after a dtype with parameters, and is a plus after one without', () => {
+    const int64: DtypeView = { kind: 'simple', name: 'Int64' };
+    expect(adding('LazyFrame.cast', 'dtypes', dtypeOfOne(int64))).toBe('+');
+    expect(adding('LazyFrame.cast', 'dtypes', dtypeOfOne({ kind: 'list', inner: int64 }))).toBe(
+      '+ entry',
+    );
+  });
+
+  it('says what it adds after the lines of a condition', () => {
+    const when = expressionFrom(calls(bare('polars.when')), [
+      bare('When.then'),
+      bare('Then.otherwise'),
+    ]);
+    expect(adding('LazyFrame.sort', 'by', list(when))).toBe('+ key');
+  });
+
   it('is a plus after a function that has no brackets', () => {
     expect(after(expressionFrom(calls(bare('polars.len'))), 'Expr.and_', 'others')).toBe('+');
   });
 
   it('is a plus after an expression of a step that ends in a word, since it stands in no brackets', () => {
-    const by = parameterOf('LazyFrame.sort', 'by');
-    expect(addingWord(by, list(chained), false, INDEXED)).toBe('+');
-    expect(addingWord(by, list(called), false, INDEXED)).toBe('+ key');
+    expect(adding('LazyFrame.sort', 'by', list(chained))).toBe('+');
+    expect(adding('LazyFrame.sort', 'by', list(called))).toBe('+ key');
   });
 
   it('says what it adds after an expression of a step whose last method ends in a bracket or a plus', () => {
-    const by = parameterOf('LazyFrame.sort', 'by');
     // quantity.add(duration(days=quantity)) and quantity.sum().over(region)
     const days = { parameter: 'days', value: QUANTITY };
     const duration = expressionFrom(calls({ entry: 'polars.duration', arguments: [days] }));
@@ -163,8 +215,8 @@ describe('the faint word after the items of a list', () => {
     const windowed = expressionFrom(calls(col('quantity')), [
       { entry: 'Expr.over', arguments: [{ parameter: 'partition_by', value: list(REGION) }] },
     ]);
-    expect(addingWord(by, list(added), false, INDEXED)).toBe('+ key');
-    expect(addingWord(by, list(windowed), false, INDEXED)).toBe('+ key');
+    expect(adding('LazyFrame.sort', 'by', list(added))).toBe('+ key');
+    expect(adding('LazyFrame.sort', 'by', list(windowed))).toBe('+ key');
   });
 
   it('calls what a method sorts by a key, as it does for a step', () => {

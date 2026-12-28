@@ -19,7 +19,7 @@ import type { Catalogue } from './catalogue';
 import {
   CONDITION_PREDICATES,
   HEAD,
-  argumentRule,
+  argumentOf,
   groupedHeadOf,
   stepOptionParameters,
   verbOf,
@@ -109,9 +109,9 @@ class Walk {
   private method(call: CallView): void {
     this.add('method');
     const entry = this.entryOf(call);
-    const rule = argumentRule(entry);
-    const given = rule === null ? undefined : namedArgumentOf(call, rule.parameter.name);
-    if (rule !== null && isArgumentDrawn(rule.parameter, given, false)) this.value(given, 'slot');
+    const first = argumentOf(entry);
+    const given = first === null ? undefined : namedArgumentOf(call, first.name);
+    if (first !== null && isArgumentDrawn(first, given, false)) this.value(given, 'slot');
     this.options(methodOptionParameters(entry), call);
     for (const parameter of entry === null ? [] : waitingParameters(entry, call, false)) {
       this.add('option');

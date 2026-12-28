@@ -16,7 +16,9 @@
 import type { Tone } from '@dageist/design';
 import type { ArgumentView, CallView, EntryView, ParameterView } from '@dageist/host';
 
+import type { Catalogue } from './catalogue';
 import { CONDITION_PREDICATES, conditionId } from './catalogue';
+import type { ExpressionView } from './doc';
 import { expressionOf, namedArgumentOf, shapeOf } from './doc';
 import type { LabelledItem } from './items';
 
@@ -128,12 +130,26 @@ export function hasBrackets(layout: RootFunctionLayout, call: CallView): boolean
   return layout.lists.length > 0 || givenTo(layout, call).length > 0;
 }
 
+/** Returns whether `expression` is a function alone that has brackets after its name. */
+export function isCall(expression: ExpressionView, catalogue: Catalogue): boolean {
+  const { root, methods } = expression;
+  if (root.kind !== 'call' || methods.length > 0) return false;
+  if (shapeOf(expression).kind !== 'expression') return false;
+  const entry = catalogue.entries.get(root.call.entry) ?? null;
+  return hasBrackets(rootFunctionLayoutOf(entry), root.call);
+}
+
 /**
  * Returns whether each thing that `call` gives the function with `layout` has a line of its own,
  * whatever room there is: where there are several and one of them is an expression that is more than
- * one word, or holds expressions. Otherwise they stand on the line of the function where they fit.
+ * one word, or holds named expressions. Otherwise they stand on the line of the function where they
+ * fit.
  */
-export function standsOnLines(layout: RootFunctionLayout, call: CallView): boolean {
+export function standsOnLines(
+  layout: RootFunctionLayout,
+  call: CallView,
+  catalogue: Catalogue,
+): boolean {
   const given = givenTo(layout, call);
   return (
     given.length > 1 &&
@@ -141,7 +157,7 @@ export function standsOnLines(layout: RootFunctionLayout, call: CallView): boole
       const expression = expressionOf(argument);
       return (
         parameter.kind.kind === 'pairs' ||
-        (expression !== null && shapeOf(expression).kind === 'expression')
+        (expression !== null && (expression.methods.length > 0 || isCall(expression, catalogue)))
       );
     })
   );

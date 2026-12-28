@@ -55,8 +55,9 @@ a method stands for the method. The sign of a comparison stands for its line. Th
 column, a named key or a named aggregate stands for the name and what it holds. The root of an
 expression stands for the expression. A faint `step` after the last step adds a step there.
 
-The root of an expression can be changed to a function, a connected input or a column. Where it is no
-function, it can also be changed to a value that is typed into its list. The methods after it stay.
+A column, a connected input, a value or a function at the root of an expression can be changed to
+another of these where it stands, and the methods after it stay. The list of a function offers no typed
+value. A `when`, `element` and the column of a comparison have lists of their own.
 
 ## Expressions
 
@@ -86,8 +87,8 @@ word of it does what the same word does elsewhere. No sign stands for an express
   This is always so for a `when`. It is also so for a function that is given several things, one of
   which is more than one word. No comma stands between lines.
 - **The faint `+`:** In a function, `+ value` adds a value. In a method or a step, a `+` directly after
-  the last word of a list adds an item to that list. After a closing bracket it says what it adds, as
-  `+ predicate` and `+ key` do.
+  the last word of a list adds an item to that list. After a bracket, a comma or the `+` of another
+  list it says what it adds, as `+ predicate`, `+ key` and `+ entry` do.
 
 [`arguments.ts`](../../../../ui/packages/steps/src/model/arguments.ts) and
 [`rootFunctions.ts`](../../../../ui/packages/steps/src/model/rootFunctions.ts) hold these rules, and
@@ -101,7 +102,8 @@ form also leaves out the name of a further argument that Python needs, which the
 - **Position and name:** The first argument stands without its name, unless Python takes it only by
   its name. So do the arguments of a starred parameter that follow it, such as the further keys of
   `over`. Every other argument is `name=value`, with no space around the equals sign. An option on a
-  line of its own always has its name, and so has one that waits for its value. Before keyword
+  line of its own always has its name, and so has one that waits for its value. In the brackets of a
+  function, only the values of a list stand without a name. Before keyword
   arguments, such as the constraints of a filter, the name of their parameter stands as a word.
 - **Commas:** A comma stands between two things on one line, directly after the first.
 - **Brackets:** Several things of one argument stand in square brackets where the argument has its
@@ -229,7 +231,8 @@ The step says what it lacks: the parameter, the item of a list by its index, or 
 named column. A part that must be picked and is not has the color of a mistake as soon as it exists.
 An expression that can be left out has the color of a value while it is not given. A condition with
 no predicate has the color of a mistake in a `when` that has no keyword constraint, and where the
-engine refuses the call that takes it. A filter and a `having` run without a predicate.
+engine refuses the call that takes it. The name of a refused method has this color, and the values that
+it is given keep their own. A filter and a `having` run without a predicate.
 
 ## Values
 
