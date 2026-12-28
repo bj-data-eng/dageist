@@ -1,0 +1,3 @@
+= - | measured | -
+* - Date Datetime DatetimeZoned | - | refused rows: `days_in_month` operation not supported for dtype `{r}`
+Date Datetime DatetimeZoned | - | allowed Int8 many

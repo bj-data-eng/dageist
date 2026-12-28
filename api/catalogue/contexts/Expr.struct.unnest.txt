@@ -1,0 +1,26 @@
+= Expr.struct.unnest | Struct(x: Int64, y: String) | - | *
+aggregate > condition.predicate | both | condition-predicate-is-boolean | refused schema: duplicate: column with name 'literal' has more than one occurrence
+aggregate > over.partition_by; aggregate > over.order_by | both | key-is-elementwise | refused schema: duplicate: column with name 'f' has more than one occurrence
+filter > condition.predicate | both | condition-predicate-is-boolean | refused schema: The predicate passed to 'LazyFrame.filter' expanded to multiple expressions:
+filter > over.partition_by; filter > over.order_by | both | - | refused schema: The predicate passed to 'LazyFrame.filter' expanded to multiple expressions:
+filter; filter > condition.value | both | filter-predicate-is-boolean | refused schema: The predicate passed to 'LazyFrame.filter' expanded to multiple expressions:
+group_key > condition.predicate | both | condition-predicate-is-boolean | refused schema: duplicate: group_by keys contained duplicate output name 'literal'. It's possible that multiple expressions are returning the same default column name. If this is the case, try renaming the columns with `.alias("new_name")` to avoid duplicate column names.
+group_key > over.partition_by; group_key > over.order_by | both | - | refused schema: duplicate: group_by keys contained duplicate output name 'f'. It's possible that multiple expressions are returning the same default column name. If this is the case, try renaming the columns with `.alias("new_name")` to avoid duplicate column names.
+having > condition.predicate | both | condition-predicate-is-boolean | refused schema: duplicate: column with name '__POLARS_HAVING_' has more than one occurrence
+having > condition.value | both | having-casts-to-boolean | refused schema: duplicate: column with name '__POLARS_HAVING_' has more than one occurrence
+having > over.partition_by; having > over.order_by | both | key-is-elementwise | refused schema: duplicate: column with name '__POLARS_HAVING_' has more than one occurrence
+having | both | having-casts-to-boolean,having-gives-one-value | refused schema: duplicate: column with name '__POLARS_HAVING_' has more than one occurrence
+join_left > condition.predicate | both | condition-predicate-is-boolean | refused schema: join keys expanded to a different number of expressions (left: 2, right: 1)
+join_left > over.partition_by; join_left > over.order_by; join_left > condition.value | both | - | refused schema: join keys expanded to a different number of expressions (left: 2, right: 1)
+join_left | both | join-key-names-are-not-repeated,key-is-elementwise | refused schema: join keys expanded to a different number of expressions (left: 2, right: 1)
+join_right > condition.predicate | both | condition-predicate-is-boolean | refused schema: join keys expanded to a different number of expressions (left: 1, right: 2)
+join_right > over.partition_by; join_right > over.order_by; join_right > condition.value | both | - | refused schema: join keys expanded to a different number of expressions (left: 1, right: 2)
+join_right | both | join-key-names-are-not-repeated,key-is-elementwise | refused schema: join keys expanded to a different number of expressions (left: 1, right: 2)
+pivot_aggregate > condition.predicate | both | condition-predicate-is-boolean | refused schema: Pivot expression are not allowed to expand to more than 1 expression
+pivot_aggregate > over.partition_by; pivot_aggregate > over.order_by; pivot_aggregate > condition.value | both | - | refused schema: Pivot expression are not allowed to expand to more than 1 expression
+pivot_aggregate | both | pivot-aggregate-gives-one-value | refused schema: Pivot expression are not allowed to expand to more than 1 expression
+select > condition.predicate | both | condition-predicate-is-boolean | refused schema: duplicate: projections contained duplicate output name 'literal'. It's possible that multiple expressions are returning the same default column name. If this is the case, try renaming the columns with `.alias("new_name")` to avoid duplicate column names.
+select > over.partition_by; select > over.order_by | both | - | refused schema: duplicate: projections contained duplicate output name 'f'. It's possible that multiple expressions are returning the same default column name. If this is the case, try renaming the columns with `.alias("new_name")` to avoid duplicate column names.
+select; select > condition.value; sort; sort > over.partition_by; sort > over.order_by; sort > condition.value; group_key; group_key > condition.value; aggregate; aggregate > condition.value | both | - | allowed -
+sort > condition.predicate | continues | condition-predicate-is-boolean | allowed -
+sort > condition.predicate | ends | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `x`

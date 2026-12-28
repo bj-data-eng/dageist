@@ -1,0 +1,1351 @@
+= measured+core
+* - Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration List(Int64) Struct Decimal List(Binary) Array(Binary) | dtype=List(Int64), strict=false | allowed List(Int64) many
+* - Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration List(Int64) Struct Decimal List(Binary) Array(Binary) | dtype=List(Int64), wrap_numerical=true | allowed List(Int64) many
+* - List(*) Array(*) Float16 Binary Struct | dtype=Float16, strict=false | allowed Float16 many
+* - List(*) Array(*) Float16 Binary Struct | dtype=Float16, wrap_numerical=true | allowed Float16 many
+* - List(*) Array(*) Float16 String Binary Struct | dtype=Float16 | allowed Float16 many
+* - List(*) Array(*) Float32 Binary Struct | dtype=Float32, strict=false | allowed Float32 many
+* - List(*) Array(*) Float32 Binary Struct | dtype=Float32, wrap_numerical=true | allowed Float32 many
+* - List(*) Array(*) Float32 String Binary Struct | dtype=Float32 | allowed Float32 many
+* - List(*) Array(*) Float64 Binary Struct | dtype=Float64, strict=false | allowed Float64 many
+* - List(*) Array(*) Float64 Binary Struct | dtype=Float64, wrap_numerical=true | allowed Float64 many
+* - List(*) Array(*) Float64 String Binary Struct | dtype=Float64 | allowed Float64 many
+* - List(*) Array(*) Int128 Binary Struct | dtype=Int128, strict=false | allowed Int128 many
+* - List(*) Array(*) Int128 Binary Struct | dtype=Int128, wrap_numerical=true | allowed Int128 many
+* - List(*) Array(*) Int128 String Binary Struct | dtype=Int128 | allowed Int128 many
+* - List(*) Array(*) Int16 Binary Struct | dtype=Int16, strict=false | allowed Int16 many
+* - List(*) Array(*) Int16 Binary Struct | dtype=Int16, wrap_numerical=true | allowed Int16 many
+* - List(*) Array(*) Int16 String Binary Struct | dtype=Int16 | allowed Int16 many
+* - List(*) Array(*) Int32 Binary Struct | dtype=Int32, strict=false | allowed Int32 many
+* - List(*) Array(*) Int32 Binary Struct | dtype=Int32, wrap_numerical=true | allowed Int32 many
+* - List(*) Array(*) Int32 String Binary Struct | dtype=Int32 | allowed Int32 many
+* - List(*) Array(*) Int64 Binary Struct | dtype=Int64, strict=false | allowed Int64 many
+* - List(*) Array(*) Int64 Binary Struct | dtype=Int64, wrap_numerical=true | allowed Int64 many
+* - List(*) Array(*) Int64 String Binary Struct | dtype=Int64 | allowed Int64 many
+* - List(*) Array(*) Int8 Binary Struct | dtype=Int8, strict=false | allowed Int8 many
+* - List(*) Array(*) Int8 Binary Struct | dtype=Int8, wrap_numerical=true | allowed Int8 many
+* - List(*) Array(*) Int8 String Binary Struct | dtype=Int8 | allowed Int8 many
+* - List(*) Array(*) String Duration Struct | dtype=String | allowed String many
+* - List(*) Array(*) String Duration | dtype=String, strict=false | allowed String many
+* - List(*) Array(*) String Duration | dtype=String, wrap_numerical=true | allowed String many
+* - List(*) Array(*) UInt128 Binary Struct | dtype=UInt128, strict=false | allowed UInt128 many
+* - List(*) Array(*) UInt128 Binary Struct | dtype=UInt128, wrap_numerical=true | allowed UInt128 many
+* - List(*) Array(*) UInt128 String Binary Struct | dtype=UInt128 | allowed UInt128 many
+* - List(*) Array(*) UInt16 Binary Struct | dtype=UInt16, strict=false | allowed UInt16 many
+* - List(*) Array(*) UInt16 Binary Struct | dtype=UInt16, wrap_numerical=true | allowed UInt16 many
+* - List(*) Array(*) UInt16 String Binary Struct | dtype=UInt16 | allowed UInt16 many
+* - List(*) Array(*) UInt32 Binary Struct | dtype=UInt32, strict=false | allowed UInt32 many
+* - List(*) Array(*) UInt32 Binary Struct | dtype=UInt32, wrap_numerical=true | allowed UInt32 many
+* - List(*) Array(*) UInt32 String Binary Struct | dtype=UInt32 | allowed UInt32 many
+* - List(*) Array(*) UInt64 Binary Struct | dtype=UInt64, strict=false | allowed UInt64 many
+* - List(*) Array(*) UInt64 Binary Struct | dtype=UInt64, wrap_numerical=true | allowed UInt64 many
+* - List(*) Array(*) UInt64 String Binary Struct | dtype=UInt64 | allowed UInt64 many
+* - List(*) Array(*) UInt8 Binary Struct | dtype=UInt8, strict=false | allowed UInt8 many
+* - List(*) Array(*) UInt8 Binary Struct | dtype=UInt8, wrap_numerical=true | allowed UInt8 many
+* - List(*) Array(*) UInt8 String Binary Struct | dtype=UInt8 | allowed UInt8 many
+Array(*) Null List(Int64) List(Float64) List(Binary) List(Boolean) List(Date) List(Datetime) | dtype=List(String) | allowed List(String) many
+Array(*) Null List(Int64) List(Float64) List(Binary) List(Boolean) List(Date) List(Datetime) | dtype=List(String), strict=false | allowed List(String) many
+Array(*) Null List(Int64) List(Float64) List(Binary) List(Boolean) List(Date) List(Datetime) | dtype=List(String), wrap_numerical=true | allowed List(String) many
+Array(Binary) | dtype=Binary | refused rows: cannot cast Array type (inner: 'Binary', to: 'Binary')
+Array(Binary) | dtype=Binary, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Binary')
+Array(Binary) | dtype=Binary, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Binary')
+Array(Binary) | dtype=Boolean | refused rows: cannot cast Array type (inner: 'Binary', to: 'Boolean')
+Array(Binary) | dtype=Boolean, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Boolean')
+Array(Binary) | dtype=Boolean, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Boolean')
+Array(Binary) | dtype=Date | refused rows: cannot cast Array type (inner: 'Binary', to: 'Date')
+Array(Binary) | dtype=Date, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Date')
+Array(Binary) | dtype=Date, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Date')
+Array(Binary) | dtype=Datetime(us) | refused rows: cannot cast Array type (inner: 'Binary', to: 'Datetime('μs')')
+Array(Binary) | dtype=Datetime(us), strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Datetime('μs')')
+Array(Binary) | dtype=Datetime(us), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Datetime('μs')')
+Array(Binary) | dtype=Datetime(us, UTC) | refused rows: cannot cast Array type (inner: 'Binary', to: 'Datetime('μs', 'UTC')')
+Array(Binary) | dtype=Datetime(us, UTC), strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Datetime('μs', 'UTC')')
+Array(Binary) | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Datetime('μs', 'UTC')')
+Array(Binary) | dtype=Duration(us) | refused rows: cannot cast Array type (inner: 'Binary', to: 'Duration('μs')')
+Array(Binary) | dtype=Duration(us), strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Duration('μs')')
+Array(Binary) | dtype=Duration(us), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Duration('μs')')
+Array(Binary) | dtype=Float16 | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float16')
+Array(Binary) | dtype=Float16, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float16')
+Array(Binary) | dtype=Float16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float16')
+Array(Binary) | dtype=Float32 | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float32')
+Array(Binary) | dtype=Float32, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float32')
+Array(Binary) | dtype=Float32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float32')
+Array(Binary) | dtype=Float64 | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
+Array(Binary) | dtype=Float64, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
+Array(Binary) | dtype=Float64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
+Array(Binary) | dtype=Int128 | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int128')
+Array(Binary) | dtype=Int128, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int128')
+Array(Binary) | dtype=Int128, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int128')
+Array(Binary) | dtype=Int16 | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int16')
+Array(Binary) | dtype=Int16, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int16')
+Array(Binary) | dtype=Int16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int16')
+Array(Binary) | dtype=Int32 | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int32')
+Array(Binary) | dtype=Int32, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int32')
+Array(Binary) | dtype=Int32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int32')
+Array(Binary) | dtype=Int64 | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int64')
+Array(Binary) | dtype=Int64, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int64')
+Array(Binary) | dtype=Int64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int64')
+Array(Binary) | dtype=Int8 | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int8')
+Array(Binary) | dtype=Int8, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int8')
+Array(Binary) | dtype=Int8, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int8')
+Array(Binary) | dtype=Null | refused rows: cannot cast Array type (inner: 'Binary', to: 'Null')
+Array(Binary) | dtype=Null, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Null')
+Array(Binary) | dtype=Null, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Null')
+Array(Binary) | dtype=String | refused rows: cannot cast Array type (inner: 'Binary', to: 'String')
+Array(Binary) | dtype=String, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'String')
+Array(Binary) | dtype=String, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'String')
+Array(Binary) | dtype=Time | refused rows: cannot cast Array type (inner: 'Binary', to: 'Time')
+Array(Binary) | dtype=Time, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Time')
+Array(Binary) | dtype=Time, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Time')
+Array(Binary) | dtype=UInt128 | refused rows: cannot cast Array type (inner: 'Binary', to: 'UInt128')
+Array(Binary) | dtype=UInt128, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'UInt128')
+Array(Binary) | dtype=UInt128, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'UInt128')
+Array(Binary) | dtype=UInt16 | refused rows: cannot cast Array type (inner: 'Binary', to: 'UInt16')
+Array(Binary) | dtype=UInt16, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'UInt16')
+Array(Binary) | dtype=UInt16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'UInt16')
+Array(Binary) | dtype=UInt32 | refused rows: cannot cast Array type (inner: 'Binary', to: 'UInt32')
+Array(Binary) | dtype=UInt32, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'UInt32')
+Array(Binary) | dtype=UInt32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'UInt32')
+Array(Binary) | dtype=UInt64 | refused rows: cannot cast Array type (inner: 'Binary', to: 'UInt64')
+Array(Binary) | dtype=UInt64, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'UInt64')
+Array(Binary) | dtype=UInt64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'UInt64')
+Array(Binary) | dtype=UInt8 | refused rows: cannot cast Array type (inner: 'Binary', to: 'UInt8')
+Array(Binary) | dtype=UInt8, strict=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'UInt8')
+Array(Binary) | dtype=UInt8, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'UInt8')
+Array(Boolean) | dtype=Binary | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Binary')
+Array(Boolean) | dtype=Binary, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Binary')
+Array(Boolean) | dtype=Binary, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Binary')
+Array(Boolean) | dtype=Boolean | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Boolean')
+Array(Boolean) | dtype=Boolean, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Boolean')
+Array(Boolean) | dtype=Boolean, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Boolean')
+Array(Boolean) | dtype=Date | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Date')
+Array(Boolean) | dtype=Date, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Date')
+Array(Boolean) | dtype=Date, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Date')
+Array(Boolean) | dtype=Datetime(us) | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Datetime('μs')')
+Array(Boolean) | dtype=Datetime(us), strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Datetime('μs')')
+Array(Boolean) | dtype=Datetime(us), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Datetime('μs')')
+Array(Boolean) | dtype=Datetime(us, UTC) | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Datetime('μs', 'UTC')')
+Array(Boolean) | dtype=Datetime(us, UTC), strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Datetime('μs', 'UTC')')
+Array(Boolean) | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Datetime('μs', 'UTC')')
+Array(Boolean) | dtype=Duration(us) | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Duration('μs')')
+Array(Boolean) | dtype=Duration(us), strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Duration('μs')')
+Array(Boolean) | dtype=Duration(us), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Duration('μs')')
+Array(Boolean) | dtype=Float16 | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float16')
+Array(Boolean) | dtype=Float16, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float16')
+Array(Boolean) | dtype=Float16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float16')
+Array(Boolean) | dtype=Float32 | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float32')
+Array(Boolean) | dtype=Float32, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float32')
+Array(Boolean) | dtype=Float32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float32')
+Array(Boolean) | dtype=Float64 | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Array(Boolean) | dtype=Float64, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Array(Boolean) | dtype=Float64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Array(Boolean) | dtype=Int128 | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int128')
+Array(Boolean) | dtype=Int128, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int128')
+Array(Boolean) | dtype=Int128, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int128')
+Array(Boolean) | dtype=Int16 | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int16')
+Array(Boolean) | dtype=Int16, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int16')
+Array(Boolean) | dtype=Int16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int16')
+Array(Boolean) | dtype=Int32 | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int32')
+Array(Boolean) | dtype=Int32, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int32')
+Array(Boolean) | dtype=Int32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int32')
+Array(Boolean) | dtype=Int64 | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int64')
+Array(Boolean) | dtype=Int64, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int64')
+Array(Boolean) | dtype=Int64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int64')
+Array(Boolean) | dtype=Int8 | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int8')
+Array(Boolean) | dtype=Int8, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int8')
+Array(Boolean) | dtype=Int8, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int8')
+Array(Boolean) | dtype=Null | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Null')
+Array(Boolean) | dtype=Null, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Null')
+Array(Boolean) | dtype=Null, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Null')
+Array(Boolean) | dtype=String | refused rows: cannot cast Array type (inner: 'Boolean', to: 'String')
+Array(Boolean) | dtype=String, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'String')
+Array(Boolean) | dtype=String, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'String')
+Array(Boolean) | dtype=Time | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Time')
+Array(Boolean) | dtype=Time, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Time')
+Array(Boolean) | dtype=Time, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Time')
+Array(Boolean) | dtype=UInt128 | refused rows: cannot cast Array type (inner: 'Boolean', to: 'UInt128')
+Array(Boolean) | dtype=UInt128, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'UInt128')
+Array(Boolean) | dtype=UInt128, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'UInt128')
+Array(Boolean) | dtype=UInt16 | refused rows: cannot cast Array type (inner: 'Boolean', to: 'UInt16')
+Array(Boolean) | dtype=UInt16, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'UInt16')
+Array(Boolean) | dtype=UInt16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'UInt16')
+Array(Boolean) | dtype=UInt32 | refused rows: cannot cast Array type (inner: 'Boolean', to: 'UInt32')
+Array(Boolean) | dtype=UInt32, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'UInt32')
+Array(Boolean) | dtype=UInt32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'UInt32')
+Array(Boolean) | dtype=UInt64 | refused rows: cannot cast Array type (inner: 'Boolean', to: 'UInt64')
+Array(Boolean) | dtype=UInt64, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'UInt64')
+Array(Boolean) | dtype=UInt64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'UInt64')
+Array(Boolean) | dtype=UInt8 | refused rows: cannot cast Array type (inner: 'Boolean', to: 'UInt8')
+Array(Boolean) | dtype=UInt8, strict=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'UInt8')
+Array(Boolean) | dtype=UInt8, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'UInt8')
+Array(Date) | dtype=Binary | refused rows: cannot cast Array type (inner: 'Date', to: 'Binary')
+Array(Date) | dtype=Binary, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Binary')
+Array(Date) | dtype=Binary, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Binary')
+Array(Date) | dtype=Boolean | refused rows: cannot cast Array type (inner: 'Date', to: 'Boolean')
+Array(Date) | dtype=Boolean, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Boolean')
+Array(Date) | dtype=Boolean, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Boolean')
+Array(Date) | dtype=Date | refused rows: cannot cast Array type (inner: 'Date', to: 'Date')
+Array(Date) | dtype=Date, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Date')
+Array(Date) | dtype=Date, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Date')
+Array(Date) | dtype=Datetime(us) | refused rows: cannot cast Array type (inner: 'Date', to: 'Datetime('μs')')
+Array(Date) | dtype=Datetime(us), strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Datetime('μs')')
+Array(Date) | dtype=Datetime(us), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Datetime('μs')')
+Array(Date) | dtype=Datetime(us, UTC) | refused rows: cannot cast Array type (inner: 'Date', to: 'Datetime('μs', 'UTC')')
+Array(Date) | dtype=Datetime(us, UTC), strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Datetime('μs', 'UTC')')
+Array(Date) | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Datetime('μs', 'UTC')')
+Array(Date) | dtype=Duration(us) | refused rows: cannot cast Array type (inner: 'Date', to: 'Duration('μs')')
+Array(Date) | dtype=Duration(us), strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Duration('μs')')
+Array(Date) | dtype=Duration(us), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Duration('μs')')
+Array(Date) | dtype=Float16 | refused rows: cannot cast Array type (inner: 'Date', to: 'Float16')
+Array(Date) | dtype=Float16, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float16')
+Array(Date) | dtype=Float16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float16')
+Array(Date) | dtype=Float32 | refused rows: cannot cast Array type (inner: 'Date', to: 'Float32')
+Array(Date) | dtype=Float32, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float32')
+Array(Date) | dtype=Float32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float32')
+Array(Date) | dtype=Float64 | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Array(Date) | dtype=Float64, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Array(Date) | dtype=Float64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Array(Date) | dtype=Int128 | refused rows: cannot cast Array type (inner: 'Date', to: 'Int128')
+Array(Date) | dtype=Int128, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Int128')
+Array(Date) | dtype=Int128, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Int128')
+Array(Date) | dtype=Int16 | refused rows: cannot cast Array type (inner: 'Date', to: 'Int16')
+Array(Date) | dtype=Int16, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Int16')
+Array(Date) | dtype=Int16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Int16')
+Array(Date) | dtype=Int32 | refused rows: cannot cast Array type (inner: 'Date', to: 'Int32')
+Array(Date) | dtype=Int32, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Int32')
+Array(Date) | dtype=Int32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Int32')
+Array(Date) | dtype=Int64 | refused rows: cannot cast Array type (inner: 'Date', to: 'Int64')
+Array(Date) | dtype=Int64, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Int64')
+Array(Date) | dtype=Int64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Int64')
+Array(Date) | dtype=Int8 | refused rows: cannot cast Array type (inner: 'Date', to: 'Int8')
+Array(Date) | dtype=Int8, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Int8')
+Array(Date) | dtype=Int8, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Int8')
+Array(Date) | dtype=Null | refused rows: cannot cast Array type (inner: 'Date', to: 'Null')
+Array(Date) | dtype=Null, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Null')
+Array(Date) | dtype=Null, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Null')
+Array(Date) | dtype=String | refused rows: cannot cast Array type (inner: 'Date', to: 'String')
+Array(Date) | dtype=String, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'String')
+Array(Date) | dtype=String, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'String')
+Array(Date) | dtype=Time | refused rows: cannot cast Array type (inner: 'Date', to: 'Time')
+Array(Date) | dtype=Time, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Time')
+Array(Date) | dtype=Time, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Time')
+Array(Date) | dtype=UInt128 | refused rows: cannot cast Array type (inner: 'Date', to: 'UInt128')
+Array(Date) | dtype=UInt128, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'UInt128')
+Array(Date) | dtype=UInt128, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'UInt128')
+Array(Date) | dtype=UInt16 | refused rows: cannot cast Array type (inner: 'Date', to: 'UInt16')
+Array(Date) | dtype=UInt16, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'UInt16')
+Array(Date) | dtype=UInt16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'UInt16')
+Array(Date) | dtype=UInt32 | refused rows: cannot cast Array type (inner: 'Date', to: 'UInt32')
+Array(Date) | dtype=UInt32, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'UInt32')
+Array(Date) | dtype=UInt32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'UInt32')
+Array(Date) | dtype=UInt64 | refused rows: cannot cast Array type (inner: 'Date', to: 'UInt64')
+Array(Date) | dtype=UInt64, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'UInt64')
+Array(Date) | dtype=UInt64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'UInt64')
+Array(Date) | dtype=UInt8 | refused rows: cannot cast Array type (inner: 'Date', to: 'UInt8')
+Array(Date) | dtype=UInt8, strict=false | refused rows: cannot cast Array type (inner: 'Date', to: 'UInt8')
+Array(Date) | dtype=UInt8, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Date', to: 'UInt8')
+Array(Datetime) | dtype=Binary | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Binary')
+Array(Datetime) | dtype=Binary, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Binary')
+Array(Datetime) | dtype=Binary, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Binary')
+Array(Datetime) | dtype=Boolean | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Boolean')
+Array(Datetime) | dtype=Boolean, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Boolean')
+Array(Datetime) | dtype=Boolean, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Boolean')
+Array(Datetime) | dtype=Date | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Date')
+Array(Datetime) | dtype=Date, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Date')
+Array(Datetime) | dtype=Date, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Date')
+Array(Datetime) | dtype=Datetime(us) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Datetime('μs')')
+Array(Datetime) | dtype=Datetime(us), strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Datetime('μs')')
+Array(Datetime) | dtype=Datetime(us), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Datetime('μs')')
+Array(Datetime) | dtype=Datetime(us, UTC) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Datetime('μs', 'UTC')')
+Array(Datetime) | dtype=Datetime(us, UTC), strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Datetime('μs', 'UTC')')
+Array(Datetime) | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Datetime('μs', 'UTC')')
+Array(Datetime) | dtype=Duration(us) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Duration('μs')')
+Array(Datetime) | dtype=Duration(us), strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Duration('μs')')
+Array(Datetime) | dtype=Duration(us), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Duration('μs')')
+Array(Datetime) | dtype=Float16 | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float16')
+Array(Datetime) | dtype=Float16, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float16')
+Array(Datetime) | dtype=Float16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float16')
+Array(Datetime) | dtype=Float32 | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float32')
+Array(Datetime) | dtype=Float32, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float32')
+Array(Datetime) | dtype=Float32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float32')
+Array(Datetime) | dtype=Float64 | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Array(Datetime) | dtype=Float64, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Array(Datetime) | dtype=Float64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Array(Datetime) | dtype=Int128 | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int128')
+Array(Datetime) | dtype=Int128, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int128')
+Array(Datetime) | dtype=Int128, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int128')
+Array(Datetime) | dtype=Int16 | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int16')
+Array(Datetime) | dtype=Int16, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int16')
+Array(Datetime) | dtype=Int16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int16')
+Array(Datetime) | dtype=Int32 | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int32')
+Array(Datetime) | dtype=Int32, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int32')
+Array(Datetime) | dtype=Int32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int32')
+Array(Datetime) | dtype=Int64 | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int64')
+Array(Datetime) | dtype=Int64, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int64')
+Array(Datetime) | dtype=Int64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int64')
+Array(Datetime) | dtype=Int8 | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int8')
+Array(Datetime) | dtype=Int8, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int8')
+Array(Datetime) | dtype=Int8, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int8')
+Array(Datetime) | dtype=Null | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Null')
+Array(Datetime) | dtype=Null, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Null')
+Array(Datetime) | dtype=Null, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Null')
+Array(Datetime) | dtype=String | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'String')
+Array(Datetime) | dtype=String, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'String')
+Array(Datetime) | dtype=String, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'String')
+Array(Datetime) | dtype=Time | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Time')
+Array(Datetime) | dtype=Time, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Time')
+Array(Datetime) | dtype=Time, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Time')
+Array(Datetime) | dtype=UInt128 | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'UInt128')
+Array(Datetime) | dtype=UInt128, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'UInt128')
+Array(Datetime) | dtype=UInt128, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'UInt128')
+Array(Datetime) | dtype=UInt16 | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'UInt16')
+Array(Datetime) | dtype=UInt16, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'UInt16')
+Array(Datetime) | dtype=UInt16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'UInt16')
+Array(Datetime) | dtype=UInt32 | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'UInt32')
+Array(Datetime) | dtype=UInt32, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'UInt32')
+Array(Datetime) | dtype=UInt32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'UInt32')
+Array(Datetime) | dtype=UInt64 | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'UInt64')
+Array(Datetime) | dtype=UInt64, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'UInt64')
+Array(Datetime) | dtype=UInt64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'UInt64')
+Array(Datetime) | dtype=UInt8 | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'UInt8')
+Array(Datetime) | dtype=UInt8, strict=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'UInt8')
+Array(Datetime) | dtype=UInt8, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'UInt8')
+Array(Float64) | dtype=Binary | refused rows: cannot cast Array type (inner: 'Float64', to: 'Binary')
+Array(Float64) | dtype=Binary, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Binary')
+Array(Float64) | dtype=Binary, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Binary')
+Array(Float64) | dtype=Boolean | refused rows: cannot cast Array type (inner: 'Float64', to: 'Boolean')
+Array(Float64) | dtype=Boolean, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Boolean')
+Array(Float64) | dtype=Boolean, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Boolean')
+Array(Float64) | dtype=Date | refused rows: cannot cast Array type (inner: 'Float64', to: 'Date')
+Array(Float64) | dtype=Date, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Date')
+Array(Float64) | dtype=Date, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Date')
+Array(Float64) | dtype=Datetime(us) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Datetime('μs')')
+Array(Float64) | dtype=Datetime(us), strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Datetime('μs')')
+Array(Float64) | dtype=Datetime(us), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Datetime('μs')')
+Array(Float64) | dtype=Datetime(us, UTC) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Datetime('μs', 'UTC')')
+Array(Float64) | dtype=Datetime(us, UTC), strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Datetime('μs', 'UTC')')
+Array(Float64) | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Datetime('μs', 'UTC')')
+Array(Float64) | dtype=Duration(us) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Duration('μs')')
+Array(Float64) | dtype=Duration(us), strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Duration('μs')')
+Array(Float64) | dtype=Duration(us), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Duration('μs')')
+Array(Float64) | dtype=Float16 | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float16')
+Array(Float64) | dtype=Float16, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float16')
+Array(Float64) | dtype=Float16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float16')
+Array(Float64) | dtype=Float32 | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float32')
+Array(Float64) | dtype=Float32, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float32')
+Array(Float64) | dtype=Float32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float32')
+Array(Float64) | dtype=Float64 | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Array(Float64) | dtype=Float64, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Array(Float64) | dtype=Float64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Array(Float64) | dtype=Int128 | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int128')
+Array(Float64) | dtype=Int128, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int128')
+Array(Float64) | dtype=Int128, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int128')
+Array(Float64) | dtype=Int16 | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int16')
+Array(Float64) | dtype=Int16, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int16')
+Array(Float64) | dtype=Int16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int16')
+Array(Float64) | dtype=Int32 | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int32')
+Array(Float64) | dtype=Int32, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int32')
+Array(Float64) | dtype=Int32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int32')
+Array(Float64) | dtype=Int64 | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int64')
+Array(Float64) | dtype=Int64, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int64')
+Array(Float64) | dtype=Int64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int64')
+Array(Float64) | dtype=Int8 | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int8')
+Array(Float64) | dtype=Int8, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int8')
+Array(Float64) | dtype=Int8, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int8')
+Array(Float64) | dtype=Null | refused rows: cannot cast Array type (inner: 'Float64', to: 'Null')
+Array(Float64) | dtype=Null, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Null')
+Array(Float64) | dtype=Null, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Null')
+Array(Float64) | dtype=String | refused rows: cannot cast Array type (inner: 'Float64', to: 'String')
+Array(Float64) | dtype=String, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'String')
+Array(Float64) | dtype=String, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'String')
+Array(Float64) | dtype=Time | refused rows: cannot cast Array type (inner: 'Float64', to: 'Time')
+Array(Float64) | dtype=Time, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Time')
+Array(Float64) | dtype=Time, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Time')
+Array(Float64) | dtype=UInt128 | refused rows: cannot cast Array type (inner: 'Float64', to: 'UInt128')
+Array(Float64) | dtype=UInt128, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'UInt128')
+Array(Float64) | dtype=UInt128, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'UInt128')
+Array(Float64) | dtype=UInt16 | refused rows: cannot cast Array type (inner: 'Float64', to: 'UInt16')
+Array(Float64) | dtype=UInt16, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'UInt16')
+Array(Float64) | dtype=UInt16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'UInt16')
+Array(Float64) | dtype=UInt32 | refused rows: cannot cast Array type (inner: 'Float64', to: 'UInt32')
+Array(Float64) | dtype=UInt32, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'UInt32')
+Array(Float64) | dtype=UInt32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'UInt32')
+Array(Float64) | dtype=UInt64 | refused rows: cannot cast Array type (inner: 'Float64', to: 'UInt64')
+Array(Float64) | dtype=UInt64, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'UInt64')
+Array(Float64) | dtype=UInt64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'UInt64')
+Array(Float64) | dtype=UInt8 | refused rows: cannot cast Array type (inner: 'Float64', to: 'UInt8')
+Array(Float64) | dtype=UInt8, strict=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'UInt8')
+Array(Float64) | dtype=UInt8, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'UInt8')
+Array(Int64) | dtype=Binary | refused rows: cannot cast Array type (inner: 'Int64', to: 'Binary')
+Array(Int64) | dtype=Binary, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Binary')
+Array(Int64) | dtype=Binary, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Binary')
+Array(Int64) | dtype=Boolean | refused rows: cannot cast Array type (inner: 'Int64', to: 'Boolean')
+Array(Int64) | dtype=Boolean, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Boolean')
+Array(Int64) | dtype=Boolean, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Boolean')
+Array(Int64) | dtype=Date | refused rows: cannot cast Array type (inner: 'Int64', to: 'Date')
+Array(Int64) | dtype=Date, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Date')
+Array(Int64) | dtype=Date, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Date')
+Array(Int64) | dtype=Datetime(us) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs')')
+Array(Int64) | dtype=Datetime(us), strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs')')
+Array(Int64) | dtype=Datetime(us), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs')')
+Array(Int64) | dtype=Datetime(us, UTC) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs', 'UTC')')
+Array(Int64) | dtype=Datetime(us, UTC), strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs', 'UTC')')
+Array(Int64) | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs', 'UTC')')
+Array(Int64) | dtype=Duration(us) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Duration('μs')')
+Array(Int64) | dtype=Duration(us), strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Duration('μs')')
+Array(Int64) | dtype=Duration(us), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Duration('μs')')
+Array(Int64) | dtype=Float16 | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float16')
+Array(Int64) | dtype=Float16, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float16')
+Array(Int64) | dtype=Float16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float16')
+Array(Int64) | dtype=Float32 | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float32')
+Array(Int64) | dtype=Float32, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float32')
+Array(Int64) | dtype=Float32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float32')
+Array(Int64) | dtype=Float64 | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | dtype=Float64, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | dtype=Float64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | dtype=Int128 | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int128')
+Array(Int64) | dtype=Int128, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int128')
+Array(Int64) | dtype=Int128, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int128')
+Array(Int64) | dtype=Int16 | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int16')
+Array(Int64) | dtype=Int16, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int16')
+Array(Int64) | dtype=Int16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int16')
+Array(Int64) | dtype=Int32 | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
+Array(Int64) | dtype=Int32, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
+Array(Int64) | dtype=Int32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
+Array(Int64) | dtype=Int64 | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int64')
+Array(Int64) | dtype=Int64, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int64')
+Array(Int64) | dtype=Int64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int64')
+Array(Int64) | dtype=Int8 | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int8')
+Array(Int64) | dtype=Int8, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int8')
+Array(Int64) | dtype=Int8, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int8')
+Array(Int64) | dtype=Null | refused rows: cannot cast Array type (inner: 'Int64', to: 'Null')
+Array(Int64) | dtype=Null, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Null')
+Array(Int64) | dtype=Null, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Null')
+Array(Int64) | dtype=String | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
+Array(Int64) | dtype=String, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
+Array(Int64) | dtype=String, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
+Array(Int64) | dtype=Time | refused rows: cannot cast Array type (inner: 'Int64', to: 'Time')
+Array(Int64) | dtype=Time, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Time')
+Array(Int64) | dtype=Time, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Time')
+Array(Int64) | dtype=UInt128 | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt128')
+Array(Int64) | dtype=UInt128, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt128')
+Array(Int64) | dtype=UInt128, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt128')
+Array(Int64) | dtype=UInt16 | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt16')
+Array(Int64) | dtype=UInt16, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt16')
+Array(Int64) | dtype=UInt16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt16')
+Array(Int64) | dtype=UInt32 | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Array(Int64) | dtype=UInt32, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Array(Int64) | dtype=UInt32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Array(Int64) | dtype=UInt64 | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt64')
+Array(Int64) | dtype=UInt64, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt64')
+Array(Int64) | dtype=UInt64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt64')
+Array(Int64) | dtype=UInt8 | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt8')
+Array(Int64) | dtype=UInt8, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt8')
+Array(Int64) | dtype=UInt8, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt8')
+Array(String) | dtype=Binary | refused rows: cannot cast Array type (inner: 'String', to: 'Binary')
+Array(String) | dtype=Binary, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'Binary')
+Array(String) | dtype=Binary, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'Binary')
+Array(String) | dtype=Boolean | refused rows: cannot cast Array type (inner: 'String', to: 'Boolean')
+Array(String) | dtype=Boolean, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'Boolean')
+Array(String) | dtype=Boolean, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'Boolean')
+Array(String) | dtype=Date | refused rows: cannot cast Array type (inner: 'String', to: 'Date')
+Array(String) | dtype=Date, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'Date')
+Array(String) | dtype=Date, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'Date')
+Array(String) | dtype=Datetime(us) | refused rows: cannot cast Array type (inner: 'String', to: 'Datetime('μs')')
+Array(String) | dtype=Datetime(us), strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'Datetime('μs')')
+Array(String) | dtype=Datetime(us), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'Datetime('μs')')
+Array(String) | dtype=Datetime(us, UTC) | refused rows: cannot cast Array type (inner: 'String', to: 'Datetime('μs', 'UTC')')
+Array(String) | dtype=Datetime(us, UTC), strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'Datetime('μs', 'UTC')')
+Array(String) | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'Datetime('μs', 'UTC')')
+Array(String) | dtype=Duration(us) | refused rows: cannot cast Array type (inner: 'String', to: 'Duration('μs')')
+Array(String) | dtype=Duration(us), strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'Duration('μs')')
+Array(String) | dtype=Duration(us), wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'Duration('μs')')
+Array(String) | dtype=Float16 | refused rows: cannot cast Array type (inner: 'String', to: 'Float16')
+Array(String) | dtype=Float16, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float16')
+Array(String) | dtype=Float16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float16')
+Array(String) | dtype=Float32 | refused rows: cannot cast Array type (inner: 'String', to: 'Float32')
+Array(String) | dtype=Float32, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float32')
+Array(String) | dtype=Float32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float32')
+Array(String) | dtype=Float64 | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Array(String) | dtype=Float64, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Array(String) | dtype=Float64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Array(String) | dtype=Int128 | refused rows: cannot cast Array type (inner: 'String', to: 'Int128')
+Array(String) | dtype=Int128, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'Int128')
+Array(String) | dtype=Int128, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'Int128')
+Array(String) | dtype=Int16 | refused rows: cannot cast Array type (inner: 'String', to: 'Int16')
+Array(String) | dtype=Int16, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'Int16')
+Array(String) | dtype=Int16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'Int16')
+Array(String) | dtype=Int32 | refused rows: cannot cast Array type (inner: 'String', to: 'Int32')
+Array(String) | dtype=Int32, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'Int32')
+Array(String) | dtype=Int32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'Int32')
+Array(String) | dtype=Int64 | refused rows: cannot cast Array type (inner: 'String', to: 'Int64')
+Array(String) | dtype=Int64, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'Int64')
+Array(String) | dtype=Int64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'Int64')
+Array(String) | dtype=Int8 | refused rows: cannot cast Array type (inner: 'String', to: 'Int8')
+Array(String) | dtype=Int8, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'Int8')
+Array(String) | dtype=Int8, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'Int8')
+Array(String) | dtype=List(Int64) | refused rows: conversion from `str` to `i64` failed in column '' for 4 out of 6 values: ["1d", "2d", … "1d"]
+Array(String) | dtype=Null | refused rows: cannot cast Array type (inner: 'String', to: 'Null')
+Array(String) | dtype=Null, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'Null')
+Array(String) | dtype=Null, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'Null')
+Array(String) | dtype=String | refused rows: cannot cast Array type (inner: 'String', to: 'String')
+Array(String) | dtype=String, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'String')
+Array(String) | dtype=String, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'String')
+Array(String) | dtype=Time | refused rows: cannot cast Array type (inner: 'String', to: 'Time')
+Array(String) | dtype=Time, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'Time')
+Array(String) | dtype=Time, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'Time')
+Array(String) | dtype=UInt128 | refused rows: cannot cast Array type (inner: 'String', to: 'UInt128')
+Array(String) | dtype=UInt128, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'UInt128')
+Array(String) | dtype=UInt128, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'UInt128')
+Array(String) | dtype=UInt16 | refused rows: cannot cast Array type (inner: 'String', to: 'UInt16')
+Array(String) | dtype=UInt16, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'UInt16')
+Array(String) | dtype=UInt16, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'UInt16')
+Array(String) | dtype=UInt32 | refused rows: cannot cast Array type (inner: 'String', to: 'UInt32')
+Array(String) | dtype=UInt32, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'UInt32')
+Array(String) | dtype=UInt32, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'UInt32')
+Array(String) | dtype=UInt64 | refused rows: cannot cast Array type (inner: 'String', to: 'UInt64')
+Array(String) | dtype=UInt64, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'UInt64')
+Array(String) | dtype=UInt64, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'UInt64')
+Array(String) | dtype=UInt8 | refused rows: cannot cast Array type (inner: 'String', to: 'UInt8')
+Array(String) | dtype=UInt8, strict=false | refused rows: cannot cast Array type (inner: 'String', to: 'UInt8')
+Array(String) | dtype=UInt8, wrap_numerical=true | refused rows: cannot cast Array type (inner: 'String', to: 'UInt8')
+Binary | dtype=Binary | allowed {R} many
+Binary | dtype=Binary, strict=false | allowed {R} many
+Binary | dtype=Binary, wrap_numerical=true | allowed {R} many
+Binary | dtype=Boolean | refused rows: casting from BinaryView to Boolean not supported
+Binary | dtype=Boolean, strict=false | refused rows: casting from BinaryView to Boolean not supported
+Binary | dtype=Boolean, wrap_numerical=true | refused rows: casting from BinaryView to Boolean not supported
+Binary | dtype=Date | refused rows: casting from BinaryView to Int32 not supported
+Binary | dtype=Date, strict=false | refused rows: casting from BinaryView to Int32 not supported
+Binary | dtype=Date, wrap_numerical=true | refused rows: casting from BinaryView to Int32 not supported
+Binary | dtype=Datetime(us) | refused rows: casting from BinaryView to Int64 not supported
+Binary | dtype=Datetime(us), strict=false | refused rows: casting from BinaryView to Int64 not supported
+Binary | dtype=Datetime(us), wrap_numerical=true | refused rows: casting from BinaryView to Int64 not supported
+Binary | dtype=Datetime(us, UTC) | refused rows: casting from BinaryView to Int64 not supported
+Binary | dtype=Datetime(us, UTC), strict=false | refused rows: casting from BinaryView to Int64 not supported
+Binary | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: casting from BinaryView to Int64 not supported
+Binary | dtype=Duration(us) | refused rows: casting from BinaryView to Int64 not supported
+Binary | dtype=Duration(us), strict=false | refused rows: casting from BinaryView to Int64 not supported
+Binary | dtype=Duration(us), wrap_numerical=true | refused rows: casting from BinaryView to Int64 not supported
+Binary | dtype=Float16 | refused rows: casting from BinaryView to Float16 not supported
+Binary | dtype=Float16, strict=false | refused rows: casting from BinaryView to Float16 not supported
+Binary | dtype=Float16, wrap_numerical=true | refused rows: casting from BinaryView to Float16 not supported
+Binary | dtype=Float32 | refused rows: casting from BinaryView to Float32 not supported
+Binary | dtype=Float32, strict=false | refused rows: casting from BinaryView to Float32 not supported
+Binary | dtype=Float32, wrap_numerical=true | refused rows: casting from BinaryView to Float32 not supported
+Binary | dtype=Float64 | refused rows: casting from BinaryView to Float64 not supported
+Binary | dtype=Float64, strict=false | refused rows: casting from BinaryView to Float64 not supported
+Binary | dtype=Float64, wrap_numerical=true | refused rows: casting from BinaryView to Float64 not supported
+Binary | dtype=Int128 | refused rows: casting from BinaryView to Int128 not supported
+Binary | dtype=Int128, strict=false | refused rows: casting from BinaryView to Int128 not supported
+Binary | dtype=Int128, wrap_numerical=true | refused rows: casting from BinaryView to Int128 not supported
+Binary | dtype=Int16 | refused rows: casting from BinaryView to Int16 not supported
+Binary | dtype=Int16, strict=false | refused rows: casting from BinaryView to Int16 not supported
+Binary | dtype=Int16, wrap_numerical=true | refused rows: casting from BinaryView to Int16 not supported
+Binary | dtype=Int32 | refused rows: casting from BinaryView to Int32 not supported
+Binary | dtype=Int32, strict=false | refused rows: casting from BinaryView to Int32 not supported
+Binary | dtype=Int32, wrap_numerical=true | refused rows: casting from BinaryView to Int32 not supported
+Binary | dtype=Int64 | refused rows: casting from BinaryView to Int64 not supported
+Binary | dtype=Int64, strict=false | refused rows: casting from BinaryView to Int64 not supported
+Binary | dtype=Int64, wrap_numerical=true | refused rows: casting from BinaryView to Int64 not supported
+Binary | dtype=Int8 | refused rows: casting from BinaryView to Int8 not supported
+Binary | dtype=Int8, strict=false | refused rows: casting from BinaryView to Int8 not supported
+Binary | dtype=Int8, wrap_numerical=true | refused rows: casting from BinaryView to Int8 not supported
+Binary | dtype=List(Int64) | refused rows: casting from BinaryView to LargeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }) not supported
+Binary | dtype=List(Int64), strict=false | refused rows: casting from BinaryView to LargeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }) not supported
+Binary | dtype=List(Int64), wrap_numerical=true | refused rows: casting from BinaryView to LargeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }) not supported
+Binary | dtype=List(String) | refused rows: casting from BinaryView to LargeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }) not supported
+Binary | dtype=List(String), strict=false | refused rows: casting from BinaryView to LargeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }) not supported
+Binary | dtype=List(String), wrap_numerical=true | refused rows: casting from BinaryView to LargeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }) not supported
+Binary | dtype=Null | refused rows: conversion from `{r}` to `null` failed in column 'a' for 2 out of 3 values: [b"1d", b"2d"]
+Binary | dtype=Time | refused rows: casting from BinaryView to Int64 not supported
+Binary | dtype=Time, strict=false | refused rows: casting from BinaryView to Int64 not supported
+Binary | dtype=Time, wrap_numerical=true | refused rows: casting from BinaryView to Int64 not supported
+Binary | dtype=UInt128 | refused rows: casting from BinaryView to UInt128 not supported
+Binary | dtype=UInt128, strict=false | refused rows: casting from BinaryView to UInt128 not supported
+Binary | dtype=UInt128, wrap_numerical=true | refused rows: casting from BinaryView to UInt128 not supported
+Binary | dtype=UInt16 | refused rows: casting from BinaryView to UInt16 not supported
+Binary | dtype=UInt16, strict=false | refused rows: casting from BinaryView to UInt16 not supported
+Binary | dtype=UInt16, wrap_numerical=true | refused rows: casting from BinaryView to UInt16 not supported
+Binary | dtype=UInt32 | refused rows: casting from BinaryView to UInt32 not supported
+Binary | dtype=UInt32, strict=false | refused rows: casting from BinaryView to UInt32 not supported
+Binary | dtype=UInt32, wrap_numerical=true | refused rows: casting from BinaryView to UInt32 not supported
+Binary | dtype=UInt64 | refused rows: casting from BinaryView to UInt64 not supported
+Binary | dtype=UInt64, strict=false | refused rows: casting from BinaryView to UInt64 not supported
+Binary | dtype=UInt64, wrap_numerical=true | refused rows: casting from BinaryView to UInt64 not supported
+Binary | dtype=UInt8 | refused rows: casting from BinaryView to UInt8 not supported
+Binary | dtype=UInt8, strict=false | refused rows: casting from BinaryView to UInt8 not supported
+Binary | dtype=UInt8, wrap_numerical=true | refused rows: casting from BinaryView to UInt8 not supported
+Boolean | dtype=Boolean | allowed {R} many
+Boolean | dtype=Boolean, strict=false | allowed {R} many
+Boolean | dtype=Boolean, wrap_numerical=true | allowed {R} many
+Boolean | dtype=Null | refused rows: conversion from `{r}` to `null` failed in column 'a' for 2 out of 3 values: [true, false]
+Date Decimal | dtype=Duration(us) | refused rows: casting from {R} to Duration('μs') not supported
+Date Decimal | dtype=Duration(us), strict=false | refused rows: casting from {R} to Duration('μs') not supported
+Date Decimal | dtype=Duration(us), wrap_numerical=true | refused rows: casting from {R} to Duration('μs') not supported
+Date Decimal | dtype=Time | refused rows: casting from {R} to Time not supported
+Date Decimal | dtype=Time, strict=false | refused rows: casting from {R} to Time not supported
+Date Decimal | dtype=Time, wrap_numerical=true | refused rows: casting from {R} to Time not supported
+Date Time Decimal | dtype=Binary | refused rows: casting from {R} to Binary not supported
+Date Time Decimal | dtype=Binary, strict=false | refused rows: casting from {R} to Binary not supported
+Date Time Decimal | dtype=Binary, wrap_numerical=true | refused rows: casting from {R} to Binary not supported
+Date Time Decimal | dtype=List(Int64) | refused rows: casting from {R} to List(Int64) not supported
+Date Time Decimal | dtype=List(Int64), strict=false | refused rows: casting from {R} to List(Int64) not supported
+Date Time Decimal | dtype=List(Int64), wrap_numerical=true | refused rows: casting from {R} to List(Int64) not supported
+Date Time Decimal | dtype=List(String) | refused rows: casting from {R} to List(String) not supported
+Date Time Decimal | dtype=List(String), strict=false | refused rows: casting from {R} to List(String) not supported
+Date Time Decimal | dtype=List(String), wrap_numerical=true | refused rows: casting from {R} to List(String) not supported
+Date Time Decimal | dtype=Null | refused rows: casting from {R} to Null not supported
+Date Time Decimal | dtype=Null, strict=false | refused rows: casting from {R} to Null not supported
+Date Time Decimal | dtype=Null, wrap_numerical=true | refused rows: casting from {R} to Null not supported
+Date Time | dtype=Boolean | refused rows: casting from {R} to Boolean not supported
+Date Time | dtype=Boolean, strict=false | refused rows: casting from {R} to Boolean not supported
+Date Time | dtype=Boolean, wrap_numerical=true | refused rows: casting from {R} to Boolean not supported
+Date | dtype=Date | allowed {R} many
+Date | dtype=Date, strict=false | allowed {R} many
+Date | dtype=Date, wrap_numerical=true | allowed {R} many
+Datetime | dtype=Binary | refused rows: casting from Datetime('μs') to Binary not supported
+Datetime | dtype=Binary, strict=false | refused rows: casting from Datetime('μs') to Binary not supported
+Datetime | dtype=Binary, wrap_numerical=true | refused rows: casting from Datetime('μs') to Binary not supported
+Datetime | dtype=Boolean | refused rows: casting from Datetime('μs') to Boolean not supported
+Datetime | dtype=Boolean, strict=false | refused rows: casting from Datetime('μs') to Boolean not supported
+Datetime | dtype=Boolean, wrap_numerical=true | refused rows: casting from Datetime('μs') to Boolean not supported
+Datetime | dtype=Datetime(us) | allowed {R} many
+Datetime | dtype=Datetime(us), strict=false | allowed {R} many
+Datetime | dtype=Datetime(us), wrap_numerical=true | allowed {R} many
+Datetime | dtype=Duration(us) | refused rows: casting from Datetime('μs') to Duration('μs') not supported
+Datetime | dtype=Duration(us), strict=false | refused rows: casting from Datetime('μs') to Duration('μs') not supported
+Datetime | dtype=Duration(us), wrap_numerical=true | refused rows: casting from Datetime('μs') to Duration('μs') not supported
+Datetime | dtype=List(Int64) | refused rows: casting from Datetime('μs') to List(Int64) not supported
+Datetime | dtype=List(Int64), strict=false | refused rows: casting from Datetime('μs') to List(Int64) not supported
+Datetime | dtype=List(Int64), wrap_numerical=true | refused rows: casting from Datetime('μs') to List(Int64) not supported
+Datetime | dtype=List(String) | refused rows: casting from Datetime('μs') to List(String) not supported
+Datetime | dtype=List(String), strict=false | refused rows: casting from Datetime('μs') to List(String) not supported
+Datetime | dtype=List(String), wrap_numerical=true | refused rows: casting from Datetime('μs') to List(String) not supported
+Datetime | dtype=Null | refused rows: casting from Datetime('μs') to Null not supported
+Datetime | dtype=Null, strict=false | refused rows: casting from Datetime('μs') to Null not supported
+Datetime | dtype=Null, wrap_numerical=true | refused rows: casting from Datetime('μs') to Null not supported
+DatetimeZoned | dtype=Binary | refused rows: casting from Datetime('μs', 'UTC') to Binary not supported
+DatetimeZoned | dtype=Binary, strict=false | refused rows: casting from Datetime('μs', 'UTC') to Binary not supported
+DatetimeZoned | dtype=Binary, wrap_numerical=true | refused rows: casting from Datetime('μs', 'UTC') to Binary not supported
+DatetimeZoned | dtype=Boolean | refused rows: casting from Datetime('μs', 'UTC') to Boolean not supported
+DatetimeZoned | dtype=Boolean, strict=false | refused rows: casting from Datetime('μs', 'UTC') to Boolean not supported
+DatetimeZoned | dtype=Boolean, wrap_numerical=true | refused rows: casting from Datetime('μs', 'UTC') to Boolean not supported
+DatetimeZoned | dtype=Datetime(us, UTC) | allowed {R} many
+DatetimeZoned | dtype=Datetime(us, UTC), strict=false | allowed {R} many
+DatetimeZoned | dtype=Datetime(us, UTC), wrap_numerical=true | allowed {R} many
+DatetimeZoned | dtype=Duration(us) | refused rows: casting from Datetime('μs', 'UTC') to Duration('μs') not supported
+DatetimeZoned | dtype=Duration(us), strict=false | refused rows: casting from Datetime('μs', 'UTC') to Duration('μs') not supported
+DatetimeZoned | dtype=Duration(us), wrap_numerical=true | refused rows: casting from Datetime('μs', 'UTC') to Duration('μs') not supported
+DatetimeZoned | dtype=List(Int64) | refused rows: casting from Datetime('μs', 'UTC') to List(Int64) not supported
+DatetimeZoned | dtype=List(Int64), strict=false | refused rows: casting from Datetime('μs', 'UTC') to List(Int64) not supported
+DatetimeZoned | dtype=List(Int64), wrap_numerical=true | refused rows: casting from Datetime('μs', 'UTC') to List(Int64) not supported
+DatetimeZoned | dtype=List(String) | refused rows: casting from Datetime('μs', 'UTC') to List(String) not supported
+DatetimeZoned | dtype=List(String), strict=false | refused rows: casting from Datetime('μs', 'UTC') to List(String) not supported
+DatetimeZoned | dtype=List(String), wrap_numerical=true | refused rows: casting from Datetime('μs', 'UTC') to List(String) not supported
+DatetimeZoned | dtype=Null | refused rows: casting from Datetime('μs', 'UTC') to Null not supported
+DatetimeZoned | dtype=Null, strict=false | refused rows: casting from Datetime('μs', 'UTC') to Null not supported
+DatetimeZoned | dtype=Null, wrap_numerical=true | refused rows: casting from Datetime('μs', 'UTC') to Null not supported
+Decimal | dtype=Datetime(us) | refused rows: casting from {R} to Datetime('μs') not supported
+Decimal | dtype=Datetime(us), strict=false | refused rows: casting from {R} to Datetime('μs') not supported
+Decimal | dtype=Datetime(us), wrap_numerical=true | refused rows: casting from {R} to Datetime('μs') not supported
+Decimal | dtype=Datetime(us, UTC) | refused rows: casting from {R} to Datetime('μs', 'UTC') not supported
+Decimal | dtype=Datetime(us, UTC), strict=false | refused rows: casting from {R} to Datetime('μs', 'UTC') not supported
+Decimal | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: casting from {R} to Datetime('μs', 'UTC') not supported
+Duration | dtype=Binary | refused rows: casting from Duration('μs') to Binary not supported
+Duration | dtype=Binary, strict=false | refused rows: casting from Duration('μs') to Binary not supported
+Duration | dtype=Binary, wrap_numerical=true | refused rows: casting from Duration('μs') to Binary not supported
+Duration | dtype=Boolean | refused rows: casting from Duration('μs') to Boolean not supported
+Duration | dtype=Boolean, strict=false | refused rows: casting from Duration('μs') to Boolean not supported
+Duration | dtype=Boolean, wrap_numerical=true | refused rows: casting from Duration('μs') to Boolean not supported
+Duration | dtype=Date | refused rows: casting from Duration('μs') to Date not supported
+Duration | dtype=Date, strict=false | refused rows: casting from Duration('μs') to Date not supported
+Duration | dtype=Date, wrap_numerical=true | refused rows: casting from Duration('μs') to Date not supported
+Duration | dtype=Datetime(us) | refused rows: casting from Duration('μs') to Datetime('μs') not supported
+Duration | dtype=Datetime(us), strict=false | refused rows: casting from Duration('μs') to Datetime('μs') not supported
+Duration | dtype=Datetime(us), wrap_numerical=true | refused rows: casting from Duration('μs') to Datetime('μs') not supported
+Duration | dtype=Datetime(us, UTC) | refused rows: casting from Duration('μs') to Datetime('μs', 'UTC') not supported
+Duration | dtype=Datetime(us, UTC), strict=false | refused rows: casting from Duration('μs') to Datetime('μs', 'UTC') not supported
+Duration | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: casting from Duration('μs') to Datetime('μs', 'UTC') not supported
+Duration | dtype=Duration(us) | allowed {R} many
+Duration | dtype=Duration(us), strict=false | allowed {R} many
+Duration | dtype=Duration(us), wrap_numerical=true | allowed {R} many
+Duration | dtype=List(Int64) | refused rows: casting from Duration('μs') to List(Int64) not supported
+Duration | dtype=List(Int64), strict=false | refused rows: casting from Duration('μs') to List(Int64) not supported
+Duration | dtype=List(Int64), wrap_numerical=true | refused rows: casting from Duration('μs') to List(Int64) not supported
+Duration | dtype=List(String) | refused rows: casting from Duration('μs') to List(String) not supported
+Duration | dtype=List(String), strict=false | refused rows: casting from Duration('μs') to List(String) not supported
+Duration | dtype=List(String), wrap_numerical=true | refused rows: casting from Duration('μs') to List(String) not supported
+Duration | dtype=Null | refused rows: casting from Duration('μs') to Null not supported
+Duration | dtype=Null, strict=false | refused rows: casting from Duration('μs') to Null not supported
+Duration | dtype=Null, wrap_numerical=true | refused rows: casting from Duration('μs') to Null not supported
+Duration | dtype=String | refused rows: casting from Duration('μs') to String not supported
+Duration | dtype=String, strict=false | refused rows: casting from Duration('μs') to String not supported
+Duration | dtype=String, wrap_numerical=true | refused rows: casting from Duration('μs') to String not supported
+Duration | dtype=Time | refused rows: casting from Duration('μs') to Time not supported
+Duration | dtype=Time, strict=false | refused rows: casting from Duration('μs') to Time not supported
+Duration | dtype=Time, wrap_numerical=true | refused rows: casting from Duration('μs') to Time not supported
+Float* | dtype=Null | refused rows: conversion from `{r}` to `null` failed in column 'a' for 2 out of 3 values: [1.0, 3.0]
+Float16 | dtype=Float16 | allowed {R} many
+Float16 | dtype=Float16, strict=false | allowed {R} many
+Float16 | dtype=Float16, wrap_numerical=true | allowed {R} many
+Float32 | dtype=Float32 | allowed {R} many
+Float32 | dtype=Float32, strict=false | allowed {R} many
+Float32 | dtype=Float32, wrap_numerical=true | allowed {R} many
+Float64 | dtype=Float64 | allowed {R} many
+Float64 | dtype=Float64, strict=false | allowed {R} many
+Float64 | dtype=Float64, wrap_numerical=true | allowed {R} many
+Int* UInt* Float* Boolean Date Datetime Null | dtype=Datetime(us, UTC) | allowed Datetime(us, UTC) many
+Int* UInt* Float* Boolean Date Datetime Null | dtype=Datetime(us, UTC), strict=false | allowed Datetime(us, UTC) many
+Int* UInt* Float* Boolean Date Datetime Null | dtype=Datetime(us, UTC), wrap_numerical=true | allowed Datetime(us, UTC) many
+Int* UInt* Float* Boolean Date DatetimeZoned Null | dtype=Datetime(us) | allowed Datetime(us) many
+Int* UInt* Float* Boolean Date DatetimeZoned Null | dtype=Datetime(us), strict=false | allowed Datetime(us) many
+Int* UInt* Float* Boolean Date DatetimeZoned Null | dtype=Datetime(us), wrap_numerical=true | allowed Datetime(us) many
+Int* UInt* Float* Boolean Datetime DatetimeZoned Null | dtype=Date | allowed Date many
+Int* UInt* Float* Boolean Datetime DatetimeZoned Null | dtype=Date, strict=false | allowed Date many
+Int* UInt* Float* Boolean Datetime DatetimeZoned Null | dtype=Date, wrap_numerical=true | allowed Date many
+Int* UInt* Float* Boolean Datetime DatetimeZoned Null | dtype=Time | allowed Time many
+Int* UInt* Float* Boolean Datetime DatetimeZoned Null | dtype=Time, strict=false | allowed Time many
+Int* UInt* Float* Boolean Datetime DatetimeZoned Null | dtype=Time, wrap_numerical=true | allowed Time many
+Int* UInt* Float* Boolean Time Null | dtype=Duration(us) | allowed Duration(us) many
+Int* UInt* Float* Boolean | dtype=List(Int64) | refused rows: casting from {R} to list type is not supported Hint: Use pl.list(expr) to turn the {R} column into a column of single-element lists.
+Int* UInt* Float* Boolean | dtype=List(Int64), strict=false | refused rows: casting from {R} to list type is not supported Hint: Use pl.list(expr) to turn the {R} column into a column of single-element lists.
+Int* UInt* Float* Boolean | dtype=List(Int64), wrap_numerical=true | refused rows: casting from {R} to list type is not supported Hint: Use pl.list(expr) to turn the {R} column into a column of single-element lists.
+Int* UInt* Float* Boolean | dtype=List(String) | refused rows: casting from {R} to list type is not supported Hint: Use pl.list(expr) to turn the {R} column into a column of single-element lists.
+Int* UInt* Float* Boolean | dtype=List(String), strict=false | refused rows: casting from {R} to list type is not supported Hint: Use pl.list(expr) to turn the {R} column into a column of single-element lists.
+Int* UInt* Float* Boolean | dtype=List(String), wrap_numerical=true | refused rows: casting from {R} to list type is not supported Hint: Use pl.list(expr) to turn the {R} column into a column of single-element lists.
+Int* UInt* Float* Null Decimal | dtype=Boolean | allowed Boolean many
+Int* UInt* Float* Null Decimal | dtype=Boolean, strict=false | allowed Boolean many
+Int* UInt* Float* Null Decimal | dtype=Boolean, wrap_numerical=true | allowed Boolean many
+Int* UInt* Float* String Binary Boolean | dtype=Null, strict=false | allowed Null many
+Int* UInt* Float* String Binary Boolean | dtype=Null, wrap_numerical=true | allowed Null many
+Int* UInt* Float* String Boolean Null | dtype=Binary | allowed Binary many
+Int* UInt* Float* String Boolean Null | dtype=Binary, strict=false | allowed Binary many
+Int* UInt* Float* String Boolean Null | dtype=Binary, wrap_numerical=true | allowed Binary many
+Int* UInt* Float* String Boolean Time Null | dtype=Duration(us), strict=false | allowed Duration(us) many
+Int* UInt* Float* String Boolean Time Null | dtype=Duration(us), wrap_numerical=true | allowed Duration(us) many
+Int* UInt* | dtype=Null | refused rows: conversion from `{r}` to `null` failed in column 'a' for 2 out of 3 values: [1, 3]
+Int128 | dtype=Int128 | allowed {R} many
+Int128 | dtype=Int128, strict=false | allowed {R} many
+Int128 | dtype=Int128, wrap_numerical=true | allowed {R} many
+Int16 | dtype=Int16 | allowed {R} many
+Int16 | dtype=Int16, strict=false | allowed {R} many
+Int16 | dtype=Int16, wrap_numerical=true | allowed {R} many
+Int32 | dtype=Int32 | allowed {R} many
+Int32 | dtype=Int32, strict=false | allowed {R} many
+Int32 | dtype=Int32, wrap_numerical=true | allowed {R} many
+Int64 | dtype=Int64 | allowed {R} many
+Int64 | dtype=Int64, strict=false | allowed {R} many
+Int64 | dtype=Int64, wrap_numerical=true | allowed {R} many
+Int8 | dtype=Int8 | allowed {R} many
+Int8 | dtype=Int8, strict=false | allowed {R} many
+Int8 | dtype=Int8, wrap_numerical=true | allowed {R} many
+List(Binary) Array(Binary) | dtype=List(Int64) | refused rows: casting from BinaryView to Int64 not supported
+List(Binary) Array(Binary) | dtype=List(Int64), strict=false | refused rows: casting from BinaryView to Int64 not supported
+List(Binary) Array(Binary) | dtype=List(Int64), wrap_numerical=true | refused rows: casting from BinaryView to Int64 not supported
+List(Binary) | dtype=Binary | refused rows: cannot cast List type (inner: 'Binary', to: 'Binary')
+List(Binary) | dtype=Binary, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Binary')
+List(Binary) | dtype=Binary, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Binary')
+List(Binary) | dtype=Boolean | refused rows: cannot cast List type (inner: 'Binary', to: 'Boolean')
+List(Binary) | dtype=Boolean, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Boolean')
+List(Binary) | dtype=Boolean, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Boolean')
+List(Binary) | dtype=Date | refused rows: cannot cast List type (inner: 'Binary', to: 'Date')
+List(Binary) | dtype=Date, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Date')
+List(Binary) | dtype=Date, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Date')
+List(Binary) | dtype=Datetime(us) | refused rows: cannot cast List type (inner: 'Binary', to: 'Datetime('μs')')
+List(Binary) | dtype=Datetime(us), strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Datetime('μs')')
+List(Binary) | dtype=Datetime(us), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Datetime('μs')')
+List(Binary) | dtype=Datetime(us, UTC) | refused rows: cannot cast List type (inner: 'Binary', to: 'Datetime('μs', 'UTC')')
+List(Binary) | dtype=Datetime(us, UTC), strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Datetime('μs', 'UTC')')
+List(Binary) | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Datetime('μs', 'UTC')')
+List(Binary) | dtype=Duration(us) | refused rows: cannot cast List type (inner: 'Binary', to: 'Duration('μs')')
+List(Binary) | dtype=Duration(us), strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Duration('μs')')
+List(Binary) | dtype=Duration(us), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Duration('μs')')
+List(Binary) | dtype=Float16 | refused rows: cannot cast List type (inner: 'Binary', to: 'Float16')
+List(Binary) | dtype=Float16, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Float16')
+List(Binary) | dtype=Float16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Float16')
+List(Binary) | dtype=Float32 | refused rows: cannot cast List type (inner: 'Binary', to: 'Float32')
+List(Binary) | dtype=Float32, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Float32')
+List(Binary) | dtype=Float32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Float32')
+List(Binary) | dtype=Float64 | refused rows: cannot cast List type (inner: 'Binary', to: 'Float64')
+List(Binary) | dtype=Float64, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Float64')
+List(Binary) | dtype=Float64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Float64')
+List(Binary) | dtype=Int128 | refused rows: cannot cast List type (inner: 'Binary', to: 'Int128')
+List(Binary) | dtype=Int128, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Int128')
+List(Binary) | dtype=Int128, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Int128')
+List(Binary) | dtype=Int16 | refused rows: cannot cast List type (inner: 'Binary', to: 'Int16')
+List(Binary) | dtype=Int16, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Int16')
+List(Binary) | dtype=Int16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Int16')
+List(Binary) | dtype=Int32 | refused rows: cannot cast List type (inner: 'Binary', to: 'Int32')
+List(Binary) | dtype=Int32, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Int32')
+List(Binary) | dtype=Int32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Int32')
+List(Binary) | dtype=Int64 | refused rows: cannot cast List type (inner: 'Binary', to: 'Int64')
+List(Binary) | dtype=Int64, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Int64')
+List(Binary) | dtype=Int64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Int64')
+List(Binary) | dtype=Int8 | refused rows: cannot cast List type (inner: 'Binary', to: 'Int8')
+List(Binary) | dtype=Int8, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Int8')
+List(Binary) | dtype=Int8, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Int8')
+List(Binary) | dtype=Null | refused rows: cannot cast List type (inner: 'Binary', to: 'Null')
+List(Binary) | dtype=Null, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Null')
+List(Binary) | dtype=Null, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Null')
+List(Binary) | dtype=String | refused rows: cannot cast List type (inner: 'Binary', to: 'String')
+List(Binary) | dtype=String, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'String')
+List(Binary) | dtype=String, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'String')
+List(Binary) | dtype=Time | refused rows: cannot cast List type (inner: 'Binary', to: 'Time')
+List(Binary) | dtype=Time, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Time')
+List(Binary) | dtype=Time, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Time')
+List(Binary) | dtype=UInt128 | refused rows: cannot cast List type (inner: 'Binary', to: 'UInt128')
+List(Binary) | dtype=UInt128, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'UInt128')
+List(Binary) | dtype=UInt128, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'UInt128')
+List(Binary) | dtype=UInt16 | refused rows: cannot cast List type (inner: 'Binary', to: 'UInt16')
+List(Binary) | dtype=UInt16, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'UInt16')
+List(Binary) | dtype=UInt16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'UInt16')
+List(Binary) | dtype=UInt32 | refused rows: cannot cast List type (inner: 'Binary', to: 'UInt32')
+List(Binary) | dtype=UInt32, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'UInt32')
+List(Binary) | dtype=UInt32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'UInt32')
+List(Binary) | dtype=UInt64 | refused rows: cannot cast List type (inner: 'Binary', to: 'UInt64')
+List(Binary) | dtype=UInt64, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'UInt64')
+List(Binary) | dtype=UInt64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'UInt64')
+List(Binary) | dtype=UInt8 | refused rows: cannot cast List type (inner: 'Binary', to: 'UInt8')
+List(Binary) | dtype=UInt8, strict=false | refused rows: cannot cast List type (inner: 'Binary', to: 'UInt8')
+List(Binary) | dtype=UInt8, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Binary', to: 'UInt8')
+List(Boolean) | dtype=Binary | refused rows: cannot cast List type (inner: 'Boolean', to: 'Binary')
+List(Boolean) | dtype=Binary, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Binary')
+List(Boolean) | dtype=Binary, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Binary')
+List(Boolean) | dtype=Boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+List(Boolean) | dtype=Boolean, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+List(Boolean) | dtype=Boolean, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+List(Boolean) | dtype=Date | refused rows: cannot cast List type (inner: 'Boolean', to: 'Date')
+List(Boolean) | dtype=Date, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Date')
+List(Boolean) | dtype=Date, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Date')
+List(Boolean) | dtype=Datetime(us) | refused rows: cannot cast List type (inner: 'Boolean', to: 'Datetime('μs')')
+List(Boolean) | dtype=Datetime(us), strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Datetime('μs')')
+List(Boolean) | dtype=Datetime(us), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Datetime('μs')')
+List(Boolean) | dtype=Datetime(us, UTC) | refused rows: cannot cast List type (inner: 'Boolean', to: 'Datetime('μs', 'UTC')')
+List(Boolean) | dtype=Datetime(us, UTC), strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Datetime('μs', 'UTC')')
+List(Boolean) | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Datetime('μs', 'UTC')')
+List(Boolean) | dtype=Duration(us) | refused rows: cannot cast List type (inner: 'Boolean', to: 'Duration('μs')')
+List(Boolean) | dtype=Duration(us), strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Duration('μs')')
+List(Boolean) | dtype=Duration(us), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Duration('μs')')
+List(Boolean) | dtype=Float16 | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float16')
+List(Boolean) | dtype=Float16, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float16')
+List(Boolean) | dtype=Float16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float16')
+List(Boolean) | dtype=Float32 | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float32')
+List(Boolean) | dtype=Float32, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float32')
+List(Boolean) | dtype=Float32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float32')
+List(Boolean) | dtype=Float64 | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+List(Boolean) | dtype=Float64, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+List(Boolean) | dtype=Float64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+List(Boolean) | dtype=Int128 | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int128')
+List(Boolean) | dtype=Int128, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int128')
+List(Boolean) | dtype=Int128, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int128')
+List(Boolean) | dtype=Int16 | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int16')
+List(Boolean) | dtype=Int16, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int16')
+List(Boolean) | dtype=Int16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int16')
+List(Boolean) | dtype=Int32 | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int32')
+List(Boolean) | dtype=Int32, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int32')
+List(Boolean) | dtype=Int32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int32')
+List(Boolean) | dtype=Int64 | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int64')
+List(Boolean) | dtype=Int64, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int64')
+List(Boolean) | dtype=Int64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int64')
+List(Boolean) | dtype=Int8 | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int8')
+List(Boolean) | dtype=Int8, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int8')
+List(Boolean) | dtype=Int8, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int8')
+List(Boolean) | dtype=Null | refused rows: cannot cast List type (inner: 'Boolean', to: 'Null')
+List(Boolean) | dtype=Null, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Null')
+List(Boolean) | dtype=Null, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Null')
+List(Boolean) | dtype=String | refused rows: cannot cast List type (inner: 'Boolean', to: 'String')
+List(Boolean) | dtype=String, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'String')
+List(Boolean) | dtype=String, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'String')
+List(Boolean) | dtype=Time | refused rows: cannot cast List type (inner: 'Boolean', to: 'Time')
+List(Boolean) | dtype=Time, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Time')
+List(Boolean) | dtype=Time, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Time')
+List(Boolean) | dtype=UInt128 | refused rows: cannot cast List type (inner: 'Boolean', to: 'UInt128')
+List(Boolean) | dtype=UInt128, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'UInt128')
+List(Boolean) | dtype=UInt128, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'UInt128')
+List(Boolean) | dtype=UInt16 | refused rows: cannot cast List type (inner: 'Boolean', to: 'UInt16')
+List(Boolean) | dtype=UInt16, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'UInt16')
+List(Boolean) | dtype=UInt16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'UInt16')
+List(Boolean) | dtype=UInt32 | refused rows: cannot cast List type (inner: 'Boolean', to: 'UInt32')
+List(Boolean) | dtype=UInt32, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'UInt32')
+List(Boolean) | dtype=UInt32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'UInt32')
+List(Boolean) | dtype=UInt64 | refused rows: cannot cast List type (inner: 'Boolean', to: 'UInt64')
+List(Boolean) | dtype=UInt64, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'UInt64')
+List(Boolean) | dtype=UInt64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'UInt64')
+List(Boolean) | dtype=UInt8 | refused rows: cannot cast List type (inner: 'Boolean', to: 'UInt8')
+List(Boolean) | dtype=UInt8, strict=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'UInt8')
+List(Boolean) | dtype=UInt8, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'UInt8')
+List(Date) | dtype=Binary | refused rows: cannot cast List type (inner: 'Date', to: 'Binary')
+List(Date) | dtype=Binary, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'Binary')
+List(Date) | dtype=Binary, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'Binary')
+List(Date) | dtype=Boolean | refused rows: cannot cast List type (inner: 'Date', to: 'Boolean')
+List(Date) | dtype=Boolean, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'Boolean')
+List(Date) | dtype=Boolean, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'Boolean')
+List(Date) | dtype=Date | refused rows: cannot cast List type (inner: 'Date', to: 'Date')
+List(Date) | dtype=Date, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'Date')
+List(Date) | dtype=Date, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'Date')
+List(Date) | dtype=Datetime(us) | refused rows: cannot cast List type (inner: 'Date', to: 'Datetime('μs')')
+List(Date) | dtype=Datetime(us), strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'Datetime('μs')')
+List(Date) | dtype=Datetime(us), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'Datetime('μs')')
+List(Date) | dtype=Datetime(us, UTC) | refused rows: cannot cast List type (inner: 'Date', to: 'Datetime('μs', 'UTC')')
+List(Date) | dtype=Datetime(us, UTC), strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'Datetime('μs', 'UTC')')
+List(Date) | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'Datetime('μs', 'UTC')')
+List(Date) | dtype=Duration(us) | refused rows: cannot cast List type (inner: 'Date', to: 'Duration('μs')')
+List(Date) | dtype=Duration(us), strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'Duration('μs')')
+List(Date) | dtype=Duration(us), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'Duration('μs')')
+List(Date) | dtype=Float16 | refused rows: cannot cast List type (inner: 'Date', to: 'Float16')
+List(Date) | dtype=Float16, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float16')
+List(Date) | dtype=Float16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float16')
+List(Date) | dtype=Float32 | refused rows: cannot cast List type (inner: 'Date', to: 'Float32')
+List(Date) | dtype=Float32, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float32')
+List(Date) | dtype=Float32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float32')
+List(Date) | dtype=Float64 | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+List(Date) | dtype=Float64, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+List(Date) | dtype=Float64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+List(Date) | dtype=Int128 | refused rows: cannot cast List type (inner: 'Date', to: 'Int128')
+List(Date) | dtype=Int128, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'Int128')
+List(Date) | dtype=Int128, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'Int128')
+List(Date) | dtype=Int16 | refused rows: cannot cast List type (inner: 'Date', to: 'Int16')
+List(Date) | dtype=Int16, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'Int16')
+List(Date) | dtype=Int16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'Int16')
+List(Date) | dtype=Int32 | refused rows: cannot cast List type (inner: 'Date', to: 'Int32')
+List(Date) | dtype=Int32, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'Int32')
+List(Date) | dtype=Int32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'Int32')
+List(Date) | dtype=Int64 | refused rows: cannot cast List type (inner: 'Date', to: 'Int64')
+List(Date) | dtype=Int64, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'Int64')
+List(Date) | dtype=Int64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'Int64')
+List(Date) | dtype=Int8 | refused rows: cannot cast List type (inner: 'Date', to: 'Int8')
+List(Date) | dtype=Int8, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'Int8')
+List(Date) | dtype=Int8, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'Int8')
+List(Date) | dtype=Null | refused rows: cannot cast List type (inner: 'Date', to: 'Null')
+List(Date) | dtype=Null, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'Null')
+List(Date) | dtype=Null, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'Null')
+List(Date) | dtype=String | refused rows: cannot cast List type (inner: 'Date', to: 'String')
+List(Date) | dtype=String, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'String')
+List(Date) | dtype=String, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'String')
+List(Date) | dtype=Time | refused rows: cannot cast List type (inner: 'Date', to: 'Time')
+List(Date) | dtype=Time, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'Time')
+List(Date) | dtype=Time, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'Time')
+List(Date) | dtype=UInt128 | refused rows: cannot cast List type (inner: 'Date', to: 'UInt128')
+List(Date) | dtype=UInt128, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'UInt128')
+List(Date) | dtype=UInt128, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'UInt128')
+List(Date) | dtype=UInt16 | refused rows: cannot cast List type (inner: 'Date', to: 'UInt16')
+List(Date) | dtype=UInt16, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'UInt16')
+List(Date) | dtype=UInt16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'UInt16')
+List(Date) | dtype=UInt32 | refused rows: cannot cast List type (inner: 'Date', to: 'UInt32')
+List(Date) | dtype=UInt32, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'UInt32')
+List(Date) | dtype=UInt32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'UInt32')
+List(Date) | dtype=UInt64 | refused rows: cannot cast List type (inner: 'Date', to: 'UInt64')
+List(Date) | dtype=UInt64, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'UInt64')
+List(Date) | dtype=UInt64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'UInt64')
+List(Date) | dtype=UInt8 | refused rows: cannot cast List type (inner: 'Date', to: 'UInt8')
+List(Date) | dtype=UInt8, strict=false | refused rows: cannot cast List type (inner: 'Date', to: 'UInt8')
+List(Date) | dtype=UInt8, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Date', to: 'UInt8')
+List(Datetime) | dtype=Binary | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Binary')
+List(Datetime) | dtype=Binary, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Binary')
+List(Datetime) | dtype=Binary, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Binary')
+List(Datetime) | dtype=Boolean | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Boolean')
+List(Datetime) | dtype=Boolean, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Boolean')
+List(Datetime) | dtype=Boolean, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Boolean')
+List(Datetime) | dtype=Date | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Date')
+List(Datetime) | dtype=Date, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Date')
+List(Datetime) | dtype=Date, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Date')
+List(Datetime) | dtype=Datetime(us) | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Datetime('μs')')
+List(Datetime) | dtype=Datetime(us), strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Datetime('μs')')
+List(Datetime) | dtype=Datetime(us), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Datetime('μs')')
+List(Datetime) | dtype=Datetime(us, UTC) | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Datetime('μs', 'UTC')')
+List(Datetime) | dtype=Datetime(us, UTC), strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Datetime('μs', 'UTC')')
+List(Datetime) | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Datetime('μs', 'UTC')')
+List(Datetime) | dtype=Duration(us) | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Duration('μs')')
+List(Datetime) | dtype=Duration(us), strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Duration('μs')')
+List(Datetime) | dtype=Duration(us), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Duration('μs')')
+List(Datetime) | dtype=Float16 | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float16')
+List(Datetime) | dtype=Float16, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float16')
+List(Datetime) | dtype=Float16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float16')
+List(Datetime) | dtype=Float32 | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float32')
+List(Datetime) | dtype=Float32, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float32')
+List(Datetime) | dtype=Float32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float32')
+List(Datetime) | dtype=Float64 | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+List(Datetime) | dtype=Float64, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+List(Datetime) | dtype=Float64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+List(Datetime) | dtype=Int128 | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int128')
+List(Datetime) | dtype=Int128, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int128')
+List(Datetime) | dtype=Int128, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int128')
+List(Datetime) | dtype=Int16 | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int16')
+List(Datetime) | dtype=Int16, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int16')
+List(Datetime) | dtype=Int16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int16')
+List(Datetime) | dtype=Int32 | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int32')
+List(Datetime) | dtype=Int32, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int32')
+List(Datetime) | dtype=Int32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int32')
+List(Datetime) | dtype=Int64 | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int64')
+List(Datetime) | dtype=Int64, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int64')
+List(Datetime) | dtype=Int64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int64')
+List(Datetime) | dtype=Int8 | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int8')
+List(Datetime) | dtype=Int8, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int8')
+List(Datetime) | dtype=Int8, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int8')
+List(Datetime) | dtype=Null | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Null')
+List(Datetime) | dtype=Null, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Null')
+List(Datetime) | dtype=Null, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Null')
+List(Datetime) | dtype=String | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'String')
+List(Datetime) | dtype=String, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'String')
+List(Datetime) | dtype=String, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'String')
+List(Datetime) | dtype=Time | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Time')
+List(Datetime) | dtype=Time, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Time')
+List(Datetime) | dtype=Time, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Time')
+List(Datetime) | dtype=UInt128 | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'UInt128')
+List(Datetime) | dtype=UInt128, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'UInt128')
+List(Datetime) | dtype=UInt128, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'UInt128')
+List(Datetime) | dtype=UInt16 | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'UInt16')
+List(Datetime) | dtype=UInt16, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'UInt16')
+List(Datetime) | dtype=UInt16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'UInt16')
+List(Datetime) | dtype=UInt32 | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'UInt32')
+List(Datetime) | dtype=UInt32, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'UInt32')
+List(Datetime) | dtype=UInt32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'UInt32')
+List(Datetime) | dtype=UInt64 | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'UInt64')
+List(Datetime) | dtype=UInt64, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'UInt64')
+List(Datetime) | dtype=UInt64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'UInt64')
+List(Datetime) | dtype=UInt8 | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'UInt8')
+List(Datetime) | dtype=UInt8, strict=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'UInt8')
+List(Datetime) | dtype=UInt8, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'UInt8')
+List(Float64) | dtype=Binary | refused rows: cannot cast List type (inner: 'Float64', to: 'Binary')
+List(Float64) | dtype=Binary, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Binary')
+List(Float64) | dtype=Binary, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Binary')
+List(Float64) | dtype=Boolean | refused rows: cannot cast List type (inner: 'Float64', to: 'Boolean')
+List(Float64) | dtype=Boolean, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Boolean')
+List(Float64) | dtype=Boolean, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Boolean')
+List(Float64) | dtype=Date | refused rows: cannot cast List type (inner: 'Float64', to: 'Date')
+List(Float64) | dtype=Date, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Date')
+List(Float64) | dtype=Date, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Date')
+List(Float64) | dtype=Datetime(us) | refused rows: cannot cast List type (inner: 'Float64', to: 'Datetime('μs')')
+List(Float64) | dtype=Datetime(us), strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Datetime('μs')')
+List(Float64) | dtype=Datetime(us), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Datetime('μs')')
+List(Float64) | dtype=Datetime(us, UTC) | refused rows: cannot cast List type (inner: 'Float64', to: 'Datetime('μs', 'UTC')')
+List(Float64) | dtype=Datetime(us, UTC), strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Datetime('μs', 'UTC')')
+List(Float64) | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Datetime('μs', 'UTC')')
+List(Float64) | dtype=Duration(us) | refused rows: cannot cast List type (inner: 'Float64', to: 'Duration('μs')')
+List(Float64) | dtype=Duration(us), strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Duration('μs')')
+List(Float64) | dtype=Duration(us), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Duration('μs')')
+List(Float64) | dtype=Float16 | refused rows: cannot cast List type (inner: 'Float64', to: 'Float16')
+List(Float64) | dtype=Float16, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float16')
+List(Float64) | dtype=Float16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float16')
+List(Float64) | dtype=Float32 | refused rows: cannot cast List type (inner: 'Float64', to: 'Float32')
+List(Float64) | dtype=Float32, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float32')
+List(Float64) | dtype=Float32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float32')
+List(Float64) | dtype=Float64 | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+List(Float64) | dtype=Float64, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+List(Float64) | dtype=Float64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+List(Float64) | dtype=Int128 | refused rows: cannot cast List type (inner: 'Float64', to: 'Int128')
+List(Float64) | dtype=Int128, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Int128')
+List(Float64) | dtype=Int128, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Int128')
+List(Float64) | dtype=Int16 | refused rows: cannot cast List type (inner: 'Float64', to: 'Int16')
+List(Float64) | dtype=Int16, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Int16')
+List(Float64) | dtype=Int16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Int16')
+List(Float64) | dtype=Int32 | refused rows: cannot cast List type (inner: 'Float64', to: 'Int32')
+List(Float64) | dtype=Int32, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Int32')
+List(Float64) | dtype=Int32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Int32')
+List(Float64) | dtype=Int64 | refused rows: cannot cast List type (inner: 'Float64', to: 'Int64')
+List(Float64) | dtype=Int64, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Int64')
+List(Float64) | dtype=Int64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Int64')
+List(Float64) | dtype=Int8 | refused rows: cannot cast List type (inner: 'Float64', to: 'Int8')
+List(Float64) | dtype=Int8, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Int8')
+List(Float64) | dtype=Int8, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Int8')
+List(Float64) | dtype=Null | refused rows: cannot cast List type (inner: 'Float64', to: 'Null')
+List(Float64) | dtype=Null, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Null')
+List(Float64) | dtype=Null, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Null')
+List(Float64) | dtype=String | refused rows: cannot cast List type (inner: 'Float64', to: 'String')
+List(Float64) | dtype=String, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'String')
+List(Float64) | dtype=String, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'String')
+List(Float64) | dtype=Time | refused rows: cannot cast List type (inner: 'Float64', to: 'Time')
+List(Float64) | dtype=Time, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Time')
+List(Float64) | dtype=Time, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Time')
+List(Float64) | dtype=UInt128 | refused rows: cannot cast List type (inner: 'Float64', to: 'UInt128')
+List(Float64) | dtype=UInt128, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'UInt128')
+List(Float64) | dtype=UInt128, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'UInt128')
+List(Float64) | dtype=UInt16 | refused rows: cannot cast List type (inner: 'Float64', to: 'UInt16')
+List(Float64) | dtype=UInt16, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'UInt16')
+List(Float64) | dtype=UInt16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'UInt16')
+List(Float64) | dtype=UInt32 | refused rows: cannot cast List type (inner: 'Float64', to: 'UInt32')
+List(Float64) | dtype=UInt32, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'UInt32')
+List(Float64) | dtype=UInt32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'UInt32')
+List(Float64) | dtype=UInt64 | refused rows: cannot cast List type (inner: 'Float64', to: 'UInt64')
+List(Float64) | dtype=UInt64, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'UInt64')
+List(Float64) | dtype=UInt64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'UInt64')
+List(Float64) | dtype=UInt8 | refused rows: cannot cast List type (inner: 'Float64', to: 'UInt8')
+List(Float64) | dtype=UInt8, strict=false | refused rows: cannot cast List type (inner: 'Float64', to: 'UInt8')
+List(Float64) | dtype=UInt8, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Float64', to: 'UInt8')
+List(Int64) | dtype=Binary | refused rows: cannot cast List type (inner: 'Int64', to: 'Binary')
+List(Int64) | dtype=Binary, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Binary')
+List(Int64) | dtype=Binary, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Binary')
+List(Int64) | dtype=Boolean | refused rows: cannot cast List type (inner: 'Int64', to: 'Boolean')
+List(Int64) | dtype=Boolean, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Boolean')
+List(Int64) | dtype=Boolean, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Boolean')
+List(Int64) | dtype=Date | refused rows: cannot cast List type (inner: 'Int64', to: 'Date')
+List(Int64) | dtype=Date, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Date')
+List(Int64) | dtype=Date, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Date')
+List(Int64) | dtype=Datetime(us) | refused rows: cannot cast List type (inner: 'Int64', to: 'Datetime('μs')')
+List(Int64) | dtype=Datetime(us), strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Datetime('μs')')
+List(Int64) | dtype=Datetime(us), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Datetime('μs')')
+List(Int64) | dtype=Datetime(us, UTC) | refused rows: cannot cast List type (inner: 'Int64', to: 'Datetime('μs', 'UTC')')
+List(Int64) | dtype=Datetime(us, UTC), strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Datetime('μs', 'UTC')')
+List(Int64) | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Datetime('μs', 'UTC')')
+List(Int64) | dtype=Duration(us) | refused rows: cannot cast List type (inner: 'Int64', to: 'Duration('μs')')
+List(Int64) | dtype=Duration(us), strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Duration('μs')')
+List(Int64) | dtype=Duration(us), wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Duration('μs')')
+List(Int64) | dtype=Float16 | refused rows: cannot cast List type (inner: 'Int64', to: 'Float16')
+List(Int64) | dtype=Float16, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float16')
+List(Int64) | dtype=Float16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float16')
+List(Int64) | dtype=Float32 | refused rows: cannot cast List type (inner: 'Int64', to: 'Float32')
+List(Int64) | dtype=Float32, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float32')
+List(Int64) | dtype=Float32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float32')
+List(Int64) | dtype=Float64 | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | dtype=Float64, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | dtype=Float64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | dtype=Int128 | refused rows: cannot cast List type (inner: 'Int64', to: 'Int128')
+List(Int64) | dtype=Int128, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Int128')
+List(Int64) | dtype=Int128, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Int128')
+List(Int64) | dtype=Int16 | refused rows: cannot cast List type (inner: 'Int64', to: 'Int16')
+List(Int64) | dtype=Int16, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Int16')
+List(Int64) | dtype=Int16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Int16')
+List(Int64) | dtype=Int32 | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
+List(Int64) | dtype=Int32, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
+List(Int64) | dtype=Int32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
+List(Int64) | dtype=Int64 | refused rows: cannot cast List type (inner: 'Int64', to: 'Int64')
+List(Int64) | dtype=Int64, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Int64')
+List(Int64) | dtype=Int64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Int64')
+List(Int64) | dtype=Int8 | refused rows: cannot cast List type (inner: 'Int64', to: 'Int8')
+List(Int64) | dtype=Int8, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Int8')
+List(Int64) | dtype=Int8, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Int8')
+List(Int64) | dtype=List(Int64) | allowed {R} many
+List(Int64) | dtype=List(Int64), strict=false | allowed {R} many
+List(Int64) | dtype=List(Int64), wrap_numerical=true | allowed {R} many
+List(Int64) | dtype=Null | refused rows: cannot cast List type (inner: 'Int64', to: 'Null')
+List(Int64) | dtype=Null, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Null')
+List(Int64) | dtype=Null, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Null')
+List(Int64) | dtype=String | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
+List(Int64) | dtype=String, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
+List(Int64) | dtype=String, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
+List(Int64) | dtype=Time | refused rows: cannot cast List type (inner: 'Int64', to: 'Time')
+List(Int64) | dtype=Time, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Time')
+List(Int64) | dtype=Time, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Time')
+List(Int64) | dtype=UInt128 | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt128')
+List(Int64) | dtype=UInt128, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt128')
+List(Int64) | dtype=UInt128, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt128')
+List(Int64) | dtype=UInt16 | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt16')
+List(Int64) | dtype=UInt16, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt16')
+List(Int64) | dtype=UInt16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt16')
+List(Int64) | dtype=UInt32 | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+List(Int64) | dtype=UInt32, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+List(Int64) | dtype=UInt32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+List(Int64) | dtype=UInt64 | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt64')
+List(Int64) | dtype=UInt64, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt64')
+List(Int64) | dtype=UInt64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt64')
+List(Int64) | dtype=UInt8 | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt8')
+List(Int64) | dtype=UInt8, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt8')
+List(Int64) | dtype=UInt8, wrap_numerical=true | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt8')
+List(String) | dtype=Binary | refused rows: cannot cast List type (inner: 'String', to: 'Binary')
+List(String) | dtype=Binary, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'Binary')
+List(String) | dtype=Binary, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'Binary')
+List(String) | dtype=Boolean | refused rows: cannot cast List type (inner: 'String', to: 'Boolean')
+List(String) | dtype=Boolean, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'Boolean')
+List(String) | dtype=Boolean, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'Boolean')
+List(String) | dtype=Date | refused rows: cannot cast List type (inner: 'String', to: 'Date')
+List(String) | dtype=Date, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'Date')
+List(String) | dtype=Date, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'Date')
+List(String) | dtype=Datetime(us) | refused rows: cannot cast List type (inner: 'String', to: 'Datetime('μs')')
+List(String) | dtype=Datetime(us), strict=false | refused rows: cannot cast List type (inner: 'String', to: 'Datetime('μs')')
+List(String) | dtype=Datetime(us), wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'Datetime('μs')')
+List(String) | dtype=Datetime(us, UTC) | refused rows: cannot cast List type (inner: 'String', to: 'Datetime('μs', 'UTC')')
+List(String) | dtype=Datetime(us, UTC), strict=false | refused rows: cannot cast List type (inner: 'String', to: 'Datetime('μs', 'UTC')')
+List(String) | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'Datetime('μs', 'UTC')')
+List(String) | dtype=Duration(us) | refused rows: cannot cast List type (inner: 'String', to: 'Duration('μs')')
+List(String) | dtype=Duration(us), strict=false | refused rows: cannot cast List type (inner: 'String', to: 'Duration('μs')')
+List(String) | dtype=Duration(us), wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'Duration('μs')')
+List(String) | dtype=Float16 | refused rows: cannot cast List type (inner: 'String', to: 'Float16')
+List(String) | dtype=Float16, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'Float16')
+List(String) | dtype=Float16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'Float16')
+List(String) | dtype=Float32 | refused rows: cannot cast List type (inner: 'String', to: 'Float32')
+List(String) | dtype=Float32, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'Float32')
+List(String) | dtype=Float32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'Float32')
+List(String) | dtype=Float64 | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | dtype=Float64, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | dtype=Float64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | dtype=Int128 | refused rows: cannot cast List type (inner: 'String', to: 'Int128')
+List(String) | dtype=Int128, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'Int128')
+List(String) | dtype=Int128, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'Int128')
+List(String) | dtype=Int16 | refused rows: cannot cast List type (inner: 'String', to: 'Int16')
+List(String) | dtype=Int16, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'Int16')
+List(String) | dtype=Int16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'Int16')
+List(String) | dtype=Int32 | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
+List(String) | dtype=Int32, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
+List(String) | dtype=Int32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
+List(String) | dtype=Int64 | refused rows: cannot cast List type (inner: 'String', to: 'Int64')
+List(String) | dtype=Int64, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'Int64')
+List(String) | dtype=Int64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'Int64')
+List(String) | dtype=Int8 | refused rows: cannot cast List type (inner: 'String', to: 'Int8')
+List(String) | dtype=Int8, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'Int8')
+List(String) | dtype=Int8, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'Int8')
+List(String) | dtype=List(Int64) | refused rows: conversion from `str` to `i64` failed in column '' for 3 out of 3 values: ["a", "b", "c"]
+List(String) | dtype=List(String) | allowed {R} many
+List(String) | dtype=List(String), strict=false | allowed {R} many
+List(String) | dtype=List(String), wrap_numerical=true | allowed {R} many
+List(String) | dtype=Null | refused rows: cannot cast List type (inner: 'String', to: 'Null')
+List(String) | dtype=Null, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'Null')
+List(String) | dtype=Null, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'Null')
+List(String) | dtype=String | refused rows: cannot cast List type (inner: 'String', to: 'String')
+List(String) | dtype=String, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'String')
+List(String) | dtype=String, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'String')
+List(String) | dtype=Time | refused rows: cannot cast List type (inner: 'String', to: 'Time')
+List(String) | dtype=Time, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'Time')
+List(String) | dtype=Time, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'Time')
+List(String) | dtype=UInt128 | refused rows: cannot cast List type (inner: 'String', to: 'UInt128')
+List(String) | dtype=UInt128, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'UInt128')
+List(String) | dtype=UInt128, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'UInt128')
+List(String) | dtype=UInt16 | refused rows: cannot cast List type (inner: 'String', to: 'UInt16')
+List(String) | dtype=UInt16, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'UInt16')
+List(String) | dtype=UInt16, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'UInt16')
+List(String) | dtype=UInt32 | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+List(String) | dtype=UInt32, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+List(String) | dtype=UInt32, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+List(String) | dtype=UInt64 | refused rows: cannot cast List type (inner: 'String', to: 'UInt64')
+List(String) | dtype=UInt64, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'UInt64')
+List(String) | dtype=UInt64, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'UInt64')
+List(String) | dtype=UInt8 | refused rows: cannot cast List type (inner: 'String', to: 'UInt8')
+List(String) | dtype=UInt8, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'UInt8')
+List(String) | dtype=UInt8, wrap_numerical=true | refused rows: cannot cast List type (inner: 'String', to: 'UInt8')
+Null Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | dtype=List(Int64) | allowed List(Int64) many
+Null | dtype=Null | allowed {R} many
+Null | dtype=Null, strict=false | allowed {R} many
+Null | dtype=Null, wrap_numerical=true | allowed {R} many
+String Struct | dtype=Boolean | refused rows: casting from Utf8View to Boolean not supported
+String Struct | dtype=Boolean, strict=false | refused rows: casting from Utf8View to Boolean not supported
+String Struct | dtype=Boolean, wrap_numerical=true | refused rows: casting from Utf8View to Boolean not supported
+String | dtype=Date | refused rows: casting from string to date is not supported. It was removed in Polars 2.0. Use `{r}.to_date()` instead.
+String | dtype=Date, strict=false | refused rows: casting from string to date is not supported. It was removed in Polars 2.0. Use `{r}.to_date()` instead.
+String | dtype=Date, wrap_numerical=true | refused rows: casting from string to date is not supported. It was removed in Polars 2.0. Use `{r}.to_date()` instead.
+String | dtype=Datetime(us) | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `{r}.to_datetime()` instead.
+String | dtype=Datetime(us), strict=false | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `{r}.to_datetime()` instead.
+String | dtype=Datetime(us), wrap_numerical=true | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `{r}.to_datetime()` instead.
+String | dtype=Datetime(us, UTC) | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `{r}.to_datetime(..., "time_zone=UTC")` instead.
+String | dtype=Datetime(us, UTC), strict=false | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `{r}.to_datetime(..., "time_zone=UTC")` instead.
+String | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `{r}.to_datetime(..., "time_zone=UTC")` instead.
+String | dtype=Duration(us) | refused rows: conversion from `{r}` to `duration[μs]` failed in column 'a' for 2 out of 3 values: ["1d", "2d"]
+String | dtype=Float16 | refused rows: conversion from `{r}` to `f16` failed in column 'a' for 2 out of 3 values: ["1d", "2d"]
+String | dtype=Float32 | refused rows: conversion from `{r}` to `f32` failed in column 'a' for 2 out of 3 values: ["1d", "2d"]
+String | dtype=Float64 | refused rows: conversion from `{r}` to `f64` failed in column 'a' for 2 out of 3 values: ["1d", "2d"]
+String | dtype=Int128 | refused rows: conversion from `{r}` to `i128` failed in column 'a' for 2 out of 3 values: ["1d", "2d"]
+String | dtype=Int16 | refused rows: conversion from `{r}` to `i16` failed in column 'a' for 2 out of 3 values: ["1d", "2d"]
+String | dtype=Int32 | refused rows: conversion from `{r}` to `i32` failed in column 'a' for 2 out of 3 values: ["1d", "2d"]
+String | dtype=Int64 | refused rows: conversion from `{r}` to `i64` failed in column 'a' for 2 out of 3 values: ["1d", "2d"]
+String | dtype=Int8 | refused rows: conversion from `{r}` to `i8` failed in column 'a' for 2 out of 3 values: ["1d", "2d"]
+String | dtype=List(Int64) | refused rows: casting from Utf8View to list type is not supported Hint: Use pl.list(expr) to turn the Utf8View column into a column of single-element lists.
+String | dtype=List(Int64), strict=false | refused rows: casting from Utf8View to list type is not supported Hint: Use pl.list(expr) to turn the Utf8View column into a column of single-element lists.
+String | dtype=List(Int64), wrap_numerical=true | refused rows: casting from Utf8View to list type is not supported Hint: Use pl.list(expr) to turn the Utf8View column into a column of single-element lists.
+String | dtype=List(String) | refused rows: casting from Utf8View to list type is not supported Hint: Use pl.list(expr) to turn the Utf8View column into a column of single-element lists.
+String | dtype=List(String), strict=false | refused rows: casting from Utf8View to list type is not supported Hint: Use pl.list(expr) to turn the Utf8View column into a column of single-element lists.
+String | dtype=List(String), wrap_numerical=true | refused rows: casting from Utf8View to list type is not supported Hint: Use pl.list(expr) to turn the Utf8View column into a column of single-element lists.
+String | dtype=Null | refused rows: conversion from `{r}` to `null` failed in column 'a' for 2 out of 3 values: ["1d", "2d"]
+String | dtype=String | allowed {R} many
+String | dtype=String, strict=false | allowed {R} many
+String | dtype=String, wrap_numerical=true | allowed {R} many
+String | dtype=Time | refused rows: casting from string to time is not supported. It was removed in Polars 2.0. Use `{r}.to_time()` instead.
+String | dtype=Time, strict=false | refused rows: casting from string to time is not supported. It was removed in Polars 2.0. Use `{r}.to_time()` instead.
+String | dtype=Time, wrap_numerical=true | refused rows: casting from string to time is not supported. It was removed in Polars 2.0. Use `{r}.to_time()` instead.
+String | dtype=UInt128 | refused rows: conversion from `{r}` to `u128` failed in column 'a' for 2 out of 3 values: ["1d", "2d"]
+String | dtype=UInt16 | refused rows: conversion from `{r}` to `u16` failed in column 'a' for 2 out of 3 values: ["1d", "2d"]
+String | dtype=UInt32 | refused rows: conversion from `{r}` to `u32` failed in column 'a' for 2 out of 3 values: ["1d", "2d"]
+String | dtype=UInt64 | refused rows: conversion from `{r}` to `u64` failed in column 'a' for 2 out of 3 values: ["1d", "2d"]
+String | dtype=UInt8 | refused rows: conversion from `{r}` to `u8` failed in column 'a' for 2 out of 3 values: ["1d", "2d"]
+Struct | dtype=Binary | refused rows: the schema says Binary and the rows give Struct(x: Binary, y: Binary)
+Struct | dtype=Binary, strict=false | refused rows: the schema says Binary and the rows give Struct(x: Binary, y: Binary)
+Struct | dtype=Binary, wrap_numerical=true | refused rows: the schema says Binary and the rows give Struct(x: Binary, y: Binary)
+Struct | dtype=Date | refused rows: casting from string to date is not supported. It was removed in Polars 2.0. Use `str.to_date()` instead.
+Struct | dtype=Date, strict=false | refused rows: casting from string to date is not supported. It was removed in Polars 2.0. Use `str.to_date()` instead.
+Struct | dtype=Date, wrap_numerical=true | refused rows: casting from string to date is not supported. It was removed in Polars 2.0. Use `str.to_date()` instead.
+Struct | dtype=Datetime(us) | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime()` instead.
+Struct | dtype=Datetime(us), strict=false | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime()` instead.
+Struct | dtype=Datetime(us), wrap_numerical=true | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime()` instead.
+Struct | dtype=Datetime(us, UTC) | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime(..., "time_zone=UTC")` instead.
+Struct | dtype=Datetime(us, UTC), strict=false | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime(..., "time_zone=UTC")` instead.
+Struct | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime(..., "time_zone=UTC")` instead.
+Struct | dtype=Duration(us) | refused rows: conversion from `{r}` to `{r}` failed in column 'a' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Struct | dtype=Duration(us), strict=false | refused rows: the schema says Duration(us) and the rows give Struct(x: Duration(us), y: Duration(us))
+Struct | dtype=Duration(us), wrap_numerical=true | refused rows: the schema says Duration(us) and the rows give Struct(x: Duration(us), y: Duration(us))
+Struct | dtype=Float16 | refused rows: conversion from `{r}` to `{r}` failed in column 'a' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Struct | dtype=Float16, strict=false | refused rows: the schema says Float16 and the rows give Struct(x: Float16, y: Float16)
+Struct | dtype=Float16, wrap_numerical=true | refused rows: the schema says Float16 and the rows give Struct(x: Float16, y: Float16)
+Struct | dtype=Float32 | refused rows: conversion from `{r}` to `{r}` failed in column 'a' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Struct | dtype=Float32, strict=false | refused rows: the schema says Float32 and the rows give Struct(x: Float32, y: Float32)
+Struct | dtype=Float32, wrap_numerical=true | refused rows: the schema says Float32 and the rows give Struct(x: Float32, y: Float32)
+Struct | dtype=Float64 | refused rows: conversion from `{r}` to `{r}` failed in column 'a' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Struct | dtype=Float64, strict=false | refused rows: the schema says Float64 and the rows give Struct(x: Float64, y: Float64)
+Struct | dtype=Float64, wrap_numerical=true | refused rows: the schema says Float64 and the rows give Struct(x: Float64, y: Float64)
+Struct | dtype=Int128 | refused rows: conversion from `{r}` to `{r}` failed in column 'a' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Struct | dtype=Int128, strict=false | refused rows: the schema says Int128 and the rows give Struct(x: Int128, y: Int128)
+Struct | dtype=Int128, wrap_numerical=true | refused rows: the schema says Int128 and the rows give Struct(x: Int128, y: Int128)
+Struct | dtype=Int16 | refused rows: conversion from `{r}` to `{r}` failed in column 'a' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Struct | dtype=Int16, strict=false | refused rows: the schema says Int16 and the rows give Struct(x: Int16, y: Int16)
+Struct | dtype=Int16, wrap_numerical=true | refused rows: the schema says Int16 and the rows give Struct(x: Int16, y: Int16)
+Struct | dtype=Int32 | refused rows: conversion from `{r}` to `{r}` failed in column 'a' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Struct | dtype=Int32, strict=false | refused rows: the schema says Int32 and the rows give Struct(x: Int32, y: Int32)
+Struct | dtype=Int32, wrap_numerical=true | refused rows: the schema says Int32 and the rows give Struct(x: Int32, y: Int32)
+Struct | dtype=Int64 | refused rows: conversion from `{r}` to `{r}` failed in column 'a' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Struct | dtype=Int64, strict=false | refused rows: the schema says Int64 and the rows give Struct(x: Int64, y: Int64)
+Struct | dtype=Int64, wrap_numerical=true | refused rows: the schema says Int64 and the rows give Struct(x: Int64, y: Int64)
+Struct | dtype=Int8 | refused rows: conversion from `{r}` to `{r}` failed in column 'a' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Struct | dtype=Int8, strict=false | refused rows: the schema says Int8 and the rows give Struct(x: Int8, y: Int8)
+Struct | dtype=Int8, wrap_numerical=true | refused rows: the schema says Int8 and the rows give Struct(x: Int8, y: Int8)
+Struct | dtype=List(Int64) | refused rows: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Struct | dtype=List(Int64), strict=false | refused rows: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Struct | dtype=List(Int64), wrap_numerical=true | refused rows: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Struct | dtype=List(String) | refused rows: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Struct | dtype=List(String), strict=false | refused rows: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Struct | dtype=List(String), wrap_numerical=true | refused rows: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Struct | dtype=Null | refused rows: conversion from `{r}` to `{r}` failed in column 'a' for 4 out of 3 values: [{1,"a"}, {1,"a"}, … {3,"c"}]
+Struct | dtype=Null, strict=false | refused rows: the schema says Null and the rows give Struct(x: Null, y: Null)
+Struct | dtype=Null, wrap_numerical=true | refused rows: the schema says Null and the rows give Struct(x: Null, y: Null)
+Struct | dtype=String | refused rows: conversion from `{r}` to `str` failed in column 'a' for 1 out of 3 values: [{null,null}]
+Struct | dtype=Time | refused rows: casting from string to time is not supported. It was removed in Polars 2.0. Use `str.to_time()` instead.
+Struct | dtype=Time, strict=false | refused rows: casting from string to time is not supported. It was removed in Polars 2.0. Use `str.to_time()` instead.
+Struct | dtype=Time, wrap_numerical=true | refused rows: casting from string to time is not supported. It was removed in Polars 2.0. Use `str.to_time()` instead.
+Struct | dtype=UInt128 | refused rows: conversion from `{r}` to `{r}` failed in column 'a' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Struct | dtype=UInt128, strict=false | refused rows: the schema says UInt128 and the rows give Struct(x: UInt128, y: UInt128)
+Struct | dtype=UInt128, wrap_numerical=true | refused rows: the schema says UInt128 and the rows give Struct(x: UInt128, y: UInt128)
+Struct | dtype=UInt16 | refused rows: conversion from `{r}` to `{r}` failed in column 'a' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Struct | dtype=UInt16, strict=false | refused rows: the schema says UInt16 and the rows give Struct(x: UInt16, y: UInt16)
+Struct | dtype=UInt16, wrap_numerical=true | refused rows: the schema says UInt16 and the rows give Struct(x: UInt16, y: UInt16)
+Struct | dtype=UInt32 | refused rows: conversion from `{r}` to `{r}` failed in column 'a' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Struct | dtype=UInt32, strict=false | refused rows: the schema says UInt32 and the rows give Struct(x: UInt32, y: UInt32)
+Struct | dtype=UInt32, wrap_numerical=true | refused rows: the schema says UInt32 and the rows give Struct(x: UInt32, y: UInt32)
+Struct | dtype=UInt64 | refused rows: conversion from `{r}` to `{r}` failed in column 'a' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Struct | dtype=UInt64, strict=false | refused rows: the schema says UInt64 and the rows give Struct(x: UInt64, y: UInt64)
+Struct | dtype=UInt64, wrap_numerical=true | refused rows: the schema says UInt64 and the rows give Struct(x: UInt64, y: UInt64)
+Struct | dtype=UInt8 | refused rows: conversion from `{r}` to `{r}` failed in column 'a' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Struct | dtype=UInt8, strict=false | refused rows: the schema says UInt8 and the rows give Struct(x: UInt8, y: UInt8)
+Struct | dtype=UInt8, wrap_numerical=true | refused rows: the schema says UInt8 and the rows give Struct(x: UInt8, y: UInt8)
+Time Decimal | dtype=Date | refused rows: casting from {R} to Date not supported
+Time Decimal | dtype=Date, strict=false | refused rows: casting from {R} to Date not supported
+Time Decimal | dtype=Date, wrap_numerical=true | refused rows: casting from {R} to Date not supported
+Time | dtype=Datetime(us) | refused rows: casting from {R} to Datetime('μs') not supported; consider using `dt.combine`
+Time | dtype=Datetime(us), strict=false | refused rows: casting from {R} to Datetime('μs') not supported; consider using `dt.combine`
+Time | dtype=Datetime(us), wrap_numerical=true | refused rows: casting from {R} to Datetime('μs') not supported; consider using `dt.combine`
+Time | dtype=Datetime(us, UTC) | refused rows: casting from {R} to Datetime('μs', 'UTC') not supported; consider using `dt.combine`
+Time | dtype=Datetime(us, UTC), strict=false | refused rows: casting from {R} to Datetime('μs', 'UTC') not supported; consider using `dt.combine`
+Time | dtype=Datetime(us, UTC), wrap_numerical=true | refused rows: casting from {R} to Datetime('μs', 'UTC') not supported; consider using `dt.combine`
+Time | dtype=Time | allowed {R} many
+Time | dtype=Time, strict=false | allowed {R} many
+Time | dtype=Time, wrap_numerical=true | allowed {R} many
+UInt128 | dtype=UInt128 | allowed {R} many
+UInt128 | dtype=UInt128, strict=false | allowed {R} many
+UInt128 | dtype=UInt128, wrap_numerical=true | allowed {R} many
+UInt16 | dtype=UInt16 | allowed {R} many
+UInt16 | dtype=UInt16, strict=false | allowed {R} many
+UInt16 | dtype=UInt16, wrap_numerical=true | allowed {R} many
+UInt32 | dtype=UInt32 | allowed {R} many
+UInt32 | dtype=UInt32, strict=false | allowed {R} many
+UInt32 | dtype=UInt32, wrap_numerical=true | allowed {R} many
+UInt64 | dtype=UInt64 | allowed {R} many
+UInt64 | dtype=UInt64, strict=false | allowed {R} many
+UInt64 | dtype=UInt64, wrap_numerical=true | allowed {R} many
+UInt8 | dtype=UInt8 | allowed {R} many
+UInt8 | dtype=UInt8, strict=false | allowed {R} many
+UInt8 | dtype=UInt8, wrap_numerical=true | allowed {R} many

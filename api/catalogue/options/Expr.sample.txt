@@ -1,0 +1,4 @@
+= measured
+* | shuffle=false | allowed {R} counted
+* | shuffle=true | allowed {R} counted
+* | shuffle=unset | allowed {R} counted

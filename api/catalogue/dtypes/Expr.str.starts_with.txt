@@ -1,0 +1,9 @@
+= prefix | measured | measured
+* - String | * | refused schema: expected String type, got: {r}
+String | * - List(*) Binary Duration Struct Array(Int64) | allowed Boolean many
+String | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: '{R}')
+String | Binary | refused rows: invalid series dtype: expected `{R}`, got `{a}` for series with name `a`
+String | Duration | refused rows: casting from Duration('μs') to {R} not supported
+String | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: '{R}')
+String | List(String) | refused rows: cannot cast List type (inner: '{R}', to: '{R}')
+String | Struct | refused rows: conversion from `{a}` to `{r}` failed in column 'b' for 1 out of 3 values: [{null,null}]

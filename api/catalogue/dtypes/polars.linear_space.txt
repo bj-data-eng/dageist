@@ -1,0 +1,27 @@
+= end | - | measured
+- | Array(Int64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+- | Date | allowed Datetime(us) counted
+- | Float16 | refused rows: the schema says {A} and the rows give Float64
+- | Float32 Time Datetime DatetimeZoned Duration | allowed {A} counted
+- | Int* UInt* Float64 | allowed Float64 counted
+- | List(*) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+- | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
+- | String Binary Boolean Decimal | refused schema: 'start' and 'end' have incompatible dtypes, got {A} and {A}
+- | Struct | refused schema: must specify one field in the struct
+= num_samples | - | measured
+- | * - List(*) Binary Null Struct Array(Int64) | allowed Float64 counted
+- | Array(Int64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+- | Binary | refused rows: 'num_samples' must be non-negative integer, got b"1"
+- | List(*) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+- | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
+- | Struct | refused schema: must specify one field in the struct
+= start | - | measured
+- | Array(Int64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+- | Date | allowed Datetime(us) counted
+- | Float16 | refused rows: the schema says {A} and the rows give Float64
+- | Float32 Time Datetime DatetimeZoned Duration | allowed {A} counted
+- | Int* UInt* Float64 | allowed Float64 counted
+- | List(*) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+- | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
+- | String Binary Boolean Decimal | refused schema: 'start' and 'end' have incompatible dtypes, got {A} and {A}
+- | Struct | refused schema: must specify one field in the struct

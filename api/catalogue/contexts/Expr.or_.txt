@@ -1,0 +1,19 @@
+= Expr.or_ | Boolean | Boolean | select > condition.predicate; filter; filter > condition.predicate; filter > condition.value; sort > condition.predicate; join_left > condition.predicate; join_right > condition.predicate; pivot_aggregate > condition.predicate; group_key > condition.predicate; aggregate > condition.predicate; having; having > condition.predicate; having > condition.value
+* - filter; filter > condition.value; having; having > condition.predicate; having > condition.value | ends | condition-predicate-is-boolean | allowed Boolean many
+filter; filter > condition.value | ends | filter-predicate-is-boolean | allowed Boolean many
+having > condition.predicate | ends | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+having > condition.value | ends | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+having | ends | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+= Expr.or_ | Int64 | Int64 | *
+aggregate > over.partition_by; aggregate > over.order_by | both | key-is-elementwise | allowed Int64 many
+filter; filter > condition.value | continues | filter-predicate-is-boolean | allowed Int64 many
+having > condition.value | continues | having-casts-to-boolean | allowed Int64 many
+having > over.partition_by; having > over.order_by | continues | key-is-elementwise | allowed Int64 many
+having > over.partition_by; having > over.order_by | ends | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+having | continues | having-casts-to-boolean,having-gives-one-value | allowed Int64 many
+join_left > over.partition_by; join_left > over.order_by; join_right > over.partition_by; join_right > over.order_by | both | - | refused schema: all join key expressions must be elementwise.
+join_left; join_right | both | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+pivot_aggregate > over.partition_by; pivot_aggregate > over.order_by | both | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+pivot_aggregate | both | pivot-aggregate-gives-one-value | allowed Int64 many
+select > condition.predicate; filter > condition.predicate; sort > condition.predicate; join_left > condition.predicate; join_right > condition.predicate; pivot_aggregate > condition.predicate; group_key > condition.predicate; aggregate > condition.predicate; having > condition.predicate | continues | condition-predicate-is-boolean | allowed Int64 many
+select; select > over.partition_by; select > over.order_by; select > condition.value; filter > over.partition_by; filter > over.order_by; sort; sort > over.partition_by; sort > over.order_by; sort > condition.value; join_left > condition.value; join_right > condition.value; pivot_aggregate > condition.value; group_key; group_key > over.partition_by; group_key > over.order_by; group_key > condition.value; aggregate; aggregate > condition.value | both | - | allowed Int64 many

@@ -1,0 +1,93 @@
+= a | - | measured+core
+- | * - Int* UInt* Float* | refused rows: `cov` operation not supported for dtype `{a}`
+- | Float16 Float32 | allowed {A} one
+- | Int* UInt* Float64 | allowed Float64 one
+= b | measured+core | measured+core
+Array(Binary) | List(String) | refused rows: `cov` operation not supported for dtype `list[binary]`
+Array(Binary) | Null Array(String) Array(Binary) | refused rows: `cov` operation not supported for dtype `{r}`
+Array(Boolean) | Null Array(Boolean) | refused rows: `cov` operation not supported for dtype `{r}`
+Array(Boolean) | String List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) Array(Float64) Array(String) | refused rows: `cov` operation not supported for dtype `{a}`
+Array(Date) | Null Array(Date) | refused rows: `cov` operation not supported for dtype `{r}`
+Array(Date) | String List(Int64) List(String) Array(Int64) List(Float64) List(Date) List(Datetime) Array(Float64) Array(String) Array(Datetime) | refused rows: `cov` operation not supported for dtype `{a}`
+Array(Datetime) | List(Date) | refused rows: `cov` operation not supported for dtype `list[datetime[μs]]`
+Array(Datetime) | Null Array(Date) Array(Datetime) | refused rows: `cov` operation not supported for dtype `{r}`
+Array(Datetime) | String List(Int64) List(String) Array(Int64) List(Float64) List(Datetime) Array(Float64) Array(String) | refused rows: `cov` operation not supported for dtype `{a}`
+Array(Float64) | List(Int64) List(Boolean) List(Date) List(Datetime) | refused rows: `cov` operation not supported for dtype `list[f64]`
+Array(Float64) | Null Array(Int64) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | refused rows: `cov` operation not supported for dtype `{r}`
+Array(Float64) | String List(String) List(Float64) Array(String) | refused rows: `cov` operation not supported for dtype `{a}`
+Array(Int64) | List(Boolean) List(Date) List(Datetime) | refused rows: `cov` operation not supported for dtype `list[i64]`
+Array(Int64) | Null Array(Int64) Array(Boolean) Array(Date) Array(Datetime) | refused rows: `cov` operation not supported for dtype `{r}`
+Array(Int64) | String List(Int64) List(String) List(Float64) Array(Float64) Array(String) | refused rows: `cov` operation not supported for dtype `{a}`
+Array(String) | List(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) | refused rows: `cov` operation not supported for dtype `list[str]`
+Array(String) | Null Array(Int64) Array(Float64) Array(String) Array(Boolean) Array(Date) Array(Datetime) | refused rows: `cov` operation not supported for dtype `{r}`
+Array(String) | String List(String) List(Binary) Array(Binary) | refused rows: `cov` operation not supported for dtype `{a}`
+Binary | * - String Binary Null | refused schema: failed to determine supertype of {r} and {a}
+Binary | String Binary Null | refused rows: `cov` operation not supported for dtype `{r}`
+Boolean Null | Int* UInt* Float64 | allowed Float64 one
+Boolean Time Datetime DatetimeZoned Struct Decimal List(Binary) | String | refused rows: `cov` operation not supported for dtype `{a}`
+Boolean | * - Int* UInt* Float* String Boolean Null | refused schema: failed to determine supertype of {r} and {a}
+Boolean | Boolean Null | refused rows: `cov` operation not supported for dtype `{r}`
+Date Duration | * - Float* Int32 Int64 UInt32 UInt64 String Date Datetime DatetimeZoned Duration Null | refused schema: failed to determine supertype of {r} and {a}
+Date | Date Duration Null | refused rows: `cov` operation not supported for dtype `{r}`
+Date | Int32 Int64 UInt32 UInt64 Float64 | allowed Float64 one
+Date | String Datetime DatetimeZoned | refused rows: `cov` operation not supported for dtype `{a}`
+Datetime DatetimeZoned Duration | Float* Int32 Int64 UInt32 UInt64 | allowed Float64 one
+Datetime | * - Float* Int32 Int64 UInt32 UInt64 String Date Datetime Duration Null | refused schema: failed to determine supertype of {r} and {a}
+Datetime | Date Datetime Duration Null | refused rows: `cov` operation not supported for dtype `{r}`
+DatetimeZoned | * - Float* Int32 Int64 UInt32 UInt64 String Date DatetimeZoned Duration Null | refused schema: failed to determine supertype of {r} and {a}
+DatetimeZoned | Date DatetimeZoned Duration Null | refused rows: `cov` operation not supported for dtype `{r}`
+Decimal | * - Int* UInt* Float* String Null Decimal | refused schema: failed to determine supertype of {r} and {a}
+Decimal | Float* | allowed Float64 one
+Decimal | Int32 Int64 Int128 UInt32 UInt64 UInt128 | refused rows: `cov` operation not supported for dtype `decimal[38,2]`
+Decimal | Int8 Int16 UInt8 UInt16 Null Decimal | refused rows: `cov` operation not supported for dtype `{r}`
+Duration | Duration Null | refused rows: `cov` operation not supported for dtype `{r}`
+Duration | String Date Datetime DatetimeZoned | refused rows: `cov` operation not supported for dtype `{a}`
+Float* Int32 Int64 Int128 UInt32 UInt64 UInt128 | String Struct | refused rows: `cov` operation not supported for dtype `{a}`
+Float* Int32 Int64 | List(*) Array(*) Binary | refused schema: failed to determine supertype of {r} and {a}
+Float16 Float32 | Int32 Int64 Int128 UInt32 UInt64 UInt128 Float64 Time Datetime DatetimeZoned Duration Decimal | allowed Float64 one
+Float16 | Int16 UInt16 Date | allowed Float32 one
+Float16 | Int8 UInt8 Float16 Boolean Null | allowed {R} one
+Float32 | Int8 Int16 UInt8 UInt16 Float16 Float32 Boolean Date Null | allowed {R} one
+Float64 | * - List(*) Array(*) String Binary Struct | allowed Float64 one
+Int128 UInt128 | Int* UInt* Float* Boolean Null | allowed Float64 one
+Int16 UInt16 Date | Float16 | allowed Float32 one
+Int16 UInt16 Float16 Date | Float32 | allowed {A} one
+Int32 Int64 Int128 UInt32 UInt64 UInt128 | Decimal | refused rows: `cov` operation not supported for dtype `decimal[38,2]`
+Int32 Int64 | * - List(*) Array(*) String Binary Struct Decimal | allowed Float64 one
+Int8 Int16 Int128 UInt8 UInt16 UInt128 | * - Int* UInt* Float* String Boolean Null Struct Decimal | refused schema: failed to determine supertype of {r} and {a}
+Int8 Int16 UInt8 UInt16 | Int* UInt* Float64 Boolean Null | allowed Float64 one
+Int8 Int16 UInt8 UInt16 | String Struct Decimal | refused rows: `cov` operation not supported for dtype `{a}`
+Int8 UInt8 Boolean Null | Float16 Float32 | allowed {A} one
+List(Binary) Array(Binary) | * - String Null List(String) List(Binary) Array(String) Array(Binary) | refused schema: failed to determine supertype of {r} and {a}
+List(Binary) | Null List(String) List(Binary) Array(String) Array(Binary) | refused rows: `cov` operation not supported for dtype `{r}`
+List(Boolean) Array(Boolean) | * - String Null List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) Array(Float64) Array(String) Array(Boolean) | refused schema: failed to determine supertype of {r} and {a}
+List(Boolean) List(Date) List(Datetime) | Array(Int64) | refused rows: `cov` operation not supported for dtype `list[i64]`
+List(Boolean) List(Datetime) | String List(Int64) List(String) List(Float64) | refused rows: `cov` operation not supported for dtype `{a}`
+List(Boolean) | Null List(Boolean) Array(Boolean) | refused rows: `cov` operation not supported for dtype `{r}`
+List(Date) List(Datetime) Array(Date) Array(Datetime) | Int* UInt* Float* Binary Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) List(Boolean) Array(Binary) Array(Boolean) | refused schema: failed to determine supertype of {r} and {a}
+List(Date) | Array(Datetime) | refused rows: `cov` operation not supported for dtype `list[datetime[μs]]`
+List(Date) | Null List(Date) Array(Date) | refused rows: `cov` operation not supported for dtype `{r}`
+List(Date) | String List(Int64) List(String) List(Float64) List(Datetime) | refused rows: `cov` operation not supported for dtype `{a}`
+List(Datetime) | Null List(Date) List(Datetime) Array(Date) Array(Datetime) | refused rows: `cov` operation not supported for dtype `{r}`
+List(Float64) | Null List(Int64) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | refused rows: `cov` operation not supported for dtype `{r}`
+List(Float64) | String List(String) | refused rows: `cov` operation not supported for dtype `{a}`
+List(Int64) Array(Int64) List(Float64) Array(Float64) | Int* UInt* Float* Binary Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) Array(Binary) | refused schema: failed to determine supertype of {r} and {a}
+List(Int64) List(Boolean) List(Date) List(Datetime) | Array(Float64) | refused rows: `cov` operation not supported for dtype `list[f64]`
+List(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) | Array(String) | refused rows: `cov` operation not supported for dtype `list[str]`
+List(Int64) | Null List(Int64) Array(Int64) List(Boolean) List(Date) List(Datetime) Array(Boolean) Array(Date) Array(Datetime) | refused rows: `cov` operation not supported for dtype `{r}`
+List(Int64) | String List(String) List(Float64) | refused rows: `cov` operation not supported for dtype `{a}`
+List(String) Array(Binary) | String List(Binary) | refused rows: `cov` operation not supported for dtype `{a}`
+List(String) Array(String) | * - List(*) Array(*) String Null | refused schema: failed to determine supertype of {r} and {a}
+List(String) | * - Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) Array(Binary) | refused rows: `cov` operation not supported for dtype `{r}`
+List(String) | Array(Binary) | refused rows: `cov` operation not supported for dtype `list[binary]`
+Null | * - Int* UInt* Float* Null | refused rows: `cov` operation not supported for dtype `{a}`
+Null | Null | refused rows: `cov` operation not supported for dtype `{r}`
+String | * - Binary | refused rows: `cov` operation not supported for dtype `{r}`
+String | Binary | refused rows: `cov` operation not supported for dtype `{a}`
+Struct | * - Int* UInt* Float* String Null Struct | refused schema: failed to determine supertype of {r} and {a}
+Struct | Int* UInt* Float* Null Struct | refused rows: `cov` operation not supported for dtype `{r}`
+Time | * - Float* Int32 Int64 String Time Null | refused schema: failed to determine supertype of {r} and {a}
+Time | Float* Int32 Int64 | allowed Float64 one
+Time | Time Null | refused rows: `cov` operation not supported for dtype `{r}`
+UInt32 UInt64 | * - List(*) Array(*) String Binary Time Struct Decimal | allowed Float64 one
+UInt32 UInt64 | List(*) Array(*) Binary Time | refused schema: failed to determine supertype of {r} and {a}

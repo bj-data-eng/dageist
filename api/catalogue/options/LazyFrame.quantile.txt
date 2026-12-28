@@ -1,0 +1,7 @@
+= -
+- | interpolation=equiprobable | allowed -
+- | interpolation=higher | allowed -
+- | interpolation=linear | allowed -
+- | interpolation=lower | allowed -
+- | interpolation=midpoint | allowed -
+- | interpolation=nearest | allowed -

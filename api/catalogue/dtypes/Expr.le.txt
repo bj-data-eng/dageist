@@ -1,0 +1,65 @@
+= other | measured | measured
+Array(Int64) | List(*) | refused rows: cannot perform '<=' comparison between series 'a' of dtype: {a} and series 'b' of dtype: {a}
+Array(Int64) | Null Array(Int64) | refused rows: cannot perform '<=' comparison between series 'a' of dtype: {r} and series 'b' of dtype: {r}
+Array(Int64) | String | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
+Binary | * - String Binary Datetime DatetimeZoned Duration Null Struct | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: {A}
+Binary | String Binary Null | allowed Boolean many
+Boolean | Int* UInt* Float* String Boolean Null | allowed Boolean many
+Boolean | List(*) Binary Date Time Array(Int64) Decimal | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: {A}
+Date Time Datetime DatetimeZoned | String | refused schema: cannot compare 'date/datetime/time' to a string value
+Date | Float* Int32 Int64 UInt32 UInt64 Date Datetime DatetimeZoned Null | allowed Boolean many
+Date | List(*) Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Time Array(Int64) Decimal | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: {A}
+Datetime | DatetimeZoned | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: Datetime('μs') and series 'b' of dtype: Datetime('μs', 'UTC')
+Datetime | Duration | refused rows: casting from Duration('μs') to Datetime('μs') not supported
+Datetime | Float* Int32 Int64 UInt32 UInt64 Date Datetime Null | allowed Boolean many
+Datetime | List(*) Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Time Array(Int64) Decimal | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: Datetime('μs') and series 'b' of dtype: {A}
+Datetime | Struct | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: Datetime('μs') and series 'b' of dtype: Struct({'x': Int64, 'y': String})
+DatetimeZoned | Datetime | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: Datetime('μs', 'UTC') and series 'b' of dtype: Datetime('μs')
+DatetimeZoned | Duration | refused rows: casting from Duration('μs') to Datetime('μs', 'UTC') not supported
+DatetimeZoned | Float* Int32 Int64 UInt32 UInt64 Date DatetimeZoned Null | allowed Boolean many
+DatetimeZoned | List(*) Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Time Array(Int64) Decimal | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: Datetime('μs', 'UTC') and series 'b' of dtype: {A}
+DatetimeZoned | Struct | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: Datetime('μs', 'UTC') and series 'b' of dtype: Struct({'x': Int64, 'y': String})
+Decimal | Int* UInt* Float* String Null Decimal | allowed Boolean many
+Decimal | List(*) Binary Boolean Date Time Array(Int64) | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: {A}
+Duration | Datetime | refused rows: casting from Duration('μs') to Datetime('μs') not supported
+Duration | DatetimeZoned | refused rows: casting from Duration('μs') to Datetime('μs', 'UTC') not supported
+Duration | Float* Int32 Int64 UInt32 UInt64 Duration Null | allowed Boolean many
+Duration | List(*) Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Time Array(Int64) Decimal | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: Duration('μs') and series 'b' of dtype: {A}
+Duration | String Date | refused rows: casting from Duration('μs') to {A} not supported
+Duration | Struct | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: Duration('μs') and series 'b' of dtype: Struct({'x': Int64, 'y': String})
+Float* Int32 Int64 | * - List(*) String Binary Struct Array(Int64) | allowed Boolean many
+Float* Int32 Int64 | List(*) Binary Array(Int64) | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: {A}
+Int* UInt* Float* | String | refused rows: cannot compare string with numeric type ({r})
+Int* UInt* Float* | Struct | refused rows: must specify one field in the struct
+Int8 Int16 Int128 UInt8 UInt16 UInt128 | Int* UInt* Float* Boolean Null Decimal | allowed Boolean many
+Int8 Int16 Int128 UInt8 UInt16 UInt128 | List(*) Binary Date Time Array(Int64) | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: {A}
+List(*) Array(Int64) | Int* UInt* Float* Binary Boolean Date Time Decimal | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: {A}
+List(*) Binary Boolean Date Time Array(Int64) Decimal | Struct | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: Struct({'x': Int64, 'y': String})
+List(*) Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Time Array(Int64) Decimal | Datetime | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: Datetime('μs')
+List(*) Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Time Array(Int64) Decimal | DatetimeZoned | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: Datetime('μs', 'UTC')
+List(*) Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Time Array(Int64) Decimal | Duration | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: Duration('μs')
+List(Int64) | List(String) | refused rows: cannot perform '<=' comparison between series 'a' of dtype: {a} and series 'b' of dtype: {a}
+List(Int64) | Null List(Int64) Array(Int64) | refused rows: cannot perform '<=' comparison between series 'a' of dtype: {r} and series 'b' of dtype: {r}
+List(Int64) | String | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
+List(String) | List(*) Null Array(Int64) | refused rows: cannot perform '<=' comparison between series 'a' of dtype: {r} and series 'b' of dtype: {r}
+List(String) | String | refused rows: cannot cast List type (inner: 'String', to: 'String')
+Null | * - List(*) Struct Array(Int64) | allowed Boolean many
+Null | List(*) Struct Array(Int64) | refused rows: cannot perform '<=' comparison between series 'a' of dtype: {a} and series 'b' of dtype: {a}
+String Date | Duration | refused rows: casting from Duration('μs') to {R} not supported
+String | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
+String | Date Datetime DatetimeZoned | refused schema: cannot compare 'date/datetime/time' to a string value
+String | Int* UInt* Float* | refused rows: cannot compare string with numeric type ({a})
+String | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
+String | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'String')
+String | String Binary Boolean Time Null Struct Decimal | allowed Boolean many
+Struct | Datetime | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: Struct({'x': Int64, 'y': String}) and series 'b' of dtype: Datetime('μs')
+Struct | DatetimeZoned | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: Struct({'x': Int64, 'y': String}) and series 'b' of dtype: Datetime('μs', 'UTC')
+Struct | Duration | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: Struct({'x': Int64, 'y': String}) and series 'b' of dtype: Duration('μs')
+Struct | Int* UInt* Float* | refused rows: must specify one field in the struct
+Struct | List(*) Binary Boolean Date Time Array(Int64) Decimal | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: Struct({'x': Int64, 'y': String}) and series 'b' of dtype: {A}
+Struct | Null Struct | refused rows: cannot perform '<=' comparison between series 'a' of dtype: {r} and series 'b' of dtype: {r}
+Struct | String | allowed Boolean many
+Time | Float* Int32 Int64 Time Null | allowed Boolean many
+Time | List(*) UInt* Int8 Int16 Int128 Binary Boolean Date Array(Int64) Decimal | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: {A}
+UInt32 UInt64 | * - List(*) String Binary Time Struct Array(Int64) | allowed Boolean many
+UInt32 UInt64 | List(*) Binary Time Array(Int64) | refused rows: could not evaluate '<=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: {A}

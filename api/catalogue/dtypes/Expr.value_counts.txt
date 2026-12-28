@@ -1,0 +1,3 @@
+= - | measured | -
+* - UInt32 | - | allowed Struct(a: {R}, count: UInt32) counted
+UInt32 | - | allowed Struct(a: {R}, count: {R}) counted

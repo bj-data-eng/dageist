@@ -1,0 +1,49 @@
+= measured
+* - UInt32 | descending=false, maintain_order=false | allowed UInt32 many
+* - UInt32 | descending=false, maintain_order=true | allowed UInt32 many
+* - UInt32 | descending=false, multithreaded=false | allowed UInt32 many
+* - UInt32 | descending=false, multithreaded=true | allowed UInt32 many
+* - UInt32 | descending=false, nulls_last=false | allowed UInt32 many
+* - UInt32 | descending=false, nulls_last=true | allowed UInt32 many
+* - UInt32 | descending=true, maintain_order=false | allowed UInt32 many
+* - UInt32 | descending=true, maintain_order=true | allowed UInt32 many
+* - UInt32 | descending=true, multithreaded=false | allowed UInt32 many
+* - UInt32 | descending=true, multithreaded=true | allowed UInt32 many
+* - UInt32 | descending=true, nulls_last=false | allowed UInt32 many
+* - UInt32 | descending=true, nulls_last=true | allowed UInt32 many
+* - UInt32 | multithreaded=false, maintain_order=false | allowed UInt32 many
+* - UInt32 | multithreaded=false, maintain_order=true | allowed UInt32 many
+* - UInt32 | multithreaded=true, maintain_order=false | allowed UInt32 many
+* - UInt32 | multithreaded=true, maintain_order=true | allowed UInt32 many
+* - UInt32 | nulls_last=false, maintain_order=false | allowed UInt32 many
+* - UInt32 | nulls_last=false, maintain_order=true | allowed UInt32 many
+* - UInt32 | nulls_last=false, multithreaded=false | allowed UInt32 many
+* - UInt32 | nulls_last=false, multithreaded=true | allowed UInt32 many
+* - UInt32 | nulls_last=true, maintain_order=false | allowed UInt32 many
+* - UInt32 | nulls_last=true, maintain_order=true | allowed UInt32 many
+* - UInt32 | nulls_last=true, multithreaded=false | allowed UInt32 many
+* - UInt32 | nulls_last=true, multithreaded=true | allowed UInt32 many
+UInt32 | descending=false, maintain_order=false | allowed {R} many
+UInt32 | descending=false, maintain_order=true | allowed {R} many
+UInt32 | descending=false, multithreaded=false | allowed {R} many
+UInt32 | descending=false, multithreaded=true | allowed {R} many
+UInt32 | descending=false, nulls_last=false | allowed {R} many
+UInt32 | descending=false, nulls_last=true | allowed {R} many
+UInt32 | descending=true, maintain_order=false | allowed {R} many
+UInt32 | descending=true, maintain_order=true | allowed {R} many
+UInt32 | descending=true, multithreaded=false | allowed {R} many
+UInt32 | descending=true, multithreaded=true | allowed {R} many
+UInt32 | descending=true, nulls_last=false | allowed {R} many
+UInt32 | descending=true, nulls_last=true | allowed {R} many
+UInt32 | multithreaded=false, maintain_order=false | allowed {R} many
+UInt32 | multithreaded=false, maintain_order=true | allowed {R} many
+UInt32 | multithreaded=true, maintain_order=false | allowed {R} many
+UInt32 | multithreaded=true, maintain_order=true | allowed {R} many
+UInt32 | nulls_last=false, maintain_order=false | allowed {R} many
+UInt32 | nulls_last=false, maintain_order=true | allowed {R} many
+UInt32 | nulls_last=false, multithreaded=false | allowed {R} many
+UInt32 | nulls_last=false, multithreaded=true | allowed {R} many
+UInt32 | nulls_last=true, maintain_order=false | allowed {R} many
+UInt32 | nulls_last=true, maintain_order=true | allowed {R} many
+UInt32 | nulls_last=true, multithreaded=false | allowed {R} many
+UInt32 | nulls_last=true, multithreaded=true | allowed {R} many

@@ -1,0 +1,6 @@
+= exponent | measured | measured
+* - Int* UInt* Float* | * | refused rows: `pow` operation not supported for dtype `{r}` as base
+Float* | Int* UInt* Float* | allowed {R} many
+Int* UInt* Float* | * - Int* UInt* Float* | refused rows: `pow` operation not supported for dtype `{a}` as exponent
+Int* UInt* | Float* | allowed {A} many
+Int* UInt* | Int* UInt* | allowed {R} many

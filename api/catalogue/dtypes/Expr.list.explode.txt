@@ -1,0 +1,25 @@
+= - | all | -
+* - List(*) Array(*) | - | allowed {R} counted
+List(Binary) Array(Binary) | - | allowed Binary counted
+List(Boolean) Array(Boolean) | - | allowed Boolean counted
+List(Date) Array(Date) | - | allowed Date counted
+List(Datetime) Array(Datetime) | - | allowed Datetime(us) counted
+List(DatetimeZoned) Array(DatetimeZoned) | - | allowed Datetime(us, UTC) counted
+List(Decimal) Array(Decimal) | - | allowed Decimal(10, 2) counted
+List(Duration) Array(Duration) | - | allowed Duration(us) counted
+List(Float16) Array(Float16) | - | allowed Float16 counted
+List(Float32) Array(Float32) | - | allowed Float32 counted
+List(Float64) Array(Float64) | - | allowed Float64 counted
+List(Int128) Array(Int128) | - | allowed Int128 counted
+List(Int16) Array(Int16) | - | allowed Int16 counted
+List(Int32) Array(Int32) | - | allowed Int32 counted
+List(Int64) Array(Int64) | - | allowed Int64 counted
+List(Int8) Array(Int8) | - | allowed Int8 counted
+List(Null) Array(Null) | - | allowed Null counted
+List(String) Array(String) | - | allowed String counted
+List(Time) Array(Time) | - | allowed Time counted
+List(UInt128) Array(UInt128) | - | allowed UInt128 counted
+List(UInt16) Array(UInt16) | - | allowed UInt16 counted
+List(UInt32) Array(UInt32) | - | allowed UInt32 counted
+List(UInt64) Array(UInt64) | - | allowed UInt64 counted
+List(UInt8) Array(UInt8) | - | allowed UInt8 counted

@@ -1,0 +1,9 @@
+= -
+- | keep=any, maintain_order=false | allowed -
+- | keep=any, maintain_order=true | allowed -
+- | keep=first, maintain_order=false | allowed -
+- | keep=first, maintain_order=true | allowed -
+- | keep=last, maintain_order=false | allowed -
+- | keep=last, maintain_order=true | allowed -
+- | keep=none, maintain_order=false | allowed -
+- | keep=none, maintain_order=true | allowed -

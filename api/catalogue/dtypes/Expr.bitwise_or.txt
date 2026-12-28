@@ -1,0 +1,3 @@
+= - | measured | -
+* - Int* UInt* Boolean | - | refused schema: dtype {r} not supported in 'or' operation
+Int* UInt* Boolean | - | allowed {R} one

@@ -20,6 +20,8 @@ use crate::{self as catalog, Applies};
 use super::context::Context;
 use super::dtype::{Inner, Representative, ResultDtype};
 
+pub use super::dtype::CORE_NESTED;
+
 /// The committed dtype table.
 pub const DTYPES: &str = include_str!("../../../../api/catalogue/dtypes.txt");
 /// The committed context table.
@@ -915,24 +917,6 @@ pub fn later_expressions_of(entry: &catalog::Entry) -> Option<&'static str> {
     let first = expressions.next()?;
     Some(expressions.next().unwrap_or(first))
 }
-
-/// The lists and arrays of the core inner dtypes besides those the tables hold lines for: an
-/// integer, a float, `String`, `Binary`, `Boolean`, `Date` and `Datetime`. A method that
-/// [depends on the inner dtype](SENSITIVE) is measured on them, and a call that follows another
-/// list or array is not judged.
-pub const CORE_NESTED: [Representative; 11] = [
-    Representative::List(Inner::Float64),
-    Representative::List(Inner::Binary),
-    Representative::List(Inner::Boolean),
-    Representative::List(Inner::Date),
-    Representative::List(Inner::Datetime),
-    Representative::Array(Inner::Float64),
-    Representative::Array(Inner::String),
-    Representative::Array(Inner::Binary),
-    Representative::Array(Inner::Boolean),
-    Representative::Array(Inner::Date),
-    Representative::Array(Inner::Datetime),
-];
 
 /// The classes a method that [depends on the inner dtype](SENSITIVE) is measured on.
 const MEASURED_AND_CORE: [Representative; 38] = {

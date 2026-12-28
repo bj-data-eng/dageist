@@ -1,0 +1,8 @@
+= - | - | -
+- | - | allowed String one
+= args | - | measured
+- | * - List(*) Duration Array(Int64) | allowed String many
+- | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
+- | Duration | refused rows: casting from Duration('μs') to String not supported
+- | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
+- | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'String')

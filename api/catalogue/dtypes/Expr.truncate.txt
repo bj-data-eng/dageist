@@ -1,0 +1,3 @@
+= - | measured | -
+* - Int* UInt* Float* Decimal | - | refused rows: truncation ('to_zero') operation not supported for dtype `{r}` (expected: numeric)
+Int* UInt* Float* Decimal | - | allowed {R} many

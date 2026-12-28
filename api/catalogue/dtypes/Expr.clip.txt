@@ -1,0 +1,90 @@
+= lower_bound | measured | measured
+Date Datetime DatetimeZoned | Int* UInt* Float* Boolean Date Datetime DatetimeZoned Null | allowed {R} many
+Date Time Decimal | Duration | refused rows: casting from Duration('μs') to {R} not supported
+Date | Binary | refused rows: casting from BinaryView to Int32 not supported
+Date | String Struct | refused rows: casting from string to {r} is not supported. It was removed in Polars 2.0. Use `str.to_date()` instead.
+Date | Time Decimal | refused rows: casting from {A} to {R} not supported
+Datetime | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs')')
+Datetime | Decimal | refused rows: casting from {A} to Datetime('μs') not supported
+Datetime | Duration | refused rows: casting from Duration('μs') to Datetime('μs') not supported
+Datetime | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Datetime('μs')')
+Datetime | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Datetime('μs')')
+Datetime | String Struct | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime()` instead.
+Datetime | Time | refused rows: casting from {A} to Datetime('μs') not supported; consider using `dt.combine`
+DatetimeZoned | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | Decimal | refused rows: casting from {A} to Datetime('μs', 'UTC') not supported
+DatetimeZoned | Duration | refused rows: casting from Duration('μs') to Datetime('μs', 'UTC') not supported
+DatetimeZoned | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | String Struct | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime(..., "time_zone=UTC")` instead.
+DatetimeZoned | Time | refused rows: casting from {A} to Datetime('μs', 'UTC') not supported; consider using `dt.combine`
+Decimal | Boolean Date Time | refused rows: casting from {A} to {R} not supported
+Decimal | Datetime | refused rows: casting from Datetime('μs') to {R} not supported
+Decimal | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to {R} not supported
+Decimal | Int* UInt* Float* Null Decimal | allowed {R} many
+Duration | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Duration('μs')')
+Duration | Date Decimal | refused rows: casting from {A} to Duration('μs') not supported
+Duration | Datetime | refused rows: casting from Datetime('μs') to Duration('μs') not supported
+Duration | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to Duration('μs') not supported
+Duration | Int* UInt* Float* Boolean Time Duration Null | allowed {R} many
+Duration | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Duration('μs')')
+Duration | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Duration('μs')')
+Int* UInt* Float* Date Time Decimal | List(String) | refused rows: cannot cast List type (inner: 'String', to: '{R}')
+Int* UInt* Float* Decimal | Binary | refused rows: casting from BinaryView to {R} not supported
+Int* UInt* Float* Duration Decimal | String | refused rows: conversion from `{a}` to `{r}` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Int* UInt* Float* Duration Decimal | Struct | refused rows: conversion from `{a}` to `{a}` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Int* UInt* Float* | * - List(*) String Binary Struct Array(Int64) | allowed {R} many
+Int64 | Array(Int64) | refused rows: cannot cast Array type (inner: '{R}', to: '{R}')
+Int64 | List(Int64) | refused rows: cannot cast List type (inner: '{R}', to: '{R}')
+List(*) String Binary Boolean Null Struct Array(Int64) | * | refused rows: `clip` operation not supported for dtype `{r}` (expected: numeric or temporal)
+Time Datetime DatetimeZoned Duration | Binary | refused rows: casting from BinaryView to Int64 not supported
+Time | Date Decimal | refused rows: casting from {A} to {R} not supported
+Time | Int* UInt* Float* Boolean Time Datetime DatetimeZoned Null | allowed {R} many
+Time | String Struct | refused rows: casting from string to {r} is not supported. It was removed in Polars 2.0. Use `str.to_time()` instead.
+UInt* Float* Int8 Int16 Int32 Int128 Date Time Decimal | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: '{R}')
+UInt* Float* Int8 Int16 Int32 Int128 Date Time Decimal | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: '{R}')
+= upper_bound | measured | measured
+Date Datetime DatetimeZoned | Int* UInt* Float* Boolean Date Datetime DatetimeZoned Null | allowed {R} many
+Date Time Decimal | Duration | refused rows: casting from Duration('μs') to {R} not supported
+Date | Binary | refused rows: casting from BinaryView to Int32 not supported
+Date | String Struct | refused rows: casting from string to {r} is not supported. It was removed in Polars 2.0. Use `str.to_date()` instead.
+Date | Time Decimal | refused rows: casting from {A} to {R} not supported
+Datetime | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs')')
+Datetime | Decimal | refused rows: casting from {A} to Datetime('μs') not supported
+Datetime | Duration | refused rows: casting from Duration('μs') to Datetime('μs') not supported
+Datetime | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Datetime('μs')')
+Datetime | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Datetime('μs')')
+Datetime | String Struct | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime()` instead.
+Datetime | Time | refused rows: casting from {A} to Datetime('μs') not supported; consider using `dt.combine`
+DatetimeZoned | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | Decimal | refused rows: casting from {A} to Datetime('μs', 'UTC') not supported
+DatetimeZoned | Duration | refused rows: casting from Duration('μs') to Datetime('μs', 'UTC') not supported
+DatetimeZoned | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | String Struct | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime(..., "time_zone=UTC")` instead.
+DatetimeZoned | Time | refused rows: casting from {A} to Datetime('μs', 'UTC') not supported; consider using `dt.combine`
+Decimal | Boolean Date Time | refused rows: casting from {A} to {R} not supported
+Decimal | Datetime | refused rows: casting from Datetime('μs') to {R} not supported
+Decimal | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to {R} not supported
+Decimal | Int* UInt* Float* Null Decimal | allowed {R} many
+Duration | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Duration('μs')')
+Duration | Date Decimal | refused rows: casting from {A} to Duration('μs') not supported
+Duration | Datetime | refused rows: casting from Datetime('μs') to Duration('μs') not supported
+Duration | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to Duration('μs') not supported
+Duration | Int* UInt* Float* Boolean Time Duration Null | allowed {R} many
+Duration | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Duration('μs')')
+Duration | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Duration('μs')')
+Int* UInt* Float* Date Time Decimal | List(String) | refused rows: cannot cast List type (inner: 'String', to: '{R}')
+Int* UInt* Float* Decimal | Binary | refused rows: casting from BinaryView to {R} not supported
+Int* UInt* Float* Duration Decimal | String | refused rows: conversion from `{a}` to `{r}` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Int* UInt* Float* Duration Decimal | Struct | refused rows: conversion from `{a}` to `{a}` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Int* UInt* Float* | * - List(*) String Binary Struct Array(Int64) | allowed {R} many
+Int64 | Array(Int64) | refused rows: cannot cast Array type (inner: '{R}', to: '{R}')
+Int64 | List(Int64) | refused rows: cannot cast List type (inner: '{R}', to: '{R}')
+List(*) String Binary Boolean Null Struct Array(Int64) | * | refused rows: `clip` operation not supported for dtype `{r}` (expected: numeric or temporal)
+Time Datetime DatetimeZoned Duration | Binary | refused rows: casting from BinaryView to Int64 not supported
+Time | Date Decimal | refused rows: casting from {A} to {R} not supported
+Time | Int* UInt* Float* Boolean Time Datetime DatetimeZoned Null | allowed {R} many
+Time | String Struct | refused rows: casting from string to {r} is not supported. It was removed in Polars 2.0. Use `str.to_time()` instead.
+UInt* Float* Int8 Int16 Int32 Int128 Date Time Decimal | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: '{R}')
+UInt* Float* Int8 Int16 Int32 Int128 Date Time Decimal | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: '{R}')

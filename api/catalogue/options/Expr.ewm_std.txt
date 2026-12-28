@@ -1,0 +1,241 @@
+= measured+core
+Array(Binary) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
+Array(Binary) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
+Array(Binary) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
+Array(Binary) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
+Array(Binary) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
+Array(Binary) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
+Array(Binary) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
+Array(Binary) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
+Array(Binary) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
+Array(Binary) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
+Array(Binary) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
+Array(Binary) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
+Array(Boolean) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Array(Boolean) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Array(Boolean) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Array(Boolean) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Array(Boolean) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Array(Boolean) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Array(Boolean) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Array(Boolean) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Array(Boolean) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Array(Boolean) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Array(Boolean) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Array(Boolean) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Array(Date) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Array(Date) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Array(Date) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Array(Date) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Array(Date) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Array(Date) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Array(Date) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Array(Date) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Array(Date) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Array(Date) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Array(Date) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Array(Date) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Array(Datetime) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Array(Datetime) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Array(Datetime) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Array(Datetime) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Array(Datetime) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Array(Datetime) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Array(Datetime) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Array(Datetime) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Array(Datetime) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Array(Datetime) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Array(Datetime) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Array(Datetime) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Array(Float64) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Array(Float64) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Array(Float64) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Array(Float64) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Array(Float64) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Array(Float64) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Array(Float64) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Array(Float64) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Array(Float64) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Array(Float64) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Array(Float64) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Array(Float64) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Array(Int64) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(String) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Array(String) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Array(String) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Array(String) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Array(String) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Array(String) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Array(String) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Array(String) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Array(String) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Array(String) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Array(String) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Array(String) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Binary | adjust=false, bias=false | refused rows: casting from BinaryView to Float64 not supported
+Binary | adjust=false, bias=true | refused rows: casting from BinaryView to Float64 not supported
+Binary | adjust=false, ignore_nulls=false | refused rows: casting from BinaryView to Float64 not supported
+Binary | adjust=false, ignore_nulls=true | refused rows: casting from BinaryView to Float64 not supported
+Binary | adjust=true, bias=false | refused rows: casting from BinaryView to Float64 not supported
+Binary | adjust=true, bias=true | refused rows: casting from BinaryView to Float64 not supported
+Binary | adjust=true, ignore_nulls=false | refused rows: casting from BinaryView to Float64 not supported
+Binary | adjust=true, ignore_nulls=true | refused rows: casting from BinaryView to Float64 not supported
+Binary | bias=false, ignore_nulls=false | refused rows: casting from BinaryView to Float64 not supported
+Binary | bias=false, ignore_nulls=true | refused rows: casting from BinaryView to Float64 not supported
+Binary | bias=true, ignore_nulls=false | refused rows: casting from BinaryView to Float64 not supported
+Binary | bias=true, ignore_nulls=true | refused rows: casting from BinaryView to Float64 not supported
+Duration | adjust=false, bias=false | refused schema: operation `ewm_std` is not supported for `{r}`
+Duration | adjust=false, bias=true | refused schema: operation `ewm_std` is not supported for `{r}`
+Duration | adjust=false, ignore_nulls=false | refused schema: operation `ewm_std` is not supported for `{r}`
+Duration | adjust=false, ignore_nulls=true | refused schema: operation `ewm_std` is not supported for `{r}`
+Duration | adjust=true, bias=false | refused schema: operation `ewm_std` is not supported for `{r}`
+Duration | adjust=true, bias=true | refused schema: operation `ewm_std` is not supported for `{r}`
+Duration | adjust=true, ignore_nulls=false | refused schema: operation `ewm_std` is not supported for `{r}`
+Duration | adjust=true, ignore_nulls=true | refused schema: operation `ewm_std` is not supported for `{r}`
+Duration | bias=false, ignore_nulls=false | refused schema: operation `ewm_std` is not supported for `{r}`
+Duration | bias=false, ignore_nulls=true | refused schema: operation `ewm_std` is not supported for `{r}`
+Duration | bias=true, ignore_nulls=false | refused schema: operation `ewm_std` is not supported for `{r}`
+Duration | bias=true, ignore_nulls=true | refused schema: operation `ewm_std` is not supported for `{r}`
+Float* | adjust=false, bias=false | allowed {R} many
+Float* | adjust=false, bias=true | allowed {R} many
+Float* | adjust=false, ignore_nulls=false | allowed {R} many
+Float* | adjust=false, ignore_nulls=true | allowed {R} many
+Float* | adjust=true, bias=false | allowed {R} many
+Float* | adjust=true, bias=true | allowed {R} many
+Float* | adjust=true, ignore_nulls=false | allowed {R} many
+Float* | adjust=true, ignore_nulls=true | allowed {R} many
+Float* | bias=false, ignore_nulls=false | allowed {R} many
+Float* | bias=false, ignore_nulls=true | allowed {R} many
+Float* | bias=true, ignore_nulls=false | allowed {R} many
+Float* | bias=true, ignore_nulls=true | allowed {R} many
+Int* UInt* Boolean Decimal | adjust=false, bias=false | allowed Float64 many
+Int* UInt* Boolean Decimal | adjust=false, bias=true | allowed Float64 many
+Int* UInt* Boolean Decimal | adjust=false, ignore_nulls=false | allowed Float64 many
+Int* UInt* Boolean Decimal | adjust=false, ignore_nulls=true | allowed Float64 many
+Int* UInt* Boolean Decimal | adjust=true, bias=false | allowed Float64 many
+Int* UInt* Boolean Decimal | adjust=true, bias=true | allowed Float64 many
+Int* UInt* Boolean Decimal | adjust=true, ignore_nulls=false | allowed Float64 many
+Int* UInt* Boolean Decimal | adjust=true, ignore_nulls=true | allowed Float64 many
+Int* UInt* Boolean Decimal | bias=false, ignore_nulls=false | allowed Float64 many
+Int* UInt* Boolean Decimal | bias=false, ignore_nulls=true | allowed Float64 many
+Int* UInt* Boolean Decimal | bias=true, ignore_nulls=false | allowed Float64 many
+Int* UInt* Boolean Decimal | bias=true, ignore_nulls=true | allowed Float64 many
+List(Binary) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Float64')
+List(Binary) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Float64')
+List(Binary) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Float64')
+List(Binary) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Float64')
+List(Binary) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Float64')
+List(Binary) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Float64')
+List(Binary) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Float64')
+List(Binary) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Float64')
+List(Binary) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Float64')
+List(Binary) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Float64')
+List(Binary) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Binary', to: 'Float64')
+List(Binary) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Binary', to: 'Float64')
+List(Boolean) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+List(Boolean) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+List(Boolean) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+List(Boolean) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+List(Boolean) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+List(Boolean) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+List(Boolean) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+List(Boolean) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+List(Boolean) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+List(Boolean) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+List(Boolean) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+List(Boolean) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+List(Date) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+List(Date) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+List(Date) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+List(Date) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+List(Date) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+List(Date) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+List(Date) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+List(Date) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+List(Date) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+List(Date) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+List(Date) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+List(Date) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+List(Datetime) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+List(Datetime) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+List(Datetime) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+List(Datetime) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+List(Datetime) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+List(Datetime) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+List(Datetime) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+List(Datetime) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+List(Datetime) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+List(Datetime) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+List(Datetime) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+List(Datetime) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+List(Float64) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+List(Float64) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+List(Float64) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+List(Float64) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+List(Float64) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+List(Float64) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+List(Float64) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+List(Float64) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+List(Float64) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+List(Float64) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+List(Float64) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+List(Float64) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+List(Int64) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(String) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+String Date Time Datetime DatetimeZoned Null | adjust=false, bias=false | refused rows: the schema says {R} and the rows give Float64
+String Date Time Datetime DatetimeZoned Null | adjust=false, bias=true | refused rows: the schema says {R} and the rows give Float64
+String Date Time Datetime DatetimeZoned Null | adjust=false, ignore_nulls=false | refused rows: the schema says {R} and the rows give Float64
+String Date Time Datetime DatetimeZoned Null | adjust=false, ignore_nulls=true | refused rows: the schema says {R} and the rows give Float64
+String Date Time Datetime DatetimeZoned Null | adjust=true, bias=false | refused rows: the schema says {R} and the rows give Float64
+String Date Time Datetime DatetimeZoned Null | adjust=true, bias=true | refused rows: the schema says {R} and the rows give Float64
+String Date Time Datetime DatetimeZoned Null | adjust=true, ignore_nulls=false | refused rows: the schema says {R} and the rows give Float64
+String Date Time Datetime DatetimeZoned Null | adjust=true, ignore_nulls=true | refused rows: the schema says {R} and the rows give Float64
+String Date Time Datetime DatetimeZoned Null | bias=false, ignore_nulls=false | refused rows: the schema says {R} and the rows give Float64
+String Date Time Datetime DatetimeZoned Null | bias=false, ignore_nulls=true | refused rows: the schema says {R} and the rows give Float64
+String Date Time Datetime DatetimeZoned Null | bias=true, ignore_nulls=false | refused rows: the schema says {R} and the rows give Float64
+String Date Time Datetime DatetimeZoned Null | bias=true, ignore_nulls=true | refused rows: the schema says {R} and the rows give Float64
+Struct | adjust=false, bias=false | refused schema: `ewm` operation not supported for dtype `{r}`
+Struct | adjust=false, bias=true | refused schema: `ewm` operation not supported for dtype `{r}`
+Struct | adjust=false, ignore_nulls=false | refused schema: `ewm` operation not supported for dtype `{r}`
+Struct | adjust=false, ignore_nulls=true | refused schema: `ewm` operation not supported for dtype `{r}`
+Struct | adjust=true, bias=false | refused schema: `ewm` operation not supported for dtype `{r}`
+Struct | adjust=true, bias=true | refused schema: `ewm` operation not supported for dtype `{r}`
+Struct | adjust=true, ignore_nulls=false | refused schema: `ewm` operation not supported for dtype `{r}`
+Struct | adjust=true, ignore_nulls=true | refused schema: `ewm` operation not supported for dtype `{r}`
+Struct | bias=false, ignore_nulls=false | refused schema: `ewm` operation not supported for dtype `{r}`
+Struct | bias=false, ignore_nulls=true | refused schema: `ewm` operation not supported for dtype `{r}`
+Struct | bias=true, ignore_nulls=false | refused schema: `ewm` operation not supported for dtype `{r}`
+Struct | bias=true, ignore_nulls=true | refused schema: `ewm` operation not supported for dtype `{r}`

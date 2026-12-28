@@ -1,0 +1,8 @@
+= patterns | measured | measured
+* - String List(Int64) | List(Int64) | refused schema: str.find_many operation not supported for dtypes `{r}` and `{a}`
+* - String List(String) | List(String) | refused schema: str.find_many operation not supported for dtypes `{r}` and `{a}`
+* | * - List(*) | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+List(Int64) | List(Int64) | refused schema: str.find_many operation not supported for dtypes `{r}` and `{r}`
+List(String) | List(String) | refused schema: str.find_many operation not supported for dtypes `{r}` and `{r}`
+String | List(Int64) | refused schema: {r}.find_many operation not supported for dtypes `{r}` and `{a}`
+String | List(String) | allowed List(UInt32) many

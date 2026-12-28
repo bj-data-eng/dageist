@@ -1,0 +1,3 @@
+= - | measured | -
+* - List(*) Struct Array(Int64) | - | allowed UInt32 one
+List(*) Struct Array(Int64) | - | refused rows: `approx_n_unique` operation not supported for dtype `{r}`

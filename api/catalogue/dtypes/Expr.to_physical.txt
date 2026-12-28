@@ -1,0 +1,9 @@
+= - | measured+core | -
+* - Date Time Datetime DatetimeZoned Duration Decimal List(Date) List(Datetime) Array(Date) Array(Datetime) | - | allowed {R} many
+Array(Date) | - | allowed Array(Int32, 2) many
+Array(Datetime) | - | allowed Array(Int64, 2) many
+Date | - | allowed Int32 many
+Decimal | - | allowed Int128 many
+List(Date) | - | allowed List(Int32) many
+List(Datetime) | - | allowed List(Int64) many
+Time Datetime DatetimeZoned Duration | - | allowed Int64 many

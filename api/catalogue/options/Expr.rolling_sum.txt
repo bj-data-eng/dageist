@@ -1,0 +1,9 @@
+= measured
+* - Int* UInt* Float* Boolean | center=false | refused rows: rolling_sum operation not supported for dtype `{r}`
+* - Int* UInt* Float* Boolean | center=true | refused rows: rolling_sum operation not supported for dtype `{r}`
+Boolean | center=false | allowed UInt32 many
+Boolean | center=true | allowed UInt32 many
+Float* Int32 Int64 Int128 UInt32 UInt64 UInt128 | center=false | allowed {R} many
+Float* Int32 Int64 Int128 UInt32 UInt64 UInt128 | center=true | allowed {R} many
+Int8 Int16 UInt8 UInt16 | center=false | allowed Int64 many
+Int8 Int16 UInt8 UInt16 | center=true | allowed Int64 many

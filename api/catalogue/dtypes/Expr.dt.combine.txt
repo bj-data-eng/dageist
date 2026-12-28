@@ -1,0 +1,12 @@
+= time | measured | measured
+* - Date Datetime DatetimeZoned | * | refused schema: expected Date or Datetime, got {r}
+Date Datetime DatetimeZoned | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Duration('μs')')
+Date Datetime DatetimeZoned | Binary | refused rows: casting from BinaryView to Int64 not supported
+Date Datetime DatetimeZoned | Date Decimal | refused rows: casting from {A} to Duration('μs') not supported
+Date Datetime DatetimeZoned | Datetime | refused rows: casting from Datetime('μs') to Duration('μs') not supported
+Date Datetime DatetimeZoned | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to Duration('μs') not supported
+Date Datetime DatetimeZoned | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Duration('μs')')
+Date Datetime DatetimeZoned | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Duration('μs')')
+Date Datetime DatetimeZoned | Struct | refused rows: add operation not supported for dtypes `datetime[μs]` and `{a}`
+Date | Int* UInt* Float* String Boolean Time Duration Null | allowed Datetime(us) many
+Datetime DatetimeZoned | Int* UInt* Float* String Boolean Time Duration Null | allowed {R} many

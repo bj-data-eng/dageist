@@ -1,0 +1,25 @@
+= measured
+* - String | inclusive=false, literal=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | inclusive=false, literal=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | inclusive=false, strict=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | inclusive=false, strict=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | inclusive=true, literal=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | inclusive=true, literal=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | inclusive=true, strict=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | inclusive=true, strict=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | literal=false, strict=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | literal=false, strict=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | literal=true, strict=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | literal=true, strict=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+String | inclusive=false, literal=false | allowed List({R}) many
+String | inclusive=false, literal=true | allowed List({R}) many
+String | inclusive=false, strict=false | allowed List({R}) many
+String | inclusive=false, strict=true | allowed List({R}) many
+String | inclusive=true, literal=false | allowed List({R}) many
+String | inclusive=true, literal=true | allowed List({R}) many
+String | inclusive=true, strict=false | allowed List({R}) many
+String | inclusive=true, strict=true | allowed List({R}) many
+String | literal=false, strict=false | allowed List({R}) many
+String | literal=false, strict=true | allowed List({R}) many
+String | literal=true, strict=false | allowed List({R}) many
+String | literal=true, strict=true | allowed List({R}) many

@@ -1,0 +1,3 @@
+= measured
+* | eager=false | allowed Struct(a: {R}) many
+* | eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.

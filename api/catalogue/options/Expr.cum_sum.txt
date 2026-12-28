@@ -1,0 +1,11 @@
+= measured
+* - Int* UInt* Float* Boolean Duration Decimal | reverse=false | refused rows: `cum_sum` operation not supported for dtype `{r}`
+* - Int* UInt* Float* Boolean Duration Decimal | reverse=true | refused rows: `cum_sum` operation not supported for dtype `{r}`
+Boolean | reverse=false | allowed UInt32 many
+Boolean | reverse=true | allowed UInt32 many
+Decimal | reverse=false | allowed Decimal(38, 2) many
+Decimal | reverse=true | allowed Decimal(38, 2) many
+Float* Int32 Int64 Int128 UInt32 UInt64 UInt128 Duration | reverse=false | allowed {R} many
+Float* Int32 Int64 Int128 UInt32 UInt64 UInt128 Duration | reverse=true | allowed {R} many
+Int8 Int16 UInt8 UInt16 | reverse=false | allowed Int64 many
+Int8 Int16 UInt8 UInt16 | reverse=true | allowed Int64 many

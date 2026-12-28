@@ -1,0 +1,5 @@
+= measured
+* - String | literal=false | refused schema: expected String type, got: {r}
+* - String | literal=true | refused schema: expected String type, got: {r}
+String | literal=false | allowed {R} many
+String | literal=true | allowed {R} many

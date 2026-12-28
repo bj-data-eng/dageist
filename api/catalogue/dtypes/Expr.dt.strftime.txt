@@ -1,0 +1,3 @@
+= - | measured | -
+* - Date Time Datetime DatetimeZoned Duration | - | refused rows: `to_string` operation not supported for dtype `{r}`
+Date Time Datetime DatetimeZoned Duration | - | allowed String many

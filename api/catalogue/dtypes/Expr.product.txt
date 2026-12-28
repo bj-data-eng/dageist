@@ -1,0 +1,5 @@
+= - | measured | -
+* - Int* UInt* Float* Boolean Decimal | - | refused rows: `product` operation not supported for dtype `{r}`
+Decimal | - | allowed Decimal(38, 2) one
+Float* Int128 UInt64 UInt128 | - | allowed {R} one
+Int8 Int16 Int32 Int64 UInt8 UInt16 UInt32 Boolean | - | allowed Int64 one

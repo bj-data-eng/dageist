@@ -1,0 +1,11 @@
+= - | - | -
+- | - | allowed List(Int64) one
+= end | - | measured
+- | * - Int* UInt* Float* Null Decimal | refused schema: `start` must be numeric for `int_ranges`, got {a}
+- | Int* UInt* Float* Null Decimal | allowed List(Int64) many
+= start | - | measured
+- | * - Int* UInt* Float* Null Decimal | refused schema: `start` must be numeric for `int_ranges`, got {a}
+- | Int* UInt* Float* Null Decimal | allowed List(Int64) many
+= step | - | measured
+- | * - Int* UInt* Float* Null Decimal | refused schema: `step` must be numeric for `int_ranges`, got {a}
+- | Int* UInt* Float* Null Decimal | allowed List(Int64) many

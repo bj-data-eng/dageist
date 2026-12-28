@@ -1,0 +1,4 @@
+= - | measured | -
+* - Int* UInt* Float* Boolean Null Decimal | - | refused schema: `var` operation not supported for dtype `{r}`
+Float16 Float32 Null | - | allowed {R} one
+Int* UInt* Float64 Boolean Decimal | - | allowed Float64 one

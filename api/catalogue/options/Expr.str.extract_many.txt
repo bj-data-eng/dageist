@@ -1,0 +1,35 @@
+= measured
+* - List(*) String | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+* - List(*) String | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+* - List(*) String | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+* - List(*) String | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+* - List(*) String | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+* - List(*) String | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+* - List(*) String | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+* - List(*) String | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+* - List(*) String | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+* - List(*) String | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+* - List(*) String | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+* | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+List(*) | ascii_case_insensitive=false, leftmost=false | refused schema: str.extract_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | ascii_case_insensitive=false, leftmost=true | refused schema: str.extract_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | ascii_case_insensitive=false, overlapping=false | refused schema: str.extract_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | ascii_case_insensitive=false, overlapping=true | refused schema: str.extract_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | ascii_case_insensitive=true, leftmost=false | refused schema: str.extract_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | ascii_case_insensitive=true, leftmost=true | refused schema: str.extract_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | ascii_case_insensitive=true, overlapping=false | refused schema: str.extract_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | ascii_case_insensitive=true, overlapping=true | refused schema: str.extract_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | overlapping=false, leftmost=false | refused schema: str.extract_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | overlapping=false, leftmost=true | refused schema: str.extract_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | overlapping=true, leftmost=false | refused schema: str.extract_many operation not supported for dtypes `{r}` and `{r}`
+String | ascii_case_insensitive=false, leftmost=false | allowed List({R}) many
+String | ascii_case_insensitive=false, leftmost=true | allowed List({R}) many
+String | ascii_case_insensitive=false, overlapping=false | allowed List({R}) many
+String | ascii_case_insensitive=false, overlapping=true | allowed List({R}) many
+String | ascii_case_insensitive=true, leftmost=false | allowed List({R}) many
+String | ascii_case_insensitive=true, leftmost=true | allowed List({R}) many
+String | ascii_case_insensitive=true, overlapping=false | allowed List({R}) many
+String | ascii_case_insensitive=true, overlapping=true | allowed List({R}) many
+String | overlapping=false, leftmost=false | allowed List({R}) many
+String | overlapping=false, leftmost=true | allowed List({R}) many
+String | overlapping=true, leftmost=false | allowed List({R}) many

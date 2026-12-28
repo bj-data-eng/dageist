@@ -1,0 +1,2 @@
+= - | measured | -
+* | - | allowed UInt64 many

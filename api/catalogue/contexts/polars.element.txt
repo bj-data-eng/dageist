@@ -1,0 +1,17 @@
+= polars.element | - | - | *
+aggregate > over.partition_by; aggregate > over.order_by; having > over.partition_by; having > over.order_by | both | element-only-in-pivot-aggregate,key-is-elementwise | refused schema: `element` is not allowed in this context
+filter > condition.predicate | both | condition-predicate-is-boolean,element-only-in-pivot-aggregate | refused rows: `element` is not allowed in this context
+filter; filter > condition.value | both | element-only-in-pivot-aggregate,filter-predicate-is-boolean | refused schema: `element` is not allowed in this context
+having > condition.value | both | element-only-in-pivot-aggregate,having-casts-to-boolean | refused schema: `element` is not allowed in this context
+having | both | element-only-in-pivot-aggregate,having-casts-to-boolean,having-gives-one-value | refused schema: `element` is not allowed in this context
+join_left > condition.predicate; join_right > condition.predicate | both | condition-predicate-is-boolean,element-only-in-pivot-aggregate | refused rows: Polars panicked: assertion failed: !(left_keys_observable | right_keys_observable).contains(O::INDEPENDENT)
+join_left; join_right | both | element-only-in-pivot-aggregate,join-key-names-are-not-repeated,key-is-elementwise | refused schema: `element` is not allowed in this context
+pivot_aggregate > condition.predicate | continues | condition-predicate-is-boolean,element-only-in-pivot-aggregate | allowed -
+pivot_aggregate > condition.predicate | ends | condition-predicate-is-boolean,element-only-in-pivot-aggregate | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+pivot_aggregate > condition.value | both | element-only-in-pivot-aggregate | allowed -
+pivot_aggregate > over.partition_by; pivot_aggregate > over.order_by | both | element-only-in-pivot-aggregate | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+pivot_aggregate | both | element-only-in-pivot-aggregate,pivot-aggregate-gives-one-value | allowed -
+select > condition.predicate; sort > condition.predicate; group_key > condition.predicate; aggregate > condition.predicate; having > condition.predicate | both | condition-predicate-is-boolean,element-only-in-pivot-aggregate | refused rows: Polars panicked: internal error: entered unreachable code
+select; select > over.partition_by; select > over.order_by; select > condition.value; filter > over.partition_by; filter > over.order_by; join_left > over.partition_by; join_left > over.order_by; join_left > condition.value; join_right > over.partition_by; join_right > over.order_by; join_right > condition.value; group_key; group_key > over.partition_by; group_key > over.order_by; group_key > condition.value; aggregate; aggregate > condition.value | both | element-only-in-pivot-aggregate | refused schema: `element` is not allowed in this context
+sort > over.order_by | both | element-only-in-pivot-aggregate | refused rows: `element` is not allowed in this context
+sort; sort > over.partition_by; sort > condition.value | both | element-only-in-pivot-aggregate | refused rows: Polars panicked: internal error: entered unreachable code

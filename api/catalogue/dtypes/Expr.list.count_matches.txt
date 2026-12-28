@@ -1,0 +1,111 @@
+= element | all | all
+* - Array(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null List(String) Struct Decimal List(Binary) | Float* Int32 Int64 | allowed UInt32 many
+* - List(*) Datetime DatetimeZoned Duration Struct Array(Datetime) Array(DatetimeZoned) Array(Duration) | * - List(*) Array(*) Null Struct | refused schema: expected List data type for list operation, got: {R}
+* | Array(Binary) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: BinaryView, is_nullable: true, metadata: None }, 2) not supported
+* | Array(Boolean) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Boolean, is_nullable: true, metadata: None }, 2) not supported
+* | Array(Float16) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Float16, is_nullable: true, metadata: None }, 2) not supported
+* | Array(Float32) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Float32, is_nullable: true, metadata: None }, 2) not supported
+* | Array(Float64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Float64, is_nullable: true, metadata: None }, 2) not supported
+* | Array(Int128) Array(Decimal) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int128, is_nullable: true, metadata: None }, 2) not supported
+* | Array(Int16) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int16, is_nullable: true, metadata: None }, 2) not supported
+* | Array(Int32) Array(Date) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int32, is_nullable: true, metadata: None }, 2) not supported
+* | Array(Int64) Array(Time) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+* | Array(Int8) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int8, is_nullable: true, metadata: None }, 2) not supported
+* | Array(Null) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Null, is_nullable: true, metadata: None }, 2) not supported
+* | Array(String) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }, 2) not supported
+* | Array(UInt128) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: UInt128, is_nullable: true, metadata: None }, 2) not supported
+* | Array(UInt16) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: UInt16, is_nullable: true, metadata: None }, 2) not supported
+* | Array(UInt32) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: UInt32, is_nullable: true, metadata: None }, 2) not supported
+* | Array(UInt64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: UInt64, is_nullable: true, metadata: None }, 2) not supported
+* | Array(UInt8) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: UInt8, is_nullable: true, metadata: None }, 2) not supported
+* | List(*) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+* | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
+* | Struct | refused schema: must specify one field in the struct
+Array(Datetime) | * - List(*) Array(*) Null Struct | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)
+Array(DatetimeZoned) | * - List(*) Array(*) Null Struct | refused schema: expected List data type for list operation, got: Array(Datetime('μs', 'UTC'), 2)
+Array(Duration) | * - List(*) Array(*) Null Struct | refused schema: expected List data type for list operation, got: Array(Duration('μs'), 2)
+Datetime | * - List(*) Array(*) Null Struct | refused schema: expected List data type for list operation, got: Datetime('μs')
+DatetimeZoned | * - List(*) Array(*) Null Struct | refused schema: expected List data type for list operation, got: Datetime('μs', 'UTC')
+Duration | * - List(*) Array(*) Null Struct | refused schema: expected List data type for list operation, got: Duration('μs')
+List(Binary) | Datetime | refused rows: could not evaluate comparison between series 'a' of dtype: Binary and series '' of dtype: Datetime('μs')
+List(Binary) | DatetimeZoned | refused rows: could not evaluate comparison between series 'a' of dtype: Binary and series '' of dtype: Datetime('μs', 'UTC')
+List(Binary) | Duration | refused rows: could not evaluate comparison between series 'a' of dtype: Binary and series '' of dtype: Duration('μs')
+List(Binary) | Int* UInt* Float* Boolean Date Time Decimal | refused rows: could not evaluate comparison between series 'a' of dtype: Binary and series '' of dtype: {A}
+List(Boolean) | Binary Date Time Decimal | refused rows: could not evaluate comparison between series 'a' of dtype: Boolean and series '' of dtype: {A}
+List(Boolean) | Datetime | refused rows: could not evaluate comparison between series 'a' of dtype: Boolean and series '' of dtype: Datetime('μs')
+List(Boolean) | DatetimeZoned | refused rows: could not evaluate comparison between series 'a' of dtype: Boolean and series '' of dtype: Datetime('μs', 'UTC')
+List(Boolean) | Duration | refused rows: could not evaluate comparison between series 'a' of dtype: Boolean and series '' of dtype: Duration('μs')
+List(Date) | Duration | refused rows: cannot compare date with duration
+List(Date) | Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Time Decimal | refused rows: could not evaluate comparison between series 'a' of dtype: Date and series '' of dtype: {A}
+List(Datetime) | DatetimeZoned | refused rows: could not evaluate comparison between series 'a' of dtype: Datetime('μs') and series '' of dtype: Datetime('μs', 'UTC')
+List(Datetime) | Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Time Decimal | refused rows: could not evaluate comparison between series 'a' of dtype: Datetime('μs') and series '' of dtype: {A}
+List(DatetimeZoned) | Datetime | refused rows: could not evaluate comparison between series 'a' of dtype: Datetime('μs', 'UTC') and series '' of dtype: Datetime('μs')
+List(DatetimeZoned) | Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Time Decimal | refused rows: could not evaluate comparison between series 'a' of dtype: Datetime('μs', 'UTC') and series '' of dtype: {A}
+List(Decimal) | Binary Boolean Date Time | refused rows: could not evaluate comparison between series 'a' of dtype: Decimal(10, 2) and series '' of dtype: {A}
+List(Decimal) | Datetime | refused rows: could not evaluate comparison between series 'a' of dtype: Decimal(10, 2) and series '' of dtype: Datetime('μs')
+List(Decimal) | DatetimeZoned | refused rows: could not evaluate comparison between series 'a' of dtype: Decimal(10, 2) and series '' of dtype: Datetime('μs', 'UTC')
+List(Decimal) | Duration | refused rows: could not evaluate comparison between series 'a' of dtype: Decimal(10, 2) and series '' of dtype: Duration('μs')
+List(Duration) | Date | refused rows: cannot compare date with duration
+List(Duration) | Int8 Int16 Int128 UInt8 UInt16 UInt128 String Binary Boolean Time Decimal | refused rows: could not evaluate comparison between series 'a' of dtype: Duration('μs') and series '' of dtype: {A}
+List(Float*) List(Int64) List(Int32) List(UInt32) List(UInt64) List(Datetime) List(DatetimeZoned) List(Duration) List(Null) | Duration | allowed UInt32 many
+List(Float*) List(Int64) List(String) List(Int32) List(Time) List(Null) | Time | allowed UInt32 many
+List(Float*) List(Int64) List(String) List(Int32) List(UInt32) List(UInt64) List(Date) List(Datetime) List(DatetimeZoned) List(Null) | Date | allowed UInt32 many
+List(Float*) List(Int64) List(String) List(Int32) List(UInt32) List(UInt64) List(Date) List(Datetime) List(Duration) List(Null) | Datetime | allowed UInt32 many
+List(Float*) List(Int64) List(String) List(Int32) List(UInt32) List(UInt64) List(Date) List(DatetimeZoned) List(Duration) List(Null) | DatetimeZoned | allowed UInt32 many
+List(Float16) | Binary | refused rows: could not evaluate comparison between series 'a' of dtype: Float16 and series '' of dtype: {A}
+List(Float16) | String | refused rows: cannot compare string with numeric type (f16)
+List(Float32) | Binary | refused rows: could not evaluate comparison between series 'a' of dtype: Float32 and series '' of dtype: {A}
+List(Float32) | String | refused rows: cannot compare string with numeric type (f32)
+List(Float64) | Binary | refused rows: could not evaluate comparison between series 'a' of dtype: Float64 and series '' of dtype: {A}
+List(Float64) | String | refused rows: cannot compare string with numeric type (f64)
+List(Int*) List(UInt*) List(Float*) List(Boolean) List(Date) List(Datetime) List(DatetimeZoned) List(Duration) List(Null) List(Decimal) | UInt32 UInt64 | allowed UInt32 many
+List(Int*) List(UInt*) List(Float*) List(Boolean) List(Null) List(Decimal) | Int8 Int16 Int128 UInt8 UInt16 UInt128 | allowed UInt32 many
+List(Int*) List(UInt*) List(Float*) List(String) List(Boolean) List(Null) | Boolean | allowed UInt32 many
+List(Int*) List(UInt*) List(Float*) List(String) List(Null) List(Decimal) | Decimal | allowed UInt32 many
+List(Int128) | Binary Date Time | refused rows: could not evaluate comparison between series 'a' of dtype: Int128 and series '' of dtype: {A}
+List(Int128) | Datetime | refused rows: could not evaluate comparison between series 'a' of dtype: Int128 and series '' of dtype: Datetime('μs')
+List(Int128) | DatetimeZoned | refused rows: could not evaluate comparison between series 'a' of dtype: Int128 and series '' of dtype: Datetime('μs', 'UTC')
+List(Int128) | Duration | refused rows: could not evaluate comparison between series 'a' of dtype: Int128 and series '' of dtype: Duration('μs')
+List(Int128) | String | refused rows: cannot compare string with numeric type (i128)
+List(Int16) | Binary Date Time | refused rows: could not evaluate comparison between series 'a' of dtype: Int16 and series '' of dtype: {A}
+List(Int16) | Datetime | refused rows: could not evaluate comparison between series 'a' of dtype: Int16 and series '' of dtype: Datetime('μs')
+List(Int16) | DatetimeZoned | refused rows: could not evaluate comparison between series 'a' of dtype: Int16 and series '' of dtype: Datetime('μs', 'UTC')
+List(Int16) | Duration | refused rows: could not evaluate comparison between series 'a' of dtype: Int16 and series '' of dtype: Duration('μs')
+List(Int16) | String | refused rows: cannot compare string with numeric type (i16)
+List(Int32) | Binary | refused rows: could not evaluate comparison between series 'a' of dtype: Int32 and series '' of dtype: {A}
+List(Int32) | String | refused rows: cannot compare string with numeric type (i32)
+List(Int64) | Binary | refused rows: could not evaluate comparison between series 'a' of dtype: Int64 and series '' of dtype: {A}
+List(Int64) | String | refused rows: cannot compare string with numeric type (i64)
+List(Int8) | Binary Date Time | refused rows: could not evaluate comparison between series 'a' of dtype: Int8 and series '' of dtype: {A}
+List(Int8) | Datetime | refused rows: could not evaluate comparison between series 'a' of dtype: Int8 and series '' of dtype: Datetime('μs')
+List(Int8) | DatetimeZoned | refused rows: could not evaluate comparison between series 'a' of dtype: Int8 and series '' of dtype: Datetime('μs', 'UTC')
+List(Int8) | Duration | refused rows: could not evaluate comparison between series 'a' of dtype: Int8 and series '' of dtype: Duration('μs')
+List(Int8) | String | refused rows: cannot compare string with numeric type (i8)
+List(String) List(Binary) List(Boolean) List(Date) List(Time) List(Datetime) List(DatetimeZoned) List(Null) List(Decimal) | String | allowed UInt32 many
+List(String) List(Binary) List(Null) | Binary | allowed UInt32 many
+List(String) | Duration | refused rows: could not evaluate comparison between series 'a' of dtype: String and series '' of dtype: Duration('μs')
+List(String) | Int* UInt* Float* | refused rows: cannot compare string with numeric type ({a})
+List(Time) | Datetime | refused rows: could not evaluate comparison between series 'a' of dtype: Time and series '' of dtype: Datetime('μs')
+List(Time) | DatetimeZoned | refused rows: could not evaluate comparison between series 'a' of dtype: Time and series '' of dtype: Datetime('μs', 'UTC')
+List(Time) | Duration | refused rows: could not evaluate comparison between series 'a' of dtype: Time and series '' of dtype: Duration('μs')
+List(Time) | UInt* Int8 Int16 Int128 Binary Boolean Date Decimal | refused rows: could not evaluate comparison between series 'a' of dtype: Time and series '' of dtype: {A}
+List(UInt128) | Binary Date Time | refused rows: could not evaluate comparison between series 'a' of dtype: UInt128 and series '' of dtype: {A}
+List(UInt128) | Datetime | refused rows: could not evaluate comparison between series 'a' of dtype: UInt128 and series '' of dtype: Datetime('μs')
+List(UInt128) | DatetimeZoned | refused rows: could not evaluate comparison between series 'a' of dtype: UInt128 and series '' of dtype: Datetime('μs', 'UTC')
+List(UInt128) | Duration | refused rows: could not evaluate comparison between series 'a' of dtype: UInt128 and series '' of dtype: Duration('μs')
+List(UInt128) | String | refused rows: cannot compare string with numeric type (u128)
+List(UInt16) | Binary Date Time | refused rows: could not evaluate comparison between series 'a' of dtype: UInt16 and series '' of dtype: {A}
+List(UInt16) | Datetime | refused rows: could not evaluate comparison between series 'a' of dtype: UInt16 and series '' of dtype: Datetime('μs')
+List(UInt16) | DatetimeZoned | refused rows: could not evaluate comparison between series 'a' of dtype: UInt16 and series '' of dtype: Datetime('μs', 'UTC')
+List(UInt16) | Duration | refused rows: could not evaluate comparison between series 'a' of dtype: UInt16 and series '' of dtype: Duration('μs')
+List(UInt16) | String | refused rows: cannot compare string with numeric type (u16)
+List(UInt32) | Binary Time | refused rows: could not evaluate comparison between series 'a' of dtype: UInt32 and series '' of dtype: {A}
+List(UInt32) | String | refused rows: cannot compare string with numeric type (u32)
+List(UInt64) | Binary Time | refused rows: could not evaluate comparison between series 'a' of dtype: UInt64 and series '' of dtype: {A}
+List(UInt64) | String | refused rows: cannot compare string with numeric type (u64)
+List(UInt8) | Binary Date Time | refused rows: could not evaluate comparison between series 'a' of dtype: UInt8 and series '' of dtype: {A}
+List(UInt8) | Datetime | refused rows: could not evaluate comparison between series 'a' of dtype: UInt8 and series '' of dtype: Datetime('μs')
+List(UInt8) | DatetimeZoned | refused rows: could not evaluate comparison between series 'a' of dtype: UInt8 and series '' of dtype: Datetime('μs', 'UTC')
+List(UInt8) | Duration | refused rows: could not evaluate comparison between series 'a' of dtype: UInt8 and series '' of dtype: Duration('μs')
+List(UInt8) | String | refused rows: cannot compare string with numeric type (u8)
+Struct | * - List(*) Array(*) Null Struct | refused schema: expected List data type for list operation, got: Struct({'x': Int64, 'y': String})

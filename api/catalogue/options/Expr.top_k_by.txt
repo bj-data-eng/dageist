@@ -1,0 +1,3 @@
+= measured
+* | reverse=false | allowed {R} counted
+* | reverse=true | allowed {R} counted

@@ -1,0 +1,5 @@
+= measured+core
+* - Int* UInt* Float* | eager=false | refused rows: `cov` operation not supported for dtype `{r}`
+* | eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+Float* | eager=false | allowed {R} one
+Int* UInt* | eager=false | allowed Float64 one

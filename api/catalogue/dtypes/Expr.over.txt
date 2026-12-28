@@ -1,0 +1,8 @@
+= - | measured | -
+* | - | allowed {R} many
+= more_exprs | measured | measured
+* | * | allowed {R} many
+= order_by | measured | measured
+* | * | allowed {R} many
+= partition_by | measured | measured
+* | * | allowed {R} many

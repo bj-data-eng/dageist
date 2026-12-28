@@ -1,0 +1,4 @@
+= - | measured | -
+* - Int* UInt* Float* Decimal | - | refused rows: `round_sig_figs` operation not supported for dtype `{r}` (expected: numeric)
+Decimal | - | allowed Decimal(11, 2) many
+Int* UInt* Float* | - | allowed {R} many

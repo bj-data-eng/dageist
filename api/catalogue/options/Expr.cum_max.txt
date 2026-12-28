@@ -1,0 +1,5 @@
+= measured
+* - List(*) Null Struct Array(Int64) | reverse=false | allowed {R} many
+* - List(*) Null Struct Array(Int64) | reverse=true | allowed {R} many
+List(*) Null Struct Array(Int64) | reverse=false | refused rows: `cum_max` operation not supported for dtype `{r}`
+List(*) Null Struct Array(Int64) | reverse=true | refused rows: `cum_max` operation not supported for dtype `{r}`

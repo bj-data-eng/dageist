@@ -1,0 +1,4 @@
+= - | measured | -
+* - Int* UInt* Float* | - | refused rows: trigonometry operation not supported for dtype `{r}`
+Float16 Float32 | - | allowed {R} many
+Int* UInt* Float64 | - | allowed Float64 many

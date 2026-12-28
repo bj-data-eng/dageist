@@ -1,0 +1,5 @@
+= -
+- | how=full | allowed -
+- | how=inner | allowed -
+- | how=left | allowed -
+- | how=right | allowed -

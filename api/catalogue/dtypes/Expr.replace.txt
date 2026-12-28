@@ -1,0 +1,335 @@
+= new | measured+core | measured+core
+* - Int* UInt* Float* Datetime DatetimeZoned Duration Null Struct List(Datetime) Array(Datetime) | Duration | refused rows: casting from Duration('μs') to {R} not supported
+* - Int* UInt* Float* String Boolean Datetime DatetimeZoned Duration Null Struct Decimal List(Datetime) Array(Datetime) | Decimal | refused rows: casting from {A} to {R} not supported
+* - Int* UInt* Float* String Date Datetime DatetimeZoned Duration Null Struct List(Date) List(Datetime) Array(Datetime) | Date | refused rows: casting from {A} to {R} not supported
+* - Int* UInt* Float* String Date Time Datetime DatetimeZoned Duration Null Struct List(Datetime) Array(Datetime) | Datetime | refused rows: casting from Datetime('μs') to {R} not supported
+* - Int* UInt* Float* String Date Time Datetime DatetimeZoned Duration Null Struct List(Datetime) Array(Datetime) | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to {R} not supported
+* - Int* UInt* Float* String Time Datetime DatetimeZoned Duration Null Struct List(Datetime) Array(Datetime) | Time | refused rows: casting from {A} to {R} not supported
+* - List(*) Array(*) Int64 Datetime DatetimeZoned Duration Null Struct | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: '{R}')
+* - List(Binary) | List(Binary) | refused schema: lengths don't match: 'new' must be a scalar value in `replace`; use a literal or an aggregation such as `.item()`, `.first()` or, for a list, `.implode()`
+* - List(Boolean) | List(Boolean) | refused schema: lengths don't match: 'new' must be a scalar value in `replace`; use a literal or an aggregation such as `.item()`, `.first()` or, for a list, `.implode()`
+* - List(Date) | List(Date) | refused schema: lengths don't match: 'new' must be a scalar value in `replace`; use a literal or an aggregation such as `.item()`, `.first()` or, for a list, `.implode()`
+* - List(Datetime) | List(Datetime) | refused schema: lengths don't match: 'new' must be a scalar value in `replace`; use a literal or an aggregation such as `.item()`, `.first()` or, for a list, `.implode()`
+* - List(Float64) | List(Float64) | refused schema: lengths don't match: 'new' must be a scalar value in `replace`; use a literal or an aggregation such as `.item()`, `.first()` or, for a list, `.implode()`
+* - List(Int64) | List(Int64) | refused schema: lengths don't match: 'new' must be a scalar value in `replace`; use a literal or an aggregation such as `.item()`, `.first()` or, for a list, `.implode()`
+* - List(String) | List(String) | refused schema: lengths don't match: 'new' must be a scalar value in `replace`; use a literal or an aggregation such as `.item()`, `.first()` or, for a list, `.implode()`
+Array(Binary) | Binary | refused rows: casting from BinaryView to FixedSizeList(Field { name: "item", dtype: BinaryView, is_nullable: true, metadata: None }, 2) not supported
+Array(Binary) | Int* UInt* Float* Boolean | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: BinaryView, is_nullable: true, metadata: None }, 2) not supported
+Array(Binary) | Null Array(Int64) Array(Float64) Array(String) Array(Binary) Array(Boolean) | allowed {R} many
+Array(Binary) | String | refused rows: casting from Utf8View to FixedSizeList(Field { name: "item", dtype: BinaryView, is_nullable: true, metadata: None }, 2) not supported
+Array(Binary) | Struct | refused rows: casting from Int64 to FixedSizeList(Field { name: "item", dtype: BinaryView, is_nullable: true, metadata: None }, 2) not supported
+Array(Boolean) | Binary | refused rows: casting from BinaryView to FixedSizeList(Field { name: "item", dtype: Boolean, is_nullable: true, metadata: None }, 2) not supported
+Array(Boolean) | Boolean | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: {A}, is_nullable: true, metadata: None }, 2) not supported
+Array(Boolean) | Int* UInt* Float* | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: Boolean, is_nullable: true, metadata: None }, 2) not supported
+Array(Boolean) | Null Array(Int64) Array(Float64) Array(Boolean) | allowed {R} many
+Array(Boolean) | String | refused rows: casting from Utf8View to FixedSizeList(Field { name: "item", dtype: Boolean, is_nullable: true, metadata: None }, 2) not supported
+Array(Boolean) | Struct | refused rows: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Boolean, is_nullable: true, metadata: None }, 2) not supported
+Array(Date) | Binary | refused rows: casting from BinaryView to FixedSizeList(Field { name: "item", dtype: Int32, is_nullable: true, metadata: None }, 2) not supported
+Array(Date) | Int32 | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: {A}, is_nullable: true, metadata: None }, 2) not supported
+Array(Date) | String | refused rows: casting from Utf8View to FixedSizeList(Field { name: "item", dtype: Int32, is_nullable: true, metadata: None }, 2) not supported
+Array(Date) | Struct | refused rows: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int32, is_nullable: true, metadata: None }, 2) not supported
+Array(Date) | UInt* Float* Int8 Int16 Int64 Int128 Boolean | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: Int32, is_nullable: true, metadata: None }, 2) not supported
+Array(Datetime) | Date Time Decimal | refused rows: casting from {A} to Array(Datetime('μs'), 2) not supported
+Array(Datetime) | Datetime | refused rows: casting from Datetime('μs') to Array(Datetime('μs'), 2) not supported
+Array(Datetime) | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to Array(Datetime('μs'), 2) not supported
+Array(Datetime) | Duration | refused rows: casting from Duration('μs') to Array(Datetime('μs'), 2) not supported
+Array(Float64) | Binary | refused rows: casting from BinaryView to FixedSizeList(Field { name: "item", dtype: Float64, is_nullable: true, metadata: None }, 2) not supported
+Array(Float64) | Float64 | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: {A}, is_nullable: true, metadata: None }, 2) not supported
+Array(Float64) | Int* UInt* Float16 Float32 Boolean | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: Float64, is_nullable: true, metadata: None }, 2) not supported
+Array(Float64) | String | refused rows: casting from Utf8View to FixedSizeList(Field { name: "item", dtype: Float64, is_nullable: true, metadata: None }, 2) not supported
+Array(Float64) | Struct | refused rows: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Float64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) Array(Datetime) | Binary | refused rows: casting from BinaryView to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) Array(Datetime) | Int64 | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: {A}, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) Array(Datetime) | String | refused rows: casting from Utf8View to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) Array(Datetime) | Struct | refused rows: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) Array(Datetime) | UInt* Float* Int8 Int16 Int32 Int128 Boolean | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) Array(Float64) Array(Date) Array(Datetime) | Null Array(Int64) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | allowed {R} many
+Array(String) | Array(*) Null | allowed {R} many
+Array(String) | Binary | refused rows: casting from BinaryView to FixedSizeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }, 2) not supported
+Array(String) | Int* UInt* Float* Boolean | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }, 2) not supported
+Array(String) | String | refused rows: casting from Utf8View to FixedSizeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }, 2) not supported
+Array(String) | Struct | refused rows: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }, 2) not supported
+Binary | Array(Binary) | refused rows: cannot cast Array type (inner: '{R}', to: '{R}')
+Binary | Int* UInt* Float* String Binary Boolean Null | allowed {R} many
+Binary | Struct | refused rows: the schema says {R} and the rows give Struct(x: {R}, y: {R})
+Boolean | Array(Boolean) | refused rows: cannot cast Array type (inner: '{R}', to: '{R}')
+Boolean | Int* UInt* Float* Boolean Null Decimal | allowed {R} many
+Boolean | String Struct | refused rows: casting from Utf8View to Boolean not supported
+Date Datetime DatetimeZoned | Int* UInt* Float* Boolean Date Datetime DatetimeZoned Null | allowed {R} many
+Date | Array(Date) | refused rows: cannot cast Array type (inner: '{R}', to: '{R}')
+Date | Binary | refused rows: casting from BinaryView to Int32 not supported
+Date | String Struct | refused rows: casting from string to date is not supported. It was removed in Polars 2.0. Use `str.to_date()` instead.
+Datetime | Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: 'Datetime('μs')')
+Datetime | Array(Boolean) | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Datetime('μs')')
+Datetime | Array(Date) | refused rows: cannot cast Array type (inner: 'Date', to: 'Datetime('μs')')
+Datetime | Array(Datetime) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Datetime('μs')')
+Datetime | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Datetime('μs')')
+Datetime | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs')')
+Datetime | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'Datetime('μs')')
+Datetime | Decimal | refused rows: casting from {A} to Datetime('μs') not supported
+Datetime | Duration | refused rows: casting from Duration('μs') to Datetime('μs') not supported
+Datetime | String Struct | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime()` instead.
+Datetime | Time | refused rows: casting from {A} to Datetime('μs') not supported; consider using `dt.combine`
+DatetimeZoned | Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | Array(Boolean) | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | Array(Date) | refused rows: cannot cast Array type (inner: 'Date', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | Array(Datetime) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | Decimal | refused rows: casting from {A} to Datetime('μs', 'UTC') not supported
+DatetimeZoned | Duration | refused rows: casting from Duration('μs') to Datetime('μs', 'UTC') not supported
+DatetimeZoned | String Struct | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime(..., "time_zone=UTC")` instead.
+DatetimeZoned | Time | refused rows: casting from {A} to Datetime('μs', 'UTC') not supported; consider using `dt.combine`
+Decimal | Boolean | refused rows: casting from {A} to {R} not supported
+Decimal | Int* UInt* Float* Null Decimal | allowed {R} many
+Duration | Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: 'Duration('μs')')
+Duration | Array(Boolean) | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Duration('μs')')
+Duration | Array(Date) | refused rows: cannot cast Array type (inner: 'Date', to: 'Duration('μs')')
+Duration | Array(Datetime) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Duration('μs')')
+Duration | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Duration('μs')')
+Duration | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Duration('μs')')
+Duration | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'Duration('μs')')
+Duration | Date Decimal | refused rows: casting from {A} to Duration('μs') not supported
+Duration | Datetime | refused rows: casting from Datetime('μs') to Duration('μs') not supported
+Duration | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to Duration('μs') not supported
+Duration | Int* UInt* Float* Boolean Time Duration Null | allowed {R} many
+Float64 | Array(Float64) | refused rows: cannot cast Array type (inner: '{R}', to: '{R}')
+Int* UInt* Float* Binary Boolean Date Time Decimal | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: '{R}')
+Int* UInt* Float* Boolean Decimal | Binary | refused rows: casting from BinaryView to {R} not supported
+Int* UInt* Float* Duration Decimal | String | refused rows: conversion from `{a}` to `{r}` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Int* UInt* Float* Duration Decimal | Struct | refused rows: conversion from `{a}` to `{a}` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Int* UInt* Float* String Binary Boolean Date Time Decimal | Array(Datetime) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: '{R}')
+Int* UInt* Float* String Binary Boolean Time Decimal | Array(Date) | refused rows: cannot cast Array type (inner: 'Date', to: '{R}')
+Int* UInt* Float* String Binary Date Time Decimal | Array(Boolean) | refused rows: cannot cast Array type (inner: 'Boolean', to: '{R}')
+Int* UInt* Float* String Boolean Date Time Decimal | Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: '{R}')
+Int* UInt* Float* | * - List(*) Array(*) String Binary Struct | allowed {R} many
+Int* UInt* Float16 Float32 String Binary Boolean Date Time Decimal | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: '{R}')
+Int64 | Array(Int64) | refused rows: cannot cast Array type (inner: '{R}', to: '{R}')
+List(*) | Struct | refused rows: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+List(Binary) Array(Binary) | Array(Date) | refused rows: casting from Date to Binary not supported
+List(Binary) Array(Binary) | Array(Datetime) | refused rows: casting from Datetime('μs') to Binary not supported
+List(Binary) | Binary Null Array(Int64) List(Binary) Array(Float64) Array(String) Array(Binary) Array(Boolean) | allowed {R} many
+List(Boolean) Array(Boolean) | Array(Binary) | refused rows: casting from BinaryView to Boolean not supported
+List(Boolean) Array(Boolean) | Array(Date) | refused rows: casting from Date to Boolean not supported
+List(Boolean) Array(Boolean) | Array(Datetime) | refused rows: casting from Datetime('μs') to Boolean not supported
+List(Boolean) Array(Boolean) | Array(String) | refused rows: casting from Utf8View to Boolean not supported
+List(Boolean) | Binary | refused rows: casting from BinaryView to LargeList(Field { name: "item", dtype: Boolean, is_nullable: true, metadata: None }) not supported
+List(Boolean) | Boolean Null Array(Int64) List(Boolean) Array(Float64) Array(Boolean) | allowed {R} many
+List(Boolean) | Int* UInt* Float* | refused rows: casting from {A} to list type is not supported Hint: Use pl.list(expr) to turn the {A} column into a column of single-element lists.
+List(Date) Array(Date) | Array(Binary) | refused rows: casting from BinaryView to Int32 not supported
+List(Date) Array(Date) | Array(String) | refused rows: casting from string to date is not supported. It was removed in Polars 2.0. Use `str.to_date()` instead.
+List(Date) | Binary | refused rows: casting from BinaryView to LargeList(Field { name: "item", dtype: Int32, is_nullable: true, metadata: None }) not supported
+List(Date) | Date Null Array(Int64) List(Date) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | allowed {R} many
+List(Datetime) Array(Datetime) | Array(String) | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime()` instead.
+List(Datetime) | Date Time Decimal | refused rows: casting from {A} to List(Datetime('μs')) not supported
+List(Datetime) | Datetime Null Array(Int64) List(Datetime) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | allowed {R} many
+List(Datetime) | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to List(Datetime('μs')) not supported
+List(Datetime) | Duration | refused rows: casting from Duration('μs') to List(Datetime('μs')) not supported
+List(Float64) Array(Float64) | Array(Binary) | refused rows: casting from BinaryView to Float64 not supported
+List(Float64) Array(Float64) | Array(String) | refused rows: conversion from `str` to `f64` failed in column '' for 4 out of 6 values: ["1d", "2d", … "1d"]
+List(Float64) | Binary | refused rows: casting from BinaryView to LargeList(Field { name: "item", dtype: Float64, is_nullable: true, metadata: None }) not supported
+List(Float64) | Float64 Null Array(Int64) List(Float64) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | allowed {R} many
+List(Float64) | Int* UInt* Float16 Float32 Boolean | refused rows: casting from {A} to list type is not supported Hint: Use pl.list(expr) to turn the {A} column into a column of single-element lists.
+List(Int64) Array(Int64) List(Datetime) Array(Datetime) | Array(Binary) | refused rows: casting from BinaryView to Int64 not supported
+List(Int64) Array(Int64) | Array(String) | refused rows: conversion from `str` to `i64` failed in column '' for 4 out of 6 values: ["1d", "2d", … "1d"]
+List(Int64) List(Datetime) | Binary | refused rows: casting from BinaryView to LargeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }) not supported
+List(Int64) List(Float64) List(Binary) List(Boolean) List(Date) List(Datetime) | String | refused rows: casting from Utf8View to list type is not supported Hint: Use pl.list(expr) to turn the Utf8View column into a column of single-element lists.
+List(Int64) | Int64 Null List(Int64) Array(Int64) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | allowed {R} many
+List(Int64) | UInt* Float* Int8 Int16 Int32 Int128 Boolean | refused rows: casting from {A} to list type is not supported Hint: Use pl.list(expr) to turn the {A} column into a column of single-element lists.
+List(String) List(Binary) List(Date) List(Datetime) | Int* UInt* Float* Boolean | refused rows: casting from {A} to list type is not supported Hint: Use pl.list(expr) to turn the {A} column into a column of single-element lists.
+List(String) | Array(*) String Null List(String) | allowed {R} many
+List(String) | Binary | refused rows: casting from BinaryView to LargeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }) not supported
+Null | * - List(*) | refused rows: `old` input for `replace` must not contain duplicates
+String | * - List(*) Array(*) Duration Struct | allowed {R} many
+String | Array(String) | refused rows: cannot cast Array type (inner: '{R}', to: '{R}')
+String | Struct | refused rows: conversion from `{a}` to `{r}` failed in column 'b' for 1 out of 3 values: [{null,null}]
+Struct | Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: 'Struct({'x': Int64, 'y': String})')
+Struct | Array(Boolean) | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Struct({'x': Int64, 'y': String})')
+Struct | Array(Date) | refused rows: cannot cast Array type (inner: 'Date', to: 'Struct({'x': Int64, 'y': String})')
+Struct | Array(Datetime) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Struct({'x': Int64, 'y': String})')
+Struct | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Struct({'x': Int64, 'y': String})')
+Struct | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Struct({'x': Int64, 'y': String})')
+Struct | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'Struct({'x': Int64, 'y': String})')
+Struct | Date Time Decimal | refused rows: casting from {A} to Struct({'x': Int64, 'y': String}) not supported
+Struct | Datetime | refused rows: casting from Datetime('μs') to Struct({'x': Int64, 'y': String}) not supported
+Struct | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to Struct({'x': Int64, 'y': String}) not supported
+Struct | Duration | refused rows: casting from Duration('μs') to Struct({'x': Int64, 'y': String}) not supported
+Struct | Int* UInt* Float* String Binary Boolean | refused rows: must specify one field in the struct
+Struct | Null Struct | allowed {R} many
+Time Datetime DatetimeZoned Duration | Binary | refused rows: casting from BinaryView to Int64 not supported
+Time | Int* UInt* Float* Boolean Time Datetime DatetimeZoned Null | allowed {R} many
+Time | String Struct | refused rows: casting from string to {r} is not supported. It was removed in Polars 2.0. Use `str.to_time()` instead.
+= old | measured+core | measured+core
+* - Int* UInt* Float* Datetime DatetimeZoned Duration Struct List(Datetime) Array(Datetime) | Duration | refused rows: casting from Duration('μs') to {R} not supported
+* - Int* UInt* Float* String Boolean Datetime DatetimeZoned Duration Struct Decimal List(Datetime) Array(Datetime) | Decimal | refused rows: casting from {A} to {R} not supported
+* - Int* UInt* Float* String Date Datetime DatetimeZoned Duration Struct List(Date) List(Datetime) Array(Datetime) | Date | refused rows: casting from {A} to {R} not supported
+* - Int* UInt* Float* String Date Time Datetime DatetimeZoned Duration Struct List(Datetime) Array(Datetime) | Datetime | refused rows: casting from Datetime('μs') to {R} not supported
+* - Int* UInt* Float* String Date Time Datetime DatetimeZoned Duration Struct List(Datetime) Array(Datetime) | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to {R} not supported
+* - Int* UInt* Float* String Time Datetime DatetimeZoned Duration Struct List(Datetime) Array(Datetime) | Time | refused rows: casting from {A} to {R} not supported
+* - List(*) Array(*) Datetime DatetimeZoned Duration Struct | Array(Datetime) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: '{R}')
+* - List(*) Array(*) Float64 Datetime DatetimeZoned Duration Struct | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: '{R}')
+* - List(*) Array(*) Int64 Datetime DatetimeZoned Duration Struct | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: '{R}')
+* - List(*) Array(*) Null Struct Decimal | Boolean | allowed {R} many
+* - List(*) Array(*) Null Struct | Int* UInt* Float* | allowed {R} many
+* - List(Binary) | List(Binary) | refused schema: lengths don't match: 'old' must be a scalar value in `replace`; use a literal or an aggregation such as `.item()`, `.first()` or, for a list, `.implode()`
+* - List(Boolean) | List(Boolean) | refused schema: lengths don't match: 'old' must be a scalar value in `replace`; use a literal or an aggregation such as `.item()`, `.first()` or, for a list, `.implode()`
+* - List(Date) | List(Date) | refused schema: lengths don't match: 'old' must be a scalar value in `replace`; use a literal or an aggregation such as `.item()`, `.first()` or, for a list, `.implode()`
+* - List(Datetime) | List(Datetime) | refused schema: lengths don't match: 'old' must be a scalar value in `replace`; use a literal or an aggregation such as `.item()`, `.first()` or, for a list, `.implode()`
+* - List(Float64) | List(Float64) | refused schema: lengths don't match: 'old' must be a scalar value in `replace`; use a literal or an aggregation such as `.item()`, `.first()` or, for a list, `.implode()`
+* - List(Int64) | List(Int64) | refused schema: lengths don't match: 'old' must be a scalar value in `replace`; use a literal or an aggregation such as `.item()`, `.first()` or, for a list, `.implode()`
+* - List(String) | List(String) | refused schema: lengths don't match: 'old' must be a scalar value in `replace`; use a literal or an aggregation such as `.item()`, `.first()` or, for a list, `.implode()`
+* | Null | refused rows: `old` input for `replace` must not contain duplicates
+Array(Binary) | Binary | refused rows: casting from BinaryView to FixedSizeList(Field { name: "item", dtype: BinaryView, is_nullable: true, metadata: None }, 2) not supported
+Array(Binary) | Int* UInt* Float* Boolean | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: BinaryView, is_nullable: true, metadata: None }, 2) not supported
+Array(Binary) | String | refused rows: casting from Utf8View to FixedSizeList(Field { name: "item", dtype: BinaryView, is_nullable: true, metadata: None }, 2) not supported
+Array(Binary) | Struct | refused rows: casting from Int64 to FixedSizeList(Field { name: "item", dtype: BinaryView, is_nullable: true, metadata: None }, 2) not supported
+Array(Boolean) | Binary | refused rows: casting from BinaryView to FixedSizeList(Field { name: "item", dtype: Boolean, is_nullable: true, metadata: None }, 2) not supported
+Array(Boolean) | Boolean | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: {A}, is_nullable: true, metadata: None }, 2) not supported
+Array(Boolean) | Int* UInt* Float* | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: Boolean, is_nullable: true, metadata: None }, 2) not supported
+Array(Boolean) | String | refused rows: casting from Utf8View to FixedSizeList(Field { name: "item", dtype: Boolean, is_nullable: true, metadata: None }, 2) not supported
+Array(Boolean) | Struct | refused rows: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Boolean, is_nullable: true, metadata: None }, 2) not supported
+Array(Date) | Binary | refused rows: casting from BinaryView to FixedSizeList(Field { name: "item", dtype: Int32, is_nullable: true, metadata: None }, 2) not supported
+Array(Date) | Int32 | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: {A}, is_nullable: true, metadata: None }, 2) not supported
+Array(Date) | String | refused rows: casting from Utf8View to FixedSizeList(Field { name: "item", dtype: Int32, is_nullable: true, metadata: None }, 2) not supported
+Array(Date) | Struct | refused rows: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int32, is_nullable: true, metadata: None }, 2) not supported
+Array(Date) | UInt* Float* Int8 Int16 Int64 Int128 Boolean | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: Int32, is_nullable: true, metadata: None }, 2) not supported
+Array(Datetime) | Date Time Decimal | refused rows: casting from {A} to Array(Datetime('μs'), 2) not supported
+Array(Datetime) | Datetime | refused rows: casting from Datetime('μs') to Array(Datetime('μs'), 2) not supported
+Array(Datetime) | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to Array(Datetime('μs'), 2) not supported
+Array(Datetime) | Duration | refused rows: casting from Duration('μs') to Array(Datetime('μs'), 2) not supported
+Array(Float64) | Binary | refused rows: casting from BinaryView to FixedSizeList(Field { name: "item", dtype: Float64, is_nullable: true, metadata: None }, 2) not supported
+Array(Float64) | Float64 | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: {A}, is_nullable: true, metadata: None }, 2) not supported
+Array(Float64) | Int* UInt* Float16 Float32 Boolean | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: Float64, is_nullable: true, metadata: None }, 2) not supported
+Array(Float64) | String | refused rows: casting from Utf8View to FixedSizeList(Field { name: "item", dtype: Float64, is_nullable: true, metadata: None }, 2) not supported
+Array(Float64) | Struct | refused rows: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Float64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) Array(Datetime) | Binary | refused rows: casting from BinaryView to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) Array(Datetime) | Int64 | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: {A}, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) Array(Datetime) | String | refused rows: casting from Utf8View to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) Array(Datetime) | Struct | refused rows: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) Array(Datetime) | UInt* Float* Int8 Int16 Int32 Int128 Boolean | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(String) | Binary | refused rows: casting from BinaryView to FixedSizeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }, 2) not supported
+Array(String) | Int* UInt* Float* Boolean | refused rows: casting from {A} to FixedSizeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }, 2) not supported
+Array(String) | String | refused rows: casting from Utf8View to FixedSizeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }, 2) not supported
+Array(String) | Struct | refused rows: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }, 2) not supported
+Binary | Array(Binary) | refused rows: cannot cast Array type (inner: '{R}', to: '{R}')
+Binary | Struct | refused rows: datatypes of join keys don't match - `a`: {r} on left does not match `__POLARS_REPLACE_OLD`: struct {x: {r}, y: {r}} on right
+Boolean | Array(Boolean) | refused rows: cannot cast Array type (inner: '{R}', to: '{R}')
+Boolean | String Struct | refused rows: casting from Utf8View to Boolean not supported
+Date | Array(Date) | refused rows: cannot cast Array type (inner: '{R}', to: '{R}')
+Date | Binary | refused rows: casting from BinaryView to Int32 not supported
+Date | String Struct | refused rows: casting from string to date is not supported. It was removed in Polars 2.0. Use `str.to_date()` instead.
+Datetime | Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: 'Datetime('μs')')
+Datetime | Array(Boolean) | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Datetime('μs')')
+Datetime | Array(Date) | refused rows: cannot cast Array type (inner: 'Date', to: 'Datetime('μs')')
+Datetime | Array(Datetime) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Datetime('μs')')
+Datetime | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Datetime('μs')')
+Datetime | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs')')
+Datetime | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'Datetime('μs')')
+Datetime | Decimal | refused rows: casting from {A} to Datetime('μs') not supported
+Datetime | Duration | refused rows: casting from Duration('μs') to Datetime('μs') not supported
+Datetime | String Struct | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime()` instead.
+Datetime | Time | refused rows: casting from {A} to Datetime('μs') not supported; consider using `dt.combine`
+DatetimeZoned | Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | Array(Boolean) | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | Array(Date) | refused rows: cannot cast Array type (inner: 'Date', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | Array(Datetime) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'Datetime('μs', 'UTC')')
+DatetimeZoned | Decimal | refused rows: casting from {A} to Datetime('μs', 'UTC') not supported
+DatetimeZoned | Duration | refused rows: casting from Duration('μs') to Datetime('μs', 'UTC') not supported
+DatetimeZoned | String Struct | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime(..., "time_zone=UTC")` instead.
+DatetimeZoned | Time | refused rows: casting from {A} to Datetime('μs', 'UTC') not supported; consider using `dt.combine`
+Decimal | Boolean | refused rows: casting from {A} to {R} not supported
+Duration | Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: 'Duration('μs')')
+Duration | Array(Boolean) | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Duration('μs')')
+Duration | Array(Date) | refused rows: cannot cast Array type (inner: 'Date', to: 'Duration('μs')')
+Duration | Array(Datetime) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Duration('μs')')
+Duration | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Duration('μs')')
+Duration | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Duration('μs')')
+Duration | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'Duration('μs')')
+Duration | Date Decimal | refused rows: casting from {A} to Duration('μs') not supported
+Duration | Datetime | refused rows: casting from Datetime('μs') to Duration('μs') not supported
+Duration | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to Duration('μs') not supported
+Float64 | Array(Float64) | refused rows: cannot cast Array type (inner: '{R}', to: '{R}')
+Int* UInt* Float* Binary Boolean Date Time Null Decimal | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: '{R}')
+Int* UInt* Float* Boolean Decimal | Binary | refused rows: casting from BinaryView to {R} not supported
+Int* UInt* Float* Duration Decimal | Struct | refused rows: conversion from `{a}` to `{a}` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Int* UInt* Float* Duration Null Decimal | String | refused rows: conversion from `{a}` to `{r}` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+Int* UInt* Float* Duration | Duration | allowed {R} many
+Int* UInt* Float* String Binary Boolean Time Null Decimal | Array(Date) | refused rows: cannot cast Array type (inner: 'Date', to: '{R}')
+Int* UInt* Float* String Binary Date Time Null Decimal | Array(Boolean) | refused rows: cannot cast Array type (inner: 'Boolean', to: '{R}')
+Int* UInt* Float* String Boolean Date Time Null Decimal | Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: '{R}')
+Int* UInt* Float* String Boolean Decimal | Decimal | allowed {R} many
+Int* UInt* Float* String Date Datetime DatetimeZoned | Date | allowed {R} many
+Int* UInt* Float* String Date Time Datetime DatetimeZoned | Datetime DatetimeZoned | allowed {R} many
+Int* UInt* Float* String Time Duration | Time | allowed {R} many
+Int64 | Array(Int64) | refused rows: cannot cast Array type (inner: '{R}', to: '{R}')
+List(*) Array(*) | Array(Int64) Array(Float64) Array(Boolean) | allowed {R} many
+List(*) | Struct | refused rows: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+List(Binary) Array(Binary) | Array(Date) | refused rows: casting from Date to Binary not supported
+List(Binary) Array(Binary) | Array(Datetime) | refused rows: casting from Datetime('μs') to Binary not supported
+List(Binary) | Binary | refused rows: `new` input for `replace` must have the same length as `old` or have length 1
+List(Binary) | List(Binary) | allowed {R} many
+List(Boolean) Array(Boolean) | Array(Binary) | refused rows: casting from BinaryView to Boolean not supported
+List(Boolean) Array(Boolean) | Array(Date) | refused rows: casting from Date to Boolean not supported
+List(Boolean) Array(Boolean) | Array(Datetime) | refused rows: casting from Datetime('μs') to Boolean not supported
+List(Boolean) Array(Boolean) | Array(String) | refused rows: casting from Utf8View to Boolean not supported
+List(Boolean) | Binary | refused rows: casting from BinaryView to LargeList(Field { name: "item", dtype: Boolean, is_nullable: true, metadata: None }) not supported
+List(Boolean) | Boolean | refused rows: `new` input for `replace` must have the same length as `old` or have length 1
+List(Boolean) | Int* UInt* Float* | refused rows: casting from {A} to list type is not supported Hint: Use pl.list(expr) to turn the {A} column into a column of single-element lists.
+List(Boolean) | List(Boolean) | allowed {R} many
+List(Date) Array(Date) | Array(Binary) | refused rows: casting from BinaryView to Int32 not supported
+List(Date) Array(Date) | Array(String) | refused rows: casting from string to date is not supported. It was removed in Polars 2.0. Use `str.to_date()` instead.
+List(Date) | Binary | refused rows: casting from BinaryView to LargeList(Field { name: "item", dtype: Int32, is_nullable: true, metadata: None }) not supported
+List(Date) | Date | refused rows: `new` input for `replace` must have the same length as `old` or have length 1
+List(Date) | List(Date) | allowed {R} many
+List(Datetime) Array(Datetime) | Array(String) | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime()` instead.
+List(Datetime) | Date Time Decimal | refused rows: casting from {A} to List(Datetime('μs')) not supported
+List(Datetime) | Datetime | refused rows: `new` input for `replace` must have the same length as `old` or have length 1
+List(Datetime) | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to List(Datetime('μs')) not supported
+List(Datetime) | Duration | refused rows: casting from Duration('μs') to List(Datetime('μs')) not supported
+List(Datetime) | List(Datetime) | allowed {R} many
+List(Float64) Array(Float64) | Array(Binary) | refused rows: casting from BinaryView to Float64 not supported
+List(Float64) Array(Float64) | Array(String) | refused rows: conversion from `str` to `f64` failed in column '' for 4 out of 6 values: ["1d", "2d", … "1d"]
+List(Float64) | Binary | refused rows: casting from BinaryView to LargeList(Field { name: "item", dtype: Float64, is_nullable: true, metadata: None }) not supported
+List(Float64) | Float64 | refused rows: `new` input for `replace` must have the same length as `old` or have length 1
+List(Float64) | Int* UInt* Float16 Float32 Boolean | refused rows: casting from {A} to list type is not supported Hint: Use pl.list(expr) to turn the {A} column into a column of single-element lists.
+List(Float64) | List(Float64) | allowed {R} many
+List(Int64) Array(Int64) List(Datetime) Array(Datetime) | Array(Binary) | refused rows: casting from BinaryView to Int64 not supported
+List(Int64) Array(Int64) | Array(String) | refused rows: conversion from `str` to `i64` failed in column '' for 4 out of 6 values: ["1d", "2d", … "1d"]
+List(Int64) List(Datetime) | Binary | refused rows: casting from BinaryView to LargeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }) not supported
+List(Int64) List(Float64) List(Binary) List(Boolean) List(Date) List(Datetime) | String | refused rows: casting from Utf8View to list type is not supported Hint: Use pl.list(expr) to turn the Utf8View column into a column of single-element lists.
+List(Int64) List(String) Array(Int64) List(Float64) List(Date) List(Datetime) Array(Float64) Array(String) Array(Date) Array(Datetime) | Array(Date) Array(Datetime) | allowed {R} many
+List(Int64) | Int64 | refused rows: `new` input for `replace` must have the same length as `old` or have length 1
+List(Int64) | List(Int64) | allowed {R} many
+List(Int64) | UInt* Float* Int8 Int16 Int32 Int128 Boolean | refused rows: casting from {A} to list type is not supported Hint: Use pl.list(expr) to turn the {A} column into a column of single-element lists.
+List(String) List(Binary) Array(String) Array(Binary) | Array(String) Array(Binary) | allowed {R} many
+List(String) List(Binary) List(Date) List(Datetime) | Int* UInt* Float* Boolean | refused rows: casting from {A} to list type is not supported Hint: Use pl.list(expr) to turn the {A} column into a column of single-element lists.
+List(String) | Binary | refused rows: casting from BinaryView to LargeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }) not supported
+List(String) | List(String) | allowed {R} many
+List(String) | String | refused rows: `new` input for `replace` must have the same length as `old` or have length 1
+Null | Binary | refused rows: conversion from `{a}` to `{r}` failed in column 'b' for 2 out of 3 values: [b"1d", b"2d"]
+Null | Boolean | refused rows: conversion from `{a}` to `{r}` failed in column 'b' for 2 out of 3 values: [true, false]
+Null | Float* | refused rows: conversion from `{a}` to `{r}` failed in column 'b' for 2 out of 3 values: [1.0, 3.0]
+Null | Int* UInt* | refused rows: conversion from `{a}` to `{r}` failed in column 'b' for 2 out of 3 values: [1, 3]
+Null | Struct | refused rows: conversion from `{a}` to `{a}` failed in column 'b' for 4 out of 3 values: [{1,"a"}, {1,"a"}, … {3,"c"}]
+String Binary | String Binary | allowed {R} many
+String | Array(String) | refused rows: cannot cast Array type (inner: '{R}', to: '{R}')
+String | Struct | refused rows: conversion from `{a}` to `{r}` failed in column 'b' for 1 out of 3 values: [{null,null}]
+Struct | Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: 'Struct({'x': Int64, 'y': String})')
+Struct | Array(Boolean) | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Struct({'x': Int64, 'y': String})')
+Struct | Array(Date) | refused rows: cannot cast Array type (inner: 'Date', to: 'Struct({'x': Int64, 'y': String})')
+Struct | Array(Datetime) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Struct({'x': Int64, 'y': String})')
+Struct | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Struct({'x': Int64, 'y': String})')
+Struct | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Struct({'x': Int64, 'y': String})')
+Struct | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'Struct({'x': Int64, 'y': String})')
+Struct | Date Time Decimal | refused rows: casting from {A} to Struct({'x': Int64, 'y': String}) not supported
+Struct | Datetime | refused rows: casting from Datetime('μs') to Struct({'x': Int64, 'y': String}) not supported
+Struct | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to Struct({'x': Int64, 'y': String}) not supported
+Struct | Duration | refused rows: casting from Duration('μs') to Struct({'x': Int64, 'y': String}) not supported
+Struct | Int* UInt* Float* String Binary Boolean | refused rows: must specify one field in the struct
+Struct | Struct | allowed {R} many
+Time Datetime DatetimeZoned Duration | Binary | refused rows: casting from BinaryView to Int64 not supported
+Time | String Struct | refused rows: casting from string to {r} is not supported. It was removed in Polars 2.0. Use `str.to_time()` instead.

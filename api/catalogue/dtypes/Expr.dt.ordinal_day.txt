@@ -1,0 +1,3 @@
+= - | measured | -
+* - Date Datetime DatetimeZoned | - | refused rows: `ordinal_day` operation not supported for dtype `{r}`
+Date Datetime DatetimeZoned | - | allowed Int16 many

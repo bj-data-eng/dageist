@@ -1,0 +1,25 @@
+= measured
+* - Float64 | method=average, descending=false | allowed Float64 many
+* - Float64 | method=average, descending=true | allowed Float64 many
+* - UInt32 | method=dense, descending=false | allowed UInt32 many
+* - UInt32 | method=dense, descending=true | allowed UInt32 many
+* - UInt32 | method=max, descending=false | allowed UInt32 many
+* - UInt32 | method=max, descending=true | allowed UInt32 many
+* - UInt32 | method=min, descending=false | allowed UInt32 many
+* - UInt32 | method=min, descending=true | allowed UInt32 many
+* - UInt32 | method=ordinal, descending=false | allowed UInt32 many
+* - UInt32 | method=ordinal, descending=true | allowed UInt32 many
+* - UInt32 | method=random, descending=false | allowed UInt32 many
+* - UInt32 | method=random, descending=true | allowed UInt32 many
+Float64 | method=average, descending=false | allowed {R} many
+Float64 | method=average, descending=true | allowed {R} many
+UInt32 | method=dense, descending=false | allowed {R} many
+UInt32 | method=dense, descending=true | allowed {R} many
+UInt32 | method=max, descending=false | allowed {R} many
+UInt32 | method=max, descending=true | allowed {R} many
+UInt32 | method=min, descending=false | allowed {R} many
+UInt32 | method=min, descending=true | allowed {R} many
+UInt32 | method=ordinal, descending=false | allowed {R} many
+UInt32 | method=ordinal, descending=true | allowed {R} many
+UInt32 | method=random, descending=false | allowed {R} many
+UInt32 | method=random, descending=true | allowed {R} many

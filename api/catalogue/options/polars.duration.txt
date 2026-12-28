@@ -1,0 +1,7 @@
+= measured
+* - Int* UInt* Float* | time_unit=ms | refused schema: expected integer or float dtype, (got {r}) in input 0 of duration
+* - Int* UInt* Float* | time_unit=ns | refused schema: expected integer or float dtype, (got {r}) in input 0 of duration
+* - Int* UInt* Float* | time_unit=us | refused schema: expected integer or float dtype, (got {r}) in input 0 of duration
+Int* UInt* Float* | time_unit=ms | allowed Duration(ms) many
+Int* UInt* Float* | time_unit=ns | allowed Duration(ns) many
+Int* UInt* Float* | time_unit=us | allowed Duration(us) many

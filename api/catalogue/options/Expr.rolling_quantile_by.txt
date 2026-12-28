@@ -1,0 +1,217 @@
+= measured
+Array(Int64) | interpolation=equiprobable, closed=both | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=equiprobable, closed=left | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=equiprobable, closed=none | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=equiprobable, closed=right | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=higher, closed=both | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=higher, closed=left | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=higher, closed=none | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=higher, closed=right | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=linear, closed=both | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=linear, closed=left | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=linear, closed=none | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=linear, closed=right | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=lower, closed=both | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=lower, closed=left | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=lower, closed=none | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=lower, closed=right | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=midpoint, closed=both | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=midpoint, closed=left | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=midpoint, closed=none | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=midpoint, closed=right | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=nearest, closed=both | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=nearest, closed=left | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=nearest, closed=none | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=nearest, closed=right | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Binary | interpolation=equiprobable, closed=both | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=equiprobable, closed=left | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=equiprobable, closed=none | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=equiprobable, closed=right | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=higher, closed=both | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=higher, closed=left | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=higher, closed=none | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=higher, closed=right | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=linear, closed=both | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=linear, closed=left | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=linear, closed=none | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=linear, closed=right | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=lower, closed=both | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=lower, closed=left | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=lower, closed=none | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=lower, closed=right | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=midpoint, closed=both | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=midpoint, closed=left | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=midpoint, closed=none | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=midpoint, closed=right | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=nearest, closed=both | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=nearest, closed=left | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=nearest, closed=none | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=nearest, closed=right | refused rows: casting from BinaryView to Float64 not supported
+Date | interpolation=equiprobable, closed=both | allowed Datetime(us) many
+Date | interpolation=equiprobable, closed=left | allowed Datetime(us) many
+Date | interpolation=equiprobable, closed=none | allowed Datetime(us) many
+Date | interpolation=equiprobable, closed=right | allowed Datetime(us) many
+Date | interpolation=higher, closed=both | allowed Datetime(us) many
+Date | interpolation=higher, closed=left | allowed Datetime(us) many
+Date | interpolation=higher, closed=none | allowed Datetime(us) many
+Date | interpolation=higher, closed=right | allowed Datetime(us) many
+Date | interpolation=linear, closed=both | allowed Datetime(us) many
+Date | interpolation=linear, closed=left | allowed Datetime(us) many
+Date | interpolation=linear, closed=none | allowed Datetime(us) many
+Date | interpolation=linear, closed=right | allowed Datetime(us) many
+Date | interpolation=lower, closed=both | allowed Datetime(us) many
+Date | interpolation=lower, closed=left | allowed Datetime(us) many
+Date | interpolation=lower, closed=none | allowed Datetime(us) many
+Date | interpolation=lower, closed=right | allowed Datetime(us) many
+Date | interpolation=midpoint, closed=both | allowed Datetime(us) many
+Date | interpolation=midpoint, closed=left | allowed Datetime(us) many
+Date | interpolation=midpoint, closed=none | allowed Datetime(us) many
+Date | interpolation=midpoint, closed=right | allowed Datetime(us) many
+Date | interpolation=nearest, closed=both | allowed Datetime(us) many
+Date | interpolation=nearest, closed=left | allowed Datetime(us) many
+Date | interpolation=nearest, closed=none | allowed Datetime(us) many
+Date | interpolation=nearest, closed=right | allowed Datetime(us) many
+Float16 String Null | interpolation=equiprobable, closed=both | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=equiprobable, closed=left | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=equiprobable, closed=none | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=equiprobable, closed=right | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=higher, closed=both | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=higher, closed=left | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=higher, closed=none | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=higher, closed=right | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=linear, closed=both | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=linear, closed=left | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=linear, closed=none | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=linear, closed=right | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=lower, closed=both | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=lower, closed=left | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=lower, closed=none | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=lower, closed=right | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=midpoint, closed=both | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=midpoint, closed=left | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=midpoint, closed=none | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=midpoint, closed=right | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=nearest, closed=both | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=nearest, closed=left | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=nearest, closed=none | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float16 String Null | interpolation=nearest, closed=right | refused rows: unsupported data type: {r} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=equiprobable, closed=both | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=equiprobable, closed=left | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=equiprobable, closed=none | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=equiprobable, closed=right | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=higher, closed=both | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=higher, closed=left | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=higher, closed=none | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=higher, closed=right | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=linear, closed=both | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=linear, closed=left | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=linear, closed=none | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=linear, closed=right | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=lower, closed=both | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=lower, closed=left | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=lower, closed=none | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=lower, closed=right | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=midpoint, closed=both | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=midpoint, closed=left | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=midpoint, closed=none | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=midpoint, closed=right | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=nearest, closed=both | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=nearest, closed=left | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=nearest, closed=none | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=nearest, closed=right | allowed {R} many
+Int* UInt* Boolean Decimal | interpolation=equiprobable, closed=both | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=equiprobable, closed=left | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=equiprobable, closed=none | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=equiprobable, closed=right | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=higher, closed=both | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=higher, closed=left | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=higher, closed=none | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=higher, closed=right | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=linear, closed=both | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=linear, closed=left | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=linear, closed=none | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=linear, closed=right | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=lower, closed=both | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=lower, closed=left | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=lower, closed=none | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=lower, closed=right | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=midpoint, closed=both | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=midpoint, closed=left | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=midpoint, closed=none | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=midpoint, closed=right | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=nearest, closed=both | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=nearest, closed=left | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=nearest, closed=none | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=nearest, closed=right | allowed Float64 many
+List(Int64) | interpolation=equiprobable, closed=both | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=equiprobable, closed=left | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=equiprobable, closed=none | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=equiprobable, closed=right | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=higher, closed=both | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=higher, closed=left | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=higher, closed=none | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=higher, closed=right | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=linear, closed=both | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=linear, closed=left | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=linear, closed=none | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=linear, closed=right | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=lower, closed=both | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=lower, closed=left | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=lower, closed=none | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=lower, closed=right | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=midpoint, closed=both | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=midpoint, closed=left | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=midpoint, closed=none | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=midpoint, closed=right | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=nearest, closed=both | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=nearest, closed=left | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=nearest, closed=none | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=nearest, closed=right | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(String) | interpolation=equiprobable, closed=both | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=equiprobable, closed=left | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=equiprobable, closed=none | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=equiprobable, closed=right | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=higher, closed=both | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=higher, closed=left | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=higher, closed=none | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=higher, closed=right | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=linear, closed=both | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=linear, closed=left | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=linear, closed=none | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=linear, closed=right | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=lower, closed=both | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=lower, closed=left | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=lower, closed=none | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=lower, closed=right | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=midpoint, closed=both | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=midpoint, closed=left | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=midpoint, closed=none | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=midpoint, closed=right | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=nearest, closed=both | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=nearest, closed=left | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=nearest, closed=none | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=nearest, closed=right | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Struct | interpolation=equiprobable, closed=both | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=equiprobable, closed=left | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=equiprobable, closed=none | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=equiprobable, closed=right | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=higher, closed=both | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=higher, closed=left | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=higher, closed=none | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=higher, closed=right | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=linear, closed=both | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=linear, closed=left | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=linear, closed=none | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=linear, closed=right | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=lower, closed=both | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=lower, closed=left | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=lower, closed=none | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=lower, closed=right | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=midpoint, closed=both | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=midpoint, closed=left | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=midpoint, closed=none | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=midpoint, closed=right | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=nearest, closed=both | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=nearest, closed=left | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=nearest, closed=none | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=nearest, closed=right | refused rows: rolling-values-are-not-a-struct

@@ -1,0 +1,89 @@
+= measured
+* - String | cache=false, ambiguous=earliest | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | cache=false, ambiguous=latest | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | cache=false, ambiguous=null | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | cache=false, ambiguous=raise | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | cache=true, ambiguous=earliest | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | cache=true, ambiguous=latest | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | cache=true, ambiguous=null | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | cache=true, ambiguous=raise | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | exact=false, ambiguous=earliest | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | exact=false, ambiguous=latest | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | exact=false, ambiguous=null | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | exact=false, ambiguous=raise | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | exact=false, cache=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | exact=false, cache=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | exact=true, ambiguous=earliest | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | exact=true, ambiguous=latest | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | exact=true, ambiguous=null | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | exact=true, ambiguous=raise | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | exact=true, cache=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | exact=true, cache=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=ms, ambiguous=earliest | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=ms, ambiguous=latest | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=ms, ambiguous=null | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=ms, ambiguous=raise | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=ms, cache=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=ms, cache=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=ms, exact=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=ms, exact=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=ns, ambiguous=earliest | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=ns, ambiguous=latest | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=ns, ambiguous=null | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=ns, ambiguous=raise | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=ns, cache=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=ns, cache=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=ns, exact=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=ns, exact=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=us, ambiguous=earliest | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=us, ambiguous=latest | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=us, ambiguous=null | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=us, ambiguous=raise | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=us, cache=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=us, cache=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=us, exact=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | time_unit=us, exact=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+String | cache=false, ambiguous=earliest | allowed Datetime(us) many
+String | cache=false, ambiguous=latest | allowed Datetime(us) many
+String | cache=false, ambiguous=null | allowed Datetime(us) many
+String | cache=false, ambiguous=raise | allowed Datetime(us) many
+String | cache=true, ambiguous=earliest | allowed Datetime(us) many
+String | cache=true, ambiguous=latest | allowed Datetime(us) many
+String | cache=true, ambiguous=null | allowed Datetime(us) many
+String | cache=true, ambiguous=raise | allowed Datetime(us) many
+String | exact=false, ambiguous=earliest | allowed Datetime(us) many
+String | exact=false, ambiguous=latest | allowed Datetime(us) many
+String | exact=false, ambiguous=null | allowed Datetime(us) many
+String | exact=false, ambiguous=raise | allowed Datetime(us) many
+String | exact=false, cache=false | allowed Datetime(us) many
+String | exact=false, cache=true | allowed Datetime(us) many
+String | exact=true, ambiguous=earliest | allowed Datetime(us) many
+String | exact=true, ambiguous=latest | allowed Datetime(us) many
+String | exact=true, ambiguous=null | allowed Datetime(us) many
+String | exact=true, ambiguous=raise | allowed Datetime(us) many
+String | exact=true, cache=false | allowed Datetime(us) many
+String | exact=true, cache=true | allowed Datetime(us) many
+String | time_unit=ms, ambiguous=earliest | allowed Datetime(ms) many
+String | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
+String | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
+String | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
+String | time_unit=ms, cache=false | allowed Datetime(ms) many
+String | time_unit=ms, cache=true | allowed Datetime(ms) many
+String | time_unit=ms, exact=false | allowed Datetime(ms) many
+String | time_unit=ms, exact=true | allowed Datetime(ms) many
+String | time_unit=ns, ambiguous=earliest | allowed Datetime(ns) many
+String | time_unit=ns, ambiguous=latest | allowed Datetime(ns) many
+String | time_unit=ns, ambiguous=null | allowed Datetime(ns) many
+String | time_unit=ns, ambiguous=raise | allowed Datetime(ns) many
+String | time_unit=ns, cache=false | allowed Datetime(ns) many
+String | time_unit=ns, cache=true | allowed Datetime(ns) many
+String | time_unit=ns, exact=false | allowed Datetime(ns) many
+String | time_unit=ns, exact=true | allowed Datetime(ns) many
+String | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
+String | time_unit=us, ambiguous=latest | allowed Datetime(us) many
+String | time_unit=us, ambiguous=null | allowed Datetime(us) many
+String | time_unit=us, ambiguous=raise | allowed Datetime(us) many
+String | time_unit=us, cache=false | allowed Datetime(us) many
+String | time_unit=us, cache=true | allowed Datetime(us) many
+String | time_unit=us, exact=false | allowed Datetime(us) many
+String | time_unit=us, exact=true | allowed Datetime(us) many

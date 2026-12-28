@@ -1,0 +1,13 @@
+= measured
+* - Int* UInt* Float* | bias=false, center=false | refused rows: `rolling_skew` operation not supported for dtype `{r}`
+* - Int* UInt* Float* | bias=false, center=true | refused rows: `rolling_skew` operation not supported for dtype `{r}`
+* - Int* UInt* Float* | bias=true, center=false | refused rows: `rolling_skew` operation not supported for dtype `{r}`
+* - Int* UInt* Float* | bias=true, center=true | refused rows: `rolling_skew` operation not supported for dtype `{r}`
+Float* | bias=false, center=false | allowed {R} many
+Float* | bias=false, center=true | allowed {R} many
+Float* | bias=true, center=false | allowed {R} many
+Float* | bias=true, center=true | allowed {R} many
+Int* UInt* | bias=false, center=false | allowed Float64 many
+Int* UInt* | bias=false, center=true | allowed Float64 many
+Int* UInt* | bias=true, center=false | allowed Float64 many
+Int* UInt* | bias=true, center=true | allowed Float64 many

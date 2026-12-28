@@ -1,0 +1,3 @@
+= measured+core
+* | upcast=false | allowed {R} counted
+* | upcast=true | allowed {R} counted

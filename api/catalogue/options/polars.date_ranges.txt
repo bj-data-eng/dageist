@@ -1,0 +1,25 @@
+= measured
+* - Date Datetime DatetimeZoned Duration Struct | closed=both, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+* - Date Datetime DatetimeZoned Duration Struct | closed=left, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+* - Date Datetime DatetimeZoned Duration Struct | closed=none, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+* - Date Datetime DatetimeZoned Duration Struct | closed=right, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+* | closed=both, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | closed=left, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | closed=none, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | closed=right, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+Date | closed=both, eager=false | allowed List({R}) many
+Date | closed=left, eager=false | allowed List({R}) many
+Date | closed=none, eager=false | allowed List({R}) many
+Date | closed=right, eager=false | allowed List({R}) many
+Datetime DatetimeZoned | closed=both, eager=false | allowed List(Date) many
+Datetime DatetimeZoned | closed=left, eager=false | allowed List(Date) many
+Datetime DatetimeZoned | closed=none, eager=false | allowed List(Date) many
+Datetime DatetimeZoned | closed=right, eager=false | allowed List(Date) many
+Duration | closed=both, eager=false | refused schema: 'start' must be Date or Datetime, got Duration('μs')
+Duration | closed=left, eager=false | refused schema: 'start' must be Date or Datetime, got Duration('μs')
+Duration | closed=none, eager=false | refused schema: 'start' must be Date or Datetime, got Duration('μs')
+Duration | closed=right, eager=false | refused schema: 'start' must be Date or Datetime, got Duration('μs')
+Struct | closed=both, eager=false | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})
+Struct | closed=left, eager=false | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})
+Struct | closed=none, eager=false | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})
+Struct | closed=right, eager=false | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})

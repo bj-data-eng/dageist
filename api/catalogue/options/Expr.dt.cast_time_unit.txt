@@ -1,0 +1,11 @@
+= measured
+* - Datetime DatetimeZoned Duration | time_unit=ms | refused schema: expected duration or datetime, got {r}
+* - Datetime DatetimeZoned Duration | time_unit=ns | refused schema: expected duration or datetime, got {r}
+* - Datetime DatetimeZoned Duration | time_unit=us | refused schema: expected duration or datetime, got {r}
+Datetime DatetimeZoned Duration | time_unit=us | allowed {R} many
+Datetime | time_unit=ms | allowed Datetime(ms) many
+Datetime | time_unit=ns | allowed Datetime(ns) many
+DatetimeZoned | time_unit=ms | allowed Datetime(ms, UTC) many
+DatetimeZoned | time_unit=ns | allowed Datetime(ns, UTC) many
+Duration | time_unit=ms | allowed Duration(ms) many
+Duration | time_unit=ns | allowed Duration(ns) many

@@ -1,0 +1,97 @@
+= element | measured+core | measured+core
+* - Binary | Binary | refused schema: cannot cast losslessly from {a} to {r}
+* - Boolean | Boolean | refused schema: cannot cast losslessly from {a} to {r}
+* - Date | Date | refused schema: cannot cast losslessly from {a} to {r}
+* - Datetime DatetimeZoned | Datetime DatetimeZoned | refused schema: cannot cast losslessly from {a} to {r}
+* - Decimal | Decimal | refused schema: cannot cast losslessly from {a} to {r}
+* - Duration | Duration | refused schema: cannot cast losslessly from {a} to {r}
+* - Float* | Float16 | refused schema: cannot cast losslessly from {a} to {r}
+* - Float32 Float64 | Float32 | refused schema: cannot cast losslessly from {a} to {r}
+* - Float64 | Float64 | refused schema: cannot cast losslessly from {a} to {r}
+* - Int* Float* Decimal | Int8 | refused schema: cannot cast losslessly from {a} to {r}
+* - Int128 UInt64 UInt128 | UInt64 | refused schema: cannot cast losslessly from {a} to {r}
+* - Int128 | Int128 | refused schema: cannot cast losslessly from {a} to {r}
+* - Int16 Int32 Int64 Int128 Float32 Float64 Decimal | Int16 | refused schema: cannot cast losslessly from {a} to {r}
+* - Int32 Int64 Int128 Float64 | Int32 | refused schema: cannot cast losslessly from {a} to {r}
+* - Int32 Int64 Int128 UInt16 UInt32 UInt64 UInt128 Float32 Float64 Decimal | UInt16 | refused schema: cannot cast losslessly from {a} to {r}
+* - Int64 Int128 UInt32 UInt64 UInt128 Float64 | UInt32 | refused schema: cannot cast losslessly from {a} to {r}
+* - Int64 Int128 | Int64 | refused schema: cannot cast losslessly from {a} to {r}
+* - List(*) Array(*) | List(*) Array(*) | refused schema: cannot cast losslessly from {a} to {r}
+* - String | String | refused schema: cannot cast losslessly from {a} to {r}
+* - Struct | Struct | refused schema: cannot cast losslessly from {a} to {r}
+* - Time | Time | refused schema: cannot cast losslessly from {a} to {r}
+* - UInt* Float* Int16 Int32 Int64 Int128 Decimal | UInt8 | refused schema: cannot cast losslessly from {a} to {r}
+* - UInt128 Decimal | UInt128 | refused schema: cannot cast losslessly from {a} to {r}
+Binary | Binary Null | allowed UInt32 one
+Boolean | Boolean Null | allowed UInt32 one
+Date | Date Null | allowed UInt32 one
+Datetime DatetimeZoned | Datetime DatetimeZoned Null | allowed UInt32 one
+Decimal | Int8 Int16 UInt8 UInt16 Null Decimal | allowed UInt32 one
+Decimal | UInt128 | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+Duration | Duration Null | allowed UInt32 one
+Float16 | Int8 UInt8 Float16 Null | allowed UInt32 one
+Float32 | Int8 Int16 UInt8 UInt16 Float16 Float32 Null | allowed UInt32 one
+Float64 | Float* Int8 Int16 Int32 UInt8 UInt16 UInt32 Null | allowed UInt32 one
+Int128 | Int* UInt8 UInt16 UInt32 UInt64 Null | allowed UInt32 one
+Int16 | Int8 Int16 UInt8 Null | allowed UInt32 one
+Int32 | Int8 Int16 Int32 UInt8 UInt16 Null | allowed UInt32 one
+Int64 | Int8 Int16 Int32 Int64 UInt8 UInt16 UInt32 Null | allowed UInt32 one
+Int8 | Int8 Null | allowed UInt32 one
+List(Binary) Array(Binary) | List(Boolean) Array(Boolean) | refused schema: cannot cast losslessly from bool to binary
+List(Binary) Array(Binary) | List(Date) Array(Date) | refused schema: cannot cast losslessly from date to binary
+List(Binary) Array(Binary) | List(Datetime) Array(Datetime) | refused schema: cannot cast losslessly from datetime[μs] to binary
+List(Binary) Array(Binary) | List(Float64) Array(Float64) | refused schema: cannot cast losslessly from f64 to binary
+List(Binary) Array(Binary) | List(Int64) Array(Int64) | refused schema: cannot cast losslessly from i64 to binary
+List(Binary) Array(Binary) | List(String) Array(String) | refused schema: cannot cast losslessly from str to binary
+List(Binary) Array(Binary) | Null List(Binary) Array(Binary) | allowed UInt32 one
+List(Boolean) Array(Boolean) | List(Binary) Array(Binary) | refused schema: cannot cast losslessly from binary to bool
+List(Boolean) Array(Boolean) | List(Date) Array(Date) | refused schema: cannot cast losslessly from date to bool
+List(Boolean) Array(Boolean) | List(Datetime) Array(Datetime) | refused schema: cannot cast losslessly from datetime[μs] to bool
+List(Boolean) Array(Boolean) | List(Float64) Array(Float64) | refused schema: cannot cast losslessly from f64 to bool
+List(Boolean) Array(Boolean) | List(Int64) Array(Int64) | refused schema: cannot cast losslessly from i64 to bool
+List(Boolean) Array(Boolean) | List(String) Array(String) | refused schema: cannot cast losslessly from str to bool
+List(Boolean) Array(Boolean) | Null List(Boolean) Array(Boolean) | allowed UInt32 one
+List(Date) Array(Date) | List(Binary) Array(Binary) | refused schema: cannot cast losslessly from binary to date
+List(Date) Array(Date) | List(Boolean) Array(Boolean) | refused schema: cannot cast losslessly from bool to date
+List(Date) Array(Date) | List(Datetime) Array(Datetime) | refused schema: cannot cast losslessly from datetime[μs] to date
+List(Date) Array(Date) | List(Float64) Array(Float64) | refused schema: cannot cast losslessly from f64 to date
+List(Date) Array(Date) | List(Int64) Array(Int64) | refused schema: cannot cast losslessly from i64 to date
+List(Date) Array(Date) | List(String) Array(String) | refused schema: cannot cast losslessly from str to date
+List(Date) Array(Date) | Null List(Date) Array(Date) | allowed UInt32 one
+List(Datetime) Array(Datetime) | List(Binary) Array(Binary) | refused schema: cannot cast losslessly from binary to datetime[μs]
+List(Datetime) Array(Datetime) | List(Boolean) Array(Boolean) | refused schema: cannot cast losslessly from bool to datetime[μs]
+List(Datetime) Array(Datetime) | List(Date) Array(Date) | refused schema: cannot cast losslessly from date to datetime[μs]
+List(Datetime) Array(Datetime) | List(Float64) Array(Float64) | refused schema: cannot cast losslessly from f64 to datetime[μs]
+List(Datetime) Array(Datetime) | List(Int64) Array(Int64) | refused schema: cannot cast losslessly from i64 to datetime[μs]
+List(Datetime) Array(Datetime) | List(String) Array(String) | refused schema: cannot cast losslessly from str to datetime[μs]
+List(Datetime) Array(Datetime) | Null List(Datetime) Array(Datetime) | allowed UInt32 one
+List(Float64) Array(Float64) | List(Binary) Array(Binary) | refused schema: cannot cast losslessly from binary to f64
+List(Float64) Array(Float64) | List(Boolean) Array(Boolean) | refused schema: cannot cast losslessly from bool to f64
+List(Float64) Array(Float64) | List(Date) Array(Date) | refused schema: cannot cast losslessly from date to f64
+List(Float64) Array(Float64) | List(Datetime) Array(Datetime) | refused schema: cannot cast losslessly from datetime[μs] to f64
+List(Float64) Array(Float64) | List(Int64) Array(Int64) | refused schema: cannot cast losslessly from i64 to f64
+List(Float64) Array(Float64) | List(String) Array(String) | refused schema: cannot cast losslessly from str to f64
+List(Float64) Array(Float64) | Null List(Float64) Array(Float64) | allowed UInt32 one
+List(Int64) Array(Int64) | List(Binary) Array(Binary) | refused schema: cannot cast losslessly from binary to i64
+List(Int64) Array(Int64) | List(Boolean) Array(Boolean) | refused schema: cannot cast losslessly from bool to i64
+List(Int64) Array(Int64) | List(Date) Array(Date) | refused schema: cannot cast losslessly from date to i64
+List(Int64) Array(Int64) | List(Datetime) Array(Datetime) | refused schema: cannot cast losslessly from datetime[μs] to i64
+List(Int64) Array(Int64) | List(Float64) Array(Float64) | refused schema: cannot cast losslessly from f64 to i64
+List(Int64) Array(Int64) | List(String) Array(String) | refused schema: cannot cast losslessly from str to i64
+List(Int64) Array(Int64) | Null List(Int64) Array(Int64) | allowed UInt32 one
+List(String) Array(String) | List(Binary) Array(Binary) | refused schema: cannot cast losslessly from binary to str
+List(String) Array(String) | List(Boolean) Array(Boolean) | refused schema: cannot cast losslessly from bool to str
+List(String) Array(String) | List(Date) Array(Date) | refused schema: cannot cast losslessly from date to str
+List(String) Array(String) | List(Datetime) Array(Datetime) | refused schema: cannot cast losslessly from datetime[μs] to str
+List(String) Array(String) | List(Float64) Array(Float64) | refused schema: cannot cast losslessly from f64 to str
+List(String) Array(String) | List(Int64) Array(Int64) | refused schema: cannot cast losslessly from i64 to str
+List(String) Array(String) | Null List(String) Array(String) | allowed UInt32 one
+Null | Null | allowed UInt32 one
+String | String Null | allowed UInt32 one
+Struct | Null Struct | allowed UInt32 one
+Time | Time Null | allowed UInt32 one
+UInt128 | UInt* Null | allowed UInt32 one
+UInt16 | UInt8 UInt16 Null | allowed UInt32 one
+UInt32 | UInt8 UInt16 UInt32 Null | allowed UInt32 one
+UInt64 | UInt8 UInt16 UInt32 UInt64 Null | allowed UInt32 one
+UInt8 | UInt8 Null | allowed UInt32 one

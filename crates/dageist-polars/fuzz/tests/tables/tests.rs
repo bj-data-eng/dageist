@@ -8,6 +8,8 @@ mod bound;
 mod broadcast;
 #[path = "build.rs"]
 mod build;
+#[path = "folder.rs"]
+mod folder;
 #[path = "generate.rs"]
 mod generate;
 #[path = "local.rs"]
@@ -24,3 +26,5 @@ mod rebuilt;
 mod sample;
 #[path = "siblings.rs"]
 mod siblings;
+#[path = "write.rs"]
+mod write;

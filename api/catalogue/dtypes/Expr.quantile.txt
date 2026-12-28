@@ -1,0 +1,10 @@
+= quantile | measured | measured
+* | * - List(*) Int* UInt* Float* Null Struct Array(Int64) Decimal | refused schema: expected expression of dtype 'numeric' for quantile, got '{a}'
+* | Array(Int64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+* | List(*) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+* | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
+* | Struct | refused schema: must specify one field in the struct
+Date | Int* UInt* Float* Decimal | allowed Datetime(us) one
+Float16 Float32 Time Datetime DatetimeZoned Duration Null | Int* UInt* Float* Decimal | allowed {R} one
+Int* UInt* Float64 Boolean Decimal | Int* UInt* Float* Decimal | allowed Float64 one
+List(*) String Binary Struct Array(Int64) | Int* UInt* Float* Decimal | refused schema: `quantile` operation not supported for dtype `{r}`

@@ -1,0 +1,7 @@
+= measured
+* - Int* UInt* Float* Decimal | mode=half_away_from_zero | refused rows: rounding ('half_away_from_zero') operation not supported for dtype `{r}` (expected: numeric)
+* - Int* UInt* Float* Decimal | mode=half_to_even | refused rows: rounding ('half_to_even') operation not supported for dtype `{r}` (expected: numeric)
+Decimal | mode=half_away_from_zero | allowed Decimal(11, 2) many
+Decimal | mode=half_to_even | allowed Decimal(11, 2) many
+Int* UInt* Float* | mode=half_away_from_zero | allowed {R} many
+Int* UInt* Float* | mode=half_to_even | allowed {R} many

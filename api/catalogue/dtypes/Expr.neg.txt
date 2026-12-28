@@ -1,0 +1,3 @@
+= - | measured | -
+* - Float* Int8 Int16 Int32 Int64 Duration Decimal | - | refused rows: `neg` operation not supported for dtype `{r}`
+Float* Int8 Int16 Int32 Int64 Duration Decimal | - | allowed {R} many

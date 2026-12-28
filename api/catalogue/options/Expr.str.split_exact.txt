@@ -1,0 +1,5 @@
+= measured
+* - String | inclusive=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | inclusive=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+String | inclusive=false | allowed Struct(field_0: {R}, field_1: {R}, field_2: {R}) many
+String | inclusive=true | allowed Struct(field_0: {R}, field_1: {R}, field_2: {R}) many

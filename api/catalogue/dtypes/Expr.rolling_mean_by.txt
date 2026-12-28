@@ -1,0 +1,12 @@
+= by | measured | measured
+* - List(*) Binary Struct Array(Int64) | * - Int32 Int64 UInt32 UInt64 Date Time Datetime DatetimeZoned Duration | refused rows: unsupported data type: {a} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+* - List(*) Binary Struct Array(Int64) | Time Duration | refused rows: in `rolling_*_by` operation, `by` argument of dtype `{a}` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
+Array(Int64) | * | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Binary | * | refused rows: casting from BinaryView to Float64 not supported
+Date | Int32 Int64 UInt32 UInt64 Date Datetime DatetimeZoned | allowed Datetime(us) many
+Float16 String Null | Int32 Int64 UInt32 UInt64 Date Datetime DatetimeZoned | refused rows: the schema says {R} and the rows give Float64
+Float32 Time Datetime DatetimeZoned Duration | Int32 Int64 UInt32 UInt64 Date Datetime DatetimeZoned | allowed {R} many
+Int* UInt* Float64 Boolean Decimal | Int32 Int64 UInt32 UInt64 Date Datetime DatetimeZoned | allowed Float64 many
+List(Int64) | * | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(String) | * | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Struct | * | refused rows: rolling-values-are-not-a-struct

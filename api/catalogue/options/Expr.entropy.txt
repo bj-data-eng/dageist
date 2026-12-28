@@ -1,0 +1,7 @@
+= measured
+* - Int* UInt* Float* Boolean Decimal | normalize=false | refused schema: `entropy` operation not supported for dtype `{r}` as argument 0
+* - Int* UInt* Float* Boolean Decimal | normalize=true | refused schema: `entropy` operation not supported for dtype `{r}` as argument 0
+Float* | normalize=false | allowed {R} one
+Float* | normalize=true | allowed {R} one
+Int* UInt* Boolean Decimal | normalize=false | allowed Float64 one
+Int* UInt* Boolean Decimal | normalize=true | allowed Float64 one

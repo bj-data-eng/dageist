@@ -1,0 +1,2 @@
+= - | measured+core | -
+* | - | allowed {R} many

@@ -1,0 +1,22 @@
+= - | - | -
+- | - | allowed List(Time) one
+= end | - | measured
+- | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Time')
+- | Binary | refused rows: casting from BinaryView to Int64 not supported
+- | Date Decimal | refused rows: casting from {A} to Time not supported
+- | Duration | refused rows: casting from Duration('μs') to Time not supported
+- | Int* UInt* Float* Boolean Time Datetime DatetimeZoned Null | allowed List(Time) many
+- | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Time')
+- | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Time')
+- | String | refused rows: casting from string to time is not supported. It was removed in Polars 2.0. Use `{a}.to_time()` instead.
+- | Struct | refused rows: time-range-bound-is-no-struct: `end` `Struct`
+= start | - | measured
+- | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Time')
+- | Binary | refused rows: casting from BinaryView to Int64 not supported
+- | Date Decimal | refused rows: casting from {A} to Time not supported
+- | Duration | refused rows: casting from Duration('μs') to Time not supported
+- | Int* UInt* Float* Boolean Time Datetime DatetimeZoned Null | allowed List(Time) many
+- | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Time')
+- | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Time')
+- | String | refused rows: casting from string to time is not supported. It was removed in Polars 2.0. Use `{a}.to_time()` instead.
+- | Struct | refused rows: time-range-bound-is-no-struct: `start` `Struct`

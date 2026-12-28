@@ -1,0 +1,20 @@
+= - | all | -
+* - List(*) Datetime DatetimeZoned Duration Struct Array(Datetime) Array(DatetimeZoned) Array(Duration) | - | refused schema: expected List data type for list operation, got: {R}
+Array(Datetime) | - | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)
+Array(DatetimeZoned) | - | refused schema: expected List data type for list operation, got: Array(Datetime('μs', 'UTC'), 2)
+Array(Duration) | - | refused schema: expected List data type for list operation, got: Array(Duration('μs'), 2)
+Datetime | - | refused schema: expected List data type for list operation, got: Datetime('μs')
+DatetimeZoned | - | refused schema: expected List data type for list operation, got: Datetime('μs', 'UTC')
+Duration | - | refused schema: expected List data type for list operation, got: Duration('μs')
+List(Binary) | - | refused rows: the schema says Binary and the rows give Float64
+List(Date) | - | refused rows: variance of type date is not supported
+List(Datetime) | - | refused rows: variance of type datetime[μs] is not supported
+List(DatetimeZoned) | - | refused rows: variance of type datetime[μs, UTC] is not supported
+List(Duration) | - | refused schema: operation `var` is not supported for `duration[μs]`
+List(Float16) | - | allowed Float16 many
+List(Float32) | - | allowed Float32 many
+List(Int*) List(UInt*) List(Float64) List(Boolean) List(Decimal) | - | allowed Float64 many
+List(Null) | - | refused rows: the schema says Null and the rows give Float64
+List(String) | - | refused rows: the schema says String and the rows give Float64
+List(Time) | - | refused rows: variance of type time is not supported
+Struct | - | refused schema: expected List data type for list operation, got: Struct({'x': Int64, 'y': String})

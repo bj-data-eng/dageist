@@ -1,0 +1,20 @@
+= patterns | measured | measured
+* - List(*) String | List(Int64) | refused schema: str.replace_many operation not supported for dtypes `{r}`, `{a}` and `list[str]`
+* - String List(String) | List(String) | refused schema: str.replace_many operation not supported for dtypes `{r}`, `{a}` and `{a}`
+* | * - List(*) String | refused schema: `str.replace_many` with a flat {a} datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+* | String | refused schema: `{a}.replace_many` with a flat {a} datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+List(Int64) | List(Int64) | refused schema: str.replace_many operation not supported for dtypes `{r}`, `{r}` and `list[str]`
+List(String) | List(Int64) | refused schema: str.replace_many operation not supported for dtypes `{r}`, `{a}` and `{r}`
+List(String) | List(String) | refused schema: str.replace_many operation not supported for dtypes `{r}`, `{r}` and `{r}`
+String | List(Int64) | refused schema: {r}.replace_many operation not supported for dtypes `{r}`, `{a}` and `list[{r}]`
+String | List(String) | allowed {R} many
+= replace_with | measured | measured
+* - List(*) String | List(Int64) | refused schema: str.replace_many operation not supported for dtypes `{r}`, `list[str]` and `{a}`
+* - String List(String) | List(String) | refused schema: str.replace_many operation not supported for dtypes `{r}`, `{a}` and `{a}`
+* | * - List(*) String | refused schema: `str.replace_many` with a flat {a} datatype as replacement is invalid. Use `implode` to wrap the string value into a list.
+* | String | refused schema: `{a}.replace_many` with a flat {a} datatype as replacement is invalid. Use `implode` to wrap the string value into a list.
+List(Int64) | List(Int64) | refused schema: str.replace_many operation not supported for dtypes `{r}`, `list[str]` and `{r}`
+List(String) | List(Int64) | refused schema: str.replace_many operation not supported for dtypes `{r}`, `{r}` and `{a}`
+List(String) | List(String) | refused schema: str.replace_many operation not supported for dtypes `{r}`, `{r}` and `{r}`
+String | List(Int64) | refused schema: {r}.replace_many operation not supported for dtypes `{r}`, `list[{r}]` and `{a}`
+String | List(String) | allowed {R} many

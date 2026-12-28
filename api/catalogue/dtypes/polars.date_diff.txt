@@ -1,0 +1,6 @@
+= end | - | measured
+- | * - Date Time Datetime DatetimeZoned Null | refused rows: `date_diff` expects Date, Datetime or Time inputs, got {a}
+- | Date Time Datetime DatetimeZoned Null | allowed Int64 many
+= start | - | measured
+- | * - Date Time Datetime DatetimeZoned Null | refused rows: `date_diff` expects Date, Datetime or Time inputs, got {a}
+- | Date Time Datetime DatetimeZoned Null | allowed Int64 many

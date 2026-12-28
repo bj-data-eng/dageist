@@ -1,0 +1,6 @@
+= - | measured | -
+* - Int* UInt* Float* Boolean Duration Null Decimal | - | refused schema: `sum` operation not supported for dtype `{r}`
+Boolean | - | allowed UInt32 one
+Decimal | - | allowed Decimal(38, 2) one
+Float* Int32 Int64 Int128 UInt32 UInt64 UInt128 Duration Null | - | allowed {R} one
+Int8 Int16 UInt8 UInt16 | - | allowed Int64 one

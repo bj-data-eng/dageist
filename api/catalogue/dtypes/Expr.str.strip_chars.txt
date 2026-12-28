@@ -1,0 +1,7 @@
+= - | measured | -
+* - String | - | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+String | - | allowed {R} many
+= characters | measured | measured
+* - String | * | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+String | * - String Null | refused rows: invalid series dtype: expected `{R}`, got `{a}` for series with name `b`
+String | String Null | allowed {R} many

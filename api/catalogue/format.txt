@@ -1,0 +1,351 @@
+# The tables of allowed combinations
+#
+# Polars: the release py-2.2.0 at the commit 08b2814ce6386c0efe0fea512912353f42a8b7b6 of vendor/polars.
+# Generated from the catalogue and Polars by the `tables` target of `dageist-polars-fuzz`,
+# `allowed::tests::artifacts::the_committed_tables_are_what_polars_gives`, with Polars on
+# one thread, so that a reason that depends on which of two failures comes first is the
+# same every time, in the Cargo profile `measure`, which builds Polars as its release
+# does: optimised, without debug assertions or overflow checks. Do not edit.
+# To refresh after a change of the catalogue or of Polars:
+#   DAGEIST_REFRESH_TABLES=1 cargo test --offline --locked --profile measure -p dageist-polars-fuzz \
+#     --test tables allowed::tests::artifacts
+# See .agents/skills/dageist-catalogue/references/refresh-the-tables.md.
+#
+# THE FORM OF THE FILES
+#
+# A combination is one line of text with fields separated by ` | `, the last of them free
+# text. `counts.txt` has one line for each combination of the counts. The folders `dtypes/`,
+# `contexts/` and `options/` have one file for each entry, whose lines each stand for many
+# combinations. In these files, a line that starts with `= ` heads a block, and the lines
+# below it, up to the next head, belong to it. The lines of a block are sorted.
+#
+#   dtypes/<entry>.txt
+#     = parameter | receivers | arguments
+#     set of receivers | set of arguments | outcome
+#     Each receiver of the set, beside each argument of the set, has the outcome.
+#
+#   options/<entry>.txt
+#     = receivers
+#     set of receivers | options | outcome
+#     Each receiver of the set, with the options, has the outcome.
+#
+#   contexts/<entry>.txt
+#     = entry, with its form | receiver | argument | contexts
+#     set of contexts | expression_end | rules | outcome
+#     Each context of the set has the outcome. An expression_end of `both` is that of
+#     `continues` and that of `ends`.
+#
+# The head of a block names its classes: `-` for no class; `measured`, `measured+core` or
+# `all`, the lists of classes that a method is measured on, with `-, ` before where the
+# block has lines with no class too; or else a set of the classes. `classes.txt` lists the
+# classes of each list and the contexts as they were measured, so the files say the same
+# combinations when the catalogue measures more. A new class or context joins a list there
+# and changes no head. A set of classes is `*`, every class of its head; `* - ` and the
+# classes that it leaves out; or the classes themselves, a space between two. A class is
+# written without its parameters, such as `Int64`, `DatetimeZoned`, `Duration`, `Decimal`,
+# `Struct`, `List(String)` and `Array(Int8)`. `Int*`, `UInt*` and `Float*` stand for the
+# integers of one sign and the floats, `List(Int*)` and `Array(Float*)` for the lists and
+# arrays of them, and `List(*)` and `Array(*)` for every list and array, each for those of
+# the classes of the head. A set of contexts is written likewise, `; ` between two names, and
+# `*` there stands for the contexts that `classes.txt` lists.
+#
+# In an outcome of `dtypes/` and `options/`, `{R}` stands for the receiver's class as the
+# tables write it, such as `Datetime(us)`, and `{r}` for the same class as Polars' messages
+# write it, such as `datetime[μs]`; `{A}` and `{a}` stand for the argument's class.
+#
+# THE OUTCOMES
+#
+# An outcome is `allowed <dtype of the result> <one|many>` (`-` for a step), or
+# `refused <stage>: <Polars' reason>`. A combination is allowed only when Polars resolved
+# its schema, ran it on three rows that include a null, or on the rows of its own that
+# are named below, and ran it on a table with no rows.
+# The stage is where Polars refused it: `schema`; `rows`, when the schema resolved and
+# the rows were refused; or `empty`, when only the table with no rows was. `one` is a
+# value for the three rows together, `many` any other number. A reason is Polars' message
+# up to its first blank line, on one line.
+#
+# Where Polars refuses a dtype of an entry on the three rows, the entry is measured on rows of
+# its own: `str.json_decode` on the JSON `null`, `interpolate` on a column with no null,
+# `item` on the first value of the column, which is one value on each table, the empty one too,
+# `list.item` on lists of one value, and `interpolate_by` by a key with no null.
+#
+# THE DTYPE TABLE
+#
+# A combination is: entry | parameter | receiver | argument | outcome.
+#
+# An expression method is run in `select` on a column `a` of the receiver dtype. With
+# `-` for the parameter and the argument, every parameter is at its default. Otherwise
+# the parameter is given a column `b` of the argument dtype, or, where Polars takes one
+# value only (`shift`'s `n` and `fill_value`), the number 1 of that dtype, and the others are at
+# their defaults. `over` is given `partition_by` unless that or `order_by` is the
+# parameter, each of which it takes alone, and `*more_exprs` extends `partition_by`. A
+# cast is given the dtype of its receiver and a reinterpretation `signed=true`. A
+# replacement is given what it replaces and
+# what replaces it, a column `a` of the receiver's dtype for the one that is not tested,
+# and a strict one a default, `a` where `old` is tested and `b` otherwise, so that a value
+# it does not list is not refused; an interval is given `a` for the bound that is not
+# tested. The columns hold three rows: a value, a null and a value. String is a duration in
+# days, such as `1d`.
+#
+# THE CONTEXT TABLE
+#
+# A combination is: entry | context | expression_end | receiver | argument | rules | outcome.
+#
+# An entry that is not a step stands in a context: a position of a step that holds an
+# expression, such as `select`, or such a position inside another expression, such as
+# `select > over.order_by`. Each entry in each context has two combinations, one for each
+# `expression_end`:
+#
+#   continues: the expression goes on from the entry, with the neutral continuation the context
+#     needs, and the line says whether the entry may stand there at all. The continuation
+#     is `.is_not_null()` where a `Boolean` is required (a filter's predicate, what a
+#     condition gives in a filter, a condition's predicate), a cast to the dtype of the
+#     other table's key (`Int64`) for the whole expression in a join key, `.first()`
+#     for the whole expression in a pivot's aggregate, and `.is_not_null().all()` for the
+#     whole expression in a `having`. Where the context needs nothing,
+#     nothing follows. Polars refusing the entry however it goes on, as it refuses a window
+#     in a join key, makes the entry unable to stand.
+#   ends: the expression ends at the entry as it is, and the line says whether the entry may end
+#     an expression there. A `Boolean` is required of an expression that ends in a filter, so an
+#     entry that gives something else may stand there, followed by what makes a `Boolean`,
+#     though it may not end the expression.
+#
+# A method is measured on the receiver and argument dtypes that fit it best, the first
+# that runs in the dtype table (`Int64` first), and, where the expression ends in a context that
+# needs a `Boolean`, one that gives a `Boolean` if there is one. A method that takes an
+# option in place of a parameter, as a fill takes a strategy in place of a value, has the
+# lines of each word of it besides, the entry written with the form, such as
+# `Expr.fill_null[strategy=forward]`, for Polars calls a fill by `zero` elementwise and by
+# `forward` not. A reinterpretation is measured with `signed=true`, which every number
+# takes, and `dtype` stands alike in every place, as it is elementwise whatever it is given.
+# A sample is drawn with replacement, which a table of no rows does not refuse, and a count
+# or a fraction of it stands alike in every place.
+# `drop_nulls` and `drop_nans` are measured on a column with no null, for
+# how many values a column that holds one gives is for the rows to say. The result of an allowed
+# method is what it gives on its own. `col` and `lit` are measured, where the expression ends and
+# a `Boolean` is needed, on a `Boolean` column and literal, and on a column of integers
+# and the literal `1` otherwise. `interpolate` is measured there on a `Boolean` column by
+# `method=nearest`, which keeps it. Where the expression ends in a join key, the other table's key
+# has the dtype the key has. `join_right` is evaluated against the other table, whose
+# columns are named differently from the left table's; `pivot_aggregate` starts from
+# `element()`, and a method's arguments there are nulls of their dtype. `group_key`,
+# `aggregate` and `having` are the keys of `group_by` on the column `k`, the aggregates of
+# `agg` and the predicates of `having`, the last two evaluated on the rows of each group: an
+# entry that aggregates gives one value for each group, and `many` there is a list of values
+# for each group, of the dtype the line gives. A `having` needs one value for each group.
+#
+# THE OPTION TABLE
+#
+# A combination is: entry | receiver | options | outcome.
+#
+# The options are the flags and the choices of an entry, and the dtype a call is given.
+# An entry with one option has a line for each value of it; an entry with more has a
+# line for each pair of options and each pair of their values, so options that interact
+# are all covered. A call that needs a dtype, as a cast needs the one it gives, has a line
+# for each dtype alone and with each value that is not the default of each other option.
+# A dtype is written as the tables write it, and may hold a comma, as `Datetime(us, UTC)`
+# does. A flag is `true`, `false`, or `unset` where Polars decides, and has no `unset`
+# where another option is given in place of it. A method is run in
+# `select` on a column of each receiver dtype, with the options it needs to mean anything:
+# `over` is given `partition_by` and `order_by`, and an option that is given in place of
+# another parameter, as a fill's strategy is in place of its value, is run without it.
+# An option given in place of another option, as a reinterpretation's `dtype` is in place
+# of its `signed`, is a line of its own for each value and is not paired with it.
+# A step is run on the sample table, with what it needs: a join on `u`, a pivot of `a` by
+# `g`, a rename of `a`, a sort by `a`.
+#
+# THE TABLE OF COUNTS
+#
+# A combination is: context | count | outcome, with no block: `counts.txt` holds one line
+# for each.
+#
+# The context table measures each entry as it gives its values. How many values an expression
+# gives is not an entry's alone, for a method that follows a count keeps it, so this table
+# measures the counts: an expression that ends in a context and gives one value, as many values
+# as the table has rows, or another number of them, which the data or the arguments
+# decide. The columns hold three rows, and the other number is the first two of them.
+# Where the place needs a `Boolean`, the values are those of a `Boolean` column; in a
+# join key the other table's key has the dtype the key has; and in a pivot's aggregate
+# they are the values of a group. The outcome is `allowed -`, or
+# `refused <stage>: <Polars' reason>`.
+#
+# THE RULES
+#
+# The rules field of the context table names the rules that govern the combination, which
+# dageist holds and Polars does not. The outcome is Polars' alone, whatever the rules say.
+# The rules are:
+#   alias-is-no-join-key: A join key or a `join_where` predicate must not hold `alias`, nor what adds one: `pl.row_index`, `pl.ones`, `pl.zeros`, `pl.date`, `pl.time`, `pl.cum_sum_horizontal`, `pl.arg_sort_by` or a field of `pl.struct` given by name. Add the column with `with_columns` in a step before the join, rename it with a `name` method, or remove the alias from a predicate.
+#   align-shared-columns-are-keys: An `align` word of `how` takes a column of two tables or more only where every table has it, as a key of the alignment. Rename or remove the column in a step before, or add it to the tables that lack it.
+#   align-takes-a-common-column: An `align` word of `how` takes tables that have a column in common, which it aligns their rows by. Give each table that column, or use another `how`.
+#   angle-is-not-of-a-struct: `arctan2` does not take a `Struct` as `y` or `x`. Apply it to a field, as `struct.field("a")` does, or to another column.
+#   append-without-upcast-meets-one-dtype: The expression and `other` of `append` with `upcast=False` must have one dtype. Cast them to one dtype, or set `upcast=True`.
+#   array-cut-is-of-a-constant: `n`, `offset` and `length` of `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` must be integer constants: an integer literal, a literal with an integer dtype, a cast of one to an integer dtype, or a difference of them. Write an integer literal, or set `as_array=False`.
+#   array-place-is-in-the-width: `index` of `arr.get` must be within the width of the `Array`. Use an index within it, or set `null_on_oob=True`.
+#   array-cut-keeps-its-dtype: `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` do not take an `Array` of `Date`, `Datetime`, `Duration`, `Time` or `Decimal`. Set `as_array=False`, or cast the inner dtype.
+#   arrays-meet-at-one-width: The `Array` operands of a method that gives an `Array`, of `is_in`, `list.concat` and `arr.dot`, and the `Array` values of `then` and `otherwise` must have one known width; an `Array(Null)` given to `list.concat` may have any. Cast them to `List`, or slice them to one width with `arr.slice(..., as_array=True)`.
+#   array-width-is-a-literal: With `as_array=True`, `num_samples` of `linear_spaces` is the width of the `Array`: write an integer literal, or set `as_array` to `False`.
+#   asof-by-column-is-not-nested-alone: The single `by` column of `join_asof` must not be a `List`, an `Array` or a `Struct`. Name a column of another dtype, such as a field of the `Struct` after `unnest`.
+#   asof-by-columns-share-a-dtype: Each pair of `by` columns of `join_asof` must have one dtype. Cast one of the two columns in a step before.
+#   asof-by-is-not-empty: `by`, `by_left` and `by_right` of `join_asof` must name at least one column. Name the columns, or remove the parameter.
+#   asof-by-names-are-paired-once: A name that `by_left` or `by_right` writes twice must be paired with the same name each time. Remove the name written twice.
+#   asof-key-is-ordered: The key of `join_asof` must be numeric, temporal, `Boolean`, `String`, `Binary`, `Categorical` or `Enum`, not `Null`, `List`, `Array` or `Struct`. Cast the key in a step before.
+#   asof-keys-are-paired: `join_asof` takes its key in `on`, or in both `left_on` and `right_on`, and its `by` columns in `by`, or in both `by_left` and `by_right` with as many names in one as in the other, or none. Give one of the two forms, with both sides.
+#   asof-nearest-needs-a-distance: `strategy="nearest"` of `join_asof` needs a numeric, temporal or `Enum` key, because a `Boolean`, `String`, `Binary` or `Categorical` key has no distance. Use `backward` or `forward`, or cast the key in a step before.
+#   asof-tolerance-fits-the-key: A numeric `tolerance` needs a numeric, temporal or `Enum` key, and a duration string a `Date`, `Datetime`, `Duration` or `Time` key. Write a `tolerance` of the key's distance, or remove it.
+#   asof-tolerance-is-a-distance: `tolerance` of `join_asof` must be an integer or a float that is not negative, below `2^128` beside a key that is no float, or a duration string. Write the largest distance of two matched keys as one of these.
+#   asof-tolerance-is-not-scaled: Polars reads a numeric `tolerance` beside a `Decimal` key in units of the key's scale, so the key must have a scale of 0. Cast the key to a float or an integer in a step before, or remove `tolerance`.
+#   bound-needs-a-dtype: An integer or float literal, or an expression of such literals, followed by `lower_bound` or `upper_bound` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column.
+#   column-place-is-in-the-table: `nth` takes indices `-n <= i < n` for a table of `n` columns, and `first` and `last` need a column. Use an index the table holds, or set `strict=False`.
+#   comment-prefix-is-not-empty: `comment_prefix` must not be empty, because each line begins with the empty string and would be a comment. Write the characters that begin a comment line, or remove `comment_prefix`.
+#   compression-level-fits-the-compression: `compression_level` must be `0..=9` for `gzip`, `0..=11` for `brotli` and `1..=22` for `zstd`, and an `Int32` for a `compression` that takes no level, because Python refuses another level or writes a different one. Write a level in that range, or remove `compression_level`.
+#   concat-arr-meets-one-dtype: The expressions of `concat_arr` must have one inner dtype, time unit and `Decimal` precision, and a literal without an explicit dtype stands only beside such literals, all integers or all floats. Cast them to one dtype.
+#   concat-casts-to-the-supertype: Each column must cast to its supertype in all the tables, which `how="vertical_relaxed"` and `how="diagonal_relaxed"` cast it to. Cast the column to a dtype of the other tables in a step before.
+#   concat-decimals-are-one-dtype: A `Decimal` column must have one precision and scale in every table for `how="vertical"` and `how="diagonal"`, which cast it to those of the first table that has it and can round a value or give a null. Use `vertical_relaxed` or `diagonal_relaxed`, or cast the column in a step before.
+#   concat-takes-no-strict: `concat` and `union` take no `strict`, which Polars deprecates (pola-rs/polars#27965). `how="horizontal"` takes tables of one height; use `how="horizontal_extend"` to pad a shorter table with nulls.
+#   condition-predicate-is-boolean: The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.
+#   csv-byte-is-one-byte: `separator` and `eol_char` must be one byte each, and `quote_char` one byte or empty, because Polars splits a CSV file at single bytes. Write one ASCII character.
+#   csv-byte-stands-apart-from-values: `separator` and `quote_char` of a CSV writer must not be a line end, an ASCII letter or digit, `+`, `-` or `.`, and `quote_char` beside `decimal_comma` must also differ from `,`, because Polars writes these characters unquoted in numeric values, dates and line ends. Write another character, such as `;`, `|` or a tab.
+#   csv-column-dtype-is-written: A table written to a CSV file must not hold a `List`, `Array`, `Struct`, `Duration`, `Binary`, `Map` or extension column, because Polars fails to write a value of these dtypes to a CSV file. Cast the column to a dtype that CSV holds, or remove it.
+#   csv-table-has-a-column: A table written to a CSV file must have a column, because Polars cannot read back a CSV file of a table of zero columns. Keep a column in the table, or remove the writer.
+#   csv-writer-byte-is-one-byte: `separator` and `quote_char` of a CSV writer must be one byte each, because Python refuses a string of another number of bytes. Write one ASCII character.
+#   csv-writer-quote-char-differs: `quote_char` and `separator` of a CSV writer must be two different bytes, their defaults included, because one byte cannot both quote a field and end it. Change one of them.
+#   data-page-size-is-unsigned: `data_page_size` must not be negative, because Python takes it as an unsigned integer. Write `0` or a larger integer, or remove `data_page_size`.
+#   date-diff-takes-dates-or-times: `date_diff` takes two `Time` values, or two values that are each a `Date` or a `Datetime`, and counts `Time` values only in units shorter than a day. Cast one value, or count in `hour` or a shorter unit.
+#   decimal-scale-is-in-range: `scale` of `str.to_decimal` must be `0 <= scale <= 38`. Set `scale` to an integer in that range.
+#   duration-is-valid: A duration must be a valid duration string, such as `1d`, `2h30m` or `3i`, in bounds and accepted by its method, and `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit: correct it. In a window grouping, a duration must also be an integer count of the time unit of `index_column`, `every` and the `period` of `rolling` must be positive, and the `period` of `group_by_dynamic` must not be negative.
+#   element-dtype-is-implemented: On an `Array`, `arr.min`, `arr.max` and `reverse` need an integer or float inner dtype; `list.mean` takes no `List(Float16)`; and `list.set_union` and the other set methods take no inner dtypes with a `Struct` supertype, nor `Null` beside `Null`, `List` or `Array`. Cast the inner dtype.
+#   element-dtype-is-measured: This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Binary`, `Date` or `Datetime` only. Cast the inner dtype to one of them.
+#   element-only-in-pivot-aggregate: `pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.
+#   ewm-decay-is-valid: `ewm_mean`, `ewm_std`, `ewm_sum` and `ewm_var` take exactly one of `com >= 0`, `span >= 1`, `half_life > 0` and `0 < alpha <= 1`. Set one and remove the others.
+#   exclude-follows-a-selection: `exclude` must follow a selection of columns: `col`, `all`, `exclude`, `nth`, or `first` or `last` without names. Exclude the columns from the selection, before any other method.
+#   explode-takes-a-column: `explode` must name at least one column in `columns` or `more_columns`. Name the columns to explode.
+#   explode-takes-lists-and-arrays: `explode` takes `List` or `Array` columns only. Cast the column to a `List`, or remove it from `columns` or `more_columns`.
+#   extension-fits-the-compression: With `check_extension` at `True`, the ending of `path` must be `.gz` or none for `gzip`, `.zst` or none for `zstd`, and another than `.gz`, `.zst` and `.zstd` for `uncompressed`, because Polars refuses another ending of a path. Change the ending, or set `check_extension` to `False`.
+#   external-compression-level-fits-the-compression: `compression_level` of `sink_csv` and `sink_ndjson` must be `0..=9` for `gzip` and a `UInt32` for `zstd` and `uncompressed`, because Python takes it as a `UInt32` and the levels of `gzip` are `0..=9`. Write a level in that range, or remove `compression_level`.
+#   field-index-is-in-the-struct: `struct[index]` must give an index of a field of the `Struct`: from `-n` to `n - 1` for a `Struct` of `n` fields.
+#   field-is-of-the-struct: `struct.field` and `struct.drop` must name a field of the `Struct`. Name one of its fields, or set `strict=False` on `struct.drop`.
+#   field-names-fit-the-struct: `struct.rename_fields` and `arr.to_struct` take one name per field, and the fields of a `Struct` must have distinct names. Give one distinct name per field.
+#   fill-null-limit-needs-a-direction: `limit` of `fill_null` requires `strategy` `forward` or `backward`. Set `strategy` to one of them, or remove `limit`.
+#   fill-null-takes-a-value-or-a-strategy: `fill_null` takes exactly one of `value` and `strategy`. Set one and remove the other.
+#   filter-predicate-is-boolean: A `filter` or `join_where` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value.
+#   first-sorted-column-is-in-the-table: `set_sorted` marks the first column it names as sorted, so the table must have that column. Give a column of the table as the first name, or remove the step.
+#   flat-number-is-no-list: `indices` of `list.gather`, `other` of `arr.dot` and `list.concat` beside an `Array` take no integer or float literal without an explicit dtype, nor an expression of such literals. Give a list literal or a column.
+#   float-precision-fits: `float_precision` must be `0 <= n <= 65535`, because Python takes it as an unsigned integer and Polars formats a float with at most 65535 decimals. Write an integer in that range, or remove `float_precision`.
+#   folded-function-is-no-join-key: A join key or a `join_where` predicate must not hold `pl.datetime` or `pl.duration` of literals only. Read a column in one of its arguments, or add the column with `with_columns` in a step before the join.
+#   format-places-are-the-arguments: `f_string` of `pl.format` must hold only `{}` placeholders, one per expression in `args`, and write a literal brace as `{{` or `}}`. Correct the placeholders, or add or remove an expression.
+#   gather-indices-are-whole-numbers: The indices of `gather` must be of an integer dtype. Cast them to an integer dtype such as `Int64`.
+#   group-keys-depend-on-the-table: A `group_by` finished by `len` needs a key that reads the table, or keys that are all scalars. Use a key that reads a column, or add the values in a step before the `group_by`.
+#   group-window-reads-the-table: A `group_by` whose keys, `having` predicates and aggregations read no column takes a window function (`over`) only where every key is a scalar. Use a key or an aggregation that reads a column.
+#   grouped-names-are-distinct: The output columns of a grouping must have distinct names: keys, aggregations and, in a window grouping, the index column and the bounds of the windows. Rename one with `alias`.
+#   having-casts-to-boolean: A `having` predicate must be `Boolean`, or an integer, a float, a `Decimal` or null when it is the only predicate. Cast it to `Boolean`, or compare it with a value.
+#   having-gives-one-value: A `having` predicate must be one value per group. Use an aggregation such as `sum`, `first` or `all`.
+#   hist-bins-are-no-string-or-struct: `bins` of `hist` takes no `String` or `Struct` expression. Cast `bins` to a numeric dtype, or give a list of edges.
+#   hist-bins-increase: `bins` of `hist` written as a list must hold no null, increase as `Float64`, and hold no float where the first edge is an integer. Correct `bins`.
+#   hist-takes-bins-or-a-bin-count: `hist` takes `bins` or `bin_count`, and not both. Remove one of them.
+#   holidays-are-a-list-of-dates: `holidays` must be of dtype `List(Date)`. Cast it to `List(Date)`, or give a list literal of dates.
+#   ignored-extra-columns-are-truncated: `truncate_ragged_lines` must not be `False` beside `extra_columns` at `ignore`, because Python refuses the two together: a line with a column to ignore is a line with more fields. Remove `truncate_ragged_lines`, or write `True`.
+#   infer-schema-length-is-bounded: `infer_schema_length` of `scan_csv` must be at most `1_000_000`, because Polars reserves memory for that many rows before it reads the file. Write a smaller integer, or `None` to read every row.
+#   infer-schema-length-is-positive: `infer_schema_length` of `scan_ndjson` must be `n >= 1` or `None`, because Python refuses a smaller integer, beside `schema` too. Write a positive integer, or `None` to read every line.
+#   integer-base-fits-thirty-two-bits: `base` of `str.to_integer`, given as a literal, must be `0 <= base <= 2^32 - 1`. Set `base` to an integer in that range.
+#   is-in-takes-a-list: `other` of `is_in` must be a `List` or `Array` one level deeper than the expression. Implode it, or give a list literal.
+#   item-takes-one-value: `item` takes exactly one value, or none with `allow_empty=True`. Reduce the expression to one value, as `first` does.
+#   join-key-names-are-not-repeated: A join must not pair the same two key names twice. Remove the repeated pair, or add a renamed column with `with_columns` in a step before the join.
+#   join-where-predicate-is-elementwise: A predicate of `join_where` must be elementwise: it may not aggregate, sort, filter or explode values, nor read other rows. Compute such a value with `with_columns` in a step before the join, or filter the rows in a step after it.
+#   join-where-predicate-is-no-selection: A predicate of `join_where` must not select columns, as `pl.first()`, `pl.nth`, `pl.all()`, `pl.exclude`, a pattern, `pl.col` of several names, `struct.unnest` and a field by its index do. Write `pl.col` of one name, or `struct.field` of one name, for each column.
+#   join-where-takes-a-predicate: `join_where` takes at least one predicate. Add one over a column of each table, or use `join` with `how="cross"` for every pair of rows.
+#   json-encode-takes-no-binary: `struct.json_encode` does not take a value that holds `Binary`, at any depth. Cast the `Binary` to `String`, or leave it out.
+#   json-lines-hold-no-binary: A table written by `sink_ndjson` must not hold `Binary`, `Map` or extension dtypes, at any depth, because Polars panics where it writes a `Binary` to JSON, and a `Map` or an extension dtype can hold one. Cast the column to another dtype, or remove it.
+#   json-path-is-valid: `json_path` of `str.json_path_match` must be a valid JSON path, such as `$.a` or `$[0]`. Correct it.
+#   kept-order-needs-keys-of-the-rows: With `maintain_order=True`, a `group_by` key must be a scalar or as long as the table. Use a column, or set `maintain_order=False`.
+#   key-flags-are-one-for-each-key: `descending`, `nulls_last` and `reverse` must each be one Boolean, or a list of one Boolean per key with no null. Give one per key, or a single Boolean.
+#   key-is-elementwise: A join key, or the key of `over` in `agg` or `having`, must be elementwise, compare no column with null or a literal its dtype cannot hold, and `replace` with no column. Add the column with `with_columns` in a step before.
+#   key-matches-the-values: `by` of `ewm_mean_by`, `ewm_sum_by` and `interpolate_by` must be as long as the expression it follows. Use a column of the same table, or an expression of the same length.
+#   line-terminator-ends-a-row: `line_terminator` must not be empty, hold the `separator` or the `quote_char`, their defaults included, or consist of ASCII letters, digits, `+`, `-`, `.` and the `,` of `decimal_comma` alone, because Polars writes it as it is after each row, and a reader then cannot always tell the end of a row from a separator, a quote or a value. Write a line end such as `\n` or `\r\n`.
+#   literal-beside-values-in-a-group: In `agg`, `having` or a `pivot` aggregate, `old` and `new` of `replace` and `replace_strict` of a literal never take values read from the group or an aggregation; other parameters take them where an aggregation follows. Use a column.
+#   lookup-list-is-typed: A list of integer or float literals without an explicit dtype given to `is_in` must have one where the expression is a literal or an integer other than `Int32`. Give the list a dtype, or cast the column to `Int32`.
+#   matched-column-casts-to-its-dtype: `match_to_schema` casts a column to the dtype of `schema` only from `Null`, between a naive and a `UTC` `Datetime` of one time unit, or under `upcast`: to an integer that holds every value of the column's dtype (`integer_cast`), or to a wider float (`float_cast`). It casts a `List` column by its inner dtype in the same cases. Give the column's dtype in `schema`, set `integer_cast` or `float_cast` to `upcast`, or cast the column in a step before.
+#   metadata-keeps-arrow-schema: `metadata` must hold no key `ARROW:schema`, because Polars reads the schema of the file from that key, and a value there can give a file that Polars cannot read. Write the entry under another key.
+#   metadata-keys-are-named-once: `metadata` must name each key once, as a Python `dict` holds a key once. Remove one of the two entries of the key.
+#   moment-is-not-shifted-in-an-open-number: An integer or float literal, or an expression of such literals, given as `fill_value` of `shift` on a `Date`, `Datetime`, `Duration` or `Time` expression must have an explicit dtype. Give it one, or remove `fill_value`.
+#   moments-share-a-zone: The `Datetime` operands of one operation, such as a comparison, difference, fill, `when`, list elements or range bounds, must have one time zone. Convert them with `dt.convert_time_zone` or `dt.replace_time_zone`.
+#   name-keep-needs-a-column: `name.keep` must follow an expression that reads a column. Read a column in it, or name it with `alias`.
+#   nanosecond-moment-is-held: With `time_unit="ns"`, the parts of `pl.datetime` must be integer or float literals without an explicit dtype, and the values of it and `pl.datetime_range` must be in bounds for `ns`. Set `time_unit` to `us` or `ms`.
+#   nanosecond-moment-has-a-year: A `format` for a `Datetime` in `ns` with `exact=True` must not use only directives among `%d %m %b %B %H %M %S %R %T %X %3f %6f %9f`, with no `%Y` or `%y`. Add `%Y`, or set `time_unit` to `us` or `ms`.
+#   new-columns-are-named-once: `new_columns` must name each column once, because Polars keeps one column for a name. Give each column a name of its own.
+#   new-columns-beside-schema-need-a-header: `new_columns` must hold no name beside `schema` where `has_header` is `False`, because Polars then names the columns by `schema` alone. Write the names in `schema`, or remove `new_columns`.
+#   null-value-needs-no-quotes: `null_value` must not hold the `quote_char`, nor, unless `quote_style` is `"always"`, the `separator` or a line end, because Polars writes it as it is given. Write a `null_value` of other characters, or set `quote_style` to `"always"` for a separator or a line end.
+#   one-column-is-needed: The only predicate of a `filter` must give one column, which `struct.unnest` of a `Struct` of zero or several fields, and `struct.field` of several names, do not. Read one field with `struct.field`.
+#   one-or-zero-fits-the-dtype: `dtype` of `ones` and `zeros` must be an integer, float, `Boolean`, `String`, `Decimal`, `List` or `Array` dtype. Set `dtype` to one of them.
+#   open-number-is-not-floor-divided-by-a-null: An integer or float literal, or an expression of such literals, divided by a `Null` with `floordiv` or `truncdiv` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or give the null a dtype.
+#   open-number-is-not-reinterpreted: An integer or float literal, or an expression of such literals, followed by `reinterpret` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column.
+#   overlapping-is-not-leftmost: `str.extract_many` and `str.find_many` take not both `overlapping=True` and `leftmost=True`. Set one and remove the other.
+#   parameter-takes-one-value: The parameter must be a scalar, and the result of a method such as `head`, `filter` or `unique` is not a scalar. Write a literal, or an aggregation such as `sum` or `first`.
+#   parquet-struct-has-a-field: A table written to Parquet must hold no `Struct` with no field, at any depth, because Parquet has no group without a field. Remove the column, or give the `Struct` a field.
+#   path-does-not-begin-with-a-tilde: A path must not begin with `~`, which can name a home folder of one machine. Write an absolute path, or a path inside the workspace.
+#   path-has-no-parent-part: A path must have no `..` part. Write the path of the file without it.
+#   path-is-not-a-url: A path must name a local file, with no scheme such as `s3:` or `file:`. Write the path of a file.
+#   path-is-not-empty: A path must not be empty. Write the path of a file.
+#   pattern-is-valid: A pattern must be a valid regular expression, such as `[0-9]+`. Correct it.
+#   pivot-aggregate-gives-one-value: A `pivot` aggregate must be one value per group. Use an aggregation such as `sum` or `first`.
+#   pivot-aggregate-reads-no-column: A `pivot` aggregate reads its values with `pl.element()`, `first()` or `nth(0)` only. Replace the column with `pl.element()`.
+#   place-is-not-a-struct: `list.get` and `arr.get` do not take a `Struct` as `index`. Give a field as `index`, as `struct.field("i")` does, or an integer column.
+#   quote-char-differs: `quote_char` must differ from `separator` and from `eol_char`, their defaults included, because one byte cannot both quote a field and end a field or a line. Change one of them, or write an empty `quote_char` to turn quoting off.
+#   range-is-valid: Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`; `hist` `0 <= bin_count <= 4294967295`. Correct the argument.
+#   reader-reads-the-dtype: The dtype of a column must be one that Polars reads from the file of the reader, because the reader has no parser of the file's text for another dtype. Write `Int64` for a `Duration` and `cast` it, `String` for a `Time` and use `str.to_time`, `String` for a `List` of `Time` and use `str.json_decode`, `String` for a `Binary` of `scan_csv` and `cast` it, and for a `List` or `Null` of `scan_csv` write `String` and use `str.split`, `str.json_decode` or `cast` with `strict=False`.
+#   reinterpret-takes-signed-or-a-dtype: `reinterpret` takes exactly one of `signed` and `dtype`. Set one and remove the other.
+#   relative-path-has-plain-parts: A relative path must be names joined by `/`, with no `.` part and no empty part. Write the folder names and the file name, with one `/` between them.
+#   relative-path-needs-a-workspace: A relative path is inside the workspace folder, and this session has none. Write an absolute path.
+#   replacement-list-meets-the-patterns: Where `patterns` and `replace_with` of `str.replace_many` are list literals, `replace_with` must be one string or as long as `patterns`. Give one replacement, or one per pattern.
+#   replacement-lists-hold-no-null: Where `patterns` and `replace_with` of `str.replace_many` are list literals, they must hold no null. Remove the null, or replace it with a string.
+#   replacement-values-match-in-number: `new` of `replace` and `replace_strict` must be a scalar or as long as `old`, and `default` a scalar or as long as the expression. Give a scalar, or as many values as `old` for `new` and as the expression for `default`.
+#   reshape-dimensions-are-valid: `dimensions` of `reshape` must hold at least one dimension, no negative one after the first, and no leading part whose product is `> 4294967295`. Correct `dimensions`.
+#   rolling-key-matches-the-values: `by` of a `rolling_*_by` method must be as long as the expression it follows. Use a column of the same table, or an expression of the same length.
+#   rolling-min-samples-fits-the-window: `min_samples` of `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`, `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile`, `rolling_rank`, `rolling_corr` and `rolling_cov` must be `<= window_size`. Decrease `min_samples`, or increase `window_size`.
+#   rolling-values-are-not-a-struct: `rolling_mean`, `rolling_median`, `rolling_quantile`, `rolling_std` and `rolling_var`, and their `_by` forms, do not take a `Struct`. Apply it to a field, as `struct.field("<name>")` does, or to another column.
+#   row-count-is-unsigned: A count of rows or of lines must not be negative, because Python takes it as an unsigned integer. Write `0` or a larger integer, or remove the argument.
+#   row-index-name-is-no-line-column: `row_index_name` must differ from `name`, its default `line` included, because Polars puts the row index in the place of the column of the lines and gives no error. Give the row index or the column of the lines another name.
+#   row-index-name-is-no-schema-column: `row_index_name` must not be a column of `schema`, because Polars puts the row index in the place of that column. Give the row index a name that `schema` does not have.
+#   row-index-offset-fits-the-index: `row_index_offset` beside `row_index_name` must be `0 <= n <= 2^32 - 1`, the range of the row index, a `UInt32`. Write an integer in that range.
+#   sample-takes-n-or-a-fraction: `sample` and `list.sample` take not both `n` and `fraction`. Set one and remove the other.
+#   schema-columns-are-in-the-table: `match_to_schema` refuses a column of `schema` that the table lacks. Set `missing_columns` to `insert`, or remove the column from `schema`.
+#   schema-columns-are-named-once: A `dict` of columns and dtypes of a reader must name each column once, as a Python `dict` holds a key once. Remove one of the two entries of the column.
+#   schema-overrides-stand-without-schema: `schema_overrides` must not stand beside `schema`, because Polars does not read the overrides there and gives no error. Write each dtype in `schema`, or remove `schema`.
+#   scientific-decimal-comma-needs-a-precision: `float_precision` must be set where `float_scientific` and `decimal_comma` are both `True`, because Polars then writes each float after the text of the floats before it. Set `float_precision`, or remove `float_scientific`.
+#   seed-is-unsigned: `seed` must be an integer `>= 0`. Set `seed` to such an integer, or remove it.
+#   shift-fill-meets-the-shifted-dtype: `fill_value` of `shift` must have a supertype with the shifted dtype, which an integer or float literal without an explicit dtype lacks with a nested, `Binary`, `Categorical` or `Enum` dtype. Cast it to the shifted dtype, or remove it.
+#   size-in-rows-fits-the-index: `row_group_size` and `record_batch_size` must be `0 <= n <= 2^32 - 1`, because Polars counts the rows of a row group and of a record batch in a `UInt32`. Write an integer in that range, or remove the argument.
+#   strptime-dtype-is-a-time: `dtype` of `str.strptime` must be `Date`, `Datetime` or `Time`. Set it to one of them.
+#   struct-arithmetic-needs-numbers: `abs`, `neg`, `sign`, `clip` and `pow` take no `Struct`, and `+`, `-`, `*`, `/`, `//`, `%` and `truncdiv` take no `List` after a `Struct`, nor a numeric or `Boolean` operand beside a `Struct` with a `String`, `Binary`, `Date`, `Datetime` or `Time` field. Apply the operation to a field with `struct.field`.
+#   struct-is-filled-forward-or-backward: `strategy` of `fill_null` on a `Struct` must be `forward` or `backward`. Set `strategy` to one of them, or give a `value`.
+#   struct-is-no-bound-of-a-literal: `clip` of a literal does not take a `Struct` as `lower_bound` or `upper_bound`. Clip a field with `struct.field`, or clip a column.
+#   struct-key-is-not-filled-with-a-number: An integer or float literal without an explicit dtype, or an expression of such literals, given as `value` of `fill_null` on a `Struct` `group_by` key must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does.
+#   table-columns-are-in-the-schema: `match_to_schema` refuses a column of the table that `schema` lacks. Set `extra_columns` to `ignore`, or add the column to `schema`.
+#   temporal-format-needs-no-quotes: `date_format`, `time_format` and `datetime_format` must not write the `quote_char`, nor, under a `quote_style` of `"necessary"`, its default, or `"never"`, the `separator` or a line end, because Polars writes a temporal value as the format gives it there. Write the format without these characters, or set `quote_style` to `"always"`.
+#   time-format-is-readable: A `format` for a `Date` or `Datetime` with `exact=True` must hold an hour and a minute directive together or neither, `%S` only with an hour, and `%I` or `%l` and `%p` or `%P` together or neither. Add what is missing.
+#   time-range-bound-is-no-struct: A bound of `time_ranges` must not be a `Struct`. Give a `Time`, or a field of the `Struct`, as `struct.field("a")` does.
+#   time-zone-is-valid: `time_zone` must be an IANA time zone such as `Europe/London` or a whole-hour offset such as `+01:00`; `*` in `str.to_datetime` needs an offset directive such as `%z` in `format`. Correct it, or add `%z`.
+#   to-struct-names-are-distinct: `fields` of `list.to_struct` and `arr.to_struct` must hold distinct names. Give each field a distinct name.
+#   typed-list-elements-fit-their-dtype: The elements of a list literal with a `List` dtype must fit its inner dtype, and for `Date`, `Datetime` or `Time` be all strings or hold no string. Correct the elements, or set another inner dtype.
+#   typed-list-is-given-a-list-dtype: The dtype of a list literal must be a `List` dtype or `Null`. Set it to a `List` of the inner dtype, or remove it.
+#   typed-list-meets-one-dtype: The elements of a list literal without an explicit dtype must have one dtype; with no null, integers or Booleans may follow a float, and Booleans an integer. Give the list a `List` dtype that fits every element.
+#   unique-key-is-not-a-bare-value: An integer, float or Boolean literal given as a key in `subset` of `unique` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column.
+#   unique-keys-are-not-empty: `unique` must be given at least one key column, which an empty `subset` and a selection of no column do not give. Name a column, or remove `subset` to compare every column.
+#   unnest-fields-meet-no-column: The output columns of `unnest` must have distinct names. Set `separator`, or rename one with `alias` in a step before.
+#   unnest-takes-structs: `unnest` takes `Struct` columns only. Remove the column from `columns` or `more_columns`.
+#   unpivot-names-meet-no-column: `variable_name` and `value_name` of `unpivot`, `variable` and `value` by default, must differ from each other and from every column of the table. Set them to new names.
+#   unpivot-values-share-a-dtype: The columns `unpivot` turns into values must have a supertype; `Binary`, `Categorical` and `Enum` have one only with `String`, `Null` and their own dtype. Cast them to `String` in a step before.
+#   update-columns-share-a-dtype: A column that both tables of `update` hold needs a supertype of its two dtypes: `Binary`, `Categorical` and `Enum` have one only with `String`, `Null` and their own dtype, and two `Struct`s need the same field names. Cast one of the two columns in a step before.
+#   update-key-names-are-not-repeated: `update` takes each key name once in `on`, `left_on` and `right_on`. Remove the name written twice.
+#   update-keys-are-paired: `update` takes its keys in `on`, or in `left_on` and `right_on` with as many names in one as in the other. Give `on` alone, or both `left_on` and `right_on`, or no key to match the rows by row index.
+#   values-meet-in-count: Operands must be scalars or as long as one another, and `new` and `default` of `replace` and `replace_strict` a scalar where the expression is one. Use an aggregation such as `first`.
+#   vertical-concat-columns-match: `how="vertical"` takes tables with the same column names in the same order. Select the columns in one order in a step before, or use `diagonal`, which matches columns by their names.
+#   week-mask-has-a-business-day: `week_mask` must hold at least one `True`. Set at least one day to `True`.
+#   week-mask-is-seven-flags: `week_mask` must be seven Booleans, Monday first, with no null. Give one Boolean for each day of the week.
+#   weekday-start-needs-a-date: A weekday `start_by` needs a `Date` or `Datetime` `index_column`. Use `window` or `datapoint` beside an integer index.
+#   window-input-is-not-counted: The expression before `over` must be as long as its group. Use an elementwise expression, or set `mapping_strategy` to `join` or `explode`.
+#   window-input-is-not-widened: The expression before `over` must not apply `dt.replace` to a scalar with any of `year` to `microsecond` as long as the table. Give each of these parameters a scalar, or apply `dt.replace` to a column.
+#   window-index-is-a-column: `index_column` must be the name of one column of the table, not a pattern. Pick a column, or add it with `with_columns` first.
+#   window-index-is-a-date-or-integer: `index_column` must be a `Date`, `Datetime`, `Int32` or `Int64` column, or for `rolling` also `UInt32` or `UInt64`. Cast it, or pick another column.
+#   window-key-gives-each-row-a-value: Each `group_by` key beside `index_column` must give one value per row. Use a column, or an elementwise expression of columns.
+#   written-names-are-distinct: The output columns of `select` and `with_columns` must have distinct names, the fields that `struct.unnest` and `struct.field` write included. Rename one with `alias`.
+#   zfill-width-fits: `length` of `str.zfill` must be `<= 65535`. Decrease `length`.

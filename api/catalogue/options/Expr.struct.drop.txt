@@ -1,0 +1,5 @@
+= measured
+* - Struct | strict=false | refused schema: struct.drop operation not supported for dtype `{r}` (expected: Struct)
+* - Struct | strict=true | refused schema: struct.drop operation not supported for dtype `{r}` (expected: Struct)
+Struct | strict=false | allowed Struct(y: String) many
+Struct | strict=true | allowed Struct(y: String) many

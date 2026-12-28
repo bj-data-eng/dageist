@@ -1,0 +1,4 @@
+= - | measured | -
+* - Time Datetime DatetimeZoned | - | refused schema: replace-time-zone operation not supported for dtype `{r}` (expected: Datetime)
+Datetime DatetimeZoned | - | allowed Datetime(us, UTC) many
+Time | - | refused schema: replace-{r}-zone operation not supported for dtype `{r}` (expected: Datetime)

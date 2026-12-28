@@ -1,0 +1,5 @@
+= - | measured | -
+* - Datetime DatetimeZoned Duration | - | refused schema: expected duration or datetime, got {r}
+Datetime | - | allowed Datetime(ns) many
+DatetimeZoned | - | allowed Datetime(ns, UTC) many
+Duration | - | allowed Duration(ns) many

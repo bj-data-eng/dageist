@@ -1,0 +1,3 @@
+= - | all | -
+* - Binary List(Binary) Array(Binary) | - | allowed String many
+Binary List(Binary) Array(Binary) | - | refused rows: json-encode-takes-no-binary

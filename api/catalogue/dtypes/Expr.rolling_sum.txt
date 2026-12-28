@@ -1,0 +1,5 @@
+= - | measured | -
+* - Int* UInt* Float* Boolean | - | refused rows: rolling_sum operation not supported for dtype `{r}`
+Boolean | - | allowed UInt32 many
+Float* Int32 Int64 Int128 UInt32 UInt64 UInt128 | - | allowed {R} many
+Int8 Int16 UInt8 UInt16 | - | allowed Int64 many

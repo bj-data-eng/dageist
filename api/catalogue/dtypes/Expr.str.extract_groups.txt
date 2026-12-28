@@ -1,0 +1,3 @@
+= - | measured | -
+* - String | - | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+String | - | allowed Struct(g: {R}) many

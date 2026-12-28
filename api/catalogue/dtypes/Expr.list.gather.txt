@@ -1,0 +1,37 @@
+= indices | all | all
+* - Array(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null List(String) Struct Decimal | List(String) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
+* - Array(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Binary) | List(Binary) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
+* - Array(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Boolean) | List(Boolean) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
+* - Array(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Date) | List(Date) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
+* - Array(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Datetime) | List(Datetime) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
+* - Array(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(DatetimeZoned) | List(DatetimeZoned) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
+* - Array(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Decimal) | List(Decimal) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
+* - Array(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Duration) | List(Duration) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
+* - Array(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Float16) | List(Float16) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
+* - Array(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Float32) | List(Float32) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
+* - Array(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Float64) | List(Float64) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
+* - Array(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Null) | List(Null) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
+* - Array(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Time) | List(Time) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
+* - List(*) Datetime DatetimeZoned Duration Struct Array(Datetime) Array(DatetimeZoned) Array(Duration) | * | refused schema: expected List data type for list operation, got: {R}
+Array(Datetime) | * | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)
+Array(DatetimeZoned) | * | refused schema: expected List data type for list operation, got: Array(Datetime('μs', 'UTC'), 2)
+Array(Duration) | * | refused schema: expected List data type for list operation, got: Array(Duration('μs'), 2)
+Datetime | * | refused schema: expected List data type for list operation, got: Datetime('μs')
+DatetimeZoned | * | refused schema: expected List data type for list operation, got: Datetime('μs', 'UTC')
+Duration | * | refused schema: expected List data type for list operation, got: Duration('μs')
+List(*) | * - List(*) | refused schema: `list.gather` indices must be a list of integers, not a flat {a}. Use `implode` to wrap the flat value into a list.
+List(*) | List(Int*) List(UInt*) | allowed {R} many
+List(Binary) | List(Binary) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
+List(Boolean) | List(Boolean) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
+List(Date) | List(Date) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
+List(Datetime) | List(Datetime) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
+List(DatetimeZoned) | List(DatetimeZoned) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
+List(Decimal) | List(Decimal) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
+List(Duration) | List(Duration) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
+List(Float16) | List(Float16) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
+List(Float32) | List(Float32) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
+List(Float64) | List(Float64) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
+List(Null) | List(Null) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
+List(String) | List(String) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
+List(Time) | List(Time) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
+Struct | * | refused schema: expected List data type for list operation, got: Struct({'x': Int64, 'y': String})

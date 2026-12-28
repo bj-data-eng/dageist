@@ -1,0 +1,11 @@
+= measured+core
+* | method=auto, error_tightness=empirical | allowed {R} one
+* | method=auto, error_tightness=formal | allowed {R} one
+* | method=kll, error_tightness=empirical | allowed {R} one
+* | method=kll, error_tightness=formal | allowed {R} one
+* | method=req_both, error_tightness=empirical | allowed {R} one
+* | method=req_both, error_tightness=formal | allowed {R} one
+* | method=req_hi, error_tightness=empirical | allowed {R} one
+* | method=req_hi, error_tightness=formal | allowed {R} one
+* | method=req_lo, error_tightness=empirical | allowed {R} one
+* | method=req_lo, error_tightness=formal | allowed {R} one

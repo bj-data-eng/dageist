@@ -1,0 +1,5 @@
+= measured
+* | descending=false, nulls_last=false | allowed {R} many
+* | descending=false, nulls_last=true | allowed {R} many
+* | descending=true, nulls_last=false | allowed {R} many
+* | descending=true, nulls_last=true | allowed {R} many

@@ -1,0 +1,31 @@
+= measured
+* - List(*) Float64 String Binary Null Struct Array(Int64) Decimal | method=average, center=false | allowed Float64 many
+* - List(*) Float64 String Binary Null Struct Array(Int64) Decimal | method=average, center=true | allowed Float64 many
+* - List(*) UInt32 String Binary Null Struct Array(Int64) Decimal | method=dense, center=false | allowed UInt32 many
+* - List(*) UInt32 String Binary Null Struct Array(Int64) Decimal | method=dense, center=true | allowed UInt32 many
+* - List(*) UInt32 String Binary Null Struct Array(Int64) Decimal | method=max, center=false | allowed UInt32 many
+* - List(*) UInt32 String Binary Null Struct Array(Int64) Decimal | method=max, center=true | allowed UInt32 many
+* - List(*) UInt32 String Binary Null Struct Array(Int64) Decimal | method=min, center=false | allowed UInt32 many
+* - List(*) UInt32 String Binary Null Struct Array(Int64) Decimal | method=min, center=true | allowed UInt32 many
+* - List(*) UInt32 String Binary Null Struct Array(Int64) Decimal | method=random, center=false | allowed UInt32 many
+* - List(*) UInt32 String Binary Null Struct Array(Int64) Decimal | method=random, center=true | allowed UInt32 many
+Float64 | method=average, center=false | allowed {R} many
+Float64 | method=average, center=true | allowed {R} many
+List(*) String Binary Null Struct Array(Int64) Decimal | method=average, center=false | refused rows: rolling_rank operation not supported for dtype `{r}`
+List(*) String Binary Null Struct Array(Int64) Decimal | method=average, center=true | refused rows: rolling_rank operation not supported for dtype `{r}`
+List(*) String Binary Null Struct Array(Int64) Decimal | method=dense, center=false | refused rows: rolling_rank operation not supported for dtype `{r}`
+List(*) String Binary Null Struct Array(Int64) Decimal | method=dense, center=true | refused rows: rolling_rank operation not supported for dtype `{r}`
+List(*) String Binary Null Struct Array(Int64) Decimal | method=max, center=false | refused rows: rolling_rank operation not supported for dtype `{r}`
+List(*) String Binary Null Struct Array(Int64) Decimal | method=max, center=true | refused rows: rolling_rank operation not supported for dtype `{r}`
+List(*) String Binary Null Struct Array(Int64) Decimal | method=min, center=false | refused rows: rolling_rank operation not supported for dtype `{r}`
+List(*) String Binary Null Struct Array(Int64) Decimal | method=min, center=true | refused rows: rolling_rank operation not supported for dtype `{r}`
+List(*) String Binary Null Struct Array(Int64) Decimal | method=random, center=false | refused rows: rolling_rank operation not supported for dtype `{r}`
+List(*) String Binary Null Struct Array(Int64) Decimal | method=random, center=true | refused rows: rolling_rank operation not supported for dtype `{r}`
+UInt32 | method=dense, center=false | allowed {R} many
+UInt32 | method=dense, center=true | allowed {R} many
+UInt32 | method=max, center=false | allowed {R} many
+UInt32 | method=max, center=true | allowed {R} many
+UInt32 | method=min, center=false | allowed {R} many
+UInt32 | method=min, center=true | allowed {R} many
+UInt32 | method=random, center=false | allowed {R} many
+UInt32 | method=random, center=true | allowed {R} many

@@ -1,0 +1,17 @@
+= measured
+Array(Int64) | ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Binary | ignore_nulls=false | refused rows: casting from BinaryView to Float64 not supported
+Binary | ignore_nulls=true | refused rows: casting from BinaryView to Float64 not supported
+Float* | ignore_nulls=false | allowed {R} many
+Float* | ignore_nulls=true | allowed {R} many
+Int* UInt* Boolean Decimal | ignore_nulls=false | allowed Float64 many
+Int* UInt* Boolean Decimal | ignore_nulls=true | allowed Float64 many
+List(Int64) | ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(String) | ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+String Date Time Datetime DatetimeZoned Duration Null | ignore_nulls=false | refused rows: the schema says {R} and the rows give Float64
+String Date Time Datetime DatetimeZoned Duration Null | ignore_nulls=true | refused rows: the schema says {R} and the rows give Float64
+Struct | ignore_nulls=false | refused schema: `ewm` operation not supported for dtype `{r}`
+Struct | ignore_nulls=true | refused schema: `ewm` operation not supported for dtype `{r}`

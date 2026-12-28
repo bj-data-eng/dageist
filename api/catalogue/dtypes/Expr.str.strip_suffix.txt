@@ -1,0 +1,4 @@
+= suffix | measured | measured
+* - String | * | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+String | * - String | refused rows: invalid series dtype: expected `{R}`, got `{a}` for series with name `b`
+String | String | allowed {R} many

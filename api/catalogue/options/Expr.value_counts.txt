@@ -1,0 +1,25 @@
+= measured
+* - Float64 | parallel=false, normalize=true | allowed Struct(a: {R}, proportion: Float64) counted
+* - Float64 | parallel=true, normalize=true | allowed Struct(a: {R}, proportion: Float64) counted
+* - Float64 | sort=false, normalize=true | allowed Struct(a: {R}, proportion: Float64) counted
+* - Float64 | sort=true, normalize=true | allowed Struct(a: {R}, proportion: Float64) counted
+* - UInt32 | parallel=false, normalize=false | allowed Struct(a: {R}, count: UInt32) counted
+* - UInt32 | parallel=true, normalize=false | allowed Struct(a: {R}, count: UInt32) counted
+* - UInt32 | sort=false, normalize=false | allowed Struct(a: {R}, count: UInt32) counted
+* - UInt32 | sort=false, parallel=false | allowed Struct(a: {R}, count: UInt32) counted
+* - UInt32 | sort=false, parallel=true | allowed Struct(a: {R}, count: UInt32) counted
+* - UInt32 | sort=true, normalize=false | allowed Struct(a: {R}, count: UInt32) counted
+* - UInt32 | sort=true, parallel=false | allowed Struct(a: {R}, count: UInt32) counted
+* - UInt32 | sort=true, parallel=true | allowed Struct(a: {R}, count: UInt32) counted
+Float64 | parallel=false, normalize=true | allowed Struct(a: {R}, proportion: {R}) counted
+Float64 | parallel=true, normalize=true | allowed Struct(a: {R}, proportion: {R}) counted
+Float64 | sort=false, normalize=true | allowed Struct(a: {R}, proportion: {R}) counted
+Float64 | sort=true, normalize=true | allowed Struct(a: {R}, proportion: {R}) counted
+UInt32 | parallel=false, normalize=false | allowed Struct(a: {R}, count: {R}) counted
+UInt32 | parallel=true, normalize=false | allowed Struct(a: {R}, count: {R}) counted
+UInt32 | sort=false, normalize=false | allowed Struct(a: {R}, count: {R}) counted
+UInt32 | sort=false, parallel=false | allowed Struct(a: {R}, count: {R}) counted
+UInt32 | sort=false, parallel=true | allowed Struct(a: {R}, count: {R}) counted
+UInt32 | sort=true, normalize=false | allowed Struct(a: {R}, count: {R}) counted
+UInt32 | sort=true, parallel=false | allowed Struct(a: {R}, count: {R}) counted
+UInt32 | sort=true, parallel=true | allowed Struct(a: {R}, count: {R}) counted

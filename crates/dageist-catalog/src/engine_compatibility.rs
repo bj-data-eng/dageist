@@ -24,6 +24,10 @@ const CATALOGUE: &[(&str, &[u8])] = &[
     ("kind_name.rs", include_bytes!("kind_name.rs")),
     ("allowed/dtype.rs", include_bytes!("allowed/dtype.rs")),
     ("allowed/table.rs", include_bytes!("allowed/table.rs")),
+    (
+        "allowed/text_form.rs",
+        include_bytes!("allowed/text_form.rs"),
+    ),
     ("allowed/columns.rs", include_bytes!("allowed/columns.rs")),
     ("allowed/mod.rs", include_bytes!("allowed/mod.rs")),
 ];

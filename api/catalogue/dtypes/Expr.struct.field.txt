@@ -1,0 +1,3 @@
+= - | measured | -
+* - Struct | - | refused schema: field not found: x
+Struct | - | allowed Int64 many

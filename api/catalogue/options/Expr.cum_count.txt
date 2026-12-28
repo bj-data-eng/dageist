@@ -1,0 +1,5 @@
+= measured
+* - UInt32 | reverse=false | allowed UInt32 many
+* - UInt32 | reverse=true | allowed UInt32 many
+UInt32 | reverse=false | allowed {R} many
+UInt32 | reverse=true | allowed {R} many

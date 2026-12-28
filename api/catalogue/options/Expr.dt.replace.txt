@@ -1,0 +1,9 @@
+= measured
+* - Date Datetime DatetimeZoned | ambiguous=earliest | refused rows: `round` operation not supported for dtype `{r}` (expected: date/datetime)
+* - Date Datetime DatetimeZoned | ambiguous=latest | refused rows: `round` operation not supported for dtype `{r}` (expected: date/datetime)
+* - Date Datetime DatetimeZoned | ambiguous=null | refused rows: `round` operation not supported for dtype `{r}` (expected: date/datetime)
+* - Date Datetime DatetimeZoned | ambiguous=raise | refused rows: `round` operation not supported for dtype `{r}` (expected: date/datetime)
+Date Datetime DatetimeZoned | ambiguous=earliest | allowed {R} many
+Date Datetime DatetimeZoned | ambiguous=latest | allowed {R} many
+Date Datetime DatetimeZoned | ambiguous=null | allowed {R} many
+Date Datetime DatetimeZoned | ambiguous=raise | allowed {R} many

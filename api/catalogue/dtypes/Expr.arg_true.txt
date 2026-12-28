@@ -1,0 +1,3 @@
+= - | measured | -
+* - Boolean | - | refused rows: filter predicate must be of type `Boolean`, got `{r}`
+Boolean | - | allowed UInt32 counted

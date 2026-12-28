@@ -1,0 +1,3 @@
+= measured
+* | maintain_order=false | allowed {R} counted
+* | maintain_order=true | allowed {R} counted

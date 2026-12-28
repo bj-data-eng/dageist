@@ -1,0 +1,57 @@
+= measured
+* - List(*) Null Struct Array(Int64) | closed=both, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* - List(*) Null Struct Array(Int64) | closed=left, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* - List(*) Null Struct Array(Int64) | closed=none, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* - List(*) Null Struct Array(Int64) | closed=right, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+Array(Int64) | closed=both, eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) | closed=both, eager=true | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) | closed=left, eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) | closed=left, eager=true | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) | closed=none, eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) | closed=none, eager=true | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) | closed=right, eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) | closed=right, eager=true | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Date | closed=both, eager=false | allowed Datetime(us) counted
+Date | closed=left, eager=false | allowed Datetime(us) counted
+Date | closed=none, eager=false | allowed Datetime(us) counted
+Date | closed=right, eager=false | allowed Datetime(us) counted
+Float16 | closed=both, eager=false | refused rows: the schema says {R} and the rows give Float64
+Float16 | closed=left, eager=false | refused rows: the schema says {R} and the rows give Float64
+Float16 | closed=none, eager=false | refused rows: the schema says {R} and the rows give Float64
+Float16 | closed=right, eager=false | refused rows: the schema says {R} and the rows give Float64
+Float32 Float64 Time Datetime DatetimeZoned Duration | closed=both, eager=false | allowed {R} counted
+Float32 Float64 Time Datetime DatetimeZoned Duration | closed=left, eager=false | allowed {R} counted
+Float32 Float64 Time Datetime DatetimeZoned Duration | closed=none, eager=false | allowed {R} counted
+Float32 Float64 Time Datetime DatetimeZoned Duration | closed=right, eager=false | allowed {R} counted
+Int* UInt* | closed=both, eager=false | allowed Float64 counted
+Int* UInt* | closed=left, eager=false | allowed Float64 counted
+Int* UInt* | closed=none, eager=false | allowed Float64 counted
+Int* UInt* | closed=right, eager=false | allowed Float64 counted
+List(*) | closed=both, eager=false | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+List(*) | closed=both, eager=true | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+List(*) | closed=left, eager=false | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+List(*) | closed=left, eager=true | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+List(*) | closed=none, eager=false | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+List(*) | closed=none, eager=true | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+List(*) | closed=right, eager=false | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+List(*) | closed=right, eager=true | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Null | closed=both, eager=false | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
+Null | closed=both, eager=true | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
+Null | closed=left, eager=false | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
+Null | closed=left, eager=true | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
+Null | closed=none, eager=false | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
+Null | closed=none, eager=true | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
+Null | closed=right, eager=false | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
+Null | closed=right, eager=true | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
+String Binary Boolean Decimal | closed=both, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+String Binary Boolean Decimal | closed=left, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+String Binary Boolean Decimal | closed=none, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+String Binary Boolean Decimal | closed=right, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+Struct | closed=both, eager=false | refused schema: must specify one field in the struct
+Struct | closed=both, eager=true | refused schema: must specify one field in the struct
+Struct | closed=left, eager=false | refused schema: must specify one field in the struct
+Struct | closed=left, eager=true | refused schema: must specify one field in the struct
+Struct | closed=none, eager=false | refused schema: must specify one field in the struct
+Struct | closed=none, eager=true | refused schema: must specify one field in the struct
+Struct | closed=right, eager=false | refused schema: must specify one field in the struct
+Struct | closed=right, eager=true | refused schema: must specify one field in the struct

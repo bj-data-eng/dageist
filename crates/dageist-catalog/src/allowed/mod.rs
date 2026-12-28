@@ -13,6 +13,7 @@ mod several_tables;
 pub mod table;
 #[cfg(test)]
 mod tests;
+pub mod text_form;
 
 pub use adapt::{
     LiteralWithoutDtype, Receiver, adapted_dtype, adapts_to_numeric_only, broadcasts, is_count,

@@ -1,0 +1,9 @@
+= measured
+* - String | literal=false, strict=false | refused schema: expected String type, got: {r}
+* - String | literal=false, strict=true | refused schema: expected String type, got: {r}
+* - String | literal=true, strict=false | refused schema: expected String type, got: {r}
+* - String | literal=true, strict=true | refused schema: expected String type, got: {r}
+String | literal=false, strict=false | allowed UInt32 many
+String | literal=false, strict=true | allowed UInt32 many
+String | literal=true, strict=false | allowed UInt32 many
+String | literal=true, strict=true | allowed UInt32 many

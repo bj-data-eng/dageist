@@ -1,0 +1,11 @@
+= - | all | -
+* - List(*) | - | refused schema: list.diff operation not supported for dtype `{r}`
+List(Binary) | - | refused rows: sub operation not supported for dtypes `binary` and `binary`
+List(Boolean) | - | refused rows: `subtract` operation not supported for dtype `bool`
+List(Date) List(Datetime) List(DatetimeZoned) | - | allowed List(Duration(us)) many
+List(Int*) List(Float*) List(UInt128) List(Duration) List(Null) List(Decimal) | - | allowed {R} many
+List(String) | - | refused rows: sub operation not supported for dtypes `str` and `str`
+List(Time) | - | allowed List(Duration(ns)) many
+List(UInt16) | - | allowed List(Int32) many
+List(UInt32) List(UInt64) | - | allowed List(Int64) many
+List(UInt8) | - | allowed List(Int16) many

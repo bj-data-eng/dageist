@@ -1,0 +1,3 @@
+= - | measured | -
+* - Int* UInt* Float* Decimal | - | refused schema: `sign` operation not supported for dtype `{r}` as argument 0
+Int* UInt* Float* Decimal | - | allowed {R} many

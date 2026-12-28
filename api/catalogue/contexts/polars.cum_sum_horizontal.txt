@@ -1,0 +1,18 @@
+= polars.cum_sum_horizontal | - | - | *
+aggregate > over.partition_by; aggregate > over.order_by | both | key-is-elementwise | allowed Struct(a: Int64) many
+filter; filter > condition.value | continues | filter-predicate-is-boolean | allowed Struct(a: Int64) many
+filter; filter > condition.value | ends | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Struct({'a': Int64})`
+having > condition.value | continues | having-casts-to-boolean | allowed Struct(a: Int64) many
+having > condition.value | ends | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Struct({'a': Int64})', to: 'Boolean')
+having > over.partition_by; having > over.order_by | continues | key-is-elementwise | allowed Struct(a: Int64) many
+having > over.partition_by; having > over.order_by | ends | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+having | continues | having-casts-to-boolean,having-gives-one-value | allowed Struct(a: Int64) many
+having | ends | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Struct({'a': Int64})', to: 'Boolean')
+join_left > condition.predicate; join_right > condition.predicate | both | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+join_left > over.partition_by; join_left > over.order_by; join_left > condition.value; join_right > over.partition_by; join_right > over.order_by; join_right > condition.value | both | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+join_left; join_right | both | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+pivot_aggregate > over.partition_by; pivot_aggregate > over.order_by | both | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+pivot_aggregate | both | pivot-aggregate-gives-one-value | allowed Struct(a: Int64) many
+select > condition.predicate; filter > condition.predicate; sort > condition.predicate; pivot_aggregate > condition.predicate; group_key > condition.predicate; aggregate > condition.predicate; having > condition.predicate | continues | condition-predicate-is-boolean | allowed Struct(a: Int64) many
+select > condition.predicate; filter > condition.predicate; sort > condition.predicate; pivot_aggregate > condition.predicate; group_key > condition.predicate; aggregate > condition.predicate; having > condition.predicate | ends | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[1]` for series with name `a`
+select; select > over.partition_by; select > over.order_by; select > condition.value; filter > over.partition_by; filter > over.order_by; sort; sort > over.partition_by; sort > over.order_by; sort > condition.value; pivot_aggregate > condition.value; group_key; group_key > over.partition_by; group_key > over.order_by; group_key > condition.value; aggregate; aggregate > condition.value | both | - | allowed Struct(a: Int64) many

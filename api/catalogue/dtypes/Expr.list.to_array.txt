@@ -1,0 +1,32 @@
+= - | all | -
+* - List(*) Datetime DatetimeZoned Duration Struct Array(Datetime) Array(DatetimeZoned) Array(Duration) | - | refused schema: expected List data type for list operation, got: {R}
+Array(Datetime) | - | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)
+Array(DatetimeZoned) | - | refused schema: expected List data type for list operation, got: Array(Datetime('μs', 'UTC'), 2)
+Array(Duration) | - | refused schema: expected List data type for list operation, got: Array(Duration('μs'), 2)
+Datetime | - | refused schema: expected List data type for list operation, got: Datetime('μs')
+DatetimeZoned | - | refused schema: expected List data type for list operation, got: Datetime('μs', 'UTC')
+Duration | - | refused schema: expected List data type for list operation, got: Duration('μs')
+List(Binary) | - | allowed Array(Binary, 2) many
+List(Boolean) | - | allowed Array(Boolean, 2) many
+List(Date) | - | allowed Array(Date, 2) many
+List(Datetime) | - | allowed Array(Datetime(us), 2) many
+List(DatetimeZoned) | - | allowed Array(Datetime(us, UTC), 2) many
+List(Decimal) | - | allowed Array(Decimal(10, 2), 2) many
+List(Duration) | - | allowed Array(Duration(us), 2) many
+List(Float16) | - | allowed Array(Float16, 2) many
+List(Float32) | - | allowed Array(Float32, 2) many
+List(Float64) | - | allowed Array(Float64, 2) many
+List(Int128) | - | allowed Array(Int128, 2) many
+List(Int16) | - | allowed Array(Int16, 2) many
+List(Int32) | - | allowed Array(Int32, 2) many
+List(Int64) | - | allowed Array(Int64, 2) many
+List(Int8) | - | allowed Array(Int8, 2) many
+List(Null) | - | allowed Array(Null, 2) many
+List(String) | - | allowed Array(String, 2) many
+List(Time) | - | allowed Array(Time, 2) many
+List(UInt128) | - | allowed Array(UInt128, 2) many
+List(UInt16) | - | allowed Array(UInt16, 2) many
+List(UInt32) | - | allowed Array(UInt32, 2) many
+List(UInt64) | - | allowed Array(UInt64, 2) many
+List(UInt8) | - | allowed Array(UInt8, 2) many
+Struct | - | refused schema: expected List data type for list operation, got: Struct({'x': Int64, 'y': String})

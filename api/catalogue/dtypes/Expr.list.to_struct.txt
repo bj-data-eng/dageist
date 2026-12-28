@@ -1,0 +1,25 @@
+= - | all | -
+* - List(*) | - | refused schema: attempted list to_struct on non-list dtype: {r}
+List(Binary) | - | allowed Struct(a: Binary, b: Binary) many
+List(Boolean) | - | allowed Struct(a: Boolean, b: Boolean) many
+List(Date) | - | allowed Struct(a: Date, b: Date) many
+List(Datetime) | - | allowed Struct(a: Datetime(us), b: Datetime(us)) many
+List(DatetimeZoned) | - | allowed Struct(a: Datetime(us, UTC), b: Datetime(us, UTC)) many
+List(Decimal) | - | allowed Struct(a: Decimal(10, 2), b: Decimal(10, 2)) many
+List(Duration) | - | allowed Struct(a: Duration(us), b: Duration(us)) many
+List(Float16) | - | allowed Struct(a: Float16, b: Float16) many
+List(Float32) | - | allowed Struct(a: Float32, b: Float32) many
+List(Float64) | - | allowed Struct(a: Float64, b: Float64) many
+List(Int128) | - | allowed Struct(a: Int128, b: Int128) many
+List(Int16) | - | allowed Struct(a: Int16, b: Int16) many
+List(Int32) | - | allowed Struct(a: Int32, b: Int32) many
+List(Int64) | - | allowed Struct(a: Int64, b: Int64) many
+List(Int8) | - | allowed Struct(a: Int8, b: Int8) many
+List(Null) | - | allowed Struct(a: Null, b: Null) many
+List(String) | - | allowed Struct(a: String, b: String) many
+List(Time) | - | allowed Struct(a: Time, b: Time) many
+List(UInt128) | - | allowed Struct(a: UInt128, b: UInt128) many
+List(UInt16) | - | allowed Struct(a: UInt16, b: UInt16) many
+List(UInt32) | - | allowed Struct(a: UInt32, b: UInt32) many
+List(UInt64) | - | allowed Struct(a: UInt64, b: UInt64) many
+List(UInt8) | - | allowed Struct(a: UInt8, b: UInt8) many

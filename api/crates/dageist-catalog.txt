@@ -122,6 +122,54 @@ pub type dageist_catalog::allowed::table::ContextKey = (&'static str, alloc::vec
 pub type dageist_catalog::allowed::table::DtypeKey = (&'static str, core::option::Option<&'static str>, core::option::Option<dageist_catalog::allowed::Representative>, core::option::Option<dageist_catalog::allowed::Representative>)
 pub type dageist_catalog::allowed::table::OptionKey = (&'static str, core::option::Option<dageist_catalog::allowed::Representative>, alloc::vec::Vec<dageist_catalog::allowed::table::OptionValue>)
 pub type dageist_catalog::allowed::table::OptionValue = (&'static str, alloc::string::String)
+pub mod dageist_catalog::allowed::text_form
+pub enum dageist_catalog::allowed::text_form::Table
+pub dageist_catalog::allowed::text_form::Table::Contexts
+pub dageist_catalog::allowed::text_form::Table::Counts
+pub dageist_catalog::allowed::text_form::Table::Dtypes
+pub dageist_catalog::allowed::text_form::Table::Options
+impl dageist_catalog::allowed::text_form::Table
+pub const dageist_catalog::allowed::text_form::Table::ALL: [Self; 4]
+pub fn dageist_catalog::allowed::text_form::Table::file_of(self, entry: &str) -> alloc::string::String
+pub const fn dageist_catalog::allowed::text_form::Table::name(self) -> &'static str
+pub struct dageist_catalog::allowed::text_form::Combination<'a>
+pub dageist_catalog::allowed::text_form::Combination::file: &'a str
+pub dageist_catalog::allowed::text_form::Combination::line: usize
+pub dageist_catalog::allowed::text_form::Combination::table: dageist_catalog::allowed::text_form::Table
+pub dageist_catalog::allowed::text_form::Combination::text: alloc::string::String
+pub struct dageist_catalog::allowed::text_form::Lists
+impl dageist_catalog::allowed::text_form::Lists
+pub fn dageist_catalog::allowed::text_form::Lists::class_lists(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&str, &[dageist_catalog::allowed::Representative])>
+pub fn dageist_catalog::allowed::text_form::Lists::classes(&self, name: &str) -> core::option::Option<&[dageist_catalog::allowed::Representative]>
+pub fn dageist_catalog::allowed::text_form::Lists::contexts(&self) -> &[alloc::string::String]
+pub fn dageist_catalog::allowed::text_form::Lists::of_the_catalogue() -> Self
+pub fn dageist_catalog::allowed::text_form::Lists::render(&self) -> alloc::string::String
+pub struct dageist_catalog::allowed::text_form::Reading<'a>
+pub dageist_catalog::allowed::text_form::Reading::combinations: alloc::vec::Vec<dageist_catalog::allowed::text_form::Combination<'a>>
+pub dageist_catalog::allowed::text_form::Reading::unread: alloc::vec::Vec<dageist_catalog::allowed::text_form::TextError>
+pub struct dageist_catalog::allowed::text_form::TextError
+pub dageist_catalog::allowed::text_form::TextError::file: alloc::string::String
+pub dageist_catalog::allowed::text_form::TextError::line: usize
+pub dageist_catalog::allowed::text_form::TextError::problem: alloc::string::String
+impl core::error::Error for dageist_catalog::allowed::text_form::TextError
+impl core::fmt::Display for dageist_catalog::allowed::text_form::TextError
+pub fn dageist_catalog::allowed::text_form::TextError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const dageist_catalog::allowed::text_form::ARGUMENT_IN_POLARS_PLACEHOLDER: &str
+pub const dageist_catalog::allowed::text_form::ARGUMENT_PLACEHOLDER: &str
+pub const dageist_catalog::allowed::text_form::CLASSES_FILE: &str
+pub const dageist_catalog::allowed::text_form::COUNTS_FILE: &str
+pub const dageist_catalog::allowed::text_form::FORMAT_FILE: &str
+pub const dageist_catalog::allowed::text_form::NO_CLASS: &str
+pub const dageist_catalog::allowed::text_form::RECEIVER_IN_POLARS_PLACEHOLDER: &str
+pub const dageist_catalog::allowed::text_form::RECEIVER_PLACEHOLDER: &str
+pub fn dageist_catalog::allowed::text_form::class_groups() -> alloc::vec::Vec<(alloc::string::String, alloc::vec::Vec<dageist_catalog::allowed::Representative>)>
+pub fn dageist_catalog::allowed::text_form::class_order(class: core::option::Option<dageist_catalog::allowed::Representative>) -> usize
+pub fn dageist_catalog::allowed::text_form::combinations(files: &alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>) -> core::result::Result<alloc::vec::Vec<dageist_catalog::allowed::text_form::Combination<'_>>, dageist_catalog::allowed::text_form::TextError>
+pub fn dageist_catalog::allowed::text_form::fill(template: &str, receiver: core::option::Option<dageist_catalog::allowed::Representative>, argument: core::option::Option<dageist_catalog::allowed::Representative>) -> alloc::string::String
+pub fn dageist_catalog::allowed::text_form::name_in_polars(class: dageist_catalog::allowed::Representative) -> alloc::string::String
+pub fn dageist_catalog::allowed::text_form::read(files: &alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>) -> dageist_catalog::allowed::text_form::Reading<'_>
+pub fn dageist_catalog::allowed::text_form::read_folder(folder: &std::path::Path) -> core::io::error::Result<alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>>
+pub fn dageist_catalog::allowed::text_form::short_name(class: dageist_catalog::allowed::Representative) -> alloc::string::String
 pub enum dageist_catalog::allowed::AsofTolerance<'text>
 pub dageist_catalog::allowed::AsofTolerance::Boolean
 pub dageist_catalog::allowed::AsofTolerance::Duration(&'text str)
