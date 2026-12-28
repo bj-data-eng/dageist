@@ -6,8 +6,9 @@ are in `en.toml`. Each of its parameters agrees with the signature in
 snapshots that the host
 writes](../../../../docs/reference/host-snapshots.md#refresh-a-snapshot). The tests of
 the engine check the entry against Polars: its dtypes, its parameters and
-defaults, its words and the facts that the walk reads. They are [long
-checks](../SKILL.md#review-before-the-long-checks).
+defaults, its words and the facts that the walk reads. [The order of the
+checks](../SKILL.md#review-before-the-long-checks) says which of them run before
+the review.
 
 `allowed::tests::broadcast` checks each method that has an expression parameter.
 For each such parameter, the test gives Polars a scalar receiver and a
