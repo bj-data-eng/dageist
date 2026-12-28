@@ -37,7 +37,9 @@ that the catalogue gains is in every grid that crosses its kind.
 
 Run each grid command of this page with [the lock](#take-the-lock-for-a-grid-command). A full run
 judges every cell of every grid. Start one only when the user asks for it. For a change, use quick
-scale:
+scale. Until the catalogue is complete, a change runs only its
+[focused grids](../../dageist-catalogue/SKILL.md#run-only-the-focused-grids), with a filter as in the
+second command:
 
 ```sh
 DAGEIST_GRID_SCALE=quick cargo test --offline --locked -p dageist-polars-fuzz --test grids
