@@ -179,6 +179,33 @@ fn labels_give_an_enum_of_the_bins() {
     );
 }
 
+/// Each method takes its labels: of the median 2, the values 5, 3 and 2 are in the second bin of
+/// `bin_quantiles`, and of two ranks the values 5 and 3.
+#[test]
+fn quantiles_and_ranks_give_the_labels_of_their_bins() {
+    for (id, parameter, expected) in [
+        (
+            "Expr.bin_quantiles",
+            "quantiles",
+            ["low", "high", "high", "high"],
+        ),
+        ("Expr.bin_ranks", "ranks", ["low", "high", "high", "low"]),
+    ] {
+        let column = run(
+            id,
+            &[
+                (parameter, Argument::Integer(2)),
+                ("labels", labels(&["low", "high"])),
+            ],
+        )
+        .expect("Polars runs the method");
+        let strings = column.cast(&DataType::String).expect("strings");
+        let found: Vec<_> = strings.str().expect("strings").iter().collect();
+        assert_eq!(found[..4], expected.map(Some), "{id}");
+        assert_eq!(found[4], None, "{id}");
+    }
+}
+
 /// With `include_intervals`, each bin stands beside the breakpoints on its two sides, null at
 /// the ends: of the ranks, the value 3 that starts the second bin.
 #[test]
