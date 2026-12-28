@@ -45,10 +45,15 @@ describe('the groups a list is made of', () => {
   it('are those the model lists for the word, in its order, each made by its own function', () => {
     const groups = listedGroups(
       { word: 'root' },
-      { columns: made('columns'), functions: made('functions'), inputs: made('inputs') },
+      {
+        columns: made('columns'),
+        functions: made('functions'),
+        inputs: made('inputs'),
+        values: made('values'),
+      },
     );
 
-    expect(titles(groups)).toEqual(['functions', 'inputs', 'columns']);
+    expect(titles(groups)).toEqual(['values', 'functions', 'inputs', 'columns']);
   });
 
   it('hold the options of a function first where it has some, then the functions, inputs and columns', () => {
@@ -114,7 +119,12 @@ describe('the groups a list is made of', () => {
     const lackingSome: Accepts<'newStep', { readonly columns: Maker }> = false;
     const complete: Accepts<
       'root',
-      { readonly functions: Maker; readonly inputs: Maker; readonly columns: Maker }
+      {
+        readonly values: Maker;
+        readonly functions: Maker;
+        readonly inputs: Maker;
+        readonly columns: Maker;
+      }
     > = true;
     expect([lacking, lackingSome, complete]).toEqual([false, false, true]);
   });

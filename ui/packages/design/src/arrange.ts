@@ -1,11 +1,12 @@
 /**
- * @file Arranges the code of a row on its lines. What the lines hold is measured once it is drawn: a
- * new name goes to the next line with what it holds, a chain of methods that does not fit on one
- * line has a line for each method, and a list that no line has room for is folded, with a count of
- * the rest. The chains are broken before the lists are folded, since a list has more room in a line
- * of its own. The last word before closing brackets holds their room meanwhile, so that a line that
- * has room for the word with its brackets does not part them. A folded list lets go of the brackets
- * after it where they would leave no entry of it in view.
+ * @file Arranges the code of a row on its lines. What the lines hold is measured once it is drawn:
+ * a new name goes to the next line with what it holds, a chain of methods that does not fit on one
+ * line has a line for each method, what stands in round brackets and does not fit on one line has
+ * lines of its own between them, and a list that no line has room for is folded, with a count of
+ * the rest. The chains are broken and the brackets opened before the lists are folded, since a list
+ * has more room in a line of its own. The last word before closing brackets holds their room
+ * meanwhile, so that a line that has room for the word with its brackets does not part them. A
+ * folded list lets go of the brackets after it where they would leave no entry of it in view.
  */
 
 import { useLayoutEffect } from 'react';
@@ -46,6 +47,9 @@ export function useArranged(element: Element | null): void {
 /** What closing brackets can stand after, the brackets themselves, and the commas and colons. */
 const WORDS = '.dg-token, .dg-token-input, .dg-remark, .dg-open, .dg-close, .dg-tight, .dg-many';
 
+/** A comma after a thing that a function is given on a line of its own, which is not drawn. */
+const HIDDEN_COMMA = '.dg-enclosed[data-dg-open] > .dg-given-to > .dg-tight:last-child';
+
 /** Closing brackets side by side in one box, such as a method. */
 interface Run {
   readonly closers: [HTMLElement, ...HTMLElement[]];
@@ -63,11 +67,16 @@ interface Closed {
   readonly runs: Run[];
 }
 
-/** Returns whether `word` is a closing bracket that a line can part from what is before it. */
+/**
+ * Returns whether `word` is a closing bracket that a line can part from what is before it. One below
+ * the lines that it closes starts a line of its own.
+ */
 function isCloser(word: Element): boolean {
+  const before = word.previousElementSibling;
   return (
     word.classList.contains('dg-close') &&
-    word.previousElementSibling?.classList.contains('dg-open') !== true
+    before?.classList.contains('dg-open') !== true &&
+    before?.matches('[data-dg-open]') !== true
   );
 }
 
@@ -101,6 +110,8 @@ function closedWords(flow: Element): readonly Closed[] {
   let last: HTMLElement | null = null;
   for (const element of flow.querySelectorAll<HTMLElement>(WORDS)) {
     if (element.parentElement?.closest('.dg-many') !== null) continue;
+    // No comma stands between the lines of what is in brackets.
+    if (element.matches(HIDDEN_COMMA)) continue;
     const run: Run | undefined = closed?.runs.at(-1);
     if (element.classList.contains('dg-tight')) {
       if (run !== undefined && run.closers.at(-1) === last) run.comma = element;
@@ -138,18 +149,17 @@ function clearHold(element: HTMLElement): void {
 }
 
 /**
- * Lets each word before closing brackets in `flow` hold the room for all of them, and returns those
- * words. The brackets are drawn in that room. Each run goes back from the end of the box before it
- * to its place in the room, and leaves the room for the runs after it, so no run takes any room.
+ * Lets each word before closing brackets in `flow` hold the room for all of them. The brackets are
+ * drawn in that room. Each run goes back from the end of the box before it to its place in the
+ * room, and leaves the room for the runs after it, so no run takes any room.
  */
-function holdClosers(flow: Element): readonly Closed[] {
+function holdClosers(flow: Element): void {
   for (const element of flow.querySelectorAll<HTMLElement>(
     '[data-dg-holds], [data-dg-begins], [data-dg-ends], [data-dg-moved]',
   )) {
     clearHold(element);
   }
-  const words = closedWords(flow);
-  for (const { word, runs } of words) {
+  for (const { word, runs } of closedWords(flow)) {
     let after = runs.reduce((sum, { closers }) => sum + closers.length, 0);
     word.dataset.dgHolds = '';
     word.style.setProperty('--dg-closers', String(after));
@@ -163,7 +173,6 @@ function holdClosers(flow: Element): readonly Closed[] {
       for (const element of [first, end]) element.style.setProperty('--dg-after', String(after));
     }
   }
-  return words;
 }
 
 /** Returns where the last line of `element` is. */
@@ -184,16 +193,16 @@ function roomHeldBy(word: Element): number {
 }
 
 /**
- * Settles the brackets of `words` once the lines of `flow` are arranged. Where a line is too short
+ * Settles the closing brackets of `flow` once its lines are arranged. Where a line is too short
  * for a word with its brackets, the word holds no room, so that it does not wrap within itself for
  * them, and the brackets go to the next line and not past the edge. Brackets outside the box of the
  * word are drawn at the last word in it, with the comma after them, where the box ends elsewhere: a
  * method that wraps has its last word on another line, and WebKit makes some boxes a little too
  * wide. The brackets keep their place among what is on the line, so nothing else moves.
  */
-function settleClosers(flow: Element, words: readonly Closed[]): void {
+function settleClosers(flow: Element): void {
   const edge = flow.getBoundingClientRect().right + INEXACT;
-  const held = words.filter(({ word, runs }) => {
+  const held = closedWords(flow).filter(({ word, runs }) => {
     const isWhole = !word.matches('.dg-token, .dg-token-input') || !wraps(word);
     const room = roomHeldBy(word);
     if (isWhole && room > 0 && lastBoxOf(word).right + room <= edge) return true;
@@ -220,8 +229,8 @@ function settleClosers(flow: Element, words: readonly Closed[]): void {
 
 /**
  * Arranges `flow`: keeps closing brackets with the word before them, moves the new names that a line
- * parts from what they hold, breaks the chains that do not fit on a line, and folds the lists that do
- * not.
+ * parts from what they hold, breaks the chains and opens the brackets that do not fit on a line, and
+ * folds the lists that do not.
  */
 export function arrange(flow: Element): void {
   // What is dragged stands beside its line, and what it was among keeps its order, until it is put
@@ -235,31 +244,49 @@ export function arrange(flow: Element): void {
     });
     return;
   }
-  const units = [...flow.querySelectorAll<HTMLElement>('.dg-assigned, .dg-chain')];
+  const units = [...flow.querySelectorAll<HTMLElement>('.dg-assigned, .dg-chain, .dg-enclosed')];
   const lists = [...flow.querySelectorAll<HTMLElement>('.dg-many')];
   const paired = [...flow.querySelectorAll<HTMLElement>('.dg-paired')];
   for (const { dataset } of paired) delete dataset.dgUnder;
-  const words = holdClosers(flow);
-  arrangeUnits(units, lists);
+  arrangeUnits(flow, units, lists);
+  const edge = flow.getBoundingClientRect().right + INEXACT;
   for (const pair of paired) {
-    if (!lacksRoom(pair)) continue;
+    if (!lacksRoom(pair, edge)) continue;
     pair.dataset.dgUnder = '';
     // What is in the value has more room under the name than it was arranged for beside it.
     const isInside = (element: HTMLElement): boolean => pair.contains(element);
-    arrangeUnits(units.filter(isInside), lists.filter(isInside));
+    arrangeUnits(flow, units.filter(isInside), lists.filter(isInside));
   }
-  settleClosers(flow, words);
+  // What was moved last can have taken room from what stood on one line before.
+  for (const unit of units) {
+    if (unit.classList.contains('dg-enclosed') && isSplit(unit)) open(flow, unit);
+  }
+  settleClosers(flow);
 }
 
+/** What is in round brackets and has lines of its own whatever room there is. */
+const ON_LINES =
+  '.dg-enclosed:is([data-dg-on-lines], :has(.dg-lines, .dg-enclosed[data-dg-on-lines]))';
+
 /**
- * Moves the names and breaks the chains of `units`, then folds `lists`. The units are measured with
- * their lists whole, from the first to the last, and one that is in another after the one it is in.
+ * Moves the names, breaks the chains and opens the brackets of `units`, which are in `flow`, then folds
+ * `lists`. The units are measured with their lists whole, from the first to the last, and one that is
+ * in another after the one it is in.
  */
-function arrangeUnits(units: readonly HTMLElement[], lists: readonly HTMLElement[]): void {
+function arrangeUnits(
+  flow: Element,
+  units: readonly HTMLElement[],
+  lists: readonly HTMLElement[],
+): void {
   for (const { dataset } of units) {
     delete dataset.dgDown;
     delete dataset.dgBroken;
+    delete dataset.dgOpen;
   }
+  for (const unit of units) {
+    if (unit.matches(ON_LINES)) unit.dataset.dgOpen = '';
+  }
+  holdClosers(flow);
   for (const list of lists) {
     showFirst(list, Number.POSITIVE_INFINITY);
     // It may have more room than it had when it let go of its brackets.
@@ -268,11 +295,42 @@ function arrangeUnits(units: readonly HTMLElement[], lists: readonly HTMLElement
   for (const unit of units) {
     if (unit.classList.contains('dg-chain')) {
       if (needsLines(unit)) unit.dataset.dgBroken = '';
+    } else if (unit.classList.contains('dg-enclosed')) {
+      if (isSplit(unit)) open(flow, unit);
     } else {
       keepTogether(unit);
     }
   }
   for (const list of lists) fold(list);
+}
+
+/**
+ * Returns whether what `enclosed` holds does not stand on one line with its brackets, so that it needs
+ * lines of its own.
+ */
+function isSplit(enclosed: HTMLElement): boolean {
+  if (enclosed.dataset.dgOpen !== undefined) return false;
+  const before = enclosed.previousElementSibling;
+  const after = enclosed.nextElementSibling;
+  if (before === null || after === null) return false;
+  const height = Number.parseFloat(getComputedStyle(enclosed).lineHeight);
+  return after.getBoundingClientRect().top - before.getBoundingClientRect().top >= height / 2;
+}
+
+/**
+ * Sets what `enclosed` holds in on lines of its own. What it stands in has lines of its own then too,
+ * and a closing bracket below those lines is no longer one that a word holds room for.
+ */
+function open(flow: Element, enclosed: HTMLElement): void {
+  for (
+    let unit: HTMLElement | null | undefined = enclosed;
+    unit !== null && unit !== undefined && flow.contains(unit);
+    unit = unit.parentElement?.closest<HTMLElement>('.dg-chain, .dg-enclosed')
+  ) {
+    if (unit.classList.contains('dg-chain')) unit.dataset.dgBroken = '';
+    else unit.dataset.dgOpen = '';
+  }
+  holdClosers(flow);
 }
 
 /** Returns whether `element` is drawn. */
@@ -311,13 +369,16 @@ function wraps(word: Element): boolean {
 
 /**
  * Returns whether the value of `pair` has too little room beside what says what it is: a word of it
- * wraps within itself, or a list in it shows none of its entries or had to let go of the brackets
- * after it.
+ * wraps within itself or goes past the end of the line, or a list in it shows none of its entries or
+ * had to let go of the brackets after it.
  */
-function lacksRoom(pair: HTMLElement): boolean {
+function lacksRoom(pair: HTMLElement, edge: number): boolean {
   const value = pair.lastElementChild;
   if (value === null) return false;
   return (
+    [...value.querySelectorAll('.dg-token')].some(
+      (word) => isDrawn(word) && word.getBoundingClientRect().right > edge,
+    ) ||
     [...value.querySelectorAll('.dg-token')].some((word) => isDrawn(word) && wraps(word)) ||
     [...value.querySelectorAll<HTMLElement>('.dg-many')].some((list) => {
       const entries = [...list.querySelectorAll('[data-dg-entry]')];
@@ -332,13 +393,16 @@ function lacksRoom(pair: HTMLElement): boolean {
  * that a chain begins with stands. One method alone goes to the next line without that.
  */
 function needsLines(chain: HTMLElement): boolean {
-  if (chain.querySelector('.dg-lines, .dg-parts') !== null) return true;
+  if (chain.querySelector('.dg-lines, [data-dg-open]') !== null) return true;
   const mark = chain.querySelector(':scope > .dg-chain-start');
   const methods = [...chain.querySelectorAll(':scope > .dg-link')];
   if (mark === null || methods.length < 2) return false;
   const height = Number.parseFloat(getComputedStyle(chain).lineHeight);
   const { top, bottom } = mark.getBoundingClientRect();
   const middle = (top + bottom) / 2;
+  // A browser can take the mark to the next line with the first method.
+  const before = chain.previousElementSibling;
+  if (before !== null && lastBoxOf(before).bottom < middle) return true;
   return methods.some((method) => {
     const box = method.getBoundingClientRect();
     return middle < box.top || middle >= box.top + height || box.height >= 1.5 * height;

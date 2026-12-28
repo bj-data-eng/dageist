@@ -1,26 +1,18 @@
 /**
- * @file A root function of an expression, drawn as the editor draws `when`: its name, and under
- * it what it is given on lines of its own. A function that takes several values owns a list of
- * them, one expression to a line, with a faint word waiting to add one; a function whose values
- * are named parameters shows each by its Polars name with an expression of its own; its other
- * options follow its name as a method's options follow the method's. Which parameter is drawn how
- * is decided in `model/rootFunctions.ts`, and this only draws what that says.
+ * @file A root function of an expression, drawn as a call: its name, and in round brackets what it is
+ * given. A function that takes several values owns a list of them, with a faint word waiting to add
+ * one; a function whose values are named parameters shows each by its Polars name with an expression
+ * of its own; its other options come after these. Which parameter is drawn how, and whether each has a
+ * line of its own, is decided in `model/rootFunctions.ts`, and this only draws what that says.
  */
 
 import { useContext } from 'react';
 
 import type { Fresh } from '@dageist/design';
-import {
-  Token,
-  FreshContext,
-  Line,
-  Lines,
-  ParameterName,
-  ParameterGrid,
-  ArgumentCell,
-} from '@dageist/design';
-import type { CallView, EntryView } from '@dageist/host';
+import { Argument, Enclosed, FreshContext, Token } from '@dageist/design';
+import type { CallView, EntryView, ParameterView } from '@dageist/host';
 
+import { draftKey, useDrafts } from './drafts';
 import { useStepAt, useStepEdits } from './editor';
 import { OptionRows, describe, freshKey } from './Parameters';
 import { useContextPositions } from './contextPositions';
@@ -40,13 +32,13 @@ import { within } from './model/insertionPoint';
 import { HOLE, listArgument } from './model/requests';
 import type { Opening, ValueList } from './model/rootFunctions';
 import {
-  hasLines,
-  inlineOptions,
-  lineOptions,
+  hasBrackets,
   openingAfterWrap,
   openingOf,
   rootFunctionLayoutOf,
+  standsOnLines,
   valueLabels,
+  valueOf,
   valuesOf,
 } from './model/rootFunctions';
 
@@ -99,30 +91,25 @@ function mark(fresh: Fresh, stepId: string, path: Path, opening: Opening): void 
   }
 }
 
-/** Sets what a row of a list holds in the column of the values, with no name before it. */
-function Cells({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
-  return (
-    <>
-      <ParameterName />
-      <ArgumentCell>{children}</ArgumentCell>
-    </>
-  );
-}
-
-interface ValueLinesProps {
+interface ValueArgumentsProps {
   readonly list: ValueList;
   /** The function's call. */
   readonly call: CallView;
   /** The way to the call in the step. */
   readonly callPath: Path;
   readonly schema: Schema;
+  /** Whether the function is given something after the list. */
+  readonly followed: boolean;
 }
 
-/**
- * Draws the values of a list, each as an expression on a line of its own, and a faint word that
- * adds another.
- */
-function ValueLines({ list, call, callPath, schema }: ValueLinesProps): React.JSX.Element {
+/** Draws the values of a list, each as an expression, and a faint word that adds another. */
+function ValueArguments({
+  list,
+  call,
+  callPath,
+  schema,
+  followed,
+}: ValueArgumentsProps): React.JSX.Element {
   const fresh = useContext(FreshContext);
   const edits = useStepEdits();
   const step = useStepAt();
@@ -131,21 +118,20 @@ function ValueLines({ list, call, callPath, schema }: ValueLinesProps): React.JS
   const restPath = under(callPath, parameterSegment(rest.name));
   const held = namedArgumentOf(call, rest.name);
   const count = held?.kind === 'list' ? held.items.length : 0;
+  const values = valuesOf(list, call);
   return (
     <>
-      {valuesOf(list, call).map(({ parameter, item }) => {
+      {values.map((value, at) => {
+        const { parameter, item } = value;
         const parameterPath = under(callPath, parameterSegment(parameter.name));
         const path = item === null ? parameterPath : under(parameterPath, itemSegment(item));
-        const given = namedArgumentOf(call, parameter.name);
-        const value =
-          item === null ? given : given?.kind === 'list' ? given.items[item] : undefined;
         // The values stand where the expression stands, unless the catalogue names a position for
         // them.
         const contextPositionsOfParameter = within(outer, parameter.contextPosition);
         return (
-          <Cells key={pathKey(path)}>
+          <Argument key={pathKey(path)} comma={at < values.length - 1}>
             <ValueSlot
-              expression={expressionOf(value)}
+              expression={expressionOf(valueOf(call, value))}
               path={path}
               schema={schema}
               label={describe(parameter)}
@@ -169,12 +155,12 @@ function ValueLines({ list, call, callPath, schema }: ValueLinesProps): React.JS
                 void edits.setArgument(path, request);
               }}
             />
-          </Cells>
+          </Argument>
         );
       })}
-      <Cells>
+      <Argument comma={followed}>
         <Token
-          label="+"
+          label="+ value"
           tone="ink"
           look="plain"
           waits
@@ -185,7 +171,7 @@ function ValueLines({ list, call, callPath, schema }: ValueLinesProps): React.JS
             else void edits.insertItem(restPath, count, HOLE);
           }}
         />
-      </Cells>
+      </Argument>
     </>
   );
 }
@@ -201,14 +187,11 @@ export interface RootFunctionProps {
   readonly schema: Schema;
   /** The function's name as a word, with what can be done to it. */
   readonly name: React.JSX.Element;
-  /** The methods that carry on from the function, or `null` where there are none. */
-  readonly methods: React.JSX.Element | null;
 }
 
 /**
- * Draws a root function of an expression: its name, with the options that are not expressions
- * after it, then what it is given on lines of its own beneath, and the methods that carry on from
- * it on a last line. A function that is given nothing on lines of its own is drawn on one line.
+ * Draws a root function of an expression as a call: its name and, in round brackets, the parts that it
+ * must be given, its values and its options. One that is given nothing has no brackets.
  */
 export function RootFunction({
   entry,
@@ -216,66 +199,56 @@ export function RootFunction({
   callPath,
   schema,
   name,
-  methods,
 }: RootFunctionProps): React.JSX.Element {
+  const drafts = useDrafts();
+  const step = useStepAt();
   const layout = rootFunctionLayoutOf(entry);
   const around = { schema, items: (of: string) => valueLabels(entry, call, of) };
-  const options = (
-    <OptionRows
-      entry={entry}
-      call={call}
-      callPath={callPath}
-      parameters={inlineOptions(layout)}
-      around={around}
-      layout="inline"
-    />
+  // An option that waits for its value is not in the document yet.
+  const isWaiting = (parameter: ParameterView): boolean =>
+    drafts.get(
+      draftKey('option', step.id, pathKey(under(callPath, parameterSegment(parameter.name)))),
+    ) !== undefined;
+  const hasOptions = layout.options.some(
+    (parameter) => namedArgumentOf(call, parameter.name) !== undefined || isWaiting(parameter),
   );
-  if (!hasLines(layout, call)) {
-    return (
-      <>
-        {name}
-        {options}
-        {methods}
-      </>
-    );
-  }
   return (
     <>
       {name}
-      {options}
-      <ParameterGrid>
+      <Enclosed
+        kind="call"
+        onLines={standsOnLines(layout, call)}
+        bare={!hasBrackets(layout, call) && !hasOptions}
+      >
         <OptionRows
           entry={entry}
           call={call}
           callPath={callPath}
           parameters={layout.required}
           around={around}
-          layout="cells"
+          layout="arguments"
           waits={layout.required.map((parameter) => parameter.name)}
+          followed={layout.lists.length > 0 || hasOptions}
         />
         {layout.lists.map((list) => (
-          <ValueLines
+          <ValueArguments
             key={list.rest.name}
             list={list}
             call={call}
             callPath={callPath}
             schema={schema}
+            followed={hasOptions}
           />
         ))}
         <OptionRows
           entry={entry}
           call={call}
           callPath={callPath}
-          parameters={lineOptions(layout)}
+          parameters={layout.options}
           around={around}
-          layout="cells"
+          layout="arguments"
         />
-      </ParameterGrid>
-      {methods !== null && (
-        <Lines>
-          <Line>{methods}</Line>
-        </Lines>
-      )}
+      </Enclosed>
     </>
   );
 }

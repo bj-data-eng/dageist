@@ -55,6 +55,9 @@ a method stands for the method. The sign of a comparison stands for its line. Th
 column, a named key or a named aggregate stands for the name and what it holds. The root of an
 expression stands for the expression. A faint `step` after the last step adds a step there.
 
+The root of an expression can be changed to a function, a connected input or a column. Where it is no
+function, it can also be changed to a value that is typed into its list. The methods after it stay.
+
 ## Expressions
 
 An expression is a root followed by methods, each behind a caret. It can stand wherever a
@@ -65,11 +68,30 @@ method is added after it.
 The methods of an expression stand on one line with its root where all of them fit there. Where they
 do not, or where one of them holds lines of its own, such as those of a `when`, each method has a
 line of its own, set in. A method that is wider than the row wraps after its caret. A drag of the
-name of a method moves the method. An expression with methods that is written inside what a method
-is given, such as a key of `over`, stands in round brackets, unless its root is a function that is
-set out on lines of its own. A function such as `when` is not called on a value, so it stands only
-at the root of an expression.
+name of a method moves the method. A function such as `when` is not called on a value, so it stands
+only at the root of an expression.
 [`Expression.tsx`](../../../../ui/packages/steps/src/Expression.tsx) draws an expression.
+
+## An Expression Inside Another
+
+An expression that a method or a function is given is written out where it stands, at any depth. Each
+word of it does what the same word does elsewhere. No sign stands for an expression that is not shown.
+
+- **In a method:** An expression with methods, or a `when`, stands in round brackets, as in
+  `quantity › mul (unit_price › mul 1.2)`. What follows the brackets belongs to the outer expression.
+- **In a function:** What a function is given stands in round brackets directly after its name, as in
+  `duration(days=quantity)`. A function that is given nothing, such as `len`, has none.
+- **On the line or on lines:** The brackets and what is in them stand on the line where they fit. Where
+  they do not, what is in them has lines of its own, set in, and the closing bracket stands below them.
+  This is always so for a `when`. It is also so for a function that is given several things, one of
+  which is more than one word. No comma stands between lines.
+- **The faint `+`:** In a function, `+ value` adds a value. In a method or a step, a `+` directly after
+  the last word of a list adds an item to that list. After a closing bracket it says what it adds, as
+  `+ predicate` and `+ key` do.
+
+[`arguments.ts`](../../../../ui/packages/steps/src/model/arguments.ts) and
+[`rootFunctions.ts`](../../../../ui/packages/steps/src/model/rootFunctions.ts) hold these rules, and
+[`arrange.ts`](../../../../ui/packages/design/src/arrange.ts) measures the room.
 
 ## Punctuation
 
@@ -135,8 +157,9 @@ line whole when only that line has room for it, together with its name where it 
 is wider than a line folds to the room there is, with a count of the rest. The first column shows
 beside the count, unless both together are wider than a line. The closing brackets after the list
 count as part of it, but they go to the next line where they would leave no column in view.
-[`arrange.ts`](../../../../ui/packages/design/src/arrange.ts) breaks the long expressions, folds the
-lists and keeps the closing brackets with the word before them after each drawing. These items are
+[`arrange.ts`](../../../../ui/packages/design/src/arrange.ts) breaks the long expressions, opens the
+brackets, folds the lists and keeps the closing brackets with the word before them after each drawing.
+These items are
 dragged to another position among those in view:
 
 - A column of such a list.

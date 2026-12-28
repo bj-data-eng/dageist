@@ -1,7 +1,7 @@
 /**
  * @file The parts a row of code is set from: the ground it stands on, the
- * flow its words run in, a method of an expression, a dtype, the cells of a
- * grid of parameters, a word that cannot be pressed, a setting chosen from a
+ * flow its words run in, a method of an expression, a dtype, a thing that a
+ * function is given, a word that cannot be pressed, a setting chosen from a
  * short list and what shows that a thing is being dragged. Each is drawn in
  * the styles of `tokens.css`, so what holds a row writes no class name of its
  * own for any of them.
@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 
 import { arrange, useArranged } from './arrange';
 import { cx } from './cx';
+import { Comma } from './Token';
 import type { Look, Tone } from './Token';
 
 /** What the words of a row stand on, which the colours of the words are told against. */
@@ -149,31 +150,24 @@ export function Dtype({ children }: { readonly children: React.ReactNode }): Rea
   return <span className="dg-dtype">{children}</span>;
 }
 
-/** Holds the parameters of a method as a grid of names and the values that follow them. */
-export function ParameterGrid({
+/**
+ * One thing that a function is given, in its brackets. It has a line of its own where they are open,
+ * and no comma stands after it there.
+ */
+export function Argument({
+  comma,
   children,
 }: {
+  /** Whether another thing follows it. */
+  readonly comma: boolean;
   readonly children: React.ReactNode;
 }): React.JSX.Element {
-  return <span className="dg-parts">{children}</span>;
-}
-
-/** The cell of a grid of parameters that holds a name, or nothing where a row has none. */
-export function ParameterName({
-  children,
-}: {
-  readonly children?: React.ReactNode;
-}): React.JSX.Element {
-  return <span className="dg-part-name">{children}</span>;
-}
-
-/** The cell of a grid of parameters that holds what follows a name. */
-export function ArgumentCell({
-  children,
-}: {
-  readonly children: React.ReactNode;
-}): React.JSX.Element {
-  return <span className="dg-part-value">{children}</span>;
+  return (
+    <span className="dg-given-to">
+      {children}
+      {comma && <Comma />}
+    </span>
+  );
 }
 
 /** A word written as a block that is not pressed, because what it says is fixed. */

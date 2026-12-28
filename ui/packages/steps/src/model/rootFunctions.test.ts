@@ -7,14 +7,12 @@ import catalogueFixture from '../../../host/fixtures/catalogue.json';
 import { col } from '../../test-support/expressions';
 import { indexCatalogue } from './catalogue';
 import {
-  hasLines,
-  inlineOptions,
-  lineOptions,
   ROOT_FUNCTION_TONE,
+  hasBrackets,
   openingAfterWrap,
   openingOf,
-  parameterLayoutOf,
   rootFunctionLayoutOf,
+  standsOnLines,
   valueLabels,
   valuesOf,
 } from './rootFunctions';
@@ -37,8 +35,6 @@ function layoutOf(id: string) {
     lists: layout.lists.map((list) => [list.head?.name ?? null, list.rest.name]),
     required: layout.required.map((parameter) => parameter.name),
     options: layout.options.map((parameter) => parameter.name),
-    inline: inlineOptions(layout).map((parameter) => parameter.name),
-    lines: lineOptions(layout).map((parameter) => parameter.name),
   };
 }
 
@@ -59,8 +55,6 @@ describe('a function that takes several values', () => {
         lists: [['exprs', 'more_exprs']],
         required: [],
         options: [],
-        inline: [],
-        lines: [],
       });
     }
   });
@@ -73,28 +67,24 @@ describe('a function that takes several values', () => {
     expect(layoutOf('polars.format').lists).toEqual([[null, 'args']]);
   });
 
-  it('has its other options follow its name, with what it is ordered by and the Boolean options', () => {
+  it('has options, with what it is ordered by and the Boolean options', () => {
     expect(layoutOf('polars.concat_str')).toEqual({
       lists: [['exprs', 'more_exprs']],
       required: [],
       options: ['separator', 'ignore_nulls'],
-      inline: ['separator', 'ignore_nulls'],
-      lines: [],
     });
-    expect(layoutOf('polars.arg_sort_by').inline).toEqual([
+    expect(layoutOf('polars.arg_sort_by').options).toEqual([
       'descending',
       'nulls_last',
       'maintain_order',
     ]);
   });
 
-  it('draws the named pairs of a struct on a line of its own beside its list', () => {
+  it('draws the named pairs of a struct as an option beside its list', () => {
     expect(layoutOf('polars.struct')).toEqual({
       lists: [[null, 'exprs']],
       required: [],
       options: ['named_exprs'],
-      inline: [],
-      lines: ['named_exprs'],
     });
   });
 });
@@ -105,8 +95,6 @@ describe('a function whose values are named parts', () => {
       lists: [],
       required: ['year', 'month', 'day'],
       options: [],
-      inline: [],
-      lines: [],
     });
     expect(layoutOf('polars.arctan2').required).toEqual(['y', 'x']);
     expect(layoutOf('polars.corr').required).toEqual(['a', 'b']);
@@ -118,63 +106,45 @@ describe('a function whose values are named parts', () => {
     expect(layoutOf('polars.rolling_corr').required).toEqual(['a', 'b', 'window_size']);
   });
 
-  it('adds a part Polars has a default for as an option, drawn on a line once it is given', () => {
+  it('adds a part that Polars has a default for as an option', () => {
     const datetime = layoutOf('polars.datetime');
     expect(datetime.required).toEqual(['year', 'month', 'day']);
-    expect(datetime.lines).toEqual(['hour', 'minute', 'second', 'microsecond']);
-    expect(datetime.inline).toEqual(['time_unit', 'time_zone', 'ambiguous']);
-    // Every part of a duration has a default, so none is waited for.
-    const duration = layoutOf('polars.duration');
-    expect(duration.required).toEqual([]);
-    expect(duration.lines).toEqual([
-      'weeks',
-      'days',
-      'hours',
-      'minutes',
-      'seconds',
-      'milliseconds',
-      'microseconds',
-      'nanoseconds',
+    expect(datetime.options).toEqual([
+      'hour',
+      'minute',
+      'second',
+      'microsecond',
+      'time_unit',
+      'time_zone',
+      'ambiguous',
     ]);
-    expect(duration.inline).toEqual(['time_unit']);
+    // Every part of a duration has a default, so none is waited for.
+    expect(layoutOf('polars.duration').required).toEqual([]);
     expect(layoutOf('polars.int_range')).toMatchObject({
       required: [],
-      lines: ['start', 'end'],
-      inline: ['step', 'dtype'],
+      options: ['start', 'end', 'step', 'dtype'],
     });
     expect(layoutOf('polars.business_day_count')).toMatchObject({
       required: ['start', 'end'],
-      lines: ['holidays'],
-      inline: ['week_mask'],
-    });
-  });
-
-  it('draws the options of a range after its name, as a method’s options follow the method', () => {
-    expect(layoutOf('polars.date_range')).toMatchObject({
-      required: ['start', 'end'],
-      inline: ['interval', 'closed'],
-    });
-    expect(layoutOf('polars.time_range')).toMatchObject({
-      required: [],
-      lines: ['start', 'end'],
-      inline: ['interval', 'closed'],
+      options: ['week_mask', 'holidays'],
     });
   });
 });
 
-describe('a function that is given nothing on lines of its own', () => {
-  it('is drawn on one line: `len`, `first`, `element` and a row index', () => {
+describe('a function that is given nothing', () => {
+  it('has no brackets: `len`, `first`, `element` and a row index', () => {
     for (const id of ['polars.len', 'polars.first', 'polars.last', 'polars.element']) {
       expect(layoutOf(id), id).toEqual({
         lists: [],
         required: [],
         options: [],
-        inline: [],
-        lines: [],
       });
-      expect(hasLines(rootFunctionLayoutOf(entryOf(id)), call(id)), id).toBe(false);
+      expect(hasBrackets(rootFunctionLayoutOf(entryOf(id)), call(id)), id).toBe(false);
     }
-    expect(layoutOf('polars.row_index').inline).toEqual(['name']);
+    expect(layoutOf('polars.row_index').options).toEqual(['name']);
+    expect(
+      hasBrackets(rootFunctionLayoutOf(entryOf('polars.row_index')), call('polars.row_index')),
+    ).toBe(false);
   });
 
   it('never draws a parameter the catalogue does not offer', () => {
@@ -196,55 +166,85 @@ describe('a function that is given nothing on lines of its own', () => {
     expect(layoutOf('polars.first').options).toEqual([]);
   });
 
-  it('is drawn on lines as soon as it has a part, a list, or an option that is an expression given', () => {
-    const date = rootFunctionLayoutOf(entryOf('polars.date'));
-    expect(hasLines(date, call('polars.date'))).toBe(true);
-    const duration = rootFunctionLayoutOf(entryOf('polars.duration'));
-    expect(hasLines(duration, call('polars.duration'))).toBe(false);
-    expect(
-      hasLines(
-        duration,
-        call('polars.duration', [{ parameter: 'hours', value: columnArgument('h') }]),
-      ),
-    ).toBe(true);
-    // An option that follows the name is not a line of its own.
-    expect(
-      hasLines(
-        duration,
-        call('polars.duration', [
-          { parameter: 'time_unit', value: { kind: 'choice', word: 'us' } },
-        ]),
-      ),
-    ).toBe(false);
-    expect(
-      hasLines(
-        rootFunctionLayoutOf(entryOf('polars.sum_horizontal')),
-        call('polars.sum_horizontal'),
-      ),
-    ).toBe(true);
-  });
-
   it('is drawn by nothing where the catalogue lacks the function', () => {
     expect(rootFunctionLayoutOf(null)).toEqual({ lists: [], required: [], options: [] });
   });
 });
 
-/** The parameter `name` of the function called `id`. */
-function parameterOf(id: string, name: string) {
-  const found = entryOf(id).parameters.find((held) => held.name === name);
-  if (found === undefined) throw new Error(`no parameter ${name}`);
-  return found;
-}
+/** Whether the function `id` has brackets where it is given `given`. */
+const brackets = (id: string, given: CallView['arguments'] = []): boolean =>
+  hasBrackets(rootFunctionLayoutOf(entryOf(id)), call(id, given));
 
-describe('where a part that is given is drawn', () => {
-  it('is on a line for an expression and for pairs, and after the name for any other value', () => {
-    expect(parameterLayoutOf(parameterOf('polars.datetime', 'hour'))).toBe('line');
-    expect(parameterLayoutOf(parameterOf('polars.struct', 'named_exprs'))).toBe('line');
-    expect(parameterLayoutOf(parameterOf('polars.datetime', 'time_zone'))).toBe('inline');
-    expect(parameterLayoutOf(parameterOf('polars.datetime', 'time_unit'))).toBe('inline');
-    expect(parameterLayoutOf(parameterOf('polars.concat_str', 'separator'))).toBe('inline');
-    expect(parameterLayoutOf(parameterOf('polars.concat_str', 'ignore_nulls'))).toBe('inline');
-    expect(parameterLayoutOf(parameterOf('polars.int_range', 'dtype'))).toBe('inline');
+describe('the brackets of a function', () => {
+  it('stand after one that waits for a part, takes a list of values or is given an option', () => {
+    expect(brackets('polars.date')).toBe(true);
+    expect(brackets('polars.sum_horizontal')).toBe(true);
+    expect(brackets('polars.duration')).toBe(false);
+    expect(brackets('polars.duration', [{ parameter: 'days', value: columnArgument('n') }])).toBe(
+      true,
+    );
+    const unit = { parameter: 'time_unit', value: { kind: 'choice', word: 'us' } } as const;
+    expect(brackets('polars.duration', [unit])).toBe(true);
+  });
+});
+
+/** Whether each thing that the function `id` is given in `given` has a line of its own. */
+const onLines = (id: string, given: CallView['arguments'] = []): boolean =>
+  standsOnLines(rootFunctionLayoutOf(entryOf(id)), call(id, given));
+
+describe('what a function is given', () => {
+  const chained = {
+    ...columnArgument('n'),
+    methods: [{ entry: 'Expr.abs', arguments: [] }],
+  } as const;
+  it('stands on one line where each thing is one word', () => {
+    expect(
+      onLines('polars.coalesce', [
+        { parameter: 'exprs', value: columnArgument('a') },
+        { parameter: 'more_exprs', value: { kind: 'list', items: [columnArgument('b')] } },
+      ]),
+    ).toBe(false);
+    expect(onLines('polars.date')).toBe(false);
+    expect(onLines('polars.sum_horizontal')).toBe(false);
+  });
+
+  it('stands on one line where it is one expression, so that a short one stays short', () => {
+    expect(onLines('polars.duration', [{ parameter: 'days', value: chained }])).toBe(false);
+    expect(
+      onLines('polars.max_horizontal', [
+        { parameter: 'exprs', value: { kind: 'list', items: [chained] } },
+      ]),
+    ).toBe(false);
+  });
+
+  it('has a line for each thing where there are several and one is an expression with methods or a function', () => {
+    expect(
+      onLines('polars.coalesce', [
+        { parameter: 'exprs', value: columnArgument('a') },
+        { parameter: 'more_exprs', value: { kind: 'list', items: [chained] } },
+      ]),
+    ).toBe(true);
+    expect(
+      onLines('polars.duration', [
+        { parameter: 'days', value: chained },
+        { parameter: 'time_unit', value: { kind: 'choice', word: 'us' } },
+      ]),
+    ).toBe(true);
+    const len = {
+      kind: 'expression',
+      root: { kind: 'call', call: call('polars.len') },
+      methods: [],
+    } as const;
+    expect(onLines('polars.date', [{ parameter: 'year', value: len }])).toBe(true);
+  });
+
+  it('has a line for each thing where it holds named expressions beside others', () => {
+    expect(
+      onLines('polars.struct', [
+        { parameter: 'exprs', value: { kind: 'list', items: [columnArgument('a')] } },
+        { parameter: 'named_exprs', value: { kind: 'pairs', pairs: [] } },
+      ]),
+    ).toBe(true);
   });
 });
 

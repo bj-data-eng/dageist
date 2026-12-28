@@ -33,17 +33,11 @@ const VALUE = {
 } as const;
 const CONDITION = { context: SELECT, after: { kind: 'condition', state: 'then' } } as const;
 
-/** Whether an argument stands at the root of an expression in the context `outer` and `nested`. */
-function holds(outer: ContextView['outer'], nested: ContextView['nested']): boolean {
-  return wordsAt(catalogue, { outer, nested }, 'root').some((word) => word.word === 'argument');
-}
-
 describe('the words that stand at a context position', () => {
-  it('are a value slot, the root word of an expression and an argument at its root', () => {
+  it('are a value slot and the root word of an expression at its root', () => {
     expect(wordsAt(catalogue, SELECT, 'root')).toEqual([
       { word: 'value', fromPath: true },
       { word: 'root' },
-      { word: 'argument' },
     ]);
   });
 
@@ -80,58 +74,6 @@ describe('the words that stand at a context position', () => {
       entries: new Map([...catalogue.entries].filter(([id]) => id !== 'Expr.over')),
     };
     expect(wordsAt(without, { outer: 'select', nested: 'over.order_by' }, 'root')).toEqual([]);
-  });
-
-  it('give the argument only where the context position that holds the expression is held by an argument', () => {
-    // An argument is a first parameter that takes one expression, such as the value of the step
-    // `fill_null`, which stands as an expression of select does. A filter's predicates and the keys
-    // of a sort are lists, and a join's keys and a pivot's aggregate come after other parameters.
-    expect([holds('select', null), holds('filter', null), holds('sort', null)]).toEqual([
-      true,
-      false,
-      false,
-    ]);
-    expect([
-      holds('join_left', null),
-      holds('join_right', null),
-      holds('pivot_aggregate', null),
-    ]).toEqual([false, false, false]);
-    // Inside an expression the value of a case of a condition is an argument; the keys of a window
-    // are a list, how it is ordered is an option, and a condition's predicates are its own.
-    expect(holds('select', 'condition.value')).toBe(true);
-    expect(holds('select', 'over.partition_by')).toBe(false);
-    expect(holds('select', 'over.order_by')).toBe(false);
-    expect(holds('select', 'condition.predicate')).toBe(false);
-  });
-
-  it('leave out the argument where no entry holds the context position with its first parameter', () => {
-    // A step whose first parameter is not the expressions it takes, as select's would be after a
-    // Boolean parameter, holds its position with an option, and so does the one that shares the
-    // position.
-    const booleanParameter = entryOf('LazyFrame.sort').parameters.find(
-      (parameter) => parameter.kind.kind === 'boolean',
-    );
-    if (booleanParameter === undefined) throw new Error('sort has no booleanParameter');
-    const reorder = (id: string): [string, EntryView] => {
-      const entry = entryOf(id);
-      return [id, { ...entry, parameters: [booleanParameter, ...entry.parameters] }];
-    };
-    const reordered = {
-      ...catalogue,
-      entries: new Map([
-        ...catalogue.entries,
-        reorder('LazyFrame.select'),
-        reorder('LazyFrame.select_seq'),
-        reorder('LazyFrame.with_columns'),
-        reorder('LazyFrame.with_columns_seq'),
-        reorder('LazyFrame.gather'),
-        reorder('LazyFrame.quantile'),
-        reorder('LazyFrame.shift'),
-        reorder('LazyFrame.fill_null'),
-        reorder('LazyFrame.unique'),
-      ]),
-    };
-    expect(wordsAt(reordered, SELECT, 'root').map((word) => word.word)).toEqual(['value', 'root']);
   });
 });
 

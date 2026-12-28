@@ -48,15 +48,10 @@ export const OFFERED_INPUTS = ['value', 'list'] as const;
 
 /** A word of the editor that opens a list. */
 export type ListedWord =
-  /** The root word of an expression, which swaps the root. */
+  /** The root word of an expression, which swaps the root, or retypes a literal. */
   | { readonly word: 'root' }
   /** The root word of an expression whose root is a function, which also sets its options. */
   | { readonly word: 'rootFunction'; readonly options: boolean }
-  /**
-   * The root word of an expression whose root is a numeric or string literal, which also retypes
-   * it.
-   */
-  | { readonly word: 'literalRoot' }
   /** The name of a method, which swaps the method and sets its options. */
   | { readonly word: 'method'; readonly options: boolean }
   /**
@@ -69,8 +64,6 @@ export type ListedWord =
    * can be its root.
    */
   | { readonly word: 'value'; readonly fromPath: boolean }
-  /** The slot of a method's argument. */
-  | { readonly word: 'argument' }
   /** The name of a step, which changes the step and sets its options. */
   | { readonly word: 'step'; readonly options: boolean }
   /** The list that adds a step. */
@@ -78,13 +71,11 @@ export type ListedWord =
 
 /** What each kind of word may list, in the order it shows it: the groups its components make. */
 export const GROUPS_OF_WORD = {
-  root: ['functions', 'inputs', 'columns'],
+  root: ['values', 'functions', 'inputs', 'columns'],
   rootFunction: ['options', 'functions', 'inputs', 'columns'],
-  literalRoot: ['values', 'functions', 'inputs', 'columns'],
   method: ['options', 'methods'],
   insertion: ['methods', 'wraps'],
   value: ['expression', 'values', 'inputs', 'columns', 'functions'],
-  argument: ['values', 'inputs', 'columns'],
   step: ['options', 'steps'],
   newStep: ['steps'],
 } as const satisfies Readonly<Record<ListedWord['word'], readonly Group[]>>;
@@ -109,8 +100,6 @@ export function listsOf(word: ListedWord): readonly Group[] {
     case 'insertion':
       return word.wraps ? groups : groups.filter((group) => group !== 'wraps');
     case 'root':
-    case 'literalRoot':
-    case 'argument':
     case 'newStep':
       return groups;
     default:
@@ -200,16 +189,13 @@ export function expressionBodyOf(expression: ExpressionView): ExpressionBody {
 }
 
 /**
- * Returns the root word of the expression laid out as `body`. The word of a numeric or string
- * literal lists the literals too, since its value is retyped where it stands and a method that
- * follows it stays. The word of a function lists the function's options where it has `options` to
- * set.
+ * Returns the root word of the expression laid out as `body`. The word of a function lists the
+ * function's options where it has `options` to set.
  */
 export function rootWordOf(
   body: ExpressionBody,
   options = false,
-): Extract<ListedWord, { readonly word: 'root' | 'literalRoot' | 'rootFunction' }> {
-  if (body.body === 'literal') return { word: 'literalRoot' };
+): Extract<ListedWord, { readonly word: 'root' | 'rootFunction' }> {
   return body.body === 'function' ? { word: 'rootFunction', options } : { word: 'root' };
 }
 

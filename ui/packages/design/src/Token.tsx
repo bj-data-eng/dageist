@@ -154,6 +154,36 @@ export function CloseBracket({ kind }: { readonly kind: BracketKind }): React.JS
 }
 
 /**
+ * Round brackets with what stands in them: what a function is given, directly after its name, or an
+ * expression inside another. They stand on the line where it has room for all of them. Where it has
+ * not, or where `onLines` says so, what is in them is set in on lines of its own and the closing
+ * bracket stands below, as code is.
+ */
+export function Enclosed({
+  kind,
+  onLines = false,
+  bare = false,
+  children,
+}: {
+  readonly kind: 'call' | 'group';
+  /** Whether what is in them has lines of its own whatever room there is. */
+  readonly onLines?: boolean;
+  /** Whether there are no brackets now, for a thing that can come to stand in them. */
+  readonly bare?: boolean;
+  readonly children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <>
+      {!bare && <OpenBracket kind={kind} />}
+      <span data-dg-on-lines={onLines ? '' : undefined} className={cx(!bare && 'dg-enclosed')}>
+        {children}
+      </span>
+      {!bare && <CloseBracket kind={kind} />}
+    </>
+  );
+}
+
+/**
  * What is said of a thing beside it on its line, in the face of text: a note, or what is wrong. It
  * keeps the room after it that a word does, which a closing bracket is tucked into.
  */

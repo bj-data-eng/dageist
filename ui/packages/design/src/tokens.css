@@ -110,23 +110,39 @@
 }
 
 /*
- * What a function that is the root of an expression is given, in a grid: the name of each named part in a
- * column of its own, so that the values start in one place, and the values of a list in the
- * column of the values, under one another. A column with no name in it has no width.
+ * What stands in round brackets: on the line where it has room there. Where it has not, it is set in on
+ * lines of its own, and the closing bracket stands below, under the line that the opening one ends.
  */
-.dg-parts {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+.dg-enclosed[data-dg-open] {
+  display: block;
+  padding-left: 6ch;
+  text-indent: -3ch;
+}
+
+/* What is set out on lines anyway starts where the first word of anything else would. */
+.dg-enclosed[data-dg-open]:has(> .dg-lines:first-child) {
+  padding-left: 3ch;
   text-indent: 0;
 }
 
-.dg-part-name > .dg-quiet {
-  padding: 0 7px;
+.dg-enclosed[data-dg-open] + .dg-close {
+  margin-left: 7px;
 }
 
-.dg-part-value {
+/* Each thing that a function is given is a line then, and no comma stands between lines. */
+.dg-enclosed[data-dg-open]:has(> .dg-given-to) {
+  padding-left: 3ch;
+  text-indent: 0;
+}
+
+.dg-enclosed[data-dg-open] > .dg-given-to {
+  display: block;
   padding-left: 3ch;
   text-indent: -3ch;
+}
+
+.dg-enclosed[data-dg-open] > .dg-given-to > .dg-tight:last-child {
+  display: none;
 }
 
 /* The quiet words: by, on, a comma, the equals sign and the caret. */
@@ -149,13 +165,8 @@
   text-indent: 0;
 }
 
-.dg-lead:has(> .dg-argument),
-.dg-part-name:has(> .dg-argument) {
+.dg-lead:has(> .dg-argument) {
   margin-right: -6px;
-}
-
-.dg-part-name > .dg-argument {
-  padding-right: 0;
 }
 
 /* A quiet word after a comma stands where a word that can be pressed would. */
@@ -163,7 +174,8 @@
 .dg-paired + .dg-quiet:not(.dg-tight, .dg-close),
 .dg-tight + .dg-paired > .dg-lead > .dg-quiet:first-child,
 .dg-paired + .dg-paired > .dg-lead > .dg-quiet:first-child,
-.dg-line > .dg-paired:first-child > .dg-lead > .dg-quiet:first-child {
+.dg-line > .dg-paired:first-child > .dg-lead > .dg-quiet:first-child,
+.dg-given-to > .dg-paired:first-child > .dg-lead > .dg-quiet:first-child {
   padding-left: 7px;
 }
 
@@ -379,7 +391,7 @@
  * own, so what follows it comes after them. What follows the last unit stands beside it.
  */
 .dg-chain[data-dg-broken] > .dg-link:not(:last-child),
-.dg-link:has(.dg-lines, .dg-parts) {
+.dg-link:has(.dg-lines, [data-dg-open]) {
   display: flex;
 }
 
@@ -411,6 +423,14 @@
 
 .dg-paired[data-dg-under] > :last-child {
   flex-basis: 100%;
+}
+
+/*
+ * A value on lines of its own is set in under what says what it is, not beside it, and what follows
+ * comes after its lines.
+ */
+.dg-paired:has(.dg-lines, [data-dg-open]) {
+  display: block;
 }
 
 /* A new name and its equals sign, which stay on one line. */

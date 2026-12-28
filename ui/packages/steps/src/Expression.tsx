@@ -30,7 +30,6 @@ import type {
   EntryView,
   LiteralView,
   InsertionPointView,
-  ValueRequest,
 } from '@dageist/host';
 import {
   Token,
@@ -89,11 +88,11 @@ import { addedCase, casesOf, predicatesPathOf } from './model/cases';
 import { isArgumentDrawn, isByPosition, openingPathOf, waitingParameters } from './model/arguments';
 import { methodListParameters, methodOptionParameters } from './model/controls';
 import { keyLabels } from './model/items';
-import type { ExpressionView, Shape } from './model/doc';
+import type { ExpressionView } from './model/doc';
 import {
   ROOT_SEGMENT,
-  argumentShapeOf,
   expressionOf,
+  listedOf,
   columnNameOf,
   namedArgumentOf,
   itemSegment,
@@ -104,14 +103,14 @@ import {
 } from './model/doc';
 import type { Path } from './model/doc';
 import type { Schema } from './model/schema';
-import { assertNever, findColumn } from './model/schema';
+import { findColumn } from './model/schema';
 import { findInput, inputLines } from './model/inputs';
 import type { PreparedOffer } from './model/offers';
 import { chosenOptions } from './model/offers';
 import { insertionPointRequest, rootRequest, within } from './model/insertionPoint';
 import type { ExpressionDtypes } from './model/report';
 import { methodHint } from './model/report';
-import { columnArgument, inputArgument, literalExpression, literalRoot } from './model/requests';
+import { literalRoot } from './model/requests';
 import { ROOT_FUNCTION_TONE, rootFunctionLayoutOf } from './model/rootFunctions';
 import { dropOf, movesOf } from './model/moves';
 import type { MoveOffer } from './model/moves';
@@ -191,145 +190,6 @@ function insertionPointRequestOf(
     : insertionPointRequest(insertionPoint);
 }
 
-/** Returns how an argument that is `shape`, or that is not given, is shown as a word. */
-function shownArgument(
-  shape: Shape | null,
-  given: boolean,
-  label: string,
-): { label: string; tone: Tone; look: Look; wrong: boolean } {
-  if (shape === null) {
-    // An argument that is not given holds what Polars gives it, which is complete as it is.
-    return { label, tone: 'value', look: 'none', wrong: given };
-  }
-  switch (shape.kind) {
-    case 'unset':
-      return { label, tone: 'value', look: 'none', wrong: true };
-    case 'column':
-      return { label: shape.name, tone: 'column', look: 'plain', wrong: false };
-    case 'input':
-      return { label: shape.name, tone: 'input', look: 'plain', wrong: false };
-    case 'literal':
-      return {
-        label: shape.shown,
-        tone: 'value',
-        look: shape.isString ? 'quoted' : 'plain',
-        wrong: false,
-      };
-    case 'expression':
-      return { label: '…', tone: 'function', look: 'plain', wrong: false };
-    default:
-      return assertNever(shape);
-  }
-}
-
-interface ArgumentSlotProps {
-  readonly call: CallView;
-  /** What the catalogue says the method's argument is. */
-  readonly rule: NonNullable<ReturnType<typeof argumentRule>>;
-  /** The way to the call. */
-  readonly callPath: Path;
-  /** Where the method stands, as the engine reported it, or `null` where it did not. */
-  readonly insertionPoint: InsertionPointView | null;
-  readonly schema: Schema;
-  /** Whether the engine refused the method. */
-  readonly wrong: boolean;
-}
-
-/**
- * Draws an argument that takes an expression: a column, an input, or a literal. It opens the list
- * it is picked from, which offers what fits the method's parameter, as the engine says it does.
- * Every method's argument of this kind is drawn here.
- */
-function ArgumentSlot({
-  call,
-  rule,
-  callPath,
-  insertionPoint,
-  schema,
-  wrong,
-}: ArgumentSlotProps): React.JSX.Element {
-  const node = useNode();
-  const fresh = useContext(FreshContext);
-  const columnHint = useColumnHint();
-  const outer = useContextPositions();
-  const list = useListState();
-  const edits = useStepEdits();
-  const step = useStepAt();
-  const { parameter } = rule;
-  const parameterPath = under(callPath, parameterSegment(parameter.name));
-  const given = namedArgumentOf(call, parameter.name);
-  const shape = argumentShapeOf(given);
-  const shown = shownArgument(shape, given !== undefined, parameter.shown);
-  const column = shape?.kind === 'column' ? findColumn(schema, shape.name) : null;
-  // The argument stands in the context of the expression, and is the argument of the method where
-  // the engine has reported where the method stands.
-  const atRoot = within(outer, parameter.contextPosition);
-  const slot: FitSlot | null =
-    atRoot.length === 0 && insertionPoint === null
-      ? null
-      : {
-          rootContextPositions: atRoot.length === 0 ? null : atRoot,
-          argument:
-            insertionPoint === null
-              ? null
-              : {
-                  entry: call.entry,
-                  parameter: parameter.name,
-                  insertionPoint: insertionPointRequest(insertionPoint),
-                },
-        };
-  const fits = useCandidateFits(slot, list.open, schema, node);
-  const readings = useReadLiteral(
-    list.open ? { text: list.typed, target: { kind: 'expression' }, slot } : null,
-  );
-  const set = (request: ValueRequest): void => {
-    void edits.setArgument(parameterPath, request);
-  };
-  const offers = (typed: string): OfferGroup[] => {
-    const rows = {
-      schema,
-      node,
-      typed,
-      fits,
-      readings,
-      inputs: OFFERED_INPUTS,
-      onLiteral: (picked: LiteralView) => {
-        set(literalExpression(picked));
-      },
-      onInput: (name: string) => {
-        set(inputArgument(name));
-      },
-      onColumn: (name: string) => {
-        set(columnArgument(name));
-      },
-    };
-    return listedGroups(
-      { word: 'argument' },
-      {
-        values: () => [valueGroup(rows)],
-        inputs: () => [inputGroup(rows)],
-        columns: () => [columnGroup(rows)],
-      },
-    );
-  };
-  return (
-    <Hint lines={columnHint(column)} code={false}>
-      <Picker
-        label={shown.label}
-        tone={shown.tone}
-        look={shown.look}
-        wrong={wrong || shown.wrong}
-        openNow={fresh.id === freshKey(step.id, parameterPath)}
-        describedAs={`${rule.shown} ${parameter.name}: ${parameter.hint}`}
-        placeholder="Type a value, or search the columns"
-        offers={offers}
-        onOpenChange={list.onOpenChange}
-        onType={list.onType}
-      />
-    </Hint>
-  );
-}
-
 interface MethodTokenProps {
   /** The way to the call of the method in the step. */
   readonly path: Path;
@@ -374,6 +234,8 @@ function MethodToken({
 }: MethodTokenProps): React.JSX.Element {
   const catalogue = useCatalogue();
   const edits = useStepEdits();
+  const step = useStepAt();
+  const contextPositions = useContextPositions();
   const wrongAt = useIsWrongAt();
   const problemAt = usePreparedStep()?.problemAt ?? null;
   const toggle = useOptionToggle(path);
@@ -440,16 +302,40 @@ function MethodToken({
       : null;
   const waiting =
     entry === null ? [] : waitingParameters(entry, call, refused).map(({ name }) => name);
-  const argumentSlot = (drawn: NonNullable<typeof rule>): React.JSX.Element => (
-    <ArgumentSlot
-      call={call}
-      rule={drawn}
-      callPath={path}
-      insertionPoint={insertionPoint}
-      schema={schema}
-      wrong={wrong}
-    />
-  );
+  const argumentSlot = ({ parameter }: NonNullable<typeof rule>): React.JSX.Element => {
+    const parameterPath = under(path, parameterSegment(parameter.name));
+    const held = namedArgumentOf(call, parameter.name);
+    // It stands in the context of the expression, and is the argument of the method where the engine
+    // has reported where the method stands.
+    const positions = within(contextPositions, parameter.contextPosition);
+    return (
+      <ValueSlot
+        expression={expressionOf(held)}
+        listed={listedOf(held)}
+        path={parameterPath}
+        schema={schema}
+        label={`${shown} ${parameter.name}: ${parameter.hint}`}
+        contextPositions={positions.length === 0 ? null : positions}
+        argument={
+          entry === null || insertionPoint === null
+            ? null
+            : {
+                entry: entry.id,
+                parameter: parameter.name,
+                insertionPoint: insertionPointRequest(insertionPoint),
+              }
+        }
+        openId={freshKey(step.id, parameterPath)}
+        // An argument that is not given holds what Polars gives it, which is complete as it is.
+        optional={held === undefined && !wrong}
+        unset={parameter.shown}
+        inMethod
+        onSet={(request) => {
+          void edits.setArgument(parameterPath, request);
+        }}
+      />
+    );
+  };
   return (
     <Method ref={ref}>
       <Seam />
@@ -662,6 +548,7 @@ export function ExpressionBlocks({
   path,
   schema,
   place,
+  argument = null,
 }: ExpressionBlocksProps): React.JSX.Element {
   const settings = useContext(DragSettingsContext);
   const partSettings = useMemo(() => pointerOnly(settings), [settings]);
@@ -717,20 +604,17 @@ export function ExpressionBlocks({
       : null,
   );
   const rootOffers = useOffers(rootList.open && rootKnown ? rootRequest(contextPositions) : null);
-  const rootFits = useCandidateFits(
-    rootKnown ? { rootContextPositions: contextPositions, argument: null } : null,
-    rootList.open,
-    schema,
-    node,
-  );
-  // What is typed into the list of a root literal is parsed as the literal it is retyped as.
+  // Alone it is also what the method it is given to must take.
+  const asArgument = methods.length === 0 ? argument : null;
+  const rootFitSlot: FitSlot | null =
+    rootKnown || asArgument !== null
+      ? { rootContextPositions: rootKnown ? contextPositions : null, argument: asArgument }
+      : null;
+  const rootFits = useCandidateFits(rootFitSlot, rootList.open, schema, node);
+  // What is typed into the list of a root is parsed as the literal it can be changed to.
   const rootReadings = useReadLiteral(
-    rootList.open && expressionBody.body === 'literal'
-      ? {
-          text: rootList.typed,
-          target: { kind: 'expression' },
-          slot: rootKnown ? { rootContextPositions: contextPositions, argument: null } : null,
-        }
+    rootList.open && (expressionBody.body === 'literal' || expressionBody.body === 'root')
+      ? { text: rootList.typed, target: { kind: 'expression' }, slot: rootFitSlot }
       : null,
   );
   const addAt = (at: number): ((anchor: HTMLElement) => void) => {
@@ -877,7 +761,11 @@ export function ExpressionBlocks({
           openNow={fresh.id === freshKey(step.id, path)}
           buttonRef={setRootWord}
           describedAs={describedAs}
-          placeholder="Search the functions, inputs and columns"
+          placeholder={
+            expressionBody.body === 'function'
+              ? 'Search the functions, inputs and columns'
+              : 'Type a value, or search'
+          }
           offers={rootOffer}
           onOpenChange={rootList.onOpenChange}
           onType={rootList.onType}
@@ -1048,21 +936,23 @@ export function ExpressionBlocks({
   } else if (expressionBody.body === 'function' && rootCall !== null) {
     // A function the editor has no word of its own for is drawn as its name, with what it was given.
     body = (
-      <RootFunction
-        entry={rootEntry}
-        call={rootCall}
-        callPath={rootPath}
-        schema={schema}
-        name={rootSlot(
-          'function',
-          rootEntry?.name ?? rootCall.entry,
-          ROOT_FUNCTION_TONE,
-          'plain',
-          [`${rootEntry?.name ?? rootCall.entry} · ${rootEntry?.hint ?? 'not in the catalogue'}`],
-          `Function ${rootEntry?.name ?? rootCall.entry}, the root of the expression`,
-        )}
-        methods={methodsDrawn === false ? null : methodsDrawn}
-      />
+      <>
+        <RootFunction
+          entry={rootEntry}
+          call={rootCall}
+          callPath={rootPath}
+          schema={schema}
+          name={rootSlot(
+            'function',
+            rootEntry?.name ?? rootCall.entry,
+            ROOT_FUNCTION_TONE,
+            'plain',
+            [`${rootEntry?.name ?? rootCall.entry} · ${rootEntry?.hint ?? 'not in the catalogue'}`],
+            `Function ${rootEntry?.name ?? rootCall.entry}, the root of the expression`,
+          )}
+        />
+        {methodsDrawn}
+      </>
     );
   } else if (expressionBody.body === 'literal') {
     // A literal is drawn as the word it is shown by, with its methods after it.

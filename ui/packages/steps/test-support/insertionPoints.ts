@@ -7,13 +7,7 @@
  * not part of the package's front door.
  */
 
-import type {
-  ContextView,
-  EntryView,
-  InsertionPointView,
-  ParameterView,
-  ContextPositionView,
-} from '@dageist/host';
+import type { ContextView, EntryView, InsertionPointView, ParameterView } from '@dageist/host';
 
 import type { Catalogue } from '../src/model/catalogue';
 import { HEAD, VERBS, conditionId, groupedHeadOf, verbId } from '../src/model/catalogue';
@@ -94,26 +88,6 @@ function nestedIsDrawn(catalogue: Catalogue, nested: string): boolean {
 }
 
 /**
- * Returns whether an argument holds the innermost position of `context`, which is where the root
- * of an expression stands there: the position of an entry's parameter that is drawn beside the
- * method's name, or the step's first parameter, as `settingOf` says.
- */
-function argumentHolds(catalogue: Catalogue, context: ContextView): boolean {
-  const innermost: ContextPositionView =
-    context.nested === null
-      ? { kind: 'outer', name: context.outer }
-      : { kind: 'nested', name: context.nested };
-  return [...catalogue.entries.values()].some((entry) =>
-    entry.parameters.some(
-      (parameter) =>
-        parameter.contextPosition?.kind === innermost.kind &&
-        parameter.contextPosition.name === innermost.name &&
-        settingOf(entry, parameter).by === 'argument',
-    ),
-  );
-}
-
-/**
  * What `wordsAt` worked out, by catalogue and position, as a grid asks it for every entry of every
  * position.
  */
@@ -122,9 +96,8 @@ const REMEMBERED = new WeakMap<Catalogue, Map<string, readonly ListedWord[]>>();
 /**
  * Returns the words of the editor that stand at a position of `context` and `kind` and list what
  * the engine allows there. At the root of an expression, a value slot stands wherever a step's head
- * or an option draws a parameter that holds one there, the root word of an expression stands
- * with it, and the argument of a method stands where the position that holds the expression is
- * held by an argument of some entry, as the catalogue's parameter settings say.
+ * or a method draws a parameter that holds one there, and the root word of an expression stands
+ * with it.
  * After a value, a list adds a method after it and the name of a method that stands there swaps it.
  * Inside a condition the editor draws a `when` with its `then` and `otherwise` and lists nothing at
  * the positions between them. Where no position of the context is drawn, no word stands.
@@ -160,11 +133,7 @@ function wordsOf(
       { word: 'method', options: false },
     ];
   }
-  return [
-    { word: 'value', fromPath: true },
-    { word: 'root' },
-    ...(argumentHolds(catalogue, context) ? [{ word: 'argument' } as const] : []),
-  ];
+  return [{ word: 'value', fromPath: true }, { word: 'root' }];
 }
 
 /** How an entry is picked or made by the editor. */

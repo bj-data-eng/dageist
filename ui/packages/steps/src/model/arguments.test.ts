@@ -6,6 +6,7 @@ import { decodeCatalogue } from '@dageist/host';
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
 import { bare, calls, col, expressionFrom } from '../../test-support/expressions';
 import {
+  addingWord,
   bracketsOf,
   isArgumentDrawn,
   isByPosition,
@@ -92,7 +93,7 @@ const INDEXED = indexCatalogue(catalogue);
 
 /** Whether `expression` stands in brackets inside a method. */
 function grouped(expression: ExpressionView): boolean {
-  return isGrouped(expression, INDEXED);
+  return isGrouped(expression);
 }
 
 describe('an expression inside what a method is given', () => {
@@ -118,6 +119,37 @@ describe('an expression inside what a method is given', () => {
 
   it('stands in none where it is a function alone, which has brackets of its own', () => {
     expect(grouped(expressionFrom(calls(bare('polars.coalesce'))))).toBe(false);
+  });
+});
+
+/** The word after `last`, the last item of the parameter `name` of the method `id`. */
+const after = (last: ArgumentView, id: string, name: string): string =>
+  addingWord(parameterOf(id, name), list(REGION, last), true, INDEXED);
+
+describe('the faint word after the items of a list', () => {
+  const chained = expressionFrom(calls(col('region')), [ABS]);
+  const called = expressionFrom(calls(bare('polars.any_horizontal')));
+  it('is a plus after a word, which shows what it adds', () => {
+    expect(after(QUANTITY, 'Expr.over', 'partition_by')).toBe('+');
+    expect(addingWord(parameterOf('Expr.over', 'order_by'), undefined, true, INDEXED)).toBe('+');
+    expect(addingWord(parameterOf('Expr.over', 'order_by'), list(), true, INDEXED)).toBe('+');
+  });
+
+  it('says what it adds after a closing bracket', () => {
+    expect(after(chained, 'Expr.over', 'partition_by')).toBe('+ key');
+    expect(after(called, 'Expr.over', 'order_by')).toBe('+ key');
+    expect(after(called, 'Expr.filter', 'predicates')).toBe('+ predicate');
+    expect(after(called, 'Expr.and_', 'others')).toBe('+ value');
+  });
+
+  it('is a plus after a function that has no brackets', () => {
+    expect(after(expressionFrom(calls(bare('polars.len'))), 'Expr.and_', 'others')).toBe('+');
+  });
+
+  it('is a plus after an expression of a step, which stands in no brackets, and not after a function', () => {
+    const by = parameterOf('LazyFrame.sort', 'by');
+    expect(addingWord(by, list(chained), false, INDEXED)).toBe('+');
+    expect(addingWord(by, list(called), false, INDEXED)).toBe('+ key');
   });
 });
 

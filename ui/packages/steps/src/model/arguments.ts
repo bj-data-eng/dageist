@@ -7,12 +7,13 @@
 import type { ArgumentView, CallView, EntryView, ParameterView } from '@dageist/host';
 
 import type { Catalogue } from './catalogue';
+import { CONDITION_PREDICATES } from './catalogue';
 import { columnsHeld } from './columns';
 import { controlOf, isRequired, methodOptionParameters } from './controls';
 import type { ExpressionView, Path } from './doc';
-import { itemSegment, namedArgumentOf, under } from './doc';
+import { expressionOf, itemSegment, namedArgumentOf, under } from './doc';
 import { formOf } from './forms';
-import { hasLines, rootFunctionLayoutOf } from './rootFunctions';
+import { hasBrackets, rootFunctionLayoutOf } from './rootFunctions';
 import { expressionBodyOf } from './words';
 
 /**
@@ -85,18 +86,54 @@ export function openingPathOf(parameter: ParameterView, path: Path): Path {
 }
 
 /**
- * Returns whether `expression`, written inside what a method is given, stands in round brackets,
- * which part its methods from those that follow it, as in Python. One with no methods needs none,
- * nor does one that is set out on lines of its own: a condition, or a function with such lines.
+ * Returns whether `expression`, written inside what a method is given, stands in round brackets, which
+ * part its methods from those that follow it, as in Python. One with no methods needs none: it is a
+ * word, or a function with brackets of its own.
  */
-export function isGrouped(expression: ExpressionView, catalogue: Catalogue): boolean {
-  if (expression.methods.length === 0) return false;
-  const { body } = expressionBodyOf(expression);
-  if (body === 'when') return false;
+export function isGrouped(expression: ExpressionView): boolean {
+  // The `then` and the `otherwise` of a condition are methods of it.
+  return expression.methods.length > 0;
+}
+
+/**
+ * Returns the faint word that adds an item to `parameter` of a step or, where `inMethod`, of a method,
+ * after those that `argument` holds. It stands directly after the last item, which shows what it adds.
+ * Where a bracket stands between them, it says so itself.
+ */
+export function addingWord(
+  parameter: ParameterView,
+  argument: ArgumentView | undefined,
+  inMethod: boolean,
+  catalogue: Catalogue,
+): string {
+  const last = argument?.kind === 'list' ? expressionOf(argument.items.at(-1)) : null;
+  const endsInBracket = last !== null && ((inMethod && isGrouped(last)) || isCall(last, catalogue));
+  return endsInBracket ? `+ ${nounOf(parameter)}` : '+';
+}
+
+/** Returns whether `expression` is a function alone that has brackets after its name. */
+function isCall(expression: ExpressionView, catalogue: Catalogue): boolean {
+  if (expression.methods.length > 0) return false;
   const { root } = expression;
-  if (body !== 'function' || root.kind !== 'call') return true;
+  if (root.kind !== 'call' || expressionBodyOf(expression).body !== 'function') return false;
   const entry = catalogue.entries.get(root.call.entry) ?? null;
-  return !hasLines(rootFunctionLayoutOf(entry), root.call);
+  return hasBrackets(rootFunctionLayoutOf(entry), root.call);
+}
+
+/** Returns what an item of the list `parameter` is, in a word. */
+function nounOf({ name, contextPosition }: ParameterView): string {
+  if (name === CONDITION_PREDICATES) return 'predicate';
+  switch (contextPosition?.name) {
+    case 'over.partition_by':
+    case 'over.order_by':
+    case 'sort':
+    case 'group_key':
+    case 'join_left':
+    case 'join_right':
+      return 'key';
+    default:
+      return 'value';
+  }
 }
 
 /** The brackets that a value stands in: those of a list, or those of a dictionary. */
