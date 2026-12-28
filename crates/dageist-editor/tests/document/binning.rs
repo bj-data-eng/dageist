@@ -447,7 +447,7 @@ fn a_struct_of_bins_and_breakpoints_is_no_predicate() {
                 "LazyFrame.filter",
                 json!({ "predicates": many(vec![expression_from(col_call("i"), methods)]) }),
             )]),
-            &fixture_engine(),
+            fixture_engine(),
         );
         assert_eq!(rule_of(&walk), Some("filter-predicate-is-boolean"));
     }

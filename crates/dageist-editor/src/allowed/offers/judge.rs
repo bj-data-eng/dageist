@@ -577,12 +577,15 @@ pub(super) fn judge(
     if let Some(shaped) = chosen.shaped {
         result = Some(shaped.clone());
     }
-    // A bin is of the dtype that the labels of the call decide, which the tables, measured with
-    // no labels, do not say. A struct of bins and breakpoints is made below.
-    if let Some(bins) = chosen.bins
-        && !bins.with_intervals
-    {
-        result = bins.dtype.clone().map(ResultDtype::of_dtype);
+    // A bin is of the dtype that the labels of the call decide, and with `include_intervals` the
+    // call gives a struct of bins and breakpoints, neither of which the tables, measured with no
+    // labels and no intervals, say. The fields of the struct are given below.
+    if let Some(bins) = chosen.bins {
+        result = if bins.with_intervals {
+            Some(ResultDtype::struct_of_unknown_fields())
+        } else {
+            bins.dtype.clone().map(ResultDtype::of_dtype)
+        };
     }
     // What the call says of what it gives, where the tables do not.
     if result.is_none() && !is_method(entry) {
