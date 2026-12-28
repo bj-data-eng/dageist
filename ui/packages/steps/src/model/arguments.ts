@@ -4,14 +4,14 @@
  * by name stands in brackets, and an argument that is not given is not written.
  */
 
-import type { ArgumentView, CallView, EntryView, ParameterView } from '@dageist/host';
+import type { ArgumentView, CallView, EntryView, ParameterView, RootView } from '@dageist/host';
 
 import type { Catalogue } from './catalogue';
 import { CONDITION_PREDICATES } from './catalogue';
 import { columnsHeld } from './columns';
 import { controlOf, isRequired, methodOptionParameters } from './controls';
 import type { ExpressionView, Path } from './doc';
-import { expressionOf, itemSegment, namedArgumentOf, under } from './doc';
+import { LITERAL_ID, expressionOf, itemSegment, namedArgumentOf, under } from './doc';
 import { dtypeName, dtypeText } from './dtypes';
 import { formOf } from './forms';
 import { isCall } from './rootFunctions';
@@ -104,8 +104,8 @@ export interface AddedTo {
   readonly inMethod: boolean;
   /** Whether brackets stand round it, or a comma stands after it, before the faint word. */
   readonly closed: boolean;
-  /** Whether a word that waits for its value stands after what the document holds. */
-  readonly waits: boolean;
+  /** What waits to be complete after what the document holds, with the value picked for it, or `null`. */
+  readonly waiting: { readonly value: ArgumentView | undefined } | null;
 }
 
 /**
@@ -114,17 +114,17 @@ export interface AddedTo {
  * bracket, a comma or the faint word of another list it says so itself.
  */
 export function addingWord(
-  { parameter, argument, inMethod, closed, waits }: AddedTo,
+  { parameter, argument, inMethod, closed, waiting }: AddedTo,
   catalogue: Catalogue,
 ): string {
-  const last =
+  const held =
     argument?.kind === 'list'
       ? argument.items.at(-1)
       : argument?.kind === 'pairs'
         ? argument.pairs.at(-1)?.value
         : undefined;
-  const followsWord =
-    !closed && (waits || last === undefined || endsInWord(last, inMethod, catalogue));
+  const last = waiting === null ? held : waiting.value;
+  const followsWord = !closed && (last === undefined || endsInWord(last, inMethod, catalogue));
   return followsWord ? '+' : `+ ${nounOf(parameter)}`;
 }
 
@@ -137,11 +137,19 @@ function endsInWord(argument: ArgumentView, inMethod: boolean, catalogue: Catalo
   if (expression === null) return argument.kind !== 'list';
   if (inMethod && isGrouped(expression)) return false;
   const last = expression.methods.at(-1);
-  if (last === undefined) return !isCall(expression, catalogue);
-  // The lines of a condition end below the word.
-  const body = expressionBodyOf(expression);
-  if (body.body === 'when' && body.layout.before === expression.methods.length) return false;
+  if (last === undefined) return !isListLiteral(expression.root) && !isCall(expression, catalogue);
+  // A condition is set out on lines, with the methods after it.
+  if (expressionBodyOf(expression).body === 'when') return false;
   return methodEndsInWord(last, catalogue);
+}
+
+/** Returns whether `root` is a list literal. */
+function isListLiteral(root: RootView): boolean {
+  return (
+    root.kind === 'call' &&
+    root.call.entry === LITERAL_ID &&
+    root.call.arguments[0]?.value.kind === 'list'
+  );
 }
 
 /** Returns whether the last thing that is drawn of the method `call` is a word. */

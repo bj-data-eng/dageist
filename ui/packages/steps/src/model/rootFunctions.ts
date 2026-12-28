@@ -142,8 +142,7 @@ export function isCall(expression: ExpressionView, catalogue: Catalogue): boolea
 /**
  * Returns whether each thing that `call` gives the function with `layout` has a line of its own,
  * whatever room there is: where there are several and one of them is an expression that is more than
- * one word, or holds named expressions. Otherwise they stand on the line of the function where they
- * fit.
+ * one word, or is pairs. Otherwise they stand on the line of the function where they fit.
  */
 export function standsOnLines(
   layout: RootFunctionLayout,

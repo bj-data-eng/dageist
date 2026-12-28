@@ -339,8 +339,7 @@ function open(flow: Element, enclosed: HTMLElement): void {
       outermost = unit;
     }
   }
-  // A word in the line that it stands in holds no room for a bracket outside the line: what the line
-  // is in was open before.
+  // No word of a line holds room for a bracket outside that line, since the line is a block.
   holdClosers(outermost.closest('.dg-given-to, .dg-line') ?? flow);
 }
 

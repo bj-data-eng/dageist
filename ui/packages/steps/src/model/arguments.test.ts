@@ -5,6 +5,7 @@ import { decodeCatalogue } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
 import { bare, calls, col, expressionFrom, lit } from '../../test-support/expressions';
+import type { AddedTo } from './arguments';
 import {
   addingWord,
   bracketsOf,
@@ -124,17 +125,24 @@ describe('an expression inside what a method is given', () => {
 
 /**
  * The word that adds to the parameter `name` of the step or the method `id`, which holds `argument`:
- * `closed` where brackets stand round it or a comma after it, and `waits` where a word waits after it.
+ * `closed` where brackets stand round it or a comma after it, and `waiting` what waits after it.
  */
 function adding(
   id: string,
   name: string,
   argument: ArgumentView | undefined,
-  { closed = false, waits = false } = {},
+  following: Partial<Pick<AddedTo, 'closed' | 'waiting'>> = {},
 ): string {
   const parameter = parameterOf(id, name);
   return addingWord(
-    { parameter, argument, inMethod: id.startsWith('Expr.'), closed, waits },
+    {
+      parameter,
+      argument,
+      inMethod: id.startsWith('Expr.'),
+      closed: false,
+      waiting: null,
+      ...following,
+    },
     INDEXED,
   );
 }
@@ -177,7 +185,9 @@ describe('the faint word after the items of a list', () => {
   });
 
   it('is a plus after a word that waits for its value', () => {
-    expect(adding('Expr.over', 'partition_by', list(chained), { waits: true })).toBe('+');
+    expect(
+      adding('Expr.over', 'partition_by', list(chained), { waiting: { value: undefined } }),
+    ).toBe('+');
   });
 
   it('says that it adds an entry after a dtype with parameters, and is a plus after one without', () => {
@@ -232,6 +242,20 @@ describe('the faint word after the items of a list', () => {
     for (const id of ['Expr.sort_by', 'Expr.top_k_by', 'Expr.bottom_k_by']) {
       expect(after(chained, id, 'by'), id).toBe('+ key');
     }
+  });
+});
+
+/** The word after an entry of dtypes for columns that waits for its column and has `dtype` picked. */
+function afterWaiting(dtype: DtypeView): string {
+  return adding('LazyFrame.cast', 'dtypes', undefined, {
+    waiting: { value: { kind: 'dtype', dtype } },
+  });
+}
+
+describe('the faint word after an entry that waits for its key', () => {
+  it('is a plus where its value is a word, and says what it adds where that ends in a bracket', () => {
+    expect(afterWaiting({ kind: 'simple', name: 'Int64' })).toBe('+');
+    expect(afterWaiting({ kind: 'duration', timeUnit: 'us' })).toBe('+ entry');
   });
 });
 

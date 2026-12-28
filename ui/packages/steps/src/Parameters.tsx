@@ -1176,7 +1176,7 @@ function ManyDrawing({
       argument,
       inMethod: around.method !== undefined,
       closed: drawnBrackets !== null || comma,
-      waits: drafting,
+      waiting: drafting ? { value: undefined } : null,
     },
     catalogue,
   );
@@ -1452,13 +1452,14 @@ function PairsDrawing({
   if (kind.kind !== 'pairs') return <></>;
   // Keyword arguments are named; a dictionary maps one thing to another.
   const joiner = pairsJoiner(parameter);
+  const last = waiting.at(-1);
   const adds = addingWord(
     {
       parameter,
       argument,
       inMethod: around.method !== undefined,
       closed: brackets !== null || comma,
-      waits: waiting.length > 0,
+      waiting: last === undefined ? null : { value: waitingArgument(last.value) },
     },
     catalogue,
   );
@@ -2060,8 +2061,8 @@ export function OptionRows({
   });
   const rows = drawn.map(({ parameter, argument }, at, all) => {
     const path = under(callPath, parameterSegment(parameter.name));
-    // On a line of its own and in the brackets of a function every argument has its name, and so has
-    // one that waits for its value, which says what is waited for.
+    // On a line of its own and in the brackets of a function each of these arguments has its name, and
+    // so has one that waits for its value, which says what is waited for.
     const named =
       layout !== 'inline' || argument === undefined || !isByPosition(entry, call, parameter);
     const comma = layout === 'inline' && at < all.length - 1;

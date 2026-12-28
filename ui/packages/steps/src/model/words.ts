@@ -85,8 +85,8 @@ export type GroupOfWord<Kind extends ListedWord['word']> = (typeof GROUPS_OF_WOR
 
 /**
  * Returns the groups the list of `word` holds, in the order it shows them: those `GROUPS_OF_WORD`
- * gives its kind, less the options of a name that has none to set, the functions of a value that
- * is not in the document and the wrapping of a position that has no value yet.
+ * gives its kind, less the options of a name that has none to set, the functions of a value slot
+ * where the document holds no expression and the wrapping of a position that has no value yet.
  */
 export function listsOf(word: ListedWord): readonly Group[] {
   const groups: readonly Group[] = GROUPS_OF_WORD[word.word];
