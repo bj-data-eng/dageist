@@ -144,7 +144,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // Python refuses the two together before Polars is asked, whatever the strings and the
         // rows.
         Rule::OverlappingIsNotLeftmost => {
-            "`str.extract_many` and `str.find_many` take not both `overlapping=True` and `leftmost=True`. Set one and remove the other."
+            "`str.extract_many`, `str.find_many` and `bin.find_many` take not both `overlapping=True` and `leftmost=True`. Set one and remove the other."
         }
         // Polars refuses another length at execution with "can't broadcast Series", whether the
         // table has rows or not, in the in-memory and the streaming engine, before it looks for a
@@ -993,17 +993,18 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // call is built.
         Rule::ZfillWidthFits => "`length` of `str.zfill` must be `<= 65535`. Decrease `length`.",
         // Polars refuses a zero step, an interval <= 0, bounds the dtype does not hold, a negative
-        // n of head, tail and limit, a negative length to slice a value by, a float n, offset or
-        // length of them, gather_every with n=0, and a LazyFrame.slice whose offset + length
-        // exceeds 2^63 - 1, the last row index it counts. It casts the n of extend_constant to
-        // UInt64: an integer 0 <= n <= 2^64 - 1, a float -1 < n < 2^64, which it truncates, or a
-        // string of such an integer, and no null; it refuses another in the in-memory engine and
-        // panics on it in the streaming engine, whatever the values. It casts the by of repeat_by
-        // strictly to UInt32 and refuses a value that does not cast, whatever the rows; a null
-        // gives a null list. It takes the bin_count of hist as an unsigned integer and makes that
-        // many bins, so that a negative one and one past what a column holds make no histogram.
+        // n of head, tail and limit, a negative length to slice a value or the bytes of one by, a
+        // float n, offset or length of them, gather_every with n=0, and a LazyFrame.slice
+        // whose offset + length exceeds 2^63 - 1, the last row index it counts. It casts
+        // the n of extend_constant to UInt64: an integer 0 <= n <= 2^64 - 1, a float -1 < n
+        // < 2^64, which it truncates, or a string of such an integer, and no null; it
+        // refuses another in the in-memory engine and panics on it in the streaming engine,
+        // whatever the values. It casts the by of repeat_by strictly to UInt32 and refuses
+        // a value that does not cast, whatever the rows; a null gives a null list. It takes
+        // the bin_count of hist as an unsigned integer and makes that many bins, so that a
+        // negative one and one past what a column holds make no histogram.
         Rule::RangeIsValid => {
-            "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`; `hist` `0 <= bin_count <= 4294967295`. Correct the argument."
+            "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `bin.slice` `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`; `hist` `0 <= bin_count <= 4294967295`. Correct the argument."
         }
         // Polars refuses the rows of a replacement given another length at execution.
         Rule::ReplacementValuesMatchInNumber => {
@@ -2545,7 +2546,10 @@ pub fn forbids_overlapping_with_leftmost(
     entry: &str,
     options: &[(&str, &str)],
 ) -> Option<(Rule, String)> {
-    if !matches!(entry, "Expr.str.extract_many" | "Expr.str.find_many") {
+    if !matches!(
+        entry,
+        "Expr.str.extract_many" | "Expr.str.find_many" | "Expr.bin.find_many"
+    ) {
         return None;
     }
     let set = |name: &str| options.iter().any(|(n, w)| *n == name && *w == "true");

@@ -65,9 +65,11 @@ Each fact has one owner, which this table names.
 `str.contains_any`, `str.extract_many`, `str.find_many` and `str.replace_many` match a list of literal
 strings. No string is parsed as a regular expression, so none is of the pattern kind. They are built as
 Python Polars builds them, and the table below names the sources of their facts. Python marks
-`extract_many` and `find_many` as unstable, and the catalogue leaves this mark out.
-[left_out.rs](../../../../crates/dageist-catalog/src/left_out.rs) lists `Expr.bin.find_many` among the
-items with no entry.
+`extract_many` and `find_many` as unstable, and the catalogue leaves this mark out. `bin.find_many`
+matches such a list, or a list of `Binary`, in each binary value, and shares the parameters and the
+rule `overlapping-is-not-leftmost`. Its values are in
+[binary.rs](../../../../crates/dageist-polars/src/catalog/tests/binary.rs) of the adapter tests, and
+its grid is in [bin_methods.rs](../../../../crates/dageist-polars/fuzz/tests/grids/bin_methods.rs).
 
 | Fact | Owner |
 | --- | --- |

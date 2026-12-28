@@ -1,0 +1,4 @@
+= prefix | measured | measured
+* - Binary | * | refused schema: expected Binary type, got: {r}
+Binary | * - String Binary Null | refused schema: could not determine supertype of: [{r}, {a}] in expression 'bin.starts_with'
+Binary | String Binary Null | allowed Boolean many

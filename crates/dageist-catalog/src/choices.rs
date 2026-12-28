@@ -147,5 +147,13 @@ pub const UNICODE_FORM: &[&str] = &["NFC", "NFKC", "NFD", "NFKD"];
 /// The words Python's `scan_csv` takes for `encoding`: whether bytes that are not UTF-8 are an
 /// error or replaced.
 pub const CSV_ENCODING: &[&str] = &["utf8", "utf8-lossy"];
-/// The words Python's `encode` takes for `encoding`, which Python checks before it asks Polars.
-pub const STRING_ENCODING: &[&str] = &["hex", "base64"];
+/// The words Python's `encode` and `decode` of `str` and `bin` take for `encoding`, Python's
+/// `TransferEncoding`, which Python checks before it asks Polars.
+pub const TRANSFER_ENCODING: &[&str] = &["hex", "base64"];
+/// The words of `unit` of `bin.size`, as Python's `SizeUnit` lists them. Python's `scale_bytes`
+/// also takes `bytes`, `kilobytes`, `megabytes`, `gigabytes` and `terabytes`, each the same as one
+/// of these.
+pub const SIZE_UNIT: &[&str] = &["b", "kb", "mb", "gb", "tb"];
+/// The words of `endianness` of `bin.reinterpret`, as Python's `Endianness` lists them. Python's
+/// binding also takes them in any case.
+pub const ENDIANNESS: &[&str] = &["little", "big"];

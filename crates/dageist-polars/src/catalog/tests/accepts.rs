@@ -50,6 +50,7 @@ fn sample_with_more_dtypes() -> LazyFrame {
             .to_array(2)
             .alias("as"),
         as_struct(vec![col("i").alias("x"), col("s").alias("y")]).alias("st"),
+        col("s").cast(DataType::Binary).alias("bn"),
         col("s")
             .str()
             .replace_all(lit("^.*$"), lit("null"), false)
@@ -91,6 +92,9 @@ fn columns() -> Vec<(&'static str, Vec<Dtypes>)> {
         ("l", vec![group("List")]),
         ("ar", vec![group("Array")]),
         ("st", vec![group("Struct")]),
+        // Last, so that it is not the first column an entry does not claim where there is
+        // another: the refusal test asks of it besides that one.
+        ("bn", vec![Dtypes::Binary]),
     ]
 }
 
@@ -217,6 +221,7 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                         "Expr.str.contains_any"
                             | "Expr.str.extract_many"
                             | "Expr.str.find_many"
+                            | "Expr.bin.find_many"
                             | "Expr.str.replace_many"
                     ) && matches!(parameter.name(), "patterns" | "replace_with") =>
                 {
@@ -273,6 +278,10 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 Kind::Dtype if entry.id().as_str() == "Expr.str.strptime" => {
                     Argument::Dtype(DataType::Date)
                 }
+                // `bin.reinterpret`'s `dtype`: each value of the sample's bytes is one byte.
+                Kind::Dtype if entry.id().as_str() == "Expr.bin.reinterpret" => {
+                    Argument::Dtype(DataType::Int8)
+                }
                 // `cast`'s `dtype`: the dtype the column has, which converts to itself.
                 Kind::Dtype => Argument::Dtype(dtype_of(column)),
                 // The path that every string reads as a JSON path: the value at the key `a`.
@@ -328,6 +337,11 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
         if entry.id().as_str() != "Expr.str.to_integer" {
             given.push(("format", Argument::String("%d".to_owned())));
         }
+        given.push(("strict", Argument::Boolean(Some(false))));
+    }
+    // The strings of the sample and their bytes are in no encoding: a value that is not is a null,
+    // as the rows of a table decide whether it is.
+    if matches!(entry.id().as_str(), "Expr.str.decode" | "Expr.bin.decode") {
         given.push(("strict", Argument::Boolean(Some(false))));
     }
     // The sample's dates include one that is no business day, which a start date refuses at
@@ -466,25 +480,35 @@ fn polars_refuses_each_method_on_a_dtype_it_does_not_accept() {
         .iter()
         .filter(|entry| entry.applies() == Applies::Expression)
     {
-        // One dtype the entry does not claim, where there is one in the table.
-        let Some((column, _)) = columns().into_iter().find(|(column, groups)| {
-            !accepted(entry.accepts(), groups)
-                && !(TAKEN_OF_NESTED_VALUES.contains(&entry.id().as_str())
-                    && matches!(*column, "l" | "ar" | "st"))
-                && !TAKEN_OF_ANY_DTYPE.contains(&entry.id().as_str())
-        }) else {
-            continue;
-        };
-        for operand in operands(entry, column) {
-            let result = polars_resolves(built(entry, column, operand));
-            if let Ok(dtype) = result {
-                taken.push(format!(
-                    "{} does not claim {column}, which Polars resolves to {dtype:?} beside {operand}",
-                    entry.id().as_str(),
-                ));
+        let unclaimed: Vec<&str> = columns()
+            .into_iter()
+            .filter(|(column, groups)| {
+                !accepted(entry.accepts(), groups)
+                    && !(TAKEN_OF_NESTED_VALUES.contains(&entry.id().as_str())
+                        && matches!(*column, "l" | "ar" | "st"))
+                    && !TAKEN_OF_ANY_DTYPE.contains(&entry.id().as_str())
+            })
+            .map(|(column, _)| column)
+            .collect();
+        // One dtype the entry does not claim, where there is one in the table, and `Binary` where
+        // it does not claim that either.
+        let asked = unclaimed
+            .iter()
+            .enumerate()
+            .filter(|(at, column)| *at == 0 || **column == "bn");
+        for (_, column) in asked {
+            for operand in operands(entry, column) {
+                let result = polars_resolves(built(entry, column, operand));
+                if let Ok(dtype) = result {
+                    taken.push(format!(
+                        "{} does not claim {column}, which Polars resolves to {dtype:?} beside \
+                         {operand}",
+                        entry.id().as_str(),
+                    ));
+                }
             }
+            refused += 1;
         }
-        refused += 1;
     }
     assert!(taken.is_empty(), "{}", taken.join("\n"));
     assert!(refused >= 5, "{refused} methods were refused a dtype");

@@ -1,0 +1,3 @@
+= - | measured | -
+* - Binary | - | refused rows: invalid series dtype: expected `Binary`, got `{r}` for series with name `a`
+Binary | - | allowed {R} many

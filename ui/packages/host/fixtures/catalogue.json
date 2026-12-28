@@ -54,11 +54,11 @@
     },
     {
       "key": "substrings",
-      "title": "str · slice, split, join, len_chars"
+      "title": "str, bin · slice, split, join, len_chars, size"
     },
     {
       "key": "search",
-      "title": "str · find, count_matches, extract"
+      "title": "str, bin · find, count_matches, extract"
     },
     {
       "key": "window",
@@ -1838,6 +1838,632 @@
             "kind": "pythonNone"
           },
           "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.bin.contains",
+      "applies": "expression",
+      "grouped": null,
+      "family": "compare",
+      "name": "bin.contains",
+      "hint": "true where the binary value contains literal",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "literal",
+          "shown": "literal",
+          "hint": "binary value to search for",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.bin.decode",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "bin.decode",
+      "hint": "each binary value decoded from hex or base64",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "encoding",
+          "shown": "encoding",
+          "hint": "encoding of the values, hex or base64",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "hex",
+                "shown": "hex"
+              },
+              {
+                "word": "base64",
+                "shown": "base64"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        },
+        {
+          "name": "strict",
+          "shown": "strict",
+          "hint": "raise an error if a value is not in the encoding, instead of a null",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": true
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.bin.encode",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "bin.encode",
+      "hint": "each binary value encoded as a hex or base64 string",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "encoding",
+          "shown": "encoding",
+          "hint": "encoding to apply, hex or base64",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "hex",
+                "shown": "hex"
+              },
+              {
+                "word": "base64",
+                "shown": "base64"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.bin.ends_with",
+      "applies": "expression",
+      "grouped": null,
+      "family": "compare",
+      "name": "bin.ends_with",
+      "hint": "true where the binary value ends with suffix",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "suffix",
+          "shown": "suffix",
+          "hint": "binary suffix to check for",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.bin.find",
+      "applies": "expression",
+      "grouped": null,
+      "family": "search",
+      "name": "bin.find",
+      "hint": "byte offset of the first match of literal, null if it is not found",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "literal",
+          "shown": "literal",
+          "hint": "binary value to search for",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.bin.find_many",
+      "applies": "expression",
+      "grouped": null,
+      "family": "search",
+      "name": "bin.find_many",
+      "hint": "List of the byte offsets at which each match of patterns starts",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "patterns",
+          "shown": "patterns",
+          "hint": "binary or string patterns to search for",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        },
+        {
+          "name": "ascii_case_insensitive",
+          "shown": "ascii_case_insensitive",
+          "hint": "match ASCII letters a-z and A-Z without regard to case",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "overlapping",
+          "shown": "overlapping",
+          "hint": "allow matches to overlap",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "leftmost",
+          "shown": "leftmost",
+          "hint": "use the leftmost match where matches overlap",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.bin.get",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "bin.get",
+      "hint": "byte at an index of each binary value, as a UInt8",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "index",
+          "shown": "index",
+          "hint": "index of the byte; negative indexing is supported",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        },
+        {
+          "name": "null_on_oob",
+          "shown": "null_on_oob",
+          "hint": "null for an out-of-bounds index instead of an error",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.bin.head",
+      "applies": "expression",
+      "grouped": null,
+      "family": "substrings",
+      "name": "bin.head",
+      "hint": "first n bytes of each binary value",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "n",
+          "shown": "n",
+          "hint": "number of bytes to keep; a negative n drops bytes from the end",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 5
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 5,
+            "shown": "5"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.bin.reinterpret",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "bin.reinterpret",
+      "hint": "the bytes of each binary value reinterpreted as a numeric or temporal dtype, null where the size differs",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "dtype",
+          "shown": "dtype",
+          "hint": "numeric or temporal dtype to reinterpret the bytes as",
+          "kind": {
+            "kind": "dtype"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "endianness",
+          "shown": "endianness",
+          "hint": "byte order of the values",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "little",
+                "shown": "little"
+              },
+              {
+                "word": "big",
+                "shown": "big"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "little"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "little"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.bin.size",
+      "applies": "expression",
+      "grouped": null,
+      "family": "substrings",
+      "name": "bin.size",
+      "hint": "number of bytes of each binary value, in unit",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "unit",
+          "shown": "unit",
+          "hint": "unit of the size, a power of 1024 bytes",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "b",
+                "shown": "b"
+              },
+              {
+                "word": "kb",
+                "shown": "kb"
+              },
+              {
+                "word": "mb",
+                "shown": "mb"
+              },
+              {
+                "word": "gb",
+                "shown": "gb"
+              },
+              {
+                "word": "tb",
+                "shown": "tb"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "b"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "b"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.bin.slice",
+      "applies": "expression",
+      "grouped": null,
+      "family": "substrings",
+      "name": "bin.slice",
+      "hint": "part of each binary value from offset",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "offset",
+          "shown": "offset",
+          "hint": "start index in bytes; negative indexing is supported",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        },
+        {
+          "name": "length",
+          "shown": "length",
+          "hint": "length of the slice in bytes",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.bin.starts_with",
+      "applies": "expression",
+      "grouped": null,
+      "family": "compare",
+      "name": "bin.starts_with",
+      "hint": "true where the binary value starts with prefix",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "prefix",
+          "shown": "prefix",
+          "hint": "binary prefix to check for",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.bin.tail",
+      "applies": "expression",
+      "grouped": null,
+      "family": "substrings",
+      "name": "bin.tail",
+      "hint": "last n bytes of each binary value",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "n",
+          "shown": "n",
+          "hint": "number of bytes to keep; a negative n drops bytes from the start",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 5
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 5,
+            "shown": "5"
+          },
           "contextPosition": null,
           "columnsOf": null,
           "keywordOnly": false,
@@ -12915,6 +13541,70 @@
           "defaultSetting": {
             "kind": "boolean",
             "value": false
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.str.decode",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "str.decode",
+      "hint": "each string decoded from hex or base64 to a binary value",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "encoding",
+          "shown": "encoding",
+          "hint": "encoding of the values, hex or base64",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "hex",
+                "shown": "hex"
+              },
+              {
+                "word": "base64",
+                "shown": "base64"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        },
+        {
+          "name": "strict",
+          "shown": "strict",
+          "hint": "raise an error if a value is not in the encoding, instead of a null",
+          "kind": {
+            "kind": "boolean"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "boolean",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "boolean",
+            "value": true
           },
           "contextPosition": null,
           "columnsOf": null,

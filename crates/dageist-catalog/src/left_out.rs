@@ -206,6 +206,12 @@ pub fn left_out() -> &'static [LeftOut] {
 // - `period` and `offset` of `LazyFrame.rolling`, and `every`, `period` and `offset` of
 //   `group_by_dynamic`, take in Python a duration string or a `timedelta`. The catalogue takes the
 //   duration string, which says the same; a `timedelta` waits for a parameter that holds one.
+//
+// Spellings of a catalogued choice that are not offered, each the same as one of its words:
+//
+// - `unit` of `Expr.bin.size` also takes in Python `bytes`, `kilobytes`, `megabytes`, `gigabytes`
+//   and `terabytes`.
+// - `endianness` of `Expr.bin.reinterpret` takes in Python its words in any case.
 const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.__abs__", Reason::NeverOffered),
     LeftOut::new("Expr.__add__", Reason::NeverOffered),
@@ -239,19 +245,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.__xor__", Reason::NeverOffered),
     LeftOut::new("Expr.arr.agg", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arr.eval", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.bin.contains", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.bin.decode", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.bin.encode", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.bin.ends_with", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.bin.find", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.bin.find_many", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.bin.get", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.bin.head", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.bin.reinterpret", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.bin.size", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.bin.slice", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.bin.starts_with", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.bin.tail", Reason::NotYetCatalogued),
     LeftOut::new("Expr.bin_intervals", Reason::NotYetCatalogued),
     LeftOut::new("Expr.bin_quantiles", Reason::NotYetCatalogued),
     LeftOut::new("Expr.bin_ranks", Reason::NotYetCatalogued),
@@ -310,7 +303,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.qcut", Reason::Deprecated),
     LeftOut::new("Expr.rolling", Reason::NotYetCatalogued),
     LeftOut::new("Expr.rolling_map", Reason::TakesPythonFunction),
-    LeftOut::new("Expr.str.decode", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.with_fields", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.__contains__", Reason::NeverOffered),

@@ -131,6 +131,22 @@ const OWN_ROWS: &[(&str, Own)] = &[
             Series::new("a".into(), [Some("null"), None, Some("null")])
         }),
     ),
+    // Polars refuses at execution a value that is not in the encoding, where `strict` is true,
+    // and the sample's `1d` is no base64. Each value here is in `hex` and in `base64`.
+    (
+        "Expr.str.decode",
+        Own::Rows(Representative::String, || {
+            Series::new("a".into(), [Some("abcd"), None, Some("1234")])
+        }),
+    ),
+    (
+        "Expr.bin.decode",
+        Own::Rows(Representative::Binary, || {
+            Series::new("a".into(), [Some("abcd"), None, Some("1234")])
+                .cast(&polars_example_dtype(Representative::Binary))
+                .expect("strings cast to bytes")
+        }),
+    ),
     // Where a null stands before a value, Polars gives a linear `interpolate` of a `Boolean` rows
     // of another dtype than its schema, such as in the run of the tables, which refuse them, and
     // panics on `interpolate` of a `String` by `nearest`. It takes a column with no null.

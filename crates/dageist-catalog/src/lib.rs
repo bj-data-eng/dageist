@@ -184,12 +184,13 @@ pub enum Family {
     /// The methods of the `str` namespace that give a string. They change the case, strip
     /// characters from the ends, pad, reverse or replace the matches of a pattern.
     Strings,
-    /// Methods that split or measure strings: `str.slice`, `str.head`, `str.split`, `str.join` and
-    /// the lengths. They give a substring, a list of substrings, one string or a count.
+    /// Methods that split or measure strings and binary values: `str.slice`, `str.head`,
+    /// `str.split`, `str.join`, `bin.slice`, `bin.size` and the lengths. They give a part of a
+    /// value, a list of parts, one string or a count.
     Substrings,
-    /// Methods that search a string with a pattern, such as `str.find`, `str.count_matches` and
-    /// `str.extract`. Each method takes the pattern. They give the index of a match, the count of
-    /// the matches or the matched substring.
+    /// Methods that search a string or a binary value with a pattern, such as `str.find`,
+    /// `str.count_matches`, `str.extract` and `bin.find`. Each method takes what it searches for.
+    /// They give the index of a match, the count of the matches or the matched substring.
     Search,
     /// Window functions within groups: `over`.
     Window,
@@ -314,6 +315,8 @@ pub enum Dtypes {
     Duration,
     /// `String`.
     String,
+    /// `Binary`.
+    Binary,
     /// `Boolean`.
     Boolean,
     /// `List`, of any inner dtype.
@@ -326,7 +329,7 @@ pub enum Dtypes {
 
 impl Dtypes {
     /// Every group, in the order they are listed.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Any,
         Self::Numeric,
         Self::Integer,
@@ -336,6 +339,7 @@ impl Dtypes {
         Self::Time,
         Self::Duration,
         Self::String,
+        Self::Binary,
         Self::Boolean,
         Self::List,
         Self::Array,
@@ -355,6 +359,7 @@ impl Dtypes {
             Self::Time => "Time",
             Self::Duration => "Duration",
             Self::String => "String",
+            Self::Binary => "Binary",
             Self::Boolean => "Boolean",
             Self::List => "List",
             Self::Array => "Array",

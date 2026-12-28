@@ -8,12 +8,13 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 93 grid files with 552 grids. The engine worker judges the cells of 495 of them.
+The folder has 94 grid files with 561 grids. The engine worker judges the cells of 504 of them.
 
 ## Grid files
 
 | File | Grids | Worker | Description |
 | --- | --- | --- | --- |
+| [`bin_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/bin_methods.rs) | 9 | Yes | The grids of this file hold to Polars the thirteen methods of the `bin` namespace and `str.decode`. They check that the walk and Polars both allow or both refuse the step of each cell, and that the dtype the walk gives is the one Polars gives. |
 | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | 10 | Yes | The grids of this file hold `Expr.dt.add_business_days`, `Expr.dt.is_business_day` and `polars.business_day_count` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | 11 | Yes | The grids of this file hold nine methods to Polars. Each of the methods follows another column, looks for a value or asks what a dtype holds. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`concat.rs`](../../crates/dageist-polars/fuzz/tests/grids/concat.rs) | 8 | Yes | The grids of this file hold to Polars the steps `polars.concat` and `polars.union`, which put the table of the step together with the tables of `items`. They check that the walk and Polars both allow or both refuse the step of each cell, with every word `how` offers. |
@@ -123,6 +124,15 @@ The folder has 93 grid files with 552 grids. The engine worker judges the cells 
 | `asof-options` | [`join_asof.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) | Yes |
 | `asof-order` | [`join_asof.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) | Yes |
 | `asof-tolerance` | [`join_asof.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) | Yes |
+| `bin-contexts` | [`bin_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/bin_methods.rs) | Yes |
+| `bin-counts` | [`bin_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/bin_methods.rs) | Yes |
+| `bin-encodings` | [`bin_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/bin_methods.rs) | Yes |
+| `bin-lengths` | [`bin_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/bin_methods.rs) | Yes |
+| `bin-operands` | [`bin_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/bin_methods.rs) | Yes |
+| `bin-patterns` | [`bin_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/bin_methods.rs) | Yes |
+| `bin-receivers` | [`bin_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/bin_methods.rs) | Yes |
+| `bin-reinterpret` | [`bin_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/bin_methods.rs) | Yes |
+| `bin-units` | [`bin_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/bin_methods.rs) | Yes |
 | `business-days-contexts` | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | Yes |
 | `business-days-count-counts` | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | Yes |
 | `business-days-count-operands` | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | Yes |

@@ -985,6 +985,253 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.bin.contains",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schemaResolution"
+          },
+          "reason": "expected Binary type, got: datetime[μs]",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Binary type, got: datetime[μs]"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.bin.decode",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "execution"
+          },
+          "reason": "invalid series dtype: expected `Binary`, got `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `Binary`, got `datetime[μs]`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.bin.encode",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "execution"
+          },
+          "reason": "invalid series dtype: expected `Binary`, got `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `Binary`, got `datetime[μs]`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.bin.ends_with",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schemaResolution"
+          },
+          "reason": "expected Binary type, got: datetime[μs]",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Binary type, got: datetime[μs]"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.bin.find",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schemaResolution"
+          },
+          "reason": "expected Binary type, got: datetime[μs]",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Binary type, got: datetime[μs]"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.bin.find_many",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schemaResolution"
+          },
+          "reason": "`bin.find_many` with a flat i8 datatype is invalid. Use `implode` to wrap the value into a list.",
+          "statement": null,
+          "detail": null,
+          "polars": "`bin.find_many` with a flat i8 datatype is invalid. Use `implode` to wrap the value into a list."
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.bin.get",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "execution"
+          },
+          "reason": "invalid series dtype: expected `Binary`, got `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `Binary`, got `datetime[μs]`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.bin.head",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "execution"
+          },
+          "reason": "invalid series dtype: expected `Binary`, got `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `Binary`, got `datetime[μs]`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.bin.reinterpret",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "execution"
+          },
+          "reason": "invalid series dtype: expected `Binary`, got `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `Binary`, got `datetime[μs]`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.bin.size",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "execution"
+          },
+          "reason": "invalid series dtype: expected `Binary`, got `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `Binary`, got `datetime[μs]`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.bin.slice",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "execution"
+          },
+          "reason": "invalid series dtype: expected `Binary`, got `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `Binary`, got `datetime[μs]`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.bin.starts_with",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schemaResolution"
+          },
+          "reason": "expected Binary type, got: datetime[μs]",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Binary type, got: datetime[μs]"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.bin.tail",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "execution"
+          },
+          "reason": "invalid series dtype: expected `Binary`, got `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `Binary`, got `datetime[μs]`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.bitwise_and",
       "verdict": {
         "kind": "refused",
@@ -5215,6 +5462,25 @@
     },
     {
       "entry": "Expr.str.count_matches",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "execution"
+          },
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.str.decode",
       "verdict": {
         "kind": "refused",
         "refusal": {

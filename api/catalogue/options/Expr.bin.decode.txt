@@ -1,0 +1,9 @@
+= measured
+* - Binary | encoding=base64, strict=false | refused rows: invalid series dtype: expected `Binary`, got `{r}` for series with name `a`
+* - Binary | encoding=base64, strict=true | refused rows: invalid series dtype: expected `Binary`, got `{r}` for series with name `a`
+* - Binary | encoding=hex, strict=false | refused rows: invalid series dtype: expected `Binary`, got `{r}` for series with name `a`
+* - Binary | encoding=hex, strict=true | refused rows: invalid series dtype: expected `Binary`, got `{r}` for series with name `a`
+Binary | encoding=base64, strict=false | allowed {R} many
+Binary | encoding=base64, strict=true | allowed {R} many
+Binary | encoding=hex, strict=false | allowed {R} many
+Binary | encoding=hex, strict=true | allowed {R} many
