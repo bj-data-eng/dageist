@@ -775,6 +775,64 @@ fn repeats_of_a_string(string: &str) -> Option<String> {
         .map(|_| no_repeats(format_args!("\"{string}\"")))
 }
 
+/// The integer that Polars casts to the `UInt32` `base` of `str.to_integer`, where `base` is a
+/// `lit` with no method after it: of its value as written where it has no dtype, and of the value
+/// the step engine casts to the dtype it is given. A temporal value is the integer that holds it, a
+/// float is truncated toward zero, a string is the integer it parses as and a Boolean is 0 or 1.
+/// `None` for a null, a float or a string with no such `i64`, a value that does not cast to its
+/// dtype and any other argument. An integer without a dtype is read as a constant, not here.
+pub(super) fn base_of_a_literal(
+    method: &Call,
+    questions: QuestionContext<'_>,
+) -> Result<Option<i64>, EngineError> {
+    let Some(Value::Expression(base)) = method.argument("base") else {
+        return Ok(None);
+    };
+    let Root::Call(literal) = base.root() else {
+        return Ok(None);
+    };
+    if literal.entry_id() != "polars.lit" || !base.methods().is_empty() {
+        return Ok(None);
+    }
+    let Some(value) = literal.argument("value") else {
+        return Ok(None);
+    };
+    Ok(match literal.argument("dtype") {
+        None => match value {
+            Value::Float(float) => integer_part(*float),
+            Value::String(string) => string.parse().ok(),
+            Value::Boolean(boolean) => boolean.map(i64::from),
+            _ => None,
+        },
+        Some(Value::Dtype(dtype)) => {
+            cast_literal(value, dtype, questions)?.and_then(|scalar| match scalar.value() {
+                ScalarValue::Integer(integer) => i64::try_from(*integer).ok(),
+                ScalarValue::Unsigned(integer) => i64::try_from(*integer).ok(),
+                ScalarValue::Date(days) => Some(i64::from(*days)),
+                ScalarValue::Time(ticks)
+                | ScalarValue::Datetime(ticks)
+                | ScalarValue::Duration(ticks) => Some(*ticks),
+                ScalarValue::Float16(bits) => integer_part(half_value(*bits)),
+                ScalarValue::Float32(bits) => integer_part(f64::from(f32::from_bits(*bits))),
+                ScalarValue::Float64(bits) => integer_part(f64::from_bits(*bits)),
+                ScalarValue::String(string) => string.parse().ok(),
+                ScalarValue::Boolean(boolean) => Some(i64::from(*boolean)),
+                ScalarValue::Null | ScalarValue::List(_) => None,
+            })
+        }
+        Some(_) => None,
+    })
+}
+
+/// The integer part of `float`, where an `i64` holds it.
+fn integer_part(float: f64) -> Option<i64> {
+    let truncated = float.trunc();
+    // The floats from -2^63 up to 2^63 are those an `i64` holds; no infinity or NaN is one.
+    (-9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0)
+        .contains(&truncated)
+        .then_some(truncated as i64)
+}
+
 const NULL_COUNT: &str =
     "n can not be None for extend_constant: Polars reads it as the number of values to add";
 

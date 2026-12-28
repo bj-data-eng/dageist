@@ -1062,8 +1062,8 @@
       "statement": "`infer_schema_length` of `scan_ndjson` must be `n >= 1` or `None`, because Python refuses a smaller integer, beside `schema` too. Write a positive integer, or `None` to read every line."
     },
     {
-      "name": "integer-base-fits-thirty-two-bits",
-      "statement": "`base` of `str.to_integer`, given as a literal, must be `0 <= base <= 2^32 - 1`. Set `base` to an integer in that range."
+      "name": "integer-base-is-in-range",
+      "statement": "`base` of `str.to_integer`, given as a literal, must be `2 <= base <= 36`. Set `base` to an integer in that range."
     },
     {
       "name": "is-in-takes-a-list",

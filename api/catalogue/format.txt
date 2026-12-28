@@ -246,7 +246,7 @@
 #   ignored-extra-columns-are-truncated: `truncate_ragged_lines` must not be `False` beside `extra_columns` at `ignore`, because Python refuses the two together: a line with a column to ignore is a line with more fields. Remove `truncate_ragged_lines`, or write `True`.
 #   infer-schema-length-is-bounded: `infer_schema_length` of `scan_csv` must be at most `1_000_000`, because Polars reserves memory for that many rows before it reads the file. Write a smaller integer, or `None` to read every row.
 #   infer-schema-length-is-positive: `infer_schema_length` of `scan_ndjson` must be `n >= 1` or `None`, because Python refuses a smaller integer, beside `schema` too. Write a positive integer, or `None` to read every line.
-#   integer-base-fits-thirty-two-bits: `base` of `str.to_integer`, given as a literal, must be `0 <= base <= 2^32 - 1`. Set `base` to an integer in that range.
+#   integer-base-is-in-range: `base` of `str.to_integer`, given as a literal, must be `2 <= base <= 36`. Set `base` to an integer in that range.
 #   is-in-takes-a-list: `other` of `is_in` must be a `List` or `Array` one level deeper than the expression. Implode it, or give a list literal.
 #   item-takes-one-value: `item` takes exactly one value, or none with `allow_empty=True`. Reduce the expression to one value, as `first` does.
 #   join-key-names-are-not-repeated: A join must not pair the same two key names twice. Remove the repeated pair, or add a renamed column with `with_columns` in a step before the join.

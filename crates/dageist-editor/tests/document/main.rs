@@ -17,6 +17,7 @@ mod holes;
 mod holidays;
 mod horizontal;
 mod inputs;
+mod integer_base;
 mod join_keys;
 mod json_decode;
 mod json_encode;

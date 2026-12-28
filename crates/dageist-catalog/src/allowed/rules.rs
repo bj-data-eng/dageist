@@ -549,11 +549,13 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::DecimalScaleIsInRange => {
             "`scale` of `str.to_decimal` must be `0 <= scale <= 38`. Set `scale` to an integer in that range."
         }
-        // Polars casts the base to UInt32 strictly and refuses another value whether the table has
-        // rows or not, in the in-memory and the streaming engine. It refuses a base of 0, 1 or
-        // above 36 only at execution where it reads a string, which the rows decide.
-        Rule::IntegerBaseFitsThirtyTwoBits => {
-            "`base` of `str.to_integer`, given as a literal, must be `0 <= base <= 2^32 - 1`. Set `base` to an integer in that range."
+        // Polars casts the base to UInt32 strictly and parses a string in a base of 2 to 36
+        // alone, in the in-memory and the streaming engine. A literal that is no `UInt32` it
+        // refuses whether the table has rows or not. A base below 2 or above 36 it refuses when
+        // it parses a string, whatever the string is, and takes where it parses none, as on a
+        // table with no rows, which the walk refuses all the same.
+        Rule::IntegerBaseIsInRange => {
+            "`base` of `str.to_integer`, given as a literal, must be `2 <= base <= 36`. Set `base` to an integer in that range."
         }
         // Python reads the dtype to choose among str.to_date, str.to_datetime and str.to_time, and
         // refuses another before Polars is asked.
@@ -1244,7 +1246,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::HistBinsIncrease
         | Rule::HistTakesBinsOrABinCount
         | Rule::HolidaysAreAListOfDates
-        | Rule::IntegerBaseFitsThirtyTwoBits
+        | Rule::IntegerBaseIsInRange
         | Rule::RollingKeyMatchesTheValues
         | Rule::RollingMinSamplesFitsTheWindow
         | Rule::RollingValuesAreNotAStruct
@@ -2663,7 +2665,8 @@ pub fn forbids_decay(entry: &str, floats: Option<&[(&str, f64)]>) -> Option<(Rul
 ///   format it passes to that method;
 /// - the scale of a `Decimal`, which Python passes on as an unsigned integer and Polars holds to
 ///   the 38 digits of the `Decimal` it makes;
-/// - the base of an integer, where it is a literal, which Polars casts to `UInt32`;
+/// - the base of an integer, where it is a literal, which Polars casts to `UInt32` and parses a
+///   string in from 2 to 36 alone;
 /// - `*` as the time zone of a `Datetime` parsed with a format that holds no offset, which Polars
 ///   refuses, whatever the string, at schema resolution where the format is given, and at execution
 ///   where it infers the format.
@@ -2744,7 +2747,7 @@ pub fn forbids_conversion(
                 .find(|(name, _)| *name == "base")?
                 .1
                 .integer()?;
-            forbids_base(base).map(|said| (Rule::IntegerBaseFitsThirtyTwoBits, said))
+            forbids_base(base).map(|said| (Rule::IntegerBaseIsInRange, said))
         }
         _ => None,
     }
@@ -3315,7 +3318,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::HistBinsIncrease
         | Rule::HistTakesBinsOrABinCount
         | Rule::HolidaysAreAListOfDates
-        | Rule::IntegerBaseFitsThirtyTwoBits
+        | Rule::IntegerBaseIsInRange
         | Rule::RollingKeyMatchesTheValues
         | Rule::RollingMinSamplesFitsTheWindow
         | Rule::RollingValuesAreNotAStruct

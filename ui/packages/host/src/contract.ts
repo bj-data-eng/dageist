@@ -769,7 +769,7 @@ export const RULE_NAMES = [
   'is-in-takes-a-list',
   'item-takes-one-value',
   'having-gives-one-value',
-  'integer-base-fits-thirty-two-bits',
+  'integer-base-is-in-range',
   'having-casts-to-boolean',
   'grouped-names-are-distinct',
   'kept-order-needs-keys-of-the-rows',

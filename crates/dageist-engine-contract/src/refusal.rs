@@ -692,12 +692,12 @@ pub enum Rule {
     /// asks for, and Polars refuses one above the precision it builds the `Decimal` with, whatever
     /// the string, whether the table has rows or not, in the in-memory and the streaming engine.
     DecimalScaleIsInRange,
-    /// The `base` of `str.to_integer`, where it is a literal, is an integer that a `UInt32` holds:
-    /// Polars casts it to one, strictly, and refuses a negative base or one above 4,294,967,295
-    /// whatever the string, whether the table has rows or not, in the in-memory and the streaming
-    /// engine. A base that is no valid base, as 0, 1 and those above 36 are, it refuses only at
-    /// execution on a string, which is for the data to decide.
-    IntegerBaseFitsThirtyTwoBits,
+    /// The `base` of `str.to_integer`, where it is a literal, is `2 <= base <= 36`: Polars casts
+    /// it to a `UInt32`, strictly, and parses a string in one of those bases alone. It refuses
+    /// another base when it parses a string, whatever the string is, and takes one that a
+    /// `UInt32` holds where it parses none, as on a table with no rows, in the in-memory and the
+    /// streaming engine.
+    IntegerBaseIsInRange,
     /// The `seed` a method is given, where it is a literal, is an integer `seed >= 0`: Python
     /// passes the seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by`, `sample`,
     /// `list.sample` and `shuffle` on as a `UInt64` and refuses a negative one before it asks
@@ -1136,7 +1136,7 @@ impl Rule {
         Self::IgnoredExtraColumnsAreTruncated,
         Self::InferSchemaLengthIsBounded,
         Self::InferSchemaLengthIsPositive,
-        Self::IntegerBaseFitsThirtyTwoBits,
+        Self::IntegerBaseIsInRange,
         Self::IsInTakesAList,
         Self::ItemTakesOneValue,
         Self::JoinKeyNamesAreNotRepeated,
@@ -1315,7 +1315,7 @@ impl Rule {
             Self::HistBinsIncrease => "hist-bins-increase",
             Self::HistTakesBinsOrABinCount => "hist-takes-bins-or-a-bin-count",
             Self::HolidaysAreAListOfDates => "holidays-are-a-list-of-dates",
-            Self::IntegerBaseFitsThirtyTwoBits => "integer-base-fits-thirty-two-bits",
+            Self::IntegerBaseIsInRange => "integer-base-is-in-range",
             Self::JsonEncodeTakesNoBinary => "json-encode-takes-no-binary",
             Self::JsonPathIsValid => "json-path-is-valid",
             Self::JsonLinesHoldNoBinary => "json-lines-hold-no-binary",

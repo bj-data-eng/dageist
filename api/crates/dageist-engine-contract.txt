@@ -1464,7 +1464,7 @@ pub dageist_engine_contract::Rule::HolidaysAreAListOfDates
 pub dageist_engine_contract::Rule::IgnoredExtraColumnsAreTruncated
 pub dageist_engine_contract::Rule::InferSchemaLengthIsBounded
 pub dageist_engine_contract::Rule::InferSchemaLengthIsPositive
-pub dageist_engine_contract::Rule::IntegerBaseFitsThirtyTwoBits
+pub dageist_engine_contract::Rule::IntegerBaseIsInRange
 pub dageist_engine_contract::Rule::IsInTakesAList
 pub dageist_engine_contract::Rule::ItemTakesOneValue
 pub dageist_engine_contract::Rule::JoinKeyNamesAreNotRepeated

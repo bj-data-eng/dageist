@@ -84,7 +84,7 @@
     "ignored-extra-columns-are-truncated",
     "infer-schema-length-is-bounded",
     "infer-schema-length-is-positive",
-    "integer-base-fits-thirty-two-bits",
+    "integer-base-is-in-range",
     "is-in-takes-a-list",
     "item-takes-one-value",
     "join-key-names-are-not-repeated",

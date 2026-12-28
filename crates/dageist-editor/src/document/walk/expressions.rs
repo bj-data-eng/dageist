@@ -5,9 +5,9 @@ use super::conditions::{
     array_widths, arrays_of_other_widths, literal_of_all, structs_of_other_fields, unify,
 };
 use super::counts::{
-    broadcast, broadcast_pair, differs_from_the_receiver_in_number, given_other_than_a_scalar,
-    gives_other_numbers_of_values, is_an_aggregation, is_made_of_literals,
-    replaces_by_another_count, taken_after, takes_expressions, wholly_scalar,
+    base_of_a_literal, broadcast, broadcast_pair, differs_from_the_receiver_in_number,
+    given_other_than_a_scalar, gives_other_numbers_of_values, is_an_aggregation,
+    is_made_of_literals, replaces_by_another_count, taken_after, takes_expressions, wholly_scalar,
 };
 use super::gathered::{Parts, has_a_part};
 use super::integers::{Fold, fold_of_a_missing_comparison};
@@ -55,8 +55,8 @@ use dageist_catalog::allowed::{
     rule_forbids_a_range_that_cannot_be_made, rule_refusal, rule_refusal_because, unknown_dtype,
 };
 use dageist_catalog::call::{
-    constants, datetime_parts, durations, floats, integers, json_paths, names, non_literal_every,
-    parsed_dtype, patterns, replacement_lists_refused, reshape_dimensions,
+    Constant, constants, datetime_parts, durations, floats, integers, json_paths, names,
+    non_literal_every, parsed_dtype, patterns, replacement_lists_refused, reshape_dimensions,
     reshape_dimensions_refused, time_zones, week_mask_refused, zfill_too_wide,
 };
 use dageist_catalog::{Applies, Counting};
@@ -1729,7 +1729,18 @@ impl Walker<'_> {
         let integer_arguments = integers(method, entry);
         let floats = floats(method, entry);
         let parsed_dtype = parsed_dtype(method, entry);
-        let constants = constants(method, entry);
+        let mut constants = constants(method, entry);
+        // The rule on the base of `str.to_integer` judges every literal, whatever its dtype, by
+        // the integer that Polars casts it to.
+        if entry.id().as_str() == "Expr.str.to_integer"
+            && let Some(base) = base_of_a_literal(method, self.questions)?
+        {
+            for (name, constant) in &mut constants {
+                if *name == "base" {
+                    *constant = Constant::Integer(base);
+                }
+            }
+        }
         // What the method follows is the values of another table where the expression, with a
         // connected list at its root, still gives a count of its values.
         let receiver_listed = from_a_list

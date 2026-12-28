@@ -690,8 +690,8 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans gives `json_path_match` a path Polars cannot compile; the grid of the paths holds each cell of it to Polars",
     ),
     (
-        "integer-base-fits-thirty-two-bits",
-        "no document the corpus plans parses a string as an integer in a base that is negative or above 32 bits; the grid of the bases holds each cell of it to Polars",
+        "integer-base-is-in-range",
+        "no document the corpus plans parses a string as an integer in a base below 2 or above 36; the grid of the bases holds each cell of it to Polars",
     ),
     (
         "strptime-dtype-is-a-time",
