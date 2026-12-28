@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 94 grid files with 561 grids. The engine worker judges the cells of 504 of them.
+The folder has 94 grid files with 562 grids. The engine worker judges the cells of 505 of them.
 
 ## Grid files
 
@@ -90,7 +90,7 @@ The folder has 94 grid files with 561 grids. The engine worker judges the cells 
 | [`single_value.rs`](../../crates/dageist-polars/fuzz/tests/grids/single_value.rs) | 5 | Yes | The grids of this file hold to Polars `Expr.item` and `Expr.list.item`, which give one value: of a column, or of a group, and of each sub-list. They check that the walk and Polars both allow or both refuse the step of each cell, and that they give it the same dtype, with its unit, its zone, its width and its precision. |
 | [`sorted_and_shuffled.rs`](../../crates/dageist-polars/fuzz/tests/grids/sorted_and_shuffled.rs) | 5 | Yes | The grids of this file hold `Expr.set_sorted` and `Expr.shuffle` to Polars. The first method marks the values of an expression as sorted, and the second puts them in another order. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | 15 | Yes | The grids of this file hold to Polars the four string methods that match many patterns at once. They check that the walk and Polars both allow or both refuse the step of each cell. |
-| [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | 8 | Yes | The grids of this file hold to Polars each parse of a string into a `Date`, a `Datetime`, a `Time`, a `Decimal` or an integer. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | 9 | Yes | The grids of this file hold to Polars each parse of a string into a `Date`, a `Datetime`, a `Time`, a `Decimal` or an integer. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`struct_angle.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_angle.rs) | 1 | No | The grid of this file asks about `arctan2`, the angle of a point, with a `Struct` column as the `y` and as the `x`. The other operand is a column of another class, or the `Struct` column itself. |
 | [`struct_clip.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_clip.rs) | 1 | Yes | The grid of this file asks about `clip` with a numeric literal and a `Struct` column. Each is the receiver once, with the other as its bound. Every other column stands beside them. |
 | [`struct_fill_key.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_fill_key.rs) | 1 | Yes | The grid of this file asks about a column filled with a value, as a key of a group by. The key is a `Struct` filled with a numeric value, a string, a Boolean or a null, and every other column beside it. |
@@ -590,6 +590,7 @@ The folder has 94 grid files with 561 grids. The engine worker judges the cells 
 | `string-conversion-dtypes` | [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | Yes |
 | `string-conversion-formats` | [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | Yes |
 | `string-conversion-join-keys` | [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | Yes |
+| `string-conversion-literal-bases-on-no-rows` | [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | Yes |
 | `string-conversion-receivers` | [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | Yes |
 | `string-conversion-settings` | [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | Yes |
 | `struct-angle` | [`struct_angle.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_angle.rs) | No |
