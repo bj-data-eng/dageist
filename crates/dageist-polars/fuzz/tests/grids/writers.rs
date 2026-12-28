@@ -1,5 +1,5 @@
 //! The grids of this file hold `LazyFrame.sink_parquet` to Polars, and hold the harness of the
-//! writers that the grids of `LazyFrame.sink_csv` share. dageist judges the path, the
+//! writers that the grids of the other writers share. dageist judges the path, the
 //! arguments of the writer and the table, and writes through the builder of the adapter into a file
 //! that the harness opened. The harness writes the same table to a path of its own, as Python's
 //! `sink_parquet` writes to a path, and reads each argument as Python's wrapper and binding read
@@ -537,19 +537,29 @@ pub(super) enum Wrap {
 /// own, or as the field `x` of a `Struct`.
 fn wrapped(column: &Series, wrap: Wrap) -> Result<Series, String> {
     let failed = |error: polars::error::PolarsError| ask::first_line(&error.to_string());
-    let lists = || {
-        (0..column.len())
-            .map(|at| {
-                Some(column.slice((i64::try_from(at).expect("a place in three rows"), 1_usize)))
-            })
-            .collect::<ListChunked>()
-            .into_series()
-            .with_name(column.name().clone())
+    let value =
+        |at: usize| column.slice((i64::try_from(at).expect("a place in three rows"), 1_usize));
+    // Polars collects no list of an extension dtype of `Binary` from its values, so the lists of an
+    // extension dtype are those that `implode` makes of each value.
+    let lists = || -> Result<Series, String> {
+        let lists = if matches!(column.dtype(), DataType::Extension(..)) {
+            let mut imploded = (0..column.len()).map(|at| value(at).implode().map_err(failed));
+            let mut lists = imploded.next().expect("a column of a row")?;
+            for one in imploded {
+                lists.append(&one?).map_err(failed)?;
+            }
+            lists
+        } else {
+            (0..column.len())
+                .map(|at| Some(value(at)))
+                .collect::<ListChunked>()
+        };
+        Ok(lists.into_series().with_name(column.name().clone()))
     };
     match wrap {
         Wrap::Alone => Ok(column.clone()),
-        Wrap::List => Ok(lists()),
-        Wrap::Array => lists()
+        Wrap::List => lists(),
+        Wrap::Array => lists()?
             .cast(&DataType::Array(Box::new(column.dtype().clone()), 1))
             .map_err(failed),
         Wrap::Struct => StructChunked::from_series(
@@ -658,12 +668,13 @@ pub(super) fn rows() -> Choices<usize> {
     Choices::of("rows", [("three rows", 3_usize), ("no row", 0)])
 }
 
-/// The writers of the dtypes: that of no option, and those that change one option that the entry
-/// offers: each word of a choice, a Boolean at other than its default, an integer at 1 and a
-/// `dict` of one entry. An option of another kind stops the grid until it has a changed value.
-fn changed_writers() -> Choices<Call> {
-    let entry = dageist_catalog::entry("LazyFrame.sink_parquet").expect("the writer entry");
-    let mut writers = vec![("no option".to_owned(), writer(ABSOLUTE, Vec::new()))];
+/// The writers of the dtypes of `entry`, each of `path`: that of no option, and those that change
+/// one option that the entry offers: each word of a choice, a Boolean at other than its default,
+/// an integer at 1 and a `dict` of one entry. An option of another kind stops the grid until it
+/// has a changed value.
+pub(super) fn changed_writers(id: &'static str, path: &str) -> Choices<Call> {
+    let entry = dageist_catalog::entry(id).expect("the writer entry");
+    let mut writers = vec![("no option".to_owned(), writer_of(id, path, Vec::new()))];
     for parameter in entry.parameters() {
         let name = parameter.name();
         let changed: Vec<(String, Value)> = match (parameter.kind(), parameter.default().value()) {
@@ -687,7 +698,7 @@ fn changed_writers() -> Choices<Call> {
         for (label, value) in changed {
             writers.push((
                 format!("{name}={label}"),
-                writer(ABSOLUTE, vec![(name, value)]),
+                writer_of(id, path, vec![(name, value)]),
             ));
         }
     }
@@ -758,9 +769,12 @@ fn every_dtype_that_sink_parquet_writes_is_what_polars_writes() {
         })
         .axis(wraps(), |point, wrap| point.wrap = Some(*wrap))
         .axis(rows(), |point, rows| point.rows = Some(*rows))
-        .axis(changed_writers(), |point, writer| {
-            point.writer = Some(writer.clone());
-        })
+        .axis(
+            changed_writers("LazyFrame.sink_parquet", ABSOLUTE),
+            |point, writer| {
+                point.writer = Some(writer.clone());
+            },
+        )
         .judge(|point| {
             let column = point.column.as_ref().expect("a column");
             let wrap = point.wrap.expect("a wrap");
@@ -953,7 +967,7 @@ fn calls() -> Choices<Call> {
         )
 }
 
-fn tables() -> Choices<DataFrame> {
+pub(super) fn tables() -> Choices<DataFrame> {
     let table = OPTIONS_TABLE.clone();
     Choices::of(
         "table",

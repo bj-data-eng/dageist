@@ -848,10 +848,10 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::CompressionLevelFitsTheCompression => {
             "`compression_level` must be `0..=9` for `gzip`, `0..=11` for `brotli` and `1..=22` for `zstd`, and an `Int32` for a `compression` that takes no level, because Python refuses another level or writes a different one. Write a level in that range, or remove `compression_level`."
         }
-        // Polars' Parquet writer converts `row_group_size` to its row index and panics where it
+        // Polars' Parquet and IPC writers convert their size to the row index and panic where it
         // does not fit, and Python refuses a negative integer.
-        Rule::RowGroupSizeFitsTheIndex => {
-            "`row_group_size` must be `0 <= n <= 2^32 - 1`, because Polars counts the rows of a row group in a `UInt32`. Write an integer in that range, or remove `row_group_size`."
+        Rule::SizeInRowsFitsTheIndex => {
+            "`row_group_size` and `record_batch_size` must be `0 <= n <= 2^32 - 1`, because Polars counts the rows of a row group and of a record batch in a `UInt32`. Write an integer in that range, or remove the argument."
         }
         // Python takes `data_page_size` as an unsigned integer.
         Rule::DataPageSizeIsUnsigned => {
@@ -869,6 +869,12 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ParquetStructHasAField => {
             "A table written to Parquet must hold no `Struct` with no field, at any depth, because Parquet has no group without a field. Remove the column, or give the `Struct` a field."
         }
+        // Polars' writer of JSON has no case for `Binary` and panics on it at execution, where
+        // the table has a row, and writes an empty file of a table with no rows. The rule reads
+        // the planned dtype, which does not show each `Binary` value (#620).
+        Rule::JsonLinesHoldNoBinary => {
+            "A table written by `sink_ndjson` must not hold `Binary`, `Map` or extension dtypes, at any depth, because Polars panics where it writes a `Binary` to JSON, and a `Map` or an extension dtype can hold one. Cast the column to another dtype, or remove it."
+        }
         // Polars writes a numeric value, a Boolean and a temporal value without a quote under the
         // default `quote_style`, and a line end after each row.
         Rule::CsvByteStandsApartFromValues => {
@@ -880,8 +886,8 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "A table written to a CSV file must not hold a `List`, `Array`, `Struct`, `Duration`, `Binary`, `Map` or extension column, because Polars fails to write a value of these dtypes to a CSV file. Cast the column to a dtype that CSV holds, or remove it."
         }
         // Python takes the level as a `UInt32`, and Polars' `gzip` panics on most levels past 9.
-        Rule::CsvCompressionLevelFitsTheCompression => {
-            "`compression_level` of a CSV writer must be `0..=9` for `gzip` and a `UInt32` for `zstd` and `uncompressed`, because Python takes it as a `UInt32` and the levels of `gzip` are `0..=9`. Write a level in that range, or remove `compression_level`."
+        Rule::ExternalCompressionLevelFitsTheCompression => {
+            "`compression_level` of `sink_csv` and `sink_ndjson` must be `0..=9` for `gzip` and a `UInt32` for `zstd` and `uncompressed`, because Python takes it as a `UInt32` and the levels of `gzip` are `0..=9`. Write a level in that range, or remove `compression_level`."
         }
         // Python's wrapper takes a string of one byte for each.
         Rule::CsvWriterByteIsOneByte => {
@@ -1209,14 +1215,15 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::RowIndexNameIsNoSchemaColumn
         | Rule::RowIndexNameIsNoLineColumn
         | Rule::CompressionLevelFitsTheCompression
-        | Rule::RowGroupSizeFitsTheIndex
+        | Rule::SizeInRowsFitsTheIndex
         | Rule::DataPageSizeIsUnsigned
         | Rule::MetadataKeysAreNamedOnce
         | Rule::MetadataKeepsArrowSchema
         | Rule::ParquetStructHasAField
+        | Rule::JsonLinesHoldNoBinary
         | Rule::CsvByteStandsApartFromValues
         | Rule::CsvColumnDtypeIsWritten
-        | Rule::CsvCompressionLevelFitsTheCompression
+        | Rule::ExternalCompressionLevelFitsTheCompression
         | Rule::CsvTableHasAColumn
         | Rule::CsvWriterByteIsOneByte
         | Rule::CsvWriterQuoteCharDiffers
@@ -1543,7 +1550,9 @@ pub fn forbids_explode_of(dtype: &Dtype) -> Option<(Rule, String)> {
 /// `List`, an `Array` or a `Struct`; a `Map` and an extension dtype are not looked inside, since
 /// the dtype that the contract gives them holds no inner dtype. `sink_csv` writes no `List`,
 /// `Array`, `Struct` or `Duration`, and no dtype that the contract does not name apart from
-/// `Categorical` and `Enum`, such as a `Binary`, a `Map` or an extension dtype.
+/// `Categorical` and `Enum`, such as a `Binary`, a `Map` or an extension dtype. `sink_ndjson`
+/// writes no `Binary`, at any depth, and is refused a `Map` and an extension dtype too, which can
+/// hold one.
 #[must_use]
 pub fn forbids_written(entry: &str, name: &str, dtype: &Dtype) -> Option<(Rule, String)> {
     let rule = match entry {
@@ -1551,6 +1560,9 @@ pub fn forbids_written(entry: &str, name: &str, dtype: &Dtype) -> Option<(Rule, 
             Rule::ParquetStructHasAField
         }
         "LazyFrame.sink_csv" if !is_written_to_csv(dtype) => Rule::CsvColumnDtypeIsWritten,
+        "LazyFrame.sink_ndjson" if holds_binary(dtype) != Some(false) => {
+            Rule::JsonLinesHoldNoBinary
+        }
         _ => return None,
     };
     Some((
@@ -3249,14 +3261,15 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::RowIndexNameIsNoSchemaColumn
         | Rule::RowIndexNameIsNoLineColumn
         | Rule::CompressionLevelFitsTheCompression
-        | Rule::RowGroupSizeFitsTheIndex
+        | Rule::SizeInRowsFitsTheIndex
         | Rule::DataPageSizeIsUnsigned
         | Rule::MetadataKeysAreNamedOnce
         | Rule::MetadataKeepsArrowSchema
         | Rule::ParquetStructHasAField
+        | Rule::JsonLinesHoldNoBinary
         | Rule::CsvByteStandsApartFromValues
         | Rule::CsvColumnDtypeIsWritten
-        | Rule::CsvCompressionLevelFitsTheCompression
+        | Rule::ExternalCompressionLevelFitsTheCompression
         | Rule::CsvTableHasAColumn
         | Rule::CsvWriterByteIsOneByte
         | Rule::CsvWriterQuoteCharDiffers

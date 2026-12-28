@@ -108,4 +108,6 @@ mod window_keys;
 mod windows;
 mod writers;
 mod writers_csv;
+mod writers_ipc;
+mod writers_ndjson;
 mod zfill_width;

@@ -976,6 +976,8 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ),
     ("LazyFrame.shift", Build::Frame(frames::frame_shift)),
     ("LazyFrame.sink_csv", Build::Writer(writers::sink_csv)),
+    ("LazyFrame.sink_ipc", Build::Writer(writers::sink_ipc)),
+    ("LazyFrame.sink_ndjson", Build::Writer(writers::sink_ndjson)),
     (
         "LazyFrame.sink_parquet",
         Build::Writer(writers::sink_parquet),

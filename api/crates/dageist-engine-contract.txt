@@ -1423,7 +1423,6 @@ pub dageist_engine_contract::Rule::ConditionPredicateIsBoolean
 pub dageist_engine_contract::Rule::CsvByteIsOneByte
 pub dageist_engine_contract::Rule::CsvByteStandsApartFromValues
 pub dageist_engine_contract::Rule::CsvColumnDtypeIsWritten
-pub dageist_engine_contract::Rule::CsvCompressionLevelFitsTheCompression
 pub dageist_engine_contract::Rule::CsvTableHasAColumn
 pub dageist_engine_contract::Rule::CsvWriterByteIsOneByte
 pub dageist_engine_contract::Rule::CsvWriterQuoteCharDiffers
@@ -1439,6 +1438,7 @@ pub dageist_engine_contract::Rule::ExcludeFollowsASelection
 pub dageist_engine_contract::Rule::ExplodeTakesAColumn
 pub dageist_engine_contract::Rule::ExplodeTakesListsAndArrays
 pub dageist_engine_contract::Rule::ExtensionFitsTheCompression
+pub dageist_engine_contract::Rule::ExternalCompressionLevelFitsTheCompression
 pub dageist_engine_contract::Rule::FieldIndexIsInTheStruct
 pub dageist_engine_contract::Rule::FieldIsOfTheStruct
 pub dageist_engine_contract::Rule::FieldNamesFitTheStruct
@@ -1471,6 +1471,7 @@ pub dageist_engine_contract::Rule::JoinWherePredicateIsElementwise
 pub dageist_engine_contract::Rule::JoinWherePredicateIsNoSelection
 pub dageist_engine_contract::Rule::JoinWhereTakesAPredicate
 pub dageist_engine_contract::Rule::JsonEncodeTakesNoBinary
+pub dageist_engine_contract::Rule::JsonLinesHoldNoBinary
 pub dageist_engine_contract::Rule::JsonPathIsValid
 pub dageist_engine_contract::Rule::KeptOrderNeedsKeysOfTheRows
 pub dageist_engine_contract::Rule::KeyFlagsAreOneForEachKey
@@ -1519,7 +1520,6 @@ pub dageist_engine_contract::Rule::RollingKeyMatchesTheValues
 pub dageist_engine_contract::Rule::RollingMinSamplesFitsTheWindow
 pub dageist_engine_contract::Rule::RollingValuesAreNotAStruct
 pub dageist_engine_contract::Rule::RowCountIsUnsigned
-pub dageist_engine_contract::Rule::RowGroupSizeFitsTheIndex
 pub dageist_engine_contract::Rule::RowIndexNameIsNoLineColumn
 pub dageist_engine_contract::Rule::RowIndexNameIsNoSchemaColumn
 pub dageist_engine_contract::Rule::RowIndexOffsetFitsTheIndex
@@ -1530,6 +1530,7 @@ pub dageist_engine_contract::Rule::SchemaOverridesStandWithoutSchema
 pub dageist_engine_contract::Rule::ScientificDecimalCommaNeedsAPrecision
 pub dageist_engine_contract::Rule::SeedIsUnsigned
 pub dageist_engine_contract::Rule::ShiftFillMeetsTheShiftedDtype
+pub dageist_engine_contract::Rule::SizeInRowsFitsTheIndex
 pub dageist_engine_contract::Rule::StrptimeDtypeIsATime
 pub dageist_engine_contract::Rule::StructArithmeticNeedsNumbers
 pub dageist_engine_contract::Rule::StructIsFilledForwardOrBackward
@@ -1566,7 +1567,7 @@ pub dageist_engine_contract::Rule::WindowKeyGivesEachRowAValue
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 174]
+pub const dageist_engine_contract::Rule::ALL: [Self; 175]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

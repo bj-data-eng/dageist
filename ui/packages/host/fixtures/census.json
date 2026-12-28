@@ -899,10 +899,6 @@
       "statement": "A table written to a CSV file must not hold a `List`, `Array`, `Struct`, `Duration`, `Binary`, `Map` or extension column, because Polars fails to write a value of these dtypes to a CSV file. Cast the column to a dtype that CSV holds, or remove it."
     },
     {
-      "name": "csv-compression-level-fits-the-compression",
-      "statement": "`compression_level` of a CSV writer must be `0..=9` for `gzip` and a `UInt32` for `zstd` and `uncompressed`, because Python takes it as a `UInt32` and the levels of `gzip` are `0..=9`. Write a level in that range, or remove `compression_level`."
-    },
-    {
       "name": "csv-table-has-a-column",
       "statement": "A table written to a CSV file must have a column, because Polars cannot read back a CSV file of a table of zero columns. Keep a column in the table, or remove the writer."
     },
@@ -961,6 +957,10 @@
     {
       "name": "extension-fits-the-compression",
       "statement": "With `check_extension` at `True`, the ending of `path` must be `.gz` or none for `gzip`, `.zst` or none for `zstd`, and another than `.gz`, `.zst` and `.zstd` for `uncompressed`, because Polars refuses another ending of a path. Change the ending, or set `check_extension` to `False`."
+    },
+    {
+      "name": "external-compression-level-fits-the-compression",
+      "statement": "`compression_level` of `sink_csv` and `sink_ndjson` must be `0..=9` for `gzip` and a `UInt32` for `zstd` and `uncompressed`, because Python takes it as a `UInt32` and the levels of `gzip` are `0..=9`. Write a level in that range, or remove `compression_level`."
     },
     {
       "name": "field-index-is-in-the-struct",
@@ -1089,6 +1089,10 @@
     {
       "name": "json-encode-takes-no-binary",
       "statement": "`struct.json_encode` does not take a value that holds `Binary`, at any depth. Cast the `Binary` to `String`, or leave it out."
+    },
+    {
+      "name": "json-lines-hold-no-binary",
+      "statement": "A table written by `sink_ndjson` must not hold `Binary`, `Map` or extension dtypes, at any depth, because Polars panics where it writes a `Binary` to JSON, and a `Map` or an extension dtype can hold one. Cast the column to another dtype, or remove it."
     },
     {
       "name": "json-path-is-valid",
@@ -1283,10 +1287,6 @@
       "statement": "A count of rows or of lines must not be negative, because Python takes it as an unsigned integer. Write `0` or a larger integer, or remove the argument."
     },
     {
-      "name": "row-group-size-fits-the-index",
-      "statement": "`row_group_size` must be `0 <= n <= 2^32 - 1`, because Polars counts the rows of a row group in a `UInt32`. Write an integer in that range, or remove `row_group_size`."
-    },
-    {
       "name": "row-index-name-is-no-line-column",
       "statement": "`row_index_name` must differ from `name`, its default `line` included, because Polars puts the row index in the place of the column of the lines and gives no error. Give the row index or the column of the lines another name."
     },
@@ -1325,6 +1325,10 @@
     {
       "name": "shift-fill-meets-the-shifted-dtype",
       "statement": "`fill_value` of `shift` must have a supertype with the shifted dtype, which an integer or float literal without an explicit dtype lacks with a nested, `Binary`, `Categorical` or `Enum` dtype. Cast it to the shifted dtype, or remove it."
+    },
+    {
+      "name": "size-in-rows-fits-the-index",
+      "statement": "`row_group_size` and `record_batch_size` must be `0 <= n <= 2^32 - 1`, because Polars counts the rows of a row group and of a record batch in a `UInt32`. Write an integer in that range, or remove the argument."
     },
     {
       "name": "strptime-dtype-is-a-time",

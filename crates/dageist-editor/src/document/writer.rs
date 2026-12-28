@@ -21,6 +21,10 @@ const PATH: &str = "path";
 const COMPRESSION: &str = "compression";
 const LEVEL: &str = "compression_level";
 
+/// The writer entries of an IPC file and of a file of JSON lines.
+const IPC: &str = "LazyFrame.sink_ipc";
+const NDJSON: &str = "LazyFrame.sink_ndjson";
+
 /// Why a writer cannot write, and where in the writer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WriterRefusal {
@@ -74,10 +78,11 @@ impl std::error::Error for WriterRefusal {}
 ///
 /// The rules answer in an order of dageist's own. For a CSV file it is the path, its ending, the
 /// level of the codec, `float_precision`, the characters and the formats, `decimal_comma` and
-/// the table. For a Parquet file it is the path, the level, `row_group_size`, `data_page_size`,
-/// `metadata` and the table: Python's binding refuses a negative `row_group_size` or
-/// `data_page_size` before the codec checks the range of its level, so of a call that has both
-/// faults, dageist names the level and Python the size.
+/// the table. For a file of JSON lines it is the path, its ending, the level and the table, and
+/// for an IPC file the path, `record_batch_size` and the table. For a Parquet file it is the path,
+/// the level, `row_group_size`, `data_page_size`, `metadata` and the table: Python's binding
+/// refuses a negative `row_group_size` or `data_page_size` before the codec checks the range of
+/// its level, so of a call that has both faults, dageist names the level and Python the size.
 ///
 /// # Errors
 ///
@@ -90,13 +95,16 @@ pub fn writer_file(
 ) -> Result<PathBuf, WriterRefusal> {
     let path = named_file(call, PATH, folder)
         .map_err(|refusal| WriterRefusal::at_parameter(PATH, refusal))?;
-    if call.entry_id() == csv::ENTRY {
-        csv::judge(call, &path)?;
-    } else {
-        judge_level(call)?;
-        judge_row_group_size(call)?;
-        judge_data_page_size(call)?;
-        judge_metadata(call)?;
+    match call.entry_id() {
+        csv::ENTRY => csv::judge(call, &path)?,
+        NDJSON => judge_external_compression(call, &path)?,
+        IPC => judge_size_in_rows(call, "record_batch_size")?,
+        _ => {
+            judge_level(call)?;
+            judge_size_in_rows(call, "row_group_size")?;
+            judge_data_page_size(call)?;
+            judge_metadata(call)?;
+        }
     }
     if let Some(table) = table {
         judge_table(call, table)?;
@@ -147,14 +155,79 @@ fn word_of(call: &Call, parameter: &str) -> Option<String> {
     }
 }
 
-/// Refuses a `row_group_size` out of the range of the row index.
-fn judge_row_group_size(call: &Call) -> Result<(), WriterRefusal> {
-    judge_integer(
-        call,
-        "row_group_size",
-        Rule::RowGroupSizeFitsTheIndex,
-        |size| u32::try_from(size).is_ok(),
-    )
+/// Refuses a size in rows of `parameter` out of the range of the row index.
+fn judge_size_in_rows(call: &Call, parameter: &str) -> Result<(), WriterRefusal> {
+    judge_integer(call, parameter, Rule::SizeInRowsFitsTheIndex, |size| {
+        u32::try_from(size).is_ok()
+    })
+}
+
+/// Refuses, of a writer whose file Polars compresses as a whole, where `path` names its file: the
+/// ending of the path where `check_extension` is not `False`, as Polars judges a path that it
+/// opens, and then the level of the codec.
+fn judge_external_compression(call: &Call, path: &Path) -> Result<(), WriterRefusal> {
+    judge_extension(call, path)?;
+    judge_external_level(call)
+}
+
+/// Refuses, where `check_extension` is not `False`, the ending of `path` that does not fit
+/// `compression`.
+fn judge_extension(call: &Call, path: &Path) -> Result<(), WriterRefusal> {
+    if matches!(
+        call.argument("check_extension"),
+        Some(Value::Boolean(Some(false) | None))
+    ) {
+        return Ok(());
+    }
+    let Some(word) = word_of(call, COMPRESSION) else {
+        return Ok(());
+    };
+    let ending = path.extension().and_then(std::ffi::OsStr::to_str);
+    let fits = match word.as_str() {
+        "gzip" => ending.is_none_or(|ending| ending == "gz"),
+        "zstd" => ending.is_none_or(|ending| ending == "zst"),
+        _ => !matches!(ending, Some("gz" | "zst" | "zstd")),
+    };
+    if fits {
+        return Ok(());
+    }
+    let written = match call.argument(PATH) {
+        Some(Value::Path(text)) => text,
+        _ => "",
+    };
+    Err(WriterRefusal::at_parameter(
+        PATH,
+        rule_refusal_because(
+            Rule::ExtensionFitsTheCompression,
+            &format_args!("The path is `{written}`, with `compression` `\"{word}\"`."),
+        ),
+    ))
+}
+
+/// Refuses a `compression_level` out of `0..=9` for `gzip`, or else out of the range of a
+/// `UInt32`, as Python takes it.
+fn judge_external_level(call: &Call) -> Result<(), WriterRefusal> {
+    let Some(Value::Integer(level)) = call.argument(LEVEL) else {
+        return Ok(());
+    };
+    let Some(word) = word_of(call, COMPRESSION) else {
+        return Ok(());
+    };
+    let fits = if word == "gzip" {
+        (0..=9).contains(level)
+    } else {
+        u32::try_from(*level).is_ok()
+    };
+    if fits {
+        return Ok(());
+    }
+    Err(WriterRefusal::at_parameter(
+        LEVEL,
+        rule_refusal_because(
+            Rule::ExternalCompressionLevelFitsTheCompression,
+            &format_args!("`compression_level` is `{level}`, with `compression` `\"{word}\"`."),
+        ),
+    ))
 }
 
 /// Refuses a negative `data_page_size`.

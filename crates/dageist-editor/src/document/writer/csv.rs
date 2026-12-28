@@ -1,6 +1,6 @@
 //! The rules on the arguments of `LazyFrame.sink_csv`: the characters that can write a file
-//! whose rows and fields cannot be told apart, the sizes that Polars cannot hold and the ending
-//! of the path against `compression`.
+//! whose rows and fields cannot be told apart, the sizes that Polars cannot hold and, as for
+//! `sink_ndjson`, the ending of the path and the level of the codec against `compression`.
 
 use std::path::Path;
 
@@ -8,7 +8,7 @@ use dageist_catalog::allowed::rule_refusal_because;
 use dageist_catalog::temporal_format::literal_text;
 use dageist_engine_contract::{Call, Rule, Value};
 
-use super::{COMPRESSION, LEVEL, PATH, WriterRefusal, judge_integer, word_of};
+use super::{WriterRefusal, judge_external_compression, judge_integer, word_of};
 
 /// The writer entry of a CSV file.
 pub(super) const ENTRY: &str = "LazyFrame.sink_csv";
@@ -58,8 +58,7 @@ impl<'a> Characters<'a> {
 /// the ending of the path, the level of the codec, `float_precision`, `separator`, `quote_char`,
 /// `line_terminator`, `null_value`, the formats and `decimal_comma`, in that order.
 pub(super) fn judge(call: &Call, path: &Path) -> Result<(), WriterRefusal> {
-    judge_extension(call, path)?;
-    judge_level(call)?;
+    judge_external_compression(call, path)?;
     judge_integer(call, "float_precision", Rule::FloatPrecisionFits, |n| {
         u16::try_from(n).is_ok()
     })?;
@@ -89,69 +88,6 @@ fn is_written_by_a_value(character: char, comma: bool) -> bool {
 
 fn refused(parameter: &str, rule: Rule, words: &std::fmt::Arguments<'_>) -> WriterRefusal {
     WriterRefusal::at_parameter(parameter, rule_refusal_because(rule, words))
-}
-
-/// Refuses, where `check_extension` is not `False`, the ending of `path` that does not fit
-/// `compression`, as Polars judges a path that it opens.
-fn judge_extension(call: &Call, path: &Path) -> Result<(), WriterRefusal> {
-    if matches!(
-        call.argument("check_extension"),
-        Some(Value::Boolean(Some(false) | None))
-    ) {
-        return Ok(());
-    }
-    let Some(word) = word_of(call, COMPRESSION) else {
-        return Ok(());
-    };
-    let ending = path.extension().and_then(std::ffi::OsStr::to_str);
-    let fits = match word.as_str() {
-        "gzip" => ending.is_none_or(|ending| ending == "gz"),
-        "zstd" => ending.is_none_or(|ending| ending == "zst"),
-        _ => !matches!(ending, Some("gz" | "zst" | "zstd")),
-    };
-    if fits {
-        return Ok(());
-    }
-    Err(refused(
-        PATH,
-        Rule::ExtensionFitsTheCompression,
-        &format_args!(
-            "The path is `{}`, with `compression` `\"{word}\"`.",
-            written_path(call)
-        ),
-    ))
-}
-
-/// The path as the call writes it.
-fn written_path(call: &Call) -> &str {
-    match call.argument(PATH) {
-        Some(Value::Path(text)) => text,
-        _ => "",
-    }
-}
-
-/// Refuses a `compression_level` out of `0..=9` for `gzip`, or else out of the range of a
-/// `UInt32`, as Python takes it.
-fn judge_level(call: &Call) -> Result<(), WriterRefusal> {
-    let Some(Value::Integer(level)) = call.argument(LEVEL) else {
-        return Ok(());
-    };
-    let Some(word) = word_of(call, COMPRESSION) else {
-        return Ok(());
-    };
-    let fits = if word == "gzip" {
-        (0..=9).contains(level)
-    } else {
-        u32::try_from(*level).is_ok()
-    };
-    if fits {
-        return Ok(());
-    }
-    Err(refused(
-        LEVEL,
-        Rule::CsvCompressionLevelFitsTheCompression,
-        &format_args!("`compression_level` is `{level}`, with `compression` `\"{word}\"`."),
-    ))
 }
 
 /// Refuses a `separator` or `quote_char` that is not one byte, or that values or the ends of

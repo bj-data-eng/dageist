@@ -971,11 +971,11 @@ pub enum Rule {
     /// an `Int32` for every word, and its binding casts a level of `gzip` to a `UInt8`, so that
     /// `256` is written as `0`.
     CompressionLevelFitsTheCompression,
-    /// The `row_group_size` of a writer of a Parquet file is `0 <= n <= 2^32 - 1`, where Polars
-    /// takes `0` as not given. Python takes it as an unsigned integer, and Polars counts the rows
-    /// of a row group in a `UInt32`: it panics on a larger one at execution, on a table with no
-    /// rows too.
-    RowGroupSizeFitsTheIndex,
+    /// The `row_group_size` of a writer of a Parquet file and the `record_batch_size` of a writer
+    /// of an IPC file are `0 <= n <= 2^32 - 1`, where Polars takes `0` as not given. Python takes
+    /// each as an unsigned integer, and Polars counts the rows of a row group and of a record batch
+    /// in a `UInt32`: it panics on a larger one at execution, on a table with no rows too.
+    SizeInRowsFitsTheIndex,
     /// The `data_page_size` of a writer of a Parquet file is not negative. Python takes it as an
     /// unsigned integer.
     DataPageSizeIsUnsigned,
@@ -988,6 +988,13 @@ pub enum Rule {
     /// A table written to a Parquet file holds no `Struct` with no field, at any depth. Polars
     /// refuses it at execution, on a table with no rows too.
     ParquetStructHasAField,
+    /// A table written to a file of JSON lines holds no `Binary`, `Map` or extension dtype, at
+    /// any depth. Polars writes no `Binary` to JSON and panics on one at execution where the table
+    /// has a row; on a table with no rows it writes an empty file. A `Map` and an extension dtype
+    /// can hold a `Binary` that the walk does not see. The rule reads the planned dtype of each
+    /// column, so it allows a column for which this dtype names another dtype in place of the
+    /// `Binary`, as for a set method of lists (#620).
+    JsonLinesHoldNoBinary,
     /// The `separator` and the `quote_char` of a CSV writer are no line end, ASCII letter or
     /// digit, `+`, `-` or `.`, and its `quote_char` is no `,` where `decimal_comma` is `True`.
     /// Polars writes these in numeric values, dates and Booleans and at the end of a line, and
@@ -1000,12 +1007,13 @@ pub enum Rule {
     /// `Struct` as it writes, a table with no rows too, and the others on a table with rows: on
     /// one with no rows it writes the header alone.
     CsvColumnDtypeIsWritten,
-    /// The `compression_level` of a CSV writer is in `0..=9` for `gzip`, and in the range of a
-    /// `UInt32` for `zstd` and `uncompressed`, as Python takes it. Polars' `gzip` panics on a
-    /// level from 10 to `2^32 - 2`, on a table with no rows too, and writes `2^32 - 1` as its
-    /// default level. Its `zstd` reads a level past 22 as 22, or past `2^31 - 1` as a fast
-    /// level, and `uncompressed` reads none.
-    CsvCompressionLevelFitsTheCompression,
+    /// The `compression_level` of a writer of a CSV file or of a file of JSON lines, which Polars
+    /// compresses as a whole, is in `0..=9` for `gzip`, and in the range of a `UInt32` for `zstd`
+    /// and `uncompressed`, as Python takes it. Polars' `gzip` panics on a level from 10 to
+    /// `2^32 - 2`, on a table with no rows too, and writes `2^32 - 1` as its default level. Its
+    /// `zstd` reads a level past 22 as 22, or past `2^31 - 1` as a fast level, and `uncompressed`
+    /// reads none.
+    ExternalCompressionLevelFitsTheCompression,
     /// A table written to a CSV file has a column. Polars refuses to write the rows of a table
     /// with no column, and writes a line end alone of one with no rows, which its reader
     /// refuses.
@@ -1051,7 +1059,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 174] = [
+    pub const ALL: [Self; 175] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -1084,7 +1092,6 @@ impl Rule {
         Self::CsvByteIsOneByte,
         Self::CsvByteStandsApartFromValues,
         Self::CsvColumnDtypeIsWritten,
-        Self::CsvCompressionLevelFitsTheCompression,
         Self::CsvTableHasAColumn,
         Self::CsvWriterByteIsOneByte,
         Self::CsvWriterQuoteCharDiffers,
@@ -1100,6 +1107,7 @@ impl Rule {
         Self::ExplodeTakesAColumn,
         Self::ExplodeTakesListsAndArrays,
         Self::ExtensionFitsTheCompression,
+        Self::ExternalCompressionLevelFitsTheCompression,
         Self::FieldIndexIsInTheStruct,
         Self::FieldIsOfTheStruct,
         Self::FieldNamesFitTheStruct,
@@ -1132,6 +1140,7 @@ impl Rule {
         Self::JoinWherePredicateIsNoSelection,
         Self::JoinWhereTakesAPredicate,
         Self::JsonEncodeTakesNoBinary,
+        Self::JsonLinesHoldNoBinary,
         Self::JsonPathIsValid,
         Self::KeptOrderNeedsKeysOfTheRows,
         Self::KeyFlagsAreOneForEachKey,
@@ -1180,7 +1189,6 @@ impl Rule {
         Self::RollingMinSamplesFitsTheWindow,
         Self::RollingValuesAreNotAStruct,
         Self::RowCountIsUnsigned,
-        Self::RowGroupSizeFitsTheIndex,
         Self::RowIndexNameIsNoLineColumn,
         Self::RowIndexNameIsNoSchemaColumn,
         Self::RowIndexOffsetFitsTheIndex,
@@ -1191,6 +1199,7 @@ impl Rule {
         Self::ScientificDecimalCommaNeedsAPrecision,
         Self::SeedIsUnsigned,
         Self::ShiftFillMeetsTheShiftedDtype,
+        Self::SizeInRowsFitsTheIndex,
         Self::StrptimeDtypeIsATime,
         Self::StructArithmeticNeedsNumbers,
         Self::StructIsFilledForwardOrBackward,
@@ -1305,6 +1314,7 @@ impl Rule {
             Self::IntegerBaseFitsThirtyTwoBits => "integer-base-fits-thirty-two-bits",
             Self::JsonEncodeTakesNoBinary => "json-encode-takes-no-binary",
             Self::JsonPathIsValid => "json-path-is-valid",
+            Self::JsonLinesHoldNoBinary => "json-lines-hold-no-binary",
             Self::IsInTakesAList => "is-in-takes-a-list",
             Self::ItemTakesOneValue => "item-takes-one-value",
             Self::JoinKeyNamesAreNotRepeated => "join-key-names-are-not-repeated",
@@ -1341,7 +1351,7 @@ impl Rule {
             Self::RollingValuesAreNotAStruct => "rolling-values-are-not-a-struct",
             Self::QuoteCharDiffers => "quote-char-differs",
             Self::RowCountIsUnsigned => "row-count-is-unsigned",
-            Self::RowGroupSizeFitsTheIndex => "row-group-size-fits-the-index",
+            Self::SizeInRowsFitsTheIndex => "size-in-rows-fits-the-index",
             Self::CompressionLevelFitsTheCompression => "compression-level-fits-the-compression",
             Self::DataPageSizeIsUnsigned => "data-page-size-is-unsigned",
             Self::MetadataKeepsArrowSchema => "metadata-keeps-arrow-schema",
@@ -1349,8 +1359,8 @@ impl Rule {
             Self::ParquetStructHasAField => "parquet-struct-has-a-field",
             Self::CsvByteStandsApartFromValues => "csv-byte-stands-apart-from-values",
             Self::CsvColumnDtypeIsWritten => "csv-column-dtype-is-written",
-            Self::CsvCompressionLevelFitsTheCompression => {
-                "csv-compression-level-fits-the-compression"
+            Self::ExternalCompressionLevelFitsTheCompression => {
+                "external-compression-level-fits-the-compression"
             }
             Self::CsvTableHasAColumn => "csv-table-has-a-column",
             Self::CsvWriterByteIsOneByte => "csv-writer-byte-is-one-byte",

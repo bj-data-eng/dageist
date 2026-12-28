@@ -6,12 +6,12 @@
 
 use crate::choices::{
     AMBIGUOUS, APPROX_QUANTILE_METHOD, ASOF_STRATEGY, BUILD_SIDE, BUSINESS_ROLL, CLOSED,
-    COLUMN_NAMING, CONCAT_HOW, CORRELATION_METHOD, CSV_COMPRESSION, CSV_ENCODING, CSV_QUOTE_STYLE,
-    DATE_DIFF_UNIT, EPOCH_UNIT, ERROR_TIGHTNESS, EXTRA_COLUMNS, FILL_STRATEGY, HOW, INTERPOLATION,
-    JOIN_WHERE_HOW, LABEL, MAINTAIN_ORDER, MAPPING_STRATEGY, MISSING_COLUMNS, NON_EXISTENT,
-    NULL_BEHAVIOR, PARQUET_COMPRESSION, QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD,
-    ROUND_MODE, SEARCH_SIDE, START_BY, STRING_ENCODING, TIME_UNIT, UNICODE_FORM, UNIQUE_KEEP,
-    UPCAST, UPDATE_HOW, VALIDATE,
+    COLUMN_NAMING, CONCAT_HOW, CORRELATION_METHOD, CSV_ENCODING, CSV_QUOTE_STYLE, DATE_DIFF_UNIT,
+    EPOCH_UNIT, ERROR_TIGHTNESS, EXTERNAL_COMPRESSION, EXTRA_COLUMNS, FILL_STRATEGY, HOW,
+    INTERPOLATION, IPC_COMPRESSION, JOIN_WHERE_HOW, LABEL, MAINTAIN_ORDER, MAPPING_STRATEGY,
+    MISSING_COLUMNS, NON_EXISTENT, NULL_BEHAVIOR, PARQUET_COMPRESSION, QUANTILE_METHOD,
+    RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, START_BY, STRING_ENCODING,
+    TIME_UNIT, UNICODE_FORM, UNIQUE_KEEP, UPCAST, UPDATE_HOW, VALIDATE,
 };
 
 use super::{
@@ -4691,7 +4691,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             boolean("include_bom", "False").keyword_only(),
             optional(
                 "compression",
-                Kind::Choice(CSV_COMPRESSION),
+                Kind::Choice(EXTERNAL_COMPRESSION),
                 Shape::One,
                 "'uncompressed'",
             )
@@ -4771,6 +4771,82 @@ pub(super) const ENTRIES: &[Entry] = &[
                 "None",
             )
             .keyword_only(),
+            boolean("maintain_order", "True").keyword_only(),
+            held("storage_options", "None", Held::WriteCredential),
+            held("credential_provider", "'auto'", Held::WriteCredential),
+            held("sync_on_close", "None", Held::WriteChoice),
+            boolean("mkdir", "False").keyword_only(),
+            held("lazy", "False", Held::WriteChoice),
+            held("engine", "'auto'", Held::WriteChoice),
+            held(
+                "optimizations",
+                "DEFAULT_QUERY_OPT_FLAGS",
+                Held::WriteChoice,
+            ),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Writer,
+    },
+    Entry {
+        id: EntryId("LazyFrame.sink_ipc"),
+        family: Family::Writers,
+        accepts: &[],
+        parameters: &[
+            required("path", Kind::Path, Shape::One),
+            optional(
+                "compression",
+                Kind::Choice(IPC_COMPRESSION),
+                Shape::One,
+                "'uncompressed'",
+            )
+            .keyword_only(),
+            held("compat_level", "None", Held::PythonObject),
+            optional(
+                "record_batch_size",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            boolean("maintain_order", "True").keyword_only(),
+            held("storage_options", "None", Held::WriteCredential),
+            held("credential_provider", "'auto'", Held::WriteCredential),
+            held("sync_on_close", "None", Held::WriteChoice),
+            boolean("mkdir", "False").keyword_only(),
+            held("lazy", "False", Held::WriteChoice),
+            held("engine", "'auto'", Held::WriteChoice),
+            held(
+                "optimizations",
+                "DEFAULT_QUERY_OPT_FLAGS",
+                Held::WriteChoice,
+            ),
+            held("_record_batch_statistics", "False", Held::Private),
+            held("sinked_paths_callback", "None", Held::PythonObject),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Writer,
+    },
+    Entry {
+        id: EntryId("LazyFrame.sink_ndjson"),
+        family: Family::Writers,
+        accepts: &[],
+        parameters: &[
+            required("path", Kind::Path, Shape::One),
+            optional(
+                "compression",
+                Kind::Choice(EXTERNAL_COMPRESSION),
+                Shape::One,
+                "'uncompressed'",
+            )
+            .keyword_only(),
+            optional(
+                "compression_level",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            boolean("check_extension", "True").keyword_only(),
             boolean("maintain_order", "True").keyword_only(),
             held("storage_options", "None", Held::WriteCredential),
             held("credential_provider", "'auto'", Held::WriteCredential),
