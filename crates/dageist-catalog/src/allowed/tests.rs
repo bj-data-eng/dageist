@@ -72,6 +72,16 @@ fn the_contexts_are_nine_positions_and_each_with_four_inside_it() {
         Context::inside(Outer::Select, Nested::OrderBy).name(),
         "select > over.order_by"
     );
+    for name in [
+        "",
+        "over.order_by",
+        "select > ",
+        "select > select",
+        "select>over.order_by",
+        "select > over.order_by > over.order_by",
+    ] {
+        assert_eq!(Context::from_name(name), None, "{name:?}");
+    }
 }
 
 #[test]
