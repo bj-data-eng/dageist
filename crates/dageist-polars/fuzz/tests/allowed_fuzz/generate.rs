@@ -5246,27 +5246,20 @@ mod tests {
             std::collections::HashMap<&'static str, Collections>,
         > = std::sync::LazyLock::new(|| {
             let mut found = std::collections::HashMap::<&str, Collections>::new();
-            for line in dageist_catalog::allowed::table::DTYPES.lines() {
-                let mut subexpressions = line.splitn(5, " | ");
-                let (Some(id), Some(_parameter), Some(receiver), Some(argument), Some(outcome)) = (
-                    subexpressions.next(),
-                    subexpressions.next(),
-                    subexpressions.next(),
-                    subexpressions.next(),
-                    subexpressions.next(),
-                ) else {
+            let tables = dageist_catalog::allowed::table::Tables::committed();
+            for ((id, _, receiver, argument), outcome) in tables.dtypes.iter() {
+                let dageist_catalog::allowed::Outcome::Allowed(Some(gives)) = outcome else {
                     continue;
                 };
-                let Some(gives) = outcome.strip_prefix("allowed ") else {
-                    continue;
-                };
+                let gives = gives.result.to_string();
+                let is_one = |class: Option<Representative>| class.is_some_and(|c| c.is_nested());
                 let of_patterns = matches!(id, "Expr.str.find_many" | "Expr.str.extract_many")
-                    && argument == "List(String)";
+                    && argument == Some(Representative::List(Inner::String));
                 let row = found.entry(id).or_default();
-                row.makes |= !is_a_collection(receiver)
-                    && (of_patterns || !is_a_collection(argument))
-                    && is_a_collection(gives);
-                row.gives_up |= is_a_collection(receiver) && !is_a_collection(gives);
+                row.makes |= !is_one(receiver)
+                    && (of_patterns || !is_one(argument))
+                    && is_a_collection(&gives);
+                row.gives_up |= is_one(receiver) && !is_a_collection(&gives);
             }
             found
         });

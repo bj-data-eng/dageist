@@ -137,7 +137,7 @@ of the dtypes hold it to Polars' own method.
 ## The Walk Judges Some Steps By The Method Of An Expression
 
 Python builds these steps from the method of an expression. The walk asks the
-[tables of allowed combinations](../../../../api/catalogue/dtypes.txt) about that method for each
+[tables of allowed combinations](the-tables.md) about that method for each
 column, as a `select` of the method would. A refusal of a column is the refusal of the step.
 
 | Step | Method asked of the tables | What is asked |

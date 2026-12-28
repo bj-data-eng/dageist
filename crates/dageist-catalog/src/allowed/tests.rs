@@ -1,49 +1,100 @@
 //! The committed tables as artifacts: how they read, that they are complete,
 //! and the findings the first part of issue 44 reported.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use crate::allowed::context::{Context, ContextPosition, Nested, Outer};
 use crate::allowed::dtype::{Representative, ResultDtype};
+use crate::allowed::pack;
 use crate::allowed::rules::{
     forbids_end, forbids_update_fields, governing, rule_needs_boolean_end, rule_statement,
 };
 use crate::allowed::table::dtype_name;
 use crate::allowed::table::{
-    self, ContextLine, DtypeLine, OptionLine, Outcome, ResultLength, Tables, lines,
-    measured_classes,
+    self, ContextLine, CountLine, DtypeLine, ExpressionEnd, OptionLine, Outcome, ResultLength,
+    Tables, measured_classes,
 };
+use crate::allowed::text_form::{self, Table};
 use crate::{self as catalog, Applies, Kind, ParameterDefault};
 use dageist_engine_contract::{DocumentDtype, Dtype, Field, Rule, Stage, TimeZonePolicy};
 
-/// Each line of a table, read and written again, is the line.
-fn round_trips(text: &'static str, name: &str, read: impl Fn(&str) -> Option<String>) {
-    let mut previous: Option<&str> = None;
-    for line in text
-        .lines()
-        .filter(|line| !line.starts_with('#') && !line.is_empty())
-    {
-        assert_eq!(read(line).as_deref(), Some(line), "{name}: {line}");
-        assert!(
-            previous.is_none_or(|before| before < line),
-            "{name}: the lines are sorted and none is repeated, but {line:?} follows {previous:?}"
-        );
-        previous = Some(line);
+/// The combinations of `table` that the committed files hold, each read by `parse`. A line that
+/// names an entry or a parameter that the catalogue does not know, which the build script cannot
+/// check, is reported here with its file and line, before the tables are loaded.
+fn committed<T>(table: Table, parse: impl Fn(&str) -> Result<T, String>) -> Vec<(String, T)> {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../api/catalogue");
+    let files = text_form::read_folder(&folder).expect("the folder of the tables reads");
+    let mut combinations = Vec::new();
+    for held in text_form::combinations(&files).expect("the folder reads") {
+        if held.table != table {
+            continue;
+        }
+        let read = parse(&held.text).unwrap_or_else(|problem| {
+            panic!("api/catalogue/{}, line {}: {problem}", held.file, held.line)
+        });
+        combinations.push((held.text, read));
     }
-    assert!(previous.is_some(), "{name} has lines");
+    assert!(
+        !combinations.is_empty(),
+        "{} has combinations",
+        table.name()
+    );
+    combinations
 }
 
+/// The library reads each combination of the committed text, writes it back as it is and looks up
+/// what the text says, and it holds no other combination.
 #[test]
-fn every_line_of_every_table_reads_and_is_written_back_exactly() {
-    round_trips(table::DTYPES, "dtypes.txt", |line| {
-        DtypeLine::parse(line).ok().map(|line| line.render())
-    });
-    round_trips(table::CONTEXTS, "contexts.txt", |line| {
-        ContextLine::parse(line).ok().map(|line| line.render())
-    });
-    round_trips(table::OPTIONS, "options.txt", |line| {
-        OptionLine::parse(line).ok().map(|line| line.render())
-    });
+fn every_combination_of_the_committed_text_is_read_and_looked_up_as_it_is_written() {
+    let dtypes = committed(Table::Dtypes, DtypeLine::parse);
+    let contexts = committed(Table::Contexts, ContextLine::parse);
+    let options = committed(Table::Options, OptionLine::parse);
+    let counts = committed(Table::Counts, CountLine::parse);
+    let tables = Tables::committed();
+
+    for (text, line) in &dtypes {
+        assert_eq!(&line.render(), text);
+        let key = (line.entry, line.parameter, line.receiver, line.argument);
+        assert_eq!(tables.dtypes.get(&key), Some(&line.outcome), "{text}");
+    }
+    assert_eq!(tables.dtypes.len(), dtypes.len());
+
+    for (text, line) in &contexts {
+        assert_eq!(&line.render(), text);
+        let cell = tables
+            .contexts
+            .get(&(line.entry, line.form.clone(), line.context))
+            .unwrap_or_else(|| panic!("{text}"));
+        let outcome = match line.expression_end {
+            ExpressionEnd::Continues => &cell.continues,
+            ExpressionEnd::Ends => &cell.ends,
+        };
+        assert_eq!(
+            (outcome, &cell.rules),
+            (&line.outcome, &line.rules),
+            "{text}"
+        );
+    }
+    // A cell holds the two lines of an entry in a context.
+    assert_eq!(
+        tables.contexts.len() * ExpressionEnd::ALL.len(),
+        contexts.len()
+    );
+
+    for (text, line) in &options {
+        assert_eq!(&line.render(), text);
+        let key = (line.entry, line.receiver, line.options.clone());
+        assert_eq!(tables.options.get(&key), Some(&line.outcome), "{text}");
+    }
+    assert_eq!(tables.options.len(), options.len());
+
+    for (text, line) in &counts {
+        assert_eq!(&line.render(), text);
+        let key = (line.context, line.result_length);
+        assert_eq!(tables.counts.get(&key), Some(&line.outcome), "{text}");
+    }
+    assert_eq!(tables.counts.len(), counts.len());
 }
 
 #[test]
@@ -494,7 +545,6 @@ fn the_named_rules_have_names_that_read_back() {
         assert_eq!(Rule::from_name(rule.name()), Some(rule));
         assert!(!rule_statement(rule).is_empty());
     }
-    assert!(lines(table::OPTIONS, |_| Ok(())).is_ok());
 }
 
 #[test]
@@ -528,11 +578,78 @@ fn an_entry_may_be_in_a_context_where_it_may_not_end_an_expression() {
 
 #[test]
 fn a_table_that_lacks_one_of_the_two_lines_of_a_cell_does_not_read() {
-    let lone = "polars.col | select | continues | - | - | - | allowed Int64 many\n";
-    let error = Tables::read(table::DTYPES, lone, table::OPTIONS, table::COUNTS)
-        .expect_err("the line that ends is missing");
-    assert_eq!(error.0, "contexts.txt");
-    assert!(error.1.to_string().contains("lacks"), "{}", error.1);
+    let lone = "= polars.col | - | - | select\n* | continues | - | allowed Int64 many\n";
+    let error = refused_by_packing("contexts/polars.col.txt", lone);
+    assert_eq!(
+        error,
+        "api/catalogue/contexts/polars.col.txt, line 2: polars.col in select lacks a line that \
+         continues or ends"
+    );
+}
+
+/// Why the build script refuses a folder of the one file `path`.
+fn refused_by_packing(path: &str, text: &str) -> String {
+    let lists = text_form::Lists::of_the_catalogue().render();
+    let lists = (text_form::CLASSES_FILE.to_owned(), lists);
+    pack::pack(&BTreeMap::from([lists, (path.to_owned(), text.to_owned())]))
+        .expect_err(text)
+        .to_string()
+}
+
+/// A build fails with the file and the line where the text does not read, which is where the
+/// build script's error comes from.
+#[test]
+fn a_line_that_names_what_is_not_known_is_refused_with_its_file_and_line() {
+    for (path, text, problem) in [
+        (
+            "dtypes/Expr.abs.txt",
+            "= - | - | -\n- | - | allowed Categorical many\n",
+            "\"Categorical\" is not a dtype the tables write",
+        ),
+        (
+            "options/Expr.abs.txt",
+            "= -\n- | a=true | refused rows: no\n- | a=true | allowed -\n",
+            "another line holds this combination",
+        ),
+        (
+            "options/Expr.abs.txt",
+            "= -\n- | a | allowed -\n",
+            "\"a\" is not name=value",
+        ),
+        (
+            "contexts/Expr.abs.txt",
+            "= Expr.abs | - | - | select\n* | both | no-such-rule | allowed -\n",
+            "\"no-such-rule\" is not a rule",
+        ),
+        (
+            "contexts/Expr.abs.txt",
+            "= Expr.abs | Int9 | - | select\n* | both | - | allowed -\n",
+            "\"Int9\" is not a representative dtype",
+        ),
+        (
+            "counts.txt",
+            "select | two | allowed -\n",
+            "\"two\" is not a result length",
+        ),
+    ] {
+        let error = refused_by_packing(path, text);
+        assert!(
+            error.starts_with(&format!("api/catalogue/{path}, line ")),
+            "{error}"
+        );
+        assert!(error.contains(problem), "{error}");
+    }
+}
+
+#[test]
+fn the_digest_of_the_tables_changes_with_the_path_or_the_text_of_a_file() {
+    let digest = |path: &str, text: &str| {
+        pack::digest(&BTreeMap::from([(path.to_owned(), text.to_owned())]))
+    };
+    let held = digest("counts.txt", "select | one | allowed -\n");
+    assert_eq!(held, digest("counts.txt", "select | one | allowed -\n"));
+    assert_ne!(held, digest("counts.txt", "select | one | allowed - \n"));
+    assert_ne!(held, digest("count.txt", "select | one | allowed -\n"));
 }
 
 #[test]

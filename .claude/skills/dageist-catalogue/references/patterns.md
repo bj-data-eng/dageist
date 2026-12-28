@@ -53,7 +53,7 @@ Each fact has one owner, which this table names.
 
 | Fact | Owner |
 | --- | --- |
-| The dtype and the refusal of each method for each receiver | [api/catalogue/](../../../../api/catalogue/dtypes.txt), refreshed as [refresh-the-tables.md](refresh-the-tables.md) says |
+| The dtype and the refusal of each method for each receiver | [api/catalogue/](../../../../api/catalogue/format.txt), refreshed as [refresh-the-tables.md](refresh-the-tables.md) says |
 | The values that `str.find`, `str.count_matches`, `str.extract` and `str.replace` give, with the `group_index` of `str.extract` | [strings.rs](../../../../crates/dageist-polars/src/catalog/tests/strings.rs) of the adapter tests, worked out by hand |
 | The `$1`, `${name}` and `$$` of a replacement | `REPLACEMENT` in [entries.rs](../../../../crates/dageist-catalog/src/entries.rs) |
 | What Polars refuses of `str.replace` and `str.replace_all` that the tables do not measure, such as a count above 1 | the `Known` lines in [limits.rs](../../../../crates/dageist-polars/fuzz/tests/allowed_fuzz/limits.rs) |

@@ -8,12 +8,12 @@ pub dageist_editor::allowed::After::Condition(dageist_editor::allowed::Condition
 pub dageist_editor::allowed::After::Root
 pub dageist_editor::allowed::After::Value
 pub dageist_editor::allowed::After::Value::dtype: dageist_catalog::allowed::dtype::Representative
-pub dageist_editor::allowed::After::Value::result_length: dageist_catalog::allowed::table::ResultLength
+pub dageist_editor::allowed::After::Value::result_length: dageist_catalog::allowed::spelling::ResultLength
 pub enum dageist_editor::allowed::Candidate
 pub dageist_editor::allowed::Candidate::Column(dageist_catalog::allowed::dtype::Representative)
 pub dageist_editor::allowed::Candidate::Input
 pub dageist_editor::allowed::Candidate::Input::dtype: dageist_catalog::allowed::dtype::Representative
-pub dageist_editor::allowed::Candidate::Input::result_length: dageist_catalog::allowed::table::ResultLength
+pub dageist_editor::allowed::Candidate::Input::result_length: dageist_catalog::allowed::spelling::ResultLength
 pub dageist_editor::allowed::Candidate::Literal(dageist_editor::allowed::Literal)
 impl dageist_editor::allowed::Candidate
 pub fn dageist_editor::allowed::Candidate::class(&self, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<core::option::Option<dageist_catalog::allowed::dtype::Representative>, dageist_engine_contract::error::EngineError>
@@ -88,7 +88,7 @@ pub const fn dageist_editor::allowed::Allowance::can_end(&self) -> &dageist_edit
 pub const fn dageist_editor::allowed::Allowance::columns(&self) -> core::option::Option<&dageist_editor::allowed::Fields>
 pub const fn dageist_editor::allowed::Allowance::fields(&self) -> core::option::Option<&dageist_editor::allowed::Fields>
 pub const fn dageist_editor::allowed::Allowance::result(&self) -> core::option::Option<&dageist_catalog::allowed::dtype::ResultDtype>
-pub const fn dageist_editor::allowed::Allowance::result_length(&self) -> dageist_catalog::allowed::table::ResultLength
+pub const fn dageist_editor::allowed::Allowance::result_length(&self) -> dageist_catalog::allowed::spelling::ResultLength
 pub const fn dageist_editor::allowed::Allowance::width(&self) -> core::option::Option<usize>
 pub struct dageist_editor::allowed::ArgumentSlot<'a>
 impl<'a> dageist_editor::allowed::ArgumentSlot<'a>
@@ -102,7 +102,7 @@ pub const fn dageist_editor::allowed::Chosen<'a>::following_width(self, width: c
 pub const fn dageist_editor::allowed::Chosen<'a>::giving(self, dtype: dageist_catalog::allowed::dtype::Representative) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::giving_many(self) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::giving_one(self) -> Self
-pub const fn dageist_editor::allowed::Chosen<'a>::giving_result_length(self, result_length: dageist_catalog::allowed::table::ResultLength) -> Self
+pub const fn dageist_editor::allowed::Chosen<'a>::giving_result_length(self, result_length: dageist_catalog::allowed::spelling::ResultLength) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::in_zone(self, zone: core::option::Option<&'a str>) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::named(self, name: core::option::Option<&'a str>) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::of_a_null_literal(self, null: bool) -> Self
@@ -205,7 +205,7 @@ pub fn dageist_editor::allowed::default_argument(entry: &'static dageist_catalog
 pub fn dageist_editor::allowed::fit(candidate: &dageist_editor::allowed::Candidate, slot: &dageist_editor::allowed::Slot<'_>, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<core::option::Option<dageist_editor::allowed::Fit>, dageist_engine_contract::error::EngineError>
 pub fn dageist_editor::allowed::left_out_at_start(entry: &'static dageist_catalog::Entry) -> core::option::Option<&'static str>
 pub fn dageist_editor::allowed::offer(entry: &'static dageist_catalog::Entry, insertion_point: &dageist_editor::allowed::InsertionPoint, chosen: &dageist_editor::allowed::Chosen<'_>, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<dageist_editor::allowed::Verdict, dageist_engine_contract::error::EngineError>
-pub fn dageist_editor::allowed::offer_input(insertion_point: &dageist_editor::allowed::InsertionPoint, dtype: dageist_catalog::allowed::dtype::Representative, result_length: dageist_catalog::allowed::table::ResultLength, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<dageist_editor::allowed::Verdict, dageist_engine_contract::error::EngineError>
+pub fn dageist_editor::allowed::offer_input(insertion_point: &dageist_editor::allowed::InsertionPoint, dtype: dageist_catalog::allowed::dtype::Representative, result_length: dageist_catalog::allowed::spelling::ResultLength, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<dageist_editor::allowed::Verdict, dageist_engine_contract::error::EngineError>
 pub fn dageist_editor::allowed::offers(insertion_point: &dageist_editor::allowed::InsertionPoint, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<alloc::vec::Vec<dageist_editor::allowed::Offer>, dageist_engine_contract::error::EngineError>
 pub fn dageist_editor::allowed::option_offers(entry: &dageist_catalog::Entry, chosen: &[(&str, &str)]) -> alloc::vec::Vec<dageist_editor::allowed::OptionOffer>
 pub fn dageist_editor::allowed::read_literal(text: &str, target: dageist_editor::allowed::LiteralTarget, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<alloc::vec::Vec<core::result::Result<dageist_editor::allowed::Read, dageist_editor::allowed::Unread>>, dageist_engine_contract::error::EngineError>

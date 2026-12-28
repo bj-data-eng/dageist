@@ -428,7 +428,7 @@ fn the_committed_tables_are_what_polars_gives() {
     let made = made_by_one_thread();
     eprintln!("the tables took {:.1?} to make", started.elapsed());
     let folder = root().join("api/catalogue");
-    let committed = folder::found(&folder).expect("the folder of the tables reads");
+    let committed = text_form::read_folder(&folder).expect("the folder of the tables reads");
     let combinations = Combinations::read(&made).expect("what was made reads");
     if std::env::var_os(REFRESH).is_some() {
         // A debug build checks what a release build does not, so it measures another Polars.

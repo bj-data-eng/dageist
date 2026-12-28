@@ -974,23 +974,51 @@ pub(super) const STRING_AS_1D: [&str; 3] = [
 /// for a line of a dtype, or the receiver and the options for a line of an option, and the outcome
 /// last. As the reader of each table does (`DtypeLine::parse` and `OptionLine::parse`), a line is
 /// split into the count of fields of its table, the last of them the rest of the line, because the
-/// message of a refusal can hold the separator.
+/// message of a refusal can hold the separator. The lines of the dtype table come first, and those
+/// of each table are sorted.
 pub(super) fn lines_the_tables_refuse(words: &[&str]) -> Vec<Vec<String>> {
-    use dageist_catalog::allowed::table::{DTYPES, OPTIONS};
-    [(DTYPES, 5), (OPTIONS, 4)]
+    use dageist_catalog::allowed::table::{DtypeLine, OptionLine, Outcome, Tables};
+
+    let refused = |outcome: &Outcome| {
+        let said = outcome.to_string();
+        said.starts_with("refused ") && words.iter().any(|word| said.contains(word))
+    };
+    let tables = Tables::committed();
+    let mut dtypes: Vec<String> = tables
+        .dtypes
+        .iter()
+        .filter(|(_, outcome)| refused(outcome))
+        .map(|((entry, parameter, receiver, argument), outcome)| {
+            DtypeLine {
+                entry,
+                parameter,
+                receiver,
+                argument,
+                outcome: outcome.clone(),
+            }
+            .render()
+        })
+        .collect();
+    dtypes.sort();
+    let mut options: Vec<String> = tables
+        .options
+        .iter()
+        .filter(|(_, outcome)| refused(outcome))
+        .map(|((entry, receiver, options), outcome)| {
+            OptionLine {
+                entry,
+                receiver,
+                options,
+                outcome: outcome.clone(),
+            }
+            .render()
+        })
+        .collect();
+    options.sort();
+    [(dtypes, 5), (options, 4)]
         .into_iter()
-        .flat_map(|(table, count)| table.lines().map(move |line| (line, count)))
-        .filter(|(line, _)| !line.starts_with('#') && !line.is_empty())
-        .map(|(line, count)| {
-            line.splitn(count, " | ")
-                .map(str::to_owned)
-                .collect::<Vec<String>>()
-        })
-        .filter(|fields| {
-            fields.last().is_some_and(|outcome| {
-                outcome.starts_with("refused ") && words.iter().any(|word| outcome.contains(word))
-            })
-        })
+        .flat_map(|(lines, count)| lines.into_iter().map(move |line| (line, count)))
+        .map(|(line, count)| line.splitn(count, " | ").map(str::to_owned).collect())
         .collect()
 }
 

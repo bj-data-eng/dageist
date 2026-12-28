@@ -291,7 +291,7 @@ Source remains authoritative; never hand-edit generated artifacts.
 | `docs/reference/packages.md`, `docs/reference/grids.md` | [api/generator/](api/generator/src/lib.rs), from `cargo metadata`, the `package.json` files under `ui/` and the grid files of `dageist-polars-fuzz`; refresh them with `CARGO_NET_OFFLINE=true cargo run --offline --locked --manifest-path api/generator/Cargo.toml -- --write-reference` |
 | `crates/dageist-tauri/gen/` (ignored) | `tauri-build`, during any build of `dageist-tauri` |
 | `crates/dageist-fuzz/tests/fixtures/subject/Cargo.lock` | Cargo, from the standalone fixture workspace's manifests; refresh it with the fixture's own Cargo command, never through the root workspace |
-| `api/catalogue/*.txt` | The `tables` test target in `dageist-polars-fuzz` runs the catalogue in Polars; [refresh procedure](.agents/skills/dageist-catalogue/references/refresh-the-tables.md) |
+| `api/catalogue/` | The `tables` test target in `dageist-polars-fuzz` runs the catalogue in Polars; [refresh procedure](.agents/skills/dageist-catalogue/references/refresh-the-tables.md). The build script of `dageist-catalog` packs it into the copy that the library embeds, which is not committed |
 | `api/public-api.txt`, `api/crates/*.txt`, `api/polars/*.txt` | [api/generator/](api/generator/src/lib.rs); [audit procedures](.agents/skills/dageist-polars/references/public-api-audits.md) |
 | `api/generator/Cargo.lock` | Cargo, from [api/generator/Cargo.toml](api/generator/Cargo.toml) |
 

@@ -33,7 +33,7 @@ The cells name packages of this workspace. Each manifest lists the remaining dep
 | Package | Dependencies | Development dependencies |
 | --- | --- | --- |
 | `dageist` | `dageist-editor`, `dageist-engine-contract`, `dageist-graph`, `dageist-workspace` | `dageist-fuzz` with `property`, `dageist-polars` with `test-util` |
-| `dageist-catalog` | `dageist-engine-contract` | — |
+| `dageist-catalog` | `dageist-engine-contract`, `dageist-engine-contract` (build) | — |
 | `dageist-editor` | `dageist-catalog`, `dageist-engine-contract` | `dageist-test-support` |
 | `dageist-engine-client` | `dageist-engine-contract` | `dageist-fuzz` with `property` |
 | `dageist-engine-contract` | — | `dageist-fuzz` with `property` |

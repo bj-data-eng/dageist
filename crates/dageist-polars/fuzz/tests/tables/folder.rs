@@ -11,16 +11,6 @@ use dageist_catalog::allowed::text_form::{self, Table};
 
 use super::write::{Combinations, files};
 
-/// The files of the folder that the engine embeds, which no entry makes.
-const EMBEDDED_STILL: [&str; 3] = ["contexts.txt", "dtypes.txt", "options.txt"];
-
-/// The files of `folder`, by their path in it.
-pub(super) fn found(folder: &Path) -> io::Result<BTreeMap<String, String>> {
-    let mut files = text_form::read_folder(folder)?;
-    files.retain(|path, _| !EMBEDDED_STILL.contains(&path.as_str()));
-    Ok(files)
-}
-
 /// The paths at which the files of the folder are not those made.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Difference {
@@ -85,7 +75,7 @@ pub(super) fn write(folder: &Path, made: &BTreeMap<String, String>) -> io::Resul
     {
         return Err(error);
     }
-    for path in found(folder)?.keys() {
+    for path in text_form::read_folder(folder)?.keys() {
         if !made.contains_key(path) {
             fs::remove_file(folder.join(path))?;
         }

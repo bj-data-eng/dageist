@@ -12,9 +12,7 @@ properties = [
 ]
 source_references = [
     ".agents/skills/dageist-catalogue/references/the-tables.md",
-    "api/catalogue/dtypes.txt",
-    "api/catalogue/contexts.txt",
-    "api/catalogue/options.txt",
+    "api/catalogue/format.txt",
 ]
 format = { identity = "dageist-polars-fuzz::allowed-case", revision = 5 }
 generator_identity = { identity = "dageist-polars-fuzz::allowed-entropy", revision = 1 }

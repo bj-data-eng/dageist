@@ -105,7 +105,9 @@ Python builds the call.
 - `polars.from_epoch` reads its count by the `time_unit`. The tables measured its options on each
   dtype of its column. A count in seconds or milliseconds is multiplied by a value of `Int64`.
   Polars refuses this for a `Date` or a `Datetime` column.
-  [options.txt](../../../../api/catalogue/options.txt) holds the measured cases.
+  The option table of
+  [`polars.from_epoch`](../../../../api/catalogue/options/polars.from_epoch.txt) holds the measured
+  cases.
 - The grid
   [datetime_constants.rs](../../../../crates/dageist-polars/fuzz/tests/grids/datetime_constants.rs)
   holds the `Datetime` literals that `polars.datetime` makes in each time unit, and the dates that a

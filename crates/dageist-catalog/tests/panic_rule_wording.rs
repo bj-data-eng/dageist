@@ -1,14 +1,14 @@
 //! The recorded list and array refusals use only catalogue eligibility and neutral dtypes.
 
-use dageist_catalog::allowed::table::{DTYPES, OPTIONS};
+use dageist_catalog::allowed::table::{DtypeLine, OptionLine, Tables};
 use dageist_catalog::allowed::{Reason, forbids_receiver, recorded_refusal};
 use dageist_engine_contract::{Dtype, RefusalSource, Rule, Stage};
 
-/// The outcome the table `text` records for the combination that begins with `key`, where one
-/// line begins so.
-fn recorded(text: &str, key: &str) -> String {
-    let mut lines = text
-        .lines()
+/// The outcome the table of the lines `lines` records for the combination that begins with `key`,
+/// where one line begins so.
+fn recorded(lines: &[String], key: &str) -> String {
+    let mut lines = lines
+        .iter()
         .filter(|line| line.starts_with(&format!("{key} | ")));
     let line = lines.next().unwrap_or_else(|| panic!("no line for {key}"));
     assert!(lines.next().is_none(), "two lines for {key}");
@@ -43,6 +43,20 @@ fn a_receiver_that_polars_panics_on_is_refused_by_the_rule_alone() {
 #[test]
 fn the_tables_record_a_receiver_that_panics_as_the_name_of_the_rule_alone() {
     // The case line shows the method and the dtype it follows, so the line says no more.
+    let dtypes: Vec<String> = Tables::committed()
+        .dtypes
+        .iter()
+        .map(|((entry, parameter, receiver, argument), outcome)| {
+            DtypeLine {
+                entry,
+                parameter,
+                receiver,
+                argument,
+                outcome: outcome.clone(),
+            }
+            .render()
+        })
+        .collect();
     for (key, rule) in [
         (
             "Expr.arr.max | - | Array(Boolean, 2) | -",
@@ -66,14 +80,27 @@ fn the_tables_record_a_receiver_that_panics_as_the_name_of_the_rule_alone() {
         ),
     ] {
         assert_eq!(
-            recorded(DTYPES, key),
+            recorded(&dtypes, key),
             format!("refused rows: {rule}"),
             "{key}"
         );
     }
+    let options: Vec<String> = Tables::committed()
+        .options
+        .iter()
+        .map(|((entry, receiver, options), outcome)| {
+            OptionLine {
+                entry,
+                receiver,
+                options,
+                outcome: outcome.clone(),
+            }
+            .render()
+        })
+        .collect();
     assert_eq!(
         recorded(
-            OPTIONS,
+            &options,
             "Expr.rolling_mean | Struct(x: Int64, y: String) | center=false"
         ),
         "refused rows: rolling-values-are-not-a-struct"

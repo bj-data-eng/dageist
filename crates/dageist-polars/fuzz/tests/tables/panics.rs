@@ -18,7 +18,7 @@ use std::process::Command;
 use polars::prelude::{DataType, Expr, IntoLazy, col};
 
 use dageist_catalog::allowed::Representative;
-use dageist_catalog::allowed::table::{DtypeLine, Outcome, lines};
+use dageist_catalog::allowed::table::{Outcome, Tables};
 use dageist_catalog::allowed::{Context, Outer, ResultLength, forbids_receiver, rule_statement};
 use dageist_editor::allowed::{After, Chosen, InsertionPoint, Verdict};
 use dageist_engine_contract::RefusalSource;
@@ -193,17 +193,17 @@ fn no_combination_the_rule_does_not_name_is_refused_by_it_or_panics_in_the_table
     }
     // No line of the tables for a method of the `list` or `arr` namespace is a panic: the tables
     // never run a combination the rule refuses, and Polars panics on no other.
-    let committed =
-        lines(dageist_catalog::allowed::table::DTYPES, DtypeLine::parse).expect("the table reads");
-    for line in committed
-        .iter()
-        .filter(|line| line.entry.starts_with("Expr.list.") || line.entry.starts_with("Expr.arr."))
+    for ((entry, _, receiver, _), outcome) in
+        Tables::committed()
+            .dtypes
+            .iter()
+            .filter(|((entry, ..), _)| {
+                entry.starts_with("Expr.list.") || entry.starts_with("Expr.arr.")
+            })
     {
         assert!(
-            !matches!(&line.outcome, Outcome::Refused(reason) if reason.text.starts_with("Polars panicked")),
-            "{} on {:?} is a panic of Polars'",
-            line.entry,
-            line.receiver
+            !matches!(outcome, Outcome::Refused(reason) if reason.text.starts_with("Polars panicked")),
+            "{entry} on {receiver:?} is a panic of Polars'"
         );
     }
 }
