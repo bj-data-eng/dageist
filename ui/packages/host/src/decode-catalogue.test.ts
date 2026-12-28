@@ -241,11 +241,17 @@ describe('the catalogue the host sends', () => {
       ...['Boolean', 'Date', 'Time'].map(simple),
       { kind: 'datetime', timeUnit: 'us', timeZone: null },
       { kind: 'duration', timeUnit: 'us' },
-      ...['Null', 'String', 'Binary', 'Float16', 'Float32', 'Float64'].map(simple),
+      ...['Null', 'String', 'Binary', 'Categorical', 'Float16', 'Float32', 'Float64'].map(simple),
       ...['Int8', 'Int16', 'Int32', 'Int64', 'Int128'].map(simple),
       ...['UInt8', 'UInt16', 'UInt32', 'UInt64', 'UInt128'].map(simple),
       { kind: 'list', inner: simple('String') },
     ]);
+  });
+
+  it('is read with an enum and its categories', () => {
+    const dtype = { kind: 'enum', categories: ['open', 'closed'] };
+    expect(decodeCatalogue(withDtype(dtype)).listedDtypes).toEqual([dtype]);
+    expect(refusal(withDtype({ kind: 'enum', categories: [1] })).message).toContain('categories');
   });
 
   it('is refused where a dtype has a unit or a kind the contract lacks', () => {

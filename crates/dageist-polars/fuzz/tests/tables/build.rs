@@ -253,8 +253,18 @@ pub(super) fn string_list(strings: &[&str]) -> Result<Expr, BuildError> {
 }
 
 /// The integer 1 as a literal of `dtype`, which Polars refuses to make of a dtype it cannot cast an
-/// integer to.
+/// integer to, or the string `1d` as a literal of a `Categorical` or an `Enum`, which holds its
+/// values as strings.
 pub(super) fn one_of(dtype: &DataType) -> Result<Expr, BuildError> {
+    if matches!(dtype, DataType::Categorical(..) | DataType::Enum(..)) {
+        return function(
+            "polars.lit",
+            vec![
+                ("value", Argument::String("1d".to_owned())),
+                ("dtype", Argument::Dtype(dtype.clone())),
+            ],
+        );
+    }
     integer_of(1, dtype)
 }
 

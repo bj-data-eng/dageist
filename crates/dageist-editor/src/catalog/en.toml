@@ -126,6 +126,10 @@ hint = "UTF-8 strings"
 name = "Binary"
 hint = "binary values: strings of bytes"
 
+[dtypes.Categorical]
+name = "Categorical"
+hint = "strings of categories: Categorical and Enum"
+
 [dtypes.Boolean]
 name = "Boolean"
 hint = "the values True and False"

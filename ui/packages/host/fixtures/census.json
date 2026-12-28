@@ -709,6 +709,8 @@
     "Float64",
     "String",
     "Binary",
+    "Categorical",
+    "Enum",
     "Boolean",
     "Date",
     "Time",
@@ -734,6 +736,8 @@
     "List(Float32)",
     "List(Float64)",
     "List(Binary)",
+    "List(Categorical)",
+    "List(Enum)",
     "List(Boolean)",
     "List(Date)",
     "List(Time)",
@@ -756,6 +760,8 @@
     "Array(Float64, 2)",
     "Array(String, 2)",
     "Array(Binary, 2)",
+    "Array(Categorical, 2)",
+    "Array(Enum, 2)",
     "Array(Boolean, 2)",
     "Array(Date, 2)",
     "Array(Time, 2)",
@@ -935,7 +941,7 @@
     },
     {
       "name": "element-dtype-is-measured",
-      "statement": "This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Binary`, `Date` or `Datetime` only. Cast the inner dtype to one of them."
+      "statement": "This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Binary`, `Categorical`, `Enum`, `Date` or `Datetime` only. Cast the inner dtype to one of them."
     },
     {
       "name": "element-only-in-pivot-aggregate",
@@ -1062,8 +1068,8 @@
       "statement": "`infer_schema_length` of `scan_ndjson` must be `n >= 1` or `None`, because Python refuses a smaller integer, beside `schema` too. Write a positive integer, or `None` to read every line."
     },
     {
-      "name": "integer-base-fits-thirty-two-bits",
-      "statement": "`base` of `str.to_integer`, given as a literal, must be `0 <= base <= 2^32 - 1`. Set `base` to an integer in that range."
+      "name": "integer-base-is-in-range",
+      "statement": "`base` of `str.to_integer`, given as a literal, must be `2 <= base <= 36`. Set `base` to an integer in that range."
     },
     {
       "name": "is-in-takes-a-list",
@@ -1328,6 +1334,18 @@
     {
       "name": "shift-fill-meets-the-shifted-dtype",
       "statement": "`fill_value` of `shift` must have a supertype with the shifted dtype, which an integer or float literal without an explicit dtype lacks with a nested, `Binary`, `Categorical` or `Enum` dtype. Cast it to the shifted dtype, or remove it."
+    },
+    {
+      "name": "categories-are-the-same",
+      "statement": "Two `Categorical` or `Enum` values that are put in one dtype, compared or joined must have the same categories. Cast one of them to `String`, or to the dtype of the other."
+    },
+    {
+      "name": "enum-literal-is-a-category",
+      "statement": "A string literal that is cast to an `Enum` must be one of its categories. Write a category, or cast the `Enum` to `String`."
+    },
+    {
+      "name": "enum-fill-takes-no-string-literal",
+      "statement": "`fill_null`, `coalesce` and a `shift` of a list take no `String` literal where an `Enum` is filled, because Polars plans another dtype than it gives. Write the literal with the `Enum` dtype, or cast the `Enum` to `String`."
     },
     {
       "name": "size-in-rows-fits-the-index",

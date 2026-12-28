@@ -1,7 +1,7 @@
 //! The dtypes the tables of allowed combinations are made for, and the dtype a result is.
 //! How the tables write a dtype is [`table`](super::table)'s.
 
-use dageist_engine_contract::{Dtype, Field, TimeUnit};
+use dageist_engine_contract::{Categories, Dtype, EnumCategories, Field, TimeUnit};
 
 /// A scalar dtype that a list or an array holds: the inner dtype of a nested class.
 ///
@@ -40,6 +40,10 @@ pub enum Inner {
     String,
     /// `Binary`.
     Binary,
+    /// `Categorical`.
+    Categorical,
+    /// `Enum`.
+    Enum,
     /// `Boolean`.
     Boolean,
     /// `Date`.
@@ -60,7 +64,7 @@ pub enum Inner {
 
 impl Inner {
     /// Every scalar dtype a list or an array holds, in the order the tables list them.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 25] = [
         Self::Int8,
         Self::Int16,
         Self::Int32,
@@ -76,6 +80,8 @@ impl Inner {
         Self::Float64,
         Self::String,
         Self::Binary,
+        Self::Categorical,
+        Self::Enum,
         Self::Boolean,
         Self::Date,
         Self::Time,
@@ -105,6 +111,8 @@ impl Inner {
             Self::Float64 => Representative::Float64,
             Self::String => Representative::String,
             Self::Binary => Representative::Binary,
+            Self::Categorical => Representative::Categorical,
+            Self::Enum => Representative::Enum,
             Self::Boolean => Representative::Boolean,
             Self::Date => Representative::Date,
             Self::Time => Representative::Time,
@@ -132,16 +140,23 @@ impl Inner {
 /// The width the tables measured arrays at.
 pub(super) const MEASURED_WIDTH: usize = 2;
 
+/// The categories of the `Enum` the tables were measured on: each string that the columns of the
+/// tables, the grids and the campaign hold where a value is read as a category, so that a line
+/// says what Polars takes of the dtype and not of a value outside the categories.
+pub const MEASURED_CATEGORIES: [&str; 7] = ["1", "3", "1d", "2d", "a", "b", "c"];
+
 /// One of the representative dtypes the tables cover: every integer and float width, `String`,
-/// `Binary`, `Boolean`, `Date`, `Time`, `Datetime` with and without a time zone, `Duration`,
-/// `Null`, `Decimal`, `Struct`, and a `List` and an `Array` of each of the scalar ones.
+/// `Binary`, `Categorical`, `Enum`, `Boolean`, `Date`, `Time`, `Datetime` with and without a time
+/// zone, `Duration`, `Null`, `Decimal`, `Struct`, and a `List` and an `Array` of each of the scalar
+/// ones.
 ///
 /// A dtype that has parameters stands for its whole class: a `Datetime` of any
 /// time unit and no zone is [`Representative::Datetime`], a `Decimal` of
-/// any precision is [`Representative::Decimal`], and an `Array` of any width is the array
-/// of its inner dtype. Polars treats the members of a class alike, and the tables were measured on
-/// one of them, [`Representative::example_dtype`], which they write as [`Representative::name`].
-/// A list or an array of a list, an array or a struct has no class.
+/// any precision is [`Representative::Decimal`], a `Categorical` and an `Enum` of any categories
+/// are [`Representative::Categorical`] and [`Representative::Enum`], and an `Array` of any width
+/// is the array of its inner dtype. Polars treats the members of a class alike, and the tables were
+/// measured on one of them, [`Representative::example_dtype`], which they write as
+/// [`Representative::name`]. A list or an array of a list, an array or a struct has no class.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Representative {
     /// `Int8`.
@@ -174,6 +189,10 @@ pub enum Representative {
     String,
     /// `Binary`.
     Binary,
+    /// `Categorical`.
+    Categorical,
+    /// `Enum`.
+    Enum,
     /// `Boolean`.
     Boolean,
     /// `Date`.
@@ -203,7 +222,7 @@ impl Representative {
     /// the list of an integer and of `String`, `Struct`, an array of integers and `Decimal`.
     /// A list or an array of another inner dtype is judged as the one of these that stands for
     /// it, where an ordinary method does not tell them apart.
-    pub const MEASURED: [Self; 27] = [
+    pub const MEASURED: [Self; 29] = [
         Self::Int8,
         Self::Int16,
         Self::Int32,
@@ -219,6 +238,8 @@ impl Representative {
         Self::Float64,
         Self::String,
         Self::Binary,
+        Self::Categorical,
+        Self::Enum,
         Self::Boolean,
         Self::Date,
         Self::Time,
@@ -235,8 +256,8 @@ impl Representative {
 
     /// Every class: those the tables hold lines for first, then the list and the array of each
     /// other scalar dtype.
-    pub const ALL: [Self; 70] = {
-        let mut all = [Self::Int8; 70];
+    pub const ALL: [Self; 76] = {
+        let mut all = [Self::Int8; 76];
         let mut at = 0;
         while at < Self::MEASURED.len() {
             all[at] = Self::MEASURED[at];
@@ -282,6 +303,8 @@ impl Representative {
             Dtype::Float64 => Self::Float64,
             Dtype::String => Self::String,
             Dtype::Binary => Self::Binary,
+            Dtype::Categorical(_) => Self::Categorical,
+            Dtype::Enum(_) => Self::Enum,
             Dtype::Boolean => Self::Boolean,
             Dtype::Date => Self::Date,
             Dtype::Time => Self::Time,
@@ -297,16 +320,34 @@ impl Representative {
         })
     }
 
-    /// Whether a dtype of this class holds a time unit, a time zone or a precision, in itself or
-    /// in its inner dtype, that the class does not say: the tables measured it on one, and a
-    /// column of the class may hold another.
+    /// Whether a dtype of this class holds categories, in itself or in its inner dtype.
+    #[must_use]
+    pub const fn holds_categories(self) -> bool {
+        match self {
+            Self::Categorical | Self::Enum => true,
+            Self::List(inner) | Self::Array(inner) => {
+                matches!(inner, Inner::Categorical | Inner::Enum)
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether a dtype of this class holds a time unit, a time zone, a precision or categories,
+    /// in itself or in its inner dtype, that the class does not say: the tables measured it on
+    /// one, and a column of the class may hold another.
     #[must_use]
     pub const fn holds_a_part_the_class_does_not_say(self) -> bool {
         match self {
             Self::Datetime | Self::DatetimeZoned | Self::Duration | Self::Decimal => true,
+            Self::Categorical | Self::Enum => true,
             Self::List(inner) | Self::Array(inner) => matches!(
                 inner,
-                Inner::Datetime | Inner::DatetimeZoned | Inner::Duration | Inner::Decimal
+                Inner::Datetime
+                    | Inner::DatetimeZoned
+                    | Inner::Duration
+                    | Inner::Decimal
+                    | Inner::Categorical
+                    | Inner::Enum
             ),
             _ => false,
         }
@@ -331,6 +372,10 @@ impl Representative {
             Self::Float64 => Dtype::Float64,
             Self::String => Dtype::String,
             Self::Binary => Dtype::Binary,
+            Self::Categorical => Dtype::Categorical(Categories::global()),
+            Self::Enum => Dtype::Enum(EnumCategories::listed_of(
+                MEASURED_CATEGORIES.map(str::to_owned).to_vec(),
+            )),
             Self::Boolean => Dtype::Boolean,
             Self::Date => Dtype::Date,
             Self::Time => Dtype::Time,
@@ -381,18 +426,22 @@ impl Representative {
 }
 
 /// The lists and arrays of the core inner dtypes besides those the tables hold lines for: an
-/// integer, a float, `String`, `Binary`, `Boolean`, `Date` and `Datetime`. A method that
-/// [depends on the inner dtype](super::table::SENSITIVE) is measured on them, and a call that
-/// follows another list or array is not judged.
-pub const CORE_NESTED: [Representative; 11] = [
+/// integer, a float, `String`, `Binary`, `Categorical`, `Enum`, `Boolean`, `Date` and `Datetime`.
+/// A method that [depends on the inner dtype](super::table::SENSITIVE) is measured on them, and a
+/// call that follows another list or array is not judged.
+pub const CORE_NESTED: [Representative; 15] = [
     Representative::List(Inner::Float64),
     Representative::List(Inner::Binary),
+    Representative::List(Inner::Categorical),
+    Representative::List(Inner::Enum),
     Representative::List(Inner::Boolean),
     Representative::List(Inner::Date),
     Representative::List(Inner::Datetime),
     Representative::Array(Inner::Float64),
     Representative::Array(Inner::String),
     Representative::Array(Inner::Binary),
+    Representative::Array(Inner::Categorical),
+    Representative::Array(Inner::Enum),
     Representative::Array(Inner::Boolean),
     Representative::Array(Inner::Date),
     Representative::Array(Inner::Datetime),
@@ -409,6 +458,11 @@ pub const CORE_NESTED: [Representative; 11] = [
 /// The class is that of the dtype, `None` for a dtype no class stands for, and `None` where the
 /// walk keeps the dtype dynamic ([`without_class`](Self::without_class)). A struct whose fields the
 /// walk does not know has the class alone.
+///
+/// The categories of a `Categorical` or an `Enum` that the tables measured are those of no value,
+/// so a result the tables give holds none
+/// ([`with_unknown_categories`](Self::with_unknown_categories)). It keeps its shape, which the
+/// categories that the walk knows are put in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResultDtype {
     form: Form,
@@ -423,6 +477,77 @@ enum Form {
     /// A class and no dtype: a struct whose fields are not known, or a `Datetime`, a `Duration`
     /// or a `Decimal` whose time unit, time zone or precision the walk does not follow.
     OfClass(Representative),
+    /// A dtype whose categories are not known, with `?` in the place of each `Categorical` and
+    /// `Enum` of `shape`, and the class of the dtype, where one stands for it.
+    /// Where there is a class, it says that the categories are not known, and there is no dtype.
+    /// Where there is none, the dtype is `shape`, which says it.
+    UnknownCategories {
+        class: Option<Representative>,
+        shape: Dtype,
+    },
+}
+
+/// The `Categorical` or `Enum` inside every `List` and `Array` of `dtype`, which is `dtype`
+/// itself where it is one; `None` where the dtype inside holds no categories. A `Struct` holds its
+/// categories in its fields, which this does not read: [`holds_categories`] reads them.
+#[must_use]
+pub fn categorical_of(dtype: &Dtype) -> Option<&Dtype> {
+    match dtype {
+        Dtype::Categorical(_) | Dtype::Enum(_) => Some(dtype),
+        Dtype::List(inner) | Dtype::Array(inner, _) => categorical_of(inner),
+        _ => None,
+    }
+}
+
+/// Whether `dtype` is or holds a `Categorical` or an `Enum`, inside a `List`, an `Array` or a
+/// field of a `Struct` at any depth.
+#[must_use]
+pub fn holds_categories(dtype: &Dtype) -> bool {
+    match dtype {
+        Dtype::Categorical(_) | Dtype::Enum(_) => true,
+        Dtype::List(inner) | Dtype::Array(inner, _) => holds_categories(inner),
+        Dtype::Struct(fields) => fields.iter().any(|field| holds_categories(field.dtype())),
+        _ => false,
+    }
+}
+
+/// What stands for a `Categorical` or an `Enum` whose categories the walk does not know, which it
+/// writes `?` as it writes another dtype it does not know.
+fn unknown_categories() -> Dtype {
+    Dtype::Unclassified {
+        name: "?".to_owned(),
+        display: "a `Categorical` or an `Enum` of unknown categories".to_owned(),
+    }
+}
+
+/// `dtype` with [`unknown_categories`] in the place of every `Categorical` and `Enum` it holds.
+fn without_categories(dtype: &Dtype) -> Dtype {
+    match dtype {
+        Dtype::Categorical(_) | Dtype::Enum(_) => unknown_categories(),
+        Dtype::List(inner) => Dtype::List(Box::new(without_categories(inner))),
+        Dtype::Array(inner, width) => Dtype::Array(Box::new(without_categories(inner)), *width),
+        Dtype::Struct(fields) => Dtype::Struct(
+            fields
+                .iter()
+                .map(|field| Field::new(field.name(), without_categories(field.dtype())))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// `dtype` with `categories` in the place of the `Categorical` or `Enum` inside every `List` and
+/// `Array` of it, one of unknown categories among them.
+fn with_categories(dtype: &Dtype, categories: &Dtype) -> Dtype {
+    match dtype {
+        Dtype::Categorical(_) | Dtype::Enum(_) => categories.clone(),
+        Dtype::List(inner) => Dtype::List(Box::new(with_categories(inner, categories))),
+        Dtype::Array(inner, width) => {
+            Dtype::Array(Box::new(with_categories(inner, categories)), *width)
+        }
+        other if *other == unknown_categories() => categories.clone(),
+        other => other.clone(),
+    }
 }
 
 impl ResultDtype {
@@ -472,7 +597,69 @@ impl ResultDtype {
                     dtype,
                 },
             },
-            Form::OfClass(_) => self,
+            // No numeric literal is of categories.
+            Form::OfClass(_) | Form::UnknownCategories { .. } => self,
+        }
+    }
+
+    /// The same result with the categories of no `Categorical` or `Enum` that it holds: what the
+    /// tables give, which they measured on one set of categories.
+    #[must_use]
+    pub fn with_unknown_categories(self) -> Self {
+        match &self.form {
+            Form::Dtype { dtype, .. } if holds_categories(dtype) => Self {
+                form: Form::UnknownCategories {
+                    class: self.class(),
+                    shape: without_categories(dtype),
+                },
+            },
+            _ => self,
+        }
+    }
+
+    /// The same result with `categories`, the `Categorical` or `Enum` of the values, in the place
+    /// of each one that it holds, inside every `List` and `Array`. A class alone is given them in
+    /// the dtype the tables measured it on, and a result that holds no categories is as it is.
+    #[must_use]
+    pub fn with_known_categories(&self, categories: &Dtype) -> Self {
+        let held = match &self.form {
+            Form::Dtype { dtype, .. } | Form::UnknownCategories { shape: dtype, .. } => {
+                dtype.clone()
+            }
+            Form::OfClass(class) if class.holds_categories() => class.example_dtype(),
+            Form::OfClass(_) => return self.clone(),
+        };
+        let given = with_categories(&held, categories);
+        if categorical_of(&given).is_some() {
+            Self::of_dtype(given)
+        } else {
+            self.clone()
+        }
+    }
+
+    /// The dtype as far as its form goes, to read a width or an inner dtype from: that of a
+    /// result of unknown categories holds `?` in their place.
+    #[must_use]
+    pub const fn shape(&self) -> Option<&Dtype> {
+        match &self.form {
+            Form::Dtype { dtype, .. } | Form::UnknownCategories { shape: dtype, .. } => Some(dtype),
+            Form::OfClass(_) => None,
+        }
+    }
+
+    /// The same result with `shape`, a dtype made of what [`shape`](Self::shape) gives, in place of
+    /// its own, and its categories known or not as they were: what a function that gathers arrays
+    /// of one width gives.
+    #[must_use]
+    pub fn of_shape(&self, shape: Dtype) -> Self {
+        match &self.form {
+            Form::UnknownCategories { class, .. } => Self {
+                form: Form::UnknownCategories {
+                    class: *class,
+                    shape,
+                },
+            },
+            _ => Self::of_dtype(shape),
         }
     }
 
@@ -480,18 +667,19 @@ impl ResultDtype {
     #[must_use]
     pub const fn dtype(&self) -> Option<&Dtype> {
         match &self.form {
-            Form::Dtype { dtype, .. } => Some(dtype),
-            Form::OfClass(_) => None,
+            Form::Dtype { dtype, .. }
+            | Form::UnknownCategories {
+                class: None,
+                shape: dtype,
+            } => Some(dtype),
+            Form::OfClass(_) | Form::UnknownCategories { .. } => None,
         }
     }
 
     /// The dtype held, `None` where only its class is known.
     #[must_use]
     pub fn into_dtype(self) -> Option<Dtype> {
-        match self.form {
-            Form::Dtype { dtype, .. } => Some(dtype),
-            Form::OfClass(_) => None,
-        }
+        self.dtype().cloned()
     }
 
     /// The representative class of the dtype, if it has one. Where a result
@@ -503,6 +691,7 @@ impl ResultDtype {
                 (!dynamic).then(|| Representative::of(dtype)).flatten()
             }
             Form::OfClass(class) => Some(*class),
+            Form::UnknownCategories { class, .. } => *class,
         }
     }
 
@@ -526,6 +715,20 @@ impl ResultDtype {
                     dynamic: *dynamic,
                 },
             }),
+            Form::UnknownCategories {
+                class,
+                shape: Dtype::List(inner),
+            } => Some(Self {
+                form: Form::UnknownCategories {
+                    class: match class {
+                        Some(Representative::List(element)) => {
+                            Some(Representative::Array(*element))
+                        }
+                        _ => None,
+                    },
+                    shape: Dtype::Array(inner.clone(), width),
+                },
+            }),
             _ => None,
         }
     }
@@ -545,6 +748,18 @@ impl ResultDtype {
                 form: Form::Dtype {
                     dtype: Dtype::Array(inner.clone(), width),
                     dynamic: *dynamic,
+                },
+            },
+            (
+                Form::UnknownCategories {
+                    class,
+                    shape: Dtype::Array(inner, MEASURED_WIDTH),
+                },
+                Some(Representative::Array(_)),
+            ) => Self {
+                form: Form::UnknownCategories {
+                    class: *class,
+                    shape: Dtype::Array(inner.clone(), width),
                 },
             },
             _ => self.clone(),
@@ -587,8 +802,8 @@ mod tests {
         let nested = Dtype::List(Box::new(Dtype::List(Box::new(Dtype::Float64))));
         assert_eq!(ResultDtype::of_dtype(nested).class(), None);
         let unclassified = Dtype::Unclassified {
-            name: "Categorical".to_owned(),
-            display: "cat".to_owned(),
+            name: "Object".to_owned(),
+            display: "object".to_owned(),
         };
         assert_eq!(ResultDtype::of_dtype(unclassified).class(), None);
         assert_eq!(

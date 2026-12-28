@@ -3,9 +3,10 @@
 Binary | - | allowed {R} many
 = n | measured | measured
 * - Binary | * | refused rows: invalid series dtype: expected `Binary`, got `{r}` for series with name `a`
-Binary | * - List(*) String Binary Struct Array(Int64) | allowed {R} many
+Binary | * - List(*) String Binary Categorical Enum Struct Array(Int64) | allowed {R} many
 Binary | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int64')
 Binary | Binary | refused rows: casting from BinaryView to Int64 not supported
+Binary | Categorical Enum | refused rows: cannot cast categorical types to Int64. Instead of `.cast(Int64)`, use `.cat.physical()`.
 Binary | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int64')
 Binary | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int64')
 Binary | String | refused rows: conversion from `{a}` to `i64` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]

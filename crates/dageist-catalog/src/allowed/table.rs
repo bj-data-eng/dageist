@@ -18,7 +18,7 @@ use dageist_engine_contract::{Dtype, Field, Rule};
 use crate::{self as catalog, Applies};
 
 use super::context::Context;
-use super::dtype::{Representative, ResultDtype};
+use super::dtype::{Inner, Representative, ResultDtype};
 
 use super::packed::{Packed, column};
 use super::spelling::split_options;
@@ -909,8 +909,8 @@ pub fn later_expressions_of(entry: &catalog::Entry) -> Option<&'static str> {
 }
 
 /// The classes a method that [depends on the inner dtype](SENSITIVE) is measured on.
-const MEASURED_AND_CORE: [Representative; 38] = {
-    let mut all = [Representative::Int8; 38];
+const MEASURED_AND_CORE: [Representative; 44] = {
+    let mut all = [Representative::Int8; 44];
     let mut at = 0;
     while at < Representative::MEASURED.len() {
         all[at] = Representative::MEASURED[at];
@@ -949,15 +949,29 @@ pub fn measured_classes(entry: &str) -> &'static [Representative] {
 /// The classes whose dtypes the options of a parameter of `entry` that holds a dtype are measured
 /// on, those of them that a document writes. `bin.reinterpret` is measured on every class, since
 /// Polars refuses it a `List` of every inner dtype and the walk reads a dtype word by its own
-/// class.
+/// class. A cast is measured on the lists of `Categorical` and of `Enum` as well, which Polars
+/// takes of a list and of no scalar, and whose categories are those the cast is given.
 #[must_use]
 pub fn option_classes(entry: &str) -> &'static [Representative] {
-    if entry == "Expr.bin.reinterpret" {
-        &Representative::ALL
-    } else {
-        &Representative::MEASURED
+    match entry {
+        "Expr.bin.reinterpret" => &Representative::ALL,
+        "Expr.cast" => &MEASURED_AND_LISTS_OF_CATEGORIES,
+        _ => &Representative::MEASURED,
     }
 }
+
+/// The classes of [`Representative::MEASURED`] and the lists of `Categorical` and of `Enum`.
+const MEASURED_AND_LISTS_OF_CATEGORIES: [Representative; 31] = {
+    let mut all = [Representative::Int8; 31];
+    let mut at = 0;
+    while at < Representative::MEASURED.len() {
+        all[at] = Representative::MEASURED[at];
+        at += 1;
+    }
+    all[at] = Representative::List(Inner::Categorical);
+    all[at + 1] = Representative::List(Inner::Enum);
+    all
+};
 
 /// How a class is read in the tables for an entry: the class whose lines say what the entry does
 /// of it, or `None` where the tables do not judge it.
@@ -1175,7 +1189,6 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
-    use crate::allowed::Inner;
     use crate::allowed::pack;
     use crate::allowed::text_form::{CLASSES_FILE, Lists};
     use dageist_engine_contract::Stage;

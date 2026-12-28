@@ -224,6 +224,8 @@ fn check_value(dtype: &Dtype, value: &ScalarValue) -> Result<(), ScalarError> {
     if matches!(
         leaf,
         Dtype::Binary
+            | Dtype::Categorical(_)
+            | Dtype::Enum(_)
             | Dtype::Decimal(..)
             | Dtype::Array(..)
             | Dtype::Struct(_)

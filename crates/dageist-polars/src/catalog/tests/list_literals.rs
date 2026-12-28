@@ -5,7 +5,9 @@
 use std::error::Error;
 
 use dageist_engine_contract::BuildError;
-use polars::prelude::{DataType, IntoLazy, PolarsError, TimeUnit, TimeZone, df};
+use polars::prelude::{
+    Categories, DataType, FrozenCategories, IntoLazy, PolarsError, TimeUnit, TimeZone, df,
+};
 
 use crate::catalog::{Argument, Arguments};
 
@@ -110,6 +112,33 @@ fn a_dtype_of_a_list_types_the_elements_as_it_says() {
         dtype,
         DataType::List(Box::new(DataType::Datetime(TimeUnit::Milliseconds, None)))
     );
+}
+
+// `pl.lit(["1", None], dtype=pl.List(pl.Categorical))`, and the same with
+// `pl.List(pl.Enum(["1", "3"]))`, give the strings of the list as categories. An `Enum` holds no
+// string that is none of its categories, which Python refuses.
+#[test]
+fn a_list_of_a_categorical_or_an_enum_holds_the_strings_as_categories() {
+    let categories = FrozenCategories::new(["1", "3"]).expect("two categories");
+    for element in [
+        DataType::from_categories(Categories::global()),
+        DataType::from_frozen_categories(categories.clone()),
+    ] {
+        let list = DataType::List(Box::new(element));
+        let (dtype, value) = selected(&listed(
+            vec![string("1"), null_boolean(), string("3")],
+            Some(list.clone()),
+        ));
+        assert_eq!(dtype, list);
+        assert_eq!(value, "[\"1\", null, \"3\"]");
+    }
+    let other = listed(
+        vec![string("zz")],
+        Some(DataType::List(Box::new(DataType::from_frozen_categories(
+            categories,
+        )))),
+    );
+    assert!(function("polars.lit", &other).is_err());
 }
 
 #[test]

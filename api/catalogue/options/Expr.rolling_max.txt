@@ -1,5 +1,5 @@
 = measured
-* - List(*) String Binary Null Struct Array(Int64) Decimal | center=false | allowed {R} many
-* - List(*) String Binary Null Struct Array(Int64) Decimal | center=true | allowed {R} many
-List(*) String Binary Null Struct Array(Int64) Decimal | center=false | refused rows: rolling_max operation not supported for dtype `{r}`
-List(*) String Binary Null Struct Array(Int64) Decimal | center=true | refused rows: rolling_max operation not supported for dtype `{r}`
+Int* UInt* Float* Boolean Date Time Datetime DatetimeZoned Duration | center=false | allowed {R} many
+Int* UInt* Float* Boolean Date Time Datetime DatetimeZoned Duration | center=true | allowed {R} many
+List(*) String Binary Categorical Enum Null Struct Array(Int64) Decimal | center=false | refused rows: rolling_max operation not supported for dtype `{r}`
+List(*) String Binary Categorical Enum Null Struct Array(Int64) Decimal | center=true | refused rows: rolling_max operation not supported for dtype `{r}`

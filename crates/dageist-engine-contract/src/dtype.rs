@@ -2,14 +2,19 @@
 //!
 //! A dtype is written as Python Polars prints it: `Int64`, `String`,
 //! `Datetime(time_unit='us', time_zone=None)`, `Duration(time_unit='ms')`,
-//! `List(Int64)`. There is one spelling for each dtype, so what is read is
-//! what is written back. The dtypes are the integers, the floats, `String`,
-//! `Binary`, `Boolean`, `Date`, `Time`, `Null`, `Datetime`, `Duration` and `List` of any
-//! of them, nested up to 32 deep.
+//! `List(Int64)`, `Categorical`, `Enum(categories=['a', 'b'])`. There is one
+//! spelling for each dtype, so what is read is what is written back. The dtypes
+//! are the integers, the floats, `String`, `Binary`, `Boolean`, `Date`, `Time`,
+//! `Null`, `Datetime`, `Duration`, `Categorical` of the global categories,
+//! `Enum` and `List` of any of them, nested up to 32 deep. A category is written
+//! as Python writes a string, with each control character escaped and every
+//! other character as it is.
 
+use super::categories::{Categories, EnumCategories};
 use super::types::{Dtype, TimeUnit};
 use crate::timezone::{ResolvedTimeZone, TimeZonePolicy, resolve_time_zone};
-use std::fmt;
+use std::collections::HashSet;
+use std::fmt::{self, Write as _};
 
 /// How many `List` a dtype may nest, as in `List(List(Int64))`, which is two.
 /// A string with more is no dtype of the document.
@@ -46,6 +51,8 @@ pub enum DtypeError {
     },
     /// A Polars dtype the document cannot hold.
     Unsupported(Dtype),
+    /// An `Enum` names a category twice, which Polars refuses.
+    RepeatedCategory(String),
 }
 
 /// The full diagnostic from timezone validation, retained as a document error source.
@@ -72,6 +79,9 @@ impl fmt::Display for DtypeError {
                 "the time zone {written:?} is written {canonical:?}"
             ),
             Self::Unsupported(dtype) => write!(formatter, "{dtype} is not a dtype of a document"),
+            Self::RepeatedCategory(category) => {
+                write!(formatter, "the category {category:?} is given twice")
+            }
         }
     }
 }
@@ -173,13 +183,14 @@ impl fmt::Display for DocumentDtype {
 
 /// The dtypes with no parameters, each with its name, in the order a list of
 /// them is given. Reading a name and writing a dtype are both made from it.
-const SIMPLE: [(&str, Dtype); 19] = [
+const SIMPLE: [(&str, Dtype); 20] = [
     ("Boolean", Dtype::Boolean),
     ("Date", Dtype::Date),
     ("Time", Dtype::Time),
     ("Null", Dtype::Null),
     ("String", Dtype::String),
     ("Binary", Dtype::Binary),
+    ("Categorical", Dtype::Categorical(Categories::global())),
     ("Float16", Dtype::Float16),
     ("Float32", Dtype::Float32),
     ("Float64", Dtype::Float64),
@@ -225,6 +236,13 @@ fn string(dtype: &Dtype, lists: usize) -> Option<String> {
                 .map_or_else(|| "None".to_owned(), |zone| format!("'{zone}'")),
         )),
         Dtype::Duration(unit) => Some(format!("Duration(time_unit='{}')", unit.to_ascii())),
+        Dtype::Enum(categories) => categories.listed().map(|categories| {
+            let written: Vec<String> = categories
+                .iter()
+                .map(|category| python_repr(category))
+                .collect();
+            format!("Enum(categories=[{}])", written.join(", "))
+        }),
         Dtype::List(inner) if lists < MAX_LIST_NESTING => {
             string(inner, lists + 1).map(|inner| format!("List({inner})"))
         }
@@ -254,6 +272,14 @@ fn parse(written: &str, lists: usize, policy: TimeZonePolicy) -> Result<Document
             unchecked_time_zone,
         });
     }
+    if let Some(categories) = written
+        .strip_prefix("Enum(categories=[")
+        .and_then(|rest| rest.strip_suffix("])"))
+    {
+        return Ok(DocumentDtype::without_unchecked_time_zone(Dtype::Enum(
+            EnumCategories::listed_of(categories_of(categories, written)?),
+        )));
+    }
     if let Some(unit) = written
         .strip_prefix("Duration(time_unit='")
         .and_then(|rest| rest.strip_suffix("')"))
@@ -277,6 +303,93 @@ fn parse(written: &str, lists: usize, policy: TimeZonePolicy) -> Result<Document
         });
     }
     Err(unknown())
+}
+
+/// `string` as Python writes it between quotes, as the `repr` of a `str` does: in single quotes,
+/// or in double quotes where it holds a single quote and no double quote, with a backslash
+/// before each backslash and each quote of the kind, and each control character escaped.
+fn python_repr(string: &str) -> String {
+    let quote = if string.contains('\'') && !string.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
+    let mut written = String::with_capacity(string.len() + 2);
+    written.push(quote);
+    for character in string.chars() {
+        match character {
+            '\\' => written.push_str("\\\\"),
+            '\n' => written.push_str("\\n"),
+            '\r' => written.push_str("\\r"),
+            '\t' => written.push_str("\\t"),
+            held if held == quote => {
+                written.push('\\');
+                written.push(held);
+            }
+            control if control.is_control() => {
+                // A control character is below U+00A0, so two hexadecimal digits hold it.
+                let _ = write!(written, "\\x{:02x}", u32::from(control));
+            }
+            other => written.push(other),
+        }
+    }
+    written.push(quote);
+    written
+}
+
+/// The categories written between the brackets of an `Enum`, each as [`python_repr`] writes it,
+/// apart by `, `, and each once. `written` is the whole dtype, which a refusal names.
+fn categories_of(categories: &str, written: &str) -> Result<Vec<String>, DtypeError> {
+    let unknown = || DtypeError::Unknown(written.to_owned());
+    let mut read = Vec::new();
+    let mut held = HashSet::new();
+    let mut rest = categories;
+    while !rest.is_empty() {
+        let mut characters = rest.char_indices();
+        let quote = match characters.next() {
+            Some((_, quote @ ('\'' | '"'))) => quote,
+            _ => return Err(unknown()),
+        };
+        let mut category = String::new();
+        let end = loop {
+            match characters.next() {
+                None => return Err(unknown()),
+                Some((at, character)) if character == quote => break at + 1,
+                Some((_, '\\')) => category.push(match characters.next() {
+                    Some((_, escaped @ ('\\' | '\'' | '"'))) => escaped,
+                    Some((_, 'n')) => '\n',
+                    Some((_, 'r')) => '\r',
+                    Some((_, 't')) => '\t',
+                    Some((_, 'x')) => {
+                        let digits: String = (0..2)
+                            .filter_map(|_| characters.next().map(|(_, digit)| digit))
+                            .collect();
+                        u8::from_str_radix(&digits, 16)
+                            .map(char::from)
+                            .map_err(|_| unknown())?
+                    }
+                    _ => return Err(unknown()),
+                }),
+                Some((_, character)) => category.push(character),
+            }
+        };
+        // What is read is what is written back.
+        if python_repr(&category) != rest[..end] {
+            return Err(unknown());
+        }
+        if !held.insert(category.clone()) {
+            return Err(DtypeError::RepeatedCategory(category));
+        }
+        read.push(category);
+        rest = &rest[end..];
+        if !rest.is_empty() {
+            rest = rest.strip_prefix(", ").ok_or_else(unknown)?;
+            if rest.is_empty() {
+                return Err(unknown());
+            }
+        }
+    }
+    Ok(read)
 }
 
 /// The zone of a `Datetime`: `None`, or a name between single quotes.
@@ -310,6 +423,7 @@ fn zone_named(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::categories::CategoricalPhysical;
 
     #[test]
     fn the_document_subset_preserves_its_list_depth_limit_and_native_diagnostic() {
@@ -329,6 +443,69 @@ mod tests {
                 .unwrap_err()
                 .to_string(),
             "decimal[10,2] is not a dtype of a document"
+        );
+    }
+
+    #[test]
+    fn an_enum_is_written_as_python_prints_it_and_read_back() {
+        let policy = TimeZonePolicy::Validate;
+        let enumeration = |categories: &[&str]| {
+            Dtype::Enum(EnumCategories::listed_of(
+                categories.iter().map(|word| (*word).to_owned()).collect(),
+            ))
+        };
+        // The spellings are those of Python Polars' `repr` of each dtype.
+        for (categories, written) in [
+            (&[][..], "Enum(categories=[])"),
+            (&["a", "b"], "Enum(categories=['a', 'b'])"),
+            (&["it's", "\"q\""], "Enum(categories=[\"it's\", '\"q\"'])"),
+            (&["'\""], "Enum(categories=['\\'\"'])"),
+            (
+                &["a\\b\n\x01, 'c'])"],
+                "Enum(categories=[\"a\\\\b\\n\\x01, 'c'])\"])",
+            ),
+        ] {
+            let dtype = DocumentDtype::new(enumeration(categories), policy).expect(written);
+            assert_eq!(dtype.to_string(), written);
+            assert_eq!(dtype.as_dtype(), &enumeration(categories), "{written}");
+        }
+        let nested = Dtype::List(Box::new(enumeration(&["a"])));
+        assert_eq!(
+            DocumentDtype::new(nested, policy)
+                .expect("a list of an enum")
+                .to_string(),
+            "List(Enum(categories=['a']))"
+        );
+        for written in [
+            "Enum",
+            "Enum(categories=['a',])",
+            "Enum(categories=['a','b'])",
+            "Enum(categories=[\"a\"])",
+            "Enum(categories=['a\\q'])",
+            "Enum(categories=['a)",
+        ] {
+            assert!(
+                matches!(
+                    DocumentDtype::parse(written, policy),
+                    Err(DtypeError::Unknown(_))
+                ),
+                "{written}"
+            );
+        }
+        assert!(matches!(
+            DocumentDtype::parse("Enum(categories=['a', 'a'])", policy),
+            Err(DtypeError::RepeatedCategory(category)) if category == "a"
+        ));
+        let named = Dtype::Categorical(Categories::new("n", "", CategoricalPhysical::UInt8));
+        assert!(matches!(
+            DocumentDtype::new(named, policy),
+            Err(DtypeError::Unsupported(_))
+        ));
+        assert_eq!(
+            DocumentDtype::parse("Categorical", policy)
+                .expect("the global categories")
+                .as_dtype(),
+            &Dtype::Categorical(Categories::global())
         );
     }
 

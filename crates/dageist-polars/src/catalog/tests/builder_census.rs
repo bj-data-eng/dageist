@@ -132,6 +132,7 @@ fn representative(dtypes: &[Dtypes]) -> Representative {
         Dtypes::Duration => Representative::Duration,
         Dtypes::String => Representative::String,
         Dtypes::Binary => Representative::Binary,
+        Dtypes::Categorical => Representative::Categorical,
         Dtypes::Boolean => Representative::Boolean,
         Dtypes::List => Representative::List(Inner::Int64),
         Dtypes::Array => Representative::Array(Inner::Int64),

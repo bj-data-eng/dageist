@@ -735,6 +735,80 @@ fn no_supertype(pattern: Pattern) -> Known<Kind> {
     .saying("failed to determine supertype")
 }
 
+/// Whether the two dtypes are a `Categorical` or an `Enum` each, of other categories, at the same
+/// depth of lists and arrays. The walk refuses such a column by `categories-are-the-same`, so no
+/// line of [`no_supertype`] on a pair names a cell that holds two of them.
+fn of_other_categories(first: &DataType, second: &DataType) -> bool {
+    match (first, second) {
+        (DataType::List(first), DataType::List(second))
+        | (DataType::Array(first, _), DataType::Array(second, _)) => {
+            of_other_categories(first, second)
+        }
+        (
+            DataType::Categorical(..) | DataType::Enum(..),
+            DataType::Categorical(..) | DataType::Enum(..),
+        ) => first != second,
+        _ => false,
+    }
+}
+
+/// The pairs of unequal dtypes that [`no_supertype`] may name.
+fn unequal_pairs_of_one_set_of_categories() -> Pattern {
+    let pairs = pairs_of_dtypes();
+    let labels = pairs
+        .iter()
+        .filter(|(label, (first, second))| {
+            label.starts_with(UNEQUAL) && !of_other_categories(first.dtype(), second.dtype())
+        })
+        .map(|(label, _)| label);
+    Pattern::new().one_of("dtypes", labels)
+}
+
+/// The words of Polars' refusal of a supertype where one of the two dtypes it names is a dtype of
+/// [`three_dtypes`] other than `Categorical` and `Enum`: it names the first two that have none, so
+/// a refusal of a `Categorical` and an `Enum` holds none of these.
+const OF_ANOTHER_DTYPE: [&str; 39] = [
+    "supertype of binary",
+    "supertype of bool",
+    "supertype of date",
+    "supertype of decimal[",
+    "supertype of duration[",
+    "supertype of f64",
+    "supertype of i64",
+    "supertype of i8",
+    "supertype of list[",
+    "supertype of null",
+    "supertype of str",
+    "supertype of struct[",
+    "supertype of time",
+    "supertype of cat and binary",
+    "supertype of cat and bool",
+    "supertype of cat and date",
+    "supertype of cat and decimal[",
+    "supertype of cat and duration[",
+    "supertype of cat and f64",
+    "supertype of cat and i64",
+    "supertype of cat and i8",
+    "supertype of cat and list[",
+    "supertype of cat and null",
+    "supertype of cat and str",
+    "supertype of cat and struct[",
+    "supertype of cat and time",
+    "supertype of enum and binary",
+    "supertype of enum and bool",
+    "supertype of enum and date",
+    "supertype of enum and decimal[",
+    "supertype of enum and duration[",
+    "supertype of enum and f64",
+    "supertype of enum and i64",
+    "supertype of enum and i8",
+    "supertype of enum and list[",
+    "supertype of enum and null",
+    "supertype of enum and str",
+    "supertype of enum and struct[",
+    "supertype of enum and time",
+];
+
 /// The cells the walk refuses for a column that does not cast, where Polars allows them because no
 /// value is cast, under `pattern`.
 fn no_value_is_cast(pattern: Pattern) -> Known<Kind> {
@@ -767,7 +841,7 @@ fn a_concat_of_every_pair_of_dtypes_is_what_polars_says() {
     pairs_verdicts().assert_agree(
         &[
             dtypes_differ(unequal()),
-            no_supertype(unequal()),
+            no_supertype(unequal_pairs_of_one_set_of_categories()),
             keys_of_two_dtypes(unequal()),
             no_value_is_cast(unequal().one_of(
                 "rows",
@@ -789,7 +863,7 @@ fn a_concat_of_three_dtypes_is_what_polars_says() {
     triples_verdicts().assert_agree(
         &[
             dtypes_differ(Pattern::new()),
-            no_supertype(Pattern::new()),
+            no_supertype(Pattern::new()).saying_one_of(&OF_ANOTHER_DTYPE),
             keys_of_two_dtypes(Pattern::new()),
             no_value_is_cast(Pattern::new().is("rows", "no rows")),
             decimals_of_two_dtypes(Pattern::new()),
@@ -803,7 +877,7 @@ fn a_concat_of_tables_that_lack_a_column_is_what_polars_says() {
     lacking_verdicts().assert_agree(
         &[
             dtypes_differ(Pattern::new()),
-            no_supertype(Pattern::new()),
+            no_supertype(Pattern::new()).saying_one_of(&OF_ANOTHER_DTYPE),
             decimals_of_two_dtypes(Pattern::new()),
             a_column_is_no_key(Pattern::new().is("it has", "the key alone")),
             Known::new(

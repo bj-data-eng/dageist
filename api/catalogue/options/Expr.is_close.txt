@@ -1,7 +1,7 @@
 = measured+core
-* - List(*) Array(*) String Binary Boolean Struct | nans_equal=false | allowed Boolean many
-* - List(*) Array(*) String Binary Boolean Struct | nans_equal=true | allowed Boolean many
+* - List(*) Array(*) String Binary Categorical Enum Boolean Struct | nans_equal=false | allowed Boolean many
+* - List(*) Array(*) String Binary Categorical Enum Boolean Struct | nans_equal=true | allowed Boolean many
 Boolean | nans_equal=false | allowed {R} many
 Boolean | nans_equal=true | allowed {R} many
-List(*) Array(*) String Binary Struct | nans_equal=false | refused rows: is_close operation not supported for dtype `{r}`
-List(*) Array(*) String Binary Struct | nans_equal=true | refused rows: is_close operation not supported for dtype `{r}`
+List(*) Array(*) String Binary Categorical Enum Struct | nans_equal=false | refused rows: is_close operation not supported for dtype `{r}`
+List(*) Array(*) String Binary Categorical Enum Struct | nans_equal=true | refused rows: is_close operation not supported for dtype `{r}`

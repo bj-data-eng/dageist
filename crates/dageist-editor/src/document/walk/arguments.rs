@@ -194,6 +194,7 @@ impl Walker<'_> {
                     .push(ContextPosition::Outer(Outer::JoinRight));
                 let mut of_other = Vec::new();
                 self.value(given.value(), given.parameter(), Some(false), &mut of_other)?;
+                self.ons_of_other = of_other.iter().map(|(_, operand)| *operand).collect();
                 self.on_of_other = of_other.pop().map(|(_, operand)| operand);
             }
             if context_position.is_some() {

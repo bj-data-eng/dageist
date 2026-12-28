@@ -2,6 +2,8 @@
 
 use std::{error::Error, fmt, slice};
 
+use crate::categories::{Categories, EnumCategories};
+
 /// The time unit of a `Datetime` or `Duration`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimeUnit {
@@ -81,6 +83,10 @@ pub enum Dtype {
     String,
     /// A string of bytes.
     Binary,
+    /// A string of one of the categories, which grow as values are read.
+    Categorical(Categories),
+    /// A string of one of the categories, which the dtype names.
+    Enum(EnumCategories),
     /// A Boolean value.
     Boolean,
     /// A null with no more specific dtype.
@@ -128,6 +134,8 @@ impl fmt::Display for Dtype {
             Self::Float64 => "f64",
             Self::String => "str",
             Self::Binary => "binary",
+            Self::Categorical(_) => "cat",
+            Self::Enum(_) => "enum",
             Self::Boolean => "bool",
             Self::Null => "null",
             Self::Date => "date",

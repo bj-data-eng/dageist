@@ -306,11 +306,14 @@ fn argument_expression(
             Vec::new(),
         )
     } else if matches!((entry, parameter), ("Expr.sample", "n" | "fraction"))
-        && dtype == Representative::Binary
+        && matches!(
+            dtype,
+            Representative::Binary | Representative::Categorical | Representative::Enum
+        )
     {
-        // A literal of bytes is no numeric value, which the engine's build for tests refuses a
-        // sample with replacement before Polars is asked: the first value of a column is a scalar
-        // of the dtype.
+        // A literal of bytes, of a `Categorical` or of an `Enum` is no numeric value, which the
+        // engine's build for tests refuses a sample with replacement before Polars is asked: the
+        // first value of a column is a scalar of the dtype.
         method(
             super::build::entry("Expr.first"),
             column(scope.argument),
@@ -1466,11 +1469,16 @@ fn context_plan(
 }
 
 /// Whether a key of the dtype cannot be cast to the dtype of the other table's key, as a `List`, an
-/// `Array`, a `Struct` and a `Binary` are not numeric.
+/// `Array`, a `Struct`, a `Binary`, a `Categorical` and an `Enum` are not numeric.
 const fn cannot_be_cast_to_a_key(dtype: &DataType) -> bool {
     matches!(
         dtype,
-        DataType::List(_) | DataType::Array(_, _) | DataType::Struct(_) | DataType::Binary
+        DataType::List(_)
+            | DataType::Array(_, _)
+            | DataType::Struct(_)
+            | DataType::Binary
+            | DataType::Categorical(..)
+            | DataType::Enum(..)
     )
 }
 

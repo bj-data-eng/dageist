@@ -8,8 +8,8 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, column_argument, document, engine_context, expression_from,
-    fixture_engine, schema, step,
+    RequestContext, call, categorical, column_argument, document, engine_context, enumeration,
+    expression_from, fixture_engine, schema, step,
 };
 
 fn columns(names: &[&str]) -> Value {
@@ -358,17 +358,12 @@ fn a_shift_of_a_nested_or_unclassified_column_refuses_a_numeric_fill() {
             Dtype::Struct(vec![dageist_engine_contract::Field::new("x", Dtype::Int64)]),
         ),
     ];
-    let [categorical, enumeration] = ["Categorical", "Enum"].map(|name| {
-        (
-            name,
-            Dtype::Unclassified {
-                name: name.to_owned(),
-                display: name.to_owned(),
-            },
-        )
-    });
     // The dtypes that have a dtype in common with strings, nulls and their own alone.
-    let opaque = [("Binary", Dtype::Binary), categorical, enumeration];
+    let opaque = [
+        ("Binary", Dtype::Binary),
+        ("Categorical", categorical()),
+        ("Enum", enumeration()),
+    ];
     let rule = |source: Dtype, fill: Value| {
         rule_of(&walked_over(
             &one("LazyFrame.shift", json!({ "fill_value": fill })),
@@ -996,16 +991,12 @@ fn an_unnest_reads_a_name_written_twice_as_one_and_a_list_of_none_as_none() {
 /// dtype of another dtype, which it panics on instead of refusing.
 #[test]
 fn an_unpivot_of_a_binary_a_categorical_or_an_enum_is_refused_where_polars_finds_no_supertype() {
-    let opaque = |name: &str, display: &str| Dtype::Unclassified {
-        name: name.to_owned(),
-        display: display.to_owned(),
-    };
     let table = schema([
         ("k", Dtype::Int64),
         ("a", Dtype::Int64),
         ("b", Dtype::Binary),
-        ("c", opaque("Categorical", "cat")),
-        ("e", opaque("Enum", "enum")),
+        ("c", categorical()),
+        ("e", enumeration()),
         ("s", Dtype::String),
         ("n", Dtype::Null),
         ("d", Dtype::Date),
@@ -1086,10 +1077,6 @@ fn an_unpivot_of_a_binary_a_categorical_or_an_enum_is_refused_where_polars_finds
 /// resolution (`unpivot` of columns of no rows).
 #[test]
 fn an_unpivot_of_any_number_of_columns_is_refused_where_polars_folds_their_dtypes_to_none() {
-    let opaque = |name: &str, display: &str| Dtype::Unclassified {
-        name: name.to_owned(),
-        display: display.to_owned(),
-    };
     let list = || Dtype::List(Box::new(Dtype::Int64));
     let table = schema([
         ("k", Dtype::Int64),
@@ -1103,7 +1090,7 @@ fn an_unpivot_of_any_number_of_columns_is_refused_where_polars_folds_their_dtype
         ("s", Dtype::String),
         ("n", Dtype::Null),
         ("b", Dtype::Binary),
-        ("c", opaque("Categorical", "cat")),
+        ("c", categorical()),
         (
             "z1",
             Dtype::Datetime(TimeUnit::Microseconds, Some("UTC".to_owned())),
@@ -1463,10 +1450,6 @@ fn an_update_takes_its_keys_in_on_or_paired_in_left_on_and_right_on_each_once() 
 /// The columns of both tables that no right key names are judged by their two dtypes.
 #[test]
 fn an_update_is_judged_by_the_supertype_of_each_column_that_both_tables_hold() {
-    let opaque = |name: &str| Dtype::Unclassified {
-        name: name.to_owned(),
-        display: name.to_lowercase(),
-    };
     let structure = |name: &str| Dtype::Struct(vec![Field::new(name, Dtype::Int64)]);
     let on_k = || json!({ "on": keys(&["k"]) });
     // The walk of an update of `v` of the dtype `left` by a `v` of the dtype `right`.
@@ -1488,8 +1471,8 @@ fn an_update_is_judged_by_the_supertype_of_each_column_that_both_tables_hold() {
         assert_eq!(walk.not_known(), None);
     };
     allowed(Dtype::Int8, Dtype::Int64);
-    allowed(Dtype::String, opaque("Categorical"));
-    allowed(opaque("Enum"), opaque("Enum"));
+    allowed(Dtype::String, categorical());
+    allowed(enumeration(), enumeration());
     allowed(Dtype::Null, Dtype::Binary);
     assert_eq!(
         refused(Dtype::Int64, Dtype::Binary),

@@ -1,24 +1,26 @@
 = measured
-* - List(*) Float16 Binary Struct Array(Int64) | dtype=Float16, eager=false | allowed Float16 counted
-* - List(*) Float32 Binary Struct Array(Int64) | dtype=Float32, eager=false | allowed Float32 counted
-* - List(*) Float64 Binary Struct Array(Int64) | dtype=Float64, eager=false | allowed Float64 counted
-* - List(*) Int128 Binary Struct Array(Int64) | dtype=Int128, eager=false | allowed Int128 counted
-* - List(*) Int16 Binary Struct Array(Int64) | dtype=Int16, eager=false | allowed Int16 counted
-* - List(*) Int32 Binary Struct Array(Int64) | dtype=Int32, eager=false | allowed Int32 counted
-* - List(*) Int64 Binary Struct Array(Int64) | dtype=Int64, eager=false | allowed Int64 counted
-* - List(*) Int8 Binary Struct Array(Int64) | dtype=Int8, eager=false | allowed Int8 counted
+* - List(*) Float16 Binary Categorical Enum Struct Array(Int64) | dtype=Float16, eager=false | allowed Float16 counted
+* - List(*) Float32 Binary Categorical Enum Struct Array(Int64) | dtype=Float32, eager=false | allowed Float32 counted
+* - List(*) Float64 Binary Categorical Enum Struct Array(Int64) | dtype=Float64, eager=false | allowed Float64 counted
+* - List(*) Int128 Binary Categorical Enum Struct Array(Int64) | dtype=Int128, eager=false | allowed Int128 counted
+* - List(*) Int16 Binary Categorical Enum Struct Array(Int64) | dtype=Int16, eager=false | allowed Int16 counted
+* - List(*) Int32 Binary Categorical Enum Struct Array(Int64) | dtype=Int32, eager=false | allowed Int32 counted
+* - List(*) Int64 Binary Categorical Enum Struct Array(Int64) | dtype=Int64, eager=false | allowed Int64 counted
+* - List(*) Int8 Binary Categorical Enum Struct Array(Int64) | dtype=Int8, eager=false | allowed Int8 counted
 * - List(*) String Duration Array(Int64) | dtype=String, eager=false | allowed String counted
-* - List(*) UInt128 Binary Struct Array(Int64) | dtype=UInt128, eager=false | allowed UInt128 counted
-* - List(*) UInt16 Binary Struct Array(Int64) | dtype=UInt16, eager=false | allowed UInt16 counted
-* - List(*) UInt32 Binary Struct Array(Int64) | dtype=UInt32, eager=false | allowed UInt32 counted
-* - List(*) UInt64 Binary Struct Array(Int64) | dtype=UInt64, eager=false | allowed UInt64 counted
-* - List(*) UInt8 Binary Struct Array(Int64) | dtype=UInt8, eager=false | allowed UInt8 counted
+* - List(*) UInt128 Binary Categorical Enum Struct Array(Int64) | dtype=UInt128, eager=false | allowed UInt128 counted
+* - List(*) UInt16 Binary Categorical Enum Struct Array(Int64) | dtype=UInt16, eager=false | allowed UInt16 counted
+* - List(*) UInt32 Binary Categorical Enum Struct Array(Int64) | dtype=UInt32, eager=false | allowed UInt32 counted
+* - List(*) UInt64 Binary Categorical Enum Struct Array(Int64) | dtype=UInt64, eager=false | allowed UInt64 counted
+* - List(*) UInt8 Binary Categorical Enum Struct Array(Int64) | dtype=UInt8, eager=false | allowed UInt8 counted
 * | dtype=Binary, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | dtype=Boolean, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Categorical, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | dtype=Date, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | dtype=Datetime(us), eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | dtype=Datetime(us, UTC), eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | dtype=Duration(us), eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Enum, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | dtype=Float16, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | dtype=Float32, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | dtype=Float64, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
@@ -39,10 +41,12 @@
 * | dtype=UInt8, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 Array(Int64) | dtype=Binary, eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Binary')
 Array(Int64) | dtype=Boolean, eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Boolean')
+Array(Int64) | dtype=Categorical, eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Categorical')
 Array(Int64) | dtype=Date, eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Date')
 Array(Int64) | dtype=Datetime(us), eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs')')
 Array(Int64) | dtype=Datetime(us, UTC), eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs', 'UTC')')
 Array(Int64) | dtype=Duration(us), eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Duration('μs')')
+Array(Int64) | dtype=Enum, eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Enum([...])')
 Array(Int64) | dtype=Float16, eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float16')
 Array(Int64) | dtype=Float32, eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float32')
 Array(Int64) | dtype=Float64, eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
@@ -61,10 +65,12 @@ Array(Int64) | dtype=UInt64, eager=false | refused rows: cannot cast Array type 
 Array(Int64) | dtype=UInt8, eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt8')
 Binary | dtype=Binary, eager=false | allowed {R} counted
 Binary | dtype=Boolean, eager=false | refused schema: casting from BinaryView to Boolean not supported
+Binary | dtype=Categorical, eager=false | refused schema: casting from BinaryView to UInt32 not supported
 Binary | dtype=Date, eager=false | refused schema: casting from BinaryView to Int32 not supported
 Binary | dtype=Datetime(us), eager=false | refused schema: casting from BinaryView to Int64 not supported
 Binary | dtype=Datetime(us, UTC), eager=false | refused schema: casting from BinaryView to Int64 not supported
 Binary | dtype=Duration(us), eager=false | refused schema: casting from BinaryView to Int64 not supported
+Binary | dtype=Enum, eager=false | refused schema: casting from BinaryView to UInt8 not supported
 Binary | dtype=Float16, eager=false | refused schema: casting from BinaryView to Float16 not supported
 Binary | dtype=Float32, eager=false | refused schema: casting from BinaryView to Float32 not supported
 Binary | dtype=Float64, eager=false | refused schema: casting from BinaryView to Float64 not supported
@@ -82,9 +88,37 @@ Binary | dtype=UInt32, eager=false | refused schema: casting from BinaryView to 
 Binary | dtype=UInt64, eager=false | refused schema: casting from BinaryView to UInt64 not supported
 Binary | dtype=UInt8, eager=false | refused schema: casting from BinaryView to UInt8 not supported
 Boolean | dtype=Boolean, eager=false | allowed {R} counted
+Boolean | dtype=Categorical, eager=false | refused schema: cannot cast {R} to Categorical
+Boolean | dtype=Enum, eager=false | refused schema: cannot cast {R} to Categorical
+Categorical Enum | dtype=Binary, eager=false | refused schema: cannot cast categorical types to Binary
+Categorical Enum | dtype=Boolean, eager=false | refused schema: cannot cast categorical types to Boolean
+Categorical Enum | dtype=Date, eager=false | refused schema: cannot cast categorical types to Date
+Categorical Enum | dtype=Datetime(us), eager=false | refused schema: cannot cast categorical types to Datetime('μs')
+Categorical Enum | dtype=Datetime(us, UTC), eager=false | refused schema: cannot cast categorical types to Datetime('μs', 'UTC')
+Categorical Enum | dtype=Duration(us), eager=false | refused schema: cannot cast categorical types to Duration('μs')
+Categorical Enum | dtype=Float16, eager=false | refused schema: cannot cast categorical types to Float16
+Categorical Enum | dtype=Float32, eager=false | refused schema: cannot cast categorical types to Float32
+Categorical Enum | dtype=Float64, eager=false | refused schema: cannot cast categorical types to Float64
+Categorical Enum | dtype=List(Int64), eager=false | refused schema: cannot cast categorical types to List(Int64)
+Categorical Enum | dtype=List(String), eager=false | refused schema: cannot cast categorical types to List(String)
+Categorical Enum | dtype=Null, eager=false | refused schema: cannot cast categorical types to Null
+Categorical Enum | dtype=Time, eager=false | refused schema: cannot cast categorical types to Time
+Categorical | dtype=Categorical, eager=false | allowed {R} counted
+Categorical | dtype=Int128, eager=false | refused schema: cannot cast categorical types to Int128. Instead of `.cast(Int128)`, use `.{r}.physical()`.
+Categorical | dtype=Int16, eager=false | refused schema: cannot cast categorical types to Int16. Instead of `.cast(Int16)`, use `.{r}.physical()`.
+Categorical | dtype=Int32, eager=false | refused schema: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.{r}.physical()`.
+Categorical | dtype=Int64, eager=false | refused schema: cannot cast categorical types to Int64. Instead of `.cast(Int64)`, use `.{r}.physical()`.
+Categorical | dtype=Int8, eager=false | refused schema: cannot cast categorical types to Int8. Instead of `.cast(Int8)`, use `.{r}.physical()`.
+Categorical | dtype=UInt128, eager=false | refused schema: cannot cast categorical types to UInt128. Instead of `.cast(UInt128)`, use `.{r}.physical()`.
+Categorical | dtype=UInt16, eager=false | refused schema: cannot cast categorical types to UInt16. Instead of `.cast(UInt16)`, use `.{r}.physical()`.
+Categorical | dtype=UInt32, eager=false | refused schema: cannot cast categorical types to UInt32. Instead of `.cast(UInt32)`, use `.{r}.physical()`.
+Categorical | dtype=UInt64, eager=false | refused schema: cannot cast categorical types to UInt64. Instead of `.cast(UInt64)`, use `.{r}.physical()`.
+Categorical | dtype=UInt8, eager=false | refused schema: cannot cast categorical types to UInt8. Instead of `.cast(UInt8)`, use `.{r}.physical()`.
 Date Decimal | dtype=Duration(us), eager=false | refused schema: casting from {R} to Duration('μs') not supported
 Date Decimal | dtype=Time, eager=false | refused schema: casting from {R} to Time not supported
 Date Time Decimal | dtype=Binary, eager=false | refused schema: casting from {R} to Binary not supported
+Date Time Decimal | dtype=Categorical, eager=false | refused schema: casting from {R} to Categorical not supported
+Date Time Decimal | dtype=Enum, eager=false | refused schema: casting from {R} to Enum([...]) not supported
 Date Time Decimal | dtype=List(Int64), eager=false | refused schema: casting from {R} to List(Int64) not supported
 Date Time Decimal | dtype=List(String), eager=false | refused schema: casting from {R} to List(String) not supported
 Date Time Decimal | dtype=Null, eager=false | refused schema: casting from {R} to Null not supported
@@ -92,15 +126,19 @@ Date Time | dtype=Boolean, eager=false | refused schema: casting from {R} to Boo
 Date | dtype=Date, eager=false | allowed {R} counted
 Datetime | dtype=Binary, eager=false | refused schema: casting from Datetime('μs') to Binary not supported
 Datetime | dtype=Boolean, eager=false | refused schema: casting from Datetime('μs') to Boolean not supported
+Datetime | dtype=Categorical, eager=false | refused schema: casting from Datetime('μs') to Categorical not supported
 Datetime | dtype=Datetime(us), eager=false | allowed {R} counted
 Datetime | dtype=Duration(us), eager=false | refused schema: casting from Datetime('μs') to Duration('μs') not supported
+Datetime | dtype=Enum, eager=false | refused schema: casting from Datetime('μs') to Enum([...]) not supported
 Datetime | dtype=List(Int64), eager=false | refused schema: casting from Datetime('μs') to List(Int64) not supported
 Datetime | dtype=List(String), eager=false | refused schema: casting from Datetime('μs') to List(String) not supported
 Datetime | dtype=Null, eager=false | refused schema: casting from Datetime('μs') to Null not supported
 DatetimeZoned | dtype=Binary, eager=false | refused schema: casting from Datetime('μs', 'UTC') to Binary not supported
 DatetimeZoned | dtype=Boolean, eager=false | refused schema: casting from Datetime('μs', 'UTC') to Boolean not supported
+DatetimeZoned | dtype=Categorical, eager=false | refused schema: casting from Datetime('μs', 'UTC') to Categorical not supported
 DatetimeZoned | dtype=Datetime(us, UTC), eager=false | allowed {R} counted
 DatetimeZoned | dtype=Duration(us), eager=false | refused schema: casting from Datetime('μs', 'UTC') to Duration('μs') not supported
+DatetimeZoned | dtype=Enum, eager=false | refused schema: casting from Datetime('μs', 'UTC') to Enum([...]) not supported
 DatetimeZoned | dtype=List(Int64), eager=false | refused schema: casting from Datetime('μs', 'UTC') to List(Int64) not supported
 DatetimeZoned | dtype=List(String), eager=false | refused schema: casting from Datetime('μs', 'UTC') to List(String) not supported
 DatetimeZoned | dtype=Null, eager=false | refused schema: casting from Datetime('μs', 'UTC') to Null not supported
@@ -108,15 +146,28 @@ Decimal | dtype=Datetime(us), eager=false | refused schema: casting from {R} to 
 Decimal | dtype=Datetime(us, UTC), eager=false | refused schema: casting from {R} to Datetime('μs', 'UTC') not supported
 Duration | dtype=Binary, eager=false | refused schema: casting from Duration('μs') to Binary not supported
 Duration | dtype=Boolean, eager=false | refused schema: casting from Duration('μs') to Boolean not supported
+Duration | dtype=Categorical, eager=false | refused schema: casting from Duration('μs') to Categorical not supported
 Duration | dtype=Date, eager=false | refused schema: casting from Duration('μs') to Date not supported
 Duration | dtype=Datetime(us), eager=false | refused schema: casting from Duration('μs') to Datetime('μs') not supported
 Duration | dtype=Datetime(us, UTC), eager=false | refused schema: casting from Duration('μs') to Datetime('μs', 'UTC') not supported
 Duration | dtype=Duration(us), eager=false | allowed {R} counted
+Duration | dtype=Enum, eager=false | refused schema: casting from Duration('μs') to Enum([...]) not supported
 Duration | dtype=List(Int64), eager=false | refused schema: casting from Duration('μs') to List(Int64) not supported
 Duration | dtype=List(String), eager=false | refused schema: casting from Duration('μs') to List(String) not supported
 Duration | dtype=Null, eager=false | refused schema: casting from Duration('μs') to Null not supported
 Duration | dtype=String, eager=false | refused schema: casting from Duration('μs') to String not supported
 Duration | dtype=Time, eager=false | refused schema: casting from Duration('μs') to Time not supported
+Enum | dtype=Enum, eager=false | allowed {R} counted
+Enum | dtype=Int128, eager=false | refused schema: cannot cast categorical types to Int128. Instead of `.cast(Int128)`, use `.cat.physical()`.
+Enum | dtype=Int16, eager=false | refused schema: cannot cast categorical types to Int16. Instead of `.cast(Int16)`, use `.cat.physical()`.
+Enum | dtype=Int32, eager=false | refused schema: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.cat.physical()`.
+Enum | dtype=Int64, eager=false | refused schema: cannot cast categorical types to Int64. Instead of `.cast(Int64)`, use `.cat.physical()`.
+Enum | dtype=Int8, eager=false | refused schema: cannot cast categorical types to Int8. Instead of `.cast(Int8)`, use `.cat.physical()`.
+Enum | dtype=UInt128, eager=false | refused schema: cannot cast categorical types to UInt128. Instead of `.cast(UInt128)`, use `.cat.physical()`.
+Enum | dtype=UInt16, eager=false | refused schema: cannot cast categorical types to UInt16. Instead of `.cast(UInt16)`, use `.cat.physical()`.
+Enum | dtype=UInt32, eager=false | refused schema: cannot cast categorical types to UInt32. Instead of `.cast(UInt32)`, use `.cat.physical()`.
+Enum | dtype=UInt64, eager=false | refused schema: cannot cast categorical types to UInt64. Instead of `.cast(UInt64)`, use `.cat.physical()`.
+Enum | dtype=UInt8, eager=false | refused schema: cannot cast categorical types to UInt8. Instead of `.cast(UInt8)`, use `.cat.physical()`.
 Float16 | dtype=Float16, eager=false | allowed {R} counted
 Float32 | dtype=Float32, eager=false | allowed {R} counted
 Float64 | dtype=Float64, eager=false | allowed {R} counted
@@ -130,6 +181,8 @@ Int* UInt* Float* Null Decimal | dtype=Boolean, eager=false | allowed Boolean co
 Int* UInt* Float* String Binary Boolean | dtype=Null, eager=false | allowed Null counted
 Int* UInt* Float* String Boolean Null | dtype=Binary, eager=false | allowed Binary counted
 Int* UInt* Float* String Boolean Time Null | dtype=Duration(us), eager=false | allowed Duration(us) counted
+Int* UInt* Float* | dtype=Categorical, eager=false | refused schema: casting from {r} to cat is not supported. Instead of `.cast(Categorical`, use `.cat.to(Categorical)`.
+Int* UInt* Float* | dtype=Enum, eager=false | refused schema: casting from {r} to enum is not supported. Instead of `.cast(Enum([...])`, use `.cat.to(Enum([...]))`.
 Int128 | dtype=Int128, eager=false | allowed {R} counted
 Int16 | dtype=Int16, eager=false | allowed {R} counted
 Int32 | dtype=Int32, eager=false | allowed {R} counted
@@ -137,10 +190,12 @@ Int64 | dtype=Int64, eager=false | allowed {R} counted
 Int8 | dtype=Int8, eager=false | allowed {R} counted
 List(Int64) | dtype=Binary, eager=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Binary')
 List(Int64) | dtype=Boolean, eager=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Boolean')
+List(Int64) | dtype=Categorical, eager=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Categorical')
 List(Int64) | dtype=Date, eager=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Date')
 List(Int64) | dtype=Datetime(us), eager=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Datetime('μs')')
 List(Int64) | dtype=Datetime(us, UTC), eager=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Datetime('μs', 'UTC')')
 List(Int64) | dtype=Duration(us), eager=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Duration('μs')')
+List(Int64) | dtype=Enum, eager=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Enum([...])')
 List(Int64) | dtype=Float16, eager=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float16')
 List(Int64) | dtype=Float32, eager=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float32')
 List(Int64) | dtype=Float64, eager=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
@@ -160,10 +215,12 @@ List(Int64) | dtype=UInt64, eager=false | refused rows: cannot cast List type (i
 List(Int64) | dtype=UInt8, eager=false | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt8')
 List(String) | dtype=Binary, eager=false | refused rows: cannot cast List type (inner: 'String', to: 'Binary')
 List(String) | dtype=Boolean, eager=false | refused rows: cannot cast List type (inner: 'String', to: 'Boolean')
+List(String) | dtype=Categorical, eager=false | refused rows: cannot cast List type (inner: 'String', to: 'Categorical')
 List(String) | dtype=Date, eager=false | refused rows: cannot cast List type (inner: 'String', to: 'Date')
 List(String) | dtype=Datetime(us), eager=false | refused rows: cannot cast List type (inner: 'String', to: 'Datetime('μs')')
 List(String) | dtype=Datetime(us, UTC), eager=false | refused rows: cannot cast List type (inner: 'String', to: 'Datetime('μs', 'UTC')')
 List(String) | dtype=Duration(us), eager=false | refused rows: cannot cast List type (inner: 'String', to: 'Duration('μs')')
+List(String) | dtype=Enum, eager=false | refused rows: cannot cast List type (inner: 'String', to: 'Enum([...])')
 List(String) | dtype=Float16, eager=false | refused rows: cannot cast List type (inner: 'String', to: 'Float16')
 List(String) | dtype=Float32, eager=false | refused rows: cannot cast List type (inner: 'String', to: 'Float32')
 List(String) | dtype=Float64, eager=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
@@ -184,6 +241,8 @@ List(String) | dtype=UInt8, eager=false | refused rows: cannot cast List type (i
 Null List(Int64) Array(Int64) | dtype=List(String), eager=false | allowed List(String) counted
 Null List(String) Array(Int64) | dtype=List(Int64), eager=false | allowed List(Int64) counted
 Null | dtype=Null, eager=false | allowed {R} counted
+String Categorical Null | dtype=Enum, eager=false | allowed Enum counted
+String Enum Null | dtype=Categorical, eager=false | allowed Categorical counted
 String | dtype=Boolean, eager=false | refused schema: casting from Utf8View to Boolean not supported
 String | dtype=Date, eager=false | refused schema: casting from string to date is not supported. It was removed in Polars 2.0. Use `{r}.to_date()` instead.
 String | dtype=Datetime(us), eager=false | refused schema: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `{r}.to_datetime()` instead.
@@ -194,10 +253,12 @@ String | dtype=String, eager=false | allowed {R} counted
 String | dtype=Time, eager=false | refused schema: casting from string to time is not supported. It was removed in Polars 2.0. Use `{r}.to_time()` instead.
 Struct | dtype=Binary, eager=false | refused rows: the schema says Binary and the rows give Struct(x: Binary, y: Binary)
 Struct | dtype=Boolean, eager=false | refused rows: casting from Utf8View to Boolean not supported
+Struct | dtype=Categorical, eager=false | refused rows: casting from i64 to cat is not supported. Instead of `.cast(Categorical`, use `.cat.to(Categorical)`.
 Struct | dtype=Date, eager=false | refused rows: casting from string to date is not supported. It was removed in Polars 2.0. Use `str.to_date()` instead.
 Struct | dtype=Datetime(us), eager=false | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime()` instead.
 Struct | dtype=Datetime(us, UTC), eager=false | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime(..., "time_zone=UTC")` instead.
 Struct | dtype=Duration(us), eager=false | refused rows: the schema says Duration(us) and the rows give Struct(x: Duration(us), y: Duration(us))
+Struct | dtype=Enum, eager=false | refused rows: casting from i64 to enum is not supported. Instead of `.cast(Enum([...])`, use `.cat.to(Enum([...]))`.
 Struct | dtype=Float16, eager=false | refused rows: the schema says Float16 and the rows give Struct(x: Float16, y: Float16)
 Struct | dtype=Float32, eager=false | refused rows: the schema says Float32 and the rows give Struct(x: Float32, y: Float32)
 Struct | dtype=Float64, eager=false | refused rows: the schema says Float64 and the rows give Struct(x: Float64, y: Float64)

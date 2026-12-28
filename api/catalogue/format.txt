@@ -214,7 +214,7 @@
 #   decimal-scale-is-in-range: `scale` of `str.to_decimal` must be `0 <= scale <= 38`. Set `scale` to an integer in that range.
 #   duration-is-valid: A duration must be a valid duration string, such as `1d`, `2h30m` or `3i`, in bounds and accepted by its method, and `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit: correct it. In a window grouping, a duration must also be an integer count of the time unit of `index_column`, `every` and the `period` of `rolling` must be positive, and the `period` of `group_by_dynamic` must not be negative.
 #   element-dtype-is-implemented: On an `Array`, `arr.min`, `arr.max` and `reverse` need an integer or float inner dtype; `list.mean` takes no `List(Float16)`; and `list.set_union` and the other set methods take no inner dtypes with a `Struct` supertype, nor `Null` beside `Null`, `List` or `Array`. Cast the inner dtype.
-#   element-dtype-is-measured: This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Binary`, `Date` or `Datetime` only. Cast the inner dtype to one of them.
+#   element-dtype-is-measured: This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Binary`, `Categorical`, `Enum`, `Date` or `Datetime` only. Cast the inner dtype to one of them.
 #   element-only-in-pivot-aggregate: `pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.
 #   ewm-decay-is-valid: `ewm_mean`, `ewm_std`, `ewm_sum` and `ewm_var` take exactly one of `com >= 0`, `span >= 1`, `half_life > 0` and `0 < alpha <= 1`. Set one and remove the others.
 #   exclude-follows-a-selection: `exclude` must follow a selection of columns: `col`, `all`, `exclude`, `nth`, or `first` or `last` without names. Exclude the columns from the selection, before any other method.
@@ -246,7 +246,7 @@
 #   ignored-extra-columns-are-truncated: `truncate_ragged_lines` must not be `False` beside `extra_columns` at `ignore`, because Python refuses the two together: a line with a column to ignore is a line with more fields. Remove `truncate_ragged_lines`, or write `True`.
 #   infer-schema-length-is-bounded: `infer_schema_length` of `scan_csv` must be at most `1_000_000`, because Polars reserves memory for that many rows before it reads the file. Write a smaller integer, or `None` to read every row.
 #   infer-schema-length-is-positive: `infer_schema_length` of `scan_ndjson` must be `n >= 1` or `None`, because Python refuses a smaller integer, beside `schema` too. Write a positive integer, or `None` to read every line.
-#   integer-base-fits-thirty-two-bits: `base` of `str.to_integer`, given as a literal, must be `0 <= base <= 2^32 - 1`. Set `base` to an integer in that range.
+#   integer-base-is-in-range: `base` of `str.to_integer`, given as a literal, must be `2 <= base <= 36`. Set `base` to an integer in that range.
 #   is-in-takes-a-list: `other` of `is_in` must be a `List` or `Array` one level deeper than the expression. Implode it, or give a list literal.
 #   item-takes-one-value: `item` takes exactly one value, or none with `allow_empty=True`. Reduce the expression to one value, as `first` does.
 #   join-key-names-are-not-repeated: A join must not pair the same two key names twice. Remove the repeated pair, or add a renamed column with `with_columns` in a step before the join.
@@ -313,6 +313,9 @@
 #   scientific-decimal-comma-needs-a-precision: `float_precision` must be set where `float_scientific` and `decimal_comma` are both `True`, because Polars then writes each float after the text of the floats before it. Set `float_precision`, or remove `float_scientific`.
 #   seed-is-unsigned: `seed` must be an integer `>= 0`. Set `seed` to such an integer, or remove it.
 #   shift-fill-meets-the-shifted-dtype: `fill_value` of `shift` must have a supertype with the shifted dtype, which an integer or float literal without an explicit dtype lacks with a nested, `Binary`, `Categorical` or `Enum` dtype. Cast it to the shifted dtype, or remove it.
+#   categories-are-the-same: Two `Categorical` or `Enum` values that are put in one dtype, compared or joined must have the same categories. Cast one of them to `String`, or to the dtype of the other.
+#   enum-literal-is-a-category: A string literal that is cast to an `Enum` must be one of its categories. Write a category, or cast the `Enum` to `String`.
+#   enum-fill-takes-no-string-literal: `fill_null`, `coalesce` and a `shift` of a list take no `String` literal where an `Enum` is filled, because Polars plans another dtype than it gives. Write the literal with the `Enum` dtype, or cast the `Enum` to `String`.
 #   size-in-rows-fits-the-index: `row_group_size` and `record_batch_size` must be `0 <= n <= 2^32 - 1`, because Polars counts the rows of a row group and of a record batch in a `UInt32`. Write an integer in that range, or remove the argument.
 #   strptime-dtype-is-a-time: `dtype` of `str.strptime` must be `Date`, `Datetime` or `Time`. Set it to one of them.
 #   struct-arithmetic-needs-numbers: `abs`, `neg`, `sign`, `clip` and `pow` take no `Struct`, and `+`, `-`, `*`, `/`, `//`, `%` and `truncdiv` take no `List` after a `Struct`, nor a numeric or `Boolean` operand beside a `Struct` with a `String`, `Binary`, `Date`, `Datetime` or `Time` field. Apply the operation to a field with `struct.field`.

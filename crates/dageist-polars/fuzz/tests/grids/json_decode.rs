@@ -62,8 +62,6 @@ use polars::prelude::{
 use polars_core::query_result::QueryResult;
 use serde_json::{Value, json};
 
-use super::rolling::NO_CLASS;
-
 const DECODE: &str = "Expr.str.json_decode";
 
 /// Every refusal of the walk and of Polars answers, each cell runs its rows, the class the walk
@@ -121,7 +119,7 @@ fn targets_named(labels: Option<&[&str]>) -> Choices<String> {
 
 fn targets() -> Choices<String> {
     targets_named(None).leave_out(
-        "an array, a struct, a decimal, a categorical or an enum",
+        "an array, a struct or a decimal",
         "a document holds no word for the dtype, so no call gives it",
     )
 }
@@ -1258,16 +1256,6 @@ fn known_of_receivers_in_contexts() -> Vec<Known<Kind>> {
         )
         .saying(refused),
     );
-    known.push(
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of("receiver", NO_CLASS),
-            "the tables have no class for `Categorical` or `Enum`, so the walk cannot \
-             tell what a call gives of one or whether it takes it, where Polars does not evaluate \
-             the call and takes it (#237)",
-        )
-        .saying("is not known"),
-    );
     known
 }
 
@@ -1322,6 +1310,15 @@ fn known_of_strings() -> Vec<Known<Kind>> {
              values decide it. The cells and their count depend on how many threads Polars has",
         )
         .saying("error deserializing JSON: error deserializing value"),
+    );
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of("target", ["Enum", "Enum reversed"]),
+            "a string holds a value that is no category of the `Enum`, which Polars refuses at \
+             execution: the walk reads no JSON, so the values decide it",
+        )
+        .saying("to `enum` failed"),
     );
     let mut no_array = NOT_ONE_VALUE.to_vec();
     no_array.extend(["a string that is no JSON", "a literal that is no JSON"]);
@@ -1626,9 +1623,11 @@ fn written(read: &Series) -> Vec<String> {
 /// only, and which hold no null. Then the first of them and the second of them three times, and
 /// three nulls. Three nulls alone where `word` reads no such strings.
 fn control_columns(word: &str) -> Vec<Series> {
-    let boolean = dtype_of(word) == Some(DataType::Boolean);
+    // A `Boolean` has two values, and so have these `Enum`s, of two categories.
+    let two_values = matches!(dtype_of(word), Some(DataType::Boolean | DataType::Enum(..)));
     let distinct = [
         ["1", "2", "3"],
+        [r#""1""#, r#""3""#, r#""1""#],
         ["true", "false", "true"],
         [r#""a""#, r#""b""#, r#""c""#],
         [
@@ -1652,7 +1651,8 @@ fn control_columns(word: &str) -> Vec<Series> {
         let no_null = !values.iter().any(|value| value.contains("null"));
         values.sort();
         values.dedup();
-        (no_null && (values.len() == 3 || (boolean && values.len() == 2))).then_some((held, read))
+        (no_null && (values.len() == 3 || (two_values && values.len() == 2)))
+            .then_some((held, read))
     });
     let mut columns = Vec::new();
     if let Some(([first, second, _], read)) = distinct {
@@ -1675,6 +1675,7 @@ fn control_literals(word: &str) -> Vec<&'static str> {
         "true",
         "false",
         r#""a""#,
+        r#""1""#,
         r#""2024-01-02T03:04:05""#,
         "[1]",
         r#"["a"]"#,

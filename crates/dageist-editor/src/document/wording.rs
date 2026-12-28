@@ -133,6 +133,15 @@ fn dtype_python(dtype: &Dtype) -> Option<String> {
             return Some(format!("pl.Duration(time_unit='{}')", unit.to_ascii()));
         }
         Dtype::List(inner) => return Some(format!("pl.List({})", dtype_python(inner)?)),
+        Dtype::Categorical(categories) if categories.is_global() => "Categorical",
+        Dtype::Enum(categories) => {
+            let written: Vec<String> = categories
+                .listed()?
+                .iter()
+                .map(|category| string(category))
+                .collect();
+            return Some(format!("pl.Enum(categories=[{}])", written.join(", ")));
+        }
         _ => return None,
     };
     Some(format!("pl.{simple}"))

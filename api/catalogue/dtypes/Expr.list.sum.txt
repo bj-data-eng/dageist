@@ -2,11 +2,13 @@
 * - List(*) Array(*) | - | refused schema: expected List or Array type, got dtype: {r}
 Array(*) | - | refused rows: invalid series dtype: expected `List`, got `{r}` for series with name `a`
 List(Binary) | - | refused rows: `sum` operation not supported for dtype `binary`
+List(Categorical) | - | refused rows: `sum` operation not supported for dtype `cat`
 List(Date) | - | refused rows: `sum` operation not supported for dtype `date`
 List(Datetime) | - | refused rows: `sum` operation not supported for dtype `datetime[μs]`
 List(DatetimeZoned) | - | refused rows: `sum` operation not supported for dtype `datetime[μs, UTC]`
 List(Decimal) | - | allowed Decimal(38, 2) many
 List(Duration) | - | allowed Duration(us) many
+List(Enum) | - | refused rows: `sum` operation not supported for dtype `enum`
 List(Float16) | - | allowed Float16 many
 List(Float32) | - | allowed Float32 many
 List(Float64) | - | allowed Float64 many

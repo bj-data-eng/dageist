@@ -10,16 +10,9 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, col_then, column_argument, document, expression_from,
-    schema, step,
+    FixtureEngine, RequestContext, call, categorical, col_then, column_argument, document,
+    enumeration, expression_from, schema, step,
 };
-
-fn opaque(name: &str) -> Dtype {
-    Dtype::Unclassified {
-        name: name.to_owned(),
-        display: name.to_lowercase(),
-    }
-}
 
 fn table() -> Schema {
     schema([
@@ -29,8 +22,8 @@ fn table() -> Schema {
         ("t", Dtype::Datetime(TimeUnit::Microseconds, None)),
         ("s", Dtype::String),
         ("b", Dtype::Boolean),
-        ("c", opaque("Categorical")),
-        ("e", opaque("Enum")),
+        ("c", categorical()),
+        ("e", enumeration()),
         ("x", Dtype::Binary),
         ("m0", Dtype::Decimal(38, 0)),
         ("m2", Dtype::Decimal(38, 2)),

@@ -22,6 +22,8 @@ export function dtypeName(dtype: DtypeView): string {
       return 'Datetime';
     case 'duration':
       return 'Duration';
+    case 'enum':
+      return 'Enum';
     case 'list':
       return 'List';
     default:
@@ -41,6 +43,8 @@ export function dtypeText(dtype: DtypeView): string {
     }
     case 'duration':
       return `${name}("${dtype.timeUnit}")`;
+    case 'enum':
+      return `${name}([${dtype.categories.map((category) => JSON.stringify(category)).join(', ')}])`;
     case 'list':
       return `${name}(${dtypeText(dtype.inner)})`;
     default:

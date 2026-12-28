@@ -97,6 +97,7 @@ pub struct dageist_editor::allowed::Chosen<'a>
 impl<'a> dageist_editor::allowed::Chosen<'a>
 pub const fn dageist_editor::allowed::Chosen<'a>::among_others(self, others: usize) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::following(self, unit: core::option::Option<dageist_engine_contract::types::TimeUnit>) -> Self
+pub const fn dageist_editor::allowed::Chosen<'a>::following_categories(self, categories: core::option::Option<&'a dageist_engine_contract::types::Dtype>) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::following_fields(self, fields: core::option::Option<&'a dageist_editor::allowed::Fields>) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::following_width(self, width: core::option::Option<usize>) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::giving(self, dtype: dageist_catalog::allowed::dtype::Representative) -> Self

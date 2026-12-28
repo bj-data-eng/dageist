@@ -1,4 +1,4 @@
-use dageist_engine_contract::{Dtype, Rule};
+use dageist_engine_contract::{Categories, Dtype, EnumCategories, Rule};
 
 use crate::allowed::ListElement::{self, Boolean, Float, Integer, Null, String};
 use crate::allowed::list_literal_dtype;
@@ -218,4 +218,21 @@ fn the_words_of_an_element_no_dtype_reads_are_pythons_only_where_python_says_the
         said(&[Null, String, Boolean], Dtype::Date),
         "a Boolean given as an element of `List(Date)`"
     );
+}
+
+#[test]
+fn a_string_is_an_element_of_a_list_of_a_categorical_or_an_enum() {
+    for dtype in [
+        Dtype::Categorical(Categories::global()),
+        Dtype::Enum(EnumCategories::listed_of(vec!["a".to_owned()])),
+    ] {
+        assert_eq!(
+            given(&[String, Null], dtype.clone()),
+            Ok(list_of(dtype.clone()))
+        );
+        assert_eq!(
+            given(&[Integer], dtype),
+            Err(Rule::TypedListElementsFitTheirDtype)
+        );
+    }
 }

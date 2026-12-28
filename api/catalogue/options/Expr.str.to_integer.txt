@@ -1,10 +1,12 @@
 = measured
 * - String | dtype=Binary | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 * - String | dtype=Boolean | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | dtype=Categorical | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 * - String | dtype=Date | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 * - String | dtype=Datetime(us) | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 * - String | dtype=Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 * - String | dtype=Duration(us) | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | dtype=Enum | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 * - String | dtype=Float16 | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 * - String | dtype=Float32 | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 * - String | dtype=Float64 | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
@@ -25,10 +27,12 @@
 * - String | dtype=UInt8 | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 String | dtype=Binary | refused rows: Invalid dtype Binary
 String | dtype=Boolean | refused rows: Invalid dtype Boolean
+String | dtype=Categorical | refused rows: Invalid dtype Categorical
 String | dtype=Date | refused rows: Invalid dtype Date
 String | dtype=Datetime(us) | refused rows: Invalid dtype Datetime('μs')
 String | dtype=Datetime(us, UTC) | refused rows: Invalid dtype Datetime('μs', 'UTC')
 String | dtype=Duration(us) | refused rows: Invalid dtype Duration('μs')
+String | dtype=Enum | refused rows: Invalid dtype Enum([...])
 String | dtype=Float16 | refused rows: Invalid dtype Float16
 String | dtype=Float32 | refused rows: Invalid dtype Float32
 String | dtype=Float64 | refused rows: Invalid dtype Float64

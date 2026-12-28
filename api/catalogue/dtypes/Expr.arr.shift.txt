@@ -1,23 +1,27 @@
 = - | all | -
-* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | - | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | - | refused schema: expected Array datatype for array operation, got: {R}
 Array(*) | - | allowed {R} many
 Datetime | - | refused schema: expected Array datatype for array operation, got: Datetime('μs')
 DatetimeZoned | - | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
 Duration | - | refused schema: expected Array datatype for array operation, got: Duration('μs')
+Enum | - | refused schema: expected Array datatype for array operation, got: {R}([...])
 List(Datetime) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
 List(DatetimeZoned) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
 List(Duration) | - | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+List(Enum) | - | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
 Struct | - | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})
 = n | all | all
-* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | * | refused schema: expected Array datatype for array operation, got: {R}
-Array(*) | * - List(*) Array(*) Binary Struct | allowed {R} many
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | * | refused schema: expected Array datatype for array operation, got: {R}
+Array(*) | * - List(*) Array(*) Binary Categorical Enum Struct | allowed {R} many
 Array(*) | Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int64')
 Array(*) | Array(Boolean) | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int64')
+Array(*) | Array(Categorical) | refused rows: cannot cast Array type (inner: 'Categorical', to: 'Int64')
 Array(*) | Array(Date) | refused rows: cannot cast Array type (inner: 'Date', to: 'Int64')
 Array(*) | Array(Datetime) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int64')
 Array(*) | Array(DatetimeZoned) | refused rows: cannot cast Array type (inner: 'Datetime('μs', 'UTC')', to: 'Int64')
 Array(*) | Array(Decimal) | refused rows: cannot cast Array type (inner: 'Decimal(10, 2)', to: 'Int64')
 Array(*) | Array(Duration) | refused rows: cannot cast Array type (inner: 'Duration('μs')', to: 'Int64')
+Array(*) | Array(Enum) | refused rows: cannot cast Array type (inner: 'Enum([...])', to: 'Int64')
 Array(*) | Array(Float16) | refused rows: cannot cast Array type (inner: 'Float16', to: 'Int64')
 Array(*) | Array(Float32) | refused rows: cannot cast Array type (inner: 'Float32', to: 'Int64')
 Array(*) | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int64')
@@ -35,13 +39,16 @@ Array(*) | Array(UInt32) | refused rows: cannot cast Array type (inner: 'UInt32'
 Array(*) | Array(UInt64) | refused rows: cannot cast Array type (inner: 'UInt64', to: 'Int64')
 Array(*) | Array(UInt8) | refused rows: cannot cast Array type (inner: 'UInt8', to: 'Int64')
 Array(*) | Binary | refused rows: casting from BinaryView to Int64 not supported
+Array(*) | Categorical Enum | refused rows: cannot cast categorical types to Int64. Instead of `.cast(Int64)`, use `.cat.physical()`.
 Array(*) | List(Binary) | refused rows: cannot cast List type (inner: 'Binary', to: 'Int64')
 Array(*) | List(Boolean) | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int64')
+Array(*) | List(Categorical) | refused rows: cannot cast List type (inner: 'Categorical', to: 'Int64')
 Array(*) | List(Date) | refused rows: cannot cast List type (inner: 'Date', to: 'Int64')
 Array(*) | List(Datetime) | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int64')
 Array(*) | List(DatetimeZoned) | refused rows: cannot cast List type (inner: 'Datetime('μs', 'UTC')', to: 'Int64')
 Array(*) | List(Decimal) | refused rows: cannot cast List type (inner: 'Decimal(10, 2)', to: 'Int64')
 Array(*) | List(Duration) | refused rows: cannot cast List type (inner: 'Duration('μs')', to: 'Int64')
+Array(*) | List(Enum) | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'Int64')
 Array(*) | List(Float16) | refused rows: cannot cast List type (inner: 'Float16', to: 'Int64')
 Array(*) | List(Float32) | refused rows: cannot cast List type (inner: 'Float32', to: 'Int64')
 Array(*) | List(Float64) | refused rows: cannot cast List type (inner: 'Float64', to: 'Int64')
@@ -62,7 +69,9 @@ Array(*) | Struct | refused rows: invalid series dtype: expected `Int64`, got `{
 Datetime | * | refused schema: expected Array datatype for array operation, got: Datetime('μs')
 DatetimeZoned | * | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
 Duration | * | refused schema: expected Array datatype for array operation, got: Duration('μs')
+Enum | * | refused schema: expected Array datatype for array operation, got: {R}([...])
 List(Datetime) | * | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
 List(DatetimeZoned) | * | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
 List(Duration) | * | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+List(Enum) | * | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
 Struct | * | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

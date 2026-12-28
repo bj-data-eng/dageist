@@ -2,21 +2,23 @@
 * - Date Datetime DatetimeZoned | - | refused rows: `round` operation not supported for dtype `{r}` (expected: date/datetime)
 Date Datetime DatetimeZoned | - | allowed {R} many
 = day | measured | measured
-* - Date Datetime DatetimeZoned | * - List(*) String Binary Struct Array(Int64) | refused rows: `round` operation not supported for dtype `{r}` (expected: date/datetime)
+* - Date Datetime DatetimeZoned | * - List(*) String Binary Categorical Enum Struct Array(Int64) | refused rows: `round` operation not supported for dtype `{r}` (expected: date/datetime)
 * | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int8')
 * | Binary | refused rows: casting from BinaryView to Int8 not supported
+* | Categorical Enum | refused rows: cannot cast categorical types to Int8. Instead of `.cast(Int8)`, use `.cat.physical()`.
 * | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int8')
 * | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int8')
 * | String | refused rows: conversion from `{a}` to `i8` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
 * | Struct | refused rows: conversion from `{a}` to `{a}` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
-Date Datetime DatetimeZoned | * - List(*) String Binary Boolean Struct Array(Int64) | allowed {R} many
+Date Datetime DatetimeZoned | * - List(*) String Binary Categorical Enum Boolean Struct Array(Int64) | allowed {R} many
 Date Datetime DatetimeZoned | Boolean | refused rows: Invalid date components (1970, 1, 0) supplied
 = hour | measured | measured
 * - Date Datetime DatetimeZoned | * | refused rows: `round` operation not supported for dtype `{r}` (expected: date/datetime)
 Date | * | allowed {R} many
-Datetime DatetimeZoned | * - List(*) String Binary Struct Array(Int64) | allowed {R} many
+Datetime DatetimeZoned | * - List(*) String Binary Categorical Enum Struct Array(Int64) | allowed {R} many
 Datetime DatetimeZoned | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int8')
 Datetime DatetimeZoned | Binary | refused rows: casting from BinaryView to Int8 not supported
+Datetime DatetimeZoned | Categorical Enum | refused rows: cannot cast categorical types to Int8. Instead of `.cast(Int8)`, use `.cat.physical()`.
 Datetime DatetimeZoned | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int8')
 Datetime DatetimeZoned | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int8')
 Datetime DatetimeZoned | String | refused rows: conversion from `{a}` to `i8` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
@@ -24,9 +26,10 @@ Datetime DatetimeZoned | Struct | refused rows: conversion from `{a}` to `{a}` f
 = microsecond | measured | measured
 * - Date Datetime DatetimeZoned | * | refused rows: `round` operation not supported for dtype `{r}` (expected: date/datetime)
 Date | * | allowed {R} many
-Datetime DatetimeZoned | * - List(*) String Binary Struct Array(Int64) | allowed {R} many
+Datetime DatetimeZoned | * - List(*) String Binary Categorical Enum Struct Array(Int64) | allowed {R} many
 Datetime DatetimeZoned | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
 Datetime DatetimeZoned | Binary | refused rows: casting from BinaryView to Int32 not supported
+Datetime DatetimeZoned | Categorical Enum | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.cat.physical()`.
 Datetime DatetimeZoned | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
 Datetime DatetimeZoned | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
 Datetime DatetimeZoned | String | refused rows: conversion from `{a}` to `i32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
@@ -34,40 +37,44 @@ Datetime DatetimeZoned | Struct | refused rows: conversion from `{a}` to `{a}` f
 = minute | measured | measured
 * - Date Datetime DatetimeZoned | * | refused rows: `round` operation not supported for dtype `{r}` (expected: date/datetime)
 Date | * | allowed {R} many
-Datetime DatetimeZoned | * - List(*) String Binary Struct Array(Int64) | allowed {R} many
+Datetime DatetimeZoned | * - List(*) String Binary Categorical Enum Struct Array(Int64) | allowed {R} many
 Datetime DatetimeZoned | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int8')
 Datetime DatetimeZoned | Binary | refused rows: casting from BinaryView to Int8 not supported
+Datetime DatetimeZoned | Categorical Enum | refused rows: cannot cast categorical types to Int8. Instead of `.cast(Int8)`, use `.cat.physical()`.
 Datetime DatetimeZoned | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int8')
 Datetime DatetimeZoned | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int8')
 Datetime DatetimeZoned | String | refused rows: conversion from `{a}` to `i8` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
 Datetime DatetimeZoned | Struct | refused rows: conversion from `{a}` to `{a}` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
 = month | measured | measured
-* - Date Datetime DatetimeZoned | * - List(*) String Binary Struct Array(Int64) | refused rows: `round` operation not supported for dtype `{r}` (expected: date/datetime)
+* - Date Datetime DatetimeZoned | * - List(*) String Binary Categorical Enum Struct Array(Int64) | refused rows: `round` operation not supported for dtype `{r}` (expected: date/datetime)
 * | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int8')
 * | Binary | refused rows: casting from BinaryView to Int8 not supported
+* | Categorical Enum | refused rows: cannot cast categorical types to Int8. Instead of `.cast(Int8)`, use `.cat.physical()`.
 * | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int8')
 * | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int8')
 * | String | refused rows: conversion from `{a}` to `i8` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
 * | Struct | refused rows: conversion from `{a}` to `{a}` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
-Date Datetime DatetimeZoned | * - List(*) String Binary Boolean Struct Array(Int64) | allowed {R} many
+Date Datetime DatetimeZoned | * - List(*) String Binary Categorical Enum Boolean Struct Array(Int64) | allowed {R} many
 Date | Boolean | refused rows: Invalid {r} components (1970, 0, 4) supplied
 Datetime DatetimeZoned | Boolean | refused rows: Invalid date components (1970, 0, 1) supplied
 = second | measured | measured
 * - Date Datetime DatetimeZoned | * | refused rows: `round` operation not supported for dtype `{r}` (expected: date/datetime)
 Date | * | allowed {R} many
-Datetime DatetimeZoned | * - List(*) String Binary Struct Array(Int64) | allowed {R} many
+Datetime DatetimeZoned | * - List(*) String Binary Categorical Enum Struct Array(Int64) | allowed {R} many
 Datetime DatetimeZoned | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int8')
 Datetime DatetimeZoned | Binary | refused rows: casting from BinaryView to Int8 not supported
+Datetime DatetimeZoned | Categorical Enum | refused rows: cannot cast categorical types to Int8. Instead of `.cast(Int8)`, use `.cat.physical()`.
 Datetime DatetimeZoned | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int8')
 Datetime DatetimeZoned | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int8')
 Datetime DatetimeZoned | String | refused rows: conversion from `{a}` to `i8` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
 Datetime DatetimeZoned | Struct | refused rows: conversion from `{a}` to `{a}` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
 = year | measured | measured
-* - Date Datetime DatetimeZoned | * - List(*) String Binary Struct Array(Int64) | refused rows: `round` operation not supported for dtype `{r}` (expected: date/datetime)
+* - Date Datetime DatetimeZoned | * - List(*) String Binary Categorical Enum Struct Array(Int64) | refused rows: `round` operation not supported for dtype `{r}` (expected: date/datetime)
 * | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
 * | Binary | refused rows: casting from BinaryView to Int32 not supported
+* | Categorical Enum | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.cat.physical()`.
 * | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
 * | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
 * | String | refused rows: conversion from `{a}` to `i32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
 * | Struct | refused rows: conversion from `{a}` to `{a}` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
-Date Datetime DatetimeZoned | * - List(*) String Binary Struct Array(Int64) | allowed {R} many
+Date Datetime DatetimeZoned | * - List(*) String Binary Categorical Enum Struct Array(Int64) | allowed {R} many

@@ -38,6 +38,7 @@ const WIRE: &[(&str, &[u8])] = &[
 const CONTRACT: &[(&str, &[u8])] = &[
     ("build_error.rs", include_bytes!("../build_error.rs")),
     ("call.rs", include_bytes!("../call.rs")),
+    ("categories.rs", include_bytes!("../categories.rs")),
     ("dtype.rs", include_bytes!("../dtype.rs")),
     ("engine.rs", include_bytes!("../engine.rs")),
     ("environment.rs", include_bytes!("../environment.rs")),

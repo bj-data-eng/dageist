@@ -8,7 +8,7 @@ use dageist_catalog::interval::range_interval;
 use dageist_catalog::{Entry, Kind, Role, parses_strings_to_temporal};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Call, Dtype, EngineError, Root, TimeUnit, TimeZonePolicy, Value, resolve_time_zone,
+    Call, Dtype, EngineError, Field, Root, TimeUnit, TimeZonePolicy, Value, resolve_time_zone,
 };
 use std::borrow::Cow;
 
@@ -215,10 +215,11 @@ impl Supertype {
         table: Option<&ResultDtype>,
     ) -> Option<ResultDtype> {
         let has_a_part = super::gathered::has_a_part;
-        match (function, table?.dtype()?) {
+        let table = table?;
+        match (function, table.shape()?) {
             ("polars.concat_arr", Dtype::Array(element, _)) if !has_a_part(element) => {
                 Self::gathered_width(arguments)
-                    .map(|width| ResultDtype::of_dtype(Dtype::Array(element.clone(), width)))
+                    .map(|width| table.of_shape(Dtype::Array(element.clone(), width)))
             }
             ("polars.concat_list", Dtype::List(inner)) => match &**inner {
                 Dtype::Array(element, _) if !has_a_part(element) => {
@@ -229,10 +230,7 @@ impl Supertype {
                         .map(|operand| operand.width);
                     let first = widths.next()??;
                     widths.all(|width| width == Some(first)).then(|| {
-                        ResultDtype::of_dtype(Dtype::List(Box::new(Dtype::Array(
-                            element.clone(),
-                            first,
-                        ))))
+                        table.of_shape(Dtype::List(Box::new(Dtype::Array(element.clone(), first))))
                     })
                 }
                 _ => None,
@@ -304,6 +302,13 @@ pub(super) fn made_dtype(root: &Call, policy: TimeZonePolicy) -> Option<Dtype> {
         "polars.date" => Some(Dtype::Date),
         // The count of the table's rows is a count of one dtype, and so is the index of each row.
         "polars.len" | "polars.row_index" => Some(Dtype::UInt32),
+        // `repeat` casts its value to the dtype it is given, and `struct` casts its `Struct` to the
+        // schema it is given: the dtype named decides, whatever the values are.
+        "polars.repeat" => match root.argument("dtype") {
+            Some(Value::Dtype(dtype)) => Some(dtype.as_dtype().clone()),
+            _ => None,
+        },
+        "polars.struct" => struct_of_schema(root),
         // The one or the zero is made the dtype given, `Float64` where there is none.
         "polars.ones" | "polars.zeros" => Some(match root.argument("dtype") {
             Some(Value::Dtype(dtype)) => dtype.as_dtype().clone(),
@@ -361,6 +366,35 @@ pub(super) fn made_dtype(root: &Call, policy: TimeZonePolicy) -> Option<Dtype> {
         }),
         _ => None,
     }
+}
+
+/// The `Struct` of the fields that `schema` of `polars.struct` names, in its order, a name given
+/// twice by the later dtype, as a Python `dict` holds it. None where `schema` is left out or
+/// names no field, which Python reads as no `schema`.
+fn struct_of_schema(root: &Call) -> Option<Dtype> {
+    let Some(Value::Pairs(pairs)) = root.argument("schema") else {
+        return None;
+    };
+    let mut fields: Vec<(&str, &Dtype)> = Vec::new();
+    for (key, value) in pairs {
+        let (Value::Columns(names), Value::Dtype(dtype)) = (key, value) else {
+            continue;
+        };
+        for name in names {
+            match fields.iter_mut().find(|(held, _)| held == name) {
+                Some(field) => field.1 = dtype.as_dtype(),
+                None => fields.push((name, dtype.as_dtype())),
+            }
+        }
+    }
+    (!fields.is_empty()).then(|| {
+        Dtype::Struct(
+            fields
+                .into_iter()
+                .map(|(name, dtype)| Field::new(name, dtype.clone()))
+                .collect(),
+        )
+    })
 }
 
 /// The parts a `Datetime` is made of, which `polars.datetime` folds into a literal where all are.

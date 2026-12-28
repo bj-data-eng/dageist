@@ -210,17 +210,12 @@ pub(crate) fn forbids_scale(scale: i64) -> Option<String> {
     }
 }
 
-/// The words of why a literal base is refused whatever the string is: Polars casts it to `UInt32`,
-/// and no negative value or one above its range is one. A base of 0, of 1 or above 36 is not a base
-/// of an integer, which Polars refuses at execution where it parses a string and not before.
+/// The words of why a literal base is refused whatever the strings are: Polars parses an integer
+/// in a base `2 <= base <= 36` alone.
 #[must_use]
 pub(crate) fn forbids_base(base: i64) -> Option<String> {
-    (!(0..=i64::from(u32::MAX)).contains(&base)).then(|| {
-        format!(
-            "`base={base}` is out of bounds for `UInt32`, `0` to `{}`",
-            u32::MAX
-        )
-    })
+    (!(2..=36).contains(&base))
+        .then(|| format!("`base={base}` is out of the range `2 <= base <= 36`"))
 }
 
 /// Whether `entry` parses a string as a temporal value, by the dtype it makes or by its own: the
@@ -316,16 +311,17 @@ mod tests {
     }
 
     #[test]
-    fn a_negative_scale_one_above_the_precision_and_a_base_outside_32_bits_are_refused() {
+    fn a_negative_scale_one_above_the_precision_and_a_base_outside_2_to_36_are_refused() {
         assert!(forbids_scale(-1).is_some());
         assert!(forbids_scale(0).is_none());
         assert!(forbids_scale(38).is_none());
         assert!(forbids_scale(39).is_some());
-        assert!(forbids_base(-1).is_some());
-        assert!(forbids_base(0).is_none());
-        assert!(forbids_base(1).is_none());
-        assert!(forbids_base(4_294_967_295).is_none());
-        assert!(forbids_base(4_294_967_296).is_some());
+        for base in [i64::MIN, -1, 0, 1, 37, 4_294_967_296, i64::MAX] {
+            assert!(forbids_base(base).is_some(), "{base}");
+        }
+        for base in [2, 10, 36] {
+            assert!(forbids_base(base).is_none(), "{base}");
+        }
     }
 
     #[test]

@@ -84,6 +84,13 @@ impl FixtureEngine {
         self
     }
 
+    /// This engine, which also answers a cast of a literal by `reply`.
+    #[must_use]
+    pub fn casting(mut self, reply: CastLiteralReply) -> Self {
+        self.questions.cast_literal = Some(reply);
+        self
+    }
+
     /// An engine that fails on every question of the names a pattern matches.
     #[must_use]
     pub fn with_failing_matching() -> Self {

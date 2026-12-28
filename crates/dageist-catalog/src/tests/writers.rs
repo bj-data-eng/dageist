@@ -1,7 +1,9 @@
 //! The writer entries of the catalogue: the parameters each one offers and holds, and what their
 //! arguments are refused for.
 
-use dageist_engine_contract::{BuildError, Dtype, Field, Rule, TimeUnit};
+use dageist_engine_contract::{
+    BuildError, Categories, Dtype, EnumCategories, Field, Rule, TimeUnit,
+};
 
 use crate::allowed::{forbids_written, forbids_written_without_a_column};
 use crate::{Applies, ArgumentValue, ArgumentView, Held, Kind, entry, validate_arguments};
@@ -228,8 +230,8 @@ fn sink_csv_offers_what_writes_its_file_and_refuses_each_argument_it_holds_with_
     }
 }
 
-/// A CSV file holds no `List`, `Array`, `Struct` or `Duration`, and no dtype that the contract does
-/// not name apart from `Categorical` and `Enum`.
+/// A CSV file holds no `List`, `Array`, `Struct`, `Duration` or `Binary`, and no dtype that the
+/// contract does not name.
 #[test]
 fn sink_csv_refuses_each_dtype_that_polars_writes_no_value_of() {
     let unnamed = |name: &str| Dtype::Unclassified {
@@ -264,8 +266,8 @@ fn sink_csv_refuses_each_dtype_that_polars_writes_no_value_of() {
         Dtype::Date,
         Dtype::Time,
         Dtype::Datetime(TimeUnit::Nanoseconds, Some("UTC".to_owned())),
-        unnamed("Categorical"),
-        unnamed("Enum"),
+        Dtype::Categorical(Categories::global()),
+        Dtype::Enum(EnumCategories::listed_of(vec!["a".to_owned()])),
     ] {
         assert_eq!(rule(&dtype), None, "{dtype}");
     }
@@ -384,8 +386,8 @@ fn sink_ndjson_refuses_each_dtype_that_holds_or_may_hold_binary() {
         Dtype::String,
         Dtype::Decimal(10, 2),
         Dtype::Duration(TimeUnit::Milliseconds),
-        unnamed("Categorical"),
-        unnamed("Enum"),
+        Dtype::Categorical(Categories::global()),
+        list(Dtype::Enum(EnumCategories::listed_of(vec!["a".to_owned()]))),
         list(fields(Dtype::Float64)),
         Dtype::Struct(Vec::new()),
         Dtype::Array(Box::new(Dtype::Int64), 0),

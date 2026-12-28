@@ -1,7 +1,8 @@
 = - | measured | -
-* - Int* UInt* Boolean Datetime DatetimeZoned Duration Struct | - | refused schema: dtype {R} not supported in 'not' operation
+* - Int* UInt* Enum Boolean Datetime DatetimeZoned Duration Struct | - | refused schema: dtype {R} not supported in 'not' operation
 Datetime | - | refused schema: dtype Datetime('μs') not supported in 'not' operation
 DatetimeZoned | - | refused schema: dtype Datetime('μs', 'UTC') not supported in 'not' operation
 Duration | - | refused schema: dtype Duration('μs') not supported in 'not' operation
+Enum | - | refused schema: dtype {R}([...]) not supported in 'not' operation
 Int* UInt* Boolean | - | allowed {R} many
 Struct | - | refused schema: dtype Struct({'x': Int64, 'y': String}) not supported in 'not' operation

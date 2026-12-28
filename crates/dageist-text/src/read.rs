@@ -11,7 +11,8 @@ use dageist_editor::document::{
     value_from_literal,
 };
 use dageist_engine_contract::{
-    Call, DocumentDtype, Expression, NamedArgument, Root, Segment, StepId, TimeZonePolicy, Value,
+    Call, DocumentDtype, Dtype, EnumCategories, Expression, NamedArgument, Root, Segment, StepId,
+    TimeZonePolicy, Value,
 };
 use dageist_syntax::{
     Argument, ArgumentKind, Comment, Expr, ExprKind, Literal, LiteralValue, Span, Trailed, Trailer,
@@ -1604,16 +1605,51 @@ fn primary_expression(
 }
 
 /// A dtype, written as Python Polars writes one: `pl.Int64`, `pl.List(pl.String)`,
-/// `pl.Datetime("ms", "UTC")`, `pl.Duration(time_unit="us")`. The engine reads it from its own
-/// spelling, which Python Polars prints.
+/// `pl.Datetime("ms", "UTC")`, `pl.Duration(time_unit="us")`, `pl.Categorical`,
+/// `pl.Enum(["a", "b"])`. The engine reads it from its own spelling, which Python Polars prints.
 fn read_dtype(written: &Expr, policy: TimeZonePolicy) -> Result<Value, ReadError> {
-    let spelling = dtype_spelling(written)?;
+    let spelling = dtype_spelling(written, policy)?;
     DocumentDtype::parse(&spelling, policy)
         .map(Value::Dtype)
         .map_err(|error| ReadError::new(written.span, Problem::Dtype(error)))
 }
 
-fn dtype_spelling(written: &Expr) -> Result<String, ReadError> {
+/// The spelling of the `Enum` that `written` is, of the categories its one argument lists, given
+/// by position or as `categories`.
+fn enum_spelling(
+    written: &Expr,
+    arguments: &[Argument],
+    policy: TimeZonePolicy,
+) -> Result<String, ReadError> {
+    let not_one = || form(Kind::Dtype, written);
+    let [argument] = arguments else {
+        return Err(not_one());
+    };
+    let value = match &argument.kind {
+        ArgumentKind::Positional(value) => value,
+        ArgumentKind::Keyword { name, value, .. } if name == "categories" => value,
+        _ => return Err(not_one()),
+    };
+    let ExprKind::List(items) = &value.kind else {
+        return Err(not_one());
+    };
+    let categories = items
+        .iter()
+        .map(|item| match &item.kind {
+            ExprKind::Literal(literal) => match &literal.value {
+                LiteralValue::String(string) => Ok(string.clone()),
+                _ => Err(not_one()),
+            },
+            _ => Err(not_one()),
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let dtype = Dtype::Enum(EnumCategories::listed_of(categories));
+    DocumentDtype::new(dtype, policy)
+        .map(|dtype| dtype.to_string())
+        .map_err(|error| ReadError::new(written.span, Problem::Dtype(error)))
+}
+
+fn dtype_spelling(written: &Expr, policy: TimeZonePolicy) -> Result<String, ReadError> {
     let not_one = || form(Kind::Dtype, written);
     let ExprKind::Trailed(trailed) = &written.kind else {
         return Err(not_one());
@@ -1635,6 +1671,7 @@ fn dtype_spelling(written: &Expr) -> Result<String, ReadError> {
                 "List" => &[("inner", None)],
                 "Datetime" => &[("time_unit", Some("'us'")), ("time_zone", Some("None"))],
                 "Duration" => &[("time_unit", Some("'us'"))],
+                "Enum" => return enum_spelling(written, arguments, policy),
                 _ => return Err(not_one()),
             };
             let mut given: Vec<Option<&Expr>> = vec![None; parameters.len()];
@@ -1657,7 +1694,7 @@ fn dtype_spelling(written: &Expr) -> Result<String, ReadError> {
             let mut parts = Vec::with_capacity(parameters.len());
             for ((parameter, default), value) in parameters.iter().zip(given) {
                 let part = match (value, *parameter) {
-                    (Some(inner), "inner") => dtype_spelling(inner)?,
+                    (Some(inner), "inner") => dtype_spelling(inner, policy)?,
                     (Some(value), _) => match &value.kind {
                         ExprKind::Literal(literal) => match &literal.value {
                             LiteralValue::String(string) => format!("'{string}'"),

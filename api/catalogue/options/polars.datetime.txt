@@ -1,12 +1,12 @@
 = measured
-* - List(*) Binary Datetime Struct Array(Int64) | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
-* - List(*) Binary Datetime Struct Array(Int64) | time_unit=us, ambiguous=latest | allowed Datetime(us) many
-* - List(*) Binary Datetime Struct Array(Int64) | time_unit=us, ambiguous=null | allowed Datetime(us) many
-* - List(*) Binary Datetime Struct Array(Int64) | time_unit=us, ambiguous=raise | allowed Datetime(us) many
-* - List(*) Binary Struct Array(Int64) | time_unit=ms, ambiguous=earliest | allowed Datetime(ms) many
-* - List(*) Binary Struct Array(Int64) | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
-* - List(*) Binary Struct Array(Int64) | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
-* - List(*) Binary Struct Array(Int64) | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
+* - List(*) Binary Categorical Enum Datetime Struct Array(Int64) | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
+* - List(*) Binary Categorical Enum Datetime Struct Array(Int64) | time_unit=us, ambiguous=latest | allowed Datetime(us) many
+* - List(*) Binary Categorical Enum Datetime Struct Array(Int64) | time_unit=us, ambiguous=null | allowed Datetime(us) many
+* - List(*) Binary Categorical Enum Datetime Struct Array(Int64) | time_unit=us, ambiguous=raise | allowed Datetime(us) many
+* - List(*) Binary Categorical Enum Struct Array(Int64) | time_unit=ms, ambiguous=earliest | allowed Datetime(ms) many
+* - List(*) Binary Categorical Enum Struct Array(Int64) | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
+* - List(*) Binary Categorical Enum Struct Array(Int64) | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
+* - List(*) Binary Categorical Enum Struct Array(Int64) | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
 * | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
 * | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
 * | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
@@ -27,10 +27,26 @@ Binary | time_unit=us, ambiguous=earliest | refused rows: casting from BinaryVie
 Binary | time_unit=us, ambiguous=latest | refused rows: casting from BinaryView to Int32 not supported
 Binary | time_unit=us, ambiguous=null | refused rows: casting from BinaryView to Int32 not supported
 Binary | time_unit=us, ambiguous=raise | refused rows: casting from BinaryView to Int32 not supported
+Categorical | time_unit=ms, ambiguous=earliest | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.{r}.physical()`.
+Categorical | time_unit=ms, ambiguous=latest | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.{r}.physical()`.
+Categorical | time_unit=ms, ambiguous=null | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.{r}.physical()`.
+Categorical | time_unit=ms, ambiguous=raise | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.{r}.physical()`.
+Categorical | time_unit=us, ambiguous=earliest | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.{r}.physical()`.
+Categorical | time_unit=us, ambiguous=latest | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.{r}.physical()`.
+Categorical | time_unit=us, ambiguous=null | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.{r}.physical()`.
+Categorical | time_unit=us, ambiguous=raise | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.{r}.physical()`.
 Datetime | time_unit=us, ambiguous=earliest | allowed {R} many
 Datetime | time_unit=us, ambiguous=latest | allowed {R} many
 Datetime | time_unit=us, ambiguous=null | allowed {R} many
 Datetime | time_unit=us, ambiguous=raise | allowed {R} many
+Enum | time_unit=ms, ambiguous=earliest | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.cat.physical()`.
+Enum | time_unit=ms, ambiguous=latest | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.cat.physical()`.
+Enum | time_unit=ms, ambiguous=null | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.cat.physical()`.
+Enum | time_unit=ms, ambiguous=raise | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.cat.physical()`.
+Enum | time_unit=us, ambiguous=earliest | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.cat.physical()`.
+Enum | time_unit=us, ambiguous=latest | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.cat.physical()`.
+Enum | time_unit=us, ambiguous=null | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.cat.physical()`.
+Enum | time_unit=us, ambiguous=raise | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.cat.physical()`.
 List(Int64) | time_unit=ms, ambiguous=earliest | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
 List(Int64) | time_unit=ms, ambiguous=latest | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
 List(Int64) | time_unit=ms, ambiguous=null | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')

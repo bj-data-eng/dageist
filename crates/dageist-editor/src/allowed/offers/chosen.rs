@@ -81,6 +81,9 @@ pub struct Chosen<'a> {
     /// a `Date`, a `Time`, or a `Datetime` in the time unit and the time zone the call or its
     /// format gives.
     pub(super) strptime_dtype: Option<&'a Dtype>,
+    /// The `Categorical` or `Enum` of the value the method follows, or inside its lists and
+    /// arrays, where the expression knows it.
+    pub(in crate::allowed) categories: Option<&'a Dtype>,
     /// The name the value the call follows is written under, where the expression knows it.
     pub(in crate::allowed) output_name: Option<&'a str>,
     /// What a call that makes a struct of what it is given is given, one for each.
@@ -266,6 +269,15 @@ impl<'a> Chosen<'a> {
     #[must_use]
     pub const fn with_argument_fields(mut self, fields: &'a [(&'a str, &'a Fields)]) -> Self {
         self.argument_fields = fields;
+        self
+    }
+
+    /// The `Categorical` or `Enum` of the value the method follows, or inside its lists and
+    /// arrays, where the expression knows it: what `to_physical` and the bounds of the dtype give
+    /// is the unsigned integer of its codes.
+    #[must_use]
+    pub const fn following_categories(mut self, categories: Option<&'a Dtype>) -> Self {
+        self.categories = categories;
         self
     }
 

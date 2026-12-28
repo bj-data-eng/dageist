@@ -3,7 +3,8 @@
 //! The walk asks these rules of the schemas of the tables, the table of the step first. A `how`
 //! that no rule reads, and a step of one table, which Python gives back as it is, ask none.
 
-use super::rules::{Opaque, opaque_supertype};
+use super::categories::clash_in_order;
+use super::rules::string_supertype;
 use super::table::dtype_name;
 use dageist_engine_contract::{Dtype, Field, Rule, Schema, TimeUnit};
 
@@ -29,8 +30,10 @@ pub fn forbids_concat(how: &str, tables: &[&Schema]) -> Option<ConcatRefusal> {
     match how {
         "vertical" => other_columns(tables).or_else(|| other_decimals(tables)),
         "diagonal" => other_decimals(tables),
-        "vertical_relaxed" if other_columns(tables).is_none() => uncastable(tables),
-        "diagonal_relaxed" => uncastable(tables),
+        "vertical_relaxed" if other_columns(tables).is_none() => {
+            other_categories(tables).or_else(|| uncastable(tables))
+        }
+        "diagonal_relaxed" => other_categories(tables).or_else(|| uncastable(tables)),
         "align" | "align_full" | "align_inner" | "align_left" | "align_right" => {
             no_common_column(tables).or_else(|| a_shared_column_that_is_no_key(tables))
         }
@@ -164,6 +167,23 @@ fn decimals_that_differ<'a>(first: &'a Dtype, other: &'a Dtype) -> Option<(&'a D
     }
 }
 
+/// A column of two tables that holds `Categorical` or `Enum` dtypes of other categories, which
+/// have no supertype.
+fn other_categories(tables: &[&Schema]) -> Option<ConcatRefusal> {
+    all_names(tables).into_iter().find_map(|name| {
+        let (places, dtypes): (Vec<usize>, Vec<&Dtype>) = tables
+            .iter()
+            .enumerate()
+            .filter_map(|(at, table)| Some((at, table.get(name)?)))
+            .unzip();
+        clash_in_order(dtypes).map(|(at, refused)| ConcatRefusal {
+            table: places[at],
+            column: Some(name.to_owned()),
+            refused,
+        })
+    })
+}
+
 /// A column of a table that does not cast to the supertype of the column in all the tables. Polars
 /// finds that supertype first, taking the tables one after another, and then casts each table to
 /// it. A table that lacks the column gives nulls of the dtype of the first table that has it, and a
@@ -200,7 +220,7 @@ fn uncastable(tables: &[&Schema]) -> Option<ConcatRefusal> {
 /// where it finds none or the walk cannot tell, as for a dtype that has no class and no rule.
 fn supertype(first: &Dtype, second: &Dtype) -> Option<Dtype> {
     // The rule that would name a refusal is not read: no supertype is Polars' to refuse.
-    if let Some(found) = opaque_supertype(Rule::ConcatCastsToTheSupertype, first, second) {
+    if let Some(found) = string_supertype(Rule::ConcatCastsToTheSupertype, first, second) {
         return found.ok();
     }
     if first == second {
@@ -403,7 +423,7 @@ fn casts(from: &Dtype, to: &Dtype) -> bool {
                     | Dtype::List(_)
                     | Dtype::Array(..)
                     | Dtype::Struct(_)
-            ) && !matches!(Opaque::of(from), Some(Opaque::Categorical | Opaque::Enum))
+            ) && !matches!(from, Dtype::Categorical(_) | Dtype::Enum(_))
         }
         _ => true,
     }

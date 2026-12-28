@@ -664,6 +664,13 @@ function DtypeParameters({
           }}
         />
       );
+    // The categories are part of the dtype, which the text form of the step writes and changes.
+    // They take the room of a word on each side, which the brackets around them are drawn in, and
+    // closing brackets stand after them, as they do after a remark.
+    case 'enum':
+      return (
+        <span className="dg-remark px-[7px]">{`[${dtype.categories.map((category) => JSON.stringify(category)).join(', ')}]`}</span>
+      );
     case 'list':
       return (
         <DtypeDrawing

@@ -1,6 +1,5 @@
 = element | all | all
-* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | * - List(*) Array(*) Null Struct | refused schema: expected Array datatype for array operation, got: {R}
-* - List(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal Array(String) Array(Binary) | Float* Int32 Int64 | allowed UInt32 many
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | * - List(*) Array(*) Null Struct | refused schema: expected Array datatype for array operation, got: {R}
 * | Array(Binary) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: BinaryView, is_nullable: true, metadata: None }, 2) not supported
 * | Array(Boolean) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Boolean, is_nullable: true, metadata: None }, 2) not supported
 * | Array(Float16) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Float16, is_nullable: true, metadata: None }, 2) not supported
@@ -15,12 +14,13 @@
 * | Array(String) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }, 2) not supported
 * | Array(UInt128) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: UInt128, is_nullable: true, metadata: None }, 2) not supported
 * | Array(UInt16) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: UInt16, is_nullable: true, metadata: None }, 2) not supported
-* | Array(UInt32) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: UInt32, is_nullable: true, metadata: None }, 2) not supported
+* | Array(UInt32) Array(Categorical) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: UInt32, is_nullable: true, metadata: None }, 2) not supported
 * | Array(UInt64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: UInt64, is_nullable: true, metadata: None }, 2) not supported
-* | Array(UInt8) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: UInt8, is_nullable: true, metadata: None }, 2) not supported
+* | Array(UInt8) Array(Enum) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: UInt8, is_nullable: true, metadata: None }, 2) not supported
 * | List(*) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
 * | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
 * | Struct | refused schema: must specify one field in the struct
+Array(*) | Categorical Enum | refused rows: Polars panicked: not implemented: can not get dtype of {A} AnyValue
 Array(Binary) | Datetime | refused rows: could not evaluate comparison between series 'a' of dtype: Binary and series '' of dtype: Datetime('μs')
 Array(Binary) | DatetimeZoned | refused rows: could not evaluate comparison between series 'a' of dtype: Binary and series '' of dtype: Datetime('μs', 'UTC')
 Array(Binary) | Duration | refused rows: could not evaluate comparison between series 'a' of dtype: Binary and series '' of dtype: Duration('μs')
@@ -29,6 +29,7 @@ Array(Boolean) | Binary Date Time Decimal | refused rows: could not evaluate com
 Array(Boolean) | Datetime | refused rows: could not evaluate comparison between series 'a' of dtype: Boolean and series '' of dtype: Datetime('μs')
 Array(Boolean) | DatetimeZoned | refused rows: could not evaluate comparison between series 'a' of dtype: Boolean and series '' of dtype: Datetime('μs', 'UTC')
 Array(Boolean) | Duration | refused rows: could not evaluate comparison between series 'a' of dtype: Boolean and series '' of dtype: Duration('μs')
+Array(Categorical) Array(Enum) | * - List(*) Array(*) String Categorical Enum Null Struct | refused rows: cannot compare categorical with {a}
 Array(Date) | Duration | refused rows: cannot compare date with duration
 Array(Date) | Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Time Decimal | refused rows: could not evaluate comparison between series 'a' of dtype: Date and series '' of dtype: {A}
 Array(Datetime) | DatetimeZoned | refused rows: could not evaluate comparison between series 'a' of dtype: Datetime('μs') and series '' of dtype: Datetime('μs', 'UTC')
@@ -53,6 +54,7 @@ Array(Float32) | String | refused rows: cannot compare string with numeric type 
 Array(Float64) | Binary | refused rows: could not evaluate comparison between series 'a' of dtype: Float64 and series '' of dtype: {A}
 Array(Float64) | String | refused rows: cannot compare string with numeric type (f64)
 Array(Int*) Array(UInt*) Array(Float*) Array(Boolean) Array(Date) Array(Datetime) Array(DatetimeZoned) Array(Duration) Array(Null) Array(Decimal) | UInt32 UInt64 | allowed UInt32 many
+Array(Int*) Array(UInt*) Array(Float*) Array(Boolean) Array(Date) Array(Time) Array(Datetime) Array(DatetimeZoned) Array(Duration) Array(Null) Array(Decimal) | Float* Int32 Int64 | allowed UInt32 many
 Array(Int*) Array(UInt*) Array(Float*) Array(Boolean) Array(Null) Array(Decimal) | Int8 Int16 Int128 UInt8 UInt16 UInt128 | allowed UInt32 many
 Array(Int*) Array(UInt*) Array(Float*) Array(String) Array(Boolean) Array(Null) | Boolean | allowed UInt32 many
 Array(Int*) Array(UInt*) Array(Float*) Array(String) Array(Null) Array(Decimal) | Decimal | allowed UInt32 many
@@ -75,7 +77,7 @@ Array(Int8) | Datetime | refused rows: could not evaluate comparison between ser
 Array(Int8) | DatetimeZoned | refused rows: could not evaluate comparison between series 'a' of dtype: Int8 and series '' of dtype: Datetime('μs', 'UTC')
 Array(Int8) | Duration | refused rows: could not evaluate comparison between series 'a' of dtype: Int8 and series '' of dtype: Duration('μs')
 Array(Int8) | String | refused rows: cannot compare string with numeric type (i8)
-Array(String) Array(Binary) Array(Boolean) Array(Date) Array(Time) Array(Datetime) Array(DatetimeZoned) Array(Null) Array(Decimal) | String | allowed UInt32 many
+Array(String) Array(Binary) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Time) Array(Datetime) Array(DatetimeZoned) Array(Null) Array(Decimal) | String | allowed UInt32 many
 Array(String) Array(Binary) Array(Null) | Binary | allowed UInt32 many
 Array(String) | Duration | refused rows: could not evaluate comparison between series 'a' of dtype: String and series '' of dtype: Duration('μs')
 Array(String) | Int* UInt* Float* | refused rows: cannot compare string with numeric type ({a})
@@ -105,7 +107,9 @@ Array(UInt8) | String | refused rows: cannot compare string with numeric type (u
 Datetime | * - List(*) Array(*) Null Struct | refused schema: expected Array datatype for array operation, got: Datetime('μs')
 DatetimeZoned | * - List(*) Array(*) Null Struct | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
 Duration | * - List(*) Array(*) Null Struct | refused schema: expected Array datatype for array operation, got: Duration('μs')
+Enum | * - List(*) Array(*) Null Struct | refused schema: expected Array datatype for array operation, got: {R}([...])
 List(Datetime) | * - List(*) Array(*) Null Struct | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
 List(DatetimeZoned) | * - List(*) Array(*) Null Struct | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
 List(Duration) | * - List(*) Array(*) Null Struct | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+List(Enum) | * - List(*) Array(*) Null Struct | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
 Struct | * - List(*) Array(*) Null Struct | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

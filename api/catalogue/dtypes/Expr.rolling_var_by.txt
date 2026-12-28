@@ -1,14 +1,17 @@
 = by | measured+core | measured+core
-* - List(*) Array(*) Binary Duration Struct | * - Int32 Int64 UInt32 UInt64 Date Time Datetime DatetimeZoned Duration | refused rows: unsupported data type: {a} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
-* - List(*) Array(*) Binary Duration Struct | Time Duration | refused rows: in `rolling_*_by` operation, `by` argument of dtype `{a}` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
+* - List(*) Array(*) Binary Categorical Enum Duration Struct | * - Int32 Int64 UInt32 UInt64 Date Time Datetime DatetimeZoned Duration | refused rows: unsupported data type: {a} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+* - List(*) Array(*) Binary Categorical Enum Duration Struct | Time Duration | refused rows: in `rolling_*_by` operation, `by` argument of dtype `{a}` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
 Array(Binary) | * | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
 Array(Boolean) | * | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Array(Categorical) | * | refused rows: cannot cast Array type (inner: 'Categorical', to: 'Float64')
 Array(Date) | * | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
 Array(Datetime) | * | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Array(Enum) | * | refused rows: cannot cast Array type (inner: 'Enum([...])', to: 'Float64')
 Array(Float64) | * | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
 Array(Int64) | * | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
 Array(String) | * | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
 Binary | * | refused rows: casting from BinaryView to Float64 not supported
+Categorical Enum | * | refused rows: cannot cast categorical types to Float64
 Date | Int32 Int64 UInt32 UInt64 Date Datetime DatetimeZoned | refused rows: the schema says Datetime(us) and the rows give Float64
 Duration | * | refused schema: operation `var` is not supported for `{r}`
 Float16 String Time Datetime DatetimeZoned Null | Int32 Int64 UInt32 UInt64 Date Datetime DatetimeZoned | refused rows: the schema says {R} and the rows give Float64
@@ -16,8 +19,10 @@ Float32 | Int32 Int64 UInt32 UInt64 Date Datetime DatetimeZoned | allowed {R} ma
 Int* UInt* Float64 Boolean Decimal | Int32 Int64 UInt32 UInt64 Date Datetime DatetimeZoned | allowed Float64 many
 List(Binary) | * | refused rows: cannot cast List type (inner: 'Binary', to: 'Float64')
 List(Boolean) | * | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+List(Categorical) | * | refused rows: cannot cast List type (inner: 'Categorical', to: 'Float64')
 List(Date) | * | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
 List(Datetime) | * | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+List(Enum) | * | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'Float64')
 List(Float64) | * | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
 List(Int64) | * | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
 List(String) | * | refused rows: cannot cast List type (inner: 'String', to: 'Float64')

@@ -2,8 +2,9 @@
 Datetime | - | refused schema: cannot reinterpret non-numeric input dtype 'Datetime('μs')'. Consider casting instead.
 DatetimeZoned | - | refused schema: cannot reinterpret non-numeric input dtype 'Datetime('μs', 'UTC')'. Consider casting instead.
 Duration | - | refused schema: cannot reinterpret non-numeric input dtype 'Duration('μs')'. Consider casting instead.
+Enum | - | refused schema: cannot reinterpret non-numeric input dtype '{R}([...])'. Consider casting instead.
 Int* Float* Decimal | - | allowed {R} many
-List(*) String Binary Boolean Date Time Null Array(Int64) | - | refused schema: cannot reinterpret non-numeric input dtype '{R}'. Consider casting instead.
+List(*) String Binary Categorical Boolean Date Time Null Array(Int64) | - | refused schema: cannot reinterpret non-numeric input dtype '{R}'. Consider casting instead.
 Struct | - | refused schema: cannot reinterpret non-numeric input dtype 'Struct({'x': Int64, 'y': String})'. Consider casting instead.
 UInt128 | - | allowed Int128 many
 UInt16 | - | allowed Int16 many

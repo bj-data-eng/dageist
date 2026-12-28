@@ -37,6 +37,14 @@ use crate::EngineError;
 use crate::SampleSpec;
 use crate::wire::MAX_BLOCK_BYTES;
 
+/// The most categories of an `Enum` that a schema lists, and by which the walk judges a literal.
+///
+/// A control message holds at most 8 MiB, and a schema names each category of an `Enum` column.
+/// An `Enum` within this bound and [`MAX_WALKED_CATEGORY_BYTES`] takes about 100 KiB of a
+/// message at most, where each byte is written as an escape of JSON.
+pub const MAX_WALKED_CATEGORIES: usize = 1_000;
+/// The most bytes of the categories of one `Enum` that a schema lists, in all.
+pub const MAX_WALKED_CATEGORY_BYTES: usize = 16 * 1024;
 /// The most keys a working window may hold. A window lives in memory, so it has to stay a
 /// sample.
 pub const MAX_WORKING_WINDOW_KEYS: u32 = 50_000;

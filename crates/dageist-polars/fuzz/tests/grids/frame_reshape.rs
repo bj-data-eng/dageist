@@ -65,11 +65,10 @@
 //!   `unpivot` of columns with no supertype; Polars keeps the table for an `unnest` of a pattern
 //!   that picks no column, which no cell crosses, since the walk does not read what a pattern picks
 //!   (#412); the patterns the grids hold pick what the step takes;
-//! - an array or a struct as the dtype of a pair, a decimal, a categorical and an enum, for which a
-//!   document has no word, a list of another inner dtype than integers and strings, which the
-//!   tables hold no cast to, and a datetime or a duration in a time zone or time unit the targets
-//!   do not hold, which the grammar writes as the others and the walk claims as the dtype it is
-//!   written with;
+//! - an array or a struct as the dtype of a pair and a decimal, for which a document has no word, a
+//!   list of another inner dtype than integers and strings, which the tables hold no cast to, and a
+//!   datetime or a duration in a time zone or time unit the targets do not hold, which the grammar
+//!   writes as the others and the walk claims as the dtype it is written with;
 //! - a quick run keeps one column of each dtype group of class (`Column::dtype_group`) for the
 //!   grids that cross the classes, as the axis says, which holds where the time unit, time zone,
 //!   precision or scale of a column does not change what a step does. An unpivot casts its values
@@ -103,7 +102,7 @@ use polars::prelude::{
 };
 use serde_json::{Map, Value, json};
 
-use super::rolling::{NO_CLASS, known_unbuildable};
+use super::rolling::known_unbuildable;
 use super::update::{a_binary, nested_without_a_class};
 
 const CAST: &str = "LazyFrame.cast";
@@ -397,10 +396,6 @@ fn targets_named(name: &'static str) -> Choices<Target> {
         "an array or a struct",
         "a document has no word for either, since the grammar writes the scalar words and \
          `List(...)` alone",
-    )
-    .leave_out(
-        "Categorical or Enum",
-        "a document holds no word for the dtype",
     )
     .leave_out(
         "Decimal",
@@ -1506,9 +1501,8 @@ fn supertype_picks(name: &'static str) -> Choices<Pick> {
     .leave_out(
         "an enum beside an enum of other categories, a categorical beside a categorical of other categories",
         "Polars finds no supertype of two enums whose categories differ, or of two \
-         categoricals of different categories, and panics at schema resolution; the walk reads a \
-         dtype it has no class of by its name, which two enums or two categoricals share, so it \
-         cannot tell them apart (#237), and the world holds one column of each",
+         categoricals of different categories, and panics at schema resolution, which the rule \
+         of the values refuses; the grid of pairs crosses the categorical columns of the world",
     )
 }
 
@@ -2532,7 +2526,6 @@ fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
     known.extend(known_by_design());
     known.extend(known_where_the_rows_decide());
-    known.extend(known_no_class());
     known.extend(known_polars_bugs());
     known.extend(known_integer_beside_a_decimal());
     known.into_iter().map(Known::shared).collect()
@@ -2679,21 +2672,6 @@ fn known_where_the_rows_decide() -> Vec<Known<Kind>> {
             text,
         )
         .saying("tables of Polars at Execution: conversion from `struct"),
-    ]
-}
-
-/// Where the tables have no class for the dtype, so the walk does not tell what a step gives of it.
-/// Where Polars refuses the cast, the walk's not knowing is not allowing, and the cell counts as
-/// agreed.
-fn known_no_class() -> Vec<Known<Kind>> {
-    vec![
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of("column", NO_CLASS),
-            "the tables have no class for Categorical or Enum, so the walk cannot tell what a \
-             cast of one to a dtype gives, where Polars allows the casts it can make of them (#237)",
-        )
-        .saying("the dtype of the expression before `Expr.cast` is not known"),
     ]
 }
 

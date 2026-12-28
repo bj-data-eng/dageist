@@ -11,8 +11,8 @@
 //! one with a duration. It refuses a receiver only when it refuses every column.
 
 use polars::prelude::{
-    DataType, Expr, LazyFrame, NonExistent, PolarsError, PolarsResult, TimeZone, as_struct, col,
-    concat_list, lit,
+    Categories, DataType, Expr, FrozenCategories, LazyFrame, NonExistent, PolarsError,
+    PolarsResult, TimeZone, as_struct, col, concat_list, lit,
 };
 
 use crate::catalog::{Argument, Arguments, Build};
@@ -51,6 +51,14 @@ fn sample_with_more_dtypes() -> LazyFrame {
             .alias("as"),
         as_struct(vec![col("i").alias("x"), col("s").alias("y")]).alias("st"),
         col("s").cast(DataType::Binary).alias("bn"),
+        col("s")
+            .cast(DataType::from_categories(Categories::global()))
+            .alias("ct"),
+        col("s")
+            .cast(DataType::from_frozen_categories(
+                FrozenCategories::new(["a", "b", "c"]).expect("categories that differ"),
+            ))
+            .alias("en"),
         col("s")
             .str()
             .replace_all(lit("^.*$"), lit("null"), false)
@@ -92,6 +100,8 @@ fn columns() -> Vec<(&'static str, Vec<Dtypes>)> {
         ("l", vec![group("List")]),
         ("ar", vec![group("Array")]),
         ("st", vec![group("Struct")]),
+        ("ct", vec![Dtypes::Categorical]),
+        ("en", vec![Dtypes::Categorical]),
         // Last, so that it is not the first column an entry does not claim where there is
         // another: the refusal test asks of it besides that one.
         ("bn", vec![Dtypes::Binary]),
@@ -490,12 +500,12 @@ fn polars_refuses_each_method_on_a_dtype_it_does_not_accept() {
             })
             .map(|(column, _)| column)
             .collect();
-        // One dtype the entry does not claim, where there is one in the table, and `Binary` where
-        // it does not claim that either.
+        // One dtype the entry does not claim, where there is one in the table, and `Binary`, a
+        // `Categorical` and an `Enum` where it does not claim those either.
         let asked = unclaimed
             .iter()
             .enumerate()
-            .filter(|(at, column)| *at == 0 || **column == "bn");
+            .filter(|(at, column)| *at == 0 || matches!(**column, "bn" | "ct" | "en"));
         for (_, column) in asked {
             for operand in operands(entry, column) {
                 let result = polars_resolves(built(entry, column, operand));

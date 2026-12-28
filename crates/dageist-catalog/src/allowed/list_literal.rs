@@ -119,11 +119,17 @@ impl NonNullElement {
         match self {
             Self::Integer => is_integer_or_float(dtype) || is_temporal(dtype),
             Self::Float => is_float(dtype),
-            // A string given for a `Duration` is a null to Python, which the engine refuses.
+            // A string given for a `Duration` is a null to Python, which the engine refuses. A
+            // string given for a `Categorical` or an `Enum` is a category of it.
             Self::String => {
                 matches!(
                     dtype,
-                    Dtype::String | Dtype::Date | Dtype::Datetime(..) | Dtype::Time
+                    Dtype::String
+                        | Dtype::Date
+                        | Dtype::Datetime(..)
+                        | Dtype::Time
+                        | Dtype::Categorical(_)
+                        | Dtype::Enum(_)
                 )
             }
             Self::Boolean => {

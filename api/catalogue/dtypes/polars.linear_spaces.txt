@@ -1,22 +1,25 @@
 = end | - | measured
 - | Date | allowed List(Datetime(us)) many
+- | Enum | refused schema: 'start' and 'end' have incompatible dtypes, got {A}([...]) and {A}([...])
 - | Float16 | refused rows: the schema says List({A}) and the rows give List(Float64)
 - | Float32 Time Datetime DatetimeZoned Duration | allowed List({A}) many
 - | Int* UInt* Float64 | allowed List(Float64) many
-- | List(*) String Binary Boolean Null Array(Int64) Decimal | refused schema: 'start' and 'end' have incompatible dtypes, got {A} and {A}
+- | List(*) String Binary Categorical Boolean Null Array(Int64) Decimal | refused schema: 'start' and 'end' have incompatible dtypes, got {A} and {A}
 - | Struct | refused schema: 'start' and 'end' have incompatible dtypes, got Struct({'x': Int64, 'y': String}) and Struct({'x': Int64, 'y': String})
 = num_samples | - | measured
-- | * - List(*) String Binary Struct Array(Int64) | allowed List(Float64) many
+- | * - List(*) String Binary Categorical Enum Struct Array(Int64) | allowed List(Float64) many
 - | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt64')
 - | Binary | refused rows: casting from BinaryView to UInt64 not supported
+- | Categorical Enum | refused rows: cannot cast categorical types to UInt64. Instead of `.cast(UInt64)`, use `.cat.physical()`.
 - | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt64')
 - | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt64')
 - | String | refused rows: conversion from `{a}` to `u64` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
 - | Struct | refused rows: conversion from `{a}` to `{a}` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
 = start | - | measured
 - | Date | allowed List(Datetime(us)) many
+- | Enum | refused schema: 'start' and 'end' have incompatible dtypes, got {A}([...]) and {A}([...])
 - | Float16 | refused rows: the schema says List({A}) and the rows give List(Float64)
 - | Float32 Time Datetime DatetimeZoned Duration | allowed List({A}) many
 - | Int* UInt* Float64 | allowed List(Float64) many
-- | List(*) String Binary Boolean Null Array(Int64) Decimal | refused schema: 'start' and 'end' have incompatible dtypes, got {A} and {A}
+- | List(*) String Binary Categorical Boolean Null Array(Int64) Decimal | refused schema: 'start' and 'end' have incompatible dtypes, got {A} and {A}
 - | Struct | refused schema: 'start' and 'end' have incompatible dtypes, got Struct({'x': Int64, 'y': String}) and Struct({'x': Int64, 'y': String})

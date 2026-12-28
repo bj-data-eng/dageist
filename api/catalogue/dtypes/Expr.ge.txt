@@ -1,11 +1,15 @@
 = other | measured | measured
+* - String Categorical Enum Null | Categorical Enum | refused rows: cannot compare categorical with {r}
 Array(Int64) | List(*) | refused rows: cannot perform '>=' comparison between series 'a' of dtype: {a} and series 'b' of dtype: {a}
 Array(Int64) | Null Array(Int64) | refused rows: cannot perform '>=' comparison between series 'a' of dtype: {r} and series 'b' of dtype: {r}
 Array(Int64) | String | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
-Binary | * - String Binary Datetime DatetimeZoned Duration Null Struct | refused rows: could not evaluate '>=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: {A}
+Binary | List(*) Int* UInt* Float* Boolean Date Time Array(Int64) Decimal | refused rows: could not evaluate '>=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: {A}
 Binary | String Binary Null | allowed Boolean many
 Boolean | Int* UInt* Float* String Boolean Null | allowed Boolean many
 Boolean | List(*) Binary Date Time Array(Int64) Decimal | refused rows: could not evaluate '>=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: {A}
+Categorical Enum | * - String Categorical Enum Null | refused rows: cannot compare categorical with {a}
+Categorical | Enum | refused rows: could not evaluate '>=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: {A}([...])
+Categorical | String Categorical Null | allowed Boolean many
 Date Time Datetime DatetimeZoned | String | refused schema: cannot compare 'date/datetime/time' to a string value
 Date | Float* Int32 Int64 UInt32 UInt64 Date Datetime DatetimeZoned Null | allowed Boolean many
 Date | List(*) Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Time Array(Int64) Decimal | refused rows: could not evaluate '>=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: {A}
@@ -27,7 +31,9 @@ Duration | Float* Int32 Int64 UInt32 UInt64 Duration Null | allowed Boolean many
 Duration | List(*) Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Time Array(Int64) Decimal | refused rows: could not evaluate '>=' comparison between series 'a' of dtype: Duration('μs') and series 'b' of dtype: {A}
 Duration | String Date | refused rows: casting from Duration('μs') to {A} not supported
 Duration | Struct | refused rows: could not evaluate '>=' comparison between series 'a' of dtype: Duration('μs') and series 'b' of dtype: Struct({'x': Int64, 'y': String})
-Float* Int32 Int64 | * - List(*) String Binary Struct Array(Int64) | allowed Boolean many
+Enum | Categorical | refused rows: could not evaluate '>=' comparison between series 'a' of dtype: {R}([...]) and series 'b' of dtype: {A}
+Enum | String Enum Null | allowed Boolean many
+Float* Int32 Int64 | * - List(*) String Binary Categorical Enum Struct Array(Int64) | allowed Boolean many
 Float* Int32 Int64 | List(*) Binary Array(Int64) | refused rows: could not evaluate '>=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: {A}
 Int* UInt* Float* | String | refused rows: cannot compare string with numeric type ({r})
 Int* UInt* Float* | Struct | refused rows: must specify one field in the struct
@@ -51,7 +57,7 @@ String | Date Datetime DatetimeZoned | refused schema: cannot compare 'date/date
 String | Int* UInt* Float* | refused rows: cannot compare string with numeric type ({a})
 String | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
 String | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'String')
-String | String Binary Boolean Time Null Struct Decimal | allowed Boolean many
+String | String Binary Categorical Enum Boolean Time Null Struct Decimal | allowed Boolean many
 Struct | Datetime | refused rows: could not evaluate '>=' comparison between series 'a' of dtype: Struct({'x': Int64, 'y': String}) and series 'b' of dtype: Datetime('μs')
 Struct | DatetimeZoned | refused rows: could not evaluate '>=' comparison between series 'a' of dtype: Struct({'x': Int64, 'y': String}) and series 'b' of dtype: Datetime('μs', 'UTC')
 Struct | Duration | refused rows: could not evaluate '>=' comparison between series 'a' of dtype: Struct({'x': Int64, 'y': String}) and series 'b' of dtype: Duration('μs')
@@ -61,5 +67,5 @@ Struct | Null Struct | refused rows: cannot perform '>=' comparison between seri
 Struct | String | allowed Boolean many
 Time | Float* Int32 Int64 Time Null | allowed Boolean many
 Time | List(*) UInt* Int8 Int16 Int128 Binary Boolean Date Array(Int64) Decimal | refused rows: could not evaluate '>=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: {A}
-UInt32 UInt64 | * - List(*) String Binary Time Struct Array(Int64) | allowed Boolean many
+UInt32 UInt64 | * - List(*) String Binary Categorical Enum Time Struct Array(Int64) | allowed Boolean many
 UInt32 UInt64 | List(*) Binary Time Array(Int64) | refused rows: could not evaluate '>=' comparison between series 'a' of dtype: {R} and series 'b' of dtype: {A}

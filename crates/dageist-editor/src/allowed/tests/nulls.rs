@@ -132,7 +132,7 @@ fn a_strict_replacement_to_a_dtype_no_class_stands_for_gives_no_dtype() {
     };
     assert_eq!(told("Boolean").as_deref(), Some("Boolean"));
     assert_eq!(told("Binary").as_deref(), Some("Binary"));
-    assert_eq!(told("Categorical"), None);
+    assert_eq!(told("Object"), None);
 }
 
 #[test]

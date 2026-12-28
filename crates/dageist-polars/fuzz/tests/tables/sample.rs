@@ -66,6 +66,12 @@ fn made(dtype: Representative, name: &str) -> Series {
         Representative::Binary => Series::new(name.into(), [Some("1d"), None, Some("2d")])
             .cast(&polars_example_dtype(dtype))
             .expect("strings cast to bytes"),
+        // The strings of the sample, which the categories of the measured `Enum` hold.
+        Representative::Categorical | Representative::Enum => {
+            Series::new(name.into(), [Some("1d"), None, Some("2d")])
+                .cast(&polars_example_dtype(dtype))
+                .expect("strings cast to categories")
+        }
         Representative::Null => Series::new_null(name.into(), 3),
         Representative::List(Inner::Int64) => {
             integer_list([Some(&[1, 2][..]), None, Some(&[3][..])], name)

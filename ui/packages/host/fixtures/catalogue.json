@@ -137,6 +137,10 @@
     },
     {
       "kind": "simple",
+      "name": "Categorical"
+    },
+    {
+      "kind": "simple",
       "name": "Float16"
     },
     {

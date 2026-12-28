@@ -1,15 +1,18 @@
 //! Converts the pinned Polars schemas, dtypes and scalars at the engine boundary.
 
 use polars::prelude::{
-    AnyValue, DataType, Field as PolarsField, PolarsError, Scalar as PolarsScalar,
+    AnyValue, CategoricalPhysical as PolarsPhysical, Categories as PolarsCategories, DataType,
+    Field as PolarsField, FrozenCategories, PolarsError, Scalar as PolarsScalar,
     Schema as PolarsSchema, TimeUnit as PolarsTimeUnit, TimeZone,
 };
 
 use dageist_engine_contract::{
-    DocumentDtype, Dtype, Field, Scalar, ScalarError, ScalarValue, Schema, TimeUnit, TimeZonePolicy,
+    CategoricalPhysical, Categories, DocumentDtype, Dtype, EnumCategories, Field, Scalar,
+    ScalarError, ScalarValue, Schema, TimeUnit, TimeZonePolicy,
 };
 
-/// Reads a runtime dtype, preserving its parameters and the order of struct fields.
+/// Reads a runtime dtype, preserving its parameters and the order of struct fields. An `Enum` of
+/// more categories than a schema lists is read by the count and the digest of its categories.
 pub fn from_polars_dtype(dtype: &DataType) -> Dtype {
     match dtype {
         DataType::Int8 => Dtype::Int8,
@@ -27,6 +30,18 @@ pub fn from_polars_dtype(dtype: &DataType) -> Dtype {
         DataType::Float64 => Dtype::Float64,
         DataType::String => Dtype::String,
         DataType::Binary => Dtype::Binary,
+        DataType::Categorical(categories, _) => Dtype::Categorical(Categories::new(
+            categories.name().as_str(),
+            categories.namespace().as_str(),
+            from_polars_physical(categories.physical()),
+        )),
+        DataType::Enum(categories, _) => {
+            // An `Enum` holds no null category, so each value of the array is one.
+            let array = categories.categories();
+            Dtype::Enum(EnumCategories::of_column(
+                (0..array.len()).map(|at| array.value(at)),
+            ))
+        }
         DataType::Boolean => Dtype::Boolean,
         DataType::Null => Dtype::Null,
         DataType::Date => Dtype::Date,
@@ -93,6 +108,32 @@ pub fn try_to_polars_dtype(dtype: &Dtype) -> Result<DataType, PolarsError> {
         Dtype::Float64 => DataType::Float64,
         Dtype::String => DataType::String,
         Dtype::Binary => DataType::Binary,
+        Dtype::Categorical(categories) => {
+            DataType::from_categories(if categories.is_global() {
+                // The registry gives the global categories only where they were made first.
+                PolarsCategories::global()
+            } else {
+                PolarsCategories::new(
+                    categories.name().into(),
+                    categories.namespace().into(),
+                    to_polars_physical(categories.physical()),
+                )
+            })
+        }
+        Dtype::Enum(categories) => {
+            let listed = categories.listed().ok_or_else(|| {
+                PolarsError::InvalidOperation(
+                    format!(
+                        "the {} categories of an `Enum` are not listed",
+                        categories.count()
+                    )
+                    .into(),
+                )
+            })?;
+            DataType::from_frozen_categories(FrozenCategories::new(
+                listed.iter().map(String::as_str),
+            )?)
+        }
         Dtype::Boolean => DataType::Boolean,
         Dtype::Null => DataType::Null,
         Dtype::Date => DataType::Date,
@@ -192,6 +233,8 @@ fn from_polars_value(dtype: Dtype, value: &AnyValue<'_>) -> Result<Scalar, Scala
             | Dtype::Decimal(..)
             | Dtype::Array(..)
             | Dtype::Struct(_)
+            | Dtype::Categorical(_)
+            | Dtype::Enum(_)
             | Dtype::Unclassified { .. },
             _,
         ) => {
@@ -200,6 +243,22 @@ fn from_polars_value(dtype: Dtype, value: &AnyValue<'_>) -> Result<Scalar, Scala
         _ => return Err(ScalarError::MismatchedValue(dtype)),
     };
     Scalar::new(dtype, payload)
+}
+
+const fn from_polars_physical(physical: PolarsPhysical) -> CategoricalPhysical {
+    match physical {
+        PolarsPhysical::U8 => CategoricalPhysical::UInt8,
+        PolarsPhysical::U16 => CategoricalPhysical::UInt16,
+        PolarsPhysical::U32 => CategoricalPhysical::UInt32,
+    }
+}
+
+const fn to_polars_physical(physical: CategoricalPhysical) -> PolarsPhysical {
+    match physical {
+        CategoricalPhysical::UInt8 => PolarsPhysical::U8,
+        CategoricalPhysical::UInt16 => PolarsPhysical::U16,
+        CategoricalPhysical::UInt32 => PolarsPhysical::U32,
+    }
 }
 
 pub(crate) const fn from_polars_unit(unit: PolarsTimeUnit) -> TimeUnit {
@@ -247,27 +306,44 @@ mod tests {
         );
     }
 
-    /// The rule `shift-fill-meets-the-shifted-dtype` reads a categorical and an enum by the short
-    /// name of the unclassified dtype, which is Polars' own: a name it spelled otherwise would
-    /// switch the rule off for that dtype without a word.
+    /// A `Categorical` is told apart by the name, the namespace and the physical dtype of its
+    /// categories, and an `Enum` by its categories, up to the bound of a schema and by their digest
+    /// past it.
     #[test]
-    fn a_categorical_and_an_enum_are_named_as_the_shift_rule_reads_them() {
-        use dageist_catalog::allowed::Opaque;
-        for (native, expected) in [
-            (
-                DataType::from_categories(polars::prelude::Categories::global()),
-                Opaque::Categorical,
-            ),
-            (
-                DataType::from_frozen_categories(
-                    polars::prelude::FrozenCategories::new(["a"]).expect("a frozen category"),
-                ),
-                Opaque::Enum,
-            ),
-        ] {
-            assert_eq!(Opaque::of(&from_polars_dtype(&native)), Some(expected));
-        }
-        assert_eq!(Opaque::of(&Dtype::String), None);
+    fn categoricals_and_enums_keep_what_polars_tells_them_apart_by() {
+        matches_native(
+            &DataType::from_categories(PolarsCategories::global()),
+            &Dtype::Categorical(Categories::global()),
+        );
+        matches_native(
+            &DataType::from_categories(PolarsCategories::new(
+                "n".into(),
+                "s".into(),
+                PolarsPhysical::U8,
+            )),
+            &Dtype::Categorical(Categories::new("n", "s", CategoricalPhysical::UInt8)),
+        );
+        let frozen = |words: &[String]| {
+            DataType::from_frozen_categories(
+                FrozenCategories::new(words.iter().map(String::as_str)).expect("categories"),
+            )
+        };
+        let words = vec!["b".to_owned(), "a".to_owned()];
+        matches_native(
+            &frozen(&words),
+            &Dtype::Enum(EnumCategories::listed_of(words.clone())),
+        );
+        let many: Vec<String> = (0..=dageist_engine_contract::limits::MAX_WALKED_CATEGORIES)
+            .map(|at| at.to_string())
+            .collect();
+        let read = from_polars_dtype(&frozen(&many));
+        assert_eq!(read, Dtype::Enum(EnumCategories::listed_of(many.clone())));
+        let Dtype::Enum(categories) = &read else {
+            panic!("an enum");
+        };
+        assert_eq!(categories.listed(), None);
+        assert_eq!(categories.count(), many.len());
+        assert!(try_to_polars_dtype(&read).is_err());
     }
 
     #[test]

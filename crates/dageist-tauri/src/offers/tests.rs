@@ -580,7 +580,7 @@ fn a_context_position_or_dtype_that_the_engine_does_not_name_is_refused_as_an_ar
         json!({ "contextPositions": [{ "kind": "outer", "name": "selects" }], "after": { "kind": "root" } }),
         json!({
             "contextPositions": [{ "kind": "outer", "name": "select" }],
-            "after": { "kind": "value", "dtype": "Categorical", "resultLength": "frameLength" }
+            "after": { "kind": "value", "dtype": "Object", "resultLength": "frameLength" }
         }),
         json!({ "contextPositions": [{ "kind": "outer", "name": "select" }], "after": { "kind": "end" } }),
     ] {
@@ -663,7 +663,7 @@ fn a_struct_column_is_a_candidate_whatever_dtypes_its_fields_have() {
                 { "kind": "column", "dtype": "Struct(a: ?)" },
                 { "kind": "input", "dtype": "Struct(a: Object)", "list": false },
                 { "kind": "column", "dtype": "List(Binary)" },
-                { "kind": "column", "dtype": "Categorical" },
+                { "kind": "column", "dtype": "Object" },
             ]
         }),
     )
@@ -697,7 +697,7 @@ fn an_argument_is_judged_by_what_the_method_takes() {
             "candidates": [
                 { "kind": "column", "dtype": "String" },
                 { "kind": "column", "dtype": "Int64" },
-                { "kind": "column", "dtype": "Categorical" },
+                { "kind": "column", "dtype": "Object" },
             ]
         }),
     )
@@ -717,7 +717,7 @@ fn an_argument_is_judged_by_what_the_method_takes() {
     // A dtype the tables cover no class of is not judged, and says so.
     assert_eq!(
         fits[2],
-        json!({ "kind": "unjudged", "reason": "the tables cover no class of the dtype Categorical" })
+        json!({ "kind": "unjudged", "reason": "the tables cover no class of the dtype Object" })
     );
 }
 
@@ -1328,9 +1328,9 @@ fn the_grid_holds_a_cell_for_every_context_and_value_and_a_bit_for_every_entry_t
     let contexts = grid["contexts"].as_array().expect("contexts").len();
     let afters = grid["afters"].as_array().expect("afters").len();
     // Nine positions of a step, each alone and with each of four positions inside an expression;
-    // no value yet, seventy classes of dtypes in three result lengths, and four condition
+    // no value yet, seventy-six classes of dtypes in three result lengths, and four condition
     // states.
-    assert_eq!((contexts, afters), (45, 215));
+    assert_eq!((contexts, afters), (45, 233));
     let rows = grid["allowed"].as_array().expect("rows");
     assert_eq!(rows.len(), contexts);
     assert!(
@@ -1484,7 +1484,7 @@ fn the_snapshots_are_what_the_commands_return() {
                             list: true,
                         },
                         CandidateRequest::Column {
-                            dtype: "Categorical".to_owned(),
+                            dtype: "Object".to_owned(),
                         },
                     ],
                     questions,

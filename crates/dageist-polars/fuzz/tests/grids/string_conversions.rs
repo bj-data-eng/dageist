@@ -14,8 +14,9 @@
 //! refuses, whatever the values, a format of hours without minutes, seconds without hours or a
 //! 12-hour clock without its meridiem, from `to_date` and `to_datetime` that are exact, a dtype
 //! that is no integer dtype from `to_integer`, a base out of the range of `UInt32`, and a decimal
-//! scale past the precision of 38 digits. A `Known` line holds what the rows decide: a string that
-//! does not parse, and a base below 2 or above 36.
+//! scale past the precision of 38 digits. The walk refuses a literal base below 2 or above 36,
+//! which Polars refuses where it parses a string. A `Known` line holds what the rows decide: a
+//! string that does not parse, and such a base read from a column.
 //!
 //! What the grids cross:
 //!
@@ -34,8 +35,9 @@
 //! - the dtype of `strptime` and of `to_integer`: every class of dtype the document writes, and a
 //!   `Datetime` of each time unit and each time zone;
 //! - the base of `to_integer`, as a column of every class in each form, as a literal at every edge
-//!   of the integers given each dtype, and as a null of each dtype; the scale of `to_decimal` at
-//!   every edge of the integers;
+//!   of the integers given each dtype, as a float, a string and a Boolean literal, and as a null of
+//!   each dtype, and each literal that is no null on a table with no rows too; the scale of
+//!   `to_decimal` at every edge of the integers;
 //! - each setting that is a Boolean or a choice, one at a time.
 //!
 //! Polars is asked as a step, in the rows of a table of three and of a table of zero rows, as the
@@ -457,6 +459,8 @@ struct Spec {
     form: Form,
     /// The base of `to_integer` where it is given as a column, and how it is given.
     base: Option<(Column, Form)>,
+    /// Whether the table of the cell holds its columns and no row.
+    no_rows: bool,
     expression_context: ExpressionContext,
 }
 
@@ -504,6 +508,9 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
         working
             .with_column(Series::new(spec.receiver.name.as_str().into(), values).into())
             .map_err(|error| format!("the string cannot be set: {error}"))?;
+    }
+    if spec.no_rows {
+        working = working.clear();
     }
     match spec.expression_context {
         ExpressionContext::Context(context) => contexts::at(context, held, working),
@@ -574,6 +581,7 @@ struct Point {
     receiver: Option<Column>,
     form: Option<Form>,
     base: Option<(Column, Form)>,
+    no_rows: bool,
     expression_context: Option<ExpressionContext>,
 }
 
@@ -586,6 +594,7 @@ impl Point {
             receiver: self.receiver.clone().ok_or("no receiver")?,
             form: self.form.ok_or("no form")?,
             base: self.base.clone(),
+            no_rows: self.no_rows,
             expression_context: self.expression_context.unwrap_or_else(select),
         })
     }
@@ -1058,10 +1067,10 @@ enum Base {
     Column(Column, Form),
 }
 
-/// The integers a base is refused or read differently at, each side of each bound: negative, zero
-/// and one, past which the digits and the letters of 36 run out, and the edges of 32 bits. A quick
-/// run keeps them all, whatever else it thins.
-const BASE_EDGES: [i64; 7] = [-1, 0, 1, 36, 37, 4_294_967_295, 4_294_967_296];
+/// The integers a base is refused or read differently at, each side of each bound: negative; 0 and
+/// 1, below the first base Polars parses an integer in; 2 and 36, its first and last; 37; and the
+/// edges of 32 bits. A quick run keeps them all, whatever else it thins.
+const BASE_EDGES: [i64; 8] = [-1, 0, 1, 2, 36, 37, 4_294_967_295, 4_294_967_296];
 
 /// The literals a base is given: the framework's edges of the integers at the run's scale, and the
 /// edges of a base, which that thinning may drop.
@@ -1079,9 +1088,22 @@ fn base_literals() -> Vec<(String, Written)> {
     literals
 }
 
+/// The literals a base is given whose value is no integer, each without an explicit dtype and with
+/// the dtype of its own value: a float that truncates to no base and one that truncates to 36, the
+/// first string past the bases and the last one in them, and `True`, which casts to 1.
+fn base_literals_of_no_integer() -> [(Written, &'static str); 5] {
+    [
+        (Written::Float(1.5), "Float64"),
+        (Written::Float(36.9), "Float64"),
+        (Written::String("36".to_owned()), "String"),
+        (Written::String("37".to_owned()), "String"),
+        (Written::Boolean(true), "Boolean"),
+    ]
+}
+
 /// Every way the base is given, as an axis named `name`: not given, a literal at every edge of the
-/// integers and of a base beside the framework's dtypes, a null of each class and a column of every
-/// class in each form.
+/// integers and of a base beside the framework's dtypes, a float, a string and a Boolean literal,
+/// a null of each class and a column of every class in each form.
 fn bases(name: &'static str) -> Choices<Base> {
     let mut axis = Choices::new(name).with("not given", Base::Absent);
     for (label, written) in base_literals() {
@@ -1090,6 +1112,16 @@ fn bases(name: &'static str) -> Choices<Base> {
                 format!("{label} as {word_label}"),
                 Base::Literal(written.clone(), word.clone()),
             );
+        }
+    }
+    for (written, own) in base_literals_of_no_integer() {
+        for word in [None, Some(own.to_owned())] {
+            let label = format!(
+                "{} as {}",
+                written.label(),
+                word.as_deref().unwrap_or("none")
+            );
+            axis = axis.with(label, Base::Literal(written.clone(), word));
         }
     }
     for (label, word) in literals::dtype_words_of_run().iter() {
@@ -1132,6 +1164,54 @@ fn bases_grid() -> Verdicts<Outcome> {
                 point.set("base", written.expression(word.as_deref()));
             }
             Base::Column(column, form) => point.base = Some((column.clone(), *form)),
+        })
+        .axis(string_receiver(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(
+            Choices::of("form", [("a column", Form::Column)]).leave_out(
+                "every other form",
+                "the form of the receiver does not change what a base is read as: the grid of the \
+                 receivers crosses every form",
+            ),
+            |point, form| point.form = Some(*form),
+        )
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of each literal base of `to_integer` on a table with no rows, where Polars parses no
+/// string.
+fn literal_bases_on_no_rows_grid() -> Verdicts<Outcome> {
+    let question = question();
+    let mut literals = Choices::new("base");
+    for (label, base) in bases("base").iter() {
+        if let Base::Literal(written, word) = base
+            && *written != Written::Null
+        {
+            literals = literals.with(label, (written.clone(), word.clone()));
+        }
+    }
+    let literals = literals.leave_out(
+        "no base, a null and a column of every class",
+        "a base that is no literal holds what the rows hold, which a table with no rows gives \
+         nothing of: the grid of the bases crosses them on a table of three rows",
+    );
+    Grid::<Point>::new("string-conversion-literal-bases-on-no-rows")
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
+        .axis(
+            methods("method", |method| method.makes == Makes::Integer),
+            |point, method| {
+                point.call(method);
+                point.no_rows = true;
+            },
+        )
+        .axis(literals, |point, (written, word)| {
+            point.set("base", written.expression(word.as_deref()));
         })
         .axis(string_receiver(), |point, receiver| {
             point.receiver = Some(receiver.clone());
@@ -1409,48 +1489,86 @@ fn every_dtype_of_strptime_and_of_to_integer_is_what_python_and_polars_say() {
     dtypes_grid().assert_agree(&known(), 1_000);
 }
 
-/// The labels of the bases a line of the grid of the bases is scoped by.
+/// The labels of the bases a line of the grids of the bases is scoped by.
 struct BaseLabels {
-    /// An integer literal given the dtype Date, Datetime, Duration, Time, Float16 or String, which
-    /// Polars casts to `UInt32` strictly.
-    cast_by_polars: Vec<String>,
-    /// An integer literal given the dtype Date, Time, `Int8` or `UInt8`, which the catalogue
-    /// builds by casting it strictly.
+    /// An integer literal given a float dtype that rounds it to a value no `i64` holds.
+    past_i64_as_a_float: Vec<String>,
+    /// An integer literal given the dtype Date or Time, or a negative one given UInt128, which
+    /// the catalogue builds by casting it strictly.
     cast_by_the_build: Vec<String>,
-    /// An integer literal without an explicit dtype.
+    /// A numeric literal without an explicit dtype.
     without_dtype: Vec<String>,
+    /// A literal that Polars casts to a base below 2 or above 36, where it casts it.
+    no_base: Vec<String>,
     /// A null of a dtype, or a column of nulls.
     nulls: Vec<String>,
+    /// A column of the world given as a column, its first value or its first row, whose values
+    /// the walk does not read.
+    columns: Vec<String>,
+}
+
+/// Whether the float dtype labelled `word` rounds `number` to a value that no `i64` holds: a
+/// Float16 rounds a magnitude of 65,520 or more to infinity, and a Float32 or a Float64 rounds
+/// 2^63 - 1 to 2^63.
+fn rounds_past_i64(number: i64, word: &str) -> bool {
+    const PAST_I64: f64 = 9_223_372_036_854_775_808.0;
+    match word {
+        "Float16" => number.unsigned_abs() >= 65_520,
+        "Float32" => f64::from(number as f32) >= PAST_I64,
+        "Float64" => number as f64 >= PAST_I64,
+        _ => false,
+    }
+}
+
+/// Whether the integer that Polars casts a literal base to, where it casts one, is below 2 or
+/// above 36: a float is truncated toward zero, a string is parsed, and a Boolean, written or made
+/// by the dtype labelled `word`, is 0 or 1.
+fn is_no_base(written: &Written, word: Option<&str>) -> bool {
+    let integer = match written {
+        Written::Boolean(_) => return true,
+        Written::Integer(_) if word == Some("Boolean") => return true,
+        Written::Integer(number) => Some(*number as f64),
+        Written::Float(number) => Some(number.trunc()),
+        Written::String(string) => string.parse::<i64>().ok().map(|number| number as f64),
+        Written::Null => None,
+    };
+    integer.is_some_and(|integer| !(2.0..=36.0).contains(&integer))
 }
 
 fn base_labels() -> BaseLabels {
     let mut labels = BaseLabels {
-        cast_by_polars: Vec::new(),
+        past_i64_as_a_float: Vec::new(),
         cast_by_the_build: Vec::new(),
         without_dtype: Vec::new(),
+        no_base: Vec::new(),
         nulls: Vec::new(),
+        columns: Vec::new(),
     };
     for (label, base) in bases("base").iter() {
+        if let Base::Column(_, form) = base
+            && *form != Form::Literal
+        {
+            labels.columns.push(label.to_owned());
+        }
+        if let Base::Literal(written, word) = base
+            && is_no_base(written, word.as_deref())
+        {
+            labels.no_base.push(label.to_owned());
+        }
         match base {
-            Base::Literal(Written::Integer(number), Some(word)) => {
-                let dtype = word.as_str();
-                if ["Date", "Time", "Float16", "String"].contains(&dtype)
-                    || dtype.starts_with("Datetime")
-                    || dtype.starts_with("Duration")
-                {
-                    labels.cast_by_polars.push(label.to_owned());
-                }
-                // The walk reads an integer literal of an integer dtype as an integer, and refuses
-                // one outside 32 bits by a rule of its own, so that the build's refusal there is no
-                // line's to name; it reads none given the dtype Date or Time.
-                if ["Date", "Time"].contains(&dtype)
-                    || (["Int8", "UInt8"].contains(&dtype)
-                        && (0..=i64::from(u32::MAX)).contains(number))
-                {
-                    labels.cast_by_the_build.push(label.to_owned());
-                }
+            Base::Literal(Written::Integer(number), Some(word))
+                if rounds_past_i64(*number, word) =>
+            {
+                labels.past_i64_as_a_float.push(label.to_owned());
             }
-            Base::Literal(Written::Integer(_), None) => labels.without_dtype.push(label.to_owned()),
+            Base::Literal(Written::Integer(number), Some(word))
+                if word == "Date" || word == "Time" || (word == "UInt128" && *number < 0) =>
+            {
+                labels.cast_by_the_build.push(label.to_owned());
+            }
+            Base::Literal(Written::Integer(_) | Written::Float(_), None) => {
+                labels.without_dtype.push(label.to_owned());
+            }
             Base::Literal(Written::Null, _) => labels.nulls.push(label.to_owned()),
             Base::Column(column, _) if column.label == "Null" => {
                 labels.nulls.push(label.to_owned())
@@ -1461,30 +1579,20 @@ fn base_labels() -> BaseLabels {
     labels
 }
 
-/// What the grid of the bases says apart: what the rows decide, the value of a base literal that
-/// the walk does not read, a numeric literal without an explicit dtype and a null.
-fn known_bases() -> Vec<Known<Kind>> {
-    let labels = base_labels();
+/// What both grids of the bases say apart: the value of a base literal that the walk reads no
+/// integer of, and a numeric literal without an explicit dtype.
+fn known_literal_bases(labels: &BaseLabels) -> Vec<Known<Kind>> {
     let mut known = known();
     known.extend([
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new().is("method", "Expr.str.to_integer"),
-            "Polars refuses a base of 0, of 1 or above 36 when it parses a string, whether the \
-             base is a literal or a value of a column. A table of zero rows parses no string, so \
-             Polars accepts such a base there. The walk reads the base as the integer 10, which \
-             the tables measure, and the rows decide it",
-        )
-        .saying("called with invalid base"),
-        Known::new(
-            Kind::PolarsRefusesOnly,
             Pattern::new()
                 .is("method", "Expr.str.to_integer")
-                .one_of("base", &labels.cast_by_polars),
-            "Polars casts the base strictly to UInt32 and refuses an integer literal given the \
-             dtype Date, Datetime, Duration, Time, Float16 or String whose value that cast does \
-             not hold, as a negative one, one out of the range of 32 bits, or one a Float16 rounds \
-             to infinity, which the walk does not read (#225)",
+                .one_of("base", &labels.past_i64_as_a_float),
+            "Polars casts the base strictly to UInt32 and refuses an integer literal that its \
+             float dtype rounds to a value no i64 holds, as Float16 rounds a large one to \
+             infinity and Float32 and Float64 round 2^63 - 1 to 2^63; the walk reads no integer \
+             there and allows it (#225)",
         )
         .saying("failed in column 'literal'"),
         Known::new(
@@ -1493,8 +1601,8 @@ fn known_bases() -> Vec<Known<Kind>> {
                 .is("method", "Expr.str.to_integer")
                 .one_of("base", &labels.cast_by_the_build),
             "the catalogue builds a literal with an explicit dtype by casting its value strictly, \
-             as Python's `lit` does, and refuses the step when a Date, a Time, an `Int8` or a \
-             `UInt8` cannot hold the value; the walk reads no literal value and allows it (#225)",
+             as Python's `lit` does, and refuses the step when a Date, a Time or a UInt128 cannot \
+             hold the value; the walk reads no integer of it and allows it (#225)",
         )
         .saying("failed in column 'literal'"),
         Known::new(
@@ -1502,32 +1610,80 @@ fn known_bases() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("method", "Expr.str.to_integer")
                 .one_of("base", &labels.without_dtype),
-            "a base literal without an explicit dtype takes the dtype of the other operand. Beside \
-             a string, the walk leaves that dtype unknown and does not read the literal as a base \
-             (#227)",
+            "a numeric base literal without an explicit dtype takes the dtype of the other \
+             operand. Beside a string, the walk leaves that dtype unknown, so that it cannot tell \
+             whether the tables allow a base of it that is in range (#227)",
         )
         .saying("the dtype of an argument of `Expr.str.to_integer` is not known"),
+    ]);
+    known
+}
+
+/// What the grid of the bases says apart: beside what both grids say, what the rows decide and a
+/// null.
+fn known_bases() -> Vec<Known<Kind>> {
+    let labels = base_labels();
+    let mut known = known_literal_bases(&labels);
+    known.extend([
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.str.to_integer")
+                .one_of("base", &labels.columns),
+            "Polars refuses a base below 2 or above 36 when it parses a string. A base read from \
+             a column is a value of each row, which the walk does not read: it reads the base as \
+             the integer 10, which the tables measure, and the rows decide it",
+        )
+        .saying("called with invalid base"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .is("method", "Expr.str.to_integer")
                 .one_of("base", &labels.nulls),
             "the tables measure a base of a dtype as a value of it, the base 1 of a Boolean, which \
-             is no base, an integer cast to the Null dtype and a `Binary` cast to a base, which \
-             fail, where a null has no value and Polars accepts it as a base (#228)",
+             is no base, an integer cast to the Null dtype, a Categorical or an Enum and a `Binary` \
+             cast to a base, which fail, where a null has no value and Polars accepts it as a base \
+             (#228)",
         )
         .saying_one_of(&[
             "called with invalid base",
             "conversion from `i64` to `null` failed",
+            "casting from i64 to cat is not supported",
+            "casting from i64 to enum is not supported",
             "casting from BinaryView to",
         ]),
     ]);
     known
 }
 
+/// What the grid of the literal bases on a table with no rows says apart: beside what both grids
+/// say, the rule's refusal of a base that Polars takes there.
+fn known_literal_bases_on_no_rows() -> Vec<Known<Kind>> {
+    let labels = base_labels();
+    let mut known = known_literal_bases(&labels);
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.str.to_integer")
+                .one_of("base", &labels.no_base),
+            "Polars parses no string of a table with no rows, and takes a literal base below 2 \
+             or above 36 that a UInt32 holds there. The walk refuses it whatever the rows, as it \
+             is wrong whatever the strings are: stricter by design",
+        )
+        .saying("rule integer-base-is-in-range"),
+    );
+    known
+}
+
 #[test]
 fn every_base_of_to_integer_is_what_polars_says() {
     bases_grid().assert_agree(&known_bases(), 240);
+}
+
+#[test]
+fn every_literal_base_of_to_integer_on_no_rows_is_what_polars_says() {
+    literal_bases_on_no_rows_grid().assert_agree(&known_literal_bases_on_no_rows(), 40);
 }
 
 #[test]

@@ -13,7 +13,7 @@ use dageist_catalog::allowed::{
     rule_refusal_because, unknown_dtype,
 };
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
-use dageist_engine_contract::{Dtype, EngineError, Refusal, Rule, TimeUnit};
+use dageist_engine_contract::{Categories, Dtype, EngineError, Refusal, Rule, TimeUnit};
 
 use super::offers::chosen::Chosen;
 
@@ -67,12 +67,15 @@ impl Field {
     }
 
     /// The field `name` of a class the walk knows, or of no dtype where it does not: of the dtype
-    /// the tables measured the class on.
+    /// the tables measured the class on, and of no dtype where the class holds categories, which
+    /// the tables' are not.
     #[must_use]
     pub fn of_class(name: impl Into<String>, class: Option<Representative>) -> Self {
         Self {
             name: name.into(),
-            dtype: class.map(Representative::example_dtype),
+            dtype: class
+                .filter(|class| !class.holds_categories())
+                .map(Representative::example_dtype),
             fields: None,
             from_literal_without_dtype: false,
             width: None,
@@ -160,15 +163,16 @@ impl Field {
 }
 
 /// The physical dtype Polars stores the values of `dtype` as: an `Int32` for a `Date`, an `Int64`
-/// for a `Datetime`, a `Duration` and a `Time`, an `Int128` for a `Decimal`, and the same inside a
-/// `List`, an `Array` and a `Struct`. A `Categorical` and an `Enum` are stored as an unsigned
-/// integer whose width the tables have no class for (#237), which the walk does not say; every
-/// other dtype is stored as it is.
-fn physical_dtype(dtype: &Dtype) -> Option<Dtype> {
+/// for a `Datetime`, a `Duration` and a `Time`, an `Int128` for a `Decimal`, the unsigned integer
+/// of the codes for a `Categorical` and an `Enum`, and the same inside a `List`, an `Array` and a
+/// `Struct`; every other dtype is stored as it is.
+pub(crate) fn physical_dtype(dtype: &Dtype) -> Option<Dtype> {
     Some(match dtype {
         Dtype::Date => Dtype::Int32,
         Dtype::Datetime(..) | Dtype::Duration(_) | Dtype::Time => Dtype::Int64,
         Dtype::Decimal(..) => Dtype::Int128,
+        Dtype::Categorical(categories) => categories.physical().dtype(),
+        Dtype::Enum(categories) => categories.physical().dtype(),
         Dtype::List(inner) => Dtype::List(Box::new(physical_dtype(inner)?)),
         Dtype::Array(inner, width) => Dtype::Array(Box::new(physical_dtype(inner)?), *width),
         Dtype::Struct(fields) => Dtype::Struct(
@@ -468,12 +472,45 @@ fn string_fields(count: i64) -> Option<Fields> {
     Fields::new(fields).ok()
 }
 
+/// The field `name` of values of the class `class` that a `List` or an `Array` holds: of the
+/// categories the expression knows of the values it follows, where the class holds categories.
+fn inner_field(name: &str, class: Option<Representative>, chosen: &Chosen<'_>) -> Field {
+    match (class, chosen.categories) {
+        (Some(class), Some(categories)) if class.holds_categories() => {
+            Field::of_dtype(name, categories)
+        }
+        _ => Field::of_class(name, class),
+    }
+}
+
+/// The field `name` of the values of the class `class`, which holds categories, of the categories
+/// the expression knows of the value it follows; of no dtype where it knows none, or where the
+/// class is an `Array` whose width it does not know.
+fn categorical_field(name: &str, class: Representative, chosen: &Chosen<'_>) -> Field {
+    let dtype = chosen.categories.and_then(|categories| {
+        let held = categories.clone();
+        Some(match class {
+            Representative::List(_) => Dtype::List(Box::new(held)),
+            Representative::Array(_) => Dtype::Array(Box::new(held), chosen.width?),
+            _ => held,
+        })
+    });
+    match dtype {
+        Some(dtype) => Field::of_dtype(name, &dtype),
+        None => Field::of_class(name, Some(class)),
+    }
+}
+
 /// Fields that a `List` or an `Array` is made, named `names`, each of the class `class`: no two
 /// names are alike, which Polars accepts and the rule `to-struct-names-are-distinct` refuses.
-fn named_fields(names: &[&str], class: Option<Representative>) -> Result<Fields, Said> {
+fn named_fields(
+    names: &[&str],
+    class: Option<Representative>,
+    chosen: &Chosen<'_>,
+) -> Result<Fields, Said> {
     let fields = names
         .iter()
-        .map(|name| Field::of_class(*name, class))
+        .map(|name| inner_field(name, class, chosen))
         .collect();
     Fields::new(fields).map_err(|error| {
         (
@@ -631,6 +668,9 @@ pub(super) fn gives(
                         // a stored field is.
                         let mut field = match (input.class, input.dtype) {
                             (None, Some(dtype)) => Field::of_dtype(name, dtype),
+                            (Some(class), Some(dtype)) if class.holds_categories() => {
+                                Field::of_dtype(name, dtype)
+                            }
                             _ => Field::of_class(name, input.class),
                         };
                         field.from_literal_without_dtype = input.literal_without_dtype;
@@ -682,7 +722,7 @@ pub(super) fn gives(
             let element = receiver
                 .and_then(Representative::element)
                 .map(|inner| inner.class());
-            named_fields(&names, element).map(|fields| Gives::Struct(Some(fields)))
+            named_fields(&names, element, chosen).map(|fields| Gives::Struct(Some(fields)))
         }
         "Expr.arr.to_struct" => {
             let element = receiver
@@ -695,7 +735,7 @@ pub(super) fn gives(
                     return Ok(Gives::Struct(None));
                 };
                 let fields = (0..width)
-                    .map(|at| Field::of_class(format!("field_{at}"), element))
+                    .map(|at| inner_field(&format!("field_{at}"), element, chosen))
                     .collect();
                 return Ok(Gives::Struct(Fields::new(fields).ok()));
             }
@@ -710,7 +750,7 @@ pub(super) fn gives(
                     names_given("fields", names.len()),
                 ));
             }
-            named_fields(&names, element).map(|fields| Gives::Struct(Some(fields)))
+            named_fields(&names, element, chosen).map(|fields| Gives::Struct(Some(fields)))
         }
         "Expr.value_counts" => {
             let Some(name) = chosen.output_name else {
@@ -731,7 +771,10 @@ pub(super) fn gives(
             );
             // The values keep what the receiver is: a dynamic literal, the fields of a
             // struct, with a dynamic literal in it, and the width of an `Array`.
-            let mut values = Field::of_class(name, receiver);
+            let mut values = match receiver {
+                Some(class) if class.holds_categories() => categorical_field(name, class, chosen),
+                _ => Field::of_class(name, receiver),
+            };
             values.from_literal_without_dtype = chosen.follows_a_literal_without_dtype;
             if receiver == Some(Representative::Struct)
                 && let Some(held) = chosen.fields
@@ -769,10 +812,7 @@ pub(super) fn gives(
             if category {
                 fields.push(Field::of_dtype(
                     "category",
-                    &Dtype::Unclassified {
-                        name: "Categorical".to_owned(),
-                        display: "cat".to_owned(),
-                    },
+                    &Dtype::Categorical(Categories::global()),
                 ));
             }
             fields.push(Field::of_class("count", Some(Representative::UInt32)));
@@ -819,6 +859,7 @@ fn value_field(name: &str, receiver: Option<Representative>, chosen: &Chosen<'_>
                 ),
             )
         }
+        Some(class) if class.holds_categories() => categorical_field(name, class, chosen),
         Some(class) if class.holds_a_part_the_class_does_not_say() => Field::of_class(name, None),
         other => Field::of_class(name, other),
     };

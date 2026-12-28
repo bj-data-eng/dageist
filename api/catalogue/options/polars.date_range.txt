@@ -23,10 +23,14 @@ Duration | closed=both, eager=false | refused schema: 'start' must be Date or Da
 Duration | closed=left, eager=false | refused schema: 'start' must be Date or Datetime, got Duration('μs')
 Duration | closed=none, eager=false | refused schema: 'start' must be Date or Datetime, got Duration('μs')
 Duration | closed=right, eager=false | refused schema: 'start' must be Date or Datetime, got Duration('μs')
-Int* UInt* Float* String Binary Boolean Time Decimal | closed=both, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
-Int* UInt* Float* String Binary Boolean Time Decimal | closed=left, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
-Int* UInt* Float* String Binary Boolean Time Decimal | closed=none, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
-Int* UInt* Float* String Binary Boolean Time Decimal | closed=right, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+Enum | closed=both, eager=false | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=left, eager=false | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=none, eager=false | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=right, eager=false | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Int* UInt* Float* String Binary Categorical Boolean Time Decimal | closed=both, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+Int* UInt* Float* String Binary Categorical Boolean Time Decimal | closed=left, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+Int* UInt* Float* String Binary Categorical Boolean Time Decimal | closed=none, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+Int* UInt* Float* String Binary Categorical Boolean Time Decimal | closed=right, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
 List(*) | closed=both, eager=false | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
 List(*) | closed=both, eager=true | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
 List(*) | closed=left, eager=false | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.

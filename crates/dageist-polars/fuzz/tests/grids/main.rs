@@ -19,6 +19,7 @@ use dageist_test_support::process as support;
 mod bin_methods;
 mod business_days;
 mod by_and_bounds;
+mod categories;
 mod child;
 mod concat;
 mod date_diff;

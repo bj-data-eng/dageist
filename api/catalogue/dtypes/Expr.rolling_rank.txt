@@ -1,3 +1,3 @@
 = - | measured | -
-* - List(*) String Binary Null Struct Array(Int64) Decimal | - | allowed Float64 many
-List(*) String Binary Null Struct Array(Int64) Decimal | - | refused rows: rolling_rank operation not supported for dtype `{r}`
+Int* UInt* Float* Boolean Date Time Datetime DatetimeZoned Duration | - | allowed Float64 many
+List(*) String Binary Categorical Enum Null Struct Array(Int64) Decimal | - | refused rows: rolling_rank operation not supported for dtype `{r}`

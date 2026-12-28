@@ -7,6 +7,10 @@ Binary | adjust=false, ignore_nulls=false | refused rows: casting from BinaryVie
 Binary | adjust=false, ignore_nulls=true | refused rows: casting from BinaryView to Float64 not supported
 Binary | adjust=true, ignore_nulls=false | refused rows: casting from BinaryView to Float64 not supported
 Binary | adjust=true, ignore_nulls=true | refused rows: casting from BinaryView to Float64 not supported
+Categorical Enum | adjust=false, ignore_nulls=false | refused rows: cannot cast categorical types to Float64
+Categorical Enum | adjust=false, ignore_nulls=true | refused rows: cannot cast categorical types to Float64
+Categorical Enum | adjust=true, ignore_nulls=false | refused rows: cannot cast categorical types to Float64
+Categorical Enum | adjust=true, ignore_nulls=true | refused rows: cannot cast categorical types to Float64
 Float* | adjust=false, ignore_nulls=false | allowed {R} many
 Float* | adjust=false, ignore_nulls=true | allowed {R} many
 Float* | adjust=true, ignore_nulls=false | allowed {R} many

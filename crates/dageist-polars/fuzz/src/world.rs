@@ -11,8 +11,8 @@ use dageist_catalog::allowed::{Inner, Representative};
 use dageist_fuzz::grid::{Choices, LeftOut, Scale};
 use dageist_polars::polars_types::from_polars_dtype;
 use polars::prelude::{
-    Categories, Column as FrameColumn, DataFrame, DataType, FrozenCategories, IntoSeries,
-    ListChunked, NamedFrom, Series, StructChunked, TimeUnit, TimeZone,
+    CategoricalPhysical, Categories, Column as FrameColumn, DataFrame, DataType, FrozenCategories,
+    IntoSeries, ListChunked, NamedFrom, Series, StructChunked, TimeUnit, TimeZone,
 };
 
 /// A column of the world.
@@ -88,9 +88,9 @@ pub fn name_of(label: &str) -> String {
 }
 
 /// Three values of the dtype of `class`, named `name`: one, a null and another, where they can be
-/// made of integers, and of the strings `"1"` and `"3"` for `Binary`. A list or an array holds
-/// `[1, 3]`, a null and `[3]` (an array `[3, 1]`), and a struct `{x: 1, y: "a"}`, a null and `{x:
-/// 3, y: "c"}`.
+/// made of integers, and of the strings `"1"` and `"3"` for `Binary`, `Categorical` and `Enum`. A
+/// list or an array holds `[1, 3]`, a null and `[3]` (an array `[3, 1]`), and a struct `{x: 1, y:
+/// "a"}`, a null and `{x: 3, y: "c"}`.
 #[must_use]
 pub fn values_of(class: Representative, name: &str) -> Option<Series> {
     if let Some(inner) = class.element() {
@@ -104,13 +104,16 @@ pub fn values_of(class: Representative, name: &str) -> Option<Series> {
             Inner::Null => ListChunked::from_iter(
                 rows.map(|row| row.map(|row| Series::new_null("".into(), row.len()))),
             ),
-            // No integer casts to a `Binary` in a list, so its values are made of strings.
-            Inner::Binary => ListChunked::from_iter(rows.map(|row| {
-                row.map(|row| {
-                    let strings: Vec<String> = row.iter().map(ToString::to_string).collect();
-                    Series::new("".into(), strings)
-                })
-            })),
+            // No integer casts to a `Binary` in a list, and an integer casts to a `Categorical`
+            // or an `Enum` by its code, so their values are made of strings.
+            Inner::Binary | Inner::Categorical | Inner::Enum => {
+                ListChunked::from_iter(rows.map(|row| {
+                    row.map(|row| {
+                        let strings: Vec<String> = row.iter().map(ToString::to_string).collect();
+                        Series::new("".into(), strings)
+                    })
+                }))
+            }
             _ => ListChunked::from_iter(rows.map(|row| row.map(|row| Series::new("".into(), row)))),
         };
         return lists
@@ -130,19 +133,22 @@ pub fn values_of(class: Representative, name: &str) -> Option<Series> {
                 .map(IntoSeries::into_series)
         }
         Representative::Null => Some(Series::new_null(name.into(), 3)),
-        Representative::Binary => Series::new(name.into(), [Some("1"), None, Some("3")])
-            .cast(&polars_example_dtype(class))
-            .ok(),
+        Representative::Binary | Representative::Categorical | Representative::Enum => {
+            Series::new(name.into(), [Some("1"), None, Some("3")])
+                .cast(&polars_example_dtype(class))
+                .ok()
+        }
         _ => Series::new(name.into(), [Some(1_i64), None, Some(3)])
             .cast(&polars_example_dtype(class))
             .ok(),
     }
 }
 
-/// The dtypes the tables have no class of, or have one class of for several units and zones: a
-/// `Datetime` and a `Duration` in every time unit, the `Datetime` with and without a time zone, a
-/// decimal of the widest precision, a categorical and an enum. The walk reads each as the
-/// class that stands for it, or does not judge it.
+/// The dtypes the tables have no class of, or have one class of for several units, zones and
+/// categories: a `Datetime` and a `Duration` in every time unit, the `Datetime` with and without a
+/// time zone, a decimal of the widest precision, and an `Enum` and a `Categorical` of categories
+/// other than the measured ones. The walk reads each as the class that stands for it, or does not
+/// judge it.
 #[must_use]
 pub fn dtypes_without_a_class() -> Vec<(String, DataType)> {
     let mut dtypes = Vec::new();
@@ -172,15 +178,20 @@ pub fn dtypes_without_a_class() -> Vec<(String, DataType)> {
         }
     }
     dtypes.push(("Decimal(38, 10)".to_owned(), DataType::Decimal(38, 10)));
-    if let Ok(enumeration) = FrozenCategories::new(["1", "3"]) {
+    // Categories that no class column shares.
+    if let Ok(enumeration) = FrozenCategories::new(["3", "1"]) {
         dtypes.push((
-            "Enum".to_owned(),
+            "Enum reversed".to_owned(),
             DataType::from_frozen_categories(enumeration),
         ));
     }
     dtypes.push((
-        "Categorical".to_owned(),
-        DataType::from_categories(Categories::global()),
+        "Categorical named".to_owned(),
+        DataType::from_categories(Categories::new(
+            "n".into(),
+            "".into(),
+            CategoricalPhysical::U8,
+        )),
     ));
     dtypes
 }

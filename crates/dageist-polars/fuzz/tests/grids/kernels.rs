@@ -683,8 +683,10 @@ fn given_known() -> Vec<Known<Kind>> {
         .shared(),
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new().is("method", "Expr.str.to_integer(base)"),
-            "`str.to_integer` reads `base` from the values of a column, an aggregate or a literal, \
+            Pattern::new()
+                .is("method", "Expr.str.to_integer(base)")
+                .one_of("argument", ["column", "aggregate", "string times string"]),
+            "`str.to_integer` reads `base` from the values of a column or of an aggregate of one, \
              and parses each string in that base, at execution: Polars refuses a base of 0, 1 or \
              above 36, and a string that does not parse as an integer in the base the values give, \
              as the call is strict: decided by the data, which the walk cannot tell",

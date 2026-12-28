@@ -1,11 +1,13 @@
 = other | all | all
-* - List(*) Datetime DatetimeZoned Duration Struct Array(Datetime) Array(DatetimeZoned) Array(Duration) | * | refused schema: expected List data type for list operation, got: {R}
+* - List(*) Enum Datetime DatetimeZoned Duration Struct Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | * | refused schema: expected List data type for list operation, got: {R}
 Array(Datetime) | * | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)
 Array(DatetimeZoned) | * | refused schema: expected List data type for list operation, got: Array(Datetime('μs', 'UTC'), 2)
 Array(Duration) | * | refused schema: expected List data type for list operation, got: Array(Duration('μs'), 2)
+Array(Enum) | * | refused schema: expected List data type for list operation, got: Array(Enum([...]), 2)
 Datetime | * | refused schema: expected List data type for list operation, got: Datetime('μs')
 DatetimeZoned | * | refused schema: expected List data type for list operation, got: Datetime('μs', 'UTC')
 Duration | * | refused schema: expected List data type for list operation, got: Duration('μs')
+Enum | * | refused schema: expected List data type for list operation, got: {R}([...])
 List(*) | String | refused rows: expected List data type for list operation, got: {A}
 List(Binary) | * - String Binary Null List(String) List(Binary) List(Null) Array(String) Array(Binary) Array(Null) | refused schema: could not determine supertype of: [{r}, {a}] in expression 'list.symmetric_difference'
 List(Binary) | Null List(String) List(Binary) List(Null) Array(String) Array(Binary) Array(Null) | allowed {R} many
@@ -15,10 +17,13 @@ List(Boolean) List(Null) | Array(UInt8) | refused rows: the schema says {R} and 
 List(Boolean) List(Null) | List(Int8) List(UInt8) | refused rows: the schema says {R} and the rows give {A}
 List(Boolean) | * - Int* List(Int*) Array(Int*) UInt* List(UInt*) Array(UInt*) Float* List(Float*) Array(Float*) String Boolean Null List(String) List(Boolean) List(Null) Array(String) Array(Boolean) Array(Null) | refused schema: could not determine supertype of: [{r}, {a}] in expression 'list.symmetric_difference'
 List(Boolean) | Null List(Boolean) List(Null) Array(Boolean) Array(Null) | refused rows: boolean type not yet supported in list 'set' operations
+List(Categorical) | * - String Categorical Null List(String) List(Categorical) List(Null) Array(String) Array(Categorical) Array(Null) | refused schema: could not determine supertype of: [{r}, {a}] in expression 'list.symmetric_difference'
+List(Categorical) | Categorical | refused rows: cannot cast categorical types to {R}
+List(Categorical) | Null List(Categorical) List(Null) Array(Categorical) Array(Null) | allowed {R} many
 List(Date) List(Datetime) List(DatetimeZoned) List(Duration) | Float* Int32 Int64 UInt32 UInt64 | refused rows: casting from {A} to list type is not supported Hint: Use pl.list(expr) to turn the {A} column into a column of single-element lists.
 List(Date) List(Datetime) List(Null) | Datetime | refused rows: casting from Datetime('μs') to List(Datetime('μs')) not supported
 List(Date) List(DatetimeZoned) List(Null) | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to List(Datetime('μs', 'UTC')) not supported
-List(Date) List(Duration) | Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Time Struct Decimal List(Int8) List(Int16) List(Int128) List(UInt8) List(UInt16) List(UInt128) List(Binary) List(Boolean) List(Time) List(Decimal) Array(Int8) Array(Int16) Array(Int128) Array(UInt8) Array(UInt16) Array(UInt128) Array(Binary) Array(Boolean) Array(Time) Array(Decimal) | refused schema: could not determine supertype of: [{r}, {a}] in expression 'list.symmetric_difference'
+List(Date) List(Duration) | * - Float* List(Float*) Array(Float*) Int32 Int64 UInt32 UInt64 String Date Datetime DatetimeZoned Duration Null List(Int64) List(String) Array(Int64) List(Int32) List(UInt32) List(UInt64) List(Date) List(Datetime) List(DatetimeZoned) List(Duration) List(Null) Array(Int32) Array(UInt32) Array(UInt64) Array(String) Array(Date) Array(Datetime) Array(DatetimeZoned) Array(Duration) Array(Null) | refused schema: could not determine supertype of: [{r}, {a}] in expression 'list.symmetric_difference'
 List(Date) List(Null) | Array(Datetime) | refused rows: the schema says {R} and the rows give List(Datetime(us))
 List(Date) List(Null) | Array(DatetimeZoned) | refused rows: the schema says {R} and the rows give List(Datetime(us, UTC))
 List(Date) List(Null) | List(Datetime) List(DatetimeZoned) | refused rows: the schema says {R} and the rows give {A}
@@ -44,7 +49,10 @@ List(Duration) | Datetime List(Datetime) Array(Datetime) | refused rows: casting
 List(Duration) | DatetimeZoned List(DatetimeZoned) Array(DatetimeZoned) | refused rows: casting from Duration('μs') to Datetime('μs', 'UTC') not supported
 List(Duration) | List(String) Array(String) | refused rows: casting from Duration('μs') to String not supported
 List(Duration) | Null List(Duration) List(Null) Array(Duration) Array(Null) | allowed {R} many
-List(Float*) List(Int64) List(Int32) | Binary List(Binary) Array(Binary) | refused schema: could not determine supertype of: [{r}, {a}] in expression 'list.symmetric_difference'
+List(Enum) List(Null) | Enum | refused rows: cannot cast categorical types to List({A}([...]))
+List(Enum) | * - String Enum Null List(String) List(Enum) List(Null) Array(String) Array(Enum) Array(Null) | refused schema: could not determine supertype of: [{r}, {a}] in expression 'list.symmetric_difference'
+List(Enum) | Null List(Enum) List(Null) Array(Enum) Array(Null) | allowed {R} many
+List(Float*) List(Int64) List(Int32) | Binary Categorical Enum List(Binary) List(Categorical) List(Enum) Array(Binary) Array(Categorical) Array(Enum) | refused schema: could not determine supertype of: [{r}, {a}] in expression 'list.symmetric_difference'
 List(Float16) List(Float32) | Datetime | refused rows: casting from Datetime('μs') to List(Float64) not supported
 List(Float16) List(Float32) | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to List(Float64) not supported
 List(Float16) List(Float32) | Duration | refused rows: casting from Duration('μs') to List(Float64) not supported
@@ -54,9 +62,9 @@ List(Float16) | Date | refused rows: casting from {A} to List(Float32) not suppo
 List(Float16) | List(Int16) List(UInt16) List(Date) Array(Int16) Array(UInt16) Array(Float32) Array(Date) | refused rows: the schema says {R} and the rows give List(Float32)
 List(Float16) | Null List(Int8) List(UInt8) List(Float16) List(Boolean) List(Null) Array(Int8) Array(UInt8) Array(Float16) Array(Boolean) Array(Null) | allowed {R} many
 List(Float32) | Null List(Int8) List(Int16) List(UInt8) List(UInt16) List(Float16) List(Float32) List(Boolean) List(Date) List(Null) Array(Int8) Array(Int16) Array(UInt8) Array(UInt16) Array(Float16) Array(Float32) Array(Boolean) Array(Date) Array(Null) | allowed {R} many
-List(Float64) | * - Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration List(String) Struct Decimal List(Binary) Array(String) Array(Binary) | allowed {R} many
-List(Int*) List(UInt*) List(Float*) List(Boolean) List(Date) List(Time) List(Datetime) List(DatetimeZoned) List(Null) List(Decimal) | Array(String) | refused rows: the schema says {R} and the rows give List(String)
-List(Int*) List(UInt*) List(Float*) List(Boolean) List(Date) List(Time) List(Datetime) List(DatetimeZoned) List(Null) List(Decimal) | List(String) | refused rows: the schema says {R} and the rows give {A}
+List(Float64) | * - Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration List(String) Struct Decimal List(Binary) List(Categorical) List(Enum) Array(String) Array(Binary) Array(Categorical) Array(Enum) | allowed {R} many
+List(Int*) List(UInt*) List(Float*) List(Categorical) List(Enum) List(Boolean) List(Date) List(Time) List(Datetime) List(DatetimeZoned) List(Null) List(Decimal) | Array(String) | refused rows: the schema says {R} and the rows give List(String)
+List(Int*) List(UInt*) List(Float*) List(Categorical) List(Enum) List(Boolean) List(Date) List(Time) List(Datetime) List(DatetimeZoned) List(Null) List(Decimal) | List(String) | refused rows: the schema says {R} and the rows give {A}
 List(Int*) List(UInt*) List(Float*) List(String) List(Boolean) List(Null) List(Decimal) | Int* UInt* Float* | refused rows: casting from {A} to list type is not supported Hint: Use pl.list(expr) to turn the {A} column into a column of single-element lists.
 List(Int*) List(UInt*) List(Float*) List(String) List(Boolean) | Boolean | refused schema: casting from {A} to {R} not supported
 List(Int*) List(UInt*) List(Float*) | Struct | refused rows: must specify one field in the struct
@@ -76,8 +84,8 @@ List(Int64) List(Int8) List(Int16) List(Int32) | List(UInt64) List(UInt128) Arra
 List(Int64) List(String) List(Float64) List(Date) | Duration | refused rows: casting from Duration('μs') to {R} not supported
 List(Int64) List(String) List(Float64) List(Time) | Time | refused rows: casting from {A} to {R} not supported
 List(Int64) List(String) List(Int32) List(Float32) List(Float64) List(Date) | Date | refused rows: casting from {A} to {R} not supported
-List(Int64) | * - Int* UInt* Float* List(Float*) Array(Float*) String Binary Boolean Date Time Datetime DatetimeZoned Duration List(String) Struct Decimal List(Int128) List(UInt64) List(UInt128) List(Binary) List(Decimal) Array(Int128) Array(UInt64) Array(UInt128) Array(String) Array(Binary) Array(Decimal) | allowed {R} many
-List(Int8) List(Int16) List(Int128) List(UInt8) List(UInt16) List(UInt128) | Binary Date Time Datetime DatetimeZoned Duration List(Binary) List(Date) List(Time) List(Datetime) List(DatetimeZoned) List(Duration) Array(Binary) Array(Date) Array(Time) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: could not determine supertype of: [{r}, {a}] in expression 'list.symmetric_difference'
+List(Int64) | * - Int* UInt* Float* List(Float*) Array(Float*) String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration List(String) Struct Decimal List(Int128) List(UInt64) List(UInt128) List(Binary) List(Categorical) List(Enum) List(Decimal) Array(Int128) Array(UInt64) Array(UInt128) Array(String) Array(Binary) Array(Categorical) Array(Enum) Array(Decimal) | allowed {R} many
+List(Int8) List(Int16) List(Int128) List(UInt8) List(UInt16) List(UInt128) | * - Int* List(Int*) Array(Int*) UInt* List(UInt*) Array(UInt*) Float* List(Float*) Array(Float*) String Boolean Null List(String) Struct Decimal List(Boolean) List(Null) List(Decimal) Array(String) Array(Boolean) Array(Null) Array(Decimal) | refused schema: could not determine supertype of: [{r}, {a}] in expression 'list.symmetric_difference'
 List(Int8) List(Int16) List(Int32) List(UInt8) List(UInt16) List(UInt32) List(Boolean) List(Date) List(Time) List(Datetime) List(DatetimeZoned) List(Duration) List(Null) | List(Int64) | refused rows: the schema says {R} and the rows give {A}
 List(Int8) List(Int16) List(UInt8) List(UInt16) List(Boolean) List(Date) List(Null) | List(Float64) Array(Float64) | refused rows: the schema says {R} and the rows give List(Float64)
 List(Int8) List(Int16) List(UInt8) List(UInt16) List(Boolean) List(Date) List(Null) | List(Int32) | refused rows: the schema says {R} and the rows give {A}
@@ -92,14 +100,17 @@ List(Int8) List(UInt8) List(Boolean) List(Null) | Array(Float32) | refused rows:
 List(Int8) List(UInt8) List(Boolean) List(Null) | List(Int16) List(Float16) | refused rows: the schema says {R} and the rows give {A}
 List(Int8) | List(UInt8) Array(Int16) Array(UInt8) | refused rows: the schema says {R} and the rows give List(Int16)
 List(Int8) | Null List(Int8) List(Boolean) List(Null) Array(Int8) Array(Boolean) Array(Null) | allowed {R} many
+List(Null) | Array(Categorical) | refused rows: the schema says {R} and the rows give List(Categorical)
 List(Null) | Array(Date) | refused rows: the schema says {R} and the rows give List(Date)
 List(Null) | Array(Duration) | refused rows: the schema says {R} and the rows give List(Duration(us))
+List(Null) | Array(Enum) | refused rows: the schema says {R} and the rows give List(Enum)
 List(Null) | Array(Null) | refused rows: element-dtype-is-implemented: `other` `Array(Null)`
 List(Null) | Array(Time) | refused rows: the schema says {R} and the rows give List(Time)
 List(Null) | Boolean | refused schema: casting from {A} to List({A}) not supported
+List(Null) | Categorical | refused rows: cannot cast categorical types to List({A})
 List(Null) | Date Time Decimal | refused rows: casting from {A} to List({A}) not supported
 List(Null) | List(Boolean) Array(Boolean) | refused rows: boolean type not yet supported in list 'set' operations
-List(Null) | List(Date) List(Time) List(Duration) | refused rows: the schema says {R} and the rows give {A}
+List(Null) | List(Categorical) List(Enum) List(Date) List(Time) List(Duration) | refused rows: the schema says {R} and the rows give {A}
 List(Null) | Null List(Null) | refused rows: element-dtype-is-implemented: `other` `{A}`
 List(String) List(Binary) List(Null) | Binary | refused rows: casting from BinaryView to LargeList(Field { name: "item", dtype: BinaryView, is_nullable: true, metadata: None }) not supported
 List(String) List(Float64) List(Decimal) | Decimal | refused rows: casting from {A} to {R} not supported
@@ -108,7 +119,8 @@ List(String) List(Float64) | DatetimeZoned | refused rows: casting from Datetime
 List(String) List(Null) | Array(Binary) | refused rows: the schema says {R} and the rows give List(Binary)
 List(String) List(Null) | List(Binary) | refused rows: the schema says {R} and the rows give {A}
 List(String) List(Null) | Struct | refused rows: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
-List(String) | * - Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) List(Duration) Array(Binary) Array(Duration) | allowed {R} many
+List(String) | * - Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) List(Duration) Array(Binary) Array(Duration) | allowed {R} many
+List(String) | Categorical Enum | refused rows: cannot cast categorical types to {R}
 List(String) | List(Duration) Array(Duration) | refused rows: casting from Duration('μs') to String not supported
 List(Time) | * - Float* List(Float*) Array(Float*) Int32 Int64 String Time Null List(Int64) List(String) Array(Int64) List(Int32) List(Time) List(Null) Array(Int32) Array(String) Array(Time) Array(Null) | refused schema: could not determine supertype of: [{r}, {a}] in expression 'list.symmetric_difference'
 List(Time) | Array(Int64) List(Int32) Array(Int32) | refused rows: the schema says {R} and the rows give List(Int64)
@@ -118,7 +130,7 @@ List(UInt*) List(Int64) List(Int8) List(Int16) List(Int32) List(Boolean) List(Nu
 List(UInt128) | List(UInt*) Array(UInt*) Null List(Boolean) List(Null) Array(Boolean) Array(Null) | allowed {R} many
 List(UInt16) | List(Int8) List(Int16) Array(Int8) Array(Int16) Array(Int32) | refused rows: the schema says {R} and the rows give List(Int32)
 List(UInt16) | Null List(UInt8) List(UInt16) List(Boolean) List(Null) Array(UInt8) Array(UInt16) Array(Boolean) Array(Null) | allowed {R} many
-List(UInt32) List(UInt64) | Binary Time List(Binary) List(Time) Array(Binary) Array(Time) | refused schema: could not determine supertype of: [{r}, {a}] in expression 'list.symmetric_difference'
+List(UInt32) List(UInt64) | Binary Categorical Enum Time List(Binary) List(Categorical) List(Enum) List(Time) Array(Binary) Array(Categorical) Array(Enum) Array(Time) | refused schema: could not determine supertype of: [{r}, {a}] in expression 'list.symmetric_difference'
 List(UInt32) List(UInt64) | Date | refused rows: casting from {A} to List(Int64) not supported
 List(UInt32) | Array(Int64) List(Int8) List(Int16) List(Int32) List(Date) List(Datetime) List(DatetimeZoned) List(Duration) Array(Int8) Array(Int16) Array(Int32) Array(Date) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused rows: the schema says {R} and the rows give List(Int64)
 List(UInt32) | Null List(UInt8) List(UInt16) List(UInt32) List(Boolean) List(Null) Array(UInt8) Array(UInt16) Array(UInt32) Array(Boolean) Array(Null) | allowed {R} many

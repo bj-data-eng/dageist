@@ -2,7 +2,9 @@
 * | * - List(*) Array(*) Int* UInt* Float* Null Struct Decimal | refused schema: expected expression of dtype 'numeric' for quantile, got '{a}'
 * | Array(Binary) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: BinaryView, is_nullable: true, metadata: None }, 2) not supported
 * | Array(Boolean) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Boolean, is_nullable: true, metadata: None }, 2) not supported
+* | Array(Categorical) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: UInt32, is_nullable: true, metadata: None }, 2) not supported
 * | Array(Date) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int32, is_nullable: true, metadata: None }, 2) not supported
+* | Array(Enum) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: UInt8, is_nullable: true, metadata: None }, 2) not supported
 * | Array(Float64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Float64, is_nullable: true, metadata: None }, 2) not supported
 * | Array(Int64) Array(Datetime) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 * | Array(String) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }, 2) not supported

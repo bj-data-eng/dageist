@@ -1,49 +1,56 @@
 = day | - | measured
-- | * - List(*) Binary Struct Array(Int64) | allowed Datetime(us) many
+- | * - List(*) Binary Categorical Enum Struct Array(Int64) | allowed Datetime(us) many
 - | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int8')
 - | Binary | refused rows: casting from BinaryView to Int8 not supported
+- | Categorical Enum | refused rows: cannot cast categorical types to Int8. Instead of `.cast(Int8)`, use `.cat.physical()`.
 - | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int8')
 - | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int8')
 - | Struct | refused rows: invalid series dtype: expected `Int8`, got `{a}` for series with name `b`
 = hour | - | measured
-- | * - List(*) Binary Struct Array(Int64) | allowed Datetime(us) many
+- | * - List(*) Binary Categorical Enum Struct Array(Int64) | allowed Datetime(us) many
 - | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int8')
 - | Binary | refused rows: casting from BinaryView to Int8 not supported
+- | Categorical Enum | refused rows: cannot cast categorical types to Int8. Instead of `.cast(Int8)`, use `.cat.physical()`.
 - | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int8')
 - | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int8')
 - | Struct | refused rows: invalid series dtype: expected `Int8`, got `{a}` for series with name `b`
 = microsecond | - | measured
-- | * - List(*) Binary Struct Array(Int64) | allowed Datetime(us) many
+- | * - List(*) Binary Categorical Enum Struct Array(Int64) | allowed Datetime(us) many
 - | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
 - | Binary | refused rows: casting from BinaryView to Int32 not supported
+- | Categorical Enum | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.cat.physical()`.
 - | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
 - | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
 - | Struct | refused rows: Polars panicked: not implemented for Struct({'x': Int32, 'y': Int32})
 = minute | - | measured
-- | * - List(*) Binary Struct Array(Int64) | allowed Datetime(us) many
+- | * - List(*) Binary Categorical Enum Struct Array(Int64) | allowed Datetime(us) many
 - | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int8')
 - | Binary | refused rows: casting from BinaryView to Int8 not supported
+- | Categorical Enum | refused rows: cannot cast categorical types to Int8. Instead of `.cast(Int8)`, use `.cat.physical()`.
 - | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int8')
 - | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int8')
 - | Struct | refused rows: invalid series dtype: expected `Int8`, got `{a}` for series with name `b`
 = month | - | measured
-- | * - List(*) Binary Struct Array(Int64) | allowed Datetime(us) many
+- | * - List(*) Binary Categorical Enum Struct Array(Int64) | allowed Datetime(us) many
 - | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int8')
 - | Binary | refused rows: casting from BinaryView to Int8 not supported
+- | Categorical Enum | refused rows: cannot cast categorical types to Int8. Instead of `.cast(Int8)`, use `.cat.physical()`.
 - | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int8')
 - | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int8')
 - | Struct | refused rows: invalid series dtype: expected `Int8`, got `{a}` for series with name `b`
 = second | - | measured
-- | * - List(*) Binary Struct Array(Int64) | allowed Datetime(us) many
+- | * - List(*) Binary Categorical Enum Struct Array(Int64) | allowed Datetime(us) many
 - | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int8')
 - | Binary | refused rows: casting from BinaryView to Int8 not supported
+- | Categorical Enum | refused rows: cannot cast categorical types to Int8. Instead of `.cast(Int8)`, use `.cat.physical()`.
 - | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int8')
 - | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int8')
 - | Struct | refused rows: invalid series dtype: expected `Int8`, got `{a}` for series with name `b`
 = year | - | measured
-- | * - List(*) Binary Struct Array(Int64) | allowed Datetime(us) many
+- | * - List(*) Binary Categorical Enum Struct Array(Int64) | allowed Datetime(us) many
 - | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
 - | Binary | refused rows: casting from BinaryView to Int32 not supported
+- | Categorical Enum | refused rows: cannot cast categorical types to Int32. Instead of `.cast(Int32)`, use `.cat.physical()`.
 - | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
 - | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
 - | Struct | refused rows: invalid series dtype: expected `Int32`, got `{a}` for series with name `b`

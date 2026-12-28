@@ -1,8 +1,8 @@
 = all
-* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: {R}
-* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: {R}
-* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: {R}
-* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: {R}
 Array(Binary) | empty_as_null=false, keep_nulls=false | allowed Binary counted
 Array(Binary) | empty_as_null=false, keep_nulls=true | allowed Binary counted
 Array(Binary) | empty_as_null=true, keep_nulls=false | allowed Binary counted
@@ -11,6 +11,10 @@ Array(Boolean) | empty_as_null=false, keep_nulls=false | allowed Boolean counted
 Array(Boolean) | empty_as_null=false, keep_nulls=true | allowed Boolean counted
 Array(Boolean) | empty_as_null=true, keep_nulls=false | allowed Boolean counted
 Array(Boolean) | empty_as_null=true, keep_nulls=true | allowed Boolean counted
+Array(Categorical) | empty_as_null=false, keep_nulls=false | allowed Categorical counted
+Array(Categorical) | empty_as_null=false, keep_nulls=true | allowed Categorical counted
+Array(Categorical) | empty_as_null=true, keep_nulls=false | allowed Categorical counted
+Array(Categorical) | empty_as_null=true, keep_nulls=true | allowed Categorical counted
 Array(Date) | empty_as_null=false, keep_nulls=false | allowed Date counted
 Array(Date) | empty_as_null=false, keep_nulls=true | allowed Date counted
 Array(Date) | empty_as_null=true, keep_nulls=false | allowed Date counted
@@ -31,6 +35,10 @@ Array(Duration) | empty_as_null=false, keep_nulls=false | allowed Duration(us) c
 Array(Duration) | empty_as_null=false, keep_nulls=true | allowed Duration(us) counted
 Array(Duration) | empty_as_null=true, keep_nulls=false | allowed Duration(us) counted
 Array(Duration) | empty_as_null=true, keep_nulls=true | allowed Duration(us) counted
+Array(Enum) | empty_as_null=false, keep_nulls=false | allowed Enum counted
+Array(Enum) | empty_as_null=false, keep_nulls=true | allowed Enum counted
+Array(Enum) | empty_as_null=true, keep_nulls=false | allowed Enum counted
+Array(Enum) | empty_as_null=true, keep_nulls=true | allowed Enum counted
 Array(Float16) | empty_as_null=false, keep_nulls=false | allowed Float16 counted
 Array(Float16) | empty_as_null=false, keep_nulls=true | allowed Float16 counted
 Array(Float16) | empty_as_null=true, keep_nulls=false | allowed Float16 counted
@@ -107,6 +115,10 @@ Duration | empty_as_null=false, keep_nulls=false | refused schema: expected Arra
 Duration | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: Duration('μs')
 Duration | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: Duration('μs')
 Duration | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: Duration('μs')
+Enum | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: {R}([...])
+Enum | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: {R}([...])
+Enum | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: {R}([...])
+Enum | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: {R}([...])
 List(Datetime) | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
 List(Datetime) | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
 List(Datetime) | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
@@ -119,6 +131,10 @@ List(Duration) | empty_as_null=false, keep_nulls=false | refused schema: expecte
 List(Duration) | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
 List(Duration) | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
 List(Duration) | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+List(Enum) | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
+List(Enum) | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
+List(Enum) | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
+List(Enum) | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
 Struct | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})
 Struct | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})
 Struct | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

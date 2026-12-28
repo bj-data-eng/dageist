@@ -9,11 +9,14 @@
 - | Array(Int64) Array(Int8) Array(Int16) Array(Int32) Array(UInt8) Array(UInt16) Array(UInt32) Array(Boolean) Array(Null) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs')')
 - | Array(String) | refused rows: cannot mul non-numeric inner dtypes: (left: str, right: i64)
 - | Array(Time) | refused rows: cannot mul non-numeric inner dtypes: (left: time, right: i64)
-- | Binary List(Binary) Array(Binary) | refused schema: failed to determine supertype of binary and i64
+- | Binary Categorical Enum | refused schema: failed to determine supertype of {a} and i64
 - | Date Time Datetime DatetimeZoned | refused schema: * not allowed on {a} and i64
 - | Decimal | refused rows: casting from Decimal(38, 2) to Datetime('μs') not supported
 - | Duration | refused rows: casting from Duration('μs') to Datetime('μs') not supported
 - | Int* UInt* Float* Boolean Null | allowed Datetime(us) many
+- | List(Binary) Array(Binary) | refused schema: failed to determine supertype of binary and i64
+- | List(Categorical) Array(Categorical) | refused schema: failed to determine supertype of cat and i64
+- | List(Enum) Array(Enum) | refused schema: failed to determine supertype of enum and i64
 - | List(Float*) | refused rows: cannot cast List type (inner: 'Float64', to: 'Datetime('μs')')
 - | List(Int128) List(UInt64) List(UInt128) | refused rows: cannot cast List type (inner: 'Int128', to: 'Datetime('μs')')
 - | List(Int64) List(Int8) List(Int16) List(Int32) List(UInt8) List(UInt16) List(UInt32) List(Boolean) List(Null) | refused rows: cannot cast List type (inner: 'Int64', to: 'Datetime('μs')')

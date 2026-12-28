@@ -38,7 +38,7 @@ use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::axes::{TableRows, engines, shaped, table_rows};
 use dageist_polars_fuzz::doc::{self, columns, many};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
-use dageist_polars_fuzz::two_tables::{UNEQUAL, dtype_pairs, dtypes, pair_label, table};
+use dageist_polars_fuzz::two_tables::{UNEQUAL, dtype_pairs, dtypes, table};
 use polars::prelude::{DataFrame, Engine, NamedFrom, Series, SortMultipleOptions, SortOptions};
 use polars::series::IsSorted;
 use serde_json::{Map, Value, json};
@@ -1364,25 +1364,6 @@ fn known_of_the_tolerances() -> Vec<Known<Kind>> {
     known
 }
 
-fn known_of_the_by_pairs() -> Vec<Known<Kind>> {
-    vec![
-        Known::new(
-            Kind::BuildRefusesOnly,
-            Pattern::new().one_of(
-                "dtypes",
-                [
-                    pair_label("Enum", "Enum of other categories"),
-                    pair_label("Enum of other categories", "Enum"),
-                ],
-            ),
-            "Polars matches two `Enum` `by` columns of other categories by their stored numbers, \
-             which gives wrong rows; the walk does not read the categories, and the builder \
-             refuses the step by the schemas of the two tables (#237)",
-        )
-        .saying("which Polars would match by their stored values"),
-    ]
-}
-
 /// The streaming engine, by either name the grids give it.
 const STREAMING: [&str; 2] = ["streaming", "the one Polars picks"];
 
@@ -1621,12 +1602,10 @@ fn an_asof_join_with_each_option_is_what_polars_says() {
 
 #[test]
 fn an_asof_join_matched_by_columns_of_every_pair_of_dtypes_is_what_polars_says() {
-    let mut known = known_of_the_by_pairs();
-    known.extend(known_of_the_sorted_by(
-        "dtypes",
-        &["by_left g and h, by_right g and h"],
-    ));
-    by_pairs_verdicts().assert_agree(&known, 10_000);
+    by_pairs_verdicts().assert_agree(
+        &known_of_the_sorted_by("dtypes", &["by_left g and h, by_right g and h"]),
+        10_000,
+    );
 }
 
 #[test]

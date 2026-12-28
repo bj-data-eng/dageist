@@ -690,8 +690,8 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans gives `json_path_match` a path Polars cannot compile; the grid of the paths holds each cell of it to Polars",
     ),
     (
-        "integer-base-fits-thirty-two-bits",
-        "no document the corpus plans parses a string as an integer in a base that is negative or above 32 bits; the grid of the bases holds each cell of it to Polars",
+        "integer-base-is-in-range",
+        "no document the corpus plans parses a string as an integer in a base below 2 or above 36; the grid of the bases holds each cell of it to Polars",
     ),
     (
         "strptime-dtype-is-a-time",
@@ -776,6 +776,18 @@ const NOT_HELD: &[(&str, &str)] = &[
     (
         "update-columns-share-a-dtype",
         "no `update` the corpus plans has a column of one name in both of its tables, for the names of the columns of the connected table start with `r_`. The grids of `update` hold each cell of it to Polars",
+    ),
+    (
+        "categories-are-the-same",
+        "no table of the corpus holds a `Categorical` or an `Enum` column; the grids of the categories hold each cell of it to Polars",
+    ),
+    (
+        "enum-literal-is-a-category",
+        "no table of the corpus holds an `Enum` column; the grids of the categories hold each cell of it to Polars",
+    ),
+    (
+        "enum-fill-takes-no-string-literal",
+        "no table of the corpus holds an `Enum` column; the grids of the categories hold each cell of it to Polars",
     ),
 ];
 

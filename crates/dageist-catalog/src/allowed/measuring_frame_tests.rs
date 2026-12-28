@@ -65,6 +65,12 @@ const VALUES: &[&str] = &[
     "values: [",
     "the input DataFrame: ",
     "BinaryOwned(",
+    // The codes of a `Categorical` and an `Enum` value, with the size of the mapping of the
+    // process.
+    "CategoricalOwned(",
+    "EnumOwned(",
+    // The categories of the measured `Enum`, which hold sample strings of the frame.
+    "Enum(categories=[",
 ];
 
 /// Whether `error` holds `form` with `name` between its two halves, and, where nothing follows the
@@ -150,6 +156,10 @@ fn the_detector_names_each_form_in_which_polars_writes_a_name_of_the_frame() {
         (
             "lengths don't match: the order by expression evaluated to a length: 2 that doesn't match the input DataFrame: 3",
             vec!["the input DataFrame: "],
+        ),
+        (
+            "invalid dtype for `ones`; found Enum(categories=['1d', 'a'])",
+            vec!["Enum(categories=["],
         ),
         // A name this list lacks is found by the form.
         (
@@ -248,6 +258,21 @@ fn each_shape_of_error_that_names_the_frame_loses_what_names_it_and_nothing_else
             Execution,
             "invalid value of 'k' in top_k: BinaryOwned([49])",
             "invalid value of 'k' in top_k",
+        ),
+        (
+            Execution,
+            "invalid value of 'k' in top_k: CategoricalOwned(0, CategoricalMapping { max_categories: 4294967295, upper_bound: 2 })",
+            "invalid value of 'k' in top_k",
+        ),
+        (
+            Execution,
+            "invalid value of 'n' in shift: EnumOwned(2, CategoricalMapping { max_categories: 7, upper_bound: 7 })",
+            "invalid value of 'n' in shift",
+        ),
+        (
+            SchemaResolution,
+            "invalid dtype for `ones`; found Enum(categories=['1d', 'a'])",
+            "invalid dtype for `ones`; found Enum([...])",
         ),
         (
             Execution,

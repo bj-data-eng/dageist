@@ -6,7 +6,8 @@ use dageist_engine_contract::{Dtype, Field, Inputs, RefusalSource, Schema, TimeZ
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, col_call, document, engine_context, expression_from, many, schema, step,
+    RequestContext, call, categorical, col_call, document, engine_context, enumeration,
+    expression_from, many, schema, step,
 };
 
 fn unclassified(name: &str) -> Dtype {
@@ -32,7 +33,7 @@ fn table() -> Schema {
         ("i", Dtype::Int64),
         ("g", Dtype::Int64),
         ("b", binary()),
-        ("c", unclassified("Categorical")),
+        ("c", categorical()),
         ("f", Dtype::Boolean),
         ("l", list(binary())),
         ("a", Dtype::Array(Box::new(binary()), 2)),
@@ -46,8 +47,8 @@ fn table() -> Schema {
         ("ls", list(a_struct(&[("x", binary())]))),
         ("m", unclassified("Map")),
         ("sm", a_struct(&[("m", unclassified("Map"))])),
-        ("sc", a_struct(&[("x", unclassified("Categorical"))])),
-        ("se", a_struct(&[("x", unclassified("Enum"))])),
+        ("sc", a_struct(&[("x", categorical())])),
+        ("se", a_struct(&[("x", enumeration())])),
         (
             "mb",
             a_struct(&[("m", unclassified("Map")), ("b", binary())]),
@@ -148,7 +149,7 @@ fn json_encode_of_a_struct_that_the_step_makes_of_binary_is_refused() {
     for columns in [&["i", "g"][..], &["li"]] {
         allowed(&walked(made_of(columns), Vec::new()), &columns.join(", "));
     }
-    // A `Categorical` has no class, so the walk does not tell the dtype of the argument.
+    // A `Categorical` holds no `Binary`.
     let categorical = walked(made_of(&["c"]), Vec::new());
     assert_eq!(categorical.refusal(), None);
 }

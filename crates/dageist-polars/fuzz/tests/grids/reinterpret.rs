@@ -54,9 +54,10 @@
 //!   decimal, which the call reads one by one, and one column of each other group of classes;
 //! - the dtypes a quick run keeps are every numeric dtype, each of which is a width the call reads,
 //!   and one of each other group of classes, beside the lists the tables measure;
-//! - a dtype of a decimal, an array, a struct, a categorical or an enum: a document holds no dtype
-//!   word of one, so the call cannot be given it, and the decimals Polars refuses at schema
-//!   resolution are for the Python oracle and not this axis;
+//! - a dtype of a decimal, an array or a struct: a document holds no dtype word of one, so the call
+//!   cannot be given it, and the decimals Polars refuses at schema resolution are for the Python
+//!   oracle and not this axis;
+//! - a `Categorical` and an `Enum` dtype, which the axis does not cross (#689);
 //! - the time units and time zones of `Datetime` and `Duration` beyond those the tables measure:
 //!   each is refused alike, as neither `Datetime` nor `Duration` is a numeric dtype with a width;
 //! - `signed` as a value that is not a Boolean: a document holds a Boolean for a parameter that
@@ -202,7 +203,7 @@ fn targets() -> Choices<String> {
     )
     .leave_out(
         "Categorical and Enum",
-        "a document holds no dtype word of one",
+        "the axis does not cross them (#689)",
     )
 }
 

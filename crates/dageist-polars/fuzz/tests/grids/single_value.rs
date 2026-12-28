@@ -324,6 +324,14 @@ fn list_table(column: &Column, shape: SubLists) -> DataFrame {
         .expect("lists")
         .get_as_series(0)
         .expect("the first sub-list");
+    // Sub-lists of a `Categorical` or an `Enum` are built of its strings: a list built of the
+    // values themselves holds their codes, which do not cast back to the categories.
+    let (values, inner) = if matches!(*inner, DataType::Categorical(..) | DataType::Enum(..)) {
+        let strings = values.cast(&DataType::String).expect("the strings");
+        (strings, Box::new(DataType::String))
+    } else {
+        (values, inner)
+    };
     let first = values.slice((0_usize, 1));
     let second = values.slice((values.len().saturating_sub(1), 1));
     let empty = values.slice((0_usize, 0));
@@ -495,9 +503,6 @@ pub(super) const UNFOLLOWED_PARTS: [&str; 21] = [
     "Array(Decimal(38, 10), 2)",
 ];
 
-/// The word of the walk where it cannot tell the dtype that `item` follows.
-const NOT_KNOWN_BEFORE_ITEM: &str = "the dtype of the expression before `Expr.item` is not known";
-
 fn known_of_a_unit(receivers: Pattern) -> Known<Kind> {
     Known::new(
         Kind::DtypeDiffers,
@@ -539,15 +544,6 @@ fn known_of_item() -> Vec<Known<Kind>> {
     known.push(known_of_a_unit(
         Pattern::new().one_of("rows", ["no rows", "one value", "one null"]),
     ));
-    known.push(
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of("receiver", ["Categorical", "Enum"]),
-            "the tables have no class of a `Categorical` or an `Enum`, so the walk \
-             cannot judge `item` after one, and Polars takes it (#237)",
-        )
-        .saying(NOT_KNOWN_BEFORE_ITEM),
-    );
     known
 }
 

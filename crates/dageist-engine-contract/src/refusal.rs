@@ -471,6 +471,33 @@ pub enum Rule {
     /// `Array` or a `Struct` shifted with a value of a class of the tables is left to the tables,
     /// which refuse a string as the fill of a `List` or an `Array`, as Polars does.
     ShiftFillMeetsTheShiftedDtype,
+    /// Where Polars puts two values in one dtype, compares them or joins on them, a `Categorical`
+    /// or an `Enum` of one side has the categories of that of the other: the name, the namespace
+    /// and the physical dtype of the categories of a `Categorical`, and the categories in order of
+    /// an `Enum`. Polars finds no supertype of two `Categorical` or `Enum` dtypes of other
+    /// categories, refuses to compare or to join them at schema resolution or at execution, and
+    /// panics on `unpivot`, `shift` with a `fill_value`, and `list.count_matches` of them, in the
+    /// in-memory and the streaming engine. Polars takes some pairs that the rule refuses: a
+    /// `shift` of zero rows, and `join_asof` of `by` columns of other categories of one physical
+    /// dtype, which it matches by their codes. A `String` beside either is left to Polars.
+    CategoriesAreTheSame,
+    /// A string literal beside an `Enum`, where Polars casts it to the `Enum`, is one of its
+    /// categories: in `<`, `<=`, `>`, `>=`, `is_between`, `replace`, `replace_strict`,
+    /// `index_of`, `shift`, `extend_constant`, `list.set_union`,
+    /// `list.set_symmetric_difference` and the values of a condition. Polars refuses another
+    /// string at schema resolution or at execution, and gives a wrong value with no error in
+    /// `index_of`, which gives the index of the first null, and in `shift`, `extend_constant` and
+    /// the set methods, which hold a null in its place. `==`, `!=` and `is_in` take it. An `Enum`
+    /// of more categories than the walk carries is left to Polars, and so is a literal whose
+    /// value the document does not write, such as a connected value.
+    EnumLiteralIsACategory,
+    /// `fill_null` and `coalesce` of an `Enum` take no `String` literal, of a category or not:
+    /// Polars plans a `String` at schema resolution and gives an `Enum` at execution, on which its
+    /// streaming engine panics in a `group_by` or a `unique` that follows, and a `str` method
+    /// fails. So is a list of strings literal that fills a `List` or an `Array` of an `Enum`, in
+    /// `fill_null`, `coalesce` and `shift`. The frame step `fill_null` is refused the same, as it
+    /// fills every column with a string literal.
+    EnumFillTakesNoStringLiteral,
     /// The indices of a `gather` are integers: Polars refuses indices of any other dtype, `gather`
     /// indices must have integer dtype, at schema resolution, whatever the rows, in the in-memory
     /// and the streaming engine. A list literal of integers is a `Series` of `Int64`, so it is
@@ -692,12 +719,12 @@ pub enum Rule {
     /// asks for, and Polars refuses one above the precision it builds the `Decimal` with, whatever
     /// the string, whether the table has rows or not, in the in-memory and the streaming engine.
     DecimalScaleIsInRange,
-    /// The `base` of `str.to_integer`, where it is a literal, is an integer that a `UInt32` holds:
-    /// Polars casts it to one, strictly, and refuses a negative base or one above 4,294,967,295
-    /// whatever the string, whether the table has rows or not, in the in-memory and the streaming
-    /// engine. A base that is no valid base, as 0, 1 and those above 36 are, it refuses only at
-    /// execution on a string, which is for the data to decide.
-    IntegerBaseFitsThirtyTwoBits,
+    /// The `base` of `str.to_integer`, where it is a literal, is `2 <= base <= 36`: Polars casts
+    /// it to a `UInt32`, strictly, and parses a string in one of those bases alone. It refuses
+    /// another base when it parses a string, whatever the string is, and takes one that a
+    /// `UInt32` holds where it parses none, as on a table with no rows, in the in-memory and the
+    /// streaming engine.
+    IntegerBaseIsInRange,
     /// The `seed` a method is given, where it is a literal, is an integer `seed >= 0`: Python
     /// passes the seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by`, `sample`,
     /// `list.sample` and `shuffle` on as a `UInt64` and refuses a negative one before it asks
@@ -1063,7 +1090,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 175] = [
+    pub const ALL: [Self; 178] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -1136,7 +1163,7 @@ impl Rule {
         Self::IgnoredExtraColumnsAreTruncated,
         Self::InferSchemaLengthIsBounded,
         Self::InferSchemaLengthIsPositive,
-        Self::IntegerBaseFitsThirtyTwoBits,
+        Self::IntegerBaseIsInRange,
         Self::IsInTakesAList,
         Self::ItemTakesOneValue,
         Self::JoinKeyNamesAreNotRepeated,
@@ -1203,6 +1230,9 @@ impl Rule {
         Self::ScientificDecimalCommaNeedsAPrecision,
         Self::SeedIsUnsigned,
         Self::ShiftFillMeetsTheShiftedDtype,
+        Self::CategoriesAreTheSame,
+        Self::EnumLiteralIsACategory,
+        Self::EnumFillTakesNoStringLiteral,
         Self::SizeInRowsFitsTheIndex,
         Self::StrptimeDtypeIsATime,
         Self::StructArithmeticNeedsNumbers,
@@ -1315,7 +1345,7 @@ impl Rule {
             Self::HistBinsIncrease => "hist-bins-increase",
             Self::HistTakesBinsOrABinCount => "hist-takes-bins-or-a-bin-count",
             Self::HolidaysAreAListOfDates => "holidays-are-a-list-of-dates",
-            Self::IntegerBaseFitsThirtyTwoBits => "integer-base-fits-thirty-two-bits",
+            Self::IntegerBaseIsInRange => "integer-base-is-in-range",
             Self::JsonEncodeTakesNoBinary => "json-encode-takes-no-binary",
             Self::JsonPathIsValid => "json-path-is-valid",
             Self::JsonLinesHoldNoBinary => "json-lines-hold-no-binary",
@@ -1385,6 +1415,9 @@ impl Rule {
             Self::SchemaColumnsAreNamedOnce => "schema-columns-are-named-once",
             Self::SeedIsUnsigned => "seed-is-unsigned",
             Self::ShiftFillMeetsTheShiftedDtype => "shift-fill-meets-the-shifted-dtype",
+            Self::CategoriesAreTheSame => "categories-are-the-same",
+            Self::EnumLiteralIsACategory => "enum-literal-is-a-category",
+            Self::EnumFillTakesNoStringLiteral => "enum-fill-takes-no-string-literal",
             Self::StrptimeDtypeIsATime => "strptime-dtype-is-a-time",
             Self::StructArithmeticNeedsNumbers => "struct-arithmetic-needs-numbers",
             Self::StructIsFilledForwardOrBackward => "struct-is-filled-forward-or-backward",

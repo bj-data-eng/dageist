@@ -2,7 +2,7 @@
 //! refuses by a rule of its own before it asks the tables.
 
 use dageist_catalog::allowed::{
-    Context, Outer, Representative, ResultLength, ShiftFill, Shifted, forbids_argument_of_classes,
+    Context, Outer, Representative, ResultLength, ShiftFill, forbids_argument_of_classes,
     forbids_shift_fill, rule_forbids_a_literal_beside_values_in_a_group,
     rule_forbids_a_name_kept_of_no_column, rule_forbids_a_range_that_cannot_be_made,
     rule_forbids_a_receiver, rule_refusal, rule_refusal_because,
@@ -37,7 +37,8 @@ impl Walker<'_> {
             follows_a_dynamic_value,
             widened,
             literal: receiver_is_literal,
-            opaque: receiver_opaque,
+            categories: receiver_categories,
+            string: receiver_string,
             carried,
             alone,
             followed_by_an_aggregation,
@@ -45,6 +46,22 @@ impl Walker<'_> {
             ..
         } = around;
         let entry = admitted_entry(method);
+        // What the categories of the values and the string literals decide, which the tables,
+        // measured on one set of categories with columns, do not say.
+        let receiver_class = match cur {
+            Cur::Value { dtype, .. } => *dtype,
+            _ => None,
+        };
+        let receiver_held = self.held_categories(receiver_categories, around.fields, carried);
+        if let Some((rule, said)) = self.categories_refused(
+            method,
+            arguments,
+            receiver_held.as_ref(),
+            receiver_string,
+            receiver_class,
+        ) {
+            return Ok(Some(rule_refusal_because(rule, &said)));
+        }
         // A value of no class, such as a list of lists, is not asked of the tables.
         // `struct.json_encode` panics in Polars on one that holds `Binary`, which the dtype that
         // the walk carries says.
@@ -269,25 +286,19 @@ impl Walker<'_> {
         // array, a struct, a binary, a categorical or an enum filled with a numeric literal
         // without an explicit dtype, a binary, a categorical or an enum filled with a value
         // of another dtype than a string, the dtype Null and its own, or a value of one of
-        // those dtypes filling another. Polars' development branch refuses such a pair at
+        // those dtypes filling another. Two values of one of these classes of other categories are
+        // refused above. Polars' development branch refuses such a pair at
         // the schema resolution of the shift, all but a struct filled with a numeric
         // literal without an explicit dtype, an upcast it marks to raise an error in 3.0;
         // Polars 2.2.0 does not refuse them at schema resolution, and refuses some, panics
         // on some and gives a column for others at execution.
         if method.entry_id() == "Expr.shift"
             && let Some((_, fill)) = arguments.iter().find(|(name, _)| name == "fill_value")
-            && let Some(shifted) = receiver_opaque.map(Shifted::Opaque).or(match cur {
-                Cur::Value {
-                    dtype: Some(class), ..
-                } => Some(Shifted::Class(*class)),
-                _ => None,
-            })
+            && let Some(shifted) = receiver_class
             // The dtype of the fill, where the walk follows every part of it.
             && let held = self.dtype_given(fill)
             && let Some(filled) = if fill.dynamic_in_supertype {
                 Some(ShiftFill::LiteralWithoutDtype)
-            } else if let Some(opaque) = fill.opaque {
-                Some(ShiftFill::Opaque(opaque))
             } else if fill.known {
                 fill.dtype.map(|class| match &held {
                     Some(dtype) => ShiftFill::Dtype(dtype),

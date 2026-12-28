@@ -1,6 +1,8 @@
 = measured
 * - List(*) Binary Null Struct Array(Int64) | dtype=Binary, eager=false | refused schema: invalid dtype for `zeros`; found Binary
+* - List(*) Categorical Null Struct Array(Int64) | dtype=Categorical, eager=false | refused schema: invalid dtype for `zeros`; found Categorical
 * - List(*) Date Null Struct Array(Int64) | dtype=Date, eager=false | refused schema: invalid dtype for `zeros`; found Date
+* - List(*) Enum Null Struct Array(Int64) | dtype=Enum, eager=false | refused schema: invalid dtype for `zeros`; found Enum(categories=['1', '3', '1d', '2d', 'a', 'b', 'c'])
 * - List(*) Int* UInt* Null Struct Array(Int64) | dtype=Boolean, eager=false | refused rows: expected expression of dtype 'integer', got '{r}'
 * - List(*) Int* UInt* Null Struct Array(Int64) | dtype=Float16, eager=false | refused rows: expected expression of dtype 'integer', got '{r}'
 * - List(*) Int* UInt* Null Struct Array(Int64) | dtype=Float32, eager=false | refused rows: expected expression of dtype 'integer', got '{r}'
@@ -20,6 +22,7 @@
 * - List(*) Int* UInt* Null Struct Array(Int64) | dtype=UInt8, eager=false | refused rows: expected expression of dtype 'integer', got '{r}'
 * - List(*) Null Struct Array(Int64) | dtype=Binary, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * - List(*) Null Struct Array(Int64) | dtype=Boolean, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* - List(*) Null Struct Array(Int64) | dtype=Categorical, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * - List(*) Null Struct Array(Int64) | dtype=Date, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * - List(*) Null Struct Array(Int64) | dtype=Datetime(us), eager=false | refused schema: invalid dtype for `zeros`; found Datetime(time_unit='us', time_zone=None)
 * - List(*) Null Struct Array(Int64) | dtype=Datetime(us), eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
@@ -27,6 +30,7 @@
 * - List(*) Null Struct Array(Int64) | dtype=Datetime(us, UTC), eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * - List(*) Null Struct Array(Int64) | dtype=Duration(us), eager=false | refused schema: invalid dtype for `zeros`; found Duration(time_unit='us')
 * - List(*) Null Struct Array(Int64) | dtype=Duration(us), eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* - List(*) Null Struct Array(Int64) | dtype=Enum, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * - List(*) Null Struct Array(Int64) | dtype=Float16, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * - List(*) Null Struct Array(Int64) | dtype=Float32, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * - List(*) Null Struct Array(Int64) | dtype=Float64, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
@@ -51,6 +55,8 @@ Array(Int64) | dtype=Binary, eager=false | refused schema: casting from Int64 to
 Array(Int64) | dtype=Binary, eager=true | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 Array(Int64) | dtype=Boolean, eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 Array(Int64) | dtype=Boolean, eager=true | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) | dtype=Categorical, eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) | dtype=Categorical, eager=true | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 Array(Int64) | dtype=Date, eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 Array(Int64) | dtype=Date, eager=true | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 Array(Int64) | dtype=Datetime(us), eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
@@ -59,6 +65,8 @@ Array(Int64) | dtype=Datetime(us, UTC), eager=false | refused schema: casting fr
 Array(Int64) | dtype=Datetime(us, UTC), eager=true | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 Array(Int64) | dtype=Duration(us), eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 Array(Int64) | dtype=Duration(us), eager=true | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) | dtype=Enum, eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) | dtype=Enum, eager=true | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 Array(Int64) | dtype=Float16, eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 Array(Int64) | dtype=Float16, eager=true | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 Array(Int64) | dtype=Float32, eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
@@ -96,7 +104,9 @@ Array(Int64) | dtype=UInt64, eager=true | refused schema: casting from Int64 to 
 Array(Int64) | dtype=UInt8, eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 Array(Int64) | dtype=UInt8, eager=true | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 Binary | dtype=Binary, eager=false | refused schema: invalid dtype for `zeros`; found {R}
+Categorical | dtype=Categorical, eager=false | refused schema: invalid dtype for `zeros`; found {R}
 Date | dtype=Date, eager=false | refused schema: invalid dtype for `zeros`; found {R}
+Enum | dtype=Enum, eager=false | refused schema: invalid dtype for `zeros`; found {R}(categories=['1', '3', '1d', '2d', 'a', 'b', 'c'])
 Int* UInt* | dtype=Boolean, eager=false | allowed Boolean counted
 Int* UInt* | dtype=Float16, eager=false | allowed Float16 counted
 Int* UInt* | dtype=Float32, eager=false | allowed Float32 counted
@@ -118,6 +128,8 @@ List(*) | dtype=Binary, eager=false | refused schema: casting from Int64 to list
 List(*) | dtype=Binary, eager=true | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
 List(*) | dtype=Boolean, eager=false | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
 List(*) | dtype=Boolean, eager=true | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+List(*) | dtype=Categorical, eager=false | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+List(*) | dtype=Categorical, eager=true | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
 List(*) | dtype=Date, eager=false | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
 List(*) | dtype=Date, eager=true | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
 List(*) | dtype=Datetime(us), eager=false | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
@@ -126,6 +138,8 @@ List(*) | dtype=Datetime(us, UTC), eager=false | refused schema: casting from In
 List(*) | dtype=Datetime(us, UTC), eager=true | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
 List(*) | dtype=Duration(us), eager=false | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
 List(*) | dtype=Duration(us), eager=true | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+List(*) | dtype=Enum, eager=false | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+List(*) | dtype=Enum, eager=true | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
 List(*) | dtype=Float16, eager=false | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
 List(*) | dtype=Float16, eager=true | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
 List(*) | dtype=Float32, eager=false | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
@@ -166,6 +180,8 @@ Null | dtype=Binary, eager=false | refused schema: conversion from `i64` to `{r}
 Null | dtype=Binary, eager=true | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
 Null | dtype=Boolean, eager=false | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
 Null | dtype=Boolean, eager=true | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
+Null | dtype=Categorical, eager=false | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
+Null | dtype=Categorical, eager=true | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
 Null | dtype=Date, eager=false | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
 Null | dtype=Date, eager=true | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
 Null | dtype=Datetime(us), eager=false | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
@@ -174,6 +190,8 @@ Null | dtype=Datetime(us, UTC), eager=false | refused schema: conversion from `i
 Null | dtype=Datetime(us, UTC), eager=true | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
 Null | dtype=Duration(us), eager=false | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
 Null | dtype=Duration(us), eager=true | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
+Null | dtype=Enum, eager=false | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
+Null | dtype=Enum, eager=true | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
 Null | dtype=Float16, eager=false | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
 Null | dtype=Float16, eager=true | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
 Null | dtype=Float32, eager=false | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
@@ -214,6 +232,8 @@ Struct | dtype=Binary, eager=false | refused schema: must specify one field in t
 Struct | dtype=Binary, eager=true | refused schema: must specify one field in the struct
 Struct | dtype=Boolean, eager=false | refused schema: must specify one field in the struct
 Struct | dtype=Boolean, eager=true | refused schema: must specify one field in the struct
+Struct | dtype=Categorical, eager=false | refused schema: must specify one field in the struct
+Struct | dtype=Categorical, eager=true | refused schema: must specify one field in the struct
 Struct | dtype=Date, eager=false | refused schema: must specify one field in the struct
 Struct | dtype=Date, eager=true | refused schema: must specify one field in the struct
 Struct | dtype=Datetime(us), eager=false | refused schema: must specify one field in the struct
@@ -222,6 +242,8 @@ Struct | dtype=Datetime(us, UTC), eager=false | refused schema: must specify one
 Struct | dtype=Datetime(us, UTC), eager=true | refused schema: must specify one field in the struct
 Struct | dtype=Duration(us), eager=false | refused schema: must specify one field in the struct
 Struct | dtype=Duration(us), eager=true | refused schema: must specify one field in the struct
+Struct | dtype=Enum, eager=false | refused schema: must specify one field in the struct
+Struct | dtype=Enum, eager=true | refused schema: must specify one field in the struct
 Struct | dtype=Float16, eager=false | refused schema: must specify one field in the struct
 Struct | dtype=Float16, eager=true | refused schema: must specify one field in the struct
 Struct | dtype=Float32, eager=false | refused schema: must specify one field in the struct

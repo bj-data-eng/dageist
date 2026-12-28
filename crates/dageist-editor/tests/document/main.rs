@@ -3,6 +3,7 @@
 
 mod asof;
 mod business_day_count;
+mod categories;
 mod clauses;
 mod concat;
 mod counted;
@@ -17,6 +18,7 @@ mod holes;
 mod holidays;
 mod horizontal;
 mod inputs;
+mod integer_base;
 mod join_keys;
 mod json_decode;
 mod json_encode;
@@ -47,6 +49,7 @@ mod support;
 mod syntax;
 mod temporals_walked;
 mod time_zone_policy;
+mod told_categories;
 mod walk;
 mod week_mask;
 mod windows;

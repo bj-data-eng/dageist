@@ -18,7 +18,9 @@ use crate::allowed::table::{
 };
 use crate::allowed::text_form::{self, Table};
 use crate::{self as catalog, Applies, Kind, ParameterDefault};
-use dageist_engine_contract::{DocumentDtype, Dtype, Field, Rule, Stage, TimeZonePolicy};
+use dageist_engine_contract::{
+    Categories, DocumentDtype, Dtype, EnumCategories, Field, Rule, Stage, TimeZonePolicy,
+};
 
 /// The combinations of `table` that the committed files hold, each read by `parse`. A line that
 /// names an entry or a parameter that the catalogue does not know, which the build script cannot
@@ -117,7 +119,7 @@ fn the_tables_are_within_their_budgets() {
         + packed.counts().count();
     for (what, held, bound) in [
         ("bytes of api/catalogue/", total, 6_000_000),
-        (largest.as_str(), length, 200_000),
+        (largest.as_str(), length, 250_000),
         ("bytes of the packed copy", PACKED.len(), 6_000_000),
         ("records read when the tables load", records, 10_000),
         ("distinct outcomes", packed.outcomes(), 60_000),
@@ -632,8 +634,8 @@ fn a_line_that_names_what_is_not_known_is_refused_with_its_file_and_line() {
     for (path, text, problem) in [
         (
             "dtypes/Expr.abs.txt",
-            "= - | - | -\n- | - | allowed Categorical many\n",
-            "\"Categorical\" is not a dtype the tables write",
+            "= - | - | -\n- | - | allowed Object many\n",
+            "\"Object\" is not a dtype the tables write",
         ),
         (
             "options/Expr.abs.txt",
@@ -955,8 +957,8 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::HolidaysAreAListOfDates => Some(Rule::IgnoredExtraColumnsAreTruncated),
         Rule::IgnoredExtraColumnsAreTruncated => Some(Rule::InferSchemaLengthIsBounded),
         Rule::InferSchemaLengthIsBounded => Some(Rule::InferSchemaLengthIsPositive),
-        Rule::InferSchemaLengthIsPositive => Some(Rule::IntegerBaseFitsThirtyTwoBits),
-        Rule::IntegerBaseFitsThirtyTwoBits => Some(Rule::IsInTakesAList),
+        Rule::InferSchemaLengthIsPositive => Some(Rule::IntegerBaseIsInRange),
+        Rule::IntegerBaseIsInRange => Some(Rule::IsInTakesAList),
         Rule::IsInTakesAList => Some(Rule::ItemTakesOneValue),
         Rule::ItemTakesOneValue => Some(Rule::JoinKeyNamesAreNotRepeated),
         Rule::JoinKeyNamesAreNotRepeated => Some(Rule::JoinWherePredicateIsElementwise),
@@ -1024,7 +1026,10 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         }
         Rule::ScientificDecimalCommaNeedsAPrecision => Some(Rule::SeedIsUnsigned),
         Rule::SeedIsUnsigned => Some(Rule::ShiftFillMeetsTheShiftedDtype),
-        Rule::ShiftFillMeetsTheShiftedDtype => Some(Rule::SizeInRowsFitsTheIndex),
+        Rule::ShiftFillMeetsTheShiftedDtype => Some(Rule::CategoriesAreTheSame),
+        Rule::CategoriesAreTheSame => Some(Rule::EnumLiteralIsACategory),
+        Rule::EnumLiteralIsACategory => Some(Rule::EnumFillTakesNoStringLiteral),
+        Rule::EnumFillTakesNoStringLiteral => Some(Rule::SizeInRowsFitsTheIndex),
         Rule::SizeInRowsFitsTheIndex => Some(Rule::StrptimeDtypeIsATime),
         Rule::StrptimeDtypeIsATime => Some(Rule::StructArithmeticNeedsNumbers),
         Rule::StructArithmeticNeedsNumbers => Some(Rule::StructIsFilledForwardOrBackward),
@@ -1370,13 +1375,34 @@ fn the_elements_of_a_set_of_lists_are_refused_what_the_rule_names_and_nothing_el
 /// with `Null` is itself, and one with another dtype has no supertype.
 #[test]
 fn the_dtypes_an_unpivot_coerces_without_a_class_coerce_as_polars_finds() {
-    use crate::allowed::rules::unpivot_opaque_supertype;
+    use crate::allowed::rules::unpivot_string_supertype;
     let opaque = |name: &str| Dtype::Unclassified {
         name: name.to_owned(),
         display: name.to_lowercase(),
     };
-    let (binary, categorical, enumeration) = (Dtype::Binary, opaque("Categorical"), opaque("Enum"));
-    let supertype = |held: &Dtype, next: &Dtype| unpivot_opaque_supertype(held, next);
+    let of = |words: &[&str]| {
+        Dtype::Enum(EnumCategories::listed_of(
+            words.iter().map(|word| (*word).to_owned()).collect(),
+        ))
+    };
+    let (binary, categorical, enumeration) = (
+        Dtype::Binary,
+        Dtype::Categorical(Categories::global()),
+        of(&["a", "b"]),
+    );
+    let supertype = |held: &Dtype, next: &Dtype| unpivot_string_supertype(held, next);
+    // Other categories of the same dtype, at the top and inside a list.
+    let list = |dtype: &Dtype| Dtype::List(Box::new(dtype.clone()));
+    for (first, second) in [
+        (&enumeration, &of(&["b", "a"])),
+        (&list(&enumeration), &list(&of(&["b", "a"]))),
+    ] {
+        let said = supertype(first, second).expect("the rule judges the pair");
+        assert_eq!(
+            said.expect_err("no dtype in common").0,
+            Rule::UnpivotValuesShareADtype
+        );
+    }
     // The supertype of the dtype Null and any other dtype is that dtype, whichever comes first.
     for dtype in [&Dtype::Int64, &binary, &categorical, &enumeration] {
         assert_eq!(supertype(&Dtype::Null, dtype), Some(Ok(dtype.clone())));

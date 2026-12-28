@@ -1,13 +1,15 @@
 = index | all | all
-* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | * - Struct | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | * - Struct | refused schema: expected Array datatype for array operation, got: {R}
 * | Struct | refused rows: place-is-not-a-struct: `index` `Struct`
 Array(*) | Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int64')
 Array(*) | Array(Boolean) | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int64')
+Array(*) | Array(Categorical) | refused rows: cannot cast Array type (inner: 'Categorical', to: 'Int64')
 Array(*) | Array(Date) | refused rows: cannot cast Array type (inner: 'Date', to: 'Int64')
 Array(*) | Array(Datetime) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int64')
 Array(*) | Array(DatetimeZoned) | refused rows: cannot cast Array type (inner: 'Datetime('μs', 'UTC')', to: 'Int64')
 Array(*) | Array(Decimal) | refused rows: cannot cast Array type (inner: 'Decimal(10, 2)', to: 'Int64')
 Array(*) | Array(Duration) | refused rows: cannot cast Array type (inner: 'Duration('μs')', to: 'Int64')
+Array(*) | Array(Enum) | refused rows: cannot cast Array type (inner: 'Enum([...])', to: 'Int64')
 Array(*) | Array(Float16) | refused rows: cannot cast Array type (inner: 'Float16', to: 'Int64')
 Array(*) | Array(Float32) | refused rows: cannot cast Array type (inner: 'Float32', to: 'Int64')
 Array(*) | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int64')
@@ -25,13 +27,16 @@ Array(*) | Array(UInt32) | refused rows: cannot cast Array type (inner: 'UInt32'
 Array(*) | Array(UInt64) | refused rows: cannot cast Array type (inner: 'UInt64', to: 'Int64')
 Array(*) | Array(UInt8) | refused rows: cannot cast Array type (inner: 'UInt8', to: 'Int64')
 Array(*) | Binary | refused rows: casting from BinaryView to Int64 not supported
+Array(*) | Categorical Enum | refused rows: cannot cast categorical types to Int64. Instead of `.cast(Int64)`, use `.cat.physical()`.
 Array(*) | List(Binary) | refused rows: cannot cast List type (inner: 'Binary', to: 'Int64')
 Array(*) | List(Boolean) | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int64')
+Array(*) | List(Categorical) | refused rows: cannot cast List type (inner: 'Categorical', to: 'Int64')
 Array(*) | List(Date) | refused rows: cannot cast List type (inner: 'Date', to: 'Int64')
 Array(*) | List(Datetime) | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int64')
 Array(*) | List(DatetimeZoned) | refused rows: cannot cast List type (inner: 'Datetime('μs', 'UTC')', to: 'Int64')
 Array(*) | List(Decimal) | refused rows: cannot cast List type (inner: 'Decimal(10, 2)', to: 'Int64')
 Array(*) | List(Duration) | refused rows: cannot cast List type (inner: 'Duration('μs')', to: 'Int64')
+Array(*) | List(Enum) | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'Int64')
 Array(*) | List(Float16) | refused rows: cannot cast List type (inner: 'Float16', to: 'Int64')
 Array(*) | List(Float32) | refused rows: cannot cast List type (inner: 'Float32', to: 'Int64')
 Array(*) | List(Float64) | refused rows: cannot cast List type (inner: 'Float64', to: 'Int64')
@@ -48,55 +53,59 @@ Array(*) | List(UInt16) | refused rows: cannot cast List type (inner: 'UInt16', 
 Array(*) | List(UInt32) | refused rows: cannot cast List type (inner: 'UInt32', to: 'Int64')
 Array(*) | List(UInt64) | refused rows: cannot cast List type (inner: 'UInt64', to: 'Int64')
 Array(*) | List(UInt8) | refused rows: cannot cast List type (inner: 'UInt8', to: 'Int64')
-Array(Binary) | * - List(*) Array(*) Binary Struct | allowed Binary many
-Array(Boolean) | * - List(*) Array(*) Binary Boolean Struct | allowed Boolean many
+Array(Binary) | * - List(*) Array(*) Binary Categorical Enum Struct | allowed Binary many
+Array(Boolean) | * - List(*) Array(*) Binary Categorical Enum Boolean Struct | allowed Boolean many
 Array(Boolean) | Boolean | allowed {A} many
-Array(Date) | * - List(*) Array(*) Binary Date Struct | allowed Date many
+Array(Categorical) | * - List(*) Array(*) Binary Categorical Enum Struct | allowed Categorical many
+Array(Date) | * - List(*) Array(*) Binary Categorical Enum Date Struct | allowed Date many
 Array(Date) | Date | allowed {A} many
-Array(Datetime) | * - List(*) Array(*) Binary Datetime Struct | allowed Datetime(us) many
+Array(Datetime) | * - List(*) Array(*) Binary Categorical Enum Datetime Struct | allowed Datetime(us) many
 Array(Datetime) | Datetime | allowed {A} many
-Array(DatetimeZoned) | * - List(*) Array(*) Binary DatetimeZoned Struct | allowed Datetime(us, UTC) many
+Array(DatetimeZoned) | * - List(*) Array(*) Binary Categorical Enum DatetimeZoned Struct | allowed Datetime(us, UTC) many
 Array(DatetimeZoned) | DatetimeZoned | allowed {A} many
-Array(Decimal) | * - List(*) Array(*) Binary Struct Decimal | allowed Decimal(10, 2) many
+Array(Decimal) | * - List(*) Array(*) Binary Categorical Enum Struct Decimal | allowed Decimal(10, 2) many
 Array(Decimal) | Decimal | allowed {A} many
-Array(Duration) | * - List(*) Array(*) Binary Duration Struct | allowed Duration(us) many
+Array(Duration) | * - List(*) Array(*) Binary Categorical Enum Duration Struct | allowed Duration(us) many
 Array(Duration) | Duration | allowed {A} many
-Array(Float16) | * - List(*) Array(*) Float16 Binary Struct | allowed Float16 many
+Array(Enum) | * - List(*) Array(*) Binary Categorical Enum Struct | allowed Enum many
+Array(Float16) | * - List(*) Array(*) Float16 Binary Categorical Enum Struct | allowed Float16 many
 Array(Float16) | Float16 | allowed {A} many
-Array(Float32) | * - List(*) Array(*) Float32 Binary Struct | allowed Float32 many
+Array(Float32) | * - List(*) Array(*) Float32 Binary Categorical Enum Struct | allowed Float32 many
 Array(Float32) | Float32 | allowed {A} many
-Array(Float64) | * - List(*) Array(*) Float64 Binary Struct | allowed Float64 many
+Array(Float64) | * - List(*) Array(*) Float64 Binary Categorical Enum Struct | allowed Float64 many
 Array(Float64) | Float64 | allowed {A} many
-Array(Int128) | * - List(*) Array(*) Int128 Binary Struct | allowed Int128 many
+Array(Int128) | * - List(*) Array(*) Int128 Binary Categorical Enum Struct | allowed Int128 many
 Array(Int128) | Int128 | allowed {A} many
-Array(Int16) | * - List(*) Array(*) Int16 Binary Struct | allowed Int16 many
+Array(Int16) | * - List(*) Array(*) Int16 Binary Categorical Enum Struct | allowed Int16 many
 Array(Int16) | Int16 | allowed {A} many
-Array(Int32) | * - List(*) Array(*) Int32 Binary Struct | allowed Int32 many
+Array(Int32) | * - List(*) Array(*) Int32 Binary Categorical Enum Struct | allowed Int32 many
 Array(Int32) | Int32 | allowed {A} many
-Array(Int64) | * - List(*) Array(*) Int64 Binary Struct | allowed Int64 many
+Array(Int64) | * - List(*) Array(*) Int64 Binary Categorical Enum Struct | allowed Int64 many
 Array(Int64) | Int64 | allowed {A} many
-Array(Int8) | * - List(*) Array(*) Int8 Binary Struct | allowed Int8 many
+Array(Int8) | * - List(*) Array(*) Int8 Binary Categorical Enum Struct | allowed Int8 many
 Array(Int8) | Int8 | allowed {A} many
-Array(Null) | * - List(*) Array(*) Binary Null Struct | allowed Null many
+Array(Null) | * - List(*) Array(*) Binary Categorical Enum Null Struct | allowed Null many
 Array(Null) | Null | allowed {A} many
-Array(String) | * - List(*) Array(*) String Binary Struct | allowed String many
+Array(String) | * - List(*) Array(*) String Binary Categorical Enum Struct | allowed String many
 Array(String) | String | allowed {A} many
-Array(Time) | * - List(*) Array(*) Binary Time Struct | allowed Time many
+Array(Time) | * - List(*) Array(*) Binary Categorical Enum Time Struct | allowed Time many
 Array(Time) | Time | allowed {A} many
-Array(UInt128) | * - List(*) Array(*) UInt128 Binary Struct | allowed UInt128 many
+Array(UInt128) | * - List(*) Array(*) UInt128 Binary Categorical Enum Struct | allowed UInt128 many
 Array(UInt128) | UInt128 | allowed {A} many
-Array(UInt16) | * - List(*) Array(*) UInt16 Binary Struct | allowed UInt16 many
+Array(UInt16) | * - List(*) Array(*) UInt16 Binary Categorical Enum Struct | allowed UInt16 many
 Array(UInt16) | UInt16 | allowed {A} many
-Array(UInt32) | * - List(*) Array(*) UInt32 Binary Struct | allowed UInt32 many
+Array(UInt32) | * - List(*) Array(*) UInt32 Binary Categorical Enum Struct | allowed UInt32 many
 Array(UInt32) | UInt32 | allowed {A} many
-Array(UInt64) | * - List(*) Array(*) UInt64 Binary Struct | allowed UInt64 many
+Array(UInt64) | * - List(*) Array(*) UInt64 Binary Categorical Enum Struct | allowed UInt64 many
 Array(UInt64) | UInt64 | allowed {A} many
-Array(UInt8) | * - List(*) Array(*) UInt8 Binary Struct | allowed UInt8 many
+Array(UInt8) | * - List(*) Array(*) UInt8 Binary Categorical Enum Struct | allowed UInt8 many
 Array(UInt8) | UInt8 | allowed {A} many
 Datetime | * - Struct | refused schema: expected Array datatype for array operation, got: Datetime('μs')
 DatetimeZoned | * - Struct | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
 Duration | * - Struct | refused schema: expected Array datatype for array operation, got: Duration('μs')
+Enum | * - Struct | refused schema: expected Array datatype for array operation, got: {R}([...])
 List(Datetime) | * - Struct | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
 List(DatetimeZoned) | * - Struct | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
 List(Duration) | * - Struct | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+List(Enum) | * - Struct | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
 Struct | * - Struct | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

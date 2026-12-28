@@ -346,6 +346,8 @@ export type DtypeView =
       readonly timeZone: string | null;
     }
   | { readonly kind: 'duration'; readonly timeUnit: TimeUnitView }
+  /** `Enum`, with its categories in order. */
+  | { readonly kind: 'enum'; readonly categories: readonly string[] }
   /** `List`, with the dtype of its values. */
   | { readonly kind: 'list'; readonly inner: DtypeView };
 
@@ -769,7 +771,7 @@ export const RULE_NAMES = [
   'is-in-takes-a-list',
   'item-takes-one-value',
   'having-gives-one-value',
-  'integer-base-fits-thirty-two-bits',
+  'integer-base-is-in-range',
   'having-casts-to-boolean',
   'grouped-names-are-distinct',
   'kept-order-needs-keys-of-the-rows',
@@ -812,6 +814,9 @@ export const RULE_NAMES = [
   'fill-null-takes-a-value-or-a-strategy',
   'fill-null-limit-needs-a-direction',
   'shift-fill-meets-the-shifted-dtype',
+  'categories-are-the-same',
+  'enum-literal-is-a-category',
+  'enum-fill-takes-no-string-literal',
   'gather-indices-are-whole-numbers',
   'exclude-follows-a-selection',
   'explode-takes-a-column',

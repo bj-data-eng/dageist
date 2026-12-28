@@ -59,6 +59,17 @@ const CUM_MAX: &[Dtypes] = &[
     Dtypes::Binary,
     Dtypes::Boolean,
 ];
+// What Polars orders, finds the least, the greatest and a quantile of, counts the distinct values
+// of and compares by order: what `cum_max` orders, and a `Categorical` and an `Enum`, which
+// `cum_max` refuses.
+const ORDERED: &[Dtypes] = &[
+    Dtypes::Numeric,
+    Dtypes::Temporal,
+    Dtypes::String,
+    Dtypes::Binary,
+    Dtypes::Categorical,
+    Dtypes::Boolean,
+];
 // What `pct_change` takes: what `cum_max` orders but a binary value, which Polars casts to no
 // float.
 const PERCENTAGE: &[Dtypes] = &[
@@ -74,6 +85,7 @@ const REPLACEABLE: &[Dtypes] = &[
     Dtypes::Temporal,
     Dtypes::String,
     Dtypes::Binary,
+    Dtypes::Categorical,
     Dtypes::Boolean,
     Dtypes::List,
     Dtypes::Array,
@@ -118,6 +130,7 @@ const ADDABLE: &[Dtypes] = &[
     Dtypes::Numeric,
     Dtypes::String,
     Dtypes::Binary,
+    Dtypes::Categorical,
     Dtypes::Boolean,
     Dtypes::Datetime,
     Dtypes::Date,
@@ -126,9 +139,9 @@ const ADDABLE: &[Dtypes] = &[
 const SCALABLE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean, Dtypes::Duration];
 const DIVISIBLE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean];
 const NUMERIC: &[Dtypes] = &[Dtypes::Numeric];
-// What Polars gives the least and the greatest value of: the numeric dtypes and `Datetime`, `Date`,
-// `Time` and `Duration`, which the tables say more of.
-const BOUNDED: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Temporal];
+// What Polars gives the least and the greatest value of a dtype of: the numeric and the temporal
+// dtypes, and a `Categorical` and an `Enum`, whose bounds are of their codes.
+const BOUNDED: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Temporal, Dtypes::Categorical];
 const NUMERIC_OR_DURATION: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Duration];
 // `and`, `or`, `xor` and `not` combine and negate Booleans, and the bits of integers.
 const BITWISE: &[Dtypes] = &[Dtypes::Integer, Dtypes::Boolean];
@@ -175,6 +188,7 @@ const JOINABLE: &[Dtypes] = &[
     Dtypes::Numeric,
     Dtypes::String,
     Dtypes::Binary,
+    Dtypes::Categorical,
     Dtypes::Boolean,
     Dtypes::Datetime,
     Dtypes::Date,
@@ -190,6 +204,14 @@ const JOINABLE: &[Dtypes] = &[
 // a group, such as a `Decimal` or a duration, Polars refuses.
 const ROLLING_SUM: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean];
 const ROLLING_EXTREME: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean, Dtypes::Temporal];
+// What `peak_max` and `peak_min` find the peaks of: what a rolling window finds the extremes of,
+// and a `Categorical` and an `Enum`.
+const PEAKED: &[Dtypes] = &[
+    Dtypes::Numeric,
+    Dtypes::Boolean,
+    Dtypes::Temporal,
+    Dtypes::Categorical,
+];
 const ROLLING_AVERAGE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean, Dtypes::Temporal];
 /// The standard deviation and the variance of a window: Polars refuses a `Duration`, and for a
 /// `Date`, a `Datetime` and a `Time` gives the dtype of what it follows at schema resolution and
@@ -731,7 +753,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry {
         id: EntryId("Expr.approx_n_unique"),
         family: Family::Aggregate,
-        accepts: CUM_MAX,
+        accepts: ORDERED,
         parameters: &[],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -739,7 +761,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry {
         id: EntryId("Expr.approx_quantile"),
         family: Family::Aggregate,
-        accepts: CUM_MAX,
+        accepts: ORDERED,
         parameters: &[
             required("quantile", Kind::Expression(NUMERIC), Shape::One)
                 .with_role(Role::Share)
@@ -1987,7 +2009,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry {
         id: EntryId("Expr.ge"),
         family: Family::Compare,
-        accepts: CUM_MAX,
+        accepts: ORDERED,
         parameters: &[OTHER],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -2009,7 +2031,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry {
         id: EntryId("Expr.gt"),
         family: Family::Compare,
-        accepts: CUM_MAX,
+        accepts: ORDERED,
         parameters: &[OTHER],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -2104,7 +2126,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry {
         id: EntryId("Expr.is_between"),
         family: Family::Compare,
-        accepts: CUM_MAX,
+        accepts: ORDERED,
         parameters: &[
             required("lower_bound", EXPRESSION, Shape::One).with_role(Role::Operand),
             required("upper_bound", EXPRESSION, Shape::One)
@@ -2268,7 +2290,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry {
         id: EntryId("Expr.le"),
         family: Family::Compare,
-        accepts: CUM_MAX,
+        accepts: ORDERED,
         parameters: &[OTHER],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -2699,7 +2721,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry {
         id: EntryId("Expr.lt"),
         family: Family::Compare,
-        accepts: CUM_MAX,
+        accepts: ORDERED,
         parameters: &[OTHER],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -2707,7 +2729,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry {
         id: EntryId("Expr.max"),
         family: Family::Aggregate,
-        accepts: CUM_MAX,
+        accepts: ORDERED,
         parameters: &[],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -2739,7 +2761,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry {
         id: EntryId("Expr.min"),
         family: Family::Aggregate,
-        accepts: CUM_MAX,
+        accepts: ORDERED,
         parameters: &[],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -2895,7 +2917,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry {
         id: EntryId("Expr.nan_max"),
         family: Family::Aggregate,
-        accepts: CUM_MAX,
+        accepts: ORDERED,
         parameters: &[],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -2903,7 +2925,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry {
         id: EntryId("Expr.nan_min"),
         family: Family::Aggregate,
-        accepts: CUM_MAX,
+        accepts: ORDERED,
         parameters: &[],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -2993,7 +3015,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry {
         id: EntryId("Expr.peak_max"),
         family: Family::Checks,
-        accepts: ROLLING_EXTREME,
+        accepts: PEAKED,
         parameters: &[],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -3001,7 +3023,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry {
         id: EntryId("Expr.peak_min"),
         family: Family::Checks,
-        accepts: ROLLING_EXTREME,
+        accepts: PEAKED,
         parameters: &[],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,

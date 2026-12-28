@@ -47,6 +47,30 @@ Binary | interpolation=nearest, closed=both | refused rows: casting from BinaryV
 Binary | interpolation=nearest, closed=left | refused rows: casting from BinaryView to Float64 not supported
 Binary | interpolation=nearest, closed=none | refused rows: casting from BinaryView to Float64 not supported
 Binary | interpolation=nearest, closed=right | refused rows: casting from BinaryView to Float64 not supported
+Categorical Enum | interpolation=equiprobable, closed=both | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=equiprobable, closed=left | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=equiprobable, closed=none | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=equiprobable, closed=right | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=higher, closed=both | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=higher, closed=left | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=higher, closed=none | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=higher, closed=right | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=linear, closed=both | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=linear, closed=left | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=linear, closed=none | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=linear, closed=right | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=lower, closed=both | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=lower, closed=left | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=lower, closed=none | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=lower, closed=right | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=midpoint, closed=both | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=midpoint, closed=left | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=midpoint, closed=none | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=midpoint, closed=right | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=nearest, closed=both | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=nearest, closed=left | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=nearest, closed=none | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=nearest, closed=right | refused rows: cannot cast categorical types to Float64
 Date | interpolation=equiprobable, closed=both | allowed Datetime(us) many
 Date | interpolation=equiprobable, closed=left | allowed Datetime(us) many
 Date | interpolation=equiprobable, closed=none | allowed Datetime(us) many

@@ -23,6 +23,18 @@ Array(Boolean) | bias=false, ignore_nulls=false | refused rows: cannot cast Arra
 Array(Boolean) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
 Array(Boolean) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
 Array(Boolean) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Array(Categorical) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Categorical', to: 'Float64')
+Array(Categorical) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Categorical', to: 'Float64')
+Array(Categorical) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Categorical', to: 'Float64')
+Array(Categorical) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Categorical', to: 'Float64')
+Array(Categorical) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Categorical', to: 'Float64')
+Array(Categorical) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Categorical', to: 'Float64')
+Array(Categorical) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Categorical', to: 'Float64')
+Array(Categorical) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Categorical', to: 'Float64')
+Array(Categorical) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Categorical', to: 'Float64')
+Array(Categorical) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Categorical', to: 'Float64')
+Array(Categorical) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Categorical', to: 'Float64')
+Array(Categorical) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Categorical', to: 'Float64')
 Array(Date) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
 Array(Date) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
 Array(Date) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
@@ -47,6 +59,18 @@ Array(Datetime) | bias=false, ignore_nulls=false | refused rows: cannot cast Arr
 Array(Datetime) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
 Array(Datetime) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
 Array(Datetime) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Array(Enum) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Enum([...])', to: 'Float64')
+Array(Enum) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Enum([...])', to: 'Float64')
+Array(Enum) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Enum([...])', to: 'Float64')
+Array(Enum) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Enum([...])', to: 'Float64')
+Array(Enum) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Enum([...])', to: 'Float64')
+Array(Enum) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Enum([...])', to: 'Float64')
+Array(Enum) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Enum([...])', to: 'Float64')
+Array(Enum) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Enum([...])', to: 'Float64')
+Array(Enum) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Enum([...])', to: 'Float64')
+Array(Enum) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Enum([...])', to: 'Float64')
+Array(Enum) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Enum([...])', to: 'Float64')
+Array(Enum) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Enum([...])', to: 'Float64')
 Array(Float64) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
 Array(Float64) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
 Array(Float64) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
@@ -95,6 +119,18 @@ Binary | bias=false, ignore_nulls=false | refused rows: casting from BinaryView 
 Binary | bias=false, ignore_nulls=true | refused rows: casting from BinaryView to Float64 not supported
 Binary | bias=true, ignore_nulls=false | refused rows: casting from BinaryView to Float64 not supported
 Binary | bias=true, ignore_nulls=true | refused rows: casting from BinaryView to Float64 not supported
+Categorical Enum | adjust=false, bias=false | refused rows: cannot cast categorical types to Float64
+Categorical Enum | adjust=false, bias=true | refused rows: cannot cast categorical types to Float64
+Categorical Enum | adjust=false, ignore_nulls=false | refused rows: cannot cast categorical types to Float64
+Categorical Enum | adjust=false, ignore_nulls=true | refused rows: cannot cast categorical types to Float64
+Categorical Enum | adjust=true, bias=false | refused rows: cannot cast categorical types to Float64
+Categorical Enum | adjust=true, bias=true | refused rows: cannot cast categorical types to Float64
+Categorical Enum | adjust=true, ignore_nulls=false | refused rows: cannot cast categorical types to Float64
+Categorical Enum | adjust=true, ignore_nulls=true | refused rows: cannot cast categorical types to Float64
+Categorical Enum | bias=false, ignore_nulls=false | refused rows: cannot cast categorical types to Float64
+Categorical Enum | bias=false, ignore_nulls=true | refused rows: cannot cast categorical types to Float64
+Categorical Enum | bias=true, ignore_nulls=false | refused rows: cannot cast categorical types to Float64
+Categorical Enum | bias=true, ignore_nulls=true | refused rows: cannot cast categorical types to Float64
 Duration | adjust=false, bias=false | refused schema: operation `ewm_var` is not supported for `{r}`
 Duration | adjust=false, bias=true | refused schema: operation `ewm_var` is not supported for `{r}`
 Duration | adjust=false, ignore_nulls=false | refused schema: operation `ewm_var` is not supported for `{r}`
@@ -155,6 +191,18 @@ List(Boolean) | bias=false, ignore_nulls=false | refused rows: cannot cast List 
 List(Boolean) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
 List(Boolean) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
 List(Boolean) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+List(Categorical) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Categorical', to: 'Float64')
+List(Categorical) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Categorical', to: 'Float64')
+List(Categorical) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Categorical', to: 'Float64')
+List(Categorical) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Categorical', to: 'Float64')
+List(Categorical) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Categorical', to: 'Float64')
+List(Categorical) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Categorical', to: 'Float64')
+List(Categorical) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Categorical', to: 'Float64')
+List(Categorical) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Categorical', to: 'Float64')
+List(Categorical) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Categorical', to: 'Float64')
+List(Categorical) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Categorical', to: 'Float64')
+List(Categorical) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Categorical', to: 'Float64')
+List(Categorical) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Categorical', to: 'Float64')
 List(Date) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
 List(Date) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
 List(Date) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
@@ -179,6 +227,18 @@ List(Datetime) | bias=false, ignore_nulls=false | refused rows: cannot cast List
 List(Datetime) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
 List(Datetime) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
 List(Datetime) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+List(Enum) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'Float64')
+List(Enum) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'Float64')
+List(Enum) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'Float64')
+List(Enum) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'Float64')
+List(Enum) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'Float64')
+List(Enum) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'Float64')
+List(Enum) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'Float64')
+List(Enum) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'Float64')
+List(Enum) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'Float64')
+List(Enum) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'Float64')
+List(Enum) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'Float64')
+List(Enum) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'Float64')
 List(Float64) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
 List(Float64) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
 List(Float64) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')

@@ -36,6 +36,7 @@ pub mod dageist_test_support::engine
 pub struct dageist_test_support::engine::FixtureEngine
 impl dageist_test_support::engine::FixtureEngine
 pub fn dageist_test_support::engine::FixtureEngine::accepting_patterns(self) -> Self
+pub fn dageist_test_support::engine::FixtureEngine::casting(self, reply: dageist_test_support::questions::CastLiteralReply) -> Self
 pub fn dageist_test_support::engine::FixtureEngine::column(&self, dtype: dageist_engine_contract::types::Dtype) -> dageist_engine_contract::handles::ConnectedColumn
 pub fn dageist_test_support::engine::FixtureEngine::context<'a>(&'a self, request: &'a dageist_engine_contract::request::RequestContext) -> dageist_engine_contract::execution::EngineContext<'a, Self>
 pub fn dageist_test_support::engine::FixtureEngine::frame(&self, schema: dageist_engine_contract::types::Schema) -> dageist_engine_contract::handles::Frame

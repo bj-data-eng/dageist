@@ -2,7 +2,7 @@
 //! writes no spelling of a dtype. The shape mirrors `DtypeView` in
 //! `ui/packages/host/src/contract.ts`.
 
-use dageist_engine_contract::{DocumentDtype, Dtype, TimeUnit, TimeZonePolicy};
+use dageist_engine_contract::{DocumentDtype, Dtype, EnumCategories, TimeUnit, TimeZonePolicy};
 use serde::{Deserialize, Serialize};
 
 use crate::failure::{ErrorKind, ErrorView};
@@ -57,6 +57,10 @@ pub enum DtypeView {
     Duration {
         time_unit: TimeUnitView,
     },
+    /// `Enum`, with its categories in order.
+    Enum {
+        categories: Vec<String>,
+    },
     /// `List`, with the dtype of its values.
     List {
         inner: Box<Self>,
@@ -81,6 +85,10 @@ fn view_of(dtype: &Dtype) -> DtypeView {
         },
         Dtype::List(inner) => DtypeView::List {
             inner: Box::new(view_of(inner)),
+        },
+        // A document lists the categories of each `Enum` it holds.
+        Dtype::Enum(categories) if categories.listed().is_some() => DtypeView::Enum {
+            categories: categories.listed().unwrap_or_default().to_vec(),
         },
         simple => DtypeView::Simple {
             name: simple_dtypes()
@@ -123,7 +131,37 @@ impl DtypeView {
                 time_zone,
             } => Dtype::Datetime((*time_unit).into(), time_zone.clone()),
             Self::Duration { time_unit } => Dtype::Duration((*time_unit).into()),
+            Self::Enum { categories } => Dtype::Enum(EnumCategories::listed_of(categories.clone())),
             Self::List { inner } => Dtype::List(Box::new(inner.structural()?)),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use dageist_engine_contract::{DocumentDtype, Dtype, EnumCategories, TimeZonePolicy};
+    use serde_json::json;
+
+    use super::DtypeView;
+
+    #[test]
+    fn an_enum_is_viewed_with_its_categories_and_read_back() {
+        let enumeration = Dtype::Enum(EnumCategories::listed_of(vec![
+            "open".to_owned(),
+            "closed".to_owned(),
+        ]));
+        let dtype =
+            DocumentDtype::new(Dtype::List(Box::new(enumeration)), TimeZonePolicy::Validate)
+                .expect("a dtype");
+        let view = DtypeView::from(&dtype);
+        assert_eq!(
+            serde_json::to_value(&view).expect("serializes"),
+            json!({
+                "kind": "list",
+                "inner": { "kind": "enum", "categories": ["open", "closed"] }
+            })
+        );
+        let read = view.dtype(TimeZonePolicy::Validate).expect("a dtype");
+        assert_eq!(read, dtype);
     }
 }

@@ -1,10 +1,12 @@
 = measured
-* - List(*) Float64 String Binary Struct Array(Int64) | bias=false | allowed Float64 one
-* - List(*) Float64 String Binary Struct Array(Int64) | bias=true | allowed Float64 one
+* - List(*) Float64 String Binary Categorical Enum Struct Array(Int64) | bias=false | allowed Float64 one
+* - List(*) Float64 String Binary Categorical Enum Struct Array(Int64) | bias=true | allowed Float64 one
 Array(Int64) | bias=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
 Array(Int64) | bias=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
 Binary | bias=false | refused rows: casting from BinaryView to Float64 not supported
 Binary | bias=true | refused rows: casting from BinaryView to Float64 not supported
+Categorical Enum | bias=false | refused rows: cannot cast categorical types to Float64
+Categorical Enum | bias=true | refused rows: cannot cast categorical types to Float64
 Float64 | bias=false | allowed {R} one
 Float64 | bias=true | allowed {R} one
 List(Int64) | bias=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
