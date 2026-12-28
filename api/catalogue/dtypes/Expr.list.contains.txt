@@ -1,108 +1,139 @@
 = item | all | all
-* - List(*) Datetime DatetimeZoned Duration Struct Array(Datetime) Array(DatetimeZoned) Array(Duration) | * | refused schema: expected List data type for list operation, got: {R}
+* - List(*) Enum Datetime DatetimeZoned Duration Struct Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | * | refused schema: expected List data type for list operation, got: {R}
 Array(Datetime) | * | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)
 Array(DatetimeZoned) | * | refused schema: expected List data type for list operation, got: Array(Datetime('μs', 'UTC'), 2)
 Array(Duration) | * | refused schema: expected List data type for list operation, got: Array(Duration('μs'), 2)
+Array(Enum) | * | refused schema: expected List data type for list operation, got: Array(Enum([...]), 2)
 Datetime | * | refused schema: expected List data type for list operation, got: Datetime('μs')
 DatetimeZoned | * | refused schema: expected List data type for list operation, got: Datetime('μs', 'UTC')
 Duration | * | refused schema: expected List data type for list operation, got: Duration('μs')
-List(Binary) | * - Binary Datetime DatetimeZoned Duration Null Struct List(Binary) List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+Enum | * | refused schema: expected List data type for list operation, got: {R}([...])
+List(Binary) | * - Binary Enum Datetime DatetimeZoned Duration Null Struct List(Binary) List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(Binary) | Binary Null | allowed Boolean many
 List(Binary) | List(Binary) | refused schema: 'list.contains' cannot check for {R} values in {R} data
-List(Boolean) | * - Boolean Datetime DatetimeZoned Duration Null Struct List(Boolean) List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(Boolean) | * - Enum Boolean Datetime DatetimeZoned Duration Null Struct List(Enum) List(Boolean) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(Boolean) | Boolean Null | allowed Boolean many
 List(Boolean) | List(Boolean) | refused schema: 'list.contains' cannot check for {R} values in {R} data
-List(Date) | * - Date Datetime DatetimeZoned Duration Null Struct List(Date) List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(Categorical) | * - String Categorical Enum Datetime DatetimeZoned Duration Null Struct List(Categorical) List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(Categorical) | List(Categorical) | refused schema: 'list.contains' cannot check for {R} values in {R} data
+List(Categorical) | String Categorical Null | allowed Boolean many
+List(Date) | * - Enum Date Datetime DatetimeZoned Duration Null Struct List(Enum) List(Date) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(Date) | Date Null | allowed Boolean many
 List(Date) | List(Date) | refused schema: 'list.contains' cannot check for {R} values in {R} data
-List(Datetime) | * - Datetime DatetimeZoned Duration Null Struct List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in List(Datetime('μs')) data
+List(Datetime) | * - Enum Datetime DatetimeZoned Duration Null Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in List(Datetime('μs')) data
 List(Datetime) | Array(Datetime) | refused schema: 'list.contains' cannot check for Array(Datetime('μs'), 2) values in List(Datetime('μs')) data
 List(Datetime) | Array(DatetimeZoned) | refused schema: 'list.contains' cannot check for Array(Datetime('μs', 'UTC'), 2) values in List(Datetime('μs')) data
 List(Datetime) | Array(Duration) | refused schema: 'list.contains' cannot check for Array(Duration('μs'), 2) values in List(Datetime('μs')) data
+List(Datetime) | Array(Enum) | refused schema: 'list.contains' cannot check for Array(Enum([...]), 2) values in List(Datetime('μs')) data
 List(Datetime) | Datetime Null | allowed Boolean many
 List(Datetime) | DatetimeZoned | refused schema: 'list.contains' cannot check for Datetime('μs', 'UTC') values in List(Datetime('μs')) data, as one is time-zone-aware and the other is not Hint: use `dt.replace_time_zone` to give both sides a time zone, or neither.
 List(Datetime) | Duration | refused schema: 'list.contains' cannot check for Duration('μs') values in List(Datetime('μs')) data
+List(Datetime) | Enum | refused schema: 'list.contains' cannot check for {A}([...]) values in List(Datetime('μs')) data
 List(Datetime) | List(Datetime) | refused schema: 'list.contains' cannot check for List(Datetime('μs')) values in List(Datetime('μs')) data
 List(Datetime) | List(DatetimeZoned) | refused schema: 'list.contains' cannot check for List(Datetime('μs', 'UTC')) values in List(Datetime('μs')) data
 List(Datetime) | List(Duration) | refused schema: 'list.contains' cannot check for List(Duration('μs')) values in List(Datetime('μs')) data
+List(Datetime) | List(Enum) | refused schema: 'list.contains' cannot check for List(Enum([...])) values in List(Datetime('μs')) data
 List(Datetime) | Struct | refused schema: 'list.contains' cannot check for Struct({'x': Int64, 'y': String}) values in List(Datetime('μs')) data
-List(DatetimeZoned) | * - Datetime DatetimeZoned Duration Null Struct List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in List(Datetime('μs', 'UTC')) data
+List(DatetimeZoned) | * - Enum Datetime DatetimeZoned Duration Null Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in List(Datetime('μs', 'UTC')) data
 List(DatetimeZoned) | Array(Datetime) | refused schema: 'list.contains' cannot check for Array(Datetime('μs'), 2) values in List(Datetime('μs', 'UTC')) data
 List(DatetimeZoned) | Array(DatetimeZoned) | refused schema: 'list.contains' cannot check for Array(Datetime('μs', 'UTC'), 2) values in List(Datetime('μs', 'UTC')) data
 List(DatetimeZoned) | Array(Duration) | refused schema: 'list.contains' cannot check for Array(Duration('μs'), 2) values in List(Datetime('μs', 'UTC')) data
+List(DatetimeZoned) | Array(Enum) | refused schema: 'list.contains' cannot check for Array(Enum([...]), 2) values in List(Datetime('μs', 'UTC')) data
 List(DatetimeZoned) | Datetime | refused schema: 'list.contains' cannot check for Datetime('μs') values in List(Datetime('μs', 'UTC')) data, as one is time-zone-aware and the other is not Hint: use `dt.replace_time_zone` to give both sides a time zone, or neither.
 List(DatetimeZoned) | DatetimeZoned Null | allowed Boolean many
 List(DatetimeZoned) | Duration | refused schema: 'list.contains' cannot check for Duration('μs') values in List(Datetime('μs', 'UTC')) data
+List(DatetimeZoned) | Enum | refused schema: 'list.contains' cannot check for {A}([...]) values in List(Datetime('μs', 'UTC')) data
 List(DatetimeZoned) | List(Datetime) | refused schema: 'list.contains' cannot check for List(Datetime('μs')) values in List(Datetime('μs', 'UTC')) data
 List(DatetimeZoned) | List(DatetimeZoned) | refused schema: 'list.contains' cannot check for List(Datetime('μs', 'UTC')) values in List(Datetime('μs', 'UTC')) data
 List(DatetimeZoned) | List(Duration) | refused schema: 'list.contains' cannot check for List(Duration('μs')) values in List(Datetime('μs', 'UTC')) data
+List(DatetimeZoned) | List(Enum) | refused schema: 'list.contains' cannot check for List(Enum([...])) values in List(Datetime('μs', 'UTC')) data
 List(DatetimeZoned) | Struct | refused schema: 'list.contains' cannot check for Struct({'x': Int64, 'y': String}) values in List(Datetime('μs', 'UTC')) data
-List(Decimal) | * - Int* UInt* Datetime DatetimeZoned Duration Null Struct Decimal List(Datetime) List(DatetimeZoned) List(Duration) List(Decimal) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(Decimal) | * - Int* UInt* Enum Datetime DatetimeZoned Duration Null Struct Decimal List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Decimal) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(Decimal) | List(Decimal) | refused schema: 'list.contains' cannot check for {R} values in {R} data
-List(Duration) | * - Datetime DatetimeZoned Duration Null Struct List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in List(Duration('μs')) data
+List(Duration) | * - Enum Datetime DatetimeZoned Duration Null Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in List(Duration('μs')) data
 List(Duration) | Array(Datetime) | refused schema: 'list.contains' cannot check for Array(Datetime('μs'), 2) values in List(Duration('μs')) data
 List(Duration) | Array(DatetimeZoned) | refused schema: 'list.contains' cannot check for Array(Datetime('μs', 'UTC'), 2) values in List(Duration('μs')) data
 List(Duration) | Array(Duration) | refused schema: 'list.contains' cannot check for Array(Duration('μs'), 2) values in List(Duration('μs')) data
+List(Duration) | Array(Enum) | refused schema: 'list.contains' cannot check for Array(Enum([...]), 2) values in List(Duration('μs')) data
 List(Duration) | Datetime | refused schema: 'list.contains' cannot check for Datetime('μs') values in List(Duration('μs')) data
 List(Duration) | DatetimeZoned | refused schema: 'list.contains' cannot check for Datetime('μs', 'UTC') values in List(Duration('μs')) data
 List(Duration) | Duration Null | allowed Boolean many
+List(Duration) | Enum | refused schema: 'list.contains' cannot check for {A}([...]) values in List(Duration('μs')) data
 List(Duration) | List(Datetime) | refused schema: 'list.contains' cannot check for List(Datetime('μs')) values in List(Duration('μs')) data
 List(Duration) | List(DatetimeZoned) | refused schema: 'list.contains' cannot check for List(Datetime('μs', 'UTC')) values in List(Duration('μs')) data
 List(Duration) | List(Duration) | refused schema: 'list.contains' cannot check for List(Duration('μs')) values in List(Duration('μs')) data
+List(Duration) | List(Enum) | refused schema: 'list.contains' cannot check for List(Enum([...])) values in List(Duration('μs')) data
 List(Duration) | Struct | refused schema: 'list.contains' cannot check for Struct({'x': Int64, 'y': String}) values in List(Duration('μs')) data
+List(Enum) | * - String Enum Datetime DatetimeZoned Duration Null Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in List(Enum([...])) data
+List(Enum) | Array(Datetime) | refused schema: 'list.contains' cannot check for Array(Datetime('μs'), 2) values in List(Enum([...])) data
+List(Enum) | Array(DatetimeZoned) | refused schema: 'list.contains' cannot check for Array(Datetime('μs', 'UTC'), 2) values in List(Enum([...])) data
+List(Enum) | Array(Duration) | refused schema: 'list.contains' cannot check for Array(Duration('μs'), 2) values in List(Enum([...])) data
+List(Enum) | Array(Enum) | refused schema: 'list.contains' cannot check for Array(Enum([...]), 2) values in List(Enum([...])) data
+List(Enum) | Datetime | refused schema: 'list.contains' cannot check for Datetime('μs') values in List(Enum([...])) data
+List(Enum) | DatetimeZoned | refused schema: 'list.contains' cannot check for Datetime('μs', 'UTC') values in List(Enum([...])) data
+List(Enum) | Duration | refused schema: 'list.contains' cannot check for Duration('μs') values in List(Enum([...])) data
+List(Enum) | List(Datetime) | refused schema: 'list.contains' cannot check for List(Datetime('μs')) values in List(Enum([...])) data
+List(Enum) | List(DatetimeZoned) | refused schema: 'list.contains' cannot check for List(Datetime('μs', 'UTC')) values in List(Enum([...])) data
+List(Enum) | List(Duration) | refused schema: 'list.contains' cannot check for List(Duration('μs')) values in List(Enum([...])) data
+List(Enum) | List(Enum) | refused schema: 'list.contains' cannot check for List(Enum([...])) values in List(Enum([...])) data
+List(Enum) | String Enum Null | allowed Boolean many
+List(Enum) | Struct | refused schema: 'list.contains' cannot check for Struct({'x': Int64, 'y': String}) values in List(Enum([...])) data
 List(Float*) | Float* Null | allowed Boolean many
 List(Float16) List(Float32) | Int32 Int64 Int128 UInt32 UInt64 UInt128 | refused schema: 'list.contains' cannot check for {A} values in {R} data. Hint: Before version 2.0, Polars would perform this check by lossily coercing the operands to Float64. However, since Polars 2.0, for 'list.contains' it is required to explicitly cast (one of) the operands to a compatible type.
-List(Float16) | * - Int* UInt* Float* Datetime DatetimeZoned Duration Null Struct List(Float16) List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(Float16) | * - Int* UInt* Float* Enum Datetime DatetimeZoned Duration Null Struct List(Float16) List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(Float16) | Int16 UInt16 | refused schema: 'list.contains' cannot check for {A} values in {R} data. Hint: Before version 2.0, Polars would perform this check by lossily coercing the operands to Float32. However, since Polars 2.0, for 'list.contains' it is required to explicitly cast (one of) the operands to a compatible type.
 List(Float16) | Int8 UInt8 | refused schema: 'list.contains' cannot check for {A} values in {R} data. Hint: Before version 2.0, Polars would perform this check by lossily coercing the operands to Float16. However, since Polars 2.0, for 'list.contains' it is required to explicitly cast (one of) the operands to a compatible type.
 List(Float16) | List(Float16) | refused schema: 'list.contains' cannot check for {R} values in {R} data
-List(Float32) | * - Int* UInt* Float* Datetime DatetimeZoned Duration Null Struct List(Float32) List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(Float32) | * - Int* UInt* Float* Enum Datetime DatetimeZoned Duration Null Struct List(Float32) List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(Float32) | Int8 Int16 UInt8 UInt16 | refused schema: 'list.contains' cannot check for {A} values in {R} data. Hint: Before version 2.0, Polars would perform this check by lossily coercing the operands to Float32. However, since Polars 2.0, for 'list.contains' it is required to explicitly cast (one of) the operands to a compatible type.
 List(Float32) | List(Float32) | refused schema: 'list.contains' cannot check for {R} values in {R} data
-List(Float64) | * - Int* UInt* Float* Datetime DatetimeZoned Duration Null Struct List(Float64) List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(Float64) | * - Int* UInt* Float* Enum Datetime DatetimeZoned Duration Null Struct List(Float64) List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(Float64) | Int* UInt* | refused schema: 'list.contains' cannot check for {A} values in {R} data. Hint: Before version 2.0, Polars would perform this check by lossily coercing the operands to Float64. However, since Polars 2.0, for 'list.contains' it is required to explicitly cast (one of) the operands to a compatible type.
 List(Float64) | List(Float64) | refused schema: 'list.contains' cannot check for {R} values in {R} data
 List(Int*) List(UInt*) List(Decimal) | Int* UInt* Null Decimal | allowed Boolean many
-List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Boolean) List(Date) List(Time) List(Decimal) | Array(Datetime) | refused schema: 'list.contains' cannot check for Array(Datetime('μs'), 2) values in {R} data
-List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Boolean) List(Date) List(Time) List(Decimal) | Array(DatetimeZoned) | refused schema: 'list.contains' cannot check for Array(Datetime('μs', 'UTC'), 2) values in {R} data
-List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Boolean) List(Date) List(Time) List(Decimal) | Array(Duration) | refused schema: 'list.contains' cannot check for Array(Duration('μs'), 2) values in {R} data
-List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Boolean) List(Date) List(Time) List(Decimal) | Datetime | refused schema: 'list.contains' cannot check for Datetime('μs') values in {R} data
-List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Boolean) List(Date) List(Time) List(Decimal) | DatetimeZoned | refused schema: 'list.contains' cannot check for Datetime('μs', 'UTC') values in {R} data
-List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Boolean) List(Date) List(Time) List(Decimal) | Duration | refused schema: 'list.contains' cannot check for Duration('μs') values in {R} data
-List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Boolean) List(Date) List(Time) List(Decimal) | List(Datetime) | refused schema: 'list.contains' cannot check for List(Datetime('μs')) values in {R} data
-List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Boolean) List(Date) List(Time) List(Decimal) | List(DatetimeZoned) | refused schema: 'list.contains' cannot check for List(Datetime('μs', 'UTC')) values in {R} data
-List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Boolean) List(Date) List(Time) List(Decimal) | List(Duration) | refused schema: 'list.contains' cannot check for List(Duration('μs')) values in {R} data
-List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Boolean) List(Date) List(Time) List(Decimal) | Struct | refused schema: 'list.contains' cannot check for Struct({'x': Int64, 'y': String}) values in {R} data
-List(Int128) | * - Int* UInt* Float* Datetime DatetimeZoned Duration Null Struct Decimal List(Int128) List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(Int*) List(UInt*) List(Float*) List(Binary) List(Categorical) List(Boolean) List(Date) List(Time) List(Decimal) | Enum | refused schema: 'list.contains' cannot check for {A}([...]) values in {R} data
+List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Categorical) List(Boolean) List(Date) List(Time) List(Decimal) | Array(Datetime) | refused schema: 'list.contains' cannot check for Array(Datetime('μs'), 2) values in {R} data
+List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Categorical) List(Boolean) List(Date) List(Time) List(Decimal) | Array(DatetimeZoned) | refused schema: 'list.contains' cannot check for Array(Datetime('μs', 'UTC'), 2) values in {R} data
+List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Categorical) List(Boolean) List(Date) List(Time) List(Decimal) | Array(Duration) | refused schema: 'list.contains' cannot check for Array(Duration('μs'), 2) values in {R} data
+List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Categorical) List(Boolean) List(Date) List(Time) List(Decimal) | Array(Enum) | refused schema: 'list.contains' cannot check for Array(Enum([...]), 2) values in {R} data
+List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Categorical) List(Boolean) List(Date) List(Time) List(Decimal) | Datetime | refused schema: 'list.contains' cannot check for Datetime('μs') values in {R} data
+List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Categorical) List(Boolean) List(Date) List(Time) List(Decimal) | DatetimeZoned | refused schema: 'list.contains' cannot check for Datetime('μs', 'UTC') values in {R} data
+List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Categorical) List(Boolean) List(Date) List(Time) List(Decimal) | Duration | refused schema: 'list.contains' cannot check for Duration('μs') values in {R} data
+List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Categorical) List(Boolean) List(Date) List(Time) List(Decimal) | List(Datetime) | refused schema: 'list.contains' cannot check for List(Datetime('μs')) values in {R} data
+List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Categorical) List(Boolean) List(Date) List(Time) List(Decimal) | List(DatetimeZoned) | refused schema: 'list.contains' cannot check for List(Datetime('μs', 'UTC')) values in {R} data
+List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Categorical) List(Boolean) List(Date) List(Time) List(Decimal) | List(Duration) | refused schema: 'list.contains' cannot check for List(Duration('μs')) values in {R} data
+List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Categorical) List(Boolean) List(Date) List(Time) List(Decimal) | List(Enum) | refused schema: 'list.contains' cannot check for List(Enum([...])) values in {R} data
+List(Int*) List(UInt*) List(Float*) List(String) List(Binary) List(Categorical) List(Boolean) List(Date) List(Time) List(Decimal) | Struct | refused schema: 'list.contains' cannot check for Struct({'x': Int64, 'y': String}) values in {R} data
+List(Int128) | * - Int* UInt* Float* Enum Datetime DatetimeZoned Duration Null Struct Decimal List(Int128) List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(Int128) | List(Int128) | refused schema: 'list.contains' cannot check for {R} values in {R} data
 List(Int16) List(UInt16) | Float16 | refused schema: 'list.contains' cannot check for {A} values in {R} data. Hint: Before version 2.0, Polars would perform this check by lossily coercing the operands to Float32. However, since Polars 2.0, for 'list.contains' it is required to explicitly cast (one of) the operands to a compatible type.
 List(Int16) List(UInt16) | Float32 Float64 | refused schema: 'list.contains' cannot check for {A} values in {R} data. Hint: Before version 2.0, Polars would perform this check by lossily coercing the operands to {A}. However, since Polars 2.0, for 'list.contains' it is required to explicitly cast (one of) the operands to a compatible type.
-List(Int16) | * - Int* UInt* Float* Datetime DatetimeZoned Duration Null Struct Decimal List(Int16) List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(Int16) | * - Int* UInt* Float* Enum Datetime DatetimeZoned Duration Null Struct Decimal List(Int16) List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(Int16) | List(Int16) | refused schema: 'list.contains' cannot check for {R} values in {R} data
-List(Int32) | * - Int* UInt* Float* Datetime DatetimeZoned Duration Null Struct Decimal List(Int32) List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(Int32) | * - Int* UInt* Float* Enum Datetime DatetimeZoned Duration Null Struct Decimal List(Int32) List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(Int32) | List(Int32) | refused schema: 'list.contains' cannot check for {R} values in {R} data
 List(Int64) List(Int32) List(Int128) List(UInt32) List(UInt64) List(UInt128) | Float16 Float32 | refused schema: 'list.contains' cannot check for {A} values in {R} data. Hint: Before version 2.0, Polars would perform this check by lossily coercing the operands to Float64. However, since Polars 2.0, for 'list.contains' it is required to explicitly cast (one of) the operands to a compatible type.
 List(Int64) List(Int32) List(Int128) List(UInt32) List(UInt64) List(UInt128) | Float64 | refused schema: 'list.contains' cannot check for {A} values in {R} data. Hint: Before version 2.0, Polars would perform this check by lossily coercing the operands to {A}. However, since Polars 2.0, for 'list.contains' it is required to explicitly cast (one of) the operands to a compatible type.
-List(Int64) | * - Int* UInt* Float* Datetime DatetimeZoned Duration Null List(Int64) Struct Decimal List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(Int64) | * - Int* UInt* Float* Enum Datetime DatetimeZoned Duration Null List(Int64) Struct Decimal List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(Int64) | List(Int64) | refused schema: 'list.contains' cannot check for {R} values in {R} data
 List(Int8) List(UInt8) | Float* | refused schema: 'list.contains' cannot check for {A} values in {R} data. Hint: Before version 2.0, Polars would perform this check by lossily coercing the operands to {A}. However, since Polars 2.0, for 'list.contains' it is required to explicitly cast (one of) the operands to a compatible type.
-List(Int8) | * - Int* UInt* Float* Datetime DatetimeZoned Duration Null Struct Decimal List(Int8) List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(Int8) | * - Int* UInt* Float* Enum Datetime DatetimeZoned Duration Null Struct Decimal List(Int8) List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(Int8) | List(Int8) | refused schema: 'list.contains' cannot check for {R} values in {R} data
 List(Null) | * | allowed Boolean many
-List(String) | * - String Datetime DatetimeZoned Duration Null List(String) Struct List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(String) | * - String Categorical Enum Datetime DatetimeZoned Duration Null List(String) Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(String) | List(String) | refused schema: 'list.contains' cannot check for {R} values in {R} data
-List(String) | String Null | allowed Boolean many
-List(Time) | * - Time Datetime DatetimeZoned Duration Null Struct List(Time) List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(String) | String Categorical Enum Null | allowed Boolean many
+List(Time) | * - Enum Time Datetime DatetimeZoned Duration Null Struct List(Enum) List(Time) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(Time) | List(Time) | refused schema: 'list.contains' cannot check for {R} values in {R} data
 List(Time) | Time Null | allowed Boolean many
-List(UInt128) | * - Int* UInt* Float* Datetime DatetimeZoned Duration Null Struct Decimal List(UInt128) List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(UInt128) | * - Int* UInt* Float* Enum Datetime DatetimeZoned Duration Null Struct Decimal List(UInt128) List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(UInt128) | List(UInt128) | refused schema: 'list.contains' cannot check for {R} values in {R} data
-List(UInt16) | * - Int* UInt* Float* Datetime DatetimeZoned Duration Null Struct Decimal List(UInt16) List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(UInt16) | * - Int* UInt* Float* Enum Datetime DatetimeZoned Duration Null Struct Decimal List(UInt16) List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(UInt16) | List(UInt16) | refused schema: 'list.contains' cannot check for {R} values in {R} data
-List(UInt32) | * - Int* UInt* Float* Datetime DatetimeZoned Duration Null Struct Decimal List(UInt32) List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(UInt32) | * - Int* UInt* Float* Enum Datetime DatetimeZoned Duration Null Struct Decimal List(UInt32) List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(UInt32) | List(UInt32) | refused schema: 'list.contains' cannot check for {R} values in {R} data
-List(UInt64) | * - Int* UInt* Float* Datetime DatetimeZoned Duration Null Struct Decimal List(UInt64) List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(UInt64) | * - Int* UInt* Float* Enum Datetime DatetimeZoned Duration Null Struct Decimal List(UInt64) List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(UInt64) | List(UInt64) | refused schema: 'list.contains' cannot check for {R} values in {R} data
-List(UInt8) | * - Int* UInt* Float* Datetime DatetimeZoned Duration Null Struct Decimal List(UInt8) List(Datetime) List(DatetimeZoned) List(Duration) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
+List(UInt8) | * - Int* UInt* Float* Enum Datetime DatetimeZoned Duration Null Struct Decimal List(UInt8) List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | refused schema: 'list.contains' cannot check for {A} values in {R} data
 List(UInt8) | List(UInt8) | refused schema: 'list.contains' cannot check for {R} values in {R} data
 Struct | * | refused schema: expected List data type for list operation, got: Struct({'x': Int64, 'y': String})

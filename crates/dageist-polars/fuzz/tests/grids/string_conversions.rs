@@ -1641,12 +1641,15 @@ fn known_bases() -> Vec<Known<Kind>> {
                 .is("method", "Expr.str.to_integer")
                 .one_of("base", &labels.nulls),
             "the tables measure a base of a dtype as a value of it, the base 1 of a Boolean, which \
-             is no base, an integer cast to the Null dtype and a `Binary` cast to a base, which \
-             fail, where a null has no value and Polars accepts it as a base (#228)",
+             is no base, an integer cast to the Null dtype, a Categorical or an Enum and a `Binary` \
+             cast to a base, which fail, where a null has no value and Polars accepts it as a base \
+             (#228)",
         )
         .saying_one_of(&[
             "called with invalid base",
             "conversion from `i64` to `null` failed",
+            "casting from i64 to cat is not supported",
+            "casting from i64 to enum is not supported",
             "casting from BinaryView to",
         ]),
     ]);

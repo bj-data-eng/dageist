@@ -1,8 +1,8 @@
 = measured
-* - Date Datetime DatetimeZoned Duration Struct | closed=both, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=left, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=none, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=right, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=both, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=left, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=none, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=right, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
 * | closed=both, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | closed=left, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | closed=none, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
@@ -19,6 +19,10 @@ Duration | closed=both, eager=false | refused schema: 'start' must be Date or Da
 Duration | closed=left, eager=false | refused schema: 'start' must be Date or Datetime, got Duration('μs')
 Duration | closed=none, eager=false | refused schema: 'start' must be Date or Datetime, got Duration('μs')
 Duration | closed=right, eager=false | refused schema: 'start' must be Date or Datetime, got Duration('μs')
+Enum | closed=both, eager=false | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=left, eager=false | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=none, eager=false | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=right, eager=false | refused schema: 'start' must be Date or Datetime, got {R}([...])
 Struct | closed=both, eager=false | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})
 Struct | closed=left, eager=false | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})
 Struct | closed=none, eager=false | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})

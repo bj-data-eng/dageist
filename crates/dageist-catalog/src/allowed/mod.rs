@@ -1,6 +1,7 @@
 //! Measured dtype classes, table lookups, and shared eligibility rules.
 
 mod adapt;
+mod categories;
 mod columns;
 mod context;
 mod count;
@@ -24,10 +25,15 @@ pub use adapt::{
     is_left_unresolved, is_numeric, is_refused_as_a_count, is_required, keeps_its_dtype,
     operand_adapts, receiver_beside,
 };
+pub use categories::{
+    casts_a_literal_to_the_enum, categories_clash, clash_in_order, clash_of,
+    combines_among_themselves, combines_with_the_receiver, fills_with_a_string,
+    forbids_no_category, gives_the_dtype_of_its_values, gives_the_values_of,
+};
 pub use columns::describe_columns;
 pub use context::{Context, ContextPosition, Nested, Outer};
 pub use count::Count;
-pub use dtype::{Inner, Representative, ResultDtype};
+pub use dtype::{Inner, Representative, ResultDtype, categorical_of, holds_categories};
 pub use eligibility::{
     ReasonParts, ReceiverFit, argument_dtypes, check_casts, check_options, count_refusal,
     default_word, is_about_counts, measured_as_of, on_receiver, options, reason_parts,
@@ -47,8 +53,8 @@ pub use list_literal::{ListElement, list_literal_dtype};
 pub use measuring_frame::without_the_measuring_frame;
 pub(crate) use rules::is_made_with_an_alias;
 pub use rules::{
-    AsofKey, AsofNames, AsofTolerance, FillGiven, Opaque, ReinterpretGiven, SampleGiven, ShiftFill,
-    Shifted, StringListLiteral, any_holds_binary, boolean_needed, clause_quotes_polars, forbids,
+    AsofKey, AsofNames, AsofTolerance, FillGiven, ReinterpretGiven, SampleGiven, ShiftFill,
+    StringListLiteral, any_holds_binary, boolean_needed, clause_quotes_polars, forbids,
     forbids_a_folded_function_in_a_key, forbids_an_array_slice_of, forbids_argument,
     forbids_argument_of_classes, forbids_asof_by_dtypes, forbids_asof_by_names, forbids_asof_key,
     forbids_asof_keys, forbids_asof_nested_by, forbids_asof_tolerance, forbids_constants,
@@ -64,7 +70,7 @@ pub use rules::{
     forbids_weekday_start, forbids_window_index, forbids_window_key, forbids_written,
     forbids_written_without_a_column, format_refusal, governing, holds_binary,
     is_a_having_predicate, is_a_pattern, key_count_rule, rule_governs, rule_needs_boolean_end,
-    rule_statement, unpivot_opaque_supertype, update_opaque_supertype, width_of_an_array_slice,
+    rule_statement, unpivot_string_supertype, update_string_supertype, width_of_an_array_slice,
 };
 pub use several_tables::{ConcatRefusal, forbids_concat};
 pub use table::{Outcome, Produces, Reason, ResultLength, dtype_name, unknown_dtype};

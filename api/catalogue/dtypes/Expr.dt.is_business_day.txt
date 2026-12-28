@@ -3,12 +3,15 @@
 Date Datetime DatetimeZoned | - | allowed Boolean many
 = holidays | measured+core | measured+core
 * - Date Datetime DatetimeZoned | List(Date) | refused rows: expected date or datetime, got {r}
-* | * - Date Datetime DatetimeZoned Duration Struct List(Date) List(Datetime) Array(Datetime) | refused schema: dtype of holidays list must be List(Date), got {A} instead
+* | * - Enum Date Datetime DatetimeZoned Duration Struct List(Enum) List(Date) List(Datetime) Array(Enum) Array(Datetime) | refused schema: dtype of holidays list must be List(Date), got {A} instead
 * | Array(Datetime) | refused schema: dtype of holidays list must be List(Date), got Array(Datetime('μs'), 2) instead
+* | Array(Enum) | refused schema: dtype of holidays list must be List(Date), got Array(Enum([...]), 2) instead
 * | Date | refused schema: dtype of holidays list must be List({A}), got {A} instead
 * | Datetime | refused schema: dtype of holidays list must be List(Date), got Datetime('μs') instead
 * | DatetimeZoned | refused schema: dtype of holidays list must be List(Date), got Datetime('μs', 'UTC') instead
 * | Duration | refused schema: dtype of holidays list must be List(Date), got Duration('μs') instead
+* | Enum | refused schema: dtype of holidays list must be List(Date), got {A}([...]) instead
 * | List(Datetime) | refused schema: dtype of holidays list must be List(Date), got List(Datetime('μs')) instead
+* | List(Enum) | refused schema: dtype of holidays list must be List(Date), got List(Enum([...])) instead
 * | Struct | refused schema: dtype of holidays list must be List(Date), got Struct({'x': Int64, 'y': String}) instead
 Date Datetime DatetimeZoned | List(Date) | allowed Boolean many

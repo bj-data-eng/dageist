@@ -870,7 +870,7 @@ mod tests {
             ["List(Int64)", "List(String)", "Null"]
         );
         assert_eq!(named("all", "List(Int*)").len(), 5);
-        assert_eq!(named("measured+core", "Array(*)").len(), 7);
+        assert_eq!(named("measured+core", "Array(*)").len(), 9);
         assert_eq!(named("-", "*"), ["-"]);
         assert_eq!(named("-, measured", "- Int8"), ["-", "Int8"]);
         let rest = named("measured", "* - Int* UInt* Float* List(*) Array(*)");
@@ -879,6 +879,8 @@ mod tests {
             [
                 "String",
                 "Binary",
+                "Categorical",
+                "Enum",
                 "Boolean",
                 "Date",
                 "Time",

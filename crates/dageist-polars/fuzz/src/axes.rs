@@ -160,6 +160,7 @@ pub fn dtype_group_of_class(class: Representative) -> &'static str {
         R::Boolean => "Boolean",
         R::String => "string",
         R::Binary => "binary",
+        R::Categorical | R::Enum => "categorical",
         R::Date | R::Datetime | R::DatetimeZoned | R::Time | R::Duration => "temporal",
         R::Decimal => "decimal",
         R::Null => "null",
@@ -351,14 +352,16 @@ pub fn method_given(
 }
 
 /// A literal of the dtype of the values of `column`: a Boolean for Booleans, a numeric string for
-/// strings and for `Binary`, which a document writes no literal of, a float for floats, and an
-/// integer for the rest.
+/// strings, for `Binary`, which a document writes no literal of, and for `Categorical` and `Enum`,
+/// a float for floats, and an integer for the rest.
 #[must_use]
 pub fn companion(column: Option<&Column>) -> Written {
     use polars::prelude::DataType;
     match column.map(|column| &column.dtype) {
         Some(DataType::Boolean) => Written::Boolean(true),
-        Some(DataType::String | DataType::Binary) => Written::String("1".to_owned()),
+        Some(
+            DataType::String | DataType::Binary | DataType::Categorical(..) | DataType::Enum(..),
+        ) => Written::String("1".to_owned()),
         Some(DataType::Float16 | DataType::Float32 | DataType::Float64) => Written::Float(1.0),
         _ => Written::Integer(1),
     }
@@ -787,6 +790,7 @@ pub fn accepted_class(entry: &Entry) -> Representative {
         Some(Dtypes::Duration) => Representative::Duration,
         Some(Dtypes::String) => Representative::String,
         Some(Dtypes::Binary) => Representative::Binary,
+        Some(Dtypes::Categorical) => Representative::Categorical,
         Some(Dtypes::Boolean) => Representative::Boolean,
         Some(Dtypes::List) => Representative::List(Inner::Int64),
         Some(Dtypes::Array) => Representative::Array(Inner::Int64),

@@ -19,6 +19,20 @@ Date | closed=none, eager=false | allowed List(Datetime(us)) many
 Date | closed=right, as_array=false | allowed List(Datetime(us)) many
 Date | closed=right, as_array=true | allowed Array(Datetime(us), 3) many
 Date | closed=right, eager=false | allowed List(Datetime(us)) many
+Enum | as_array=false, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
+Enum | as_array=true, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
+Enum | closed=both, as_array=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
+Enum | closed=both, as_array=true | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
+Enum | closed=both, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
+Enum | closed=left, as_array=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
+Enum | closed=left, as_array=true | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
+Enum | closed=left, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
+Enum | closed=none, as_array=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
+Enum | closed=none, as_array=true | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
+Enum | closed=none, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
+Enum | closed=right, as_array=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
+Enum | closed=right, as_array=true | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
+Enum | closed=right, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
 Float16 | as_array=false, eager=false | refused rows: the schema says List({R}) and the rows give List(Float64)
 Float16 | as_array=true, eager=false | refused rows: the schema says Array({R}, 3) and the rows give Array(Float64, 3)
 Float16 | closed=both, as_array=false | refused rows: the schema says List({R}) and the rows give List(Float64)
@@ -61,20 +75,20 @@ Int* UInt* | closed=none, eager=false | allowed List(Float64) many
 Int* UInt* | closed=right, as_array=false | allowed List(Float64) many
 Int* UInt* | closed=right, as_array=true | allowed Array(Float64, 3) many
 Int* UInt* | closed=right, eager=false | allowed List(Float64) many
-List(*) String Binary Boolean Null Array(Int64) Decimal | as_array=false, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
-List(*) String Binary Boolean Null Array(Int64) Decimal | as_array=true, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
-List(*) String Binary Boolean Null Array(Int64) Decimal | closed=both, as_array=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
-List(*) String Binary Boolean Null Array(Int64) Decimal | closed=both, as_array=true | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
-List(*) String Binary Boolean Null Array(Int64) Decimal | closed=both, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
-List(*) String Binary Boolean Null Array(Int64) Decimal | closed=left, as_array=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
-List(*) String Binary Boolean Null Array(Int64) Decimal | closed=left, as_array=true | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
-List(*) String Binary Boolean Null Array(Int64) Decimal | closed=left, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
-List(*) String Binary Boolean Null Array(Int64) Decimal | closed=none, as_array=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
-List(*) String Binary Boolean Null Array(Int64) Decimal | closed=none, as_array=true | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
-List(*) String Binary Boolean Null Array(Int64) Decimal | closed=none, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
-List(*) String Binary Boolean Null Array(Int64) Decimal | closed=right, as_array=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
-List(*) String Binary Boolean Null Array(Int64) Decimal | closed=right, as_array=true | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
-List(*) String Binary Boolean Null Array(Int64) Decimal | closed=right, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+List(*) String Binary Categorical Boolean Null Array(Int64) Decimal | as_array=false, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+List(*) String Binary Categorical Boolean Null Array(Int64) Decimal | as_array=true, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+List(*) String Binary Categorical Boolean Null Array(Int64) Decimal | closed=both, as_array=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+List(*) String Binary Categorical Boolean Null Array(Int64) Decimal | closed=both, as_array=true | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+List(*) String Binary Categorical Boolean Null Array(Int64) Decimal | closed=both, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+List(*) String Binary Categorical Boolean Null Array(Int64) Decimal | closed=left, as_array=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+List(*) String Binary Categorical Boolean Null Array(Int64) Decimal | closed=left, as_array=true | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+List(*) String Binary Categorical Boolean Null Array(Int64) Decimal | closed=left, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+List(*) String Binary Categorical Boolean Null Array(Int64) Decimal | closed=none, as_array=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+List(*) String Binary Categorical Boolean Null Array(Int64) Decimal | closed=none, as_array=true | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+List(*) String Binary Categorical Boolean Null Array(Int64) Decimal | closed=none, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+List(*) String Binary Categorical Boolean Null Array(Int64) Decimal | closed=right, as_array=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+List(*) String Binary Categorical Boolean Null Array(Int64) Decimal | closed=right, as_array=true | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+List(*) String Binary Categorical Boolean Null Array(Int64) Decimal | closed=right, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
 Struct | as_array=false, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got Struct({'x': Int64, 'y': String}) and Struct({'x': Int64, 'y': String})
 Struct | as_array=true, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got Struct({'x': Int64, 'y': String}) and Struct({'x': Int64, 'y': String})
 Struct | closed=both, as_array=false | refused schema: 'start' and 'end' have incompatible dtypes, got Struct({'x': Int64, 'y': String}) and Struct({'x': Int64, 'y': String})

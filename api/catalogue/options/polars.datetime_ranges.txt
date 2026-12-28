@@ -1,23 +1,23 @@
 = measured
-* - Date Datetime DatetimeZoned Duration Struct | closed=both, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=both, time_unit=ms | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=both, time_unit=ns | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=both, time_unit=us | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=left, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=left, time_unit=ms | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=left, time_unit=ns | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=left, time_unit=us | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=none, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=none, time_unit=ms | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=none, time_unit=ns | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=none, time_unit=us | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=right, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=right, time_unit=ms | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=right, time_unit=ns | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | closed=right, time_unit=us | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | time_unit=ms, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | time_unit=ns, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
-* - Date Datetime DatetimeZoned Duration Struct | time_unit=us, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=both, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=both, time_unit=ms | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=both, time_unit=ns | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=both, time_unit=us | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=left, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=left, time_unit=ms | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=left, time_unit=ns | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=left, time_unit=us | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=none, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=none, time_unit=ms | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=none, time_unit=ns | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=none, time_unit=us | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=right, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=right, time_unit=ms | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=right, time_unit=ns | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | closed=right, time_unit=us | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | time_unit=ms, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | time_unit=ns, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
+* - Enum Date Datetime DatetimeZoned Duration Struct | time_unit=us, eager=false | refused schema: 'start' must be Date or Datetime, got {R}
 * | closed=both, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | closed=left, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | closed=none, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
@@ -82,6 +82,25 @@ Duration | closed=right, time_unit=us | refused schema: 'start' must be Date or 
 Duration | time_unit=ms, eager=false | refused schema: 'start' must be Date or Datetime, got Duration('μs')
 Duration | time_unit=ns, eager=false | refused schema: 'start' must be Date or Datetime, got Duration('μs')
 Duration | time_unit=us, eager=false | refused schema: 'start' must be Date or Datetime, got Duration('μs')
+Enum | closed=both, eager=false | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=both, time_unit=ms | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=both, time_unit=ns | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=both, time_unit=us | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=left, eager=false | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=left, time_unit=ms | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=left, time_unit=ns | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=left, time_unit=us | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=none, eager=false | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=none, time_unit=ms | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=none, time_unit=ns | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=none, time_unit=us | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=right, eager=false | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=right, time_unit=ms | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=right, time_unit=ns | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | closed=right, time_unit=us | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | time_unit=ms, eager=false | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | time_unit=ns, eager=false | refused schema: 'start' must be Date or Datetime, got {R}([...])
+Enum | time_unit=us, eager=false | refused schema: 'start' must be Date or Datetime, got {R}([...])
 Struct | closed=both, eager=false | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})
 Struct | closed=both, time_unit=ms | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})
 Struct | closed=both, time_unit=ns | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})

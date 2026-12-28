@@ -12,11 +12,11 @@ use dageist_catalog::allowed::{
     rule_forbids_a_parameter_given_more_than_one_value, rule_refusal, rule_refusal_because,
 };
 use dageist_catalog::allowed::{
-    ResultDtype, forbids_explode_of, forbids_explode_without_columns, forbids_extra_columns,
-    forbids_first_sorted_column, forbids_gather_indices_of, forbids_matched_dtype,
-    forbids_missing_columns, forbids_unique_keys, forbids_unnest_name, forbids_unnest_of,
-    forbids_unpivot_name, forbids_update_fields, forbids_update_keys, is_a_pattern,
-    unpivot_opaque_supertype, update_opaque_supertype,
+    ResultDtype, clash_of, forbids_explode_of, forbids_explode_without_columns,
+    forbids_extra_columns, forbids_first_sorted_column, forbids_gather_indices_of,
+    forbids_matched_dtype, forbids_missing_columns, forbids_unique_keys, forbids_unnest_name,
+    forbids_unnest_of, forbids_unpivot_name, forbids_update_fields, forbids_update_keys,
+    holds_categories, is_a_pattern, unpivot_string_supertype, update_string_supertype,
 };
 use dageist_catalog::{Finish, Variadic, fill};
 use dageist_engine_contract::{
@@ -668,6 +668,7 @@ impl Walker<'_> {
             }
             "LazyFrame.unpivot" => self.unpivot_columns(),
             "LazyFrame.update" => self.update_columns(),
+            "LazyFrame.pivot" => self.pivot_on_columns(),
             _ => Ok(()),
         }
     }
@@ -928,6 +929,36 @@ impl Walker<'_> {
         }
     }
 
+    /// A `pivot` compares the values of each column of `on` with those of the column of
+    /// `on_columns` at its position, which Polars does of no two categorical values of other
+    /// categories. A name of `on` that is a pattern picks columns the walk does not read.
+    fn pivot_on_columns(&mut self) -> Result<(), EngineError> {
+        let on = self.selected_names(&["on"]);
+        let Some(Value::Table(table)) = self.step.argument("on_columns") else {
+            return Ok(());
+        };
+        let holds_any = on
+            .names
+            .iter()
+            .any(|(_, name)| self.source.get(name).is_some_and(holds_categories));
+        if on.has_a_pattern() || !holds_any {
+            return Ok(());
+        }
+        let Some(on_columns) = self.inputs.table_schema(table)? else {
+            return Ok(());
+        };
+        let clash = on
+            .names
+            .iter()
+            .zip(on_columns.iter())
+            .find_map(|((_, name), values)| clash_of(self.source.get(name)?, values.dtype()));
+        if let Some(clash) = clash {
+            let location = vec![Segment::Parameter("on_columns".to_owned())];
+            self.refuse_rule(location, clash);
+        }
+        Ok(())
+    }
+
     /// An unpivot names the two columns it adds, which no column of the table has, and gives the
     /// values the dtype Polars finds for the columns it turns into rows together. Polars takes the
     /// dtype of each column, in the order the step names them, with the dtype it found for the
@@ -1010,7 +1041,7 @@ impl Walker<'_> {
             let Some(next) = self.source.get(name) else {
                 continue;
             };
-            match unpivot_opaque_supertype(&held, next) {
+            match unpivot_string_supertype(&held, next) {
                 Some(Ok(supertype)) => held = supertype,
                 Some(Err(refused)) => {
                     self.refuse_rule(location, refused);
@@ -1088,7 +1119,7 @@ impl Walker<'_> {
             .collect();
         let location = vec![Segment::Parameter("other".to_owned())];
         for (name, right, left) in shared {
-            match update_opaque_supertype(&right, &left) {
+            match update_string_supertype(&right, &left) {
                 Some(Ok(_)) => {}
                 Some(Err(refused)) => {
                     self.refuse_rule_of_a_column(location.clone(), refused, &name);

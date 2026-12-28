@@ -132,7 +132,6 @@ impl Walker<'_> {
         };
         AsofKey {
             class: held.dtype,
-            opaque: held.opaque,
             nested: matches!(
                 full,
                 Some(Dtype::List(_) | Dtype::Array(..) | Dtype::Struct(_))

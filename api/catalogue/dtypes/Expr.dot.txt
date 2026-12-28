@@ -6,13 +6,15 @@ Array(Int64) | Int128 UInt64 UInt128 | refused schema: `sum` operation not suppo
 Array(Int64) | Int8 Int16 Int32 Int64 UInt8 UInt16 UInt32 Boolean Duration Null Array(Int64) | refused schema: `sum` operation not supported for dtype `{r}`
 Array(Int64) | List(*) | refused schema: `sum` operation not supported for dtype `{a}`
 Array(Int64) | String Struct | refused schema: `sum` operation not supported for dtype `array[{a}, 2]`
-Binary | Int* UInt* Float* Boolean Duration Struct Decimal | refused schema: failed to determine supertype of {r} and {a}
-Binary | List(Int64) Array(Int64) | refused schema: failed to determine supertype of i64 and binary
+Binary Categorical Enum | List(Int64) Array(Int64) | refused schema: failed to determine supertype of i64 and {r}
+Binary | Int* UInt* Float* Categorical Enum Boolean Duration Struct Decimal | refused schema: failed to determine supertype of {r} and {a}
 Binary | List(String) | refused schema: `sum` operation not supported for dtype `list[{r}]`
 Binary | String Binary Null | refused schema: `sum` operation not supported for dtype `{r}`
 Boolean Null | Int8 Int16 UInt8 UInt16 | allowed Int64 one
-Boolean | Binary Duration Struct Decimal | refused schema: failed to determine supertype of {r} and {a}
+Boolean | Binary Categorical Enum Duration Struct Decimal | refused schema: failed to determine supertype of {r} and {a}
 Boolean | Boolean Null | refused rows: `multiply` operation not supported for dtype `bool`
+Categorical | Categorical Null | refused schema: `sum` operation not supported for dtype `{r}`
+Categorical | Int* UInt* Float* Binary Enum Boolean Duration Struct Decimal | refused schema: failed to determine supertype of {r} and {a}
 Date | * - Date | refused schema: * not allowed on {r} and {a}
 Date | Date | refused schema: * not allowed on {r} and {r}
 Datetime | * - Datetime | refused schema: * not allowed on {r} and {a}
@@ -20,14 +22,16 @@ Datetime | Datetime | refused schema: * not allowed on {r} and {r}
 DatetimeZoned | * - DatetimeZoned | refused schema: * not allowed on {r} and {a}
 DatetimeZoned | DatetimeZoned | refused schema: * not allowed on {r} and {r}
 Decimal | Array(Int64) | refused schema: `sum` operation not supported for dtype `array[decimal[38,2], 2]`
-Decimal | Binary Boolean Duration Struct | refused schema: failed to determine supertype of {r} and {a}
+Decimal | Binary Categorical Enum Boolean Duration Struct | refused schema: failed to determine supertype of {r} and {a}
 Decimal | Int* UInt* Null Decimal | allowed Decimal(38, 2) one
 Decimal | List(Int64) | refused schema: `sum` operation not supported for dtype `list[decimal[38,2]]`
-Duration | Binary Boolean Struct Decimal | refused schema: failed to determine supertype of {r} and {a}
+Duration | Binary Categorical Enum Boolean Struct Decimal | refused schema: failed to determine supertype of {r} and {a}
 Duration | Duration | refused schema: * not allowed on {r} and {r}
 Duration | Int* UInt* Float* | allowed {R} one
 Duration | Null | refused rows: mul operation not supported for dtypes `duration[μs]` and `null`
-Float* Int128 UInt64 UInt128 Struct Decimal | String List(String) | refused schema: `sum` operation not supported for dtype `{a}`
+Enum | Enum Null | refused schema: `sum` operation not supported for dtype `{r}`
+Enum | Int* UInt* Float* Binary Categorical Boolean Duration Struct Decimal | refused schema: failed to determine supertype of {r} and {a}
+Float* Int128 UInt64 UInt128 Categorical Enum Struct Decimal | String List(String) | refused schema: `sum` operation not supported for dtype `{a}`
 Float* | Array(Int64) | refused schema: `sum` operation not supported for dtype `array[f64, 2]`
 Float16 Float32 | Int32 Int64 Int128 UInt32 UInt64 UInt128 Decimal | allowed Float64 one
 Float16 Float32 | List(Int64) | refused schema: `sum` operation not supported for dtype `list[f64]`
@@ -35,7 +39,7 @@ Float16 | Int16 UInt16 | allowed Float32 one
 Float16 | Int8 UInt8 Float16 Boolean Null | allowed {R} one
 Float32 | Int8 Int16 UInt8 UInt16 Float16 Float32 Boolean Null | allowed {R} one
 Float64 | Int* UInt* Float* Boolean Null Decimal | allowed {R} one
-Int* UInt* Float* | Binary | refused schema: failed to determine supertype of {r} and {a}
+Int* UInt* Float* | Binary Categorical Enum | refused schema: failed to determine supertype of {r} and {a}
 Int* UInt* Float* | Duration | allowed {A} one
 Int* UInt* Float* | Struct | refused schema: cannot * a struct with non-numeric field: (field: y, dtype: str)
 Int* UInt* Float16 Float32 Boolean Null Decimal | Float64 | allowed {A} one
@@ -56,7 +60,7 @@ Int8 Int16 UInt8 UInt16 Float16 Boolean Null | Float32 | allowed {A} one
 Int8 Int16 | Int8 Int16 UInt8 UInt32 Boolean Null | allowed Int64 one
 Int8 Int16 | UInt16 | allowed Int32 one
 Int8 UInt8 Boolean Null | Float16 | allowed {A} one
-List(Int64) Array(Int64) | Binary | refused schema: failed to determine supertype of i64 and binary
+List(Int64) Array(Int64) | Binary Categorical Enum | refused schema: failed to determine supertype of i64 and {a}
 List(Int64) | Decimal | refused schema: `sum` operation not supported for dtype `list[decimal[38,2]]`
 List(Int64) | Float16 Float32 | refused schema: `sum` operation not supported for dtype `list[f64]`
 List(Int64) | Int128 Float64 Struct | refused schema: `sum` operation not supported for dtype `list[{a}]`
@@ -70,13 +74,13 @@ List(String) | List(Int64) | refused schema: cannot * two list columns with non-
 List(String) | List(String) | refused schema: cannot * two list columns with non-numeric inner types: (left: {r}, right: {r})
 Null | Boolean | refused rows: `multiply` operation not supported for dtype `bool`
 Null | Duration | refused rows: mul operation not supported for dtypes `duration[μs]` and `null`
-Null | List(*) String Binary Struct Array(Int64) | refused schema: `sum` operation not supported for dtype `{a}`
+Null | List(*) String Binary Categorical Enum Struct Array(Int64) | refused schema: `sum` operation not supported for dtype `{a}`
 Null | Null | allowed {R} one
 String Struct | Array(Int64) | refused schema: `sum` operation not supported for dtype `array[{r}, 2]`
+String | * - List(*) Binary Date Time Datetime DatetimeZoned Array(Int64) | refused schema: `sum` operation not supported for dtype `{r}`
 String | Binary List(String) | refused schema: `sum` operation not supported for dtype `{a}`
-String | Int* UInt* Float* String Boolean Duration Null Struct Decimal | refused schema: `sum` operation not supported for dtype `{r}`
 String | List(Int64) | refused schema: `sum` operation not supported for dtype `list[str]`
-Struct | Binary Boolean Duration | refused schema: failed to determine supertype of {r} and {a}
+Struct | Binary Categorical Enum Boolean Duration | refused schema: failed to determine supertype of {r} and {a}
 Struct | Int* UInt* Float* | refused schema: cannot * a struct with non-numeric field: (field: y, dtype: str)
 Struct | Null Struct Decimal | refused schema: `sum` operation not supported for dtype `{r}`
 Time | * - Time | refused schema: * not allowed on {r} and {a}

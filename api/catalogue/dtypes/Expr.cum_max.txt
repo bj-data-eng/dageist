@@ -1,3 +1,5 @@
 = - | measured | -
-* - List(*) Null Struct Array(Int64) | - | allowed {R} many
+* - List(*) Categorical Enum Null Struct Array(Int64) | - | allowed {R} many
+Categorical | - | refused rows: casting from u32 to {r} is not supported. Instead of `.cast({R}`, use `.{r}.to({R})`.
+Enum | - | refused rows: casting from u8 to {r} is not supported. Instead of `.cast({R}([...])`, use `.cat.to({R}([...]))`.
 List(*) Null Struct Array(Int64) | - | refused rows: `cum_max` operation not supported for dtype `{r}`

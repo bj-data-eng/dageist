@@ -1,6 +1,6 @@
 = all
-* - Array(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null List(String) Struct Decimal | ignore_nulls=false | refused schema: attempted list join with non-string dtype: {r}
-* - Array(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null List(String) Struct Decimal | ignore_nulls=true | refused schema: attempted list join with non-string dtype: {r}
+* - Array(*) Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null List(String) Struct Decimal | ignore_nulls=false | refused schema: attempted list join with non-string dtype: {r}
+* - Array(*) Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null List(String) Struct Decimal | ignore_nulls=true | refused schema: attempted list join with non-string dtype: {r}
 * - List(*) | ignore_nulls=false | refused schema: attempted list to_struct on non-list dtype: {r}
 * - List(*) | ignore_nulls=true | refused schema: attempted list to_struct on non-list dtype: {r}
 List(String) | ignore_nulls=false | allowed String many

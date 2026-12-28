@@ -1,14 +1,12 @@
 = measured
-* - List(*) Float64 String Binary Null Struct Array(Int64) Decimal | method=average, closed=both | allowed Float64 many
-* - List(*) Float64 String Binary Null Struct Array(Int64) Decimal | method=average, closed=right | allowed Float64 many
-* - List(*) UInt32 String Binary Null Struct Array(Int64) Decimal | method=dense, closed=both | allowed UInt32 many
-* - List(*) UInt32 String Binary Null Struct Array(Int64) Decimal | method=dense, closed=right | allowed UInt32 many
-* - List(*) UInt32 String Binary Null Struct Array(Int64) Decimal | method=max, closed=both | allowed UInt32 many
-* - List(*) UInt32 String Binary Null Struct Array(Int64) Decimal | method=max, closed=right | allowed UInt32 many
-* - List(*) UInt32 String Binary Null Struct Array(Int64) Decimal | method=min, closed=both | allowed UInt32 many
-* - List(*) UInt32 String Binary Null Struct Array(Int64) Decimal | method=min, closed=right | allowed UInt32 many
-* - List(*) UInt32 String Binary Null Struct Array(Int64) Decimal | method=random, closed=both | allowed UInt32 many
-* - List(*) UInt32 String Binary Null Struct Array(Int64) Decimal | method=random, closed=right | allowed UInt32 many
+* - List(*) UInt32 String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=dense, closed=both | allowed UInt32 many
+* - List(*) UInt32 String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=dense, closed=right | allowed UInt32 many
+* - List(*) UInt32 String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=max, closed=both | allowed UInt32 many
+* - List(*) UInt32 String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=max, closed=right | allowed UInt32 many
+* - List(*) UInt32 String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=min, closed=both | allowed UInt32 many
+* - List(*) UInt32 String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=min, closed=right | allowed UInt32 many
+* - List(*) UInt32 String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=random, closed=both | allowed UInt32 many
+* - List(*) UInt32 String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=random, closed=right | allowed UInt32 many
 * | method=average, closed=left | refused rows: `rolling_rank_by` window needs to be closed on the right side (i.e., `closed` must be `right` or `both`)
 * | method=average, closed=none | refused rows: `rolling_rank_by` window needs to be closed on the right side (i.e., `closed` must be `right` or `both`)
 * | method=dense, closed=left | refused rows: `rolling_rank_by` window needs to be closed on the right side (i.e., `closed` must be `right` or `both`)
@@ -21,16 +19,18 @@
 * | method=random, closed=none | refused rows: `rolling_rank_by` window needs to be closed on the right side (i.e., `closed` must be `right` or `both`)
 Float64 | method=average, closed=both | allowed {R} many
 Float64 | method=average, closed=right | allowed {R} many
-List(*) String Binary Null Struct Array(Int64) Decimal | method=average, closed=both | refused rows: rolling_rank_by operation not supported for dtype `{r}`
-List(*) String Binary Null Struct Array(Int64) Decimal | method=average, closed=right | refused rows: rolling_rank_by operation not supported for dtype `{r}`
-List(*) String Binary Null Struct Array(Int64) Decimal | method=dense, closed=both | refused rows: rolling_rank_by operation not supported for dtype `{r}`
-List(*) String Binary Null Struct Array(Int64) Decimal | method=dense, closed=right | refused rows: rolling_rank_by operation not supported for dtype `{r}`
-List(*) String Binary Null Struct Array(Int64) Decimal | method=max, closed=both | refused rows: rolling_rank_by operation not supported for dtype `{r}`
-List(*) String Binary Null Struct Array(Int64) Decimal | method=max, closed=right | refused rows: rolling_rank_by operation not supported for dtype `{r}`
-List(*) String Binary Null Struct Array(Int64) Decimal | method=min, closed=both | refused rows: rolling_rank_by operation not supported for dtype `{r}`
-List(*) String Binary Null Struct Array(Int64) Decimal | method=min, closed=right | refused rows: rolling_rank_by operation not supported for dtype `{r}`
-List(*) String Binary Null Struct Array(Int64) Decimal | method=random, closed=both | refused rows: rolling_rank_by operation not supported for dtype `{r}`
-List(*) String Binary Null Struct Array(Int64) Decimal | method=random, closed=right | refused rows: rolling_rank_by operation not supported for dtype `{r}`
+Int* UInt* Float16 Float32 Boolean Date Time Datetime DatetimeZoned Duration | method=average, closed=both | allowed Float64 many
+Int* UInt* Float16 Float32 Boolean Date Time Datetime DatetimeZoned Duration | method=average, closed=right | allowed Float64 many
+List(*) String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=average, closed=both | refused rows: rolling_rank_by operation not supported for dtype `{r}`
+List(*) String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=average, closed=right | refused rows: rolling_rank_by operation not supported for dtype `{r}`
+List(*) String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=dense, closed=both | refused rows: rolling_rank_by operation not supported for dtype `{r}`
+List(*) String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=dense, closed=right | refused rows: rolling_rank_by operation not supported for dtype `{r}`
+List(*) String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=max, closed=both | refused rows: rolling_rank_by operation not supported for dtype `{r}`
+List(*) String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=max, closed=right | refused rows: rolling_rank_by operation not supported for dtype `{r}`
+List(*) String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=min, closed=both | refused rows: rolling_rank_by operation not supported for dtype `{r}`
+List(*) String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=min, closed=right | refused rows: rolling_rank_by operation not supported for dtype `{r}`
+List(*) String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=random, closed=both | refused rows: rolling_rank_by operation not supported for dtype `{r}`
+List(*) String Binary Categorical Enum Null Struct Array(Int64) Decimal | method=random, closed=right | refused rows: rolling_rank_by operation not supported for dtype `{r}`
 UInt32 | method=dense, closed=both | allowed {R} many
 UInt32 | method=dense, closed=right | allowed {R} many
 UInt32 | method=max, closed=both | allowed {R} many

@@ -176,7 +176,7 @@ fn targets() -> Choices<String> {
         axis = axis.with(label, word);
     }
     axis.leave_out(
-        "an array, a struct, a decimal, a categorical or an enum",
+        "an array, a struct or a decimal",
         "a document holds no word for the dtype, so no schema gives a column it",
     )
 }

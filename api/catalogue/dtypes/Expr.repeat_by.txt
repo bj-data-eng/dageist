@@ -1,7 +1,8 @@
 = by | measured | measured
-* | * - List(*) String Binary Struct Array(Int64) | allowed List({R}) many
+* | * - List(*) String Binary Categorical Enum Struct Array(Int64) | allowed List({R}) many
 * | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
 * | Binary | refused rows: casting from BinaryView to UInt32 not supported
+* | Categorical Enum | refused rows: cannot cast categorical types to UInt32. Instead of `.cast(UInt32)`, use `.cat.physical()`.
 * | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
 * | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
 * | String | refused rows: conversion from `{a}` to `u32` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]

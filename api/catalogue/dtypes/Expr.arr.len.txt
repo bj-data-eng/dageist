@@ -1,10 +1,12 @@
 = - | all | -
-* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | - | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | - | refused schema: expected Array datatype for array operation, got: {R}
 Array(*) | - | allowed UInt32 many
 Datetime | - | refused schema: expected Array datatype for array operation, got: Datetime('μs')
 DatetimeZoned | - | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
 Duration | - | refused schema: expected Array datatype for array operation, got: Duration('μs')
+Enum | - | refused schema: expected Array datatype for array operation, got: {R}([...])
 List(Datetime) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
 List(DatetimeZoned) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
 List(Duration) | - | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+List(Enum) | - | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
 Struct | - | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

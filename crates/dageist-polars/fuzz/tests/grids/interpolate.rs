@@ -22,7 +22,7 @@
 //!   column of integers, on the tables above, in each engine, and over a table of no column.
 //!
 //! What the axes leave out, and why, each on its axis: the pivot's aggregate, whose root is
-//! `element()`, a join's right key, and the arrays of `Categorical` and of `Enum` values.
+//! `element()`, and a join's right key.
 
 use dageist_catalog::allowed::Context;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
@@ -156,21 +156,6 @@ fn taken(table: &DataFrame, rows: Rows) -> DataFrame {
         .expect("rows of the table")
 }
 
-/// `axis` of the columns of the world, with the arrays it lacks named as left out.
-fn without_the_arrays_the_world_lacks<V>(axis: Choices<V>) -> Choices<V> {
-    ["Array(Categorical, 2)", "Array(Enum, 2)"]
-        .into_iter()
-        .fold(axis, |axis, label| {
-            axis.leave_out(
-                label,
-                "the world, which every grid shares, holds no column of an `Array` of \
-                 `Categorical` or of `Enum` values; a linear `interpolate` of one gives its \
-                 physical integers under the dtype of the schema, as of an `Array` of temporal \
-                 values (Polars bug, #292)",
-            )
-        })
-}
-
 /// `method` of a call, not set or a word.
 fn methods() -> Choices<Option<&'static str>> {
     Choices::of(
@@ -256,10 +241,9 @@ impl After {
 
 fn receiver_verdicts() -> Verdicts<Outcome> {
     Grid::<OfInterpolate>::new("interpolate-receivers")
-        .axis(
-            without_the_arrays_the_world_lacks(World::get().columns("receiver")),
-            |point, column| point.receiver = Some(column.clone()),
-        )
+        .axis(World::get().columns("receiver"), |point, column| {
+            point.receiver = Some(column.clone())
+        })
         .axis(methods(), |point, method| point.method = Some(*method))
         .axis(every_rows(), |point, rows| point.rows = Some(*rows))
         .axis(
@@ -407,7 +391,7 @@ fn frame_columns() -> Choices<Columns> {
     for (label, column) in world.iter() {
         axis = axis.with(label.to_owned(), Columns::One(column.clone()));
     }
-    without_the_arrays_the_world_lacks(axis.with("no column", Columns::None))
+    axis.with("no column", Columns::None)
 }
 
 fn frame_verdicts() -> Verdicts<Outcome> {
@@ -474,12 +458,37 @@ const READ_AS_ANOTHER_DTYPE: [&str; 5] = [
     "dtypes don't match",
 ];
 
-/// What the linear method does of a column of a `Boolean` or of an array of physical values, on the
-/// axis `axis` of the columns, in the cells `pattern` narrows them to.
+/// The arrays of `Categorical` and of `Enum` values, whose codes are their physical integers.
+const ARRAYS_OF_CATEGORIES: [&str; 2] = ["Array(Categorical, 2)", "Array(Enum, 2)"];
+
+/// What the linear method does of a column of a `Boolean`, of an array of physical values or of an
+/// array of categories, on the axis `axis` of the columns, in the cells `pattern` narrows them to.
 fn known_of_the_linear_method(axis: &'static str, pattern: &Pattern) -> Vec<Known<Kind>> {
     let booleans = pattern.clone().is(axis, "Boolean");
     let arrays = pattern.clone().one_of(axis, ARRAYS_OF_PHYSICAL_VALUES);
+    let categories = pattern.clone().one_of(axis, ARRAYS_OF_CATEGORIES);
     vec![
+        Known::new(
+            Kind::DtypeDiffers,
+            categories.clone(),
+            "the linear `interpolate` of an `Array` of `Categorical` or of `Enum` values gives \
+             their physical integers under the dtype of the schema, such as in a `select` of the \
+             in-memory engine; whether it does depends on the context, the engine, the count of \
+             threads and the rows (Polars bug candidate, #292)",
+        )
+        .saying("gives rows of")
+        .shared(),
+        Known::new(
+            Kind::PolarsPanicked,
+            categories,
+            "the linear `interpolate` of an `Array` of `Categorical` or of `Enum` values gives \
+             their physical integers, and Polars panics where it reads them as the dtype of its \
+             schema, such as in a `select` of the streaming engine and in the aggregates of a \
+             group by; whether it does depends on the context, the engine, the count of threads \
+             and the rows (Polars bug candidate, #292)",
+        )
+        .saying_one_of(&READ_AS_ANOTHER_DTYPE)
+        .shared(),
         Known::new(
             Kind::DtypeDiffers,
             booleans.clone(),
@@ -595,20 +604,7 @@ fn known() -> Vec<Known<Kind>> {
         .saying("the walk gives")
         .shared(),
     );
-    known.push(known_of_no_class("receiver").shared());
     known
-}
-
-/// What the walk cannot tell of a column of a dtype the tables have no class of. The line is not
-/// shared, so that the grid fails where the walk stops judging the call and no cell says this.
-fn known_of_no_class(axis: &'static str) -> Known<Kind> {
-    Known::new(
-        Kind::CannotTellPolarsAllows,
-        Pattern::new().one_of(axis, ["Categorical", "Enum"]),
-        "the tables have no class of a `Categorical` or an `Enum`, so the walk cannot \
-         judge `interpolate` after one, and Polars takes it (#237)",
-    )
-    .saying("is not known")
 }
 
 fn known_in_contexts() -> Vec<Known<Kind>> {
@@ -694,9 +690,7 @@ fn known_after() -> Vec<Known<Kind>> {
 }
 
 fn known_of_the_step() -> Vec<Known<Kind>> {
-    let mut known = known_of_the_linear_method("columns", &Pattern::new());
-    known.push(known_of_no_class("columns"));
-    known
+    known_of_the_linear_method("columns", &Pattern::new())
 }
 
 #[test]

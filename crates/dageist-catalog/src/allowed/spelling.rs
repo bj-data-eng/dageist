@@ -204,7 +204,8 @@ pub(crate) fn split_options(field: &str) -> Vec<&str> {
 // with the parameters spelled out and no symbol outside ASCII, such as `Datetime(us, UTC)`,
 // `Duration(ns)`, `List(Int64)`, `Array(Int64, 2)` and `Struct(x: Int64, y: String)`. A dtype the
 // walk does not know is written `?`, a struct whose fields it does not know `Struct`, and a dtype
-// the backend names and the catalogue has no class for by that name alone, such as `Categorical`.
+// the backend names and the catalogue has no class for by that name alone, such as `Object`. A
+// `Categorical` and an `Enum` are written with no categories, as `Categorical` and `Enum`.
 // A field's name is written as it is, unless it holds the `: ` that ends it, or starts with a
 // quotation mark: then it is quoted, and a quotation mark or a backslash in it is escaped with a
 // backslash. Execution's diagnostics spell a dtype as `Dtype`'s display does, and a document as
@@ -229,6 +230,8 @@ impl Inner {
             Self::Float64 => "List(Float64)",
             Self::String => "List(String)",
             Self::Binary => "List(Binary)",
+            Self::Categorical => "List(Categorical)",
+            Self::Enum => "List(Enum)",
             Self::Boolean => "List(Boolean)",
             Self::Date => "List(Date)",
             Self::Time => "List(Time)",
@@ -258,6 +261,8 @@ impl Inner {
             Self::Float64 => "Array(Float64, 2)",
             Self::String => "Array(String, 2)",
             Self::Binary => "Array(Binary, 2)",
+            Self::Categorical => "Array(Categorical, 2)",
+            Self::Enum => "Array(Enum, 2)",
             Self::Boolean => "Array(Boolean, 2)",
             Self::Date => "Array(Date, 2)",
             Self::Time => "Array(Time, 2)",
@@ -291,6 +296,8 @@ impl Representative {
             Self::Float64 => "Float64",
             Self::String => "String",
             Self::Binary => "Binary",
+            Self::Categorical => "Categorical",
+            Self::Enum => "Enum",
             Self::Boolean => "Boolean",
             Self::Date => "Date",
             Self::Time => "Time",
@@ -463,9 +470,6 @@ enum Words {
     Named,
 }
 
-/// The name of Polars' `Categorical`, which no class stands for.
-const CATEGORICAL: &str = "Categorical";
-
 /// The dtype the tables write as `text`, as [`dtype_name`] writes it, if there is one, and the
 /// walk's words are the catalogue's.
 ///
@@ -553,22 +557,6 @@ impl<'a> Reader<'a> {
         None
     }
 
-    /// Takes the dtype of a field of a struct, which may be the one dtype without a class that
-    /// Polars' results hold as a field, the `Categorical` of the bins of `hist`.
-    fn field_dtype(&mut self) -> Option<Dtype> {
-        if self.words == Words::Measured
-            && let Some(rest) = self.rest.strip_prefix(CATEGORICAL)
-            && rest.starts_with([',', ')'])
-        {
-            self.rest = rest;
-            return Some(Dtype::Unclassified {
-                name: CATEGORICAL.to_owned(),
-                display: "cat".to_owned(),
-            });
-        }
-        self.dtype()
-    }
-
     fn dtype(&mut self) -> Option<Dtype> {
         if self.eat(UNKNOWN_DTYPE).is_some() {
             return Some(unknown_dtype());
@@ -617,7 +605,7 @@ impl<'a> Reader<'a> {
                     }
                     let name = self.field_name()?;
                     self.eat(FIELD_END)?;
-                    fields.push(Field::new(name, self.field_dtype()?));
+                    fields.push(Field::new(name, self.dtype()?));
                 }
                 return Some(Dtype::Struct(fields));
             }
@@ -631,6 +619,7 @@ impl<'a> Reader<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use dageist_engine_contract::Categories;
 
     fn read(text: &str) -> Dtype {
         read_dtype(text).unwrap_or_else(|| panic!("{text} is a dtype the tables write"))
@@ -673,7 +662,7 @@ mod tests {
             "",
             "Struct",
             "int64",
-            "Categorical",
+            "Object",
             "Datetime(foo)",
             "Datetime(us",
             "Datetime(us) ",
@@ -734,7 +723,11 @@ mod tests {
             Some(Representative::Struct)
         );
         assert_eq!(Representative::of_name("?"), None);
-        assert_eq!(Representative::of_name("Categorical"), None);
+        assert_eq!(Representative::of_name("Object"), None);
+        assert_eq!(
+            Representative::of_name("Categorical"),
+            Some(Representative::Categorical)
+        );
     }
 
     fn unclassified(name: &str) -> Dtype {
@@ -798,12 +791,12 @@ mod tests {
             read_named_dtype(text).unwrap_or_else(|| panic!("{text} is the name of a dtype"))
         };
         for dtype in [
-            unclassified("Categorical"),
+            unclassified("Object"),
             unclassified(UNKNOWN_DTYPE),
             Dtype::List(Box::new(unclassified("Object"))),
             Dtype::Array(Box::new(unclassified("Object")), 3),
             Dtype::Struct(vec![
-                Field::new("a", unclassified("Categorical")),
+                Field::new("a", unclassified("Object")),
                 Field::new("b", Dtype::List(Box::new(unclassified("Object")))),
                 Field::new("c", Dtype::Int64),
                 Field::new("d", unknown_dtype()),
@@ -835,21 +828,14 @@ mod tests {
             assert_eq!(read_named_dtype(text), None, "{text:?}");
         }
         // The tables' results are of the words the catalogue knows alone.
-        assert_eq!(read_dtype("Categorical"), None);
+        assert_eq!(read_dtype("Object"), None);
         assert_eq!(read_dtype("Struct(a: Object)"), None);
-        // A field may be a `Categorical`, which the bins of `hist` are written as, with the display
-        // that Polars gives it.
+        // A `Categorical` in a field, which the bins of `hist` are written as, is its class.
         let binned = read_dtype("Struct(category: Categorical, count: UInt32)");
         assert_eq!(
             binned,
             Some(Dtype::Struct(vec![
-                Field::new(
-                    "category",
-                    Dtype::Unclassified {
-                        name: "Categorical".to_owned(),
-                        display: "cat".to_owned(),
-                    }
-                ),
+                Field::new("category", Dtype::Categorical(Categories::global())),
                 Field::new("count", Dtype::UInt32),
             ]))
         );
@@ -874,7 +860,7 @@ mod tests {
             let written = outcome.to_string();
             assert_eq!(Outcome::parse(&written).as_ref(), Ok(&outcome), "{written}");
         }
-        assert!(Outcome::parse("allowed Categorical many").is_err());
+        assert!(Outcome::parse("allowed Object many").is_err());
     }
 
     #[test]
@@ -882,7 +868,7 @@ mod tests {
         // The host writes the dtype of a column as `dtype_name` does, a field the catalogue has no
         // class for by its own name, and asks the class of what it wrote.
         for dtype in [
-            Dtype::Struct(vec![Field::new("a", unclassified("Categorical"))]),
+            Dtype::Struct(vec![Field::new("a", unclassified("BinaryOffset"))]),
             Dtype::Struct(vec![
                 Field::new("a", unclassified("Object")),
                 Field::new("b", Dtype::Int64),
@@ -908,9 +894,9 @@ mod tests {
     #[test]
     fn a_dtype_that_has_no_class_has_none_where_it_stands_alone_or_is_nested() {
         assert_eq!(Representative::of_name("List(Object)"), None);
-        assert_eq!(Representative::of_name("Array(Categorical, 2)"), None);
+        assert_eq!(Representative::of_name("Array(Object, 2)"), None);
         assert_eq!(Representative::of_name("Object"), None);
-        assert_eq!(Representative::of_name("Categorical"), None);
+        assert_eq!(Representative::of_name("BinaryOffset"), None);
     }
 
     #[test]

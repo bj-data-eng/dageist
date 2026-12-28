@@ -2,8 +2,8 @@
 
 use super::{FieldsAt, Operand, WalkedCall, Walker};
 use crate::allowed::Fields;
-use dageist_catalog::allowed::{Opaque, Representative};
-use dageist_engine_contract::{Call, Dtype, Expression, Root, Segment, Value};
+use dageist_catalog::allowed::Representative;
+use dageist_engine_contract::{Call, Dtype, Expression, Segment, Value};
 
 /// One value a call of `polars.struct` makes a struct of: the name it writes, its class, the fields
 /// it holds where it is a struct, whether it is a numeric literal without an explicit dtype, and
@@ -143,8 +143,9 @@ impl Walker<'_> {
                 width: operand.width.filter(|_| !sums),
                 dtype: operand
                     .carried
-                    .filter(|_| !sums)
-                    .map(|at| self.fulls[at.0].clone()),
+                    .map(|at| self.fulls[at.0].clone())
+                    .or_else(|| operand.categories.and_then(|_| self.dtype_given(operand)))
+                    .filter(|_| !sums),
             })
             .collect()
     }
@@ -261,27 +262,6 @@ impl Walker<'_> {
             Dtype::Decimal(precision, scale) => Some((*precision, *scale)),
             _ => None,
         }
-    }
-
-    /// The dtype of no class of the tables a root gives, where its arguments decide it: the
-    /// column of a categorical or an enum.
-    pub(super) fn root_opaque(&self, root: &Call) -> Option<Opaque> {
-        Opaque::of(self.root_dtype(root)?.as_ref())
-    }
-
-    /// The dtype of no class of the tables an expression gives, where it is a column of one read as
-    /// it is, or taken one value, a first or a last, or some rows, a head or a tail, of it: the
-    /// calls that give back the dtype they follow, which is all the walk reads of it.
-    pub(super) fn kept_opaque(&self, expression: &Expression) -> Option<Opaque> {
-        let Root::Call(root) = expression.root() else {
-            return None;
-        };
-        expression
-            .methods()
-            .iter()
-            .all(|method| gives_the_dtype_it_follows(method.entry_id()))
-            .then(|| self.root_opaque(root))
-            .flatten()
     }
 
     /// The width of the array a root gives, where its arguments decide it.

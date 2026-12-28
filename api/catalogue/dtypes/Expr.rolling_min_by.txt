@@ -1,5 +1,5 @@
 = by | measured | measured
-* - List(*) String Binary Null Struct Array(Int64) Decimal | * - Int32 Int64 UInt32 UInt64 Date Time Datetime DatetimeZoned Duration | refused rows: unsupported data type: {a} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
-* - List(*) String Binary Null Struct Array(Int64) Decimal | Int32 Int64 UInt32 UInt64 Date Datetime DatetimeZoned | allowed {R} many
-* - List(*) String Binary Null Struct Array(Int64) Decimal | Time Duration | refused rows: in `rolling_*_by` operation, `by` argument of dtype `{a}` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
-List(*) String Binary Null Struct Array(Int64) Decimal | * | refused rows: rolling_min_by operation not supported for dtype `{r}`
+Int* UInt* Float* Boolean Date Time Datetime DatetimeZoned Duration | * - Int32 Int64 UInt32 UInt64 Date Time Datetime DatetimeZoned Duration | refused rows: unsupported data type: {a} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Int* UInt* Float* Boolean Date Time Datetime DatetimeZoned Duration | Int32 Int64 UInt32 UInt64 Date Datetime DatetimeZoned | allowed {R} many
+Int* UInt* Float* Boolean Date Time Datetime DatetimeZoned Duration | Time Duration | refused rows: in `rolling_*_by` operation, `by` argument of dtype `{a}` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
+List(*) String Binary Categorical Enum Null Struct Array(Int64) Decimal | * | refused rows: rolling_min_by operation not supported for dtype `{r}`

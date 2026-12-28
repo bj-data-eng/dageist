@@ -11,6 +11,10 @@ List(Boolean) Array(Boolean) | empty_as_null=false, keep_nulls=false | allowed B
 List(Boolean) Array(Boolean) | empty_as_null=false, keep_nulls=true | allowed Boolean counted
 List(Boolean) Array(Boolean) | empty_as_null=true, keep_nulls=false | allowed Boolean counted
 List(Boolean) Array(Boolean) | empty_as_null=true, keep_nulls=true | allowed Boolean counted
+List(Categorical) Array(Categorical) | empty_as_null=false, keep_nulls=false | allowed Categorical counted
+List(Categorical) Array(Categorical) | empty_as_null=false, keep_nulls=true | allowed Categorical counted
+List(Categorical) Array(Categorical) | empty_as_null=true, keep_nulls=false | allowed Categorical counted
+List(Categorical) Array(Categorical) | empty_as_null=true, keep_nulls=true | allowed Categorical counted
 List(Date) Array(Date) | empty_as_null=false, keep_nulls=false | allowed Date counted
 List(Date) Array(Date) | empty_as_null=false, keep_nulls=true | allowed Date counted
 List(Date) Array(Date) | empty_as_null=true, keep_nulls=false | allowed Date counted
@@ -31,6 +35,10 @@ List(Duration) Array(Duration) | empty_as_null=false, keep_nulls=false | allowed
 List(Duration) Array(Duration) | empty_as_null=false, keep_nulls=true | allowed Duration(us) counted
 List(Duration) Array(Duration) | empty_as_null=true, keep_nulls=false | allowed Duration(us) counted
 List(Duration) Array(Duration) | empty_as_null=true, keep_nulls=true | allowed Duration(us) counted
+List(Enum) Array(Enum) | empty_as_null=false, keep_nulls=false | allowed Enum counted
+List(Enum) Array(Enum) | empty_as_null=false, keep_nulls=true | allowed Enum counted
+List(Enum) Array(Enum) | empty_as_null=true, keep_nulls=false | allowed Enum counted
+List(Enum) Array(Enum) | empty_as_null=true, keep_nulls=true | allowed Enum counted
 List(Float16) Array(Float16) | empty_as_null=false, keep_nulls=false | allowed Float16 counted
 List(Float16) Array(Float16) | empty_as_null=false, keep_nulls=true | allowed Float16 counted
 List(Float16) Array(Float16) | empty_as_null=true, keep_nulls=false | allowed Float16 counted

@@ -503,9 +503,6 @@ pub(super) const UNFOLLOWED_PARTS: [&str; 21] = [
     "Array(Decimal(38, 10), 2)",
 ];
 
-/// The word of the walk where it cannot tell the dtype that `item` follows.
-const NOT_KNOWN_BEFORE_ITEM: &str = "the dtype of the expression before `Expr.item` is not known";
-
 fn known_of_a_unit(receivers: Pattern) -> Known<Kind> {
     Known::new(
         Kind::DtypeDiffers,
@@ -547,15 +544,6 @@ fn known_of_item() -> Vec<Known<Kind>> {
     known.push(known_of_a_unit(
         Pattern::new().one_of("rows", ["no rows", "one value", "one null"]),
     ));
-    known.push(
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of("receiver", ["Categorical", "Enum"]),
-            "the tables have no class of a `Categorical` or an `Enum`, so the walk \
-             cannot judge `item` after one, and Polars takes it (#237)",
-        )
-        .saying(NOT_KNOWN_BEFORE_ITEM),
-    );
     known
 }
 

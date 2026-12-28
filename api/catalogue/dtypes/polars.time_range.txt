@@ -3,6 +3,7 @@
 = end | - | measured
 - | Array(Int64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 - | Binary | refused rows: casting from BinaryView to Int64 not supported
+- | Categorical Enum | refused rows: cannot cast categorical types to Time
 - | Date Decimal | refused rows: casting from {A} to Time not supported
 - | Duration | refused rows: casting from Duration('μs') to Time not supported
 - | Int* UInt* Float* Boolean Time Datetime DatetimeZoned | allowed Time counted
@@ -13,6 +14,7 @@
 = start | - | measured
 - | Array(Int64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 - | Binary | refused rows: casting from BinaryView to Int64 not supported
+- | Categorical Enum | refused rows: cannot cast categorical types to Time
 - | Date Decimal | refused rows: casting from {A} to Time not supported
 - | Duration | refused rows: casting from Duration('μs') to Time not supported
 - | Int* UInt* Float* Boolean Time Datetime DatetimeZoned | allowed Time counted

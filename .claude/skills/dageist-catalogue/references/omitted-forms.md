@@ -95,8 +95,9 @@ cells names the outcome in a `Known` line.
   aggregates and the `having` of a group by and in a window of the in-memory engine. Whether it
   does depends on the context, the engine, the count of threads and the rows.
   `LazyFrame.interpolate` does the same to the columns of these dtypes. The `Known` lines are in
-  [`interpolate.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs). No grid
-  holds an array of `Categorical` or of `Enum` values.
+  [`interpolate.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs), and those
+  of an array of `Enum` or of `Categorical` values are in
+  [`categories.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/categories.rs).
 - `interpolate` of a column that is claimed as sorted and holds a null between two values, so
   that the claim is false. A release build can panic where `interpolate` reads such a column by
   the claim, such as on a `Date` or a `Float64` column in the in-memory engine, and a debug build

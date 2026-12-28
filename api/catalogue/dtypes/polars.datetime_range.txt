@@ -3,7 +3,8 @@
 - | Date | allowed Datetime(us) counted
 - | Datetime DatetimeZoned | allowed {A} counted
 - | Duration | refused schema: 'start' must be Date or Datetime, got Duration('μs')
-- | Int* UInt* Float* String Binary Boolean Time Decimal | refused schema: 'start' must be Date or Datetime, got {A}
+- | Enum | refused schema: 'start' must be Date or Datetime, got {A}([...])
+- | Int* UInt* Float* String Binary Categorical Boolean Time Decimal | refused schema: 'start' must be Date or Datetime, got {A}
 - | List(*) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
 - | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
 - | Struct | refused schema: must specify one field in the struct
@@ -12,7 +13,8 @@
 - | Date | allowed Datetime(us) counted
 - | Datetime DatetimeZoned | allowed {A} counted
 - | Duration | refused schema: 'start' must be Date or Datetime, got Duration('μs')
-- | Int* UInt* Float* String Binary Boolean Time Decimal | refused schema: 'start' must be Date or Datetime, got {A}
+- | Enum | refused schema: 'start' must be Date or Datetime, got {A}([...])
+- | Int* UInt* Float* String Binary Categorical Boolean Time Decimal | refused schema: 'start' must be Date or Datetime, got {A}
 - | List(*) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
 - | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
 - | Struct | refused schema: must specify one field in the struct

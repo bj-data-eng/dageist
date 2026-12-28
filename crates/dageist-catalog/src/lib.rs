@@ -317,6 +317,8 @@ pub enum Dtypes {
     String,
     /// `Binary`.
     Binary,
+    /// `Categorical` and `Enum`.
+    Categorical,
     /// `Boolean`.
     Boolean,
     /// `List`, of any inner dtype.
@@ -329,7 +331,7 @@ pub enum Dtypes {
 
 impl Dtypes {
     /// Every group, in the order they are listed.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Any,
         Self::Numeric,
         Self::Integer,
@@ -340,6 +342,7 @@ impl Dtypes {
         Self::Duration,
         Self::String,
         Self::Binary,
+        Self::Categorical,
         Self::Boolean,
         Self::List,
         Self::Array,
@@ -360,6 +363,7 @@ impl Dtypes {
             Self::Duration => "Duration",
             Self::String => "String",
             Self::Binary => "Binary",
+            Self::Categorical => "Categorical",
             Self::Boolean => "Boolean",
             Self::List => "List",
             Self::Array => "Array",

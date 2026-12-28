@@ -15,6 +15,10 @@ Date | closed=both, eager=false | allowed Datetime(us) counted
 Date | closed=left, eager=false | allowed Datetime(us) counted
 Date | closed=none, eager=false | allowed Datetime(us) counted
 Date | closed=right, eager=false | allowed Datetime(us) counted
+Enum | closed=both, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
+Enum | closed=left, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
+Enum | closed=none, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
+Enum | closed=right, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R}([...]) and {R}([...])
 Float16 | closed=both, eager=false | refused rows: the schema says {R} and the rows give Float64
 Float16 | closed=left, eager=false | refused rows: the schema says {R} and the rows give Float64
 Float16 | closed=none, eager=false | refused rows: the schema says {R} and the rows give Float64
@@ -43,10 +47,10 @@ Null | closed=none, eager=false | refused schema: conversion from `i64` to `{r}`
 Null | closed=none, eager=true | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
 Null | closed=right, eager=false | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
 Null | closed=right, eager=true | refused schema: conversion from `i64` to `{r}` failed in column 'literal' for 1 out of 1 values: [1]
-String Binary Boolean Decimal | closed=both, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
-String Binary Boolean Decimal | closed=left, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
-String Binary Boolean Decimal | closed=none, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
-String Binary Boolean Decimal | closed=right, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+String Binary Categorical Boolean Decimal | closed=both, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+String Binary Categorical Boolean Decimal | closed=left, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+String Binary Categorical Boolean Decimal | closed=none, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
+String Binary Categorical Boolean Decimal | closed=right, eager=false | refused schema: 'start' and 'end' have incompatible dtypes, got {R} and {R}
 Struct | closed=both, eager=false | refused schema: must specify one field in the struct
 Struct | closed=both, eager=true | refused schema: must specify one field in the struct
 Struct | closed=left, eager=false | refused schema: must specify one field in the struct

@@ -81,10 +81,13 @@ fn column(dtype: Representative, name: &str) -> Series {
     match dtype {
         Representative::String => Series::new(name.into(), [Some("1d"), None, Some("2d")]),
         Representative::Boolean => Series::new(name.into(), [Some(true), None, Some(false)]),
-        // The bytes of the sample's strings, which a cast reads back as those strings.
-        Representative::Binary => Series::new(name.into(), [Some("1d"), None, Some("2d")])
-            .cast(&polars_example_dtype(dtype))
-            .expect("strings cast to bytes"),
+        // The bytes of the sample's strings, which a cast reads back as those strings, and those
+        // strings as categories, which the measured `Enum` holds.
+        Representative::Binary | Representative::Categorical | Representative::Enum => {
+            Series::new(name.into(), [Some("1d"), None, Some("2d")])
+                .cast(&polars_example_dtype(dtype))
+                .expect("strings cast to bytes and to categories")
+        }
         Representative::Null => Series::new_null(name.into(), 3),
         Representative::List(Inner::Int64) => {
             integer_list([Some(&[1, 2][..]), None, Some(&[3][..])], name)

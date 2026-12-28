@@ -73,7 +73,7 @@ use polars::prelude::{
 };
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, NO_CLASS, given, known_unbuildable, select};
+use super::rolling::{Form, given, known_unbuildable, select};
 
 const REMOVE: &str = "LazyFrame.remove";
 const GATHER: &str = "LazyFrame.gather";
@@ -1520,18 +1520,6 @@ fn a_select_after_each_step_is_judged_on_the_dtypes_polars_gives() {
 // ---------------------------------------------------------------------------
 // What the walk and Polars say apart
 
-/// The dtypes the tables have no class of, which the walk cannot class (issue 237), where a call
-/// follows a column of one: the words of the calls the walk cannot tell the dtype before.
-fn no_class_cannot_tell(calls: &'static [&'static str]) -> Known<Kind> {
-    Known::new(
-        Kind::CannotTellPolarsAllows,
-        Pattern::new().one_of("column", NO_CLASS),
-        "the tables have no class for Categorical or Enum, so the walk cannot tell what a \
-         call on one of them gives, where Polars allows the calls it can make of them (#237)",
-    )
-    .saying_one_of(calls)
-}
-
 /// The first row of a column, beside a predicate or in a condition: a count the data decide.
 fn first_row_of_a_predicate() -> Known<Kind> {
     Known::new(
@@ -1561,10 +1549,6 @@ fn known_remove_predicate() -> Vec<Known<Kind>> {
         )
         .saying("rule filter-predicate-is-boolean"),
         first_row_of_a_predicate(),
-        no_class_cannot_tell(&[
-            "the dtype of the expression before `Expr.first` is not known",
-            "the dtype of the expression before `Expr.head` is not known",
-        ]),
     ]);
     known
 }
@@ -1670,20 +1654,6 @@ fn known_remove_pair() -> Vec<Known<Kind>> {
         )
         .saying("rule filter-predicate-is-boolean"),
         first_row_of_a_predicate(),
-        no_class_cannot_tell(&[
-            "the dtype of the expression before `Expr.first` is not known",
-            "the dtype of the expression before `Expr.head` is not known",
-        ]),
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new()
-                .one_of("column", NO_CLASS)
-                .one_of("table", NO_VALUE_REACHES_THE_CAST),
-            "the tables have no class for Categorical or Enum, so the walk cannot tell \
-             whether a predicate that is a column of one of them is a Boolean, where Polars casts \
-             it to one on a table of no rows and on one of nulls (#237)",
-        )
-        .saying("the dtype of the root of the expression is not known"),
     ]);
     known
 }
@@ -1745,16 +1715,7 @@ fn known_rows_taken() -> Vec<Known<Kind>> {
 /// What Polars' `gather` and the walk say apart in the indices of every class.
 fn known_gather_class() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
-    known.extend([
-        out_of_bounds(),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new().one_of("column", NO_CLASS),
-            "the tables have no class for Categorical or Enum, so the walk cannot tell \
-             that indices of one of them are no integer, which Polars refuses (#237)",
-        )
-        .saying("`gather` indices must have integer dtype"),
-    ]);
+    known.push(out_of_bounds());
     known
 }
 
@@ -1769,24 +1730,18 @@ fn known_gather_indices() -> Vec<Known<Kind>> {
 /// What the sequential steps and the walk say apart in one item.
 fn known_seq_item() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
-    known.extend([
-        no_class_cannot_tell(&[
-            "the dtype of the expression before `Expr.first` is not known",
-            "the dtype of the expression before `Expr.head` is not known",
-        ]),
-        Known::new(
-            Kind::WalkRefusesOnly,
-            Pattern::new()
-                .is("step", "with_columns_seq")
-                .is("form", "the first row"),
-            "the first row is one row on every table that has one, which Polars broadcasts to the \
+    known.extend([Known::new(
+        Kind::WalkRefusesOnly,
+        Pattern::new()
+            .is("step", "with_columns_seq")
+            .is("form", "the first row"),
+        "the first row is one row on every table that has one, which Polars broadcasts to the \
              rows of the table as it does a scalar, and the walk reads it as a count the data \
              decide, which is neither a scalar nor the table's rows, and refuses it as a column \
              `with_columns` adds, which has as many values as the table has rows: stricter by \
              design (#232)",
-        )
-        .saying("rule values-meet-in-count"),
-    ]);
+    )
+    .saying("rule values-meet-in-count")]);
     known
 }
 
@@ -1839,11 +1794,5 @@ fn known_seq_several() -> Vec<Known<Kind>> {
 
 /// What a select after a step and the walk say apart.
 fn known_then() -> Vec<Known<Kind>> {
-    let mut known = known_unbuildable();
-    known.push(no_class_cannot_tell(&[
-        "the dtype of the expression before `Expr.first` is not known",
-        "the dtype of the expression before `Expr.is_null` is not known",
-        "the dtype of the expression before `Expr.max` is not known",
-    ]));
-    known
+    known_unbuildable()
 }

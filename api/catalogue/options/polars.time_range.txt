@@ -15,6 +15,10 @@ Binary | closed=both, eager=false | refused rows: casting from BinaryView to Int
 Binary | closed=left, eager=false | refused rows: casting from BinaryView to Int64 not supported
 Binary | closed=none, eager=false | refused rows: casting from BinaryView to Int64 not supported
 Binary | closed=right, eager=false | refused rows: casting from BinaryView to Int64 not supported
+Categorical Enum | closed=both, eager=false | refused rows: cannot cast categorical types to Time
+Categorical Enum | closed=left, eager=false | refused rows: cannot cast categorical types to Time
+Categorical Enum | closed=none, eager=false | refused rows: cannot cast categorical types to Time
+Categorical Enum | closed=right, eager=false | refused rows: cannot cast categorical types to Time
 Date Decimal | closed=both, eager=false | refused rows: casting from {R} to Time not supported
 Date Decimal | closed=left, eager=false | refused rows: casting from {R} to Time not supported
 Date Decimal | closed=none, eager=false | refused rows: casting from {R} to Time not supported

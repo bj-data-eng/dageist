@@ -2,11 +2,13 @@
 * - List(*) Array(*) | - | allowed {R} counted
 List(Binary) Array(Binary) | - | allowed Binary counted
 List(Boolean) Array(Boolean) | - | allowed Boolean counted
+List(Categorical) Array(Categorical) | - | allowed Categorical counted
 List(Date) Array(Date) | - | allowed Date counted
 List(Datetime) Array(Datetime) | - | allowed Datetime(us) counted
 List(DatetimeZoned) Array(DatetimeZoned) | - | allowed Datetime(us, UTC) counted
 List(Decimal) Array(Decimal) | - | allowed Decimal(10, 2) counted
 List(Duration) Array(Duration) | - | allowed Duration(us) counted
+List(Enum) Array(Enum) | - | allowed Enum counted
 List(Float16) Array(Float16) | - | allowed Float16 counted
 List(Float32) Array(Float32) | - | allowed Float32 counted
 List(Float64) Array(Float64) | - | allowed Float64 counted

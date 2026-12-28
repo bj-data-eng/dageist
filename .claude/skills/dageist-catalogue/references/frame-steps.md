@@ -159,8 +159,10 @@ The view draws the second form as `every column` in
 a `Schema` or a dtype expression as `dtypes`, because the step names its columns as `drop` does.
 
 Among the dtypes that a document has a word for are `Datetime` and `Duration` in each time unit, a
-time-zone-aware `Datetime`, `Binary` and a `List`. A decimal, a `Categorical`, an `Enum`, an
-`Array` and a `Struct` have no word.
+time-zone-aware `Datetime`, `Binary`, a `Categorical`, an `Enum` and a `List`. The word of
+`Categorical` is that of the global categories, and the word of `Enum` lists its categories:
+`Enum(categories=['a', 'b'])`. A decimal, a `Categorical` of named categories, an `Array` and a
+`Struct` have no word.
 
 ### Quantile
 
@@ -176,7 +178,7 @@ scalar. Polars refuses a share outside 0 to 1, and the walk leaves that check to
 Polars takes the supertype of the columns one after another in the order of `on`, starting from
 `Null`. The walk does the same. Three columns that have a supertype in each pair can have none
 together. For example, integers of each signedness have a supertype of 128 bits, and that supertype
-has none with a `Date`. The doc comment of `unpivot_opaque_supertype` in `rules.rs` gives the rule
+has none with a `Date`. The doc comment of `unpivot_string_supertype` in `rules.rs` gives the rule
 for `Binary`, `Categorical` and `Enum`.
 
 Where the tables do not say the supertype of two columns, the walk marks the step as not known and
@@ -328,7 +330,7 @@ leaves this failure to Polars. The `Known` line `schema_resolves_a_binary` in
 cells and says why the walk refuses a `List` or an `Array` beside a `String`.
 
 Polars tells two `Enum` columns apart by their categories, and two `Categorical` columns the same
-way. The walk cannot read the categories, so it leaves both pairs to Polars.
+way. The walk reads the categories and refuses such a pair by the rule of the step.
 
 ### Select Sequentially
 

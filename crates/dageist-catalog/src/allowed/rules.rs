@@ -12,6 +12,7 @@
 
 use dageist_engine_contract::{Dtype, Rule};
 
+use super::categories::{categories_clash, clash_of};
 use super::context::{Context, Nested, Outer};
 use super::dtype::{Representative, ResultDtype};
 use super::table::{ResultLength, dtype_name};
@@ -66,7 +67,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // The tables are measured on these inner dtypes only. Polars is not asked of another, which
         // it may panic on.
         Rule::ElementDtypeIsMeasured => {
-            "This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Binary`, `Date` or `Datetime` only. Cast the inner dtype to one of them."
+            "This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Binary`, `Categorical`, `Enum`, `Date` or `Datetime` only. Cast the inner dtype to one of them."
         }
         Rule::ElementOnlyInPivotAggregate => {
             "`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere."
@@ -345,6 +346,15 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // some and gives a column for others. Binary, Categorical and Enum have a supertype with
         // String, Null and their own dtype only. A List, an Array or a Struct shifted with a value
         // of a class is left to the tables, which refuse a String fill_value as Polars does.
+        Rule::CategoriesAreTheSame => {
+            "Two `Categorical` or `Enum` values that are put in one dtype, compared or joined must have the same categories. Cast one of them to `String`, or to the dtype of the other."
+        }
+        Rule::EnumLiteralIsACategory => {
+            "A string literal that is cast to an `Enum` must be one of its categories. Write a category, or cast the `Enum` to `String`."
+        }
+        Rule::EnumFillTakesNoStringLiteral => {
+            "`fill_null`, `coalesce` and a `shift` of a list take no `String` literal where an `Enum` is filled, because Polars plans another dtype than it gives. Write the literal with the `Enum` dtype, or cast the `Enum` to `String`."
+        }
         Rule::ShiftFillMeetsTheShiftedDtype => {
             "`fill_value` of `shift` must have a supertype with the shifted dtype, which an integer or float literal without an explicit dtype lacks with a nested, `Binary`, `Categorical` or `Enum` dtype. Cast it to the shifted dtype, or remove it."
         }
@@ -1184,6 +1194,9 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::SchemaColumnsAreInTheTable
         | Rule::TableColumnsAreInTheSchema
         | Rule::ShiftFillMeetsTheShiftedDtype
+        | Rule::CategoriesAreTheSame
+        | Rule::EnumLiteralIsACategory
+        | Rule::EnumFillTakesNoStringLiteral
         | Rule::LiteralBesideValuesInAGroup
         | Rule::LookupListIsTyped
         | Rule::StructKeyIsNotFilledWithANumber
@@ -1342,10 +1355,7 @@ pub fn holds_binary(dtype: &Dtype) -> Option<bool> {
             any_holds_binary(fields.iter().map(|field| holds_binary(field.dtype())))
         }
         Dtype::Binary => Some(true),
-        Dtype::Unclassified { name, .. } => match name.as_str() {
-            "Categorical" | "Enum" => Some(false),
-            _ => None,
-        },
+        Dtype::Unclassified { .. } => None,
         _ => Some(false),
     }
 }
@@ -1552,8 +1562,8 @@ pub fn forbids_explode_of(dtype: &Dtype) -> Option<(Rule, String)> {
 /// the words that say why. `sink_parquet` writes no `Struct` with no field, at any depth of a
 /// `List`, an `Array` or a `Struct`; a `Map` and an extension dtype are not looked inside, since
 /// the dtype that the contract gives them holds no inner dtype. `sink_csv` writes no `List`,
-/// `Array`, `Struct` or `Duration`, and no dtype that the contract does not name apart from
-/// `Categorical` and `Enum`, such as a `Map` or an extension dtype, and no `Binary`. `sink_ndjson`
+/// `Array`, `Struct` or `Duration`, no dtype that the contract does not name, such as a `Map` or
+/// an extension dtype, and no `Binary`. `sink_ndjson`
 /// writes no `Binary`, at any depth, and is refused a `Map` and an extension dtype too, which can
 /// hold one.
 #[must_use]
@@ -1582,15 +1592,15 @@ pub fn forbids_written_without_a_column(entry: &str) -> Option<Rule> {
 
 /// Whether Polars writes a value of `dtype` to a CSV file.
 fn is_written_to_csv(dtype: &Dtype) -> bool {
-    match dtype {
+    !matches!(
+        dtype,
         Dtype::List(_)
-        | Dtype::Array(..)
-        | Dtype::Struct(_)
-        | Dtype::Duration(_)
-        | Dtype::Binary => false,
-        Dtype::Unclassified { name, .. } => matches!(name.as_str(), "Categorical" | "Enum"),
-        _ => true,
-    }
+            | Dtype::Array(..)
+            | Dtype::Struct(_)
+            | Dtype::Duration(_)
+            | Dtype::Binary
+            | Dtype::Unclassified { .. }
+    )
 }
 
 fn holds_a_struct_of_no_field(dtype: &Dtype) -> bool {
@@ -1673,14 +1683,15 @@ pub fn forbids_matched_dtype(
     float_upcast: bool,
 ) -> Option<(Rule, String)> {
     (!matches_by_cast(incoming, target, integer_upcast, float_upcast)).then(|| {
-        (
-            Rule::MatchedColumnCastsToItsDtype,
-            format!(
-                "column \"{name}\" is `{}`, and `schema` gives `{}`",
-                dtype_name(incoming),
-                dtype_name(target)
-            ),
-        )
+        let (column, given) = (dtype_name(incoming), dtype_name(target));
+        // Two dtypes of categories are of one name, so their categories say what differs.
+        let words = match clash_of(incoming, target) {
+            Some((_, differ)) if column == given => {
+                format!("column \"{name}\" is `{column}`, and `schema` gives another: {differ}")
+            }
+            _ => format!("column \"{name}\" is `{column}`, and `schema` gives `{given}`"),
+        };
+        (Rule::MatchedColumnCastsToItsDtype, words)
     })
 }
 
@@ -1912,15 +1923,12 @@ pub enum AsofTolerance<'text> {
     Boolean,
 }
 
-/// What `join_asof` reads of a key: its class, the dtype of no class it is, whether it is
-/// nested, and for a `Decimal` its scale. The class and the dtype of no class are `None` where the
-/// dtype is not known.
+/// What `join_asof` reads of a key: its class, whether it is nested, and for a `Decimal` its
+/// scale. The class is `None` where the dtype is not known or no class stands for it.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AsofKey {
     /// The class of the key.
     pub class: Option<Representative>,
-    /// The `Categorical` or `Enum` the key is.
-    pub opaque: Option<Opaque>,
     /// Whether the key is a `List`, an `Array` or a `Struct`, which has no class where its
     /// elements or fields are nested.
     pub nested: bool,
@@ -1932,7 +1940,7 @@ impl AsofKey {
     /// Whether the dtype of the key is known.
     #[must_use]
     pub const fn is_known(self) -> bool {
-        self.class.is_some() || self.opaque.is_some() || self.nested
+        self.class.is_some() || self.nested
     }
 
     const fn is_nested_or_null(self) -> bool {
@@ -1951,8 +1959,13 @@ impl AsofKey {
     const fn has_no_distance(self) -> bool {
         matches!(
             self.class,
-            Some(Representative::Boolean | Representative::String | Representative::Binary)
-        ) || matches!(self.opaque, Some(Opaque::Categorical))
+            Some(
+                Representative::Boolean
+                    | Representative::String
+                    | Representative::Binary
+                    | Representative::Categorical
+            )
+        )
     }
 
     const fn is_temporal(self) -> bool {
@@ -2071,59 +2084,62 @@ pub fn forbids_asof_nested_by(dtype: &Dtype) -> Option<(Rule, String)> {
 #[must_use]
 pub fn forbids_asof_by_dtypes(left: &Dtype, right: &Dtype) -> Option<(Rule, String)> {
     (left != right).then(|| {
+        // Polars writes two `Enum`s, and two `Categorical`s of other categories, alike.
+        let said = match clash_of(left, right) {
+            Some((_, differ)) => differ,
+            None => format!("{left} and {right}"),
+        };
         (
             Rule::AsofByColumnsShareADtype,
-            format!("the two columns are {left} and {right}"),
+            format!("the two columns are {said}"),
         )
     })
 }
 
 /// The supertype of the dtype `held` of the columns an unpivot has turned into rows so far and the
 /// dtype `next` of the column after them, where one of them is `Null`, `Binary`, `Categorical` or
-/// `Enum`; `None` where neither is, which the tables judge as `polars.coalesce` of the two. Polars
-/// finds the dtype of the one column of values by taking the dtype of each column, in the order the
-/// step names them, with the dtype it found for the columns before it, beginning with `Null`, so
-/// that a step of any number of columns is judged one column at a time. The supertype of `Null`
-/// and any dtype is that dtype. `Binary`, `Categorical` and `Enum` have a supertype only with
-/// `String`, `Null` and their own dtype: `String` beside `Binary` gives `Binary` and `String`
-/// beside `Categorical` or `Enum` gives `String`, whichever comes first, and a numeric, `Boolean`,
-/// `Date`, `Datetime`, `Decimal`, `List`, `Array` or `Struct` dtype, or another of the three, has
-/// no supertype with them. Two enums, and two categoricals, are left to Polars, which tells them
-/// apart by categories the walk does not read (#237). A dtype the walk does not know is judged by
-/// no rule: `None`.
+/// `Enum`, or they hold categories that clash; `None` where neither is, which the tables judge as
+/// `polars.coalesce` of the two. Polars finds the dtype of the one column of values by taking the
+/// dtype of each column, in the order the step names them, with the dtype it found for the columns
+/// before it, beginning with `Null`, so that a step of any number of columns is judged one column
+/// at a time. The supertype of `Null` and any dtype is that dtype. `Binary`, `Categorical` and
+/// `Enum` have a supertype only with `String`, `Null` and their own dtype: `String` beside
+/// `Binary` gives `Binary` and `String` beside `Categorical` or `Enum` gives `String`, whichever
+/// comes first, and a numeric, `Boolean`, `Date`, `Datetime`, `Decimal`, `List`, `Array` or
+/// `Struct` dtype, another of the three, or a `Categorical` or an `Enum` of other categories, has
+/// no supertype with them. A dtype the walk does not know is judged by no rule: `None`.
 ///
 /// # Errors
 ///
 /// The rule that forbids the step and Polars' words, where the two dtypes have no supertype.
 #[must_use]
-pub fn unpivot_opaque_supertype(
+pub fn unpivot_string_supertype(
     held: &Dtype,
     next: &Dtype,
 ) -> Option<Result<Dtype, (Rule, String)>> {
-    opaque_supertype(Rule::UnpivotValuesShareADtype, held, next)
+    string_supertype(Rule::UnpivotValuesShareADtype, held, next)
 }
 
 /// The supertype of the dtypes `right` and `left` of a column that both tables of `update` hold,
 /// that of the second table first, as Python gives them to `coalesce`, where one of them is
 /// `Null`, `Binary`, `Categorical` or `Enum`; `None` where neither is, which the tables judge as
-/// `polars.coalesce` of the two. It is judged as [`unpivot_opaque_supertype`] judges two dtypes.
+/// `polars.coalesce` of the two. It is judged as [`unpivot_string_supertype`] judges two dtypes.
 ///
 /// # Errors
 ///
 /// The rule that forbids the step and Polars' words, where the two dtypes have no supertype.
 #[must_use]
-pub fn update_opaque_supertype(
+pub fn update_string_supertype(
     right: &Dtype,
     left: &Dtype,
 ) -> Option<Result<Dtype, (Rule, String)>> {
-    opaque_supertype(Rule::UpdateColumnsShareADtype, right, left)
+    string_supertype(Rule::UpdateColumnsShareADtype, right, left)
 }
 
-/// The rule that forbids `update` a column of both tables whose dtypes `right` and `left` hold
-/// `Struct`s of other field names, at the same place: Polars' `coalesce` refuses two such
-/// `Struct`s at schema resolution, at every depth of a `Struct`, a `List` or an `Array`, where
-/// `include_nulls` merges their fields. A `Struct` of no field takes the fields of the other, and
-/// `Null` the other dtype, at every depth.
+/// The rule that forbids `update` two columns that are `Struct`s, or lists or arrays of them, of
+/// other field names: Python takes the supertype of the two with `coalesce`, which Polars finds by
+/// the fields of both, and then refuses to put a `Struct` of other fields in the column it has
+/// planned, where the rows run, or gives the other table's columns in another order.
 #[must_use]
 pub fn forbids_update_fields(right: &Dtype, left: &Dtype) -> Option<(Rule, String)> {
     fn of_other_fields(right: &Dtype, left: &Dtype) -> bool {
@@ -2157,8 +2173,8 @@ pub fn forbids_update_fields(right: &Dtype, left: &Dtype) -> Option<(Rule, Strin
 }
 
 /// The supertype of `held` and `next` where one of them is `Null`, `Binary`, `Categorical` or
-/// `Enum`, and `rule` where the two have none.
-pub(super) fn opaque_supertype(
+/// `Enum`, or they hold categories that clash, and `rule` where the two have none.
+pub(super) fn string_supertype(
     rule: Rule,
     held: &Dtype,
     next: &Dtype,
@@ -2175,31 +2191,26 @@ pub(super) fn opaque_supertype(
             format!("failed to determine supertype of {held} and {next}"),
         ))
     };
-    // The supertype of a categorical or an enum and a dtype that is neither.
-    let with_other = |other: &Dtype| match other {
-        Dtype::String => Some(Ok(Dtype::String)),
+    if categories_clash(held, next) {
+        return Some(refused());
+    }
+    // The supertype of a `String`-like dtype `own` and another dtype: `String` for a `Categorical`
+    // and an `Enum`, `Binary` for a `Binary`.
+    let with_other = |own: &Dtype, other: &Dtype| match other {
         Dtype::Unclassified { .. } => None,
-        _ => Some(refused()),
-    };
-    // A `Binary` has a supertype with a `String`, which is a `Binary`, with its own dtype and with
-    // `Null`, and with no other dtype.
-    let with_binary = |other: &Dtype| match other {
-        Dtype::String | Dtype::Binary => Some(Ok(Dtype::Binary)),
-        Dtype::Unclassified { .. } => None,
-        _ => Some(refused()),
-    };
-    match (Opaque::of(held), Opaque::of(next)) {
-        (None, None) => match (held, next) {
-            (Dtype::Binary, other) | (other, Dtype::Binary) => with_binary(other),
-            _ => None,
-        },
-        (Some(first), Some(second)) => Some(if first == second {
-            Ok(held.clone())
+        Dtype::String => Some(Ok(if *own == Dtype::Binary {
+            Dtype::Binary
         } else {
-            refused()
-        }),
-        (Some(_), None) => with_other(next),
-        (None, Some(_)) => with_other(held),
+            Dtype::String
+        })),
+        other if other == own => Some(Ok(own.clone())),
+        _ => Some(refused()),
+    };
+    match (held, next) {
+        (own @ (Dtype::Categorical(_) | Dtype::Enum(_)), other)
+        | (other, own @ (Dtype::Categorical(_) | Dtype::Enum(_))) => with_other(own, other),
+        (Dtype::Binary, other) | (other, Dtype::Binary) => with_other(&Dtype::Binary, other),
+        _ => None,
     }
 }
 
@@ -2283,40 +2294,6 @@ pub fn forbids_sample_given(given: SampleGiven) -> Option<(Rule, String)> {
     })
 }
 
-/// A dtype the tables have no class of that a shift meets: `Categorical` and `Enum`, which
-/// Polars fills with strings and nulls and with a value of the same dtype, and with none other.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Opaque {
-    /// `Categorical`.
-    Categorical,
-    /// `Enum`.
-    Enum,
-}
-
-impl Opaque {
-    /// The dtype of the tables' no class that `dtype` is, if it is one of the two.
-    #[must_use]
-    pub fn of(dtype: &Dtype) -> Option<Self> {
-        match dtype {
-            Dtype::Unclassified { name, .. } => match name.as_str() {
-                "Categorical" => Some(Self::Categorical),
-                "Enum" => Some(Self::Enum),
-                _ => None,
-            },
-            _ => None,
-        }
-    }
-}
-
-/// What a shift shifts, as far as the rule reads it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Shifted {
-    /// A value of a class of the tables.
-    Class(Representative),
-    /// A value of a dtype of the tables' no class.
-    Opaque(Opaque),
-}
-
 /// What a shift is filled with, as far as the rule reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShiftFill<'a> {
@@ -2326,85 +2303,66 @@ pub enum ShiftFill<'a> {
     /// the class alone.
     Class(Representative),
     /// A value of a class of the tables, of which the caller holds the dtype with every part of it:
-    /// its time unit, time zone, width, precision, scale and fields. Its class is the dtype's.
+    /// its time unit, time zone, width, precision, scale, categories and fields. Its class is the
+    /// dtype's.
     Dtype(&'a Dtype),
-    /// A value of a dtype of the tables' no class.
-    Opaque(Opaque),
 }
 
-/// The rule that forbids `shift` the fill it is given beside what it shifts, if one does: the two
-/// have no supertype. Polars' development branch refuses such a pair at schema resolution, all but
-/// a struct shifted with a literal without an explicit dtype, an upcast it marks to raise an error
-/// in 3.0; Polars 2.2.0 does not refuse them at schema resolution, and refuses some, panics on some
-/// and gives a column for others at execution. A list, an array or a struct has one with a value of
-/// a class of the tables, which the tables judge, and with no literal without an explicit dtype;
-/// `Binary`, `Categorical` or `Enum` has one with `String`, `Null` and a value of its own dtype,
-/// and with no numeric, `Boolean`, `Decimal`, `Date`, `Time`, `Datetime`, `Duration`, `List`,
-/// `Array` or `Struct` dtype; and a value of such a dtype fills `String`, `Null` and its own dtype,
-/// and no other, a nested one included. The tables judge the other fills of a class beside a
-/// class.
+/// The rule that forbids `shift` the fill it is given beside what it shifts, a value of the class
+/// `shifted`, if one does: the two have no supertype. Polars' development branch refuses such a
+/// pair at schema resolution, all but a struct shifted with a literal without an explicit dtype, an
+/// upcast it marks to raise an error in 3.0; Polars 2.2.0 does not refuse them at schema
+/// resolution, and refuses some, panics on some and gives a column for others at execution. A list,
+/// an array or a struct has one with a value of a class of the tables, which the tables judge, and
+/// with no literal without an explicit dtype; `Binary`, `Categorical` or `Enum` has one with
+/// `String`, `Null` and a value of its own dtype, and with no numeric, `Boolean`, `Decimal`,
+/// `Date`, `Time`, `Datetime`, `Duration`, `List`, `Array` or `Struct` dtype; and a value of such a
+/// dtype fills `String`, `Null` and its own dtype, and no other, a nested one included. The tables
+/// judge the other fills of a class beside a class, and the categories of two of one class are the
+/// rule `categories-are-the-same`'s.
 ///
 /// The clause names the fill, which the case line does not show: a dtype is written with its time
 /// unit, time zone, width, precision and fields, and a class alone as Polars names the class.
 #[must_use]
-pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill<'_>) -> Option<(Rule, String)> {
-    // A dtype that has a supertype with its own, `String` and `Null` alone.
-    let own_string_or_null = |shifted: Shifted| {
+pub fn forbids_shift_fill(shifted: Representative, fill: ShiftFill<'_>) -> Option<(Rule, String)> {
+    // The dtypes that have a supertype with their own, `String` and `Null` alone.
+    let is_own = |class: Representative| {
         matches!(
-            shifted,
-            Shifted::Opaque(_) | Shifted::Class(Representative::Binary)
-        )
-    };
-    let nested_or_own_string_or_null = |shifted: Shifted| {
-        own_string_or_null(shifted)
-            || matches!(
-                shifted,
-                Shifted::Class(
-                    Representative::List(_) | Representative::Array(_) | Representative::Struct
-                )
-            )
-    };
-    let takes_any_dtype = |shifted: Shifted| {
-        matches!(
-            shifted,
-            Shifted::Class(Representative::String | Representative::Null)
+            class,
+            Representative::Binary | Representative::Categorical | Representative::Enum
         )
     };
     let refused = match fill {
-        ShiftFill::LiteralWithoutDtype => nested_or_own_string_or_null(shifted),
+        ShiftFill::LiteralWithoutDtype => {
+            is_own(shifted)
+                || matches!(
+                    shifted,
+                    Representative::List(_) | Representative::Array(_) | Representative::Struct
+                )
+        }
         ShiftFill::Class(_) | ShiftFill::Dtype(_) => {
             // A dtype that has no class is not one the tables judge, and the rule leaves it to
             // them.
             let class = match fill {
                 ShiftFill::Dtype(dtype) => Representative::of(dtype),
                 ShiftFill::Class(class) => Some(class),
-                ShiftFill::LiteralWithoutDtype | ShiftFill::Opaque(_) => None,
+                ShiftFill::LiteralWithoutDtype => None,
             };
             class.is_some_and(|class| {
-                if matches!(class, Representative::String | Representative::Null) {
-                    return false;
-                }
-                match shifted {
-                    Shifted::Class(Representative::Binary) => class != Representative::Binary,
-                    Shifted::Opaque(_) => true,
-                    shifted @ Shifted::Class(_) => {
-                        class == Representative::Binary && !takes_any_dtype(shifted)
-                    }
-                }
+                let takes_any =
+                    |class| matches!(class, Representative::String | Representative::Null);
+                !takes_any(class)
+                    && !takes_any(shifted)
+                    && (is_own(class) || is_own(shifted))
+                    && class != shifted
             })
         }
-        ShiftFill::Opaque(fill) => match shifted {
-            Shifted::Opaque(shifted) => shifted != fill,
-            shifted => !takes_any_dtype(shifted),
-        },
     };
     // The shifted dtype is the case's; the fill's is not, so the clause names it.
     let fill_words = match fill {
         ShiftFill::LiteralWithoutDtype => "a literal without an explicit dtype".to_owned(),
         ShiftFill::Class(class) => format!("`{}`", class.class_name()),
         ShiftFill::Dtype(dtype) => format!("`{}`", dtype_name(dtype)),
-        ShiftFill::Opaque(Opaque::Categorical) => "`Categorical`".to_owned(),
-        ShiftFill::Opaque(Opaque::Enum) => "`Enum`".to_owned(),
     };
     refused.then(|| {
         (
@@ -3234,6 +3192,9 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::SchemaColumnsAreInTheTable
         | Rule::TableColumnsAreInTheSchema
         | Rule::ShiftFillMeetsTheShiftedDtype
+        | Rule::CategoriesAreTheSame
+        | Rule::EnumLiteralIsACategory
+        | Rule::EnumFillTakesNoStringLiteral
         | Rule::KeptOrderNeedsKeysOfTheRows
         | Rule::LiteralBesideValuesInAGroup
         | Rule::LookupListIsTyped

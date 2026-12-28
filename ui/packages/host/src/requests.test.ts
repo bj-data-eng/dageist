@@ -142,6 +142,7 @@ const DTYPES = everyKind<DtypeView>()([
   { kind: 'datetime', timeUnit: 'us', timeZone: 'UTC' },
   { kind: 'datetime', timeUnit: 'ns', timeZone: null },
   { kind: 'duration', timeUnit: 'ms' },
+  { kind: 'enum', categories: ['open', 'closed'] },
   { kind: 'list', inner: { kind: 'simple', name: 'Int64' } },
 ]);
 

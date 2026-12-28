@@ -247,7 +247,7 @@ describe('the fits of candidates for a slot', () => {
   it('say that a candidate the tables cover no class of is not judged', () => {
     expect(decodeFits(fitsRoot).fits[4]).toEqual({
       kind: 'unjudged',
-      reason: 'the tables cover no class of the dtype Categorical',
+      reason: 'the tables cover no class of the dtype Object',
     });
   });
 

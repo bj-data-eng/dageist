@@ -1,6 +1,7 @@
 = - | measured | -
 Array(Int64) | - | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
 Binary | - | refused rows: casting from BinaryView to Float64 not supported
+Categorical Enum | - | refused rows: cannot cast categorical types to Float64
 Float16 Float32 | - | allowed {R} many
 Int* UInt* Float64 Boolean Decimal | - | allowed Float64 many
 List(Int64) | - | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')

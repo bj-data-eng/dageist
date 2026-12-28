@@ -1,6 +1,7 @@
 = - | measured | -
 Array(Int64) | - | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs')')
 Binary | - | refused rows: casting from BinaryView to Int64 not supported
+Categorical Enum | - | refused rows: cannot cast categorical types to Datetime('μs')
 Decimal | - | refused rows: casting from {R} to Datetime('μs') not supported
 Int* UInt* Float* Boolean Date Datetime DatetimeZoned Null | - | allowed Int64 many
 List(Int64) | - | refused rows: cannot cast List type (inner: 'Int64', to: 'Datetime('μs')')

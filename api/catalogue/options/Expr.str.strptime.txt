@@ -11,12 +11,24 @@
 * - Date Time | dtype=Boolean, ambiguous=null | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
 * - Date Time | dtype=Boolean, cache=false | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
 * - Date Time | dtype=Boolean, exact=false | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
+* - Date Time | dtype=Categorical | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
+* - Date Time | dtype=Categorical, ambiguous=earliest | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
+* - Date Time | dtype=Categorical, ambiguous=latest | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
+* - Date Time | dtype=Categorical, ambiguous=null | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
+* - Date Time | dtype=Categorical, cache=false | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
+* - Date Time | dtype=Categorical, exact=false | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
 * - Date Time | dtype=Duration(us) | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
 * - Date Time | dtype=Duration(us), ambiguous=earliest | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
 * - Date Time | dtype=Duration(us), ambiguous=latest | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
 * - Date Time | dtype=Duration(us), ambiguous=null | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
 * - Date Time | dtype=Duration(us), cache=false | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
 * - Date Time | dtype=Duration(us), exact=false | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
+* - Date Time | dtype=Enum | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
+* - Date Time | dtype=Enum, ambiguous=earliest | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
+* - Date Time | dtype=Enum, ambiguous=latest | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
+* - Date Time | dtype=Enum, ambiguous=null | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
+* - Date Time | dtype=Enum, cache=false | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
+* - Date Time | dtype=Enum, exact=false | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
 * - Date Time | dtype=Float16 | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
 * - Date Time | dtype=Float16, ambiguous=earliest | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
 * - Date Time | dtype=Float16, ambiguous=latest | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {Date, Datetime, Time}
@@ -155,12 +167,24 @@ Date | dtype=Boolean, ambiguous=latest | refused schema: strptime-dtype-is-a-tim
 Date | dtype=Boolean, ambiguous=null | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
 Date | dtype=Boolean, cache=false | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
 Date | dtype=Boolean, exact=false | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
+Date | dtype=Categorical | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
+Date | dtype=Categorical, ambiguous=earliest | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
+Date | dtype=Categorical, ambiguous=latest | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
+Date | dtype=Categorical, ambiguous=null | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
+Date | dtype=Categorical, cache=false | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
+Date | dtype=Categorical, exact=false | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
 Date | dtype=Duration(us) | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
 Date | dtype=Duration(us), ambiguous=earliest | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
 Date | dtype=Duration(us), ambiguous=latest | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
 Date | dtype=Duration(us), ambiguous=null | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
 Date | dtype=Duration(us), cache=false | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
 Date | dtype=Duration(us), exact=false | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
+Date | dtype=Enum | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
+Date | dtype=Enum, ambiguous=earliest | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
+Date | dtype=Enum, ambiguous=latest | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
+Date | dtype=Enum, ambiguous=null | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
+Date | dtype=Enum, cache=false | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
+Date | dtype=Enum, exact=false | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
 Date | dtype=Float16 | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
 Date | dtype=Float16, ambiguous=earliest | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
 Date | dtype=Float16, ambiguous=latest | refused schema: strptime-dtype-is-a-time: `dtype` must be of type {{R}, Datetime, Time}
@@ -299,12 +323,24 @@ Time | dtype=Boolean, ambiguous=latest | refused schema: strptime-dtype-is-a-{r}
 Time | dtype=Boolean, ambiguous=null | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
 Time | dtype=Boolean, cache=false | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
 Time | dtype=Boolean, exact=false | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
+Time | dtype=Categorical | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
+Time | dtype=Categorical, ambiguous=earliest | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
+Time | dtype=Categorical, ambiguous=latest | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
+Time | dtype=Categorical, ambiguous=null | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
+Time | dtype=Categorical, cache=false | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
+Time | dtype=Categorical, exact=false | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
 Time | dtype=Duration(us) | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
 Time | dtype=Duration(us), ambiguous=earliest | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
 Time | dtype=Duration(us), ambiguous=latest | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
 Time | dtype=Duration(us), ambiguous=null | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
 Time | dtype=Duration(us), cache=false | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
 Time | dtype=Duration(us), exact=false | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
+Time | dtype=Enum | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
+Time | dtype=Enum, ambiguous=earliest | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
+Time | dtype=Enum, ambiguous=latest | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
+Time | dtype=Enum, ambiguous=null | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
+Time | dtype=Enum, cache=false | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
+Time | dtype=Enum, exact=false | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
 Time | dtype=Float16 | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
 Time | dtype=Float16, ambiguous=earliest | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}
 Time | dtype=Float16, ambiguous=latest | refused schema: strptime-dtype-is-a-{r}: `dtype` must be of type {Date, Datetime, {R}}

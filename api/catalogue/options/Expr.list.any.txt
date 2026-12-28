@@ -3,6 +3,8 @@
 * - List(*) | ignore_nulls=true | refused schema: list.agg operation not supported for dtype `{r}`
 List(Binary) | ignore_nulls=false | refused rows: casting from BinaryView to Boolean not supported
 List(Binary) | ignore_nulls=true | refused rows: casting from BinaryView to Boolean not supported
+List(Categorical) | ignore_nulls=false | refused schema: expected boolean input for 'any()' (got cat)
+List(Categorical) | ignore_nulls=true | refused schema: expected boolean input for 'any_ignore_nulls()' (got cat)
 List(Date) | ignore_nulls=false | refused schema: expected boolean input for 'any()' (got date)
 List(Date) | ignore_nulls=true | refused schema: expected boolean input for 'any_ignore_nulls()' (got date)
 List(Datetime) | ignore_nulls=false | refused schema: expected boolean input for 'any()' (got datetime[μs])
@@ -11,6 +13,8 @@ List(DatetimeZoned) | ignore_nulls=false | refused schema: expected boolean inpu
 List(DatetimeZoned) | ignore_nulls=true | refused schema: expected boolean input for 'any_ignore_nulls()' (got datetime[μs, UTC])
 List(Duration) | ignore_nulls=false | refused schema: expected boolean input for 'any()' (got duration[μs])
 List(Duration) | ignore_nulls=true | refused schema: expected boolean input for 'any_ignore_nulls()' (got duration[μs])
+List(Enum) | ignore_nulls=false | refused schema: expected boolean input for 'any()' (got enum)
+List(Enum) | ignore_nulls=true | refused schema: expected boolean input for 'any_ignore_nulls()' (got enum)
 List(Int*) List(UInt*) List(Float*) List(Boolean) List(Null) List(Decimal) | ignore_nulls=false | allowed Boolean many
 List(Int*) List(UInt*) List(Float*) List(Boolean) List(Null) List(Decimal) | ignore_nulls=true | allowed Boolean many
 List(String) | ignore_nulls=false | refused rows: casting from Utf8View to Boolean not supported

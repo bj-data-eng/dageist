@@ -6,6 +6,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use polars::prelude::{DataFrame, DataType, LazyFrame, PolarsError};
 
 use dageist_catalog::allowed::table::{Outcome, Produces, Reason, ResultLength};
+use dageist_catalog::allowed::without_the_measuring_frame;
 use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
 use dageist_engine_contract::BuildError;
 use dageist_engine_contract::Stage;
@@ -57,13 +58,24 @@ fn without_lengths(text: &str) -> String {
 
 /// Polars' reason, as the tables keep it: its message without the plan and the
 /// expression it adds after a blank line, with each run of whitespace a single
-/// space, no counter of temporary columns and no lengths of arguments that
-/// differ. Nothing in it is an address or a time.
+/// space, no counter of temporary columns, no lengths of arguments that
+/// differ and no `Categorical` or `Enum` value. Nothing in it is an address, a
+/// time or a code that the categories of the process decide.
 pub(super) fn normalised(message: &str) -> String {
     let head = message.split("\n\n").next().unwrap_or_default();
-    without_lengths(&without_counters(
+    without_a_categorical_value(without_lengths(&without_counters(
         &head.split_whitespace().collect::<Vec<_>>().join(" "),
-    ))
+    )))
+}
+
+/// `message` without a `Categorical` or an `Enum` value that Polars debugs, as its code and the
+/// size of the mapping of the process, which the columns made before it decide.
+fn without_a_categorical_value(message: String) -> String {
+    if message.contains(": CategoricalOwned(") || message.contains(": EnumOwned(") {
+        without_the_measuring_frame(&message).into_owned()
+    } else {
+        message
+    }
 }
 
 fn polars_reason(stage: Stage, error: &PolarsError) -> Reason {
@@ -221,5 +233,12 @@ fn the_lengths_of_arguments_that_differ_are_not_kept_in_a_reason() {
     assert_eq!(
         normalised("have different lengths (never closed"),
         "have different lengths (never closed"
+    );
+    assert_eq!(
+        normalised(
+            "invalid value of 'n' in shift: EnumOwned(2, CategoricalMapping { max_categories: 7, \
+             upper_bound: 7 })"
+        ),
+        "invalid value of 'n' in shift"
     );
 }

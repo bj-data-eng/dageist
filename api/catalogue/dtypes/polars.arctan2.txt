@@ -1,24 +1,28 @@
 = x | measured | measured
-* - List(*) Float16 Float32 Binary Struct Array(Int64) | * - List(*) Binary Struct Array(Int64) | allowed Float64 many
-* - List(*) Float16 Float32 Binary Struct Array(Int64) | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
-* - List(*) Float16 Float32 Binary Struct Array(Int64) | Binary | refused rows: casting from BinaryView to Float64 not supported
-* - List(*) Float16 Float32 Binary Struct Array(Int64) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
-* - List(*) Float16 Float32 Binary Struct Array(Int64) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+* - List(*) Float16 Float32 Binary Categorical Enum Struct Array(Int64) | * - List(*) Binary Categorical Enum Struct Array(Int64) | allowed Float64 many
+* - List(*) Float16 Float32 Binary Categorical Enum Struct Array(Int64) | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+* - List(*) Float16 Float32 Binary Categorical Enum Struct Array(Int64) | Binary | refused rows: casting from BinaryView to Float64 not supported
+* - List(*) Float16 Float32 Binary Categorical Enum Struct Array(Int64) | Categorical Enum | refused rows: cannot cast categorical types to Float64
+* - List(*) Float16 Float32 Binary Categorical Enum Struct Array(Int64) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+* - List(*) Float16 Float32 Binary Categorical Enum Struct Array(Int64) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
 * - Struct | Struct | refused rows: angle-is-not-of-a-struct: `x` `Struct`
 Array(Int64) | * - Struct | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
 Binary | * - Struct | refused rows: casting from BinaryView to Float64 not supported
-Float16 Float32 | * - List(*) Binary Struct Array(Int64) | allowed {R} many
+Categorical Enum | * - Struct | refused rows: cannot cast categorical types to Float64
+Float16 Float32 | * - List(*) Binary Categorical Enum Struct Array(Int64) | allowed {R} many
 Float16 Float32 | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: '{R}')
 Float16 Float32 | Binary | refused rows: casting from BinaryView to {R} not supported
+Float16 Float32 | Categorical Enum | refused rows: cannot cast categorical types to {R}
 Float16 Float32 | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: '{R}')
 Float16 Float32 | List(String) | refused rows: cannot cast List type (inner: 'String', to: '{R}')
 List(Int64) | * - Struct | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
 List(String) | * - Struct | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
 Struct | * | refused rows: angle-is-not-of-a-struct: `y` `Struct`
 = y | - | measured
-- | * - List(*) Float16 Float32 Binary Struct Array(Int64) | allowed Float64 many
+- | * - List(*) Float16 Float32 Binary Categorical Enum Struct Array(Int64) | allowed Float64 many
 - | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
 - | Binary | refused rows: casting from BinaryView to Float64 not supported
+- | Categorical Enum | refused rows: cannot cast categorical types to Float64
 - | Float16 Float32 | allowed {A} many
 - | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
 - | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')

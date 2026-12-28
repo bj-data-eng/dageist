@@ -27,6 +27,7 @@
 
 mod arguments;
 mod asof;
+mod categories;
 mod conditions;
 pub(super) mod counts;
 mod expressions;
@@ -53,7 +54,7 @@ use dageist_engine_contract::{Dtype, EngineError};
 
 use crate::allowed::{After, ConditionState, Ending, Fields, InsertionPoint, Verdict};
 use dageist_catalog::allowed::{
-    Context, ContextPosition, Count, LiteralWithoutDtype, Opaque, Representative, ResultLength,
+    Context, ContextPosition, Count, LiteralWithoutDtype, Representative, ResultLength,
 };
 use dageist_engine_contract::Refusal;
 
@@ -319,6 +320,9 @@ impl Step {
             patterns,
             group_keys: Some(Vec::new()),
             zones: Vec::new(),
+            categoricals: Vec::new(),
+            strings: Vec::new(),
+            condition_categories: None,
             fieldsets: Vec::new(),
             gave_no_expression: 0,
             expression_depth: 0,
@@ -328,6 +332,7 @@ impl Step {
             repeated_comparisons: 0,
             keyed_unnests: 0,
             on_of_other: None,
+            ons_of_other: Vec::new(),
             names: Vec::new(),
             fulls: Vec::new(),
             written: Vec::new(),
@@ -380,6 +385,7 @@ impl Step {
         walker.nan_test_columns()?;
         walker.quantile_share(&given)?;
         walker.asof_join(&given)?;
+        walker.join_categories(&given);
         walker.run_over_columns()?;
         walker.reshape_columns()?;
         walker.gather_indices();
@@ -511,9 +517,11 @@ struct Operand {
     /// The dtype it is in full, where it is a column read, a typed value or a call that gathers
     /// expressions into a list or an array as it is, which no call that follows it keeps.
     full: Option<FullAt>,
-    /// The dtype of no class of the tables it is, where it is a column of one, or one value of it
-    /// that the calls that give back the dtype they follow took: a categorical or an enum.
-    opaque: Option<Opaque>,
+    /// The categories of the `Categorical` or the `Enum` it is, or that the lists and arrays it
+    /// is of hold, where the walk knows them.
+    categories: Option<CategoriesAt>,
+    /// The string literal it is, where it is one to Polars.
+    string: Option<StringAt>,
     /// The dtype in full of a value of no class of the tables, where the walk carries it: a
     /// column, what `exclude` leaves or a field read of a `Struct`, and what `implode` and the
     /// calls that give the dtype they follow make of one of these.
@@ -531,6 +539,15 @@ struct Operand {
 /// an operand carries is this handle, which can be copied.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct FullAt(usize);
+
+/// The categories of a `Categorical` or an `Enum` that the walk holds once, by their index in the
+/// list, as it holds a time zone by its name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct CategoriesAt(usize);
+
+/// A string literal that the walk holds, by its index in the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct StringAt(usize);
 
 /// The name an expression is written under that the walk holds, by its index in the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -594,9 +611,10 @@ struct Around<'a> {
     zone: Option<Zone>,
     /// The fields of the struct the method follows, where they are known.
     fields: Option<FieldsAt>,
-    /// The dtype of no class of the tables that the method follows, where it is a column read as
-    /// it is: a categorical or an enum.
-    opaque: Option<Opaque>,
+    /// The categories of the value the method follows, where the walk knows them.
+    categories: Option<CategoriesAt>,
+    /// The string literal the method follows, where it follows one that is a literal to Polars.
+    string: Option<StringAt>,
     /// The dtype in full of the value the method follows, where it is the root of the expression
     /// and its arguments decide it: a column or a typed literal.
     received: Option<&'a Dtype>,
@@ -650,6 +668,8 @@ enum Cur {
         /// The fields of each value, where it is a struct whose fields are known, in the order of
         /// `values`.
         structs: Vec<Option<Fields>>,
+        /// The categories and the string literal of each value, in the order of `values`.
+        read: Vec<(Option<CategoriesAt>, Option<StringAt>)>,
         /// Whether every predicate and value so far gives a scalar, which a condition of them
         /// gives too.
         scalar: bool,
@@ -697,6 +717,12 @@ struct Walker<'a> {
     not_known: Option<String>,
     /// The names of the zones the walk has met, which a [`Zone::Named`] points into.
     zones: Vec<String>,
+    /// The categories the walk has met, which a [`CategoriesAt`] points into.
+    categoricals: Vec<Dtype>,
+    /// The string literals the walk has met, which a [`StringAt`] points into.
+    strings: Vec<categories::Written>,
+    /// The categories that the condition whose last call was just walked gives.
+    condition_categories: Option<CategoriesAt>,
     /// The fields of the structs the walk has met, which a [`FieldsAt`] points into.
     fieldsets: Vec<Fields>,
     /// How many expressions gave no expression: an unnest of a struct that has no field.
@@ -726,6 +752,9 @@ struct Walker<'a> {
     /// What the `on` of a join gives where it is walked against the other table, which the
     /// arguments the step is given do not say.
     on_of_other: Option<Operand>,
+    /// Every expression of a join's `on` as the other table reads it, whose categories are held to
+    /// those of the expressions as the step's own table reads them.
+    ons_of_other: Vec<Operand>,
     /// The names the walk has met expressions written under, which a [`NameAt`] points into.
     names: Vec<String>,
     /// The dtypes in full the walk has met, which a [`FullAt`] points into.

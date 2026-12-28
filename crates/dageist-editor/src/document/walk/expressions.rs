@@ -1,6 +1,7 @@
 //! Walking an expression: its root, then each method after it.
 
 use super::arguments::option_words;
+use super::categories;
 use super::conditions::{
     array_widths, arrays_of_other_widths, literal_of_all, structs_of_other_fields, unify,
 };
@@ -34,8 +35,8 @@ use super::time::{
     is_folded_into_a_literal, range_class, unit_after, unit_of,
 };
 use super::{
-    Around, Cur, FieldsAt, NameAt, Operand, Taken, Valued, WalkedCall, WalkedExpression, Walker,
-    Zone,
+    Around, CategoriesAt, Cur, FieldsAt, NameAt, Operand, Taken, Valued, WalkedCall,
+    WalkedExpression, Walker, Zone,
 };
 use crate::allowed;
 use crate::allowed::{
@@ -45,7 +46,7 @@ use crate::document::model::admitted_entry;
 use crate::document::ranges::{Made, made_by, refused_for_each_row};
 use dageist_catalog::allowed::table::{coerces, coerces_to_supertype};
 use dageist_catalog::allowed::{
-    Context, Count, Inner, LiteralWithoutDtype, Nested, Opaque, Outer, Receiver, Representative,
+    Context, Count, Inner, LiteralWithoutDtype, Nested, Outer, Receiver, Representative,
     ResultDtype, ResultLength, adapted_dtype, adapts_to_numeric_only, dtype_name, format_refusal,
     is_about_counts, is_count, is_left_unresolved, is_numeric, is_refused_as_a_count, is_required,
     keeps_its_dtype, key_count_rule, operand_adapts, receiver_beside, refusal_of_a_connected_list,
@@ -144,7 +145,8 @@ impl Walker<'_> {
             decimal: None,
             fields: None,
             full: None,
-            opaque: None,
+            categories: None,
+            string: None,
             carried: None,
             name: None,
             gives_none: false,
@@ -180,6 +182,7 @@ impl Walker<'_> {
         let all_root_arguments = root_arguments.clone();
         if !root_given_none && let Root::Call(root) = expression.root() {
             root_arguments = without_what_is_left_out(root, root_arguments);
+            self.adapt_string_literals(root.entry_id(), None, &mut root_arguments);
         }
         self.record_a_value_without_dtype(&root_arguments);
         let Some(context) = context else {
@@ -572,14 +575,18 @@ impl Walker<'_> {
                     verdict = Verdict::Refused(refusal);
                 }
                 // What these functions give is the dtype of the column the table holds, or the one
-                // the call is given, in full: the unit, the zone, the precision and the elements of
-                // a list or an array that the class of the tables does not say.
+                // or the `schema` the call is given, in full: the unit, the zone, the precision and
+                // the elements of a list or an array that the class of the tables
+                // does not say.
                 if let Verdict::Allowed(allowance) = &verdict
                     && matches!(
                         root.entry_id(),
                         "polars.row_index"
                             | "polars.ones"
                             | "polars.zeros"
+                            | "polars.repeat"
+                            | "polars.int_range"
+                            | "polars.struct"
                             | "polars.all"
                             | "polars.exclude"
                             | "polars.first"
@@ -617,6 +624,14 @@ impl Walker<'_> {
                 }
                 if let Some(refusal) = self.refused_in_a_join(root, context)? {
                     verdict = Verdict::Refused(refusal);
+                }
+                // Values of categories that clash have no supertype, and a `coalesce` of an `Enum`
+                // takes no string literal.
+                if verdict.is_allowed()
+                    && let Some((rule, said)) =
+                        self.categories_of_function_refused(root, &all_root_arguments)
+                {
+                    verdict = Verdict::Refused(rule_refusal_because(rule, &said));
                 }
                 match &verdict {
                     Verdict::Refused(refusal) => self.refuse(refusal, false),
@@ -675,6 +690,7 @@ impl Walker<'_> {
                                 zones: Vec::new(),
                                 widths: Vec::new(),
                                 structs: Vec::new(),
+                                read: Vec::new(),
                                 scalar: !self.constrains_a_window_key(root, context)
                                     && root_arguments.iter().all(|(_, operand)| {
                                         !operand.known
@@ -907,10 +923,14 @@ impl Walker<'_> {
             Root::Call(root) => self.root_decimal(root),
             _ => None,
         };
-        let mut opaque_of_start = match expression.root() {
-            Root::Call(root) => self.root_opaque(root),
-            _ => None,
-        };
+        // The categories of the value the expression has so far, and the string literal it is,
+        // where it is one to Polars.
+        let mut string = self.root_string(expression.root())?;
+        let offered = self.root_categories(expression.root(), &root_arguments);
+        if let Some(root) = calls.first_mut() {
+            self.told_categories(root, offered);
+        }
+        let mut categories = self.categories_of_value(&cur, calls.first());
         // The dtype in full of the value the expression has so far, where the walk carries it. A
         // function that makes a `Struct` of a value of no class has no class itself, and is
         // carried by its fields.
@@ -995,7 +1015,11 @@ impl Walker<'_> {
                     Some(Dtype::Decimal(precision, scale)) => Some((*precision, *scale)),
                     _ => None,
                 };
-                opaque_of_start = excluded.dtype.as_ref().and_then(Opaque::of);
+                categories = excluded
+                    .dtype
+                    .as_ref()
+                    .and_then(|dtype| self.hold_categories(dtype));
+                string = None;
                 carried.clone_from(&excluded.dtype);
                 fields = excluded
                     .dtype
@@ -1021,7 +1045,13 @@ impl Walker<'_> {
                 self.path.pop();
                 continue;
             }
-            let arguments = without_what_is_left_out(method, arguments);
+            let mut arguments = without_what_is_left_out(method, arguments);
+            let receiver_class = match &cur {
+                Cur::Value { dtype, .. } => *dtype,
+                _ => None,
+            };
+            self.adapt_string_literals(method.entry_id(), receiver_class, &mut arguments);
+            self.strings_of_a_strict_replacement(method, &mut arguments);
             self.record_a_value_without_dtype(&arguments);
             if let Some((_, operand)) = arguments.iter().find(|(name, _)| name == "statement") {
                 values_adapt_as.push((operand.dtype, operand.adapts_as));
@@ -1034,10 +1064,6 @@ impl Walker<'_> {
                 );
             }
             let follows_dynamic = dynamic;
-            let receiver_class = match &cur {
-                Cur::Value { dtype, .. } => *dtype,
-                _ => None,
-            };
             // The first method follows the root, and a later one what a call gives.
             let receiver_literal_without_dtype = adapts_as.filter(|literal| {
                 at == 0 || is_followed_as_a_literal(admitted_entry(method), *literal, &arguments)
@@ -1097,7 +1123,9 @@ impl Walker<'_> {
                 }
                 _ => None,
             };
-            let (next, walked_call) = self.method(
+            let made = self.categories_after(method, receiver_class, categories, &arguments);
+            self.condition_categories = None;
+            let (next, mut walked_call) = self.method(
                 method,
                 &arguments,
                 context,
@@ -1115,7 +1143,8 @@ impl Walker<'_> {
                     widened,
                     zone,
                     fields,
-                    opaque: opaque_of_start.filter(|_| at == excludes),
+                    categories,
+                    string,
                     from_a_list,
                     received: received.as_ref(),
                     carried: carried.as_ref(),
@@ -1130,6 +1159,11 @@ impl Walker<'_> {
                     reads_no_column: root == RootName::Absent,
                 },
             )?;
+            let held = self.condition_categories.take().or(made);
+            self.told_categories(&mut walked_call, held);
+            self.told_imploded_struct(method, &mut walked_call, fields, carried.as_ref());
+            categories = self.categories_of_value(&next, Some(&walked_call));
+            string = Walker::string_after(method, string);
             // What a call gives of such literals has a dtype of its own, and so does the root where
             // the call after it was not asked.
             let walked_call = match (receiver_class, receiver_result_length) {
@@ -1310,7 +1344,37 @@ impl Walker<'_> {
         // A condition that has no `otherwise` and holds a numeric literal without an explicit dtype
         // beside a value of another dtype has no dtype to give, and Polars may find none for the
         // two.
+        // A condition of categoricals and enums that ends without `otherwise` gives what Polars
+        // makes of its values and a null, which may refuse it.
+        let mut condition_categories: Option<(Option<Representative>, Option<CategoriesAt>)> = None;
+        if let Cur::Condition {
+            values,
+            read,
+            structs,
+            ..
+        } = &cur
+        {
+            match self.folded(values, read, structs, false) {
+                Some(Ok((class, held))) => {
+                    // What a condition of dtypes that the walk knows no supertype of gives, or
+                    // whether Polars finds one, is not known.
+                    if class.is_none() && !matches!(last_end, Some(Ending::Refused(_))) {
+                        last_end = Some(Ending::NotKnown(Unknown::TheResultsDtype));
+                    }
+                    let held = held.and_then(|held| self.hold_categories(&held));
+                    condition_categories =
+                        Some((class, categories::held_by_the_class(class, held)));
+                }
+                Some(Err((rule, said))) => {
+                    let refusal = rule_refusal_because(rule, &said);
+                    self.refuse(&refusal, false);
+                    last_end = Some(Ending::Refused(refusal));
+                }
+                None => {}
+            }
+        }
         if let Cur::Condition { values, .. } = &cur
+            && condition_categories.is_none()
             && unify(values).is_none()
             && values.iter().any(|(_, literal)| literal.is_some())
             && !matches!(last_end, Some(Ending::Refused(_)))
@@ -1569,11 +1633,8 @@ impl Walker<'_> {
                 decimal,
                 fields,
                 full,
-                opaque: if dtype.is_none() {
-                    self.kept_opaque(expression)
-                } else {
-                    None
-                },
+                categories,
+                string,
                 carried: carried.filter(|_| dtype.is_none()),
                 name: name_at,
                 gives_none: false,
@@ -1587,7 +1648,10 @@ impl Walker<'_> {
                 values_scalar,
                 ..
             } => Operand {
-                dtype: unify(&values),
+                dtype: match condition_categories {
+                    Some((class, _)) => class,
+                    None => unify(&values),
+                },
                 literal_without_dtype: None,
                 adapts_as: literal_of_all(&values),
                 dynamic,
@@ -1614,7 +1678,8 @@ impl Walker<'_> {
                 decimal: None,
                 fields: None,
                 full: None,
-                opaque: None,
+                categories: condition_categories.and_then(|(_, held)| held),
+                string: None,
                 carried: None,
                 name: name_at,
                 gives_none: false,
@@ -1719,11 +1784,13 @@ impl Walker<'_> {
             output_name,
             null_kept,
             received,
+            categories: receiver_categories,
             ..
         } = around;
         // What the call says of a struct: the fields it follows, the names and integers it is
         // given.
         let fields_followed: Option<Fields> = fields.map(|at| self.fieldsets[at.0].clone());
+        let followed_categories: Option<Dtype> = self.categories_at(receiver_categories).cloned();
         let entry = admitted_entry(method);
         let names = names(method, entry);
         let integer_arguments = integers(method, entry);
@@ -2154,6 +2221,7 @@ impl Walker<'_> {
                     .following(unit)
                     .following_width(width)
                     .following_fields(fields_followed.as_ref())
+                    .following_categories(followed_categories.as_ref())
                     .with_names(&names)
                     .with_integers(&integer_arguments)
                     .with_floats(&floats)
@@ -2307,11 +2375,31 @@ impl Walker<'_> {
                 });
         // A condition that ends gives the dtype its values have, when they
         // have one.
+        let statement_read = (
+            statement.and_then(|operand| operand.categories),
+            statement.and_then(|operand| operand.string),
+        );
         let gives = match (&cur, entry.id().as_str()) {
-            (Cur::Condition { values, .. }, "Then.otherwise" | "ChainedThen.otherwise") => {
+            (
+                Cur::Condition {
+                    values,
+                    read,
+                    structs,
+                    ..
+                },
+                "Then.otherwise" | "ChainedThen.otherwise",
+            ) => {
                 let mut all = values.clone();
                 all.push(statement_class);
-                unify(&all)
+                let mut held = read.clone();
+                held.push(statement_read);
+                let mut fields = structs.clone();
+                fields.push(self.fields_of(statement.as_ref()));
+                match self.folded(&all, &held, &fields, true) {
+                    Some(Ok((class, _))) => class,
+                    Some(Err(_)) => None,
+                    None => unify(&all),
+                }
             }
             _ => None,
         };
@@ -2346,6 +2434,7 @@ impl Walker<'_> {
                     decimal,
                     width,
                     fields,
+                    categories: receiver_categories,
                 };
                 let result = self.reshaped_result(*class, received, parts, &dimensions);
                 let into_arrays = dimensions.len() > 1;
@@ -2387,6 +2476,7 @@ impl Walker<'_> {
             .following(unit)
             .following_width(width)
             .following_fields(fields_followed.as_ref())
+            .following_categories(followed_categories.as_ref())
             .with_names(&names)
             .with_integers(&integer_arguments)
             .with_floats(&floats)
@@ -2440,6 +2530,7 @@ impl Walker<'_> {
                             decimal,
                             width,
                             fields,
+                            categories: receiver_categories,
                         },
                     )
                 });
@@ -2757,6 +2848,7 @@ impl Walker<'_> {
                     mut zones,
                     mut widths,
                     mut structs,
+                    mut read,
                     scalar,
                     values_scalar,
                     known,
@@ -2818,6 +2910,7 @@ impl Walker<'_> {
                         zones.push(statement.and_then(|operand| operand.zone));
                         widths.push(statement.and_then(|operand| operand.width));
                         structs.push(self.fields_of(statement.as_ref()));
+                        read.push(statement_read);
                         ConditionState::Then
                     }
                     "ChainedWhen.then" => {
@@ -2825,6 +2918,7 @@ impl Walker<'_> {
                         zones.push(statement.and_then(|operand| operand.zone));
                         widths.push(statement.and_then(|operand| operand.width));
                         structs.push(self.fields_of(statement.as_ref()));
+                        read.push(statement_read);
                         ConditionState::ChainedThen
                     }
                     "Then.when" | "ChainedThen.when" => ConditionState::ChainedWhen,
@@ -2832,6 +2926,7 @@ impl Walker<'_> {
                         values.push(statement_class);
                         widths.push(statement.and_then(|operand| operand.width));
                         structs.push(self.fields_of(statement.as_ref()));
+                        read.push(statement_read);
                         // Structs of other fields that are the values of a condition are cast to
                         // their supertype, which Polars refuses or not by what the fields are.
                         if structs_of_other_fields(&values, &structs) {
@@ -2858,7 +2953,32 @@ impl Walker<'_> {
                         if !known {
                             self.without_dtype.push(self.here());
                         }
-                        let dtype = if known { unify(&values) } else { None };
+                        let folded = self.folded(&values, &read, &structs, true);
+                        if let Some(Err((rule, said))) = &folded {
+                            let refusal = rule_refusal_because(*rule, said);
+                            self.refuse(&refusal, false);
+                            return Ok((
+                                Cur::Dead,
+                                WalkedCall {
+                                    follows: walked_call.follows,
+                                    verdict: Some(Verdict::Refused(refusal)),
+                                },
+                            ));
+                        }
+                        let dtype = match folded {
+                            Some(Ok((class, held))) if known => {
+                                self.condition_categories =
+                                    held.and_then(|held| self.hold_categories(&held));
+                                // What a condition of dtypes that the walk knows no supertype of
+                                // gives, or whether Polars finds one, is not known.
+                                if class.is_none() {
+                                    *last_end = Some(Ending::NotKnown(Unknown::TheResultsDtype));
+                                }
+                                class
+                            }
+                            _ if known => unify(&values),
+                            _ => None,
+                        };
                         let (result_length, count) = if broadcast_length.0 == ResultLength::Counted
                         {
                             broadcast_length
@@ -2935,6 +3055,7 @@ impl Walker<'_> {
                     zones,
                     widths,
                     structs,
+                    read,
                     scalar,
                     values_scalar,
                     known,
@@ -3355,7 +3476,8 @@ mod tests {
             decimal: None,
             fields: None,
             full: None,
-            opaque: None,
+            categories: None,
+            string: None,
             carried: None,
             name: None,
             gives_none: false,

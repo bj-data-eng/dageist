@@ -1,5 +1,8 @@
 use dageist_engine_contract::wire::{ModelError, WireDocumentDtype, WireDtype, WireSchema};
-use dageist_engine_contract::{DocumentDtype, Dtype, Field, Schema, TimeUnit, TimeZonePolicy};
+use dageist_engine_contract::{
+    CategoricalPhysical, Categories, DocumentDtype, Dtype, EnumCategories, Field, Schema, TimeUnit,
+    TimeZonePolicy,
+};
 use serde_json::{Value, json};
 
 #[test]
@@ -59,6 +62,13 @@ fn remaining_dtype_leaves_round_trip() {
         Dtype::Float64,
         Dtype::String,
         Dtype::Binary,
+        Dtype::Categorical(Categories::global()),
+        Dtype::Categorical(Categories::new("n", "ns", CategoricalPhysical::UInt8)),
+        Dtype::Enum(EnumCategories::listed_of(vec![
+            "a".to_owned(),
+            "b".to_owned(),
+        ])),
+        Dtype::Enum(EnumCategories::unlisted(70_000, [7; 32])),
         Dtype::Boolean,
         Dtype::Null,
         Dtype::Date,

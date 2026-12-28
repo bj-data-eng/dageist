@@ -3,6 +3,7 @@
 
 mod asof;
 mod business_day_count;
+mod categories;
 mod clauses;
 mod concat;
 mod counted;
@@ -48,6 +49,7 @@ mod support;
 mod syntax;
 mod temporals_walked;
 mod time_zone_policy;
+mod told_categories;
 mod walk;
 mod week_mask;
 mod windows;

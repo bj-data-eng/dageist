@@ -1,15 +1,19 @@
 = - | all | -
-* - List(*) Datetime DatetimeZoned Duration Struct Array(Datetime) Array(DatetimeZoned) Array(Duration) | - | refused schema: expected List data type for list operation, got: {R}
+* - List(*) Enum Datetime DatetimeZoned Duration Struct Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | - | refused schema: expected List data type for list operation, got: {R}
 Array(Datetime) | - | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)
 Array(DatetimeZoned) | - | refused schema: expected List data type for list operation, got: Array(Datetime('μs', 'UTC'), 2)
 Array(Duration) | - | refused schema: expected List data type for list operation, got: Array(Duration('μs'), 2)
+Array(Enum) | - | refused schema: expected List data type for list operation, got: Array(Enum([...]), 2)
 Datetime | - | refused schema: expected List data type for list operation, got: Datetime('μs')
 DatetimeZoned | - | refused schema: expected List data type for list operation, got: Datetime('μs', 'UTC')
 Duration | - | refused schema: expected List data type for list operation, got: Duration('μs')
+Enum | - | refused schema: expected List data type for list operation, got: {R}([...])
 List(Binary) | - | refused rows: the schema says Binary and the rows give Float64
+List(Categorical) | - | refused rows: the schema says Categorical and the rows give Float64
 List(Date) List(Datetime) | - | refused rows: the schema says Datetime(us) and the rows give Float64
 List(DatetimeZoned) | - | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
 List(Duration) | - | refused schema: operation `std` is not supported for `duration[μs]`
+List(Enum) | - | refused rows: the schema says Enum and the rows give Float64
 List(Float16) | - | allowed Float16 many
 List(Float32) | - | allowed Float32 many
 List(Int*) List(UInt*) List(Float64) List(Boolean) List(Decimal) | - | allowed Float64 many

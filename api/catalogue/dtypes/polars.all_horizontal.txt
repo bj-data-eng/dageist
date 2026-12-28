@@ -1,13 +1,15 @@
 = exprs | -, measured | measured
-- Boolean Null | String Struct | refused rows: casting from Utf8View to Boolean not supported
+- String Boolean Null Struct Decimal | Struct | refused rows: casting from Utf8View to Boolean not supported
+- String Categorical Enum Boolean Null Struct | String | refused rows: casting from Utf8View to Boolean not supported
 Array(Int64) | * | refused rows: cannot cast Array type (inner: 'Int64', to: 'Boolean')
 Binary | * | refused rows: casting from BinaryView to Boolean not supported
+Categorical Enum | * - String | refused rows: cannot cast categorical types to Boolean
 Date Time | * | refused rows: casting from {R} to Boolean not supported
 Datetime | * | refused rows: casting from Datetime('μs') to Boolean not supported
 DatetimeZoned | * | refused rows: casting from Datetime('μs', 'UTC') to Boolean not supported
-Decimal | Struct | refused rows: casting from Utf8View to Boolean not supported
 Duration | * | refused rows: casting from Duration('μs') to Boolean not supported
 Int* UInt* Float* - Boolean Null Decimal | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Boolean')
+Int* UInt* Float* - Boolean Null Decimal | Categorical Enum | refused rows: cannot cast categorical types to Boolean
 Int* UInt* Float* - Boolean Null Decimal | Date | refused rows: casting from Date to Boolean not supported
 Int* UInt* Float* - Boolean Null Decimal | Datetime | refused rows: casting from Datetime('μs') to Boolean not supported
 Int* UInt* Float* - Boolean Null Decimal | DatetimeZoned | refused rows: casting from Datetime('μs', 'UTC') to Boolean not supported
@@ -21,7 +23,7 @@ Int* UInt* Float* Decimal | String | refused schema: arithmetic on dtypes {r} an
 Int* UInt* Float* | Struct | refused schema: cannot & a struct with non-numeric field: (field: y, dtype: str)
 List(Int64) | * | refused rows: cannot cast List type (inner: 'Int64', to: 'Boolean')
 List(String) | * | refused rows: cannot cast List type (inner: 'String', to: 'Boolean')
-String | * - Int* UInt* Float* Binary Decimal | refused rows: casting from Utf8View to Boolean not supported
+String Struct | * - Int* UInt* Float* String Binary Struct Decimal | refused rows: casting from Utf8View to Boolean not supported
 String | Int* UInt* Float* Decimal | refused schema: arithmetic on dtypes {r} and {a} is not allowed (lhs: column 'a', rhs: column 'b'); try an explicit cast first
-Struct | * - Int* UInt* Float* | refused rows: casting from Utf8View to Boolean not supported
+Struct | Binary Decimal | refused rows: casting from Utf8View to Boolean not supported
 Struct | Int* UInt* Float* | refused schema: cannot & a struct with non-numeric field: (field: y, dtype: str)

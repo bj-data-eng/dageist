@@ -23,6 +23,18 @@ Binary | interpolation=midpoint, center=false | refused rows: casting from Binar
 Binary | interpolation=midpoint, center=true | refused rows: casting from BinaryView to Float64 not supported
 Binary | interpolation=nearest, center=false | refused rows: casting from BinaryView to Float64 not supported
 Binary | interpolation=nearest, center=true | refused rows: casting from BinaryView to Float64 not supported
+Categorical Enum | interpolation=equiprobable, center=false | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=equiprobable, center=true | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=higher, center=false | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=higher, center=true | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=linear, center=false | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=linear, center=true | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=lower, center=false | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=lower, center=true | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=midpoint, center=false | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=midpoint, center=true | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=nearest, center=false | refused rows: cannot cast categorical types to Float64
+Categorical Enum | interpolation=nearest, center=true | refused rows: cannot cast categorical types to Float64
 Date | interpolation=equiprobable, center=false | allowed Datetime(us) many
 Date | interpolation=equiprobable, center=true | allowed Datetime(us) many
 Date | interpolation=higher, center=false | allowed Datetime(us) many

@@ -1,12 +1,14 @@
 = end | - | measured
-- | * - Date Datetime DatetimeZoned Duration Struct | refused schema: 'start' must be Date or Datetime, got {A}
+- | * - Enum Date Datetime DatetimeZoned Duration Struct | refused schema: 'start' must be Date or Datetime, got {A}
 - | Date | allowed List(Datetime(us)) many
 - | Datetime DatetimeZoned | allowed List({A}) many
 - | Duration | refused schema: 'start' must be Date or Datetime, got Duration('μs')
+- | Enum | refused schema: 'start' must be Date or Datetime, got {A}([...])
 - | Struct | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})
 = start | - | measured
-- | * - Date Datetime DatetimeZoned Duration Struct | refused schema: 'start' must be Date or Datetime, got {A}
+- | * - Enum Date Datetime DatetimeZoned Duration Struct | refused schema: 'start' must be Date or Datetime, got {A}
 - | Date | allowed List(Datetime(us)) many
 - | Datetime DatetimeZoned | allowed List({A}) many
 - | Duration | refused schema: 'start' must be Date or Datetime, got Duration('μs')
+- | Enum | refused schema: 'start' must be Date or Datetime, got {A}([...])
 - | Struct | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})

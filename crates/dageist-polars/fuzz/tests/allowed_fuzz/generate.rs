@@ -1806,11 +1806,11 @@ impl Gen<'_> {
     // -----------------------------------------------------------------------
     // Operands
 
-    /// A literal of a class: the integer 1, or a null, of a dtype, or a string, a Boolean or a null
-    /// of its own.
+    /// A literal of a class: the integer 1, or a null, of a dtype, a string of a `Categorical` or
+    /// an `Enum`, or a string, a Boolean or a null of its own.
     fn literal(&mut self) -> (Call, Option<Representative>) {
         let classes = literal_classes();
-        match self.draw.below(10) {
+        match self.draw.below(11) {
             0..=3 => {
                 let class = self.draw.pick(&NUMBERED);
                 match dtype_value(class) {
@@ -1823,6 +1823,26 @@ impl Gen<'_> {
                     }
                     None => self.literal_without_dtype(),
                 }
+            }
+            // A category of the column's strings, or a string that is none.
+            10 => {
+                let class = self
+                    .draw
+                    .pick(&[Representative::Categorical, Representative::Enum]);
+                let string = self.draw.pick(&["1d", "2d", "a", "zz"]);
+                (
+                    call(
+                        "polars.lit",
+                        vec![
+                            ("value", Value::String(string.to_owned())),
+                            (
+                                "dtype",
+                                dtype_value(class).expect("a class of the document"),
+                            ),
+                        ],
+                    ),
+                    Some(class),
+                )
             }
             4..=5 => {
                 let class = self.draw.pick(&classes);

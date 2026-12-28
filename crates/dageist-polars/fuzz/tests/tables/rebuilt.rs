@@ -24,7 +24,12 @@ fn by_hand(
 ) -> Option<Result<Expr, PolarsError>> {
     let (a, b) = (col("a"), col("b"));
     let scalar = || {
-        Series::new("literal".into(), [1_i64])
+        let value = if matches!(argument, Representative::Categorical | Representative::Enum) {
+            Series::new("literal".into(), ["1d"])
+        } else {
+            Series::new("literal".into(), [1_i64])
+        };
+        value
             .strict_cast(&polars_example_dtype(argument))
             .and_then(|series| {
                 Ok(lit(Scalar::new(

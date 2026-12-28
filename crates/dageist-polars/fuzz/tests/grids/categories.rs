@@ -45,7 +45,7 @@
 
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_catalog::{Applies, Entry, Kind, Role, Shape};
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known};
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
 use dageist_polars_fuzz::axes::{self, Param, TableRows, shaped};
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc;
@@ -64,6 +64,43 @@ const OUT: &str = "zz";
 
 /// The words of a cell that is not asked of Polars: `arctan2` of a `Struct` overflows its stack.
 const ARCTAN2_OF_A_STRUCT: &str = "arctan2 of a struct ends the process Polars is asked in";
+
+/// A form of `is_in` that Polars deprecates.
+const IS_IN: &str = "Polars takes a value of `is_in` that is not one level deeper than the \
+    expression and deprecates it, which the rule is-in-takes-a-list refuses by design";
+
+/// A call that Polars plans with one dtype and gives another for.
+const PLANNED: &str = "Polars plans one dtype at schema resolution and gives another at \
+    execution here, which the tables record as a refusal: a Polars bug candidate (#292)";
+
+/// A string literal that fills an `Enum`.
+const ENUM_FILL: &str = "Polars plans a `String` for a `String` literal that fills an `Enum` and \
+    gives the `Enum` at execution, and a later step then fails or panics: a Polars bug \
+    candidate (#292). The rule refuses the literal whether or not a later step reads it";
+
+/// A string that is no category, compared or filled on a table of no rows, on which Polars casts
+/// no value.
+const NO_ROWS_CAST: &str = "Polars casts no string literal on a table of no rows here, which the \
+    rule refuses whatever the rows are (#621)";
+
+/// Values of other categories on a table of no rows.
+const NO_ROWS_COMPARED: &str = "Polars compares and fills no values on a table of no rows here, \
+    which the rule refuses whatever the rows are (#621)";
+
+/// A string that is no category, which Polars takes with no error.
+const NO_CATEGORY: &str = "Polars takes a string that is no category of the `Enum` here with no \
+    error, and gives a null for it or the place of the first null, which the rule refuses by \
+    design (#621)";
+
+/// The words of the walk where a column of these grids is a list of arrays or an array of lists.
+const LIST_OF_ARRAYS_HAS_NO_CLASS: &str = "a list of arrays or an array of lists has no class, so \
+    the walk cannot tell what a call gives of one, or given one (#237)";
+
+/// The reads that give the result to `eq` of a column that has no class.
+const GIVEN_TO_EQ_OF_NO_CLASS: [&str; 2] = [
+    "given to eq of a List of Array of Enum",
+    "given to eq of an Array of List of Enum",
+];
 
 /// Every refusal answers, the rows are executed, and the classes are held to Polars. A step that
 /// the walk cannot tell for a dtype it does not know is not taken to allow it.
@@ -416,7 +453,207 @@ fn a_string_literal_beside_a_categorical_or_an_enum_is_what_polars_says() {
 }
 
 fn known_literals() -> Vec<Known<Cell>> {
-    Vec::new()
+    let walk = |pattern: Pattern, reason, words| {
+        Known::new(Cell::WalkRefusesOnly, pattern, reason).saying(words)
+    };
+    let polars = |pattern: Pattern, reason, words| {
+        Known::new(Cell::PolarsRefusesOnly, pattern, reason).saying(words)
+    };
+    let first_of_a_literal = || Pattern::new().is("literal", "first of out");
+    let literal_first = || Pattern::new().is("order", "the literal first");
+    let nested_of_categories = [
+        "List of Categorical",
+        "List of Enum",
+        "Array of Categorical",
+        "Array of Enum",
+    ];
+    let mut known = vec![
+        walk(
+            Pattern::new().is("parameter", "Expr.is_in(other)"),
+            IS_IN,
+            "rule is-in-takes-a-list",
+        ),
+        walk(
+            Pattern::new().one_of(
+                "parameter",
+                ["Expr.fill_null(value)", "Expr.shift(fill_value)"],
+            ),
+            ENUM_FILL,
+            "rule enum-fill-takes-no-string-literal",
+        ),
+        walk(
+            Pattern::new().one_of(
+                "parameter",
+                [
+                    "Expr.index_of(element)",
+                    "Expr.shift(fill_value)",
+                    "Expr.extend_constant(value)",
+                    "Expr.list.set_union(other)",
+                    "Expr.list.set_symmetric_difference(other)",
+                ],
+            ),
+            NO_CATEGORY,
+            "rule enum-literal-is-a-category",
+        ),
+        walk(
+            Pattern::new().is("literal", "null given String"),
+            "the tables read a null literal given `String` as a `String` column, which Polars \
+             casts no list or array to (#228)",
+            "cannot cast",
+        ),
+        walk(
+            Pattern::new()
+                .is("literal", "null given String")
+                .is("parameter", "Expr.extend_constant(value)"),
+            "the tables read a null literal given `String` as a `String` column, which Polars \
+             casts no list to (#228)",
+            "to list type is not supported",
+        ),
+        walk(
+            Pattern::new()
+                .is("literal", "null given String")
+                .is("parameter", "Expr.replace_strict(old)"),
+            "the tables read a null literal given `String` as a `String` column, which Polars \
+             finds no supertype of beside a list (#228)",
+            "failed to determine supertype",
+        ),
+        walk(
+            Pattern::new()
+                .contains_one_of("parameter", ["Expr.replace("])
+                .contains_one_of("literal", ["list"]),
+            "the tables read a list literal as a column of lists, where it is one value (#258)",
+            "must be a scalar value",
+        ),
+        walk(
+            Pattern::new()
+                .contains_one_of("parameter", ["Expr.replace_strict("])
+                .contains_one_of("literal", ["list"]),
+            "the tables read a list literal as a column of lists, where it is one value (#258)",
+            "must be a scalar value",
+        ),
+        walk(
+            Pattern::new()
+                .is("parameter", "Expr.shift(fill_value)")
+                .one_of("column", nested_of_categories)
+                .contains_one_of("literal", ["list"]),
+            "the tables measured the fill of a list or an array with a numeric value, which \
+             Polars casts to neither, where the list literal is one value of the column's dtype \
+             (#258)",
+            "casting from",
+        ),
+        walk(
+            Pattern::new()
+                .is("parameter", "Expr.replace_strict(old)")
+                .contains_one_of("literal", ["list in given"]),
+            "the tables read a list literal as a column of lists, where it is one value (#258)",
+            "failed to determine supertype of list",
+        ),
+        walk(
+            Pattern::new()
+                .is("literal", "null given String")
+                .one_of("column", ["Array of Categorical", "Array of Enum"]),
+            "the tables read a null literal given `String` as a `String` column, which Polars \
+             casts no array to (#228)",
+            "to FixedSizeList",
+        ),
+        polars(
+            Pattern::new()
+                .one_of("column", ["Array of Categorical", "Array of Enum"])
+                .contains_one_of("literal", ["list"]),
+            "a list literal of one value is no element of an `Array` of two, and the walk does \
+             not read the width of a list literal (#258)",
+            "not all elements have the specified width",
+        ),
+        walk(
+            Pattern::new()
+                .is("parameter", "Expr.replace_strict(default)")
+                .is("order", "the literal first"),
+            "a strict replacement that follows a literal and is given the column as its default, \
+             of more values than the literal, is allowed by Polars, which the rule \
+             replacement-values-match-in-number refuses (#252)",
+            "rule replacement-values-match-in-number",
+        ),
+        walk(
+            Pattern::new()
+                .is("parameter", "Expr.fill_null(value)")
+                .is("literal", "first of out"),
+            PLANNED,
+            "the schema says",
+        ),
+        polars(
+            Pattern::new().contains_one_of("parameter", ["count_matches"]),
+            "Polars compares no categorical value with a null given `String`: a Polars bug \
+             candidate (#292)",
+            "cannot compare categorical with null",
+        ),
+        polars(
+            first_of_a_literal(),
+            "the first value of a literal is no literal that the walk reads, so it judges it as a \
+             `String`; Polars casts it to the `Enum` and refuses a value that is no category \
+             (#258)",
+            "conversion from `str` to `enum` failed",
+        ),
+        polars(
+            literal_first().contains_one_of("parameter", ["Expr.str."]),
+            "the tables measured a `String` column as the receiver, beside which Polars casts a \
+             `Categorical` or `Enum` suffix or prefix, which it does not for a literal (#258)",
+            "invalid series dtype: expected `String`",
+        ),
+        polars(
+            literal_first(),
+            "the walk does not refuse the column given as a parameter that Polars reads as one \
+             value, after a literal in the aggregates of a group (#252)",
+            "with a replacement pattern per row",
+        ),
+        polars(
+            literal_first().contains_one_of("parameter", ["Expr.str.replace"]),
+            "the walk does not refuse the column given as a parameter that Polars reads as one \
+             value, after a literal in the aggregates of a group (#252)",
+            "replacement value length",
+        ),
+        polars(
+            literal_first().is("parameter", "Expr.str.replace_all(value)"),
+            "the values of the column hold a null, which Polars refuses as the replacement after a \
+             literal in the streaming engine with 3 threads or more, and takes with 1 or 2 (#292)",
+            "value cannot be 'null'",
+        )
+        .shared(),
+    ];
+    known.push(
+        Known::new(
+            Cell::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("parameter", "Expr.replace_strict(new)")
+                .contains_one_of("literal", ["list"]),
+            "a list literal as `new` beside a `default` of one value is two dtypes to the walk, \
+             which tells no dtype of the replacement (#258)",
+        )
+        .saying("is not known"),
+    );
+    known.push(
+        Known::new(
+            Cell::DtypeDiffers,
+            Pattern::new()
+                .is("column", "List of Categorical")
+                .is("parameter", "Expr.fill_null(value)"),
+            "Polars plans a list of `String` for a list literal that fills a list of \
+             `Categorical` and gives the list of `Categorical`, which the walk says: a Polars bug \
+             candidate (#292)",
+        )
+        .saying("the walk gives List(Categorical)"),
+    );
+    known.push(
+        Known::new(
+            Cell::DtypeDiffers,
+            Pattern::new()
+                .is("parameter", "Expr.search_sorted(element)")
+                .is("context", "agg"),
+            "`search_sorted` gives a list of places for each group, where the walk says one \
+             place (#244)",
+        )
+        .saying("Polars gives List(UInt"),
+    );
+    known
 }
 
 #[derive(Default)]
@@ -481,7 +718,131 @@ fn a_column_of_other_categories_beside_a_categorical_or_an_enum_is_what_polars_s
 }
 
 fn known_pairs() -> Vec<Known<Cell>> {
-    Vec::new()
+    let walk = |pattern: Pattern, reason, words| {
+        Known::new(Cell::WalkRefusesOnly, pattern, reason).saying(words)
+    };
+    let parameter = |label: &'static str| Pattern::new().is("parameter", label);
+    let shift = || parameter("Expr.shift(fill_value)");
+    let replaced = || {
+        Pattern::new().one_of(
+            "parameter",
+            ["Expr.replace(old)", "Expr.replace_strict(old)"],
+        )
+    };
+    // A column beside itself.
+    let itself = || {
+        let held = [
+            "Categorical",
+            "Categorical named",
+            "Enum",
+            "Enum reversed",
+            "List of Categorical",
+            "List of Enum",
+            "Array of Categorical",
+            "Array of Enum",
+        ];
+        Pattern::new().one_of(
+            "columns",
+            held.map(|label| format!("{label} beside {label}")),
+        )
+    };
+    vec![
+        walk(
+            parameter("Expr.is_in(other)"),
+            IS_IN,
+            "rule is-in-takes-a-list",
+        ),
+        walk(
+            itself().is("parameter", "Expr.fill_nan(value)"),
+            "Polars evaluates no fill of a column by itself, where the tables measured a fill by \
+             another column, on which `fill_nan` fails (#292)",
+            "`is_not_nan` operation not supported",
+        ),
+        walk(
+            parameter("Expr.fill_null(value)"),
+            PLANNED,
+            "the schema says Categorical",
+        ),
+        walk(
+            Pattern::new().contains_one_of("parameter", ["Expr.list.set_"]),
+            PLANNED,
+            "the schema says List(",
+        ),
+        walk(
+            shift(),
+            "the tables measured the fill of a list or an array with a numeric value, which \
+             Polars casts to neither, where the first value or the values in one list are one \
+             value (#258)",
+            "casting from Int",
+        ),
+        walk(
+            replaced().contains_one_of("columns", ["List of"]),
+            "the tables measured a replacement of a list with `old` of the dtype of the list, of \
+             which Polars finds no supertype (#233, #210)",
+            "failed to determine supertype of list",
+        ),
+        walk(
+            replaced(),
+            "the tables measured `old` as a column, of which the first value and the values in \
+             one list are one value (#258)",
+            "'old' must be a scalar value",
+        ),
+        walk(
+            replaced().contains_one_of("columns", ["Array of"]),
+            "the tables measured a replacement of an array with `old` of the dtype of the array, \
+             which Polars casts to no array (#233, #210)",
+            "casting from Int",
+        ),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "parameter",
+                    ["Expr.extend_constant(value)", "Expr.index_of(element)"],
+                )
+                .contains_one_of("columns", ["Array of"])
+                .is("form", "its values in one list"),
+            "the values of a column in one list are as many as the rows, which Polars refuses as \
+             an element of an `Array` of two; the walk does not know the count of rows",
+        )
+        .saying("not all elements have the specified width"),
+        Known::new(
+            Cell::CannotTellPolarsAllows,
+            Pattern::new().is("form", "its values in one list"),
+            "the values of a list or an array in one list are a list of lists or of arrays, which \
+             has no class, so the walk does not tell the call (#237)",
+        )
+        .saying("is not known"),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            Pattern::new().contains_one_of("parameter", ["count_matches"]),
+            "Polars compares no categorical value with the null of the values of a group: a Polars \
+             bug candidate (#292)",
+        )
+        .saying("cannot compare categorical with null"),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            parameter("Expr.str.replace_all(value)"),
+            "the values of the column hold a null, which Polars refuses as the replacement",
+        )
+        .saying("value cannot be 'null'"),
+        Known::new(
+            Cell::PolarsPanicked,
+            parameter("Expr.extend_constant(value)")
+                .is("context", "agg")
+                .is("form", "its first value"),
+            "Polars panics where it extends the categorical values of a group by the first value \
+             of a column: a Polars bug candidate (#292)",
+        )
+        .saying("can not get dtype of"),
+        Known::new(
+            Cell::DtypeDiffers,
+            parameter("Expr.search_sorted(element)").is("context", "agg"),
+            "`search_sorted` gives a list of places for each group, where the walk says one \
+             place (#244)",
+        )
+        .saying("Polars gives List(UInt"),
+    ]
 }
 
 /// The name of the connected list of the values of a column.
@@ -536,7 +897,36 @@ fn connected_question() -> Question {
 }
 
 fn known_connected() -> Vec<Known<Cell>> {
-    Vec::new()
+    let nested = [
+        "List of Categorical",
+        "List of Enum",
+        "Array of Categorical",
+        "Array of Enum",
+    ];
+    vec![
+        Known::new(
+            Cell::CannotTellPolarsAllows,
+            Pattern::new().one_of(
+                "columns",
+                nested.map(|label| format!("{label} beside {label}")),
+            ),
+            "a connected list of lists or of arrays in one list is a list of lists, which has no \
+             class, so the walk does not tell the call (#237)",
+        )
+        .saying("is not known"),
+        Known::new(
+            Cell::WalkRefusesOnly,
+            Pattern::new().one_of(
+                "columns",
+                [
+                    "List of Categorical beside Categorical",
+                    "List of Enum beside Enum",
+                ],
+            ),
+            IS_IN,
+        )
+        .saying("rule is-in-takes-a-list"),
+    ]
 }
 
 /// The values a function or a condition is given: each column and literal, and whether it holds
@@ -704,7 +1094,69 @@ fn a_function_of_categoricals_enums_and_strings_is_what_polars_says() {
 }
 
 fn known_functions() -> Vec<Known<Cell>> {
-    Vec::new()
+    let walk = |pattern: Pattern, reason, words| {
+        Known::new(Cell::WalkRefusesOnly, pattern, reason).saying(words)
+    };
+    let coalesce = || Pattern::new().is("function", "polars.coalesce");
+    vec![
+        walk(
+            coalesce(),
+            ENUM_FILL,
+            "rule enum-fill-takes-no-string-literal",
+        ),
+        walk(
+            Pattern::new().one_of("function", ["polars.coalesce", "polars.sum_horizontal"]),
+            PLANNED,
+            "the schema says Categorical and the rows give String",
+        ),
+        Known::new(
+            Cell::DtypeDiffers,
+            coalesce().contains_one_of("values", ["List of Categorical"]),
+            "Polars plans a list of `String` for a coalesce of a list of `Categorical` and a list \
+             literal and gives the list of `Categorical`, which the walk says: a Polars bug \
+             candidate (#292)",
+        )
+        .saying("the walk gives List(Categorical)"),
+        Known::new(
+            Cell::Unbuildable,
+            Pattern::new()
+                .is("function", "polars.arctan2")
+                .contains_one_of("values", ["Struct of"]),
+            "Polars overflows its stack on `arctan2` of a `Struct`, which ends the process the grid \
+             is asked in, so the cell is not asked: the grid of `arctan2` of a struct asks Polars of \
+             it in a child process (#292)",
+        )
+        .saying(ARCTAN2_OF_A_STRUCT),
+        Known::new(
+            Cell::Unbuildable,
+            Pattern::new()
+                .one_of(
+                    "function",
+                    [
+                        "polars.date_ranges",
+                        "polars.datetime_ranges",
+                        "polars.int_ranges",
+                    ],
+                )
+                .contains_one_of("values", ["Struct of"]),
+            "the harness reads no size of a range for each row of a `Struct`, so the cell is not \
+             asked",
+        )
+        .saying("refuses no size first"),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            Pattern::new().is("function", "polars.sum_horizontal").one_of(
+                "values",
+                [
+                    "Struct of Enum and Struct of Enum",
+                    "Struct of Enum reversed and Struct of Enum reversed",
+                ],
+            ),
+            "Polars adds two `Struct`s field by field and adds no `Enum`, where the walk judges \
+             no field of a sum (#384)",
+        )
+        .saying("`add` operation not supported"),
+    ]
 }
 
 /// What reads the values a call gives: nothing, a comparison with a literal outside the
@@ -846,7 +1298,20 @@ fn a_condition_of_categoricals_enums_and_strings_is_what_polars_says() {
 }
 
 fn known_conditions() -> Vec<Known<Cell>> {
-    Vec::new()
+    vec![
+        Known::new(
+            Cell::CannotTellPolarsAllows,
+            Pattern::new().contains_one_of(
+                "then and otherwise",
+                ["Array of", "List of", "Struct of", "literal list"],
+            ),
+            "the walk knows no supertype of two values of other classes, such as an `Array` and a \
+             `List`, or a `Struct` or a list and a `String`, a literal or a categorical value, so \
+             it tells no dtype of the condition and judges no call after it, which Polars takes \
+             (#686)",
+        )
+        .saying("is not known"),
+    ]
 }
 
 #[derive(Default)]
@@ -923,7 +1388,149 @@ fn the_categories_a_call_gives_are_what_polars_says() {
 }
 
 fn known_carried() -> Vec<Known<Cell>> {
-    Vec::new()
+    let walk = |pattern: Pattern, reason, words| {
+        Known::new(Cell::WalkRefusesOnly, pattern, reason).saying(words)
+    };
+    let method = |label: &'static str| Pattern::new().is("method", label);
+    let nested = [
+        "List of Categorical",
+        "List of Enum",
+        "Array of Categorical",
+        "Array of Enum",
+    ];
+    let arrays = ["Array of Categorical", "Array of Enum"];
+    vec![
+        walk(
+            Pattern::new()
+                .one_of(
+                    "column",
+                    [
+                        "List of Categorical",
+                        "List of Enum",
+                        "Array of Categorical",
+                        "Array of Enum",
+                    ],
+                )
+                .is("method", "Expr.to_physical")
+                .is("read by", "to_physical"),
+            "the tables hold no lines of a list or an array of the unsigned codes of the column, \
+             of which `to_physical` is not judged (#621)",
+            "rule element-dtype-is-measured",
+        ),
+        walk(
+            Pattern::new()
+                .one_of("column", arrays)
+                .is("method", "Expr.reverse"),
+            "Polars panics where it reverses an `Array` of `Categorical` or of `Enum` values in \
+             the in-memory engine, and in the streaming engine with 1 or 2 threads; with 3 or more \
+             the streaming engine reverses it, which the rule refuses (#292)",
+            "rule element-dtype-is-implemented",
+        )
+        .shared(),
+        walk(
+            Pattern::new()
+                .one_of("column", ["Enum", "Enum reversed"])
+                .is("method", "Expr.fill_null"),
+            ENUM_FILL,
+            "rule enum-fill-takes-no-string-literal",
+        ),
+        walk(
+            method("Expr.is_in"),
+            IS_IN,
+            "rule is-in-takes-a-list",
+        ),
+        walk(
+            Pattern::new()
+                .is("column", "Enum reversed")
+                .is("read by", "equal to another Enum"),
+            "the call gives as many values as the rows by chance, where the walk says that it \
+             may give another count (#232)",
+            "rule values-meet-in-count",
+        ),
+        walk(
+            method("Expr.sample").is("read by", "below a literal out"),
+            "whether the sample holds the null row, which Polars casts to no dtype, is by chance",
+            "cannot cast",
+        )
+        .shared(),
+        walk(
+            method("Expr.sample").is("read by", "below a literal out"),
+            "whether the sample holds the null row, which Polars compares with no literal, is by \
+             chance",
+            "rule enum-literal-is-a-category",
+        )
+        .shared(),
+        walk(
+            Pattern::new()
+                .one_of("method", ["Expr.min_by", "Expr.max_by"])
+                .is("read by", "below a literal out"),
+            "which of the rows of an equal key is taken, the null row among them, is by chance",
+            "cannot cast",
+        )
+        .shared(),
+        walk(
+            Pattern::new()
+                .one_of("method", ["Expr.min_by", "Expr.max_by"])
+                .is("read by", "below a literal out"),
+            "which of the rows of an equal key is taken, the null row among them, is by chance",
+            "rule enum-literal-is-a-category",
+        )
+        .shared(),
+        walk(
+            Pattern::new().one_of("column", nested),
+            PLANNED,
+            "the rows give Float",
+        ),
+        Known::new(
+            Cell::CannotTellPolarsAllows,
+            Pattern::new()
+                .one_of("method", ["Expr.implode", "Expr.repeat_by"])
+                .is("read by", "to_physical")
+                .one_of("column", nested),
+            "the values of a list or an array in one list, or repeated, are a list of lists or of \
+             arrays, which has no class (#237)",
+        )
+        .saying("is not known"),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            method("Expr.replace_strict"),
+            "`old` and `new` are the one string `\"1\"` and there is no `default`, so Polars \
+             refuses the other values at execution, which the data decide",
+        )
+        .saying("incomplete mapping"),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            method("Expr.list.to_array")
+                .one_of("column", ["List of Categorical", "List of Enum"]),
+            "the lists of the column hold one value or two, which Polars refuses as an `Array` of \
+             one, as the data decide",
+        )
+        .saying("not all elements have the specified width"),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            Pattern::new().one_of("method", ["Expr.item", "Expr.list.item"]),
+            "`item` takes one value, and the column holds as many as the rows, which the walk does \
+             not know",
+        )
+        .saying("expected a single value"),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            method("Expr.drop_nulls").is("read by", "equal to another Enum"),
+            "the column holds a null, without which it is shorter than the other column, which \
+             the walk does not know",
+        )
+        .saying("zip node received non-equal length inputs"),
+        Known::new(
+            Cell::PolarsPanicked,
+            method("Expr.interpolate").one_of("column", arrays),
+            "a linear `interpolate` of an `Array` of `Categorical` or of `Enum` values gives their \
+             physical integers under the dtype of the schema, and Polars panics where it reads them \
+             as that dtype, in the streaming engine with 2 threads or more: a Polars bug candidate \
+             (#292)",
+        )
+        .saying("SchemaMismatch")
+        .shared(),
+    ]
 }
 
 /// The columns a `Struct` or a call of three values is made of: the scalar ones, by label.
@@ -1140,7 +1747,23 @@ fn the_categories_of_the_fields_a_call_makes_are_what_polars_says() {
 }
 
 fn known_fields() -> Vec<Known<Cell>> {
-    Vec::new()
+    vec![
+        Known::new(
+            Cell::WalkRefusesOnly,
+            Pattern::new()
+                .contains_one_of(
+                    "made",
+                    [
+                        "Enum reversed, the values",
+                        "repeat of the first Enum reversed",
+                    ],
+                )
+                .is("read by", "equal to another Enum"),
+            "the values counted or repeated are as many as the rows of the other column by chance, \
+             where the walk says that they may be another count (#232)",
+        )
+        .saying("rule values-meet-in-count"),
+    ]
 }
 
 /// Whether Polars or the walk is asked of three values of which one holds categories: each value a
@@ -1240,7 +1863,17 @@ fn a_function_of_three_values_is_what_polars_says() {
 }
 
 fn known_three() -> Vec<Known<Cell>> {
-    Vec::new()
+    vec![
+        Known::new(
+            Cell::CannotTellPolarsAllows,
+            Pattern::new().one_of(
+                "function",
+                ["polars.coalesce", "polars.concat_list", "polars.list"],
+            ),
+            "the walk tells no supertype of three expressions or more of different dtypes (#384)",
+        )
+        .saying("the supertype of three or more expressions of different dtypes is not known"),
+    ]
 }
 
 /// A call with one Boolean or choice option set, or none.
@@ -1366,7 +1999,19 @@ fn each_option_of_a_call_of_two_values_is_what_polars_says() {
 }
 
 fn known_options() -> Vec<Known<Cell>> {
-    Vec::new()
+    vec![
+        Known::new(
+            Cell::WalkRefusesOnly,
+            Pattern::new()
+                .contains_one_of("call", ["Expr.is_in"])
+                .one_of(
+                    "columns",
+                    ["Enum beside Enum", "Categorical beside Categorical"],
+                ),
+            IS_IN,
+        )
+        .saying("rule is-in-takes-a-list"),
+    ]
 }
 
 /// The `Enum` of the categories `"3"` and `"1"`, as a document writes it.
@@ -1463,7 +2108,36 @@ fn a_strict_replacement_with_each_return_dtype_is_what_polars_says() {
 }
 
 fn known_replaced() -> Vec<Known<Cell>> {
-    Vec::new()
+    vec![
+        Known::new(
+            Cell::CannotTellPolarsAllows,
+            Pattern::new().one_of(
+                "default",
+                [
+                    "a literal in",
+                    "a literal out",
+                    "an Enum",
+                    "an Enum reversed",
+                ],
+            ),
+            "the tables measured `new` and `default` of one dtype, so the walk tells no \
+             replacement of two classes, also where a `return_dtype` casts both (#686)",
+        )
+        .saying("the dtype of an argument of `Expr.replace_strict` is not known"),
+        Known::new(
+            Cell::WalkRefusesOnly,
+            Pattern::new().one_of("return_dtype", ["Enum", "Enum reversed"]),
+            NO_CATEGORY,
+        )
+        .saying("rule enum-literal-is-a-category"),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            Pattern::new().is("default", "none"),
+            "`old` is one value and there is no `default`, so Polars refuses the other values at \
+             execution, which the data decide",
+        )
+        .saying("incomplete mapping"),
+    ]
 }
 
 #[derive(Default)]
@@ -1519,7 +2193,37 @@ fn a_string_literal_cast_to_a_dtype_of_categories_is_what_polars_says() {
 }
 
 fn known_casts() -> Vec<Known<Cell>> {
-    Vec::new()
+    vec![
+        Known::new(
+            Cell::WalkRefusesOnly,
+            Pattern::new().is("literal", "null given String").one_of(
+                "dtype",
+                ["List(Categorical)", "List(Enum(categories=['1', '3']))"],
+            ),
+            "the tables read a null literal given `String` as a `String` column, which Polars \
+             casts to no list (#228)",
+        )
+        .saying("casting from"),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            Pattern::new()
+                .is("literal", "first of out")
+                .is("dtype", ORDERED),
+            "the first value of a literal is no literal that the walk reads, and Polars casts it \
+             to the `Enum` and refuses a value that is no category (#258)",
+        )
+        .saying("conversion from `str` to `enum` failed"),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            Pattern::new()
+                .is("literal", "a number cast to String")
+                .is("dtype", ORDERED)
+                .is("strict", "omitted"),
+            "a number cast to `String` is no string literal that the walk reads, and Polars casts \
+             it to the `Enum` and refuses a string that is no category (#258)",
+        )
+        .saying("conversion from `str` to `enum` failed"),
+    ]
 }
 
 /// The calls that the three rules of the categories decide, each branch of each rule, as an axis
@@ -1814,7 +2518,55 @@ fn each_rule_of_the_categories_is_what_polars_says_in_each_engine_and_on_no_rows
 }
 
 fn known_decided() -> Vec<Known<Cell>> {
-    Vec::new()
+    let walk = |pattern: Pattern, reason, words| {
+        Known::new(Cell::WalkRefusesOnly, pattern, reason).saying(words)
+    };
+    let no_rows = || Pattern::new().is("rows", "no rows");
+    vec![
+        walk(no_rows(), NO_ROWS_COMPARED, "rule categories-are-the-same"),
+        walk(
+            no_rows().one_of(
+                "call",
+                [
+                    "lt a literal out",
+                    "is_between a literal out",
+                    "replace a literal out",
+                    "a number given String below an Enum",
+                ],
+            ),
+            NO_ROWS_CAST,
+            "rule enum-literal-is-a-category",
+        ),
+        walk(
+            Pattern::new().one_of(
+                "call",
+                [
+                    "index_of a literal out",
+                    "shift filled with a literal out",
+                    "extend_constant a literal out",
+                    "set_union with a literal out",
+                    "a new literal out with a return_dtype",
+                    "a default literal out with a return_dtype",
+                ],
+            ),
+            NO_CATEGORY,
+            "rule enum-literal-is-a-category",
+        ),
+        walk(
+            Pattern::new().one_of(
+                "call",
+                [
+                    "fill_null with a literal",
+                    "coalesce of an Enum and a literal",
+                    "coalesce of a literal and an Enum",
+                    "fill_null of a list with a list literal",
+                    "shift of a list filled with a list literal",
+                ],
+            ),
+            ENUM_FILL,
+            "rule enum-fill-takes-no-string-literal",
+        ),
+    ]
 }
 
 /// The dtypes of the column `on` of a `pivot` and of its `on_columns`.
@@ -1936,7 +2688,25 @@ fn a_pivot_of_on_columns_of_each_dtype_is_what_polars_says() {
 }
 
 fn known_pivot() -> Vec<Known<Cell>> {
-    Vec::new()
+    vec![
+        Known::new(
+            Cell::WalkRefusesOnly,
+            Pattern::new()
+                .is("aggregate", "the first element below a literal out")
+                .is("rows", "no rows")
+                .is("engine", "streaming"),
+            NO_ROWS_CAST,
+        )
+        .saying("rule enum-literal-is-a-category"),
+        Known::new(
+            Cell::WalkRefusesOnly,
+            Pattern::new()
+                .is("rows", "no rows")
+                .is("engine", "streaming"),
+            NO_ROWS_COMPARED,
+        )
+        .saying("rule categories-are-the-same"),
+    ]
 }
 
 /// As many categories as the walk carries: 1,000.
@@ -2026,7 +2796,33 @@ fn a_literal_beside_an_enum_on_each_side_of_the_bound_of_the_categories_is_what_
 }
 
 fn known_bound() -> Vec<Known<Cell>> {
-    Vec::new()
+    vec![
+        Known::new(
+            Cell::WalkRefusesOnly,
+            Pattern::new().is("call", "fill_null"),
+            ENUM_FILL,
+        )
+        .saying("rule enum-fill-takes-no-string-literal"),
+        Known::new(
+            Cell::WalkRefusesOnly,
+            Pattern::new()
+                .is("call", "index_of")
+                .is("categories", "the most walked")
+                .is("value", "no category"),
+            NO_CATEGORY,
+        )
+        .saying("rule enum-literal-is-a-category"),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("call", ["lt", "replace", "when"])
+                .is("categories", "one more")
+                .is("value", "no category"),
+            "the walk carries no categories past its bound, so it does not judge the literal, \
+             which Polars casts to the `Enum` (#621)",
+        )
+        .saying("conversion from `str` to `enum` failed"),
+    ]
 }
 
 /// The column of strings held in lists, beside the columns of these grids.
@@ -2250,8 +3046,149 @@ fn a_call_that_follows_the_result_of_a_function_is_what_polars_says() {
         .assert_agree(&known_results(), 1);
 }
 
+/// `coalesce` of a `String` literal and a `Categorical`, whose plan Polars does not keep.
+const PLANNED_STRING: &str = "Polars plans a `String` for `coalesce` of a `String` literal and a \
+    `Categorical` and gives the `Categorical`, so the walk tells a `String`, which holds no \
+    categories, and the call that follows fails on the `Categorical`: a Polars bug candidate \
+    (#292)";
+
+/// The pairs of lists of one `Enum`, of which `concat_arr` makes an array of lists and
+/// `polars.list` a list of lists. The pair of lists of arrays has a line of its own.
+const OF_TWO_LISTS: &[&str] = &[
+    "List of Enum, List of Enum",
+    "List of Enum reversed, List of Enum reversed",
+];
+
+/// The pairs of a list of an `Enum` and a list of strings, of which `polars.list` makes a list of
+/// lists.
+const OF_AN_ENUM_AND_A_STRING_LIST: &[&str] = &[
+    "List of Enum, List of String",
+    "List of String, List of Enum",
+];
+
+/// The pairs of arrays, of which `concat_list` and `polars.list` make a list of arrays.
+const OF_TWO_ARRAYS: &[&str] = &[
+    "Array of Enum, Array of Enum",
+    "Array of Enum reversed, Array of Enum reversed",
+];
+
+/// The line of `to_physical` of what `function` gathers of the pairs `values`, which has no class.
+fn gathered_to_physical(function: &'static str, values: &'static [&'static str]) -> Known<Cell> {
+    Known::new(
+        Cell::CannotTellPolarsAllows,
+        Pattern::new()
+            .is("function", function)
+            .one_of("values", values.iter().copied())
+            .is("read by", "to_physical"),
+        "what gathers lists or arrays can be a list or an array of them, which has no class \
+         (#237)",
+    )
+    .saying("is not known")
+}
+
 fn known_results() -> Vec<Known<Cell>> {
-    vec![]
+    let walk = |pattern: Pattern, reason, words| {
+        Known::new(Cell::WalkRefusesOnly, pattern, reason).saying(words)
+    };
+    let coalesce = || Pattern::new().is("function", "polars.coalesce");
+    vec![
+        walk(
+            coalesce().one_of("values", ["Enum, literal out", "literal out, Enum"]),
+            ENUM_FILL,
+            "rule enum-fill-takes-no-string-literal",
+        ),
+        walk(
+            Pattern::new()
+                .is("values", "Enum, Enum")
+                .is("read by", "filled with a literal"),
+            ENUM_FILL,
+            "rule enum-fill-takes-no-string-literal",
+        ),
+        walk(
+            Pattern::new()
+                .one_of(
+                    "values",
+                    [
+                        "Enum, Enum",
+                        "List of Enum, List of Enum",
+                        "List of Enum reversed, List of Enum reversed",
+                    ],
+                )
+                .is("read by", "in union with a literal list out"),
+            NO_CATEGORY,
+            "rule enum-literal-is-a-category",
+        ),
+        walk(
+            Pattern::new()
+                .one_of("function", ["polars.coalesce", "polars.sum_horizontal"])
+                .is("values", "Categorical, String"),
+            PLANNED,
+            "the schema says Categorical",
+        ),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            coalesce().is("values", "literal in, Categorical").one_of(
+                "read by",
+                [
+                    "equal to an Enum",
+                    "equal to an Enum reversed",
+                    "str.len_bytes",
+                    "given to eq of an Enum",
+                    "given to eq of an Enum reversed",
+                ],
+            ),
+            PLANNED_STRING,
+        ),
+        gathered_to_physical("polars.concat_arr", OF_TWO_LISTS),
+        gathered_to_physical("polars.concat_list", OF_TWO_ARRAYS),
+        gathered_to_physical("polars.list", OF_TWO_LISTS),
+        gathered_to_physical("polars.list", OF_AN_ENUM_AND_A_STRING_LIST),
+        gathered_to_physical("polars.list", OF_TWO_ARRAYS),
+        Known::new(
+            Cell::CannotTellPolarsAllows,
+            Pattern::new().is("values", "List of Array of Enum, List of Array of Enum"),
+            LIST_OF_ARRAYS_HAS_NO_CLASS,
+        )
+        .saying("the dtype of an argument of"),
+        Known::new(
+            Cell::CannotTellPolarsAllows,
+            Pattern::new().is("read by", "coalesced after a List of Array of Enum"),
+            LIST_OF_ARRAYS_HAS_NO_CLASS,
+        )
+        .saying("the dtype of an argument of `polars.coalesce` is not known"),
+        Known::new(
+            Cell::CannotTellPolarsAllows,
+            Pattern::new().one_of("read by", GIVEN_TO_EQ_OF_NO_CLASS),
+            LIST_OF_ARRAYS_HAS_NO_CLASS,
+        )
+        .saying("is not known"),
+    ]
+    .into_iter()
+    .chain(
+        // The assertion on the dtype of a chunk is one of a debug build of Polars.
+        cfg!(debug_assertions).then(|| {
+            Known::new(
+                Cell::PolarsPanicked,
+                Pattern::new()
+                    .is("function", "polars.concat_arr")
+                    .one_of(
+                        "values",
+                        [
+                            "Array of Enum, Array of Enum",
+                            "Array of Enum reversed, Array of Enum reversed",
+                        ],
+                    )
+                    .is("read by", "to_physical"),
+                "a debug build of Polars asserts the dtype of each chunk of the physical integers \
+                 of `concat_arr` of two `Array`s of an `Enum`, which a chunk does not have with 3 \
+                 threads or more, and has with 1 or 2; a release build gives the integers (Polars \
+                 bug candidate, #292)",
+            )
+            .saying("assertion `left == right` failed")
+            .shared()
+        }),
+    )
+    .collect()
 }
 
 #[derive(Default)]
@@ -2313,8 +3250,115 @@ fn a_call_that_follows_the_result_of_a_method_of_two_values_is_what_polars_says(
 }
 
 fn known_method_results() -> Vec<Known<Cell>> {
-    vec![]
+    let walk = |pattern: Pattern, reason, words| {
+        Known::new(Cell::WalkRefusesOnly, pattern, reason).saying(words)
+    };
+    let parameter = |label: &'static str| Pattern::new().is("parameter", label);
+    let enum_receiver = || {
+        Pattern::new().one_of(
+            "receiver and argument",
+            ["Enum, Enum", "Enum, String", "Enum reversed, String"],
+        )
+    };
+    vec![
+        walk(
+            enum_receiver()
+                .one_of(
+                    "parameter",
+                    [
+                        "Expr.append(other)",
+                        "Expr.fill_null(value)",
+                        "Expr.replace(old)",
+                    ],
+                )
+                .is("read by", "filled with a literal"),
+            ENUM_FILL,
+            "rule enum-fill-takes-no-string-literal",
+        ),
+        walk(
+            parameter("Expr.list.concat(other)")
+                .is("receiver and argument", "Enum, Enum")
+                .is("read by", "in union with a literal list out"),
+            NO_CATEGORY,
+            "rule enum-literal-is-a-category",
+        ),
+        walk(
+            parameter("Expr.is_in(other)"),
+            IS_IN,
+            "rule is-in-takes-a-list",
+        ),
+        walk(
+            parameter("Expr.fill_nan(value)").one_of(
+                "receiver and argument",
+                ["Enum, Enum", "Array of Enum, Array of Enum"],
+            ),
+            "Polars evaluates no fill of a column by itself, where the tables measured a fill by \
+             another column, on which `fill_nan` fails (#292)",
+            "`is_not_nan` operation not supported",
+        ),
+        walk(
+            parameter("Expr.fill_null(value)").is("receiver and argument", "Categorical, String"),
+            PLANNED,
+            "the schema says Categorical",
+        ),
+        walk(
+            Pattern::new()
+                .contains_one_of("parameter", ["Expr.list.set_"])
+                .is("receiver and argument", "List of Enum, List of String"),
+            PLANNED,
+            "the schema says List(",
+        ),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            parameter("Expr.str.replace_all(value)").one_of(
+                "receiver and argument",
+                ["String, Enum", "String, Categorical"],
+            ),
+            "the values of the column hold a null, which Polars refuses as the replacement in the \
+             streaming engine with 3 threads or more, and takes with 1 or 2 (#292)",
+        )
+        .saying("value cannot be 'null'")
+        .shared(),
+        Known::new(
+            Cell::CannotTellPolarsAllows,
+            Pattern::new().one_of(
+                "parameter",
+                ["Expr.replace_strict(old)", "Expr.replace_strict(default)"],
+            ),
+            "`new` or `default` is of another dtype than the values replaced, and the walk tells no \
+             dtype of such a replacement, so it judges no call after it (#686)",
+        )
+        .saying("is not known"),
+        Known::new(
+            Cell::CannotTellPolarsAllows,
+            Pattern::new().is(
+                "receiver and argument",
+                "List of Array of Enum, List of Array of Enum",
+            ),
+            LIST_OF_ARRAYS_HAS_NO_CLASS,
+        )
+        .saying("is not known"),
+        Known::new(
+            Cell::CannotTellPolarsAllows,
+            parameter("Expr.list.concat(other)")
+                .is("receiver and argument", "Array of Enum, Array of Enum"),
+            "`list.concat` of two `Array`s gives a list of arrays, which has no class (#237)",
+        )
+        .saying("is not known"),
+    ]
 }
+
+/// The labels of [`given_dtypes`] that give a dtype.
+const DTYPES_GIVEN: [&str; 8] = [
+    "Categorical",
+    "Enum",
+    "Enum reversed",
+    "String",
+    "Int64",
+    "List(Categorical)",
+    "List(Enum)",
+    "List(String)",
+];
 
 /// The dtypes that `repeat` and the `schema` of `polars.struct` are given.
 fn given_dtypes() -> Choices<Option<&'static str>> {
@@ -2419,5 +3463,80 @@ fn the_dtype_that_repeat_and_struct_are_given_decides_the_categories() {
 }
 
 fn known_given() -> Vec<Known<Cell>> {
-    vec![]
+    let walk = |pattern: Pattern, reason, words| {
+        Known::new(Cell::WalkRefusesOnly, pattern, reason).saying(words)
+    };
+    let a_struct = || Pattern::new().is("value", "the first Struct of an Enum");
+    let repeat = || Pattern::new().is("call", "repeat");
+    let lists = || Pattern::new().one_of("dtype", ["List(Categorical)", "List(Enum)"]);
+    let no_option_line = "the option table holds no line for a list of a `Categorical` or an \
+        `Enum` as the `dtype` of `repeat`, so the walk allows the cast that Polars refuses (#456)";
+    vec![
+        walk(
+            Pattern::new()
+                .one_of("dtype", ["none", "Enum", "Enum reversed"])
+                .is("read by", "filled with a literal"),
+            ENUM_FILL,
+            "rule enum-fill-takes-no-string-literal",
+        ),
+        walk(
+            repeat()
+                .is("value", "the first Struct of an Enum")
+                .one_of("dtype", ["Categorical", "Enum", "Enum reversed"]),
+            "Polars gives the `dtype` of `repeat` to the field of a `Struct` value and takes the \
+             cast of an `Enum` field, where the tables measured a `Struct` of an integer field, \
+             which it casts to neither (#254)",
+            "casting from",
+        ),
+        walk(
+            Pattern::new()
+                .one_of(
+                    "value",
+                    ["the first List of Enum", "the first Array of Enum"],
+                )
+                .one_of("dtype", ["none", "List(Enum)"])
+                .is("read by", "in union with a literal list out"),
+            NO_CATEGORY,
+            "rule enum-literal-is-a-category",
+        ),
+        walk(
+            repeat().one_of(
+                "read by",
+                ["given to eq of an Enum", "given to eq of an Enum reversed"],
+            ),
+            "`repeat` gives three values, which the walk counts apart from the rows of the column \
+             that is given them, and the table holds three rows, so Polars takes them by chance \
+             (#232)",
+            "rule values-meet-in-count",
+        ),
+        walk(
+            a_struct()
+                .is("dtype", "none")
+                .is("read by", "filled with a literal"),
+            "the value holds no null to fill, so Polars converts no `Struct` to the literal's \
+             `String`, as the data decide",
+            "conversion from `struct[",
+        ),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            lists().is("call", "repeat"),
+            no_option_line,
+        )
+        .saying("cannot cast categorical types to List("),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            lists().is("call", "repeat"),
+            no_option_line,
+        )
+        .saying("to list type is not supported"),
+        Known::new(
+            Cell::BuildRefusesOnly,
+            Pattern::new()
+                .is("call", "struct")
+                .one_of("dtype", DTYPES_GIVEN),
+            "the catalogue builds no `polars.struct` with a `schema`, by design: a step casts each \
+             of its values instead. The walk reads the fields from the `schema`, which no cell \
+             holds to Polars",
+        ),
+    ]
 }

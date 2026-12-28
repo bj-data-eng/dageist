@@ -18,6 +18,7 @@ use dageist_engine_contract::{
 };
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::polars_example_dtype;
+use dageist_polars_fuzz::world::values_of;
 use polars::prelude::*;
 use serde_json::{Value, json};
 
@@ -77,29 +78,11 @@ fn methods() -> Vec<(&'static str, &'static str, Value)> {
 // ---------------------------------------------------------------------------
 // The table
 
-/// The column of lists or arrays of the class `class`: a list of two values, a null, and a list
-/// of a scalar, where the values of an array are two in every row. Polars builds them from
-/// integers, which every dtype but `Null` takes by a cast.
+/// The column of lists or arrays of the class `class`, as the world makes it: a list of two
+/// values, a null, and a list of a scalar, where the values of an array are two in every row.
 fn nested(class: Representative, name: &str) -> Series {
-    let inner = class.element().expect("a list or an array");
-    let is_array = matches!(class, Representative::Array(_));
-    let rows: [Option<Vec<i64>>; 3] = [
-        Some(vec![1, 3]),
-        None,
-        Some(if is_array { vec![3, 1] } else { vec![3] }),
-    ];
-    let lists = if inner == Inner::Null {
-        ListChunked::from_iter(
-            rows.map(|row| row.map(|row| Series::new_null("".into(), row.len()))),
-        )
-    } else {
-        ListChunked::from_iter(rows.map(|row| row.map(|row| Series::new("".into(), row))))
-    };
-    lists
-        .into_series()
-        .with_name(name.into())
-        .cast(&polars_example_dtype(class))
-        .unwrap_or_else(|error| panic!("integers cast to {class}: {error}"))
+    assert!(class.is_nested(), "{class} is a list or an array");
+    values_of(class, name).unwrap_or_else(|| panic!("values of {class}"))
 }
 
 /// The name of the column that holds lists or arrays of `class`.

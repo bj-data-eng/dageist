@@ -2,11 +2,13 @@
 * - String | - | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 String | - | allowed Int64 many
 = base | measured | measured
-* - String | * - List(*) Null Struct Array(Int64) | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | * - List(*) Categorical Enum Null Struct Array(Int64) | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 * | Array(Int64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+* | Categorical | refused schema: casting from i64 to {a} is not supported. Instead of `.cast({A}`, use `.{a}.to({A})`.
+* | Enum | refused schema: casting from i64 to {a} is not supported. Instead of `.cast({A}([...])`, use `.cat.to({A}([...]))`.
 * | List(*) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
 * | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [10]
 * | Struct | refused schema: must specify one field in the struct
-String | * - List(*) Binary Boolean Null Struct Array(Int64) | allowed Int64 many
+String | * - List(*) Binary Categorical Enum Boolean Null Struct Array(Int64) | allowed Int64 many
 String | Binary | refused rows: casting from BinaryView to UInt32 not supported
 String | Boolean | refused rows: `to_integer` called with invalid base '1'

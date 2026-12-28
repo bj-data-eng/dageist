@@ -1,10 +1,12 @@
 = - | all | -
 * - List(*) | - | refused schema: list.agg operation not supported for dtype `{r}`
 List(Binary) | - | refused rows: casting from BinaryView to Boolean not supported
+List(Categorical) | - | refused schema: expected boolean input for 'all_ignore_nulls()' (got cat)
 List(Date) | - | refused schema: expected boolean input for 'all_ignore_nulls()' (got date)
 List(Datetime) | - | refused schema: expected boolean input for 'all_ignore_nulls()' (got datetime[μs])
 List(DatetimeZoned) | - | refused schema: expected boolean input for 'all_ignore_nulls()' (got datetime[μs, UTC])
 List(Duration) | - | refused schema: expected boolean input for 'all_ignore_nulls()' (got duration[μs])
+List(Enum) | - | refused schema: expected boolean input for 'all_ignore_nulls()' (got enum)
 List(Int*) List(UInt*) List(Float*) List(Boolean) List(Null) List(Decimal) | - | allowed Boolean many
 List(String) | - | refused rows: casting from Utf8View to Boolean not supported
 List(Time) | - | refused schema: expected boolean input for 'all_ignore_nulls()' (got time)

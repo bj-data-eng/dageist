@@ -1,10 +1,12 @@
 = measured
 * - Binary | dtype=Binary, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'binary'
 * - Boolean | dtype=Boolean, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'bool'
+* - Categorical | dtype=Categorical, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'cat'
 * - Date | dtype=Date, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'date'
 * - Datetime | dtype=Datetime(us), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'datetime[μs]'
 * - DatetimeZoned | dtype=Datetime(us, UTC), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'datetime[μs, UTC]'
 * - Duration | dtype=Duration(us), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'duration[μs]'
+* - Enum | dtype=Enum, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'enum'
 * - Float16 | dtype=Float16, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'f16'
 * - Float32 | dtype=Float32, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'f32'
 * - Float64 | dtype=Float64, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'f64'
@@ -25,10 +27,12 @@
 * - Time | dtype=Time, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'time'
 * | dtype=Binary, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | dtype=Boolean, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Categorical, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | dtype=Date, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | dtype=Datetime(us), eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | dtype=Datetime(us, UTC), eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | dtype=Duration(us), eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Enum, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | dtype=Float16, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | dtype=Float32, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 * | dtype=Float64, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
@@ -49,10 +53,12 @@
 * | dtype=UInt8, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
 Binary | dtype=Binary, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
 Boolean | dtype=Boolean, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
+Categorical | dtype=Categorical, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
 Date | dtype=Date, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
 Datetime | dtype=Datetime(us), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
 DatetimeZoned | dtype=Datetime(us, UTC), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
 Duration | dtype=Duration(us), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
+Enum | dtype=Enum, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
 Float16 | dtype=Float16, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
 Float32 | dtype=Float32, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
 Float64 | dtype=Float64, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'

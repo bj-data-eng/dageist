@@ -65,6 +65,12 @@ pub fn dtype_samples() -> Vec<DtypeSample> {
         sample("Null", D::Null, Missing, Bare("1")),
         sample("String", D::String, Text("a"), Bare("1")),
         sample("Binary", D::Binary, Text("a"), Bare("1")),
+        sample(
+            "Categorical",
+            D::from_categories(polars::prelude::Categories::global()),
+            Text("a"),
+            Bare("1"),
+        ),
         float("Float16", D::Float16),
         float("Float32", D::Float32),
         float("Float64", D::Float64),

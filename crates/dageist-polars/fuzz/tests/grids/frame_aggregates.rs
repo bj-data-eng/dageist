@@ -801,23 +801,7 @@ fn then_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn a_select_after_every_step_is_judged_on_the_dtypes_polars_gives() {
-    then_verdicts().assert_agree(&known_then(), 16_000);
-}
-
-/// The dtypes the tables have no class of, which no call is told of.
-const NO_CLASS: [&str; 2] = ["Categorical", "Enum"];
-
-/// What the walk cannot tell of a column the steps leave its dtype.
-fn known_then() -> Vec<Known<Kind>> {
-    vec![
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of("column", NO_CLASS),
-            "a step whose plan gives a null of the dtype leaves a column of Categorical or Enum that dtype, and the tables have no class for it, so the walk cannot tell what a \
-             call gives of it or whether it takes it, and does not offer it (#237)",
-        )
-        .saying("is not known"),
-    ]
+    then_verdicts().assert_agree(&[], 16_000);
 }
 
 // ---------------------------------------------------------------------------

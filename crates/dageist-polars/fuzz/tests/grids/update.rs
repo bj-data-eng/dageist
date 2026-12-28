@@ -703,14 +703,6 @@ fn known_of_the_values() -> Vec<Known<Kind>> {
              says, as `coalesce` does: stricter by design (#598)",
         )
         .saying("rule update-columns-share-a-dtype"),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new().contains_one_of("dtypes", ["Enum"]),
-            "Polars tells two `Enum`s apart by their categories and refuses two of other \
-             categories at schema resolution; the walk does not read the categories, and leaves \
-             them to Polars (#237)",
-        )
-        .saying("failed to determine supertype of enum and enum"),
         not_known(
             "Array(",
             "the width of the supertype of `Array`s",

@@ -36,6 +36,63 @@ methods the tables judge such a call by no class. Four items decide this.
 
 [add-entries.md](add-entries.md) tells what a new method needs to be measured on these classes.
 
+## Categorical And Enum
+
+`Categorical` and `Enum` are classes, scalar and as the inner dtype of a `List` or an `Array`. The
+tables measure each on the categories of `MEASURED_CATEGORIES`, which hold the sample strings of
+the tables. The tables hold lines of a `List` and of an `Array` of each for the methods of
+`SENSITIVE`, and the lists of each are dtypes that `cast` is measured with.
+
+The walk takes the categories of what a call gives from the values that Polars decides them by, or
+from the dtype that the call names, and from no other. The tables give none: `judge` removes them
+from each dtype that the tables give
+([`with_unknown_categories`](../../../../crates/dageist-catalog/src/allowed/dtype.rs)). Where the
+walk knows no categories of a call, it tells the class alone, or a dtype with `?` in their place. A
+value holds the categories of the dtype that the walk tells for it, at every depth. For example,
+`coalesce` of an `Enum` and a `String` column gives a `String`, which holds none.
+
+A value takes its categories from the dtype that the walk tells for it, with these exceptions. A
+`Struct` holds them in its fields. A chain without `otherwise`, for which no call tells a dtype,
+takes them from its values. The columns that `exclude` leaves take them from the table. `implode`
+of a `List` or an `Array` is told as a list of the sibling class of the inner dtype, as for every
+inner dtype, and keeps the categories of the value. A list of arrays and an array of lists have no
+class. Where no call tells the dtype of such a value, such as `first` of a column of them, the walk
+keeps the dtype of the column, and the categories with it. The walk knows no field of a connected
+`Struct`, so it compares the categories of no field of one.
+
+| The call | The categories of what it gives |
+| --- | --- |
+| A column, a connected value or list, a literal with a dtype, `repeat` with a `dtype` | Those of the dtype |
+| `polars.struct` with a `schema` | The fields are those of the `schema`, with their dtypes. The adapter builds no step with a `schema`, so an editor test alone holds this |
+| `cast`, `str.json_decode`, `replace_strict` with a `return_dtype` | Those of the dtype given |
+| `replace_strict` without a `return_dtype` | Those of `new` and `default` |
+| `struct.field`, `struct.__getitem__`, `struct.unnest` | Those of the field |
+| `implode` of a `Struct` that holds categories | The list holds the fields of the `Struct`, with their categories. A list of any other `Struct` is told with the fields that the tables measured (#425) |
+| `fill_null`, `fill_nan`, `shift`, `append`, `list.concat` | Those of the value the method follows, and of the value given where that holds none, as a `Null` column does |
+| `coalesce`, `concat_list`, `concat_arr`, `list`, `max_horizontal`, `min_horizontal`, `repeat` without a `dtype`, a condition | Those of the values |
+| Each other method that gives a `Categorical` or an `Enum` | Those of the value it follows |
+| `value_counts`, `rle`, `list.to_struct`, `arr.to_struct` | The fields hold those of the value |
+| `hist` with `include_category` | The category field is a global `Categorical` |
+
+A `Struct` holds its categories in its fields, which `categories-are-the-same` compares where two
+`Struct`s meet.
+
+| Fact | Owner |
+| --- | --- |
+| What the dtypes keep: the categories and the physical dtype, and the categories that are too many to list | [categories.rs](../../../../crates/dageist-engine-contract/src/categories.rs) |
+| The most categories that the walk carries, and their bytes | `MAX_WALKED_CATEGORIES` and `MAX_WALKED_CATEGORY_BYTES` in [limits.rs](../../../../crates/dageist-engine-contract/src/limits.rs) |
+| Which calls put two values in one dtype, give the values of a parameter, cast a literal to an `Enum` or fill an `Enum` | [allowed/categories.rs](../../../../crates/dageist-catalog/src/allowed/categories.rs) |
+| How the walk follows the categories and the string literals | [walk/categories.rs](../../../../crates/dageist-editor/src/document/walk/categories.rs) |
+| The two statements on the categories of a told dtype, for methods, functions and conditions in a `select` and in an `agg`, methods after `element` in a `pivot`, and the expressions of each step but the `constraints` of `LazyFrame.filter` and `LazyFrame.remove` | [told_categories.rs](../../../../crates/dageist-editor/tests/document/told_categories.rs) |
+| The grids | [categories.rs](../../../../crates/dageist-polars/fuzz/tests/grids/categories.rs) |
+
+The rule `categories-are-the-same` refuses two values of other categories where Polars puts them in
+one dtype or matches them, as join keys and as the values of `on` and `on_columns` of a `pivot`.
+The rule `enum-literal-is-a-category` refuses a string literal that is no category of the `Enum`
+that it is cast to, a number given `String` among them. The rule
+`enum-fill-takes-no-string-literal` refuses a string literal that fills an `Enum`: in `coalesce`,
+where it is one of two values. The walk does not judge the categories of a literal past its bound.
+
 ## The Methods Of Lists And Arrays
 
 The entries are in [entries.rs](../../../../crates/dageist-catalog/src/entries.rs), and the

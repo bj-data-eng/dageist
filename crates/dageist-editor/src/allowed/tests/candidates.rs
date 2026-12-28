@@ -165,7 +165,7 @@ fn a_candidate_with_no_class_cannot_be_judged_and_a_slot_needs_a_context_or_an_a
         Representative::of_name("Datetime(ns)"),
         Some(Representative::Datetime)
     );
-    assert_eq!(Representative::of_name("Categorical"), None);
+    assert_eq!(Representative::of_name("Object"), None);
 }
 
 #[test]

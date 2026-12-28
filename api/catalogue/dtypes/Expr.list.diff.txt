@@ -2,7 +2,9 @@
 * - List(*) | - | refused schema: list.diff operation not supported for dtype `{r}`
 List(Binary) | - | refused rows: sub operation not supported for dtypes `binary` and `binary`
 List(Boolean) | - | refused rows: `subtract` operation not supported for dtype `bool`
+List(Categorical) | - | refused rows: `subtract` operation not supported for dtype `cat`
 List(Date) List(Datetime) List(DatetimeZoned) | - | allowed List(Duration(us)) many
+List(Enum) | - | refused rows: `subtract` operation not supported for dtype `enum`
 List(Int*) List(Float*) List(UInt128) List(Duration) List(Null) List(Decimal) | - | allowed {R} many
 List(String) | - | refused rows: sub operation not supported for dtypes `str` and `str`
 List(Time) | - | allowed List(Duration(ns)) many

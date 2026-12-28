@@ -15,6 +15,7 @@ pub(super) struct Parts {
     pub(super) decimal: Option<(usize, usize)>,
     pub(super) width: Option<usize>,
     pub(super) fields: Option<FieldsAt>,
+    pub(super) categories: Option<super::CategoriesAt>,
 }
 
 /// How coarse a unit is: the coarser a unit, the fewer of its ticks make a second.
@@ -162,6 +163,7 @@ impl Walker<'_> {
                 decimal: operand.decimal,
                 width: operand.width,
                 fields: operand.fields,
+                categories: operand.categories,
             },
         )
     }
@@ -191,6 +193,16 @@ impl Walker<'_> {
                         .into_iter()
                         .all(|field| field.dtype().is_some()))
                 .then(|| fields.dtype())
+            }
+            class if class.holds_categories() => {
+                let categories = self.categories_at(parts.categories)?;
+                match class {
+                    Representative::Array(_) => {
+                        Some(Dtype::Array(Box::new(categories.clone()), parts.width?))
+                    }
+                    Representative::List(_) => Some(Dtype::List(Box::new(categories.clone()))),
+                    _ => Some(categories.clone()),
+                }
             }
             Representative::Array(inner) if !class.holds_a_part_the_class_does_not_say() => Some(
                 Dtype::Array(Box::new(inner.class().example_dtype()), parts.width?),

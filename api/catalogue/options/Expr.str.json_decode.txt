@@ -1,10 +1,12 @@
 = measured
 * - String | dtype=Binary | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 * - String | dtype=Boolean | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | dtype=Categorical | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 * - String | dtype=Date | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 * - String | dtype=Datetime(us) | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 * - String | dtype=Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 * - String | dtype=Duration(us) | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | dtype=Enum | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 * - String | dtype=Float16 | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 * - String | dtype=Float32 | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 * - String | dtype=Float64 | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
@@ -25,10 +27,12 @@
 * - String | dtype=UInt8 | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
 String | dtype=Binary | refused rows: error deserializing JSON: deserialization from JSON is not implemented for `BinaryView`
 String | dtype=Boolean | allowed Boolean many
+String | dtype=Categorical | allowed Categorical many
 String | dtype=Date | allowed Date many
 String | dtype=Datetime(us) | allowed Datetime(us) many
 String | dtype=Datetime(us, UTC) | allowed Datetime(us, UTC) many
 String | dtype=Duration(us) | allowed Duration(us) many
+String | dtype=Enum | allowed Enum many
 String | dtype=Float16 | allowed Float16 many
 String | dtype=Float32 | allowed Float32 many
 String | dtype=Float64 | allowed Float64 many

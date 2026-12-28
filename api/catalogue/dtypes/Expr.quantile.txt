@@ -7,4 +7,4 @@
 Date | Int* UInt* Float* Decimal | allowed Datetime(us) one
 Float16 Float32 Time Datetime DatetimeZoned Duration Null | Int* UInt* Float* Decimal | allowed {R} one
 Int* UInt* Float64 Boolean Decimal | Int* UInt* Float* Decimal | allowed Float64 one
-List(*) String Binary Struct Array(Int64) | Int* UInt* Float* Decimal | refused schema: `quantile` operation not supported for dtype `{r}`
+List(*) String Binary Categorical Enum Struct Array(Int64) | Int* UInt* Float* Decimal | refused schema: `quantile` operation not supported for dtype `{r}`

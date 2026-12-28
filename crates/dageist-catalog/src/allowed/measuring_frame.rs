@@ -19,7 +19,7 @@ type Rewrite = fn(&str) -> Option<String>;
 
 /// The rewrites, one for each shape of error that names the frame. The shapes do not overlap, so
 /// the first that reads an error is the only one that would.
-const REWRITES: [Rewrite; 10] = [
+const REWRITES: [Rewrite; 11] = [
     the_name_of_a_series_at_the_end,
     the_names_of_two_series_compared,
     the_column_and_values_of_a_failed_conversion,
@@ -30,6 +30,7 @@ const REWRITES: [Rewrite; 10] = [
     the_names_of_two_join_keys,
     the_lengths_of_an_order_by,
     the_value_of_a_parameter_refused,
+    the_categories_of_an_enum,
 ];
 
 /// `error`, the error Polars gave on the measuring frame, without the names of the frame's columns
@@ -155,11 +156,31 @@ fn the_names_of_two_join_keys(error: &str) -> Option<String> {
 }
 
 /// `invalid value of 'k' in top_k: BinaryOwned([49])`: the value, a sample value written as Polars
-/// debugs it, goes. The name is that of Polars' parameter, and no name of the frame.
+/// debugs it, goes. The name is that of Polars' parameter, and no name of the frame. Polars debugs
+/// a `Categorical` or an `Enum` value as its code and the mapping of the process, whose size other
+/// columns decide.
 fn the_value_of_a_parameter_refused(error: &str) -> Option<String> {
     error.strip_prefix("invalid value of '")?;
-    let (said, _) = error.split_once(": BinaryOwned(")?;
+    let said = [": BinaryOwned(", ": CategoricalOwned(", ": EnumOwned("]
+        .iter()
+        .find_map(|value| Some(error.split_once(value)?.0))?;
     error.ends_with(')').then(|| said.to_owned())
+}
+
+/// ``invalid dtype for `ones`; found Enum(categories=['1d', 'a'])``: the categories, which are the
+/// measured `Enum`'s and no category of the person's column, go, and the dtype is written as Polars
+/// writes it elsewhere, `Enum([...])`.
+fn the_categories_of_an_enum(error: &str) -> Option<String> {
+    const OPEN: &str = "Enum(categories=[";
+    let mut said = String::new();
+    let mut rest = error;
+    while let Some((before, listed)) = rest.split_once(OPEN) {
+        let (_, after) = listed.split_once("])")?;
+        said.push_str(before);
+        said.push_str("Enum([...])");
+        rest = after;
+    }
+    (rest != error).then(|| said + rest)
 }
 
 /// `lengths don't match: the order by expression evaluated to a length: 2 that doesn't match the

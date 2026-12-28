@@ -1,17 +1,21 @@
-//! The combinations Polars panics on, and the rule that refuses each before Polars is asked.
+//! Combinations of lists and arrays that Polars panics on, and the rule that refuses each that it
+//! names before Polars is asked.
 //!
 //! `arr.min` and `arr.max` of an array of anything but integers and floats, `reverse` of such an
 //! array, and `list.mean` of a list of `Float16` panic at execution, on a thread of Polars' own,
 //! which can leave its streaming executor broken for the queries after it (#102). A named rule
-//! refuses each before the tables or a document ask Polars, so that none is run.
+//! refuses each of these before the tables or a document ask Polars, so that none is run.
 //!
-//! The panics were found by a probe that is not a table: each combination is run here in a
-//! process of its own, so that a panic that stalls the next query ends with that process.
+//! The panics that a rule refuses were found by a probe that is not a table: each combination is
+//! run here in a process of its own, so that a panic that stalls the next query ends with that
+//! process. The committed tables hold the panics of `count_matches` given a `Categorical` or an
+//! `Enum` element, which no rule refuses (#292).
 
 use dageist_polars::polars_types::polars_example_dtype;
 
 use super::local::offer;
 
+use std::collections::BTreeSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::process::Command;
 
@@ -136,7 +140,7 @@ fn verdict(entry: &str, class: Representative) -> Verdict {
 }
 
 #[test]
-fn a_rule_refuses_each_panic_with_its_statement_alone() {
+fn a_rule_refuses_each_combination_it_names_with_its_statement_alone() {
     for (entry, class) in panicking() {
         let verdict = verdict(entry, class);
         let refusal = verdict
@@ -165,7 +169,7 @@ fn a_rule_refuses_each_panic_with_its_statement_alone() {
 }
 
 #[test]
-fn no_combination_the_rule_does_not_name_is_refused_by_it_or_panics_in_the_tables() {
+fn a_rule_refuses_no_combination_it_does_not_name_and_only_count_matches_panics_in_the_tables() {
     let named = panicking();
     for class in Representative::ALL
         .into_iter()
@@ -191,9 +195,13 @@ fn no_combination_the_rule_does_not_name_is_refused_by_it_or_panics_in_the_table
             );
         }
     }
-    // No line of the tables for a method of the `list` or `arr` namespace is a panic: the tables
-    // never run a combination the rule refuses, and Polars panics on no other.
-    for ((entry, _, receiver, _), outcome) in
+    // The tables never run a combination the rule refuses. The panics among their lines for the
+    // methods of the `list` and `arr` namespaces are those of `count_matches` given a
+    // `Categorical` or an `Enum` element. Polars is meant to take that call and panics on its rows
+    // (a bug candidate, #292), so no rule refuses it: the tables hold it as refused, as they hold
+    // `extend_constant` of both dtypes.
+    let mut panics = BTreeSet::new();
+    for ((entry, _, receiver, argument), outcome) in
         Tables::committed()
             .dtypes
             .iter()
@@ -201,11 +209,34 @@ fn no_combination_the_rule_does_not_name_is_refused_by_it_or_panics_in_the_table
                 entry.starts_with("Expr.list.") || entry.starts_with("Expr.arr.")
             })
     {
-        assert!(
-            !matches!(outcome, Outcome::Refused(reason) if reason.text.starts_with("Polars panicked")),
-            "{entry} on {receiver:?} is a panic of Polars'"
-        );
+        let Outcome::Refused(reason) = outcome else {
+            continue;
+        };
+        if reason.text.starts_with("Polars panicked") {
+            assert!(
+                reason.text.contains("can not get dtype of"),
+                "{entry} on {receiver:?} given {argument:?} is another panic: {}",
+                reason.text
+            );
+            panics.insert((
+                entry.to_string(),
+                receiver.map(Representative::name),
+                argument.map(Representative::name),
+            ));
+        }
     }
+    let mut counted = BTreeSet::new();
+    for class in Representative::ALL {
+        let entry = match class {
+            Representative::List(_) => "Expr.list.count_matches",
+            Representative::Array(_) => "Expr.arr.count_matches",
+            _ => continue,
+        };
+        for element in [Representative::Categorical, Representative::Enum] {
+            counted.insert((entry.to_owned(), Some(class.name()), Some(element.name())));
+        }
+    }
+    assert_eq!(panics, counted);
 }
 
 // The sets of two lists that panic, each in a process of its own and in each engine: a list of

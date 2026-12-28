@@ -3,7 +3,7 @@
 import type { DtypeView } from './contract';
 import { TIME_UNITS } from './contract';
 import type { Decode } from './decode';
-import { readNullable, readProperty, readString, readTagged, readWord } from './decode';
+import { readList, readNullable, readProperty, readString, readTagged, readWord } from './decode';
 
 /** The reader of dtypes by their kind, built the first time one is read. */
 let dtypeReader: Decode<DtypeView> | null = null;
@@ -31,6 +31,13 @@ export function readDtype(value: unknown, path: string): DtypeView {
       read: (properties, at) => ({
         kind: 'duration',
         timeUnit: readProperty(properties, at, 'timeUnit', readWord(TIME_UNITS)),
+      }),
+    },
+    enum: {
+      properties: ['categories'],
+      read: (properties, at) => ({
+        kind: 'enum',
+        categories: readProperty(properties, at, 'categories', readList(readString)),
       }),
     },
     list: {

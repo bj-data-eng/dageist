@@ -14,7 +14,7 @@ use dageist_engine_contract::{
 };
 use serde_json::{Value as Json, json};
 
-use crate::support::step;
+use crate::support::{categorical, enumeration, step};
 
 fn read(text: &Json) -> Document {
     Document::read(&text.to_string(), TimeZonePolicy::Validate).expect("a document")
@@ -1132,8 +1132,8 @@ fn a_json_lines_writer_refuses_a_table_that_holds_binary() {
     }
     for dtype in [
         Dtype::Int64,
-        unnamed("Categorical"),
-        Dtype::List(Box::new(unnamed("Enum"))),
+        categorical(),
+        Dtype::List(Box::new(enumeration())),
         Dtype::Struct(Vec::new()),
         Dtype::Array(Box::new(Dtype::Int64), 0),
     ] {

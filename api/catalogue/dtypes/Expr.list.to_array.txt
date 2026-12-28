@@ -1,18 +1,22 @@
 = - | all | -
-* - List(*) Datetime DatetimeZoned Duration Struct Array(Datetime) Array(DatetimeZoned) Array(Duration) | - | refused schema: expected List data type for list operation, got: {R}
+* - List(*) Enum Datetime DatetimeZoned Duration Struct Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | - | refused schema: expected List data type for list operation, got: {R}
 Array(Datetime) | - | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)
 Array(DatetimeZoned) | - | refused schema: expected List data type for list operation, got: Array(Datetime('μs', 'UTC'), 2)
 Array(Duration) | - | refused schema: expected List data type for list operation, got: Array(Duration('μs'), 2)
+Array(Enum) | - | refused schema: expected List data type for list operation, got: Array(Enum([...]), 2)
 Datetime | - | refused schema: expected List data type for list operation, got: Datetime('μs')
 DatetimeZoned | - | refused schema: expected List data type for list operation, got: Datetime('μs', 'UTC')
 Duration | - | refused schema: expected List data type for list operation, got: Duration('μs')
+Enum | - | refused schema: expected List data type for list operation, got: {R}([...])
 List(Binary) | - | allowed Array(Binary, 2) many
 List(Boolean) | - | allowed Array(Boolean, 2) many
+List(Categorical) | - | allowed Array(Categorical, 2) many
 List(Date) | - | allowed Array(Date, 2) many
 List(Datetime) | - | allowed Array(Datetime(us), 2) many
 List(DatetimeZoned) | - | allowed Array(Datetime(us, UTC), 2) many
 List(Decimal) | - | allowed Array(Decimal(10, 2), 2) many
 List(Duration) | - | allowed Array(Duration(us), 2) many
+List(Enum) | - | allowed Array(Enum, 2) many
 List(Float16) | - | allowed Array(Float16, 2) many
 List(Float32) | - | allowed Array(Float32, 2) many
 List(Float64) | - | allowed Array(Float64, 2) many

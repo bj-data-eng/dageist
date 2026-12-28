@@ -93,9 +93,7 @@ use polars::prelude::{
 };
 use serde_json::{Map, Value, json};
 
-use super::rolling::{
-    Form, NO_CLASS, given, known_unbuildable, select, where_a_literal_does_not_cast,
-};
+use super::rolling::{Form, given, known_unbuildable, select, where_a_literal_does_not_cast};
 use super::value_methods::{Operand, operands};
 
 const SHIFT: &str = "LazyFrame.shift";
@@ -1457,8 +1455,38 @@ fn known() -> Vec<Known<Kind>> {
     known.extend(known_ranges());
     known.extend(known_values());
     known.extend(known_counts());
-    known.extend(known_strategies());
     known.extend(known_unique());
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("column", "Categorical").one_of(
+                "value",
+                ["String a column", "String a scalar", "String the first row"],
+            ),
+            "Polars plans a `Categorical` for a `Categorical` column filled with the values of a \
+             `String` column and gives a `String` at execution: a Polars bug candidate (#292)",
+        )
+        .saying("the schema says Categorical and the rows give String"),
+    );
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "value",
+                    [
+                        "Categorical a null with an explicit dtype",
+                        "null as Categorical",
+                    ],
+                )
+                .is("engine", "in memory")
+                .is("table", "three rows, a null among them"),
+            "Polars gives a null with an explicit dtype the dtype of what it fills, without \
+             casting any value, where the walk refuses the fill of a dtype with no supertype with \
+             the shifted dtype by the rule shift-fill-meets-the-shifted-dtype (#228)",
+        )
+        .saying("rule shift-fill-meets-the-shifted-dtype"),
+    );
     known.into_iter().map(Known::shared).collect()
 }
 
@@ -1946,29 +1974,6 @@ fn known_values() -> Vec<Known<Kind>> {
             "casting from ",
             "conversion from `struct",
         ]),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new().contains_one_of("column", NO_CLASS),
-            "the tables have no class for Categorical or Enum, so the walk cannot tell \
-             what a call gives of one beside another expression or whether it takes it, and does \
-             not offer it (#237)",
-        )
-        .saying_one_of(&[
-            "failed to determine supertype of",
-            "fill-null strategy Zero not supported for datatype",
-        ]),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new().contains_one_of("value", NO_CLASS),
-            "the tables have no class for Categorical or Enum, so the walk cannot tell \
-             what a call gives of one beside another expression or whether it takes it, and does \
-             not offer it (#237)",
-        )
-        .saying_one_of(&[
-            "failed to determine supertype of",
-            "must be a scalar value in `shift_and_fill`",
-            "must be a scalar value in `shift`",
-        ]),
     ]
 }
 
@@ -1993,18 +1998,5 @@ fn known_counts() -> Vec<Known<Kind>> {
          reads no value of a count (#229)",
         )
         .saying_one_of(&["invalid value of 'n' in shift", "must not be null"]),
-    ]
-}
-
-/// The strategies Polars does not take of a dtype whose tables hold no class.
-fn known_strategies() -> Vec<Known<Kind>> {
-    vec![
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new().contains_one_of("column", NO_CLASS),
-            "the tables have no class for Categorical or Enum, so the walk cannot tell what a \
-         call gives of one or whether it takes it, and does not offer it (#237)",
-        )
-        .saying("is not known"),
     ]
 }

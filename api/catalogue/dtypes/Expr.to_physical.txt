@@ -1,9 +1,15 @@
 = - | measured+core | -
-* - Date Time Datetime DatetimeZoned Duration Decimal List(Date) List(Datetime) Array(Date) Array(Datetime) | - | allowed {R} many
+* - Categorical Enum Date Time Datetime DatetimeZoned Duration Decimal List(Categorical) List(Enum) List(Date) List(Datetime) Array(Categorical) Array(Enum) Array(Date) Array(Datetime) | - | allowed {R} many
+Array(Categorical) | - | allowed Array(UInt32, 2) many
 Array(Date) | - | allowed Array(Int32, 2) many
 Array(Datetime) | - | allowed Array(Int64, 2) many
+Array(Enum) | - | allowed Array(UInt8, 2) many
+Categorical | - | allowed UInt32 many
 Date | - | allowed Int32 many
 Decimal | - | allowed Int128 many
+Enum | - | allowed UInt8 many
+List(Categorical) | - | allowed List(UInt32) many
 List(Date) | - | allowed List(Int32) many
 List(Datetime) | - | allowed List(Int64) many
+List(Enum) | - | allowed List(UInt8) many
 Time Datetime DatetimeZoned Duration | - | allowed Int64 many

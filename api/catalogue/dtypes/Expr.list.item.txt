@@ -2,11 +2,13 @@
 * - List(*) | - | refused schema: list.agg operation not supported for dtype `{r}`
 List(Binary) | - | allowed Binary many
 List(Boolean) | - | allowed Boolean many
+List(Categorical) | - | allowed Categorical many
 List(Date) | - | allowed Date many
 List(Datetime) | - | allowed Datetime(us) many
 List(DatetimeZoned) | - | allowed Datetime(us, UTC) many
 List(Decimal) | - | allowed Decimal(10, 2) many
 List(Duration) | - | allowed Duration(us) many
+List(Enum) | - | allowed Enum many
 List(Float16) | - | allowed Float16 many
 List(Float32) | - | allowed Float32 many
 List(Float64) | - | allowed Float64 many

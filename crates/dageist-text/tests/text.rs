@@ -535,14 +535,20 @@ fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_bypass_only() {
 #[test]
 fn every_dtype_word_of_a_document_is_written_and_read_back() {
     let listed = DocumentDtype::listed();
-    let words = listed
-        .iter()
-        .map(ToString::to_string)
-        .chain(["List(Binary)".to_owned()]);
+    let words = listed.iter().map(ToString::to_string).chain(
+        [
+            "List(Binary)",
+            "Enum(categories=[])",
+            "Enum(categories=['a', \"it's\", 'b\\\\c'])",
+            "List(Enum(categories=['a']))",
+        ]
+        .map(str::to_owned),
+    );
     let mut written = Vec::new();
     for word in words {
         let json = format!(
-            r#"{{"version":1,"steps":[{{"id":"with_columns","call":{{"entry":"LazyFrame.with_columns","arguments":{{"named_exprs":{{"pairs":[[{{"columns":["x"]}},{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"Expr.cast","arguments":{{"dtype":{{"dtype":"{word}"}}}}}}]}}}}]]}}}}}}}}]}}"#
+            r#"{{"version":1,"steps":[{{"id":"with_columns","call":{{"entry":"LazyFrame.with_columns","arguments":{{"named_exprs":{{"pairs":[[{{"columns":["x"]}},{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"Expr.cast","arguments":{{"dtype":{{"dtype":"{word}"}}}}}}]}}}}]]}}}}}}}}]}}"#,
+            word = word.replace('\\', "\\\\").replace('"', "\\\""),
         );
         let document = Document::read(&json, TimeZonePolicy::Validate).expect("the document reads");
         let text = write(&document).expect("written");
@@ -553,7 +559,13 @@ fn every_dtype_word_of_a_document_is_written_and_read_back() {
         );
         written.push(text);
     }
-    for dtype in ["pl.Binary", "pl.List(pl.Binary)"] {
+    for dtype in [
+        "pl.Binary",
+        "pl.List(pl.Binary)",
+        "pl.Categorical",
+        r#"pl.Enum(categories=["a", "it's", "b\\c"])"#,
+        "pl.List(pl.Enum(categories=[\"a\"]))",
+    ] {
         let cast = format!(".cast({dtype})");
         assert!(written.iter().any(|text| text.contains(&cast)), "{dtype}");
     }

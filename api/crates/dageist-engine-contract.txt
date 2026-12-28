@@ -37,6 +37,8 @@ pub const dageist_engine_contract::limits::MAX_LIVE_WORKING_BYTES: usize
 pub const dageist_engine_contract::limits::MAX_LIVE_WORKING_WINDOWS: usize
 pub const dageist_engine_contract::limits::MAX_SAMPLE_FILLER_COLUMNS: u16
 pub const dageist_engine_contract::limits::MAX_SAMPLE_KEYS: u32
+pub const dageist_engine_contract::limits::MAX_WALKED_CATEGORIES: usize
+pub const dageist_engine_contract::limits::MAX_WALKED_CATEGORY_BYTES: usize
 pub const dageist_engine_contract::limits::MAX_WORKING_ROWS: usize
 pub const dageist_engine_contract::limits::MAX_WORKING_ROWS_BYTES: usize
 pub const dageist_engine_contract::limits::MAX_WORKING_WINDOW_KEYS: u32
@@ -1222,6 +1224,13 @@ impl core::error::Error for dageist_engine_contract::BuildError
 pub fn dageist_engine_contract::BuildError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Display for dageist_engine_contract::BuildError
 pub fn dageist_engine_contract::BuildError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum dageist_engine_contract::CategoricalPhysical
+pub dageist_engine_contract::CategoricalPhysical::UInt16
+pub dageist_engine_contract::CategoricalPhysical::UInt32
+pub dageist_engine_contract::CategoricalPhysical::UInt8
+impl dageist_engine_contract::CategoricalPhysical
+pub const fn dageist_engine_contract::CategoricalPhysical::dtype(self) -> dageist_engine_contract::Dtype
+pub const fn dageist_engine_contract::CategoricalPhysical::of_count(count: usize) -> Self
 pub enum dageist_engine_contract::Change
 pub dageist_engine_contract::Change::Added
 pub dageist_engine_contract::Change::Replaced
@@ -1247,10 +1256,12 @@ pub enum dageist_engine_contract::Dtype
 pub dageist_engine_contract::Dtype::Array(alloc::boxed::Box<dageist_engine_contract::Dtype>, usize)
 pub dageist_engine_contract::Dtype::Binary
 pub dageist_engine_contract::Dtype::Boolean
+pub dageist_engine_contract::Dtype::Categorical(dageist_engine_contract::Categories)
 pub dageist_engine_contract::Dtype::Date
 pub dageist_engine_contract::Dtype::Datetime(dageist_engine_contract::TimeUnit, core::option::Option<alloc::string::String>)
 pub dageist_engine_contract::Dtype::Decimal(usize, usize)
 pub dageist_engine_contract::Dtype::Duration(dageist_engine_contract::TimeUnit)
+pub dageist_engine_contract::Dtype::Enum(dageist_engine_contract::EnumCategories)
 pub dageist_engine_contract::Dtype::Float16
 pub dageist_engine_contract::Dtype::Float32
 pub dageist_engine_contract::Dtype::Float64
@@ -1275,6 +1286,7 @@ pub dageist_engine_contract::Dtype::Unclassified::name: alloc::string::String
 impl core::fmt::Display for dageist_engine_contract::Dtype
 pub fn dageist_engine_contract::Dtype::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_engine_contract::DtypeError
+pub dageist_engine_contract::DtypeError::RepeatedCategory(alloc::string::String)
 pub dageist_engine_contract::DtypeError::TimeZone
 pub dageist_engine_contract::DtypeError::TimeZone::source: dageist_engine_contract::TimeZoneDiagnostic
 pub dageist_engine_contract::DtypeError::TimeZone::zone: alloc::string::String
@@ -1413,6 +1425,7 @@ pub dageist_engine_contract::Rule::AsofToleranceFitsTheKey
 pub dageist_engine_contract::Rule::AsofToleranceIsADistance
 pub dageist_engine_contract::Rule::AsofToleranceIsNotScaled
 pub dageist_engine_contract::Rule::BoundNeedsADtype
+pub dageist_engine_contract::Rule::CategoriesAreTheSame
 pub dageist_engine_contract::Rule::ColumnPlaceIsInTheTable
 pub dageist_engine_contract::Rule::CommentPrefixIsNotEmpty
 pub dageist_engine_contract::Rule::CompressionLevelFitsTheCompression
@@ -1434,6 +1447,8 @@ pub dageist_engine_contract::Rule::DurationIsValid
 pub dageist_engine_contract::Rule::ElementDtypeIsImplemented
 pub dageist_engine_contract::Rule::ElementDtypeIsMeasured
 pub dageist_engine_contract::Rule::ElementOnlyInPivotAggregate
+pub dageist_engine_contract::Rule::EnumFillTakesNoStringLiteral
+pub dageist_engine_contract::Rule::EnumLiteralIsACategory
 pub dageist_engine_contract::Rule::EwmDecayIsValid
 pub dageist_engine_contract::Rule::ExcludeFollowsASelection
 pub dageist_engine_contract::Rule::ExplodeTakesAColumn
@@ -1568,7 +1583,7 @@ pub dageist_engine_contract::Rule::WindowKeyGivesEachRowAValue
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 175]
+pub const dageist_engine_contract::Rule::ALL: [Self; 178]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule
@@ -1717,6 +1732,14 @@ pub struct dageist_engine_contract::CancellationObserver
 impl dageist_engine_contract::CancellationObserver
 pub fn dageist_engine_contract::CancellationObserver::is_cancelled(&self) -> bool
 pub fn dageist_engine_contract::CancellationObserver::on_cancel(&self, hook: impl core::ops::function::Fn() + core::marker::Send + core::marker::Sync + 'static) -> dageist_engine_contract::CancelHook
+pub struct dageist_engine_contract::Categories(_)
+impl dageist_engine_contract::Categories
+pub const fn dageist_engine_contract::Categories::global() -> Self
+pub const fn dageist_engine_contract::Categories::is_global(&self) -> bool
+pub fn dageist_engine_contract::Categories::name(&self) -> &str
+pub fn dageist_engine_contract::Categories::namespace(&self) -> &str
+pub fn dageist_engine_contract::Categories::new(name: impl core::convert::Into<alloc::string::String>, namespace: impl core::convert::Into<alloc::string::String>, physical: dageist_engine_contract::CategoricalPhysical) -> Self
+pub fn dageist_engine_contract::Categories::physical(&self) -> dageist_engine_contract::CategoricalPhysical
 pub struct dageist_engine_contract::ColumnChange
 impl dageist_engine_contract::ColumnChange
 pub const fn dageist_engine_contract::ColumnChange::change(&self) -> dageist_engine_contract::Change
@@ -1839,6 +1862,20 @@ pub const fn dageist_engine_contract::EngineSettings::threads(&self) -> core::op
 pub fn dageist_engine_contract::EngineSettings::with_memory_stop(self, amount: impl core::convert::Into<dageist_engine_contract::MemoryAmount>) -> Self
 pub fn dageist_engine_contract::EngineSettings::with_spill_budget(self, amount: impl core::convert::Into<dageist_engine_contract::MemoryAmount>) -> Self
 pub const fn dageist_engine_contract::EngineSettings::with_threads(self, threads: dageist_engine_contract::ThreadCount) -> Self
+pub struct dageist_engine_contract::EnumCategories(_)
+impl dageist_engine_contract::EnumCategories
+pub fn dageist_engine_contract::EnumCategories::count(&self) -> usize
+pub const fn dageist_engine_contract::EnumCategories::count_and_digest(&self) -> core::option::Option<(usize, [u8; 32])>
+pub fn dageist_engine_contract::EnumCategories::digest_of<'a>(categories: impl core::iter::traits::iterator::Iterator<Item = &'a str>) -> [u8; 32]
+pub fn dageist_engine_contract::EnumCategories::listed(&self) -> core::option::Option<&[alloc::string::String]>
+pub fn dageist_engine_contract::EnumCategories::listed_of(categories: alloc::vec::Vec<alloc::string::String>) -> Self
+pub fn dageist_engine_contract::EnumCategories::of_column<'a>(categories: impl core::iter::traits::exact_size::ExactSizeIterator<Item = &'a str> + core::clone::Clone) -> Self
+pub fn dageist_engine_contract::EnumCategories::physical(&self) -> dageist_engine_contract::CategoricalPhysical
+pub fn dageist_engine_contract::EnumCategories::unlisted(count: usize, digest: [u8; 32]) -> Self
+pub fn dageist_engine_contract::EnumCategories::walked(&self) -> core::option::Option<&[alloc::string::String]>
+impl core::cmp::Eq for dageist_engine_contract::EnumCategories
+impl core::cmp::PartialEq for dageist_engine_contract::EnumCategories
+pub fn dageist_engine_contract::EnumCategories::eq(&self, other: &Self) -> bool
 pub struct dageist_engine_contract::Expression
 impl dageist_engine_contract::Expression
 pub const fn dageist_engine_contract::Expression::from_parts(root: dageist_engine_contract::Root, methods: alloc::vec::Vec<dageist_engine_contract::Call>) -> Self

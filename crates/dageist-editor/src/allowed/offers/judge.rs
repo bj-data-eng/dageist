@@ -551,13 +551,37 @@ pub(super) fn judge(
     {
         result_length = kept;
     }
+    // A `Categorical` and an `Enum` are stored as the unsigned integer of their codes, which
+    // `to_physical` gives and the bounds of the dtype are, and which the categories decide: a
+    // `Categorical` by those it names, and an `Enum` by how many there are. The tables measured
+    // one of each, so the walk says no dtype where it knows no categories.
+    if matches!(
+        id,
+        "Expr.to_physical" | "Expr.lower_bound" | "Expr.upper_bound"
+    ) && let Some(class) = receiver_class.filter(|class| class.holds_categories())
+    {
+        result = chosen
+            .categories
+            .and_then(fields::physical_dtype)
+            .and_then(|physical| match class {
+                Representative::List(_) => Some(Dtype::List(Box::new(physical))),
+                Representative::Array(_) => Some(Dtype::Array(Box::new(physical), chosen.width?)),
+                _ => Some(physical),
+            })
+            .map(ResultDtype::of_dtype);
+    }
+    // The tables measured a `Categorical` and an `Enum` on one set of categories each, which are
+    // those of no value: what they give holds none, and the walk puts in those of the values.
+    result = result.map(ResultDtype::with_unknown_categories);
     // What the walk works out a call gives the values in another shape.
     if let Some(shaped) = chosen.shaped {
         result = Some(shaped.clone());
     }
     // What the call says of what it gives, where the tables do not.
     if result.is_none() && !is_method(entry) {
-        result = chosen.gives.map(ResultDtype::of_class);
+        result = chosen
+            .gives
+            .map(|class| ResultDtype::of_class(class).with_unknown_categories());
     }
     // What the context table says of the entry where it stands.
     // The entry stands there when the expression may continue after it: what

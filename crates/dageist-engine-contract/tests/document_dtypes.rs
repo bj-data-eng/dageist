@@ -2,7 +2,8 @@
 
 mod dtypes {
     use dageist_engine_contract::{
-        DocumentDtype, Dtype, DtypeError, Field, TimeUnit, TimeZonePolicy,
+        CategoricalPhysical, Categories, DocumentDtype, Dtype, DtypeError, EnumCategories, Field,
+        TimeUnit, TimeZonePolicy,
     };
 
     /// A spelling read under validation, the default policy.
@@ -30,6 +31,14 @@ mod dtypes {
             ("String", Dtype::String),
             ("Binary", Dtype::Binary),
             ("List(Binary)", Dtype::List(Box::new(Dtype::Binary))),
+            ("Categorical", Dtype::Categorical(Categories::global())),
+            (
+                "List(Enum(categories=['a', 'b']))",
+                Dtype::List(Box::new(Dtype::Enum(EnumCategories::listed_of(vec![
+                    "a".to_owned(),
+                    "b".to_owned(),
+                ])))),
+            ),
             ("Boolean", Dtype::Boolean),
             ("Date", Dtype::Date),
             ("Time", Dtype::Time),
@@ -186,13 +195,12 @@ mod dtypes {
 
     #[test]
     fn a_dtype_the_document_cannot_hold_is_refused() {
-        let categorical = Dtype::Unclassified {
-            name: "Categorical".to_owned(),
-            display: "cat".to_owned(),
-        };
+        let named = Dtype::Categorical(Categories::new("n", "", CategoricalPhysical::UInt32));
+        let unlisted = Dtype::Enum(EnumCategories::unlisted(2, [0; 32]));
         for dtype in [
-            categorical.clone(),
-            Dtype::List(Box::new(categorical)),
+            named.clone(),
+            Dtype::List(Box::new(named)),
+            unlisted,
             Dtype::Struct(vec![Field::new("a", Dtype::Int64)]),
         ] {
             assert!(
@@ -239,6 +247,7 @@ mod dtypes {
                 "Null",
                 "String",
                 "Binary",
+                "Categorical",
                 "Float16",
                 "Float32",
                 "Float64",

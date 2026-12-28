@@ -5,7 +5,7 @@ use super::local::offer;
 
 use crate::allowed::{After, Chosen, Ending, Fields, InsertionPoint, StructArgument, Verdict};
 use dageist_catalog::allowed::{Context, Nested, Outer, Representative, ResultLength};
-use dageist_engine_contract::{Dtype, Field, RefusalSource, Rule};
+use dageist_engine_contract::{Categories, Dtype, EnumCategories, Field, RefusalSource, Rule};
 
 fn entry(id: &str) -> &'static dageist_catalog::Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
@@ -614,14 +614,19 @@ fn a_struct_stored_physically_stores_what_it_holds_inside_a_list_an_array_and_a_
 }
 
 #[test]
-fn a_struct_stored_physically_says_nothing_of_a_field_whose_storage_the_tables_have_no_class_for() {
+fn a_struct_stored_physically_holds_the_codes_of_a_categorical_field_and_says_no_other() {
     let fields = Fields::of_dtype(&Dtype::Struct(vec![
         Field::new("d", Dtype::Date),
+        Field::new("c", Dtype::Categorical(Categories::global())),
         Field::new(
-            "c",
+            "e",
+            Dtype::Enum(EnumCategories::listed_of(vec!["a".to_owned()])),
+        ),
+        Field::new(
+            "o",
             Dtype::Unclassified {
-                name: "Categorical".to_owned(),
-                display: "cat".to_owned(),
+                name: "Object".to_owned(),
+                display: "object".to_owned(),
             },
         ),
         Field::new("b", Dtype::Binary),
@@ -629,8 +634,10 @@ fn a_struct_stored_physically_says_nothing_of_a_field_whose_storage_the_tables_h
     .expect("a struct");
     let stored = physical_fields(&fields);
     assert_eq!(stored[0], ("d".to_owned(), "Int32".to_owned()));
-    assert_eq!(stored[1], ("c".to_owned(), "?".to_owned()));
-    assert_eq!(stored[2], ("b".to_owned(), "Binary".to_owned()));
+    assert_eq!(stored[1], ("c".to_owned(), "UInt32".to_owned()));
+    assert_eq!(stored[2], ("e".to_owned(), "UInt8".to_owned()));
+    assert_eq!(stored[3], ("o".to_owned(), "?".to_owned()));
+    assert_eq!(stored[4], ("b".to_owned(), "Binary".to_owned()));
     // A struct whose fields the expression lost is stored as a struct whose fields it does not say.
     let verdict = offer(
         entry("Expr.to_physical"),

@@ -8,12 +8,18 @@ Array(Binary) | Binary | allowed Array({A}, 3) many
 Array(Boolean) | * - Boolean Array(Boolean) | refused schema: concat_arr dtype mismatch: expected bool or array[bool] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 Array(Boolean) | Array(Boolean) | allowed Array(Boolean, 4) many
 Array(Boolean) | Boolean | allowed Array({A}, 3) many
+Array(Categorical) | * - Categorical Array(Categorical) | refused schema: concat_arr dtype mismatch: expected cat or array[cat] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
+Array(Categorical) | Array(Categorical) | allowed Array(Categorical, 4) many
+Array(Categorical) | Categorical | allowed Array({A}, 3) many
 Array(Date) | * - Date Array(Date) | refused schema: concat_arr dtype mismatch: expected date or array[date] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 Array(Date) | Array(Date) | allowed Array(Date, 4) many
 Array(Date) | Date | allowed Array({A}, 3) many
 Array(Datetime) | * - Datetime Array(Datetime) | refused schema: concat_arr dtype mismatch: expected datetime[μs] or array[datetime[μs]] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 Array(Datetime) | Array(Datetime) | allowed Array(Datetime(us), 4) many
 Array(Datetime) | Datetime | allowed Array({A}, 3) many
+Array(Enum) | * - Enum Array(Enum) | refused schema: concat_arr dtype mismatch: expected enum or array[enum] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
+Array(Enum) | Array(Enum) | allowed Array(Enum, 4) many
+Array(Enum) | Enum | allowed Array({A}, 3) many
 Array(Float64) | * - Float64 Array(Float64) | refused schema: concat_arr dtype mismatch: expected f64 or array[f64] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 Array(Float64) | Array(Float64) | allowed Array(Float64, 4) many
 Array(Float64) | Float64 | allowed Array({A}, 3) many
@@ -29,6 +35,9 @@ Binary | Binary | allowed Array({R}, 2) many
 Boolean | * - Boolean Array(Boolean) | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 Boolean | Array(Boolean) | allowed Array({R}, 3) many
 Boolean | Boolean | allowed Array({R}, 2) many
+Categorical | * - Categorical Array(Categorical) | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
+Categorical | Array(Categorical) | allowed Array({R}, 3) many
+Categorical | Categorical | allowed Array({R}, 2) many
 Date | * - Date Array(Date) | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 Date | Array(Date) | allowed Array({R}, 3) many
 Date | Date | allowed Array({R}, 2) many
@@ -41,6 +50,9 @@ Decimal | * - Decimal | refused schema: concat_arr dtype mismatch: expected {r} 
 Decimal | Decimal | allowed Array({R}, 2) many
 Duration | * - Duration | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 Duration | Duration | allowed Array({R}, 2) many
+Enum | * - Enum Array(Enum) | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
+Enum | Array(Enum) | allowed Array({R}, 3) many
+Enum | Enum | allowed Array({R}, 2) many
 Float16 | * - Float16 | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 Float16 | Float16 | allowed Array({R}, 2) many
 Float32 | * - Float32 | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
@@ -63,10 +75,14 @@ List(Binary) | * - List(Binary) | refused schema: concat_arr dtype mismatch: exp
 List(Binary) | List(Binary) | allowed Array({R}, 2) many
 List(Boolean) | * - List(Boolean) | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 List(Boolean) | List(Boolean) | allowed Array({R}, 2) many
+List(Categorical) | * - List(Categorical) | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
+List(Categorical) | List(Categorical) | allowed Array({R}, 2) many
 List(Date) | * - List(Date) | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 List(Date) | List(Date) | allowed Array({R}, 2) many
 List(Datetime) | * - List(Datetime) | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 List(Datetime) | List(Datetime) | allowed Array({R}, 2) many
+List(Enum) | * - List(Enum) | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
+List(Enum) | List(Enum) | allowed Array({R}, 2) many
 List(Float64) | * - List(Float64) | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 List(Float64) | List(Float64) | allowed Array({R}, 2) many
 List(Int64) | * - List(Int64) | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b

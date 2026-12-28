@@ -5,6 +5,7 @@
 
 mod build_error;
 mod call;
+mod categories;
 mod dtype;
 mod engine;
 mod environment;
@@ -31,6 +32,7 @@ pub mod wire;
 
 pub use build_error::BuildError;
 pub use call::{Call, Expression, NamedArgument, Root, Value};
+pub use categories::{CategoricalPhysical, Categories, EnumCategories};
 pub use dtype::{DocumentDtype, DtypeError, TimeZoneDiagnostic};
 pub use engine::{
     DocumentRuns, Engine, FrameCache, FrameCaching, FrameColumns, FrameRows, FrameScans,

@@ -777,6 +777,18 @@ const NOT_HELD: &[(&str, &str)] = &[
         "update-columns-share-a-dtype",
         "no `update` the corpus plans has a column of one name in both of its tables, for the names of the columns of the connected table start with `r_`. The grids of `update` hold each cell of it to Polars",
     ),
+    (
+        "categories-are-the-same",
+        "no table of the corpus holds a `Categorical` or an `Enum` column; the grids of the categories hold each cell of it to Polars",
+    ),
+    (
+        "enum-literal-is-a-category",
+        "no table of the corpus holds an `Enum` column; the grids of the categories hold each cell of it to Polars",
+    ),
+    (
+        "enum-fill-takes-no-string-literal",
+        "no table of the corpus holds an `Enum` column; the grids of the categories hold each cell of it to Polars",
+    ),
 ];
 
 /// Every word of a rule that a report names as the source of a refusal.

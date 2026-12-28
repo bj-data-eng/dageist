@@ -1,7 +1,10 @@
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 
 use super::model::{ModelError, Postorder, check_depth, required_option};
-use crate::{DocumentDtype, Dtype, Field, Schema, TimeUnit, TimeZonePolicy};
+use crate::{
+    CategoricalPhysical, Categories, DocumentDtype, Dtype, EnumCategories, Field, Schema, TimeUnit,
+    TimeZonePolicy,
+};
 
 /// A fixed temporal unit used by dtype and operation messages.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -45,6 +48,35 @@ impl From<WireTimeUnit> for TimeUnit {
             WireTimeUnit::Nanoseconds => Self::Nanoseconds,
             WireTimeUnit::Microseconds => Self::Microseconds,
             WireTimeUnit::Milliseconds => Self::Milliseconds,
+        }
+    }
+}
+
+/// The physical dtype of the codes of a `Categorical`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum WirePhysical {
+    UInt8,
+    UInt16,
+    UInt32,
+}
+
+impl From<CategoricalPhysical> for WirePhysical {
+    fn from(physical: CategoricalPhysical) -> Self {
+        match physical {
+            CategoricalPhysical::UInt8 => Self::UInt8,
+            CategoricalPhysical::UInt16 => Self::UInt16,
+            CategoricalPhysical::UInt32 => Self::UInt32,
+        }
+    }
+}
+
+impl From<WirePhysical> for CategoricalPhysical {
+    fn from(physical: WirePhysical) -> Self {
+        match physical {
+            WirePhysical::UInt8 => Self::UInt8,
+            WirePhysical::UInt16 => Self::UInt16,
+            WirePhysical::UInt32 => Self::UInt32,
         }
     }
 }
@@ -216,6 +248,18 @@ enum DtypeNode {
         display: String,
     },
     Binary {},
+    Categorical {
+        name: String,
+        namespace: String,
+        physical: WirePhysical,
+    },
+    Enum {
+        categories: Vec<String>,
+    },
+    UnlistedEnum {
+        count: u64,
+        digest: [u8; 32],
+    },
 }
 
 impl DtypeNode {
@@ -237,6 +281,20 @@ impl DtypeNode {
             Dtype::Float64 => Self::Float64 {},
             Dtype::String => Self::String {},
             Dtype::Binary => Self::Binary {},
+            Dtype::Categorical(categories) => Self::Categorical {
+                name: categories.name().to_owned(),
+                namespace: categories.namespace().to_owned(),
+                physical: categories.physical().into(),
+            },
+            Dtype::Enum(categories) => match categories.count_and_digest() {
+                Some((count, digest)) => Self::UnlistedEnum {
+                    count: wire_dimension(count, "count")?,
+                    digest,
+                },
+                None => Self::Enum {
+                    categories: categories.listed().unwrap_or_default().to_vec(),
+                },
+            },
             Dtype::Boolean => Self::Boolean {},
             Dtype::Null => Self::Null {},
             Dtype::Date => Self::Date {},
@@ -305,6 +363,16 @@ impl DtypeNode {
             Self::Float64 {} => Dtype::Float64,
             Self::String {} => Dtype::String,
             Self::Binary {} => Dtype::Binary,
+            Self::Categorical {
+                name,
+                namespace,
+                physical,
+            } => Dtype::Categorical(Categories::new(name, namespace, physical.into())),
+            Self::Enum { categories } => Dtype::Enum(EnumCategories::listed_of(categories)),
+            Self::UnlistedEnum { count, digest } => Dtype::Enum(EnumCategories::unlisted(
+                model_dimension(count, "count")?,
+                digest,
+            )),
             Self::Boolean {} => Dtype::Boolean,
             Self::Null {} => Dtype::Null,
             Self::Date {} => Dtype::Date,
