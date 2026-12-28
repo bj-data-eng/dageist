@@ -108,17 +108,16 @@ describe('an expression inside what a method is given', () => {
     }
   });
 
-  it('stands in none where its root is set out on lines of its own', () => {
-    expect(grouped(expressionFrom(calls(bare('polars.coalesce')), [ABS]))).toBe(false);
-    expect(
-      grouped(
-        expressionFrom(calls(bare('polars.when')), [
-          bare('When.then'),
-          bare('Then.otherwise'),
-          ABS,
-        ]),
-      ),
-    ).toBe(false);
+  it('stands in them whatever its root is, so that what follows the brackets is not part of it', () => {
+    expect(grouped(expressionFrom(calls(bare('polars.coalesce')), [ABS]))).toBe(true);
+    const cases = [bare('When.then'), bare('Then.otherwise')];
+    expect(grouped(expressionFrom(calls(bare('polars.when')), [...cases, ABS]))).toBe(true);
+    // The cases of a `when` are methods, so it stands in them with nothing after `otherwise` too.
+    expect(grouped(expressionFrom(calls(bare('polars.when')), cases))).toBe(true);
+  });
+
+  it('stands in none where it is a function alone, which has brackets of its own', () => {
+    expect(grouped(expressionFrom(calls(bare('polars.coalesce'))))).toBe(false);
   });
 });
 

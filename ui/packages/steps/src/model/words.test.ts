@@ -81,8 +81,9 @@ describe('the groups each kind of word may list', () => {
 });
 
 describe('the groups a word lists', () => {
-  it('are the functions, inputs and columns for the root word of an expression', () => {
-    expect(listsOf({ word: 'root' })).toEqual(['functions', 'inputs', 'columns']);
+  it('are the literals first, then the functions, inputs and columns, for the root word of an expression', () => {
+    // A column that a method is given can be changed to a literal where it stands.
+    expect(listsOf({ word: 'root' })).toEqual(['values', 'functions', 'inputs', 'columns']);
   });
 
   it('are the options, where the function has some, then the functions, inputs and columns, for the root word of a function call', () => {

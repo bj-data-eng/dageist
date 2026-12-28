@@ -15,10 +15,6 @@ describe('the declared gaps', () => {
   it('are what a column, a literal and a condition leave unset, the parameters of a step that are not offered, the columns of a second table, the starts of a query other than the connected table, the writer of a query, several dtypes that are not shown, and the actions the parts lack', () => {
     expect(sorted(GAPS.map((gap) => coverKey(gap.cover)))).toEqual(
       sorted([
-        'action argument extend',
-        'action argument set',
-        'action argument unwrap',
-        'action argument wrap',
         'action column add',
         'action column move',
         'action comparedColumn set',
