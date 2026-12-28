@@ -426,7 +426,10 @@ are `adapter_clients`, `document`, `editor_queries` and `text_execution`. The `t
 artifacts. The other targets cover questions (`ask`), framework contracts (`framework`), the grids (`grids`) and
 the campaign target's fixed seed and kept cases (`allowed_fuzz`). Run the grids at `DAGEIST_GRID_SCALE=quick`
 unless the user asks for every cell. A run of every cell takes the longest. `DAGEIST_GRID_SAMPLE` projects the
-time of a full run. The campaigns are ignored and run on request, as [the campaigns
+time of a full run. Until the catalogue is complete, a change runs only its [focused
+grids](.agents/skills/dageist-catalogue/SKILL.md#run-only-the-focused-grids). The first command below also runs all
+grids, so do not use it until then. Run each other affected target of the package with `--lib` or `--test`. The
+campaigns are ignored and run on request, as [the campaigns
 reference](.agents/skills/dageist-fuzz/references/campaigns.md) says. `python_builder_oracle` runs generated
 documents through the released Python Polars. It is ignored and runs on request in a verified Python environment,
 as [the oracle reference of the `dageist-polars`

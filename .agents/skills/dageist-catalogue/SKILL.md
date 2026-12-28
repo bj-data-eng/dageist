@@ -53,6 +53,30 @@ The references of this skill hold these procedures and facts:
 A batch is a group of Polars operations that are catalogued together under one
 issue and that land as one pull request.
 
+## Run Only The Focused Grids
+
+This rule is temporary. It applies to each change until the catalogue is
+complete. [#689](https://github.com/bj-data-eng/dageist/issues/689) holds the
+run of all grids on the complete catalogue, the correction of its mismatches
+and the removal of this rule.
+
+- **The focused grids of a change** are the new and the changed grids, and the
+  grids of the rules and the entries that it changes. A change of shared code,
+  such as an axis, a class or `known.rs`, adds only the grids that show its
+  effect. Run them at quick scale.
+- **All other grids wait for #689.** Until then, they are not affected checks of
+  a change. They are not on the list of long checks, and the condition to land
+  does not include them. Their `Known` lines wait too. Their absence is no
+  finding of a review. The report says in one sentence that they wait.
+- **The filter of a grid command** is the module or the test, such as `ewm::`,
+  and not the name of the grid. Give several filters after `--`. Make sure that
+  each filter ran a test.
+- **Each other affected target** of `dageist-polars-fuzz` runs with no filter.
+  Give `--lib` or `--test` for each one, because a command with no target option
+  also runs all grids.
+
+All other checks, the mutations and the reviews stay as this skill gives them.
+
 ## Review Before The Long Checks
 
 This order applies to each change that gets a review, a batch or a single fix.
@@ -131,9 +155,10 @@ review accepts the change.
 - **Run what the change touches.** The long checks hold the affected grids, at
   quick scale, and each affected test that is no short check. A grid file
   affects one grid. Shared code, for example an axis or `known.rs`, affects all
-  of them. If a change affects the host, the view, the API or their generated
-  files, the list holds the checks of each. Leave out each check that the change
-  does not affect.
+  of them. Of the affected grids, only the
+  [focused grids](#run-only-the-focused-grids) run. If a change affects the host, the
+  view, the API or their generated files, the list holds the checks of each.
+  Leave out each check that the change does not affect.
 - **The last run of each affected check is the evidence.** The author runs the
   checks. The coordinator runs no checks. This includes a repeat of a run.
 
@@ -303,8 +328,9 @@ timeout ends it.
 ## What Review Rounds Have Found
 
 - A new entry reaches every grid that iterates the catalogue, so it affects the
-  whole `grids` and `tables` targets and the host. The long checks run them with
-  no filter.
+  whole `grids` and `tables` targets and the host. The long checks run `tables`
+  and the host with no filter, and the [focused grids](#run-only-the-focused-grids)
+  of `grids`.
 - A check that fails once and passes on a rerun is a finding, not a pass.
 - New walk state reaches calls that the batch does not name. The first brief
   lists every reader of this state, each with a grid axis or a test. The
