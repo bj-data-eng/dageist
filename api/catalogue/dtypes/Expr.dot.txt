@@ -1,0 +1,96 @@
+= other | measured | measured
+* - Date Time Datetime DatetimeZoned | Date Time Datetime DatetimeZoned | refused schema: * not allowed on {r} and {a}
+Array(Int64) | Decimal | refused schema: `sum` operation not supported for dtype `array[decimal[38,2], 2]`
+Array(Int64) | Float* | refused schema: `sum` operation not supported for dtype `array[f64, 2]`
+Array(Int64) | Int128 UInt64 UInt128 | refused schema: `sum` operation not supported for dtype `array[i128, 2]`
+Array(Int64) | Int8 Int16 Int32 Int64 UInt8 UInt16 UInt32 Boolean Duration Null Array(Int64) | refused schema: `sum` operation not supported for dtype `{r}`
+Array(Int64) | List(*) | refused schema: `sum` operation not supported for dtype `{a}`
+Array(Int64) | String Struct | refused schema: `sum` operation not supported for dtype `array[{a}, 2]`
+Binary | Int* UInt* Float* Boolean Duration Struct Decimal | refused schema: failed to determine supertype of {r} and {a}
+Binary | List(Int64) Array(Int64) | refused schema: failed to determine supertype of i64 and binary
+Binary | List(String) | refused schema: `sum` operation not supported for dtype `list[{r}]`
+Binary | String Binary Null | refused schema: `sum` operation not supported for dtype `{r}`
+Boolean Null | Int8 Int16 UInt8 UInt16 | allowed Int64 one
+Boolean | Binary Duration Struct Decimal | refused schema: failed to determine supertype of {r} and {a}
+Boolean | Boolean Null | refused rows: `multiply` operation not supported for dtype `bool`
+Date | * - Date | refused schema: * not allowed on {r} and {a}
+Date | Date | refused schema: * not allowed on {r} and {r}
+Datetime | * - Datetime | refused schema: * not allowed on {r} and {a}
+Datetime | Datetime | refused schema: * not allowed on {r} and {r}
+DatetimeZoned | * - DatetimeZoned | refused schema: * not allowed on {r} and {a}
+DatetimeZoned | DatetimeZoned | refused schema: * not allowed on {r} and {r}
+Decimal | Array(Int64) | refused schema: `sum` operation not supported for dtype `array[decimal[38,2], 2]`
+Decimal | Binary Boolean Duration Struct | refused schema: failed to determine supertype of {r} and {a}
+Decimal | Int* UInt* Null Decimal | allowed Decimal(38, 2) one
+Decimal | List(Int64) | refused schema: `sum` operation not supported for dtype `list[decimal[38,2]]`
+Duration | Binary Boolean Struct Decimal | refused schema: failed to determine supertype of {r} and {a}
+Duration | Duration | refused schema: * not allowed on {r} and {r}
+Duration | Int* UInt* Float* | allowed {R} one
+Duration | Null | refused rows: mul operation not supported for dtypes `duration[μs]` and `null`
+Float* Int128 UInt64 UInt128 Struct Decimal | String List(String) | refused schema: `sum` operation not supported for dtype `{a}`
+Float* | Array(Int64) | refused schema: `sum` operation not supported for dtype `array[f64, 2]`
+Float16 Float32 | Int32 Int64 Int128 UInt32 UInt64 UInt128 Decimal | allowed Float64 one
+Float16 Float32 | List(Int64) | refused schema: `sum` operation not supported for dtype `list[f64]`
+Float16 | Int16 UInt16 | allowed Float32 one
+Float16 | Int8 UInt8 Float16 Boolean Null | allowed {R} one
+Float32 | Int8 Int16 UInt8 UInt16 Float16 Float32 Boolean Null | allowed {R} one
+Float64 | Int* UInt* Float* Boolean Null Decimal | allowed {R} one
+Int* UInt* Float* | Binary | refused schema: failed to determine supertype of {r} and {a}
+Int* UInt* Float* | Duration | allowed {A} one
+Int* UInt* Float* | Struct | refused schema: cannot * a struct with non-numeric field: (field: y, dtype: str)
+Int* UInt* Float16 Float32 Boolean Null Decimal | Float64 | allowed {A} one
+Int* UInt* Null | Decimal | allowed Decimal(38, 2) one
+Int128 Float64 Struct | List(Int64) | refused schema: `sum` operation not supported for dtype `list[{r}]`
+Int128 UInt64 UInt128 | Array(Int64) | refused schema: `sum` operation not supported for dtype `array[i128, 2]`
+Int128 | Int* UInt* Boolean Null | allowed {R} one
+Int16 UInt16 | Float16 | allowed Float32 one
+Int32 Int64 Int128 UInt32 UInt64 UInt128 Decimal | Float16 Float32 | allowed Float64 one
+Int32 | Int8 Int16 Int32 UInt8 UInt16 Boolean Null | allowed {R} one
+Int32 | UInt32 | allowed Int64 one
+Int64 | Int8 Int16 Int32 Int64 UInt8 UInt16 UInt32 Boolean Null | allowed {R} one
+Int8 Int16 Int32 Int64 UInt8 UInt16 UInt32 Boolean Duration | List(*) String Array(Int64) | refused schema: `sum` operation not supported for dtype `{a}`
+Int8 Int16 Int32 Int64 | UInt64 UInt128 | allowed Int128 one
+Int8 Int16 Int32 UInt8 UInt16 UInt32 Boolean Null | Int64 | allowed {A} one
+Int8 Int16 UInt8 UInt16 Boolean Null | Int32 | allowed {A} one
+Int8 Int16 UInt8 UInt16 Float16 Boolean Null | Float32 | allowed {A} one
+Int8 Int16 | Int8 Int16 UInt8 UInt32 Boolean Null | allowed Int64 one
+Int8 Int16 | UInt16 | allowed Int32 one
+Int8 UInt8 Boolean Null | Float16 | allowed {A} one
+List(Int64) Array(Int64) | Binary | refused schema: failed to determine supertype of i64 and binary
+List(Int64) | Decimal | refused schema: `sum` operation not supported for dtype `list[decimal[38,2]]`
+List(Int64) | Float16 Float32 | refused schema: `sum` operation not supported for dtype `list[f64]`
+List(Int64) | Int128 Float64 Struct | refused schema: `sum` operation not supported for dtype `list[{a}]`
+List(Int64) | Int8 Int16 Int32 Int64 UInt8 UInt16 UInt32 Boolean Duration Null List(Int64) Array(Int64) | refused schema: `sum` operation not supported for dtype `{r}`
+List(Int64) | List(String) | refused schema: cannot * two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Int64) | String | refused schema: `sum` operation not supported for dtype `list[str]`
+List(Int64) | UInt64 UInt128 | refused schema: `sum` operation not supported for dtype `list[i128]`
+List(String) | * - List(*) Binary Date Time Datetime DatetimeZoned | refused schema: `sum` operation not supported for dtype `{r}`
+List(String) | Binary | refused schema: `sum` operation not supported for dtype `list[{a}]`
+List(String) | List(Int64) | refused schema: cannot * two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(String) | List(String) | refused schema: cannot * two list columns with non-numeric inner types: (left: {r}, right: {r})
+Null | Boolean | refused rows: `multiply` operation not supported for dtype `bool`
+Null | Duration | refused rows: mul operation not supported for dtypes `duration[μs]` and `null`
+Null | List(*) String Binary Struct Array(Int64) | refused schema: `sum` operation not supported for dtype `{a}`
+Null | Null | allowed {R} one
+String Struct | Array(Int64) | refused schema: `sum` operation not supported for dtype `array[{r}, 2]`
+String | Binary List(String) | refused schema: `sum` operation not supported for dtype `{a}`
+String | Int* UInt* Float* String Boolean Duration Null Struct Decimal | refused schema: `sum` operation not supported for dtype `{r}`
+String | List(Int64) | refused schema: `sum` operation not supported for dtype `list[str]`
+Struct | Binary Boolean Duration | refused schema: failed to determine supertype of {r} and {a}
+Struct | Int* UInt* Float* | refused schema: cannot * a struct with non-numeric field: (field: y, dtype: str)
+Struct | Null Struct Decimal | refused schema: `sum` operation not supported for dtype `{r}`
+Time | * - Time | refused schema: * not allowed on {r} and {a}
+Time | Time | refused schema: * not allowed on {r} and {r}
+UInt* Int8 Int16 Int32 Int64 Boolean Null | Int128 | allowed {A} one
+UInt128 | UInt* Boolean Null | allowed {R} one
+UInt16 | Int8 Int16 | allowed Int32 one
+UInt16 | UInt8 UInt16 Boolean Null | allowed Int64 one
+UInt32 | Int8 Int16 Int32 | allowed Int64 one
+UInt32 | UInt8 UInt16 UInt32 Boolean Null | allowed {R} one
+UInt64 UInt128 | Int8 Int16 Int32 Int64 | allowed Int128 one
+UInt64 UInt128 | List(Int64) | refused schema: `sum` operation not supported for dtype `list[i128]`
+UInt64 | UInt8 UInt16 UInt32 UInt64 Boolean Null | allowed {R} one
+UInt8 UInt16 Boolean Null | UInt32 | allowed {A} one
+UInt8 UInt16 UInt32 Boolean Null | UInt64 | allowed {A} one
+UInt8 UInt16 UInt32 UInt64 Boolean Null | UInt128 | allowed {A} one
+UInt8 | Int8 Int16 UInt8 UInt16 Boolean Null | allowed Int64 one

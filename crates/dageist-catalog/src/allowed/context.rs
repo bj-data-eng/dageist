@@ -326,12 +326,29 @@ impl Context {
         self.to_string()
     }
 
-    /// The context named `name` in a table.
+    /// The context named `name` in a table: the name of a position of a step, or that name,
+    /// ` > ` and the name of a position inside an expression.
+    ///
+    /// The tables are read line by line, so this reads the two parts of the name and writes no
+    /// name to compare it with.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
-        Self::all()
+        let (outer, nested) = match name.split_once(" > ") {
+            Some((outer, nested)) => (outer, Some(nested)),
+            None => (name, None),
+        };
+        let outer = Outer::ALL
             .into_iter()
-            .find(|context| context.name() == name)
+            .find(|position| position.name() == outer)?;
+        let nested = match nested {
+            Some(nested) => Some(
+                Nested::ALL
+                    .into_iter()
+                    .find(|position| position.name() == nested)?,
+            ),
+            None => None,
+        };
+        Some(Self { outer, nested })
     }
 }
 

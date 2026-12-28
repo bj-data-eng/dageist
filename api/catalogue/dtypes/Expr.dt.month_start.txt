@@ -1,0 +1,3 @@
+= - | measured | -
+* - Date Datetime DatetimeZoned | - | refused rows: `month_start` operation not supported for dtype `{r}` (expected: date/datetime)
+Date Datetime DatetimeZoned | - | allowed {R} many

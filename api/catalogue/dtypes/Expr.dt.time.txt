@@ -1,0 +1,3 @@
+= - | measured | -
+* - Time Datetime DatetimeZoned | - | refused rows: expected Datetime or Time, got {r}
+Time Datetime DatetimeZoned | - | allowed Time many

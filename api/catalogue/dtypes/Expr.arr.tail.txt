@@ -1,0 +1,134 @@
+= - | all | -
+* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | - | refused schema: expected Array datatype for array operation, got: {R}
+Array(Binary) | - | allowed List(Binary) many
+Array(Boolean) | - | allowed List(Boolean) many
+Array(Date) | - | allowed List(Date) many
+Array(Datetime) | - | allowed List(Datetime(us)) many
+Array(DatetimeZoned) | - | allowed List(Datetime(us, UTC)) many
+Array(Decimal) | - | allowed List(Decimal(10, 2)) many
+Array(Duration) | - | allowed List(Duration(us)) many
+Array(Float16) | - | allowed List(Float16) many
+Array(Float32) | - | allowed List(Float32) many
+Array(Float64) | - | allowed List(Float64) many
+Array(Int128) | - | allowed List(Int128) many
+Array(Int16) | - | allowed List(Int16) many
+Array(Int32) | - | allowed List(Int32) many
+Array(Int64) | - | allowed List(Int64) many
+Array(Int8) | - | allowed List(Int8) many
+Array(Null) | - | allowed List(Null) many
+Array(String) | - | allowed List(String) many
+Array(Time) | - | allowed List(Time) many
+Array(UInt128) | - | allowed List(UInt128) many
+Array(UInt16) | - | allowed List(UInt16) many
+Array(UInt32) | - | allowed List(UInt32) many
+Array(UInt64) | - | allowed List(UInt64) many
+Array(UInt8) | - | allowed List(UInt8) many
+Datetime | - | refused schema: expected Array datatype for array operation, got: Datetime('μs')
+DatetimeZoned | - | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
+Duration | - | refused schema: expected Array datatype for array operation, got: Duration('μs')
+List(Datetime) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
+List(DatetimeZoned) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
+List(Duration) | - | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+Struct | - | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})
+= n | all | all
+* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | * | refused schema: expected Array datatype for array operation, got: {R}
+Array(*) | Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int64')
+Array(*) | Array(Boolean) | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int64')
+Array(*) | Array(Date) | refused rows: cannot cast Array type (inner: 'Date', to: 'Int64')
+Array(*) | Array(Datetime) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Int64')
+Array(*) | Array(DatetimeZoned) | refused rows: cannot cast Array type (inner: 'Datetime('μs', 'UTC')', to: 'Int64')
+Array(*) | Array(Decimal) | refused rows: cannot cast Array type (inner: 'Decimal(10, 2)', to: 'Int64')
+Array(*) | Array(Duration) | refused rows: cannot cast Array type (inner: 'Duration('μs')', to: 'Int64')
+Array(*) | Array(Float16) | refused rows: cannot cast Array type (inner: 'Float16', to: 'Int64')
+Array(*) | Array(Float32) | refused rows: cannot cast Array type (inner: 'Float32', to: 'Int64')
+Array(*) | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Int64')
+Array(*) | Array(Int128) | refused rows: cannot cast Array type (inner: 'Int128', to: 'Int64')
+Array(*) | Array(Int16) | refused rows: cannot cast Array type (inner: 'Int16', to: 'Int64')
+Array(*) | Array(Int32) | refused rows: cannot cast Array type (inner: 'Int32', to: 'Int64')
+Array(*) | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int64')
+Array(*) | Array(Int8) | refused rows: cannot cast Array type (inner: 'Int8', to: 'Int64')
+Array(*) | Array(Null) | refused rows: cannot cast Array type (inner: 'Null', to: 'Int64')
+Array(*) | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'Int64')
+Array(*) | Array(Time) | refused rows: cannot cast Array type (inner: 'Time', to: 'Int64')
+Array(*) | Array(UInt128) | refused rows: cannot cast Array type (inner: 'UInt128', to: 'Int64')
+Array(*) | Array(UInt16) | refused rows: cannot cast Array type (inner: 'UInt16', to: 'Int64')
+Array(*) | Array(UInt32) | refused rows: cannot cast Array type (inner: 'UInt32', to: 'Int64')
+Array(*) | Array(UInt64) | refused rows: cannot cast Array type (inner: 'UInt64', to: 'Int64')
+Array(*) | Array(UInt8) | refused rows: cannot cast Array type (inner: 'UInt8', to: 'Int64')
+Array(*) | Binary | refused rows: casting from BinaryView to Int64 not supported
+Array(*) | List(Binary) | refused rows: cannot cast List type (inner: 'Binary', to: 'Int64')
+Array(*) | List(Boolean) | refused rows: cannot cast List type (inner: 'Boolean', to: 'Int64')
+Array(*) | List(Date) | refused rows: cannot cast List type (inner: 'Date', to: 'Int64')
+Array(*) | List(Datetime) | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Int64')
+Array(*) | List(DatetimeZoned) | refused rows: cannot cast List type (inner: 'Datetime('μs', 'UTC')', to: 'Int64')
+Array(*) | List(Decimal) | refused rows: cannot cast List type (inner: 'Decimal(10, 2)', to: 'Int64')
+Array(*) | List(Duration) | refused rows: cannot cast List type (inner: 'Duration('μs')', to: 'Int64')
+Array(*) | List(Float16) | refused rows: cannot cast List type (inner: 'Float16', to: 'Int64')
+Array(*) | List(Float32) | refused rows: cannot cast List type (inner: 'Float32', to: 'Int64')
+Array(*) | List(Float64) | refused rows: cannot cast List type (inner: 'Float64', to: 'Int64')
+Array(*) | List(Int128) | refused rows: cannot cast List type (inner: 'Int128', to: 'Int64')
+Array(*) | List(Int16) | refused rows: cannot cast List type (inner: 'Int16', to: 'Int64')
+Array(*) | List(Int32) | refused rows: cannot cast List type (inner: 'Int32', to: 'Int64')
+Array(*) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int64')
+Array(*) | List(Int8) | refused rows: cannot cast List type (inner: 'Int8', to: 'Int64')
+Array(*) | List(Null) | refused rows: cannot cast List type (inner: 'Null', to: 'Int64')
+Array(*) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int64')
+Array(*) | List(Time) | refused rows: cannot cast List type (inner: 'Time', to: 'Int64')
+Array(*) | List(UInt128) | refused rows: cannot cast List type (inner: 'UInt128', to: 'Int64')
+Array(*) | List(UInt16) | refused rows: cannot cast List type (inner: 'UInt16', to: 'Int64')
+Array(*) | List(UInt32) | refused rows: cannot cast List type (inner: 'UInt32', to: 'Int64')
+Array(*) | List(UInt64) | refused rows: cannot cast List type (inner: 'UInt64', to: 'Int64')
+Array(*) | List(UInt8) | refused rows: cannot cast List type (inner: 'UInt8', to: 'Int64')
+Array(*) | Struct | refused rows: invalid series dtype: expected `Int64`, got `{a}` for series with name `literal`
+Array(Binary) | * - List(*) Array(*) Binary Struct | allowed List(Binary) many
+Array(Boolean) | * - List(*) Array(*) Binary Boolean Struct | allowed List(Boolean) many
+Array(Boolean) | Boolean | allowed List({A}) many
+Array(Date) | * - List(*) Array(*) Binary Date Struct | allowed List(Date) many
+Array(Date) | Date | allowed List({A}) many
+Array(Datetime) | * - List(*) Array(*) Binary Datetime Struct | allowed List(Datetime(us)) many
+Array(Datetime) | Datetime | allowed List({A}) many
+Array(DatetimeZoned) | * - List(*) Array(*) Binary DatetimeZoned Struct | allowed List(Datetime(us, UTC)) many
+Array(DatetimeZoned) | DatetimeZoned | allowed List({A}) many
+Array(Decimal) | * - List(*) Array(*) Binary Struct Decimal | allowed List(Decimal(10, 2)) many
+Array(Decimal) | Decimal | allowed List({A}) many
+Array(Duration) | * - List(*) Array(*) Binary Duration Struct | allowed List(Duration(us)) many
+Array(Duration) | Duration | allowed List({A}) many
+Array(Float16) | * - List(*) Array(*) Float16 Binary Struct | allowed List(Float16) many
+Array(Float16) | Float16 | allowed List({A}) many
+Array(Float32) | * - List(*) Array(*) Float32 Binary Struct | allowed List(Float32) many
+Array(Float32) | Float32 | allowed List({A}) many
+Array(Float64) | * - List(*) Array(*) Float64 Binary Struct | allowed List(Float64) many
+Array(Float64) | Float64 | allowed List({A}) many
+Array(Int128) | * - List(*) Array(*) Int128 Binary Struct | allowed List(Int128) many
+Array(Int128) | Int128 | allowed List({A}) many
+Array(Int16) | * - List(*) Array(*) Int16 Binary Struct | allowed List(Int16) many
+Array(Int16) | Int16 | allowed List({A}) many
+Array(Int32) | * - List(*) Array(*) Int32 Binary Struct | allowed List(Int32) many
+Array(Int32) | Int32 | allowed List({A}) many
+Array(Int64) | * - List(*) Array(*) Int64 Binary Struct | allowed List(Int64) many
+Array(Int64) | Int64 | allowed List({A}) many
+Array(Int8) | * - List(*) Array(*) Int8 Binary Struct | allowed List(Int8) many
+Array(Int8) | Int8 | allowed List({A}) many
+Array(Null) | * - List(*) Array(*) Binary Null Struct | allowed List(Null) many
+Array(Null) | Null | allowed List({A}) many
+Array(String) | * - List(*) Array(*) String Binary Struct | allowed List(String) many
+Array(String) | String | allowed List({A}) many
+Array(Time) | * - List(*) Array(*) Binary Time Struct | allowed List(Time) many
+Array(Time) | Time | allowed List({A}) many
+Array(UInt128) | * - List(*) Array(*) UInt128 Binary Struct | allowed List(UInt128) many
+Array(UInt128) | UInt128 | allowed List({A}) many
+Array(UInt16) | * - List(*) Array(*) UInt16 Binary Struct | allowed List(UInt16) many
+Array(UInt16) | UInt16 | allowed List({A}) many
+Array(UInt32) | * - List(*) Array(*) UInt32 Binary Struct | allowed List(UInt32) many
+Array(UInt32) | UInt32 | allowed List({A}) many
+Array(UInt64) | * - List(*) Array(*) UInt64 Binary Struct | allowed List(UInt64) many
+Array(UInt64) | UInt64 | allowed List({A}) many
+Array(UInt8) | * - List(*) Array(*) UInt8 Binary Struct | allowed List(UInt8) many
+Array(UInt8) | UInt8 | allowed List({A}) many
+Datetime | * | refused schema: expected Array datatype for array operation, got: Datetime('μs')
+DatetimeZoned | * | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
+Duration | * | refused schema: expected Array datatype for array operation, got: Duration('μs')
+List(Datetime) | * | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
+List(DatetimeZoned) | * | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
+List(Duration) | * | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+Struct | * | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

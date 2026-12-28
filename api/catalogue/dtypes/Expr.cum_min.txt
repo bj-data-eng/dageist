@@ -1,0 +1,3 @@
+= - | measured | -
+* - List(*) Null Struct Array(Int64) | - | allowed {R} many
+List(*) Null Struct Array(Int64) | - | refused rows: `cum_min` operation not supported for dtype `{r}`

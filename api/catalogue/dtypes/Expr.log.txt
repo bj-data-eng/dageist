@@ -1,0 +1,11 @@
+= - | measured | -
+* - Int* UInt* Float* Boolean Decimal | - | refused schema: `log` operation not supported for dtype `{r}` as argument 0
+Float16 Float32 | - | allowed {R} many
+Int* UInt* Float64 Boolean Decimal | - | allowed Float64 many
+= base | measured | measured
+* - Int* UInt* Float* Boolean Decimal | * | refused schema: `log` operation not supported for dtype `{r}` as argument 0
+Float16 Float32 | Int* UInt* Float* Boolean Decimal | allowed {R} many
+Float64 | Int* UInt* Float* Boolean Decimal | allowed Float64 many
+Int* UInt* Boolean Decimal | Float16 Float32 | allowed {A} many
+Int* UInt* Boolean Decimal | Int* UInt* Float64 Boolean Decimal | allowed Float64 many
+Int* UInt* Float* Boolean Decimal | * - Int* UInt* Float* Boolean Decimal | refused schema: `log` operation not supported for dtype `{a}` as argument 1

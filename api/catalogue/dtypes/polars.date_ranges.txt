@@ -1,0 +1,10 @@
+= end | - | measured
+- | * - Date Datetime DatetimeZoned Duration Struct | refused schema: 'start' must be Date or Datetime, got {A}
+- | Date Datetime DatetimeZoned | allowed List(Date) many
+- | Duration | refused schema: 'start' must be Date or Datetime, got Duration('μs')
+- | Struct | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})
+= start | - | measured
+- | * - Date Datetime DatetimeZoned Duration Struct | refused schema: 'start' must be Date or Datetime, got {A}
+- | Date Datetime DatetimeZoned | allowed List(Date) many
+- | Duration | refused schema: 'start' must be Date or Datetime, got Duration('μs')
+- | Struct | refused schema: 'start' must be Date or Datetime, got Struct({'x': Int64, 'y': String})

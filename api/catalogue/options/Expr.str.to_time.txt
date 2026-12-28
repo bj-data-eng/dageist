@@ -1,0 +1,5 @@
+= measured
+* - String | cache=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | cache=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+String | cache=false | allowed Time many
+String | cache=true | allowed Time many

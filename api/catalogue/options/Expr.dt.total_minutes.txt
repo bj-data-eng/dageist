@@ -1,0 +1,5 @@
+= measured
+* - Duration | fractional=false | refused rows: invalid series dtype: expected `Duration`, got `{r}` for series with name `a`
+* - Duration | fractional=true | refused rows: invalid series dtype: expected `Duration`, got `{r}` for series with name `a`
+Duration | fractional=false | allowed Int64 many
+Duration | fractional=true | allowed Float64 many

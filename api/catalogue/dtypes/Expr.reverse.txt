@@ -1,0 +1,3 @@
+= - | measured+core | -
+* - Array(String) Array(Binary) Array(Boolean) Array(Date) Array(Datetime) | - | allowed {R} many
+Array(String) Array(Binary) Array(Boolean) Array(Date) Array(Datetime) | - | refused rows: element-dtype-is-implemented

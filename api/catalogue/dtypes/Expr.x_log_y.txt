@@ -1,0 +1,16 @@
+= y | measured | measured
+* - Int* UInt* Float* Boolean Decimal | * | refused schema: `x_log_y` operation not supported for dtype `{r}` as argument 0
+Boolean | Decimal | refused schema: failed to determine supertype of {r} and {a}
+Boolean | Int* UInt* Float64 Boolean | allowed Float64 many
+Decimal | Boolean | refused schema: failed to determine supertype of {r} and {a}
+Decimal | Int* UInt* Float* Decimal | allowed Float64 many
+Float16 Float32 | Int32 Int64 Int128 UInt32 UInt64 UInt128 Float64 Decimal | allowed Float64 many
+Float16 | Int16 UInt16 | allowed Float32 many
+Float16 | Int8 UInt8 Float16 Boolean | allowed {R} many
+Float32 | Int8 Int16 UInt8 UInt16 Float16 Float32 Boolean | allowed {R} many
+Int* UInt* Float* Boolean Decimal | * - Int* UInt* Float* Boolean Decimal | refused schema: `x_log_y` operation not supported for dtype `{a}` as argument 1
+Int16 UInt16 Float16 | Float32 | allowed {A} many
+Int16 UInt16 | Float16 | allowed Float32 many
+Int32 Int64 Int128 UInt32 UInt64 UInt128 Float64 | Int* UInt* Float* Boolean Decimal | allowed Float64 many
+Int8 Int16 UInt8 UInt16 | Int* UInt* Float64 Boolean Decimal | allowed Float64 many
+Int8 UInt8 Boolean | Float16 Float32 | allowed {A} many

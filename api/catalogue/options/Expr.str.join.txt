@@ -1,0 +1,13 @@
+= measured
+* - List(*) String Duration Array(Int64) | ignore_nulls=false | allowed String one
+* - List(*) String Duration Array(Int64) | ignore_nulls=true | allowed String one
+Array(Int64) | ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
+Array(Int64) | ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
+Duration | ignore_nulls=false | refused rows: casting from Duration('μs') to String not supported
+Duration | ignore_nulls=true | refused rows: casting from Duration('μs') to String not supported
+List(Int64) | ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
+List(Int64) | ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
+List(String) | ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'String')
+List(String) | ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'String')
+String | ignore_nulls=false | allowed {R} one
+String | ignore_nulls=true | allowed {R} one

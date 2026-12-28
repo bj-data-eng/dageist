@@ -1,0 +1,2 @@
+= - | measured | -
+* | - | allowed Float64 many

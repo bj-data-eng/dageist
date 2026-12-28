@@ -5,8 +5,9 @@
 //! `dt.date` of a `String` column has a schema, and fails only at execution.
 //! So the tables are built by executing each combination on a few rows of
 //! the dtype, including a null, and on an empty table, and a combination is
-//! allowed only when the schema and both executions succeed. There are four,
-//! each a text file under `api/catalogue/`, one combination to a line, sorted:
+//! allowed only when the schema and both executions succeed. There are four
+//! tables, committed as text under `api/catalogue/`, whose `format.txt` gives
+//! their form:
 //!
 //! - the **table of counts**: each context that an expression can end in. For each context, the
 //!   table says if an expression gives a scalar, one value per row or a counted number of values.

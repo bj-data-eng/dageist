@@ -1,0 +1,109 @@
+= measured
+Array(Int64) | interpolation=equiprobable, center=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=equiprobable, center=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=higher, center=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=higher, center=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=linear, center=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=linear, center=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=lower, center=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=lower, center=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=midpoint, center=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=midpoint, center=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=nearest, center=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | interpolation=nearest, center=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Binary | interpolation=equiprobable, center=false | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=equiprobable, center=true | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=higher, center=false | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=higher, center=true | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=linear, center=false | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=linear, center=true | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=lower, center=false | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=lower, center=true | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=midpoint, center=false | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=midpoint, center=true | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=nearest, center=false | refused rows: casting from BinaryView to Float64 not supported
+Binary | interpolation=nearest, center=true | refused rows: casting from BinaryView to Float64 not supported
+Date | interpolation=equiprobable, center=false | allowed Datetime(us) many
+Date | interpolation=equiprobable, center=true | allowed Datetime(us) many
+Date | interpolation=higher, center=false | allowed Datetime(us) many
+Date | interpolation=higher, center=true | allowed Datetime(us) many
+Date | interpolation=linear, center=false | allowed Datetime(us) many
+Date | interpolation=linear, center=true | allowed Datetime(us) many
+Date | interpolation=lower, center=false | allowed Datetime(us) many
+Date | interpolation=lower, center=true | allowed Datetime(us) many
+Date | interpolation=midpoint, center=false | allowed Datetime(us) many
+Date | interpolation=midpoint, center=true | allowed Datetime(us) many
+Date | interpolation=nearest, center=false | allowed Datetime(us) many
+Date | interpolation=nearest, center=true | allowed Datetime(us) many
+Float16 String Null | interpolation=equiprobable, center=false | refused rows: the schema says {R} and the rows give Float64
+Float16 String Null | interpolation=equiprobable, center=true | refused rows: the schema says {R} and the rows give Float64
+Float16 String Null | interpolation=higher, center=false | refused rows: the schema says {R} and the rows give Float64
+Float16 String Null | interpolation=higher, center=true | refused rows: the schema says {R} and the rows give Float64
+Float16 String Null | interpolation=linear, center=false | refused rows: the schema says {R} and the rows give Float64
+Float16 String Null | interpolation=linear, center=true | refused rows: the schema says {R} and the rows give Float64
+Float16 String Null | interpolation=lower, center=false | refused rows: the schema says {R} and the rows give Float64
+Float16 String Null | interpolation=lower, center=true | refused rows: the schema says {R} and the rows give Float64
+Float16 String Null | interpolation=midpoint, center=false | refused rows: the schema says {R} and the rows give Float64
+Float16 String Null | interpolation=midpoint, center=true | refused rows: the schema says {R} and the rows give Float64
+Float16 String Null | interpolation=nearest, center=false | refused rows: the schema says {R} and the rows give Float64
+Float16 String Null | interpolation=nearest, center=true | refused rows: the schema says {R} and the rows give Float64
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=equiprobable, center=false | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=equiprobable, center=true | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=higher, center=false | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=higher, center=true | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=linear, center=false | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=linear, center=true | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=lower, center=false | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=lower, center=true | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=midpoint, center=false | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=midpoint, center=true | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=nearest, center=false | allowed {R} many
+Float32 Float64 Time Datetime DatetimeZoned Duration | interpolation=nearest, center=true | allowed {R} many
+Int* UInt* Boolean Decimal | interpolation=equiprobable, center=false | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=equiprobable, center=true | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=higher, center=false | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=higher, center=true | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=linear, center=false | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=linear, center=true | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=lower, center=false | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=lower, center=true | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=midpoint, center=false | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=midpoint, center=true | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=nearest, center=false | allowed Float64 many
+Int* UInt* Boolean Decimal | interpolation=nearest, center=true | allowed Float64 many
+List(Int64) | interpolation=equiprobable, center=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=equiprobable, center=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=higher, center=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=higher, center=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=linear, center=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=linear, center=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=lower, center=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=lower, center=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=midpoint, center=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=midpoint, center=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=nearest, center=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | interpolation=nearest, center=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(String) | interpolation=equiprobable, center=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=equiprobable, center=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=higher, center=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=higher, center=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=linear, center=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=linear, center=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=lower, center=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=lower, center=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=midpoint, center=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=midpoint, center=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=nearest, center=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | interpolation=nearest, center=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Struct | interpolation=equiprobable, center=false | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=equiprobable, center=true | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=higher, center=false | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=higher, center=true | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=linear, center=false | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=linear, center=true | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=lower, center=false | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=lower, center=true | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=midpoint, center=false | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=midpoint, center=true | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=nearest, center=false | refused rows: rolling-values-are-not-a-struct
+Struct | interpolation=nearest, center=true | refused rows: rolling-values-are-not-a-struct

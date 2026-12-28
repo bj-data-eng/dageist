@@ -1,0 +1,4 @@
+= - | measured | -
+* - Time DatetimeZoned | - | refused rows: `base_utc_offset` operation not supported for dtype `{r}` (expected: time-zone-aware datetime)
+DatetimeZoned | - | allowed Duration(ms) many
+Time | - | refused rows: `base_utc_offset` operation not supported for dtype `{r}` (expected: {r}-zone-aware datetime)

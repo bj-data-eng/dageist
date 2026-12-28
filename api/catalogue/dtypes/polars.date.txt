@@ -1,0 +1,21 @@
+= day | - | measured
+- | * - List(*) Binary Struct Array(Int64) | allowed Date many
+- | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int8')
+- | Binary | refused rows: casting from BinaryView to Int8 not supported
+- | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int8')
+- | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int8')
+- | Struct | refused rows: invalid series dtype: expected `Int8`, got `{a}` for series with name `b`
+= month | - | measured
+- | * - List(*) Binary Struct Array(Int64) | allowed Date many
+- | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int8')
+- | Binary | refused rows: casting from BinaryView to Int8 not supported
+- | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int8')
+- | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int8')
+- | Struct | refused rows: invalid series dtype: expected `Int8`, got `{a}` for series with name `b`
+= year | - | measured
+- | * - List(*) Binary Struct Array(Int64) | allowed Date many
+- | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
+- | Binary | refused rows: casting from BinaryView to Int32 not supported
+- | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
+- | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
+- | Struct | refused rows: invalid series dtype: expected `Int32`, got `{a}` for series with name `b`

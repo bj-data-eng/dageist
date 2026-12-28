@@ -1,0 +1,17 @@
+= - | all | -
+* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | - | refused schema: expected Array datatype for array operation, got: {R}
+Array(Binary) | - | refused rows: casting from BinaryView to Boolean not supported
+Array(Date) | - | refused schema: expected boolean input for 'any_ignore_nulls()' (got date)
+Array(Datetime) | - | refused schema: expected boolean input for 'any_ignore_nulls()' (got datetime[μs])
+Array(DatetimeZoned) | - | refused schema: expected boolean input for 'any_ignore_nulls()' (got datetime[μs, UTC])
+Array(Duration) | - | refused schema: expected boolean input for 'any_ignore_nulls()' (got duration[μs])
+Array(Int*) Array(UInt*) Array(Float*) Array(Boolean) Array(Null) Array(Decimal) | - | allowed Boolean many
+Array(String) | - | refused rows: casting from Utf8View to Boolean not supported
+Array(Time) | - | refused schema: expected boolean input for 'any_ignore_nulls()' (got time)
+Datetime | - | refused schema: expected Array datatype for array operation, got: Datetime('μs')
+DatetimeZoned | - | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
+Duration | - | refused schema: expected Array datatype for array operation, got: Duration('μs')
+List(Datetime) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
+List(DatetimeZoned) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
+List(Duration) | - | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+Struct | - | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

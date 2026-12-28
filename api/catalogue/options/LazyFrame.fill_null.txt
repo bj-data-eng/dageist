@@ -1,0 +1,15 @@
+= -
+- | strategy=backward, matches_supertype=false | allowed -
+- | strategy=backward, matches_supertype=true | allowed -
+- | strategy=forward, matches_supertype=false | allowed -
+- | strategy=forward, matches_supertype=true | allowed -
+- | strategy=max, matches_supertype=false | allowed -
+- | strategy=max, matches_supertype=true | allowed -
+- | strategy=mean, matches_supertype=false | allowed -
+- | strategy=mean, matches_supertype=true | allowed -
+- | strategy=min, matches_supertype=false | allowed -
+- | strategy=min, matches_supertype=true | allowed -
+- | strategy=one, matches_supertype=false | allowed -
+- | strategy=one, matches_supertype=true | allowed -
+- | strategy=zero, matches_supertype=false | allowed -
+- | strategy=zero, matches_supertype=true | allowed -

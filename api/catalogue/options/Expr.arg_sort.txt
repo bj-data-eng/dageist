@@ -1,0 +1,9 @@
+= measured
+* - UInt32 | descending=false, nulls_last=false | allowed UInt32 many
+* - UInt32 | descending=false, nulls_last=true | allowed UInt32 many
+* - UInt32 | descending=true, nulls_last=false | allowed UInt32 many
+* - UInt32 | descending=true, nulls_last=true | allowed UInt32 many
+UInt32 | descending=false, nulls_last=false | allowed {R} many
+UInt32 | descending=false, nulls_last=true | allowed {R} many
+UInt32 | descending=true, nulls_last=false | allowed {R} many
+UInt32 | descending=true, nulls_last=true | allowed {R} many

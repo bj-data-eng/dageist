@@ -1,0 +1,5 @@
+= all
+* - List(*) | maintain_order=false | refused schema: list.eval operation not supported for dtype `{r}`
+* - List(*) | maintain_order=true | refused schema: list.eval operation not supported for dtype `{r}`
+List(*) | maintain_order=false | allowed {R} many
+List(*) | maintain_order=true | allowed {R} many

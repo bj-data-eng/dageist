@@ -1,0 +1,5 @@
+= measured
+* - List(*) String Binary Null Struct Array(Int64) Decimal | center=false | allowed {R} many
+* - List(*) String Binary Null Struct Array(Int64) Decimal | center=true | allowed {R} many
+List(*) String Binary Null Struct Array(Int64) Decimal | center=false | refused rows: rolling_min operation not supported for dtype `{r}`
+List(*) String Binary Null Struct Array(Int64) Decimal | center=true | refused rows: rolling_min operation not supported for dtype `{r}`

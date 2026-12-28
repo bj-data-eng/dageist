@@ -1,0 +1,3 @@
+= - | measured | -
+* - Time Datetime DatetimeZoned | - | refused rows: `minute` operation not supported for dtype `{r}`
+Time Datetime DatetimeZoned | - | allowed Int8 many

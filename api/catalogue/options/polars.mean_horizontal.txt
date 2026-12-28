@@ -1,0 +1,9 @@
+= measured+core
+* - Int* UInt* Float* Boolean Null Decimal | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype={r})
+* - Int* UInt* Float* Boolean Null Decimal | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype={r})
+Decimal | ignore_nulls=false | refused rows: the schema says Float64 and the rows give {R}
+Decimal | ignore_nulls=true | refused rows: the schema says Float64 and the rows give {R}
+Float* | ignore_nulls=false | allowed {R} many
+Float* | ignore_nulls=true | allowed {R} many
+Int* UInt* Boolean Null | ignore_nulls=false | allowed Float64 many
+Int* UInt* Boolean Null | ignore_nulls=true | allowed Float64 many

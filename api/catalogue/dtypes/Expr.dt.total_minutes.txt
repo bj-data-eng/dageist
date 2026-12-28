@@ -1,0 +1,3 @@
+= - | measured | -
+* - Duration | - | refused rows: invalid series dtype: expected `Duration`, got `{r}` for series with name `a`
+Duration | - | allowed Int64 many

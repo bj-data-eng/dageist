@@ -143,9 +143,9 @@ fn measure_the_siblings() {
         .map(
             |((entry, parameter, receiver, argument), outcome)| DtypeLine {
                 entry,
-                parameter: *parameter,
-                receiver: *receiver,
-                argument: *argument,
+                parameter,
+                receiver,
+                argument,
                 outcome: outcome.clone(),
             },
         )

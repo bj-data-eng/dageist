@@ -1,0 +1,13 @@
+= measured
+* - List(*) Boolean Struct Array(Int64) | closed=both | allowed Boolean many
+* - List(*) Boolean Struct Array(Int64) | closed=left | allowed Boolean many
+* - List(*) Boolean Struct Array(Int64) | closed=none | allowed Boolean many
+* - List(*) Boolean Struct Array(Int64) | closed=right | allowed Boolean many
+Boolean | closed=both | allowed {R} many
+Boolean | closed=left | allowed {R} many
+Boolean | closed=none | allowed {R} many
+Boolean | closed=right | allowed {R} many
+List(*) Struct Array(Int64) | closed=both | refused rows: cannot perform '>=' comparison between series 'a' of dtype: {r} and series 'b' of dtype: {r}
+List(*) Struct Array(Int64) | closed=left | refused rows: cannot perform '>=' comparison between series 'a' of dtype: {r} and series 'b' of dtype: {r}
+List(*) Struct Array(Int64) | closed=none | refused rows: cannot perform '>' comparison between series 'a' of dtype: {r} and series 'b' of dtype: {r}
+List(*) Struct Array(Int64) | closed=right | refused rows: cannot perform '>' comparison between series 'a' of dtype: {r} and series 'b' of dtype: {r}

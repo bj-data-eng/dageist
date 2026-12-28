@@ -16,3 +16,8 @@ dageist-engine-contract = { path = "../dageist-engine-contract" }
 # The parser of the format strings that Polars formats a temporal value by, so that a rule reads
 # a format as Polars does. The version Cargo.lock already resolves for Polars.
 chrono = { version = "=0.4.45", default-features = false, features = ["alloc"] }
+
+# The build script packs the committed tables with the library's own reading of them, which uses
+# the contract's dtypes, rules and digest.
+[build-dependencies]
+dageist-engine-contract = { path = "../dageist-engine-contract" }

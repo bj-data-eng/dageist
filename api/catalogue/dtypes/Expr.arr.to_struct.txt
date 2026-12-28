@@ -1,0 +1,32 @@
+= - | all | -
+* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | - | refused schema: expected Array datatype for array operation, got: {R}
+Array(Binary) | - | allowed Struct(field_0: Binary, field_1: Binary) many
+Array(Boolean) | - | allowed Struct(field_0: Boolean, field_1: Boolean) many
+Array(Date) | - | allowed Struct(field_0: Date, field_1: Date) many
+Array(Datetime) | - | allowed Struct(field_0: Datetime(us), field_1: Datetime(us)) many
+Array(DatetimeZoned) | - | allowed Struct(field_0: Datetime(us, UTC), field_1: Datetime(us, UTC)) many
+Array(Decimal) | - | allowed Struct(field_0: Decimal(10, 2), field_1: Decimal(10, 2)) many
+Array(Duration) | - | allowed Struct(field_0: Duration(us), field_1: Duration(us)) many
+Array(Float16) | - | allowed Struct(field_0: Float16, field_1: Float16) many
+Array(Float32) | - | allowed Struct(field_0: Float32, field_1: Float32) many
+Array(Float64) | - | allowed Struct(field_0: Float64, field_1: Float64) many
+Array(Int128) | - | allowed Struct(field_0: Int128, field_1: Int128) many
+Array(Int16) | - | allowed Struct(field_0: Int16, field_1: Int16) many
+Array(Int32) | - | allowed Struct(field_0: Int32, field_1: Int32) many
+Array(Int64) | - | allowed Struct(field_0: Int64, field_1: Int64) many
+Array(Int8) | - | allowed Struct(field_0: Int8, field_1: Int8) many
+Array(Null) | - | allowed Struct(field_0: Null, field_1: Null) many
+Array(String) | - | allowed Struct(field_0: String, field_1: String) many
+Array(Time) | - | allowed Struct(field_0: Time, field_1: Time) many
+Array(UInt128) | - | allowed Struct(field_0: UInt128, field_1: UInt128) many
+Array(UInt16) | - | allowed Struct(field_0: UInt16, field_1: UInt16) many
+Array(UInt32) | - | allowed Struct(field_0: UInt32, field_1: UInt32) many
+Array(UInt64) | - | allowed Struct(field_0: UInt64, field_1: UInt64) many
+Array(UInt8) | - | allowed Struct(field_0: UInt8, field_1: UInt8) many
+Datetime | - | refused schema: expected Array datatype for array operation, got: Datetime('μs')
+DatetimeZoned | - | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
+Duration | - | refused schema: expected Array datatype for array operation, got: Duration('μs')
+List(Datetime) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
+List(DatetimeZoned) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
+List(Duration) | - | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+Struct | - | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

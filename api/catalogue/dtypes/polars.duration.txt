@@ -1,0 +1,26 @@
+= - | - | -
+- | - | allowed Duration(us) one
+= days | - | measured
+- | * - Int* UInt* Float* | refused schema: expected integer or float dtype, (got {a}) in input 1 of duration
+- | Int* UInt* Float* | allowed Duration(us) many
+= hours | - | measured
+- | * - Int* UInt* Float* | refused schema: expected integer or float dtype, (got {a}) in input 2 of duration
+- | Int* UInt* Float* | allowed Duration(us) many
+= microseconds | - | measured
+- | * - Int* UInt* Float* | refused schema: expected integer or float dtype, (got {a}) in input 6 of duration
+- | Int* UInt* Float* | allowed Duration(us) many
+= milliseconds | - | measured
+- | * - Int* UInt* Float* | refused schema: expected integer or float dtype, (got {a}) in input 5 of duration
+- | Int* UInt* Float* | allowed Duration(us) many
+= minutes | - | measured
+- | * - Int* UInt* Float* | refused schema: expected integer or float dtype, (got {a}) in input 3 of duration
+- | Int* UInt* Float* | allowed Duration(us) many
+= nanoseconds | - | measured
+- | * - Int* UInt* Float* | refused schema: expected integer or float dtype, (got {a}) in input 7 of duration
+- | Int* UInt* Float* | allowed Duration(ns) many
+= seconds | - | measured
+- | * - Int* UInt* Float* | refused schema: expected integer or float dtype, (got {a}) in input 4 of duration
+- | Int* UInt* Float* | allowed Duration(us) many
+= weeks | - | measured
+- | * - Int* UInt* Float* | refused schema: expected integer or float dtype, (got {a}) in input 0 of duration
+- | Int* UInt* Float* | allowed Duration(us) many

@@ -1,0 +1,3 @@
+= - | measured | -
+* - List(*) String Binary Null Struct Array(Int64) Decimal | - | allowed {R} many
+List(*) String Binary Null Struct Array(Int64) Decimal | - | refused rows: rolling_min operation not supported for dtype `{r}`

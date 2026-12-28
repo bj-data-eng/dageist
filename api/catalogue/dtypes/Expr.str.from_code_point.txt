@@ -1,0 +1,3 @@
+= - | measured | -
+* - Int* UInt* Null | - | refused rows: expected an integer code point, got {r}
+Int* UInt* Null | - | allowed String many

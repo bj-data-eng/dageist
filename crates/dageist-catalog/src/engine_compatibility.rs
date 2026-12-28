@@ -4,8 +4,6 @@ use dageist_engine_contract::wire::{
     CompatibilityDigest, CompatibilityDomain, CompatibilityEntry, compatibility_entries,
 };
 
-use crate::allowed::table::{CONTEXTS, COUNTS, DTYPES, OPTIONS};
-
 /// The catalogue's source files, named by their path under `src`; the raw text of each is hashed,
 /// so an edit that changes only a comment or the formatting changes the digest too.
 ///
@@ -24,6 +22,13 @@ const CATALOGUE: &[(&str, &[u8])] = &[
     ("kind_name.rs", include_bytes!("kind_name.rs")),
     ("allowed/dtype.rs", include_bytes!("allowed/dtype.rs")),
     ("allowed/table.rs", include_bytes!("allowed/table.rs")),
+    ("allowed/spelling.rs", include_bytes!("allowed/spelling.rs")),
+    (
+        "allowed/text_form.rs",
+        include_bytes!("allowed/text_form.rs"),
+    ),
+    ("allowed/packed.rs", include_bytes!("allowed/packed.rs")),
+    ("allowed/pack.rs", include_bytes!("allowed/pack.rs")),
     ("allowed/columns.rs", include_bytes!("allowed/columns.rs")),
     ("allowed/mod.rs", include_bytes!("allowed/mod.rs")),
 ];
@@ -60,13 +65,12 @@ const RULES: &[(&str, &[u8])] = &[
     ),
 ];
 
-/// The four measured tables, whose raw text is hashed.
-const TABLES: &[(&str, &[u8])] = &[
-    ("contexts.txt", CONTEXTS.as_bytes()),
-    ("counts.txt", COUNTS.as_bytes()),
-    ("dtypes.txt", DTYPES.as_bytes()),
-    ("options.txt", OPTIONS.as_bytes()),
-];
+/// The measured tables: the digest of the path and the text of each of their files, which the
+/// build script takes.
+const TABLES: &[(&str, &[u8])] = &[(
+    "api/catalogue",
+    include_bytes!(concat!(env!("OUT_DIR"), "/tables.digest")),
+)];
 
 fn entries(
     domain: CompatibilityDomain,
@@ -248,10 +252,7 @@ mod tests {
     fn the_compiled_table_names_and_direct_pins_are_unique() {
         let mut entries = stock_entries();
         for (domain, name) in [
-            (CompatibilityDomain::Tables, "contexts.txt"),
-            (CompatibilityDomain::Tables, "counts.txt"),
-            (CompatibilityDomain::Tables, "dtypes.txt"),
-            (CompatibilityDomain::Tables, "options.txt"),
+            (CompatibilityDomain::Tables, "api/catalogue"),
             (CompatibilityDomain::Contract, "dependencies/chrono-tz"),
             (CompatibilityDomain::Wire, "dependencies/serde"),
             (CompatibilityDomain::Wire, "dependencies/serde_json"),

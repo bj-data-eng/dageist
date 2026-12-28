@@ -1,0 +1,3 @@
+= - | measured | -
+* - Datetime DatetimeZoned | - | refused schema: expected Datetime, got {r}
+Datetime DatetimeZoned | - | allowed Datetime(us, UTC) many

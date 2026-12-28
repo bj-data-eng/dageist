@@ -1,0 +1,17 @@
+= measured
+* | descending=false, mapping_strategy=explode | allowed {R} many
+* | descending=false, mapping_strategy=group_to_rows | allowed {R} many
+* | descending=false, mapping_strategy=join | allowed List({R}) many
+* | descending=false, nulls_last=false | allowed {R} many
+* | descending=false, nulls_last=true | allowed {R} many
+* | descending=true, mapping_strategy=explode | allowed {R} many
+* | descending=true, mapping_strategy=group_to_rows | allowed {R} many
+* | descending=true, mapping_strategy=join | allowed List({R}) many
+* | descending=true, nulls_last=false | allowed {R} many
+* | descending=true, nulls_last=true | allowed {R} many
+* | nulls_last=false, mapping_strategy=explode | allowed {R} many
+* | nulls_last=false, mapping_strategy=group_to_rows | allowed {R} many
+* | nulls_last=false, mapping_strategy=join | allowed List({R}) many
+* | nulls_last=true, mapping_strategy=explode | allowed {R} many
+* | nulls_last=true, mapping_strategy=group_to_rows | allowed {R} many
+* | nulls_last=true, mapping_strategy=join | allowed List({R}) many

@@ -1,0 +1,212 @@
+= other | all | all
+* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | * | refused schema: expected Array datatype for array operation, got: {R}
+* - List(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal Array(String) Array(Binary) | Array(String) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype str
+Array(*) | * - Array(*) | refused schema: arr.dot expects Array inputs, got {a}
+Array(Binary) | Array(Binary) | refused schema: arr.dot does not support input dtypes {r} and {r} with supertype binary
+Array(Binary) | Array(Boolean) | refused schema: failed to determine supertype of binary and bool
+Array(Binary) | Array(Date) | refused schema: failed to determine supertype of binary and date
+Array(Binary) | Array(Datetime) | refused schema: failed to determine supertype of binary and datetime[μs]
+Array(Binary) | Array(DatetimeZoned) | refused schema: failed to determine supertype of binary and datetime[μs, UTC]
+Array(Binary) | Array(Decimal) | refused schema: failed to determine supertype of binary and decimal[10,2]
+Array(Binary) | Array(Duration) | refused schema: failed to determine supertype of binary and duration[μs]
+Array(Binary) | Array(Float16) | refused schema: failed to determine supertype of binary and f16
+Array(Binary) | Array(Float32) | refused schema: failed to determine supertype of binary and f32
+Array(Binary) | Array(Float64) | refused schema: failed to determine supertype of binary and f64
+Array(Binary) | Array(Int128) | refused schema: failed to determine supertype of binary and i128
+Array(Binary) | Array(Int16) | refused schema: failed to determine supertype of binary and i16
+Array(Binary) | Array(Int32) | refused schema: failed to determine supertype of binary and i32
+Array(Binary) | Array(Int64) | refused schema: failed to determine supertype of binary and i64
+Array(Binary) | Array(Int8) | refused schema: failed to determine supertype of binary and i8
+Array(Binary) | Array(String) Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype binary
+Array(Binary) | Array(Time) | refused schema: failed to determine supertype of binary and time
+Array(Binary) | Array(UInt128) | refused schema: failed to determine supertype of binary and u128
+Array(Binary) | Array(UInt16) | refused schema: failed to determine supertype of binary and u16
+Array(Binary) | Array(UInt32) | refused schema: failed to determine supertype of binary and u32
+Array(Binary) | Array(UInt64) | refused schema: failed to determine supertype of binary and u64
+Array(Binary) | Array(UInt8) | refused schema: failed to determine supertype of binary and u8
+Array(Boolean) Array(Null) | Array(Int64) Array(Int8) Array(Int16) Array(UInt8) Array(UInt16) | allowed Int64 many
+Array(Boolean) | Array(Binary) | refused schema: failed to determine supertype of bool and binary
+Array(Boolean) | Array(Boolean) | refused schema: arr.dot does not support input dtypes {r} and {r} with supertype bool
+Array(Boolean) | Array(Date) | refused schema: failed to determine supertype of bool and date
+Array(Boolean) | Array(Datetime) | refused schema: failed to determine supertype of bool and datetime[μs]
+Array(Boolean) | Array(DatetimeZoned) | refused schema: failed to determine supertype of bool and datetime[μs, UTC]
+Array(Boolean) | Array(Decimal) | refused schema: failed to determine supertype of bool and decimal[10,2]
+Array(Boolean) | Array(Duration) | refused schema: failed to determine supertype of bool and duration[μs]
+Array(Boolean) | Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype bool
+Array(Boolean) | Array(Time) | refused schema: failed to determine supertype of bool and time
+Array(Date) Array(Duration) Array(Null) | Array(Datetime) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype datetime[μs]
+Array(Date) Array(Duration) Array(Null) | Array(DatetimeZoned) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype datetime[μs, UTC]
+Array(Date) | Array(Binary) | refused schema: failed to determine supertype of date and binary
+Array(Date) | Array(Boolean) | refused schema: failed to determine supertype of date and bool
+Array(Date) | Array(Date) | refused schema: arr.dot does not support input dtypes {r} and {r} with supertype date
+Array(Date) | Array(Decimal) | refused schema: failed to determine supertype of date and decimal[10,2]
+Array(Date) | Array(Duration) Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype date
+Array(Date) | Array(Int128) | refused schema: failed to determine supertype of date and i128
+Array(Date) | Array(Int16) | refused schema: failed to determine supertype of date and i16
+Array(Date) | Array(Int64) Array(UInt32) Array(UInt64) | allowed Int64 many
+Array(Date) | Array(Int8) | refused schema: failed to determine supertype of date and i8
+Array(Date) | Array(Time) | refused schema: failed to determine supertype of date and time
+Array(Date) | Array(UInt128) | refused schema: failed to determine supertype of date and u128
+Array(Date) | Array(UInt16) | refused schema: failed to determine supertype of date and u16
+Array(Date) | Array(UInt8) | refused schema: failed to determine supertype of date and u8
+Array(Datetime) Array(DatetimeZoned) Array(Duration) | Array(Int64) Array(Int32) Array(UInt32) Array(UInt64) | allowed Int64 many
+Array(Datetime) | Array(Binary) | refused schema: failed to determine supertype of datetime[μs] and binary
+Array(Datetime) | Array(Boolean) | refused schema: failed to determine supertype of datetime[μs] and bool
+Array(Datetime) | Array(Date) Array(Duration) Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype datetime[μs]
+Array(Datetime) | Array(Datetime) | refused schema: arr.dot does not support input dtypes {r} and {r} with supertype datetime[μs]
+Array(Datetime) | Array(DatetimeZoned) | refused schema: failed to determine supertype of datetime[μs] and datetime[μs, UTC]
+Array(Datetime) | Array(Decimal) | refused schema: failed to determine supertype of datetime[μs] and decimal[10,2]
+Array(Datetime) | Array(Int128) | refused schema: failed to determine supertype of datetime[μs] and i128
+Array(Datetime) | Array(Int16) | refused schema: failed to determine supertype of datetime[μs] and i16
+Array(Datetime) | Array(Int8) | refused schema: failed to determine supertype of datetime[μs] and i8
+Array(Datetime) | Array(Time) | refused schema: failed to determine supertype of datetime[μs] and time
+Array(Datetime) | Array(UInt128) | refused schema: failed to determine supertype of datetime[μs] and u128
+Array(Datetime) | Array(UInt16) | refused schema: failed to determine supertype of datetime[μs] and u16
+Array(Datetime) | Array(UInt8) | refused schema: failed to determine supertype of datetime[μs] and u8
+Array(DatetimeZoned) | Array(Binary) | refused schema: failed to determine supertype of datetime[μs, UTC] and binary
+Array(DatetimeZoned) | Array(Boolean) | refused schema: failed to determine supertype of datetime[μs, UTC] and bool
+Array(DatetimeZoned) | Array(Date) Array(Duration) Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype datetime[μs, UTC]
+Array(DatetimeZoned) | Array(Datetime) | refused schema: failed to determine supertype of datetime[μs, UTC] and datetime[μs]
+Array(DatetimeZoned) | Array(DatetimeZoned) | refused schema: arr.dot does not support input dtypes {r} and {r} with supertype datetime[μs, UTC]
+Array(DatetimeZoned) | Array(Decimal) | refused schema: failed to determine supertype of datetime[μs, UTC] and decimal[10,2]
+Array(DatetimeZoned) | Array(Int128) | refused schema: failed to determine supertype of datetime[μs, UTC] and i128
+Array(DatetimeZoned) | Array(Int16) | refused schema: failed to determine supertype of datetime[μs, UTC] and i16
+Array(DatetimeZoned) | Array(Int8) | refused schema: failed to determine supertype of datetime[μs, UTC] and i8
+Array(DatetimeZoned) | Array(Time) | refused schema: failed to determine supertype of datetime[μs, UTC] and time
+Array(DatetimeZoned) | Array(UInt128) | refused schema: failed to determine supertype of datetime[μs, UTC] and u128
+Array(DatetimeZoned) | Array(UInt16) | refused schema: failed to determine supertype of datetime[μs, UTC] and u16
+Array(DatetimeZoned) | Array(UInt8) | refused schema: failed to determine supertype of datetime[μs, UTC] and u8
+Array(Decimal) | Array(Binary) | refused schema: failed to determine supertype of decimal[10,2] and binary
+Array(Decimal) | Array(Boolean) | refused schema: failed to determine supertype of decimal[10,2] and bool
+Array(Decimal) | Array(Date) | refused schema: failed to determine supertype of decimal[10,2] and date
+Array(Decimal) | Array(Datetime) | refused schema: failed to determine supertype of decimal[10,2] and datetime[μs]
+Array(Decimal) | Array(DatetimeZoned) | refused schema: failed to determine supertype of decimal[10,2] and datetime[μs, UTC]
+Array(Decimal) | Array(Decimal) | refused schema: arr.dot does not support input dtypes {r} and {r} with supertype decimal[10,2]
+Array(Decimal) | Array(Duration) | refused schema: failed to determine supertype of decimal[10,2] and duration[μs]
+Array(Decimal) | Array(Int64) Array(Int32) Array(Int128) Array(UInt32) Array(UInt64) Array(UInt128) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype decimal[38,2]
+Array(Decimal) | Array(Int8) Array(Int16) Array(UInt8) Array(UInt16) Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype decimal[10,2]
+Array(Decimal) | Array(Time) | refused schema: failed to determine supertype of decimal[10,2] and time
+Array(Duration) Array(Null) | Array(Date) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype date
+Array(Duration) | Array(Binary) | refused schema: failed to determine supertype of duration[μs] and binary
+Array(Duration) | Array(Boolean) | refused schema: failed to determine supertype of duration[μs] and bool
+Array(Duration) | Array(Decimal) | refused schema: failed to determine supertype of duration[μs] and decimal[10,2]
+Array(Duration) | Array(Duration) | refused schema: arr.dot does not support input dtypes {r} and {r} with supertype duration[μs]
+Array(Duration) | Array(Int128) | refused schema: failed to determine supertype of duration[μs] and i128
+Array(Duration) | Array(Int16) | refused schema: failed to determine supertype of duration[μs] and i16
+Array(Duration) | Array(Int8) | refused schema: failed to determine supertype of duration[μs] and i8
+Array(Duration) | Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype duration[μs]
+Array(Duration) | Array(Time) | refused schema: failed to determine supertype of duration[μs] and time
+Array(Duration) | Array(UInt128) | refused schema: failed to determine supertype of duration[μs] and u128
+Array(Duration) | Array(UInt16) | refused schema: failed to determine supertype of duration[μs] and u16
+Array(Duration) | Array(UInt8) | refused schema: failed to determine supertype of duration[μs] and u8
+Array(Float16) Array(Float32) | Array(Int64) Array(Int32) Array(Int128) Array(UInt32) Array(UInt64) Array(UInt128) Array(Float64) Array(Time) Array(Datetime) Array(DatetimeZoned) Array(Duration) Array(Decimal) | allowed Float64 many
+Array(Float16) | Array(Binary) | refused schema: failed to determine supertype of f16 and binary
+Array(Float16) | Array(Float16) | refused schema: arr.dot does not support input dtypes {r} and {r} with supertype f16
+Array(Float16) | Array(Int16) Array(UInt16) Array(Float32) Array(Date) | allowed Float32 many
+Array(Float16) | Array(Int8) Array(UInt8) Array(Boolean) Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype f16
+Array(Float32) | Array(Binary) | refused schema: failed to determine supertype of f32 and binary
+Array(Float32) | Array(Int8) Array(Int16) Array(UInt8) Array(UInt16) Array(Float16) Array(Float32) Array(Boolean) Array(Date) Array(Null) | allowed Float32 many
+Array(Float64) | * - List(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal Array(String) Array(Binary) | allowed Float64 many
+Array(Float64) | Array(Binary) | refused schema: failed to determine supertype of f64 and binary
+Array(Int128) | Array(Binary) | refused schema: failed to determine supertype of i128 and binary
+Array(Int128) | Array(Date) | refused schema: failed to determine supertype of i128 and date
+Array(Int128) | Array(Datetime) | refused schema: failed to determine supertype of i128 and datetime[μs]
+Array(Int128) | Array(DatetimeZoned) | refused schema: failed to determine supertype of i128 and datetime[μs, UTC]
+Array(Int128) | Array(Duration) | refused schema: failed to determine supertype of i128 and duration[μs]
+Array(Int128) | Array(Int*) Array(UInt*) Array(Boolean) Array(Null) | allowed Int128 many
+Array(Int128) | Array(Time) | refused schema: failed to determine supertype of i128 and time
+Array(Int16) Array(UInt16) Array(Date) | Array(Float16) Array(Float32) | allowed Float32 many
+Array(Int16) | Array(Binary) | refused schema: failed to determine supertype of i16 and binary
+Array(Int16) | Array(Date) | refused schema: failed to determine supertype of i16 and date
+Array(Int16) | Array(Datetime) | refused schema: failed to determine supertype of i16 and datetime[μs]
+Array(Int16) | Array(DatetimeZoned) | refused schema: failed to determine supertype of i16 and datetime[μs, UTC]
+Array(Int16) | Array(Duration) | refused schema: failed to determine supertype of i16 and duration[μs]
+Array(Int16) | Array(Time) | refused schema: failed to determine supertype of i16 and time
+Array(Int32) | Array(Binary) | refused schema: failed to determine supertype of i32 and binary
+Array(Int32) | Array(Int64) Array(UInt32) Array(Time) Array(Datetime) Array(DatetimeZoned) Array(Duration) | allowed Int64 many
+Array(Int32) | Array(Int8) Array(Int16) Array(Int32) Array(UInt8) Array(UInt16) Array(Boolean) Array(Date) Array(Null) | allowed Int32 many
+Array(Int64) Array(Int32) Array(Int128) Array(UInt32) Array(UInt64) Array(UInt128) Array(Time) Array(Datetime) Array(DatetimeZoned) Array(Duration) Array(Decimal) | Array(Float*) | allowed Float64 many
+Array(Int64) Array(Int32) Array(Int128) Array(UInt32) Array(UInt64) Array(UInt128) | Array(Decimal) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype decimal[38,2]
+Array(Int64) Array(Int8) Array(Int16) Array(Int32) | Array(Int128) Array(UInt64) Array(UInt128) | allowed Int128 many
+Array(Int64) | Array(Binary) | refused schema: failed to determine supertype of i64 and binary
+Array(Int64) | Array(Int64) Array(Int8) Array(Int16) Array(Int32) Array(UInt8) Array(UInt16) Array(UInt32) Array(Boolean) Array(Date) Array(Time) Array(Datetime) Array(DatetimeZoned) Array(Duration) Array(Null) | allowed Int64 many
+Array(Int8) Array(Int16) Array(UInt8) Array(UInt16) Array(Boolean) Array(Date) Array(Null) | Array(Float64) | allowed Float64 many
+Array(Int8) Array(Int16) Array(UInt8) Array(UInt16) Array(Null) | Array(Decimal) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype decimal[10,2]
+Array(Int8) Array(Int16) | Array(Int32) Array(UInt16) | allowed Int32 many
+Array(Int8) Array(Int16) | Array(Int64) Array(Int8) Array(Int16) Array(UInt8) Array(UInt32) Array(Boolean) Array(Null) | allowed Int64 many
+Array(Int8) Array(UInt8) Array(Boolean) Array(Null) | Array(Float16) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype f16
+Array(Int8) Array(UInt8) Array(Boolean) Array(Null) | Array(Float32) | allowed Float32 many
+Array(Int8) | Array(Binary) | refused schema: failed to determine supertype of i8 and binary
+Array(Int8) | Array(Date) | refused schema: failed to determine supertype of i8 and date
+Array(Int8) | Array(Datetime) | refused schema: failed to determine supertype of i8 and datetime[μs]
+Array(Int8) | Array(DatetimeZoned) | refused schema: failed to determine supertype of i8 and datetime[μs, UTC]
+Array(Int8) | Array(Duration) | refused schema: failed to determine supertype of i8 and duration[μs]
+Array(Int8) | Array(Time) | refused schema: failed to determine supertype of i8 and time
+Array(Null) | Array(Boolean) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype bool
+Array(Null) | Array(Duration) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype duration[μs]
+Array(Null) | Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {r} with supertype null
+Array(Null) | Array(Time) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype time
+Array(String) Array(Null) | Array(Binary) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype binary
+Array(String) | * - List(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal Array(String) Array(Binary) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype str
+Array(String) | Array(String) | refused schema: arr.dot does not support input dtypes {r} and {r} with supertype str
+Array(Time) | Array(Binary) | refused schema: failed to determine supertype of time and binary
+Array(Time) | Array(Boolean) | refused schema: failed to determine supertype of time and bool
+Array(Time) | Array(Date) | refused schema: failed to determine supertype of time and date
+Array(Time) | Array(Datetime) | refused schema: failed to determine supertype of time and datetime[μs]
+Array(Time) | Array(DatetimeZoned) | refused schema: failed to determine supertype of time and datetime[μs, UTC]
+Array(Time) | Array(Decimal) | refused schema: failed to determine supertype of time and decimal[10,2]
+Array(Time) | Array(Duration) | refused schema: failed to determine supertype of time and duration[μs]
+Array(Time) | Array(Int128) | refused schema: failed to determine supertype of time and i128
+Array(Time) | Array(Int16) | refused schema: failed to determine supertype of time and i16
+Array(Time) | Array(Int64) Array(Int32) | allowed Int64 many
+Array(Time) | Array(Int8) | refused schema: failed to determine supertype of time and i8
+Array(Time) | Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype time
+Array(Time) | Array(Time) | refused schema: arr.dot does not support input dtypes {r} and {r} with supertype time
+Array(Time) | Array(UInt128) | refused schema: failed to determine supertype of time and u128
+Array(Time) | Array(UInt16) | refused schema: failed to determine supertype of time and u16
+Array(Time) | Array(UInt32) | refused schema: failed to determine supertype of time and u32
+Array(Time) | Array(UInt64) | refused schema: failed to determine supertype of time and u64
+Array(Time) | Array(UInt8) | refused schema: failed to determine supertype of time and u8
+Array(UInt128) | Array(Binary) | refused schema: failed to determine supertype of u128 and binary
+Array(UInt128) | Array(Date) | refused schema: failed to determine supertype of u128 and date
+Array(UInt128) | Array(Datetime) | refused schema: failed to determine supertype of u128 and datetime[μs]
+Array(UInt128) | Array(DatetimeZoned) | refused schema: failed to determine supertype of u128 and datetime[μs, UTC]
+Array(UInt128) | Array(Duration) | refused schema: failed to determine supertype of u128 and duration[μs]
+Array(UInt128) | Array(Time) | refused schema: failed to determine supertype of u128 and time
+Array(UInt128) | Array(UInt*) Array(Boolean) Array(Null) | allowed UInt128 many
+Array(UInt16) | Array(Binary) | refused schema: failed to determine supertype of u16 and binary
+Array(UInt16) | Array(Date) | refused schema: failed to determine supertype of u16 and date
+Array(UInt16) | Array(Datetime) | refused schema: failed to determine supertype of u16 and datetime[μs]
+Array(UInt16) | Array(DatetimeZoned) | refused schema: failed to determine supertype of u16 and datetime[μs, UTC]
+Array(UInt16) | Array(Duration) | refused schema: failed to determine supertype of u16 and duration[μs]
+Array(UInt16) | Array(Int64) Array(UInt8) Array(UInt16) Array(Boolean) Array(Null) | allowed Int64 many
+Array(UInt16) | Array(Int8) Array(Int16) Array(Int32) | allowed Int32 many
+Array(UInt16) | Array(Time) | refused schema: failed to determine supertype of u16 and time
+Array(UInt32) | Array(Binary) | refused schema: failed to determine supertype of u32 and binary
+Array(UInt32) | Array(Int64) Array(Int8) Array(Int16) Array(Int32) Array(Date) Array(Datetime) Array(DatetimeZoned) Array(Duration) | allowed Int64 many
+Array(UInt32) | Array(Time) | refused schema: failed to determine supertype of u32 and time
+Array(UInt32) | Array(UInt8) Array(UInt16) Array(UInt32) Array(Boolean) Array(Null) | allowed UInt32 many
+Array(UInt64) Array(UInt128) | Array(Int*) | allowed Int128 many
+Array(UInt64) | Array(Binary) | refused schema: failed to determine supertype of u64 and binary
+Array(UInt64) | Array(Date) Array(Datetime) Array(DatetimeZoned) Array(Duration) | allowed Int64 many
+Array(UInt64) | Array(Time) | refused schema: failed to determine supertype of u64 and time
+Array(UInt64) | Array(UInt8) Array(UInt16) Array(UInt32) Array(UInt64) Array(Boolean) Array(Null) | allowed UInt64 many
+Array(UInt8) Array(Boolean) Array(Date) Array(Null) | Array(Int32) | allowed Int32 many
+Array(UInt8) Array(UInt16) Array(Boolean) Array(Null) | Array(UInt32) | allowed UInt32 many
+Array(UInt8) Array(UInt16) Array(UInt32) Array(Boolean) Array(Null) | Array(Int128) | allowed Int128 many
+Array(UInt8) Array(UInt16) Array(UInt32) Array(Boolean) Array(Null) | Array(UInt64) | allowed UInt64 many
+Array(UInt8) Array(UInt16) Array(UInt32) Array(UInt64) Array(Boolean) Array(Null) | Array(UInt128) | allowed UInt128 many
+Array(UInt8) | Array(Binary) | refused schema: failed to determine supertype of u8 and binary
+Array(UInt8) | Array(Date) | refused schema: failed to determine supertype of u8 and date
+Array(UInt8) | Array(Datetime) | refused schema: failed to determine supertype of u8 and datetime[μs]
+Array(UInt8) | Array(DatetimeZoned) | refused schema: failed to determine supertype of u8 and datetime[μs, UTC]
+Array(UInt8) | Array(Duration) | refused schema: failed to determine supertype of u8 and duration[μs]
+Array(UInt8) | Array(Int64) Array(Int8) Array(Int16) Array(UInt8) Array(UInt16) Array(Boolean) Array(Null) | allowed Int64 many
+Array(UInt8) | Array(Time) | refused schema: failed to determine supertype of u8 and time
+Datetime | * | refused schema: expected Array datatype for array operation, got: Datetime('μs')
+DatetimeZoned | * | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
+Duration | * | refused schema: expected Array datatype for array operation, got: Duration('μs')
+List(Datetime) | * | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
+List(DatetimeZoned) | * | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
+List(Duration) | * | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+Struct | * | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

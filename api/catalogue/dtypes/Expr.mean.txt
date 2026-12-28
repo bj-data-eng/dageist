@@ -1,0 +1,5 @@
+= - | measured | -
+Date | - | allowed Datetime(us) one
+Float16 Float32 Time Datetime DatetimeZoned Duration Null | - | allowed {R} one
+Int* UInt* Float64 Boolean Decimal | - | allowed Float64 one
+List(*) String Binary Struct Array(Int64) | - | refused schema: `mean` operation not supported for dtype `{r}`

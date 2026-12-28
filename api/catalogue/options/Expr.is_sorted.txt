@@ -1,0 +1,9 @@
+= measured
+* - Boolean | descending=false, nulls_last=false | allowed Boolean one
+* - Boolean | descending=false, nulls_last=true | allowed Boolean one
+* - Boolean | descending=true, nulls_last=false | allowed Boolean one
+* - Boolean | descending=true, nulls_last=true | allowed Boolean one
+Boolean | descending=false, nulls_last=false | allowed {R} one
+Boolean | descending=false, nulls_last=true | allowed {R} one
+Boolean | descending=true, nulls_last=false | allowed {R} one
+Boolean | descending=true, nulls_last=true | allowed {R} one

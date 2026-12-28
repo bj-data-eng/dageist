@@ -1,0 +1,9 @@
+= by | measured | measured
+* | * | allowed {R} counted
+= k | measured | measured
+* | * - List(*) Binary Null Struct Array(Int64) | allowed {R} counted
+* | Array(Int64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+* | Binary | refused rows: invalid value of 'k' in top_k: BinaryOwned([49])
+* | List(*) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+* | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
+* | Struct | refused schema: must specify one field in the struct

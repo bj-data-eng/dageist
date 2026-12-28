@@ -1,0 +1,7 @@
+= measured
+* - List(*) String | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+* - List(*) String | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+List(*) | ascii_case_insensitive=false | refused schema: str.contains_any operation not supported for dtypes `{r}` and `{r}`
+List(*) | ascii_case_insensitive=true | refused schema: str.contains_any operation not supported for dtypes `{r}` and `{r}`
+String | ascii_case_insensitive=false | allowed Boolean many
+String | ascii_case_insensitive=true | allowed Boolean many

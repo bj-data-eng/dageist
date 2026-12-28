@@ -1,0 +1,4 @@
+= - | measured | -
+* - Int* UInt* Float* Boolean Decimal | - | refused schema: `erfc` operation not supported for dtype `{r}` as argument 0
+Float16 Float32 | - | allowed {R} many
+Int* UInt* Float64 Boolean Decimal | - | allowed Float64 many

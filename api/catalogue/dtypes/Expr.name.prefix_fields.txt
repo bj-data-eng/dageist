@@ -1,0 +1,3 @@
+= - | measured | -
+* - Struct | - | refused schema: prefix_fields operation not supported for dtype `{r}` (expected: Struct)
+Struct | - | allowed Struct(zx: Int64, zy: String) many

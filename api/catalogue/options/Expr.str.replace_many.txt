@@ -1,0 +1,13 @@
+= measured
+* - List(*) String | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat {r} datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+* - List(*) String | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat {r} datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+* - List(*) String | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat {r} datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+* - List(*) String | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat {r} datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+List(*) | ascii_case_insensitive=false, leftmost=false | refused schema: str.replace_many operation not supported for dtypes `{r}`, `{r}` and `{r}`
+List(*) | ascii_case_insensitive=false, leftmost=true | refused schema: str.replace_many operation not supported for dtypes `{r}`, `{r}` and `{r}`
+List(*) | ascii_case_insensitive=true, leftmost=false | refused schema: str.replace_many operation not supported for dtypes `{r}`, `{r}` and `{r}`
+List(*) | ascii_case_insensitive=true, leftmost=true | refused schema: str.replace_many operation not supported for dtypes `{r}`, `{r}` and `{r}`
+String | ascii_case_insensitive=false, leftmost=false | allowed {R} many
+String | ascii_case_insensitive=false, leftmost=true | allowed {R} many
+String | ascii_case_insensitive=true, leftmost=false | allowed {R} many
+String | ascii_case_insensitive=true, leftmost=true | allowed {R} many

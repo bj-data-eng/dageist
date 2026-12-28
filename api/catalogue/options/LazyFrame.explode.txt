@@ -1,0 +1,5 @@
+= -
+- | empty_as_null=false, keep_nulls=false | allowed -
+- | empty_as_null=false, keep_nulls=true | allowed -
+- | empty_as_null=true, keep_nulls=false | allowed -
+- | empty_as_null=true, keep_nulls=true | allowed -

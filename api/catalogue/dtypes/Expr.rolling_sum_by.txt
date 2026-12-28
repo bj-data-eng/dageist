@@ -1,0 +1,7 @@
+= by | measured | measured
+* - Int* UInt* Float* Boolean | * | refused rows: rolling_sum_by operation not supported for dtype `{r}`
+Boolean | Int32 Int64 UInt32 UInt64 Date Datetime DatetimeZoned | allowed UInt32 many
+Float* Int32 Int64 Int128 UInt32 UInt64 UInt128 | Int32 Int64 UInt32 UInt64 Date Datetime DatetimeZoned | allowed {R} many
+Int* UInt* Float* Boolean | * - Int32 Int64 UInt32 UInt64 Date Time Datetime DatetimeZoned Duration | refused rows: unsupported data type: {a} for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
+Int* UInt* Float* Boolean | Time Duration | refused rows: in `rolling_*_by` operation, `by` argument of dtype `{a}` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
+Int8 Int16 UInt8 UInt16 | Int32 Int64 UInt32 UInt64 Date Datetime DatetimeZoned | allowed Int64 many

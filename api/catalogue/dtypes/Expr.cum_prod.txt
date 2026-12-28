@@ -1,0 +1,4 @@
+= - | measured | -
+* - Int* UInt* Float* Boolean | - | refused rows: `cum_prod` operation not supported for dtype `{r}`
+Float* Int128 UInt64 UInt128 | - | allowed {R} many
+Int8 Int16 Int32 Int64 UInt8 UInt16 UInt32 Boolean | - | allowed Int64 many

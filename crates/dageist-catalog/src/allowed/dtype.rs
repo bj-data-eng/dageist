@@ -380,6 +380,24 @@ impl Representative {
     }
 }
 
+/// The lists and arrays of the core inner dtypes besides those the tables hold lines for: an
+/// integer, a float, `String`, `Binary`, `Boolean`, `Date` and `Datetime`. A method that
+/// [depends on the inner dtype](super::table::SENSITIVE) is measured on them, and a call that
+/// follows another list or array is not judged.
+pub const CORE_NESTED: [Representative; 11] = [
+    Representative::List(Inner::Float64),
+    Representative::List(Inner::Binary),
+    Representative::List(Inner::Boolean),
+    Representative::List(Inner::Date),
+    Representative::List(Inner::Datetime),
+    Representative::Array(Inner::Float64),
+    Representative::Array(Inner::String),
+    Representative::Array(Inner::Binary),
+    Representative::Array(Inner::Boolean),
+    Representative::Array(Inner::Date),
+    Representative::Array(Inner::Datetime),
+];
+
 /// The dtype a result is, and its class if it has one.
 ///
 /// The dtype is structural: what the walk knows of a time unit, a time zone, a width or the

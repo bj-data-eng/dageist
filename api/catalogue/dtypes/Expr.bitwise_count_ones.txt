@@ -1,0 +1,3 @@
+= - | measured | -
+* - Int* UInt* Boolean | - | refused schema: dtype {r} not supported in 'count_ones' operation
+Int* UInt* Boolean | - | allowed UInt32 many

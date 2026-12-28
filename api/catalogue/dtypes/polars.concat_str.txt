@@ -1,0 +1,19 @@
+= exprs | - | measured
+- | * - List(*) Duration Struct Array(Int64) | allowed String many
+- | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
+- | Duration | refused rows: casting from Duration('μs') to String not supported
+- | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
+- | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'String')
+- | Struct | refused rows: conversion from `{a}` to `str` failed in column 'b' for 1 out of 3 values: [{null,null}]
+= more_exprs | measured | measured
+* - List(*) Duration Struct Array(Int64) | * - List(*) Duration Struct Array(Int64) | allowed String many
+* - List(*) Duration Struct Array(Int64) | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
+* - List(*) Duration Struct Array(Int64) | Duration | refused rows: casting from Duration('μs') to String not supported
+* - List(*) Duration Struct Array(Int64) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
+* - List(*) Duration Struct Array(Int64) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'String')
+* - List(*) Duration Struct Array(Int64) | Struct | refused rows: conversion from `{a}` to `str` failed in column 'b' for 1 out of 3 values: [{null,null}]
+Array(Int64) | * | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
+Duration | * | refused rows: casting from Duration('μs') to String not supported
+List(Int64) | * | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
+List(String) | * | refused rows: cannot cast List type (inner: 'String', to: 'String')
+Struct | * | refused rows: conversion from `{r}` to `str` failed in column 'a' for 1 out of 3 values: [{null,null}]

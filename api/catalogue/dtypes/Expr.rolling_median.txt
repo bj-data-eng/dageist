@@ -1,0 +1,10 @@
+= - | measured | -
+Array(Int64) | - | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Binary | - | refused rows: casting from BinaryView to Float64 not supported
+Date | - | allowed Datetime(us) many
+Float16 String Null | - | refused rows: the schema says {R} and the rows give Float64
+Float32 Time Datetime DatetimeZoned Duration | - | allowed {R} many
+Int* UInt* Float64 Boolean Decimal | - | allowed Float64 many
+List(Int64) | - | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(String) | - | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Struct | - | refused rows: rolling-values-are-not-a-struct

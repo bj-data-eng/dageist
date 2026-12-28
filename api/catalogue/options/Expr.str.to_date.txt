@@ -1,0 +1,9 @@
+= measured
+* - String | exact=false, cache=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | exact=false, cache=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | exact=true, cache=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | exact=true, cache=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+String | exact=false, cache=false | allowed Date many
+String | exact=false, cache=true | allowed Date many
+String | exact=true, cache=false | allowed Date many
+String | exact=true, cache=true | allowed Date many

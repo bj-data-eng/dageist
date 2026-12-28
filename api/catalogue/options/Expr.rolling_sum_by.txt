@@ -1,0 +1,17 @@
+= measured
+* - Int* UInt* Float* Boolean | closed=both | refused rows: rolling_sum_by operation not supported for dtype `{r}`
+* - Int* UInt* Float* Boolean | closed=left | refused rows: rolling_sum_by operation not supported for dtype `{r}`
+* - Int* UInt* Float* Boolean | closed=none | refused rows: rolling_sum_by operation not supported for dtype `{r}`
+* - Int* UInt* Float* Boolean | closed=right | refused rows: rolling_sum_by operation not supported for dtype `{r}`
+Boolean | closed=both | allowed UInt32 many
+Boolean | closed=left | allowed UInt32 many
+Boolean | closed=none | allowed UInt32 many
+Boolean | closed=right | allowed UInt32 many
+Float* Int32 Int64 Int128 UInt32 UInt64 UInt128 | closed=both | allowed {R} many
+Float* Int32 Int64 Int128 UInt32 UInt64 UInt128 | closed=left | allowed {R} many
+Float* Int32 Int64 Int128 UInt32 UInt64 UInt128 | closed=none | allowed {R} many
+Float* Int32 Int64 Int128 UInt32 UInt64 UInt128 | closed=right | allowed {R} many
+Int8 Int16 UInt8 UInt16 | closed=both | allowed Int64 many
+Int8 Int16 UInt8 UInt16 | closed=left | allowed Int64 many
+Int8 Int16 UInt8 UInt16 | closed=none | allowed Int64 many
+Int8 Int16 UInt8 UInt16 | closed=right | allowed Int64 many

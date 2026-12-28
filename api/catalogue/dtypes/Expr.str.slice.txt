@@ -1,0 +1,17 @@
+= length | measured | measured
+* - String | * | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+String | * - List(*) String Binary Struct Array(Int64) | allowed {R} many
+String | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt64')
+String | Binary | refused rows: casting from BinaryView to UInt64 not supported
+String | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt64')
+String | List(String) | refused rows: cannot cast List type (inner: '{R}', to: 'UInt64')
+String | String | refused rows: conversion from `{r}` to `u64` failed in column 'b' for 2 out of 3 values: ["1d", "2d"]
+String | Struct | refused rows: conversion from `{a}` to `{a}` failed in column 'b' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+= offset | measured | measured
+* - String | * | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+String | * - List(*) Binary Struct Array(Int64) | allowed {R} many
+String | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int64')
+String | Binary | refused rows: casting from BinaryView to Int64 not supported
+String | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int64')
+String | List(String) | refused rows: cannot cast List type (inner: '{R}', to: 'Int64')
+String | Struct | refused rows: invalid series dtype: expected `Int64`, got `{a}` for series with name `b`

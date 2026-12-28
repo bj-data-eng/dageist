@@ -8,11 +8,16 @@ mod dtype;
 mod eligibility;
 mod list_literal;
 mod measuring_frame;
+#[cfg(test)]
+mod pack;
+mod packed;
 mod rules;
 mod several_tables;
+mod spelling;
 pub mod table;
 #[cfg(test)]
 mod tests;
+pub mod text_form;
 
 pub use adapt::{
     LiteralWithoutDtype, Receiver, adapted_dtype, adapts_to_numeric_only, broadcasts, is_count,

@@ -1,0 +1,19 @@
+= Expr.bitwise_trailing_zeros | Int64 | - | *
+aggregate > over.partition_by; aggregate > over.order_by | both | key-is-elementwise | allowed UInt32 many
+filter; filter > condition.value | continues | filter-predicate-is-boolean | allowed UInt32 many
+filter; filter > condition.value | ends | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `UInt32`
+having > condition.value | continues | having-casts-to-boolean | allowed UInt32 many
+having > condition.value | ends | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'UInt32', to: 'Boolean')
+having > over.partition_by; having > over.order_by | continues | key-is-elementwise | allowed UInt32 many
+having > over.partition_by; having > over.order_by | ends | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+having | continues | having-casts-to-boolean,having-gives-one-value | allowed UInt32 many
+having | ends | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'UInt32', to: 'Boolean')
+join_left > condition.predicate | both | condition-predicate-is-boolean | allowed UInt32 many
+join_left > over.partition_by; join_left > over.order_by; join_right > over.partition_by; join_right > over.order_by | both | - | refused schema: all join key expressions must be elementwise.
+join_left; join_right | both | join-key-names-are-not-repeated,key-is-elementwise | allowed UInt32 many
+join_right > condition.predicate | ends | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `ra`
+pivot_aggregate > over.partition_by; pivot_aggregate > over.order_by | both | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+pivot_aggregate | both | pivot-aggregate-gives-one-value | allowed UInt32 many
+select > condition.predicate; filter > condition.predicate; sort > condition.predicate; join_right > condition.predicate; pivot_aggregate > condition.predicate; group_key > condition.predicate; aggregate > condition.predicate; having > condition.predicate | continues | condition-predicate-is-boolean | allowed UInt32 many
+select > condition.predicate; filter > condition.predicate; sort > condition.predicate; pivot_aggregate > condition.predicate; group_key > condition.predicate; aggregate > condition.predicate; having > condition.predicate | ends | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `a`
+select; select > over.partition_by; select > over.order_by; select > condition.value; filter > over.partition_by; filter > over.order_by; sort; sort > over.partition_by; sort > over.order_by; sort > condition.value; join_left > condition.value; join_right > condition.value; pivot_aggregate > condition.value; group_key; group_key > over.partition_by; group_key > over.order_by; group_key > condition.value; aggregate; aggregate > condition.value | both | - | allowed UInt32 many

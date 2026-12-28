@@ -1,0 +1,9 @@
+= measured
+* - String | form=NFC | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | form=NFD | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | form=NFKC | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | form=NFKD | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+String | form=NFC | allowed {R} many
+String | form=NFD | allowed {R} many
+String | form=NFKC | allowed {R} many
+String | form=NFKD | allowed {R} many

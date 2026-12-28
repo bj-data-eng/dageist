@@ -1,0 +1,100 @@
+= exprs | -, measured | measured
+- Null Array(Int64) | List(Int64) | refused schema: casting from Int32 to list type is not supported Hint: Use pl.list(expr) to turn the Int32 column into a column of single-element lists.
+- Null Array(Int64) | List(String) | refused schema: cannot add two list columns with non-numeric inner types: (left: list[str], right: list[str])
+- Null | Array(Int64) | refused schema: casting from Int32 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+- Null | Null | refused schema: conversion from `i32` to `{a}` failed in column 'scalar' for 1 out of 1 values: [0]
+- Null | Struct | refused schema: must specify one field in the struct
+- | Boolean | allowed Struct(b: UInt32) many
+- | Date Time Datetime DatetimeZoned | refused schema: + not allowed on {a} and {a}
+- | Int* UInt* Float* String Binary Duration Decimal | allowed Struct(b: {A}) many
+Array(Int64) | Null Array(Int64) | refused schema: casting from Int32 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Array(Int64) | String | refused rows: cannot add non-numeric inner dtypes: (left: str, right: i64)
+Binary | * - String Binary Null | refused schema: failed to determine supertype of {r} and {a}
+Binary | String Binary Null | allowed Struct(a: {R}, b: {R}) many
+Boolean | * - Int* UInt* Float* String Boolean Null | refused schema: failed to determine supertype of {r} and {a}
+Boolean | Boolean Null | allowed Struct(a: UInt32, b: UInt32) many
+Boolean | Int* UInt* Float* String | allowed Struct(a: {A}, b: {A}) many
+Date Datetime DatetimeZoned Duration | UInt32 UInt64 | refused schema: + not allowed on i64 and {r}
+Date Duration | * - Float* Int32 Int64 UInt32 UInt64 String Date Datetime DatetimeZoned Duration Null | refused schema: failed to determine supertype of {r} and {a}
+Date | Date Duration Null | refused schema: + not allowed on {r} and {r}
+Date | Float16 | refused schema: + not allowed on f32 and date
+Date | Int32 Int64 Float32 Float64 String Datetime DatetimeZoned | refused schema: + not allowed on {a} and {r}
+Datetime | * - Float* Int32 Int64 UInt32 UInt64 String Date Datetime Duration Null | refused schema: failed to determine supertype of {r} and {a}
+Datetime | Date Datetime Duration Null | refused schema: + not allowed on {r} and {r}
+DatetimeZoned | * - Float* Int32 Int64 UInt32 UInt64 String Date DatetimeZoned Duration Null | refused schema: failed to determine supertype of {r} and {a}
+DatetimeZoned | Date DatetimeZoned Duration Null | refused schema: + not allowed on {r} and {r}
+Decimal | * - Int* UInt* Float* String Null Decimal | refused schema: failed to determine supertype of {r} and {a}
+Decimal | Int32 Int64 Int128 UInt32 UInt64 UInt128 | allowed Struct(a: Decimal(38, 2), b: Decimal(38, 2)) many
+Decimal | Int8 Int16 UInt8 UInt16 Null Decimal | allowed Struct(a: {R}, b: {R}) many
+Duration | Date Datetime DatetimeZoned | refused schema: + not allowed on {a} and {a}
+Duration | Duration | allowed Struct(a: {R}, b: {R}) many
+Duration | Null | refused schema: + not allowed on {r} and {a}
+Float* Int32 Int64 | List(*) Binary Array(Int64) | refused schema: failed to determine supertype of {r} and {a}
+Float16 Float32 | Int32 Int64 Int128 UInt32 UInt64 UInt128 Decimal | allowed Struct(a: Float64, b: Float64) many
+Float16 Float32 | Time Datetime DatetimeZoned Duration | refused schema: + not allowed on f64 and {a}
+Float16 | Date | refused schema: + not allowed on f32 and date
+Float16 | Float32 Float64 | allowed Struct(a: {A}, b: {A}) many
+Float16 | Int16 UInt16 | allowed Struct(a: Float32, b: Float32) many
+Float16 | Int8 UInt8 Float16 Boolean Null | allowed Struct(a: {R}, b: {R}) many
+Float32 | Int8 Int16 UInt8 UInt16 Float16 Float32 Boolean Null | allowed Struct(a: {R}, b: {R}) many
+Float64 | Int* UInt* Float* Boolean Null Decimal | allowed Struct(a: {R}, b: {R}) many
+Int* UInt* Float* Decimal | String | refused schema: arithmetic on dtypes {a} and {r} is not allowed (lhs: expression `0.strict_cast({A})`, rhs: column 'a'); try an explicit cast first
+Int* UInt* Float* | Struct | refused schema: cannot + a struct with non-numeric field: (field: y, dtype: str)
+Int128 Float32 Decimal | Float64 | allowed Struct(a: {A}, b: {A}) many
+Int128 | Int* UInt* Boolean Null | allowed Struct(a: {R}, b: {R}) many
+Int16 UInt16 | Float16 | allowed Struct(a: Float32, b: Float32) many
+Int16 | Int32 Int64 Int128 Float32 Float64 Decimal | allowed Struct(a: {A}, b: {A}) many
+Int16 | Int8 Int16 UInt8 Boolean Null | allowed Struct(a: {R}, b: {R}) many
+Int32 Float32 | Date | refused schema: + not allowed on {r} and {a}
+Int32 Int64 Int128 UInt32 UInt64 UInt128 Decimal | Float16 Float32 | allowed Struct(a: Float64, b: Float64) many
+Int32 Int64 Int128 UInt32 UInt64 UInt128 | Decimal | allowed Struct(a: Decimal(38, 2), b: Decimal(38, 2)) many
+Int32 | Int64 Int128 Float64 | allowed Struct(a: {A}, b: {A}) many
+Int32 | Int8 Int16 Int32 UInt8 UInt16 Boolean Null | allowed Struct(a: {R}, b: {R}) many
+Int32 | Time Datetime DatetimeZoned Duration | refused schema: + not allowed on i64 and {a}
+Int64 Float64 String | Date Time Datetime DatetimeZoned Duration | refused schema: + not allowed on {r} and {a}
+Int64 UInt128 | Int128 Float64 | allowed Struct(a: {A}, b: {A}) many
+Int64 | Int8 Int16 Int32 Int64 UInt8 UInt16 UInt32 Boolean Null | allowed Struct(a: {R}, b: {R}) many
+Int8 Int16 Int128 UInt8 UInt16 UInt128 | * - Int* UInt* Float* String Boolean Null Struct Decimal | refused schema: failed to determine supertype of {r} and {a}
+Int8 Int16 Int32 Int64 | UInt64 UInt128 | allowed Struct(a: Int128, b: Int128) many
+Int8 Int16 Int32 | UInt32 | allowed Struct(a: Int64, b: Int64) many
+Int8 Int16 | UInt16 | allowed Struct(a: Int32, b: Int32) many
+Int8 | Float* Int16 Int32 Int64 Int128 Decimal | allowed Struct(a: {A}, b: {A}) many
+Int8 | Int8 Boolean Null | allowed Struct(a: {R}, b: {R}) many
+Int8 | UInt8 | allowed Struct(a: Int16, b: Int16) many
+List(*) Array(Int64) | * - List(*) String Null Array(Int64) | refused schema: failed to determine supertype of {r} and {a}
+List(*) | String | refused rows: add operation not supported for dtypes: {a} != {r}
+List(Int64) | List(String) | refused schema: cannot add two list columns with non-numeric inner types: (left: {a}, right: {r})
+List(Int64) | Null List(Int64) Array(Int64) | refused schema: casting from Int32 to list type is not supported Hint: Use pl.list(expr) to turn the Int32 column into a column of single-element lists.
+List(String) | List(*) Null Array(Int64) | refused schema: cannot add two list columns with non-numeric inner types: (left: list[str], right: list[str])
+Null | Boolean | allowed Struct(a: UInt32, b: UInt32) many
+Null | Date Time Datetime DatetimeZoned Duration | refused schema: + not allowed on {a} and {r}
+Null | Int* UInt* Float* String Binary Decimal | allowed Struct(a: {A}, b: {A}) many
+String | Array(Int64) | refused rows: cannot add non-numeric inner dtypes: (left: str, right: i64)
+String | Binary | allowed Struct(a: {A}, b: {A}) many
+String | Int* UInt* Float* Decimal | refused schema: arithmetic on dtypes {r} and {a} is not allowed (lhs: expression `[("0") + (col("a"))].cast({R})`, rhs: column 'b'); try an explicit cast first
+String | List(*) | refused rows: add operation not supported for dtypes: {r} != {a}
+String | String Boolean Null Struct | allowed Struct(a: {R}, b: {R}) many
+Struct | * - Int* UInt* Float* String Null Struct | refused schema: failed to determine supertype of {r} and {a}
+Struct | Int* UInt* Float* | refused schema: cannot + a struct with non-numeric field: (field: y, dtype: str)
+Struct | Null Struct | refused schema: must specify one field in the struct
+Struct | String | allowed Struct(a: {A}, b: {A}) many
+Time Datetime DatetimeZoned Duration | Float16 Float32 | refused schema: + not allowed on f64 and {r}
+Time Datetime DatetimeZoned Duration | Int32 | refused schema: + not allowed on i64 and {r}
+Time Datetime DatetimeZoned Duration | Int64 Float64 String | refused schema: + not allowed on {a} and {r}
+Time | * - Float* Int32 Int64 String Time Null | refused schema: failed to determine supertype of {r} and {a}
+Time | Time Null | refused schema: + not allowed on {r} and {r}
+UInt128 | UInt* Boolean Null | allowed Struct(a: {R}, b: {R}) many
+UInt16 | Int32 Int64 Int128 UInt32 UInt64 UInt128 Float32 Float64 Decimal | allowed Struct(a: {A}, b: {A}) many
+UInt16 | Int8 Int16 | allowed Struct(a: Int32, b: Int32) many
+UInt16 | UInt8 UInt16 Boolean Null | allowed Struct(a: {R}, b: {R}) many
+UInt32 UInt64 | Date Datetime DatetimeZoned Duration | refused schema: + not allowed on i64 and {a}
+UInt32 UInt64 | List(*) Binary Time Array(Int64) | refused schema: failed to determine supertype of {r} and {a}
+UInt32 | Int64 Int128 UInt64 UInt128 Float64 | allowed Struct(a: {A}, b: {A}) many
+UInt32 | Int8 Int16 Int32 | allowed Struct(a: Int64, b: Int64) many
+UInt32 | UInt8 UInt16 UInt32 Boolean Null | allowed Struct(a: {R}, b: {R}) many
+UInt64 UInt128 | Int8 Int16 Int32 Int64 | allowed Struct(a: Int128, b: Int128) many
+UInt64 | Int128 UInt128 Float64 | allowed Struct(a: {A}, b: {A}) many
+UInt64 | UInt8 UInt16 UInt32 UInt64 Boolean Null | allowed Struct(a: {R}, b: {R}) many
+UInt8 | Float* Int16 Int32 Int64 Int128 UInt16 UInt32 UInt64 UInt128 Decimal | allowed Struct(a: {A}, b: {A}) many
+UInt8 | Int8 | allowed Struct(a: Int16, b: Int16) many
+UInt8 | UInt8 Boolean Null | allowed Struct(a: {R}, b: {R}) many

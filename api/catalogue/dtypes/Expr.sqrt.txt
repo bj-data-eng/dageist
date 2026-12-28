@@ -1,0 +1,9 @@
+= - | measured | -
+Array(Int64) | - | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Binary | - | refused rows: casting from BinaryView to Float64 not supported
+Float16 Float32 | - | allowed {R} many
+Int* UInt* Float64 Boolean Decimal | - | allowed Float64 many
+List(Int64) | - | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(String) | - | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+String Date Time Datetime DatetimeZoned Duration Null | - | refused rows: the schema says {R} and the rows give Float64
+Struct | - | refused rows: `sqrt` operation not supported for dtype `{r}`

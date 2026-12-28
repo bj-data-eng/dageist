@@ -1,0 +1,22 @@
+= - | - | -
+- | - | allowed Time counted
+= end | - | measured
+- | Array(Int64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+- | Binary | refused rows: casting from BinaryView to Int64 not supported
+- | Date Decimal | refused rows: casting from {A} to Time not supported
+- | Duration | refused rows: casting from Duration('μs') to Time not supported
+- | Int* UInt* Float* Boolean Time Datetime DatetimeZoned | allowed Time counted
+- | List(*) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+- | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
+- | String | refused rows: casting from string to time is not supported. It was removed in Polars 2.0. Use `{a}.to_time()` instead.
+- | Struct | refused schema: must specify one field in the struct
+= start | - | measured
+- | Array(Int64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+- | Binary | refused rows: casting from BinaryView to Int64 not supported
+- | Date Decimal | refused rows: casting from {A} to Time not supported
+- | Duration | refused rows: casting from Duration('μs') to Time not supported
+- | Int* UInt* Float* Boolean Time Datetime DatetimeZoned | allowed Time counted
+- | List(*) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+- | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
+- | String | refused rows: casting from string to time is not supported. It was removed in Polars 2.0. Use `{a}.to_time()` instead.
+- | Struct | refused schema: must specify one field in the struct

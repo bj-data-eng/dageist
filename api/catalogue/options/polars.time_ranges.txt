@@ -1,0 +1,49 @@
+= measured
+* - Struct | closed=both, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* - Struct | closed=left, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* - Struct | closed=none, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* - Struct | closed=right, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+Array(Int64) | closed=both, eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Time')
+Array(Int64) | closed=left, eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Time')
+Array(Int64) | closed=none, eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Time')
+Array(Int64) | closed=right, eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Time')
+Binary | closed=both, eager=false | refused rows: casting from BinaryView to Int64 not supported
+Binary | closed=left, eager=false | refused rows: casting from BinaryView to Int64 not supported
+Binary | closed=none, eager=false | refused rows: casting from BinaryView to Int64 not supported
+Binary | closed=right, eager=false | refused rows: casting from BinaryView to Int64 not supported
+Date Decimal | closed=both, eager=false | refused rows: casting from {R} to Time not supported
+Date Decimal | closed=left, eager=false | refused rows: casting from {R} to Time not supported
+Date Decimal | closed=none, eager=false | refused rows: casting from {R} to Time not supported
+Date Decimal | closed=right, eager=false | refused rows: casting from {R} to Time not supported
+Duration | closed=both, eager=false | refused rows: casting from Duration('μs') to Time not supported
+Duration | closed=left, eager=false | refused rows: casting from Duration('μs') to Time not supported
+Duration | closed=none, eager=false | refused rows: casting from Duration('μs') to Time not supported
+Duration | closed=right, eager=false | refused rows: casting from Duration('μs') to Time not supported
+Int* UInt* Float* Boolean Datetime DatetimeZoned Null | closed=both, eager=false | allowed List(Time) many
+Int* UInt* Float* Boolean Datetime DatetimeZoned Null | closed=left, eager=false | allowed List(Time) many
+Int* UInt* Float* Boolean Datetime DatetimeZoned Null | closed=none, eager=false | allowed List(Time) many
+Int* UInt* Float* Boolean Datetime DatetimeZoned Null | closed=right, eager=false | allowed List(Time) many
+List(Int64) | closed=both, eager=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Time')
+List(Int64) | closed=left, eager=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Time')
+List(Int64) | closed=none, eager=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Time')
+List(Int64) | closed=right, eager=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Time')
+List(String) | closed=both, eager=false | refused rows: cannot cast List type (inner: 'String', to: 'Time')
+List(String) | closed=left, eager=false | refused rows: cannot cast List type (inner: 'String', to: 'Time')
+List(String) | closed=none, eager=false | refused rows: cannot cast List type (inner: 'String', to: 'Time')
+List(String) | closed=right, eager=false | refused rows: cannot cast List type (inner: 'String', to: 'Time')
+String | closed=both, eager=false | refused rows: casting from string to time is not supported. It was removed in Polars 2.0. Use `{r}.to_time()` instead.
+String | closed=left, eager=false | refused rows: casting from string to time is not supported. It was removed in Polars 2.0. Use `{r}.to_time()` instead.
+String | closed=none, eager=false | refused rows: casting from string to time is not supported. It was removed in Polars 2.0. Use `{r}.to_time()` instead.
+String | closed=right, eager=false | refused rows: casting from string to time is not supported. It was removed in Polars 2.0. Use `{r}.to_time()` instead.
+Struct | closed=both, eager=false | refused rows: time-range-bound-is-no-struct: `start` `Struct`
+Struct | closed=both, eager=true | refused rows: time-range-bound-is-no-struct: `start` `Struct`
+Struct | closed=left, eager=false | refused rows: time-range-bound-is-no-struct: `start` `Struct`
+Struct | closed=left, eager=true | refused rows: time-range-bound-is-no-struct: `start` `Struct`
+Struct | closed=none, eager=false | refused rows: time-range-bound-is-no-struct: `start` `Struct`
+Struct | closed=none, eager=true | refused rows: time-range-bound-is-no-struct: `start` `Struct`
+Struct | closed=right, eager=false | refused rows: time-range-bound-is-no-struct: `start` `Struct`
+Struct | closed=right, eager=true | refused rows: time-range-bound-is-no-struct: `start` `Struct`
+Time | closed=both, eager=false | allowed List({R}) many
+Time | closed=left, eager=false | allowed List({R}) many
+Time | closed=none, eager=false | allowed List({R}) many
+Time | closed=right, eager=false | allowed List({R}) many

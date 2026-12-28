@@ -1,0 +1,9 @@
+= measured
+* - List(*) String Binary Null Struct Array(Int64) Decimal | closed=both | allowed {R} many
+* - List(*) String Binary Null Struct Array(Int64) Decimal | closed=left | allowed {R} many
+* - List(*) String Binary Null Struct Array(Int64) Decimal | closed=none | allowed {R} many
+* - List(*) String Binary Null Struct Array(Int64) Decimal | closed=right | allowed {R} many
+List(*) String Binary Null Struct Array(Int64) Decimal | closed=both | refused rows: rolling_min_by operation not supported for dtype `{r}`
+List(*) String Binary Null Struct Array(Int64) Decimal | closed=left | refused rows: rolling_min_by operation not supported for dtype `{r}`
+List(*) String Binary Null Struct Array(Int64) Decimal | closed=none | refused rows: rolling_min_by operation not supported for dtype `{r}`
+List(*) String Binary Null Struct Array(Int64) Decimal | closed=right | refused rows: rolling_min_by operation not supported for dtype `{r}`

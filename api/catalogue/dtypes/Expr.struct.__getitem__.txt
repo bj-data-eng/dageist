@@ -1,0 +1,3 @@
+= - | measured | -
+* - Struct | - | refused schema: struct.field operation not supported for dtype `{r}`
+Struct | - | allowed Int64 many

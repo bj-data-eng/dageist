@@ -1,0 +1,3 @@
+= measured
+* | literal=false | allowed {R} many
+* | literal=true | allowed {R} many

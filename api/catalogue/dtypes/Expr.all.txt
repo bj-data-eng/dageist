@@ -1,0 +1,5 @@
+= - | measured | -
+* - Int* UInt* Float* String Binary Boolean Null Decimal | - | refused schema: expected boolean input for 'all_ignore_nulls()' (got {r})
+Binary | - | refused rows: casting from BinaryView to Boolean not supported
+Int* UInt* Float* Boolean Null Decimal | - | allowed Boolean one
+String | - | refused rows: casting from Utf8View to Boolean not supported

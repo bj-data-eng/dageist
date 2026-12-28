@@ -85,7 +85,8 @@ const AFTER_WORDS: &str = ": ";
 
 /// How the reason begins that the tables record where the schema Polars works out for a call is
 /// not the dtype its rows give: dageist's own words, which name the two dtypes, as the `tables`
-/// target of `dageist-polars-fuzz` writes them in `api/catalogue/dtypes.txt` and `options.txt`.
+/// target of `dageist-polars-fuzz` writes them in the dtype and option tables of
+/// `api/catalogue/`.
 const SCHEMA_SAYS: &str = "the schema says ";
 
 /// What stands between the two dtypes of a reason that begins with [`SCHEMA_SAYS`].

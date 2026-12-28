@@ -1,0 +1,37 @@
+= measured
+* - Int* UInt* Float* | bias=false, center=false | refused rows: `rolling_kurtosis` operation not supported for dtype `{r}`
+* - Int* UInt* Float* | bias=false, center=true | refused rows: `rolling_kurtosis` operation not supported for dtype `{r}`
+* - Int* UInt* Float* | bias=true, center=false | refused rows: `rolling_kurtosis` operation not supported for dtype `{r}`
+* - Int* UInt* Float* | bias=true, center=true | refused rows: `rolling_kurtosis` operation not supported for dtype `{r}`
+* - Int* UInt* Float* | fisher=false, bias=false | refused rows: `rolling_kurtosis` operation not supported for dtype `{r}`
+* - Int* UInt* Float* | fisher=false, bias=true | refused rows: `rolling_kurtosis` operation not supported for dtype `{r}`
+* - Int* UInt* Float* | fisher=false, center=false | refused rows: `rolling_kurtosis` operation not supported for dtype `{r}`
+* - Int* UInt* Float* | fisher=false, center=true | refused rows: `rolling_kurtosis` operation not supported for dtype `{r}`
+* - Int* UInt* Float* | fisher=true, bias=false | refused rows: `rolling_kurtosis` operation not supported for dtype `{r}`
+* - Int* UInt* Float* | fisher=true, bias=true | refused rows: `rolling_kurtosis` operation not supported for dtype `{r}`
+* - Int* UInt* Float* | fisher=true, center=false | refused rows: `rolling_kurtosis` operation not supported for dtype `{r}`
+* - Int* UInt* Float* | fisher=true, center=true | refused rows: `rolling_kurtosis` operation not supported for dtype `{r}`
+Float* | bias=false, center=false | allowed {R} many
+Float* | bias=false, center=true | allowed {R} many
+Float* | bias=true, center=false | allowed {R} many
+Float* | bias=true, center=true | allowed {R} many
+Float* | fisher=false, bias=false | allowed {R} many
+Float* | fisher=false, bias=true | allowed {R} many
+Float* | fisher=false, center=false | allowed {R} many
+Float* | fisher=false, center=true | allowed {R} many
+Float* | fisher=true, bias=false | allowed {R} many
+Float* | fisher=true, bias=true | allowed {R} many
+Float* | fisher=true, center=false | allowed {R} many
+Float* | fisher=true, center=true | allowed {R} many
+Int* UInt* | bias=false, center=false | allowed Float64 many
+Int* UInt* | bias=false, center=true | allowed Float64 many
+Int* UInt* | bias=true, center=false | allowed Float64 many
+Int* UInt* | bias=true, center=true | allowed Float64 many
+Int* UInt* | fisher=false, bias=false | allowed Float64 many
+Int* UInt* | fisher=false, bias=true | allowed Float64 many
+Int* UInt* | fisher=false, center=false | allowed Float64 many
+Int* UInt* | fisher=false, center=true | allowed Float64 many
+Int* UInt* | fisher=true, bias=false | allowed Float64 many
+Int* UInt* | fisher=true, bias=true | allowed Float64 many
+Int* UInt* | fisher=true, center=false | allowed Float64 many
+Int* UInt* | fisher=true, center=true | allowed Float64 many

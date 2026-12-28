@@ -5,14 +5,13 @@ use dageist_polars::polars_types::polars_example_dtype;
 
 use polars::prelude::{DataType, Expr, NamedFrom, PolarsError, Scalar, Series, col, lit};
 
-use dageist_catalog::allowed::table::{DtypeLine, Outcome, lines};
+use dageist_catalog::allowed::table::{DtypeLine, Outcome, Tables};
 use dageist_catalog::allowed::{Representative, dtype_name};
 use dageist_engine_contract::Stage;
 use dageist_polars::polars_types::from_polars_dtype;
 
 use super::oracle::{Seen, see};
 use super::sample::Frames;
-use dageist_catalog::allowed::table;
 
 /// The call of a line of the dtype table made by hand, for the entries listed.
 ///
@@ -73,7 +72,21 @@ fn by_hand(
 
 #[test]
 fn a_sample_of_the_dtype_table_is_what_polars_does_when_the_call_is_made_by_hand() {
-    let committed = lines(table::DTYPES, DtypeLine::parse).expect("the table reads");
+    // In the order of their text, so that the sample is the same from run to run.
+    let mut committed: Vec<DtypeLine> = Tables::committed()
+        .dtypes
+        .iter()
+        .map(
+            |((entry, parameter, receiver, argument), outcome)| DtypeLine {
+                entry,
+                parameter,
+                receiver,
+                argument,
+                outcome: outcome.clone(),
+            },
+        )
+        .collect();
+    committed.sort_by_cached_key(DtypeLine::render);
     let mut checked = 0;
     let mut gaps = 0;
     for line in committed.iter().step_by(23) {

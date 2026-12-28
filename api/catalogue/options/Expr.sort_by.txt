@@ -1,0 +1,25 @@
+= measured
+* | descending=false, maintain_order=false | allowed {R} many
+* | descending=false, maintain_order=true | allowed {R} many
+* | descending=false, multithreaded=false | allowed {R} many
+* | descending=false, multithreaded=true | allowed {R} many
+* | descending=false, nulls_last=false | allowed {R} many
+* | descending=false, nulls_last=true | allowed {R} many
+* | descending=true, maintain_order=false | allowed {R} many
+* | descending=true, maintain_order=true | allowed {R} many
+* | descending=true, multithreaded=false | allowed {R} many
+* | descending=true, multithreaded=true | allowed {R} many
+* | descending=true, nulls_last=false | allowed {R} many
+* | descending=true, nulls_last=true | allowed {R} many
+* | multithreaded=false, maintain_order=false | allowed {R} many
+* | multithreaded=false, maintain_order=true | allowed {R} many
+* | multithreaded=true, maintain_order=false | allowed {R} many
+* | multithreaded=true, maintain_order=true | allowed {R} many
+* | nulls_last=false, maintain_order=false | allowed {R} many
+* | nulls_last=false, maintain_order=true | allowed {R} many
+* | nulls_last=false, multithreaded=false | allowed {R} many
+* | nulls_last=false, multithreaded=true | allowed {R} many
+* | nulls_last=true, maintain_order=false | allowed {R} many
+* | nulls_last=true, maintain_order=true | allowed {R} many
+* | nulls_last=true, multithreaded=false | allowed {R} many
+* | nulls_last=true, multithreaded=true | allowed {R} many

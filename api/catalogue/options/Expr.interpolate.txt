@@ -1,0 +1,4 @@
+= measured
+* - Int* UInt* Boolean | method=linear | allowed {R} many
+* | method=nearest | allowed {R} many
+Int* UInt* Boolean | method=linear | allowed Float64 many

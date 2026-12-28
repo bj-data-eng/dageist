@@ -1,0 +1,4 @@
+= every | measured | measured
+* - Date Datetime DatetimeZoned | String | refused rows: `round` operation not supported for dtype `{r}` (expected: date/datetime)
+* | * - String | refused rows: invalid series dtype: expected `String`, got `{a}` for series with name `b`
+Date Datetime DatetimeZoned | String | allowed {R} many

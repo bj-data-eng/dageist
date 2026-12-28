@@ -1,0 +1,193 @@
+= others | measured+core | measured+core
+Array(Binary) | Binary Null Array(String) Array(Binary) | refused rows: `bitor` operation not supported for dtype `{r}`
+Array(Binary) | List(Boolean) | refused schema: failed to determine supertype of bool and binary
+Array(Binary) | List(Date) | refused schema: failed to determine supertype of date and binary
+Array(Binary) | List(Datetime) | refused schema: failed to determine supertype of datetime[μs] and binary
+Array(Binary) | List(Float64) | refused schema: failed to determine supertype of f64 and binary
+Array(Binary) | List(Int64) | refused schema: failed to determine supertype of i64 and binary
+Array(Binary) | List(String) | refused rows: cannot | two list columns with non-numeric inner types: (left: list[binary], right: list[binary])
+Array(Binary) | String | refused rows: cannot cast Array type (inner: 'Binary', to: 'String')
+Array(Boolean) | Int* UInt* Float* Boolean Null Array(Boolean) | refused rows: `bitor` operation not supported for dtype `{r}`
+Array(Boolean) | List(Binary) | refused schema: failed to determine supertype of binary and bool
+Array(Boolean) | List(Date) | refused schema: failed to determine supertype of date and bool
+Array(Boolean) | List(Datetime) | refused schema: failed to determine supertype of datetime[μs] and bool
+Array(Boolean) | String | refused rows: cannot cast Array type (inner: 'Boolean', to: 'String')
+Array(Date) | Float* Int32 Int64 UInt32 UInt64 Duration Null Array(Date) | refused rows: `bitor` operation not supported for dtype `{r}`
+Array(Date) | List(Binary) | refused schema: failed to determine supertype of binary and date
+Array(Date) | List(Boolean) | refused schema: failed to determine supertype of bool and date
+Array(Date) | String | refused rows: cannot cast Array type (inner: 'Date', to: 'String')
+Array(Datetime) | Float* Int32 Int64 UInt32 UInt64 Duration Null Array(Date) Array(Datetime) | refused rows: `bitor` operation not supported for dtype `{r}`
+Array(Datetime) | List(Binary) | refused schema: failed to determine supertype of binary and datetime[μs]
+Array(Datetime) | List(Boolean) | refused schema: failed to determine supertype of bool and datetime[μs]
+Array(Datetime) | List(Date) | refused rows: cannot | two list columns with non-numeric inner types: (left: list[datetime[μs]], right: list[datetime[μs]])
+Array(Datetime) | String | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'String')
+Array(Float64) | * - List(*) String Binary Date Time Datetime DatetimeZoned Array(String) Array(Binary) | refused rows: `bitor` operation not supported for dtype `{r}`
+Array(Float64) | List(Binary) | refused schema: failed to determine supertype of binary and f64
+Array(Float64) | List(Int64) List(Boolean) List(Date) List(Datetime) | refused rows: `bitor` operation not supported for dtype `list[f64]`
+Array(Float64) | String | refused rows: cannot cast Array type (inner: 'Float64', to: 'String')
+Array(Int64) | * - List(*) String Binary Date Time Datetime DatetimeZoned Array(Float64) Array(String) Array(Binary) | refused rows: `bitor` operation not supported for dtype `{r}`
+Array(Int64) | List(Binary) | refused schema: failed to determine supertype of binary and i64
+Array(Int64) | List(Boolean) List(Date) List(Datetime) | refused rows: `bitor` operation not supported for dtype `list[i64]`
+Array(Int64) | String | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
+Array(String) | * - List(*) String Date Time Datetime DatetimeZoned Array(Binary) | refused rows: `bitor` operation not supported for dtype `{r}`
+Array(String) | List(Int64) List(String) List(Float64) List(Boolean) List(Date) List(Datetime) | refused rows: cannot | two list columns with non-numeric inner types: (left: list[str], right: list[str])
+Array(String) | String | refused rows: cannot cast Array type (inner: 'String', to: 'String')
+Binary Duration Struct Decimal | List(Boolean) Array(Boolean) | refused schema: failed to determine supertype of bool and {r}
+Binary List(Binary) Array(Binary) | Int* UInt* Float* Boolean Duration Struct Decimal | refused schema: failed to determine supertype of binary and {a}
+Binary | List(Float64) Array(Float64) | refused schema: failed to determine supertype of f64 and binary
+Binary | List(Int64) Array(Int64) | refused schema: failed to determine supertype of i64 and binary
+Binary | String Binary Null List(String) List(Binary) Array(String) Array(Binary) | refused rows: `bitor` operation not supported for dtype `{r}`
+Boolean Null Struct Decimal | String | refused rows: `bitor` operation not supported for dtype `{a}`
+Boolean | Binary Duration Struct Decimal | refused schema: failed to determine supertype of {r} and {a}
+Boolean | Boolean Null | allowed {R} many
+Boolean | Int* UInt* Float* | refused schema: | on {R} and {A} is not supported Hint: cast the {R} to {A} using pl.Expr.cast().
+Boolean | List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) Array(Float64) Array(String) Array(Boolean) | refused rows: cannot unpack series of type `{a}` into `{r}`
+Date | * - Date | refused schema: | not allowed on {r} and {a}
+Date | Date | refused schema: | not allowed on {r} and {r}
+Datetime | * - Datetime | refused schema: | not allowed on {r} and {a}
+Datetime | Datetime | refused schema: | not allowed on {r} and {r}
+DatetimeZoned | * - DatetimeZoned | refused schema: | not allowed on {r} and {a}
+DatetimeZoned | DatetimeZoned | refused schema: | not allowed on {r} and {r}
+Decimal | Binary Boolean Duration Struct | refused schema: failed to determine supertype of {r} and {a}
+Decimal | Int32 Int64 Int128 UInt32 UInt64 UInt128 | refused rows: `bitor` operation not supported for dtype `decimal[38,2]`
+Decimal | Int8 Int16 UInt8 UInt16 Null List(Int64) List(String) Array(Int64) Decimal List(Float64) Array(Float64) Array(String) | refused rows: `bitor` operation not supported for dtype `{r}`
+Duration | Binary Boolean Struct Decimal | refused schema: failed to determine supertype of {r} and {a}
+Duration | Duration | refused schema: | not allowed on {r} and {r}
+Duration | Int* UInt* Float* Date Time Datetime DatetimeZoned | refused schema: | not allowed on {r} and {a}
+Duration | List(Int64) List(String) Array(Int64) List(Float64) List(Date) List(Datetime) Array(Float64) Array(String) Array(Date) Array(Datetime) | refused rows: `bitor` operation not supported for dtype `{r}`
+Duration | Null | refused rows: | not allowed on duration[μs] and duration[μs]
+Duration | String | refused rows: casting from Duration('μs') to String not supported
+Float16 Float32 | Int32 Int64 Int128 UInt32 UInt64 UInt128 Decimal | refused rows: `bitor` operation not supported for dtype `f64`
+Float16 | * - Int16 Int32 Int64 Int128 UInt16 UInt32 UInt64 UInt128 Float32 Float64 Binary Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) Array(Binary) | refused rows: `bitor` operation not supported for dtype `{r}`
+Float16 | Int16 UInt16 | refused rows: `bitor` operation not supported for dtype `f32`
+Float32 | * - Int32 Int64 Int128 UInt32 UInt64 UInt128 Float64 Binary Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) Array(Binary) | refused rows: `bitor` operation not supported for dtype `{r}`
+Float64 | * - Binary Boolean Date Time Datetime DatetimeZoned Duration Struct List(Binary) Array(Binary) | refused rows: `bitor` operation not supported for dtype `{r}`
+Int* UInt* Float* Boolean Duration Struct Decimal | List(Binary) Array(Binary) | refused schema: failed to determine supertype of binary and {r}
+Int* UInt* Float* | Binary | refused schema: failed to determine supertype of {r} and {a}
+Int* UInt* Float* | Boolean | refused schema: | on {R} and {A} is not supported Hint: cast the {A} to {R} using pl.Expr.cast().
+Int* UInt* Float* | Date Time Datetime DatetimeZoned Duration | refused schema: | not allowed on {r} and {a}
+Int* UInt* Float* | Struct | refused rows: must specify one field in the struct
+Int* UInt* Float16 Float32 Null Decimal | Float64 | refused rows: `bitor` operation not supported for dtype `{a}`
+Int128 | Int* UInt* Null | allowed {R} many
+Int16 UInt16 | Float16 | refused rows: `bitor` operation not supported for dtype `f32`
+Int16 | Int32 Int64 Int128 | allowed {A} many
+Int16 | Int8 Int16 UInt8 Null | allowed {R} many
+Int32 Int64 Int128 UInt32 UInt64 UInt128 Decimal | Float16 Float32 | refused rows: `bitor` operation not supported for dtype `f64`
+Int32 Int64 Int128 UInt32 UInt64 UInt128 | Decimal | refused rows: `bitor` operation not supported for dtype `decimal[38,2]`
+Int32 Int64 UInt32 UInt64 | * - Int* UInt* Float* Binary Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Binary) Array(Binary) | refused rows: cannot unpack series of type `{a}` into `{r}`
+Int32 | Int64 Int128 | allowed {A} many
+Int32 | Int8 Int16 Int32 UInt8 UInt16 Null | allowed {R} many
+Int64 UInt128 | Int128 | allowed {A} many
+Int64 | Int8 Int16 Int32 Int64 UInt8 UInt16 UInt32 Null | allowed {R} many
+Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Struct Decimal | List(Date) Array(Date) | refused schema: failed to determine supertype of date and {r}
+Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Struct Decimal | List(Datetime) Array(Datetime) | refused schema: failed to determine supertype of datetime[μs] and {r}
+Int8 Int16 Int128 UInt8 UInt16 UInt128 | String List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) Array(Float64) Array(String) Array(Boolean) | refused rows: cannot unpack series of type `{a}` into `{r}`
+Int8 Int16 Int32 Int64 | UInt64 UInt128 | allowed Int128 many
+Int8 Int16 Int32 | UInt32 | allowed Int64 many
+Int8 Int16 UInt8 UInt16 Float16 Null | Float32 | refused rows: `bitor` operation not supported for dtype `{a}`
+Int8 Int16 UInt8 UInt16 Null | Decimal | refused rows: `bitor` operation not supported for dtype `{a}`
+Int8 Int16 | UInt16 | allowed Int32 many
+Int8 UInt8 Null | Float16 | refused rows: `bitor` operation not supported for dtype `{a}`
+Int8 | Int16 Int32 Int64 Int128 | allowed {A} many
+Int8 | Int8 Null | allowed {R} many
+Int8 | UInt8 | allowed Int16 many
+List(*) Array(*) String Binary Boolean Null Struct Decimal | Date Time Datetime DatetimeZoned | refused schema: | not allowed on {r} and {a}
+List(Binary) Array(Binary) | Array(Boolean) | refused schema: failed to determine supertype of binary and bool
+List(Binary) Array(Binary) | Array(Date) | refused schema: failed to determine supertype of binary and date
+List(Binary) Array(Binary) | Array(Datetime) | refused schema: failed to determine supertype of binary and datetime[μs]
+List(Binary) Array(Binary) | Array(Float64) | refused schema: failed to determine supertype of binary and f64
+List(Binary) Array(Binary) | Array(Int64) | refused schema: failed to determine supertype of binary and i64
+List(Binary) | Binary | refused rows: `bitor` operation not supported for dtype `{r}`
+List(Binary) | List(Binary) | refused schema: cannot | two list columns with non-numeric inner types: (left: {r}, right: {r})
+List(Binary) | List(Int64) List(String) List(Float64) List(Boolean) List(Date) List(Datetime) | refused schema: cannot | two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Binary) | Null Array(String) Array(Binary) | refused rows: cannot | two list columns with non-numeric inner types: (left: {r}, right: {r})
+List(Binary) | String | refused rows: cannot cast List type (inner: 'Binary', to: 'String')
+List(Boolean) Array(Boolean) | Array(Binary) | refused schema: failed to determine supertype of bool and binary
+List(Boolean) Array(Boolean) | Array(Date) | refused schema: failed to determine supertype of bool and date
+List(Boolean) Array(Boolean) | Array(Datetime) | refused schema: failed to determine supertype of bool and datetime[μs]
+List(Boolean) Array(Boolean) | Binary Duration Struct Decimal | refused schema: failed to determine supertype of bool and {a}
+List(Boolean) List(Date) List(Datetime) | Array(Int64) | refused rows: `bitor` operation not supported for dtype `list[i64]`
+List(Boolean) | Int* UInt* Float* Boolean Null List(Boolean) Array(Boolean) | refused rows: `bitor` operation not supported for dtype `{r}`
+List(Boolean) | String | refused rows: cannot cast List type (inner: 'Boolean', to: 'String')
+List(Date) Array(Date) | Array(Binary) | refused schema: failed to determine supertype of date and binary
+List(Date) Array(Date) | Array(Boolean) | refused schema: failed to determine supertype of date and bool
+List(Date) Array(Date) | Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Struct Decimal | refused schema: failed to determine supertype of date and {a}
+List(Date) List(Datetime) | Float* Int32 Int64 UInt32 UInt64 Duration | refused rows: `bitor` operation not supported for dtype `{r}`
+List(Date) | Array(Datetime) | refused rows: cannot | two list columns with non-numeric inner types: (left: list[datetime[μs]], right: list[datetime[μs]])
+List(Date) | List(Date) | refused schema: cannot | two list columns with non-numeric inner types: (left: {r}, right: {r})
+List(Date) | List(Int64) List(String) List(Float64) List(Binary) List(Boolean) List(Datetime) | refused schema: cannot | two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Date) | Null Array(Date) | refused rows: cannot | two list columns with non-numeric inner types: (left: {r}, right: {r})
+List(Date) | String | refused rows: cannot cast List type (inner: 'Date', to: 'String')
+List(Datetime) Array(Datetime) | Array(Binary) | refused schema: failed to determine supertype of datetime[μs] and binary
+List(Datetime) Array(Datetime) | Array(Boolean) | refused schema: failed to determine supertype of datetime[μs] and bool
+List(Datetime) Array(Datetime) | Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Boolean Struct Decimal | refused schema: failed to determine supertype of datetime[μs] and {a}
+List(Datetime) | List(Datetime) | refused schema: cannot | two list columns with non-numeric inner types: (left: {r}, right: {r})
+List(Datetime) | List(Int64) List(String) List(Float64) List(Binary) List(Boolean) List(Date) | refused schema: cannot | two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Datetime) | Null Array(Date) Array(Datetime) | refused rows: cannot | two list columns with non-numeric inner types: (left: {r}, right: {r})
+List(Datetime) | String | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'String')
+List(Float64) Array(Float64) | Binary Array(Binary) | refused schema: failed to determine supertype of f64 and binary
+List(Float64) | * - String Binary Date Time Datetime DatetimeZoned List(String) List(Binary) List(Date) List(Datetime) Array(String) Array(Binary) | refused rows: `bitor` operation not supported for dtype `{r}`
+List(Float64) | String | refused rows: cannot cast List type (inner: 'Float64', to: 'String')
+List(Int64) Array(Int64) | Binary Array(Binary) | refused schema: failed to determine supertype of i64 and binary
+List(Int64) List(Boolean) List(Date) List(Datetime) | Array(Float64) | refused rows: `bitor` operation not supported for dtype `list[f64]`
+List(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) | Array(String) | refused rows: cannot | two list columns with non-numeric inner types: (left: list[str], right: list[str])
+List(Int64) List(Float64) List(Boolean) | List(String) List(Binary) List(Date) List(Datetime) | refused schema: cannot | two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Int64) | Int* UInt* Float* Boolean Duration Null List(Int64) Struct Array(Int64) Decimal List(Boolean) Array(Boolean) Array(Date) Array(Datetime) | refused rows: `bitor` operation not supported for dtype `{r}`
+List(Int64) | String | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
+List(String) | Array(Binary) | refused rows: cannot | two list columns with non-numeric inner types: (left: list[binary], right: list[binary])
+List(String) | Int* UInt* Float* Binary Boolean Duration Struct Decimal | refused rows: `bitor` operation not supported for dtype `{r}`
+List(String) | List(Int64) List(Float64) List(Binary) List(Boolean) List(Date) List(Datetime) | refused schema: cannot | two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(String) | List(String) | refused schema: cannot | two list columns with non-numeric inner types: (left: {r}, right: {r})
+List(String) | Null Array(Int64) Array(Float64) Array(String) Array(Boolean) Array(Date) Array(Datetime) | refused rows: cannot | two list columns with non-numeric inner types: (left: list[str], right: list[str])
+List(String) | String | refused rows: cannot cast List type (inner: 'String', to: 'String')
+Null Array(Boolean) Array(Date) Array(Datetime) | Array(Int64) | refused rows: `bitor` operation not supported for dtype `{a}`
+Null Array(Boolean) | List(Boolean) | refused rows: `bitor` operation not supported for dtype `{a}`
+Null Array(Date) Array(Datetime) | List(Datetime) | refused rows: cannot | two list columns with non-numeric inner types: (left: {a}, right: {a})
+Null Array(Date) | Array(Datetime) | refused rows: `bitor` operation not supported for dtype `{a}`
+Null Array(Date) | List(Date) | refused rows: cannot | two list columns with non-numeric inner types: (left: {a}, right: {a})
+Null Array(Int64) Array(Boolean) Array(Date) Array(Datetime) | Array(Float64) | refused rows: `bitor` operation not supported for dtype `{a}`
+Null Array(Int64) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | Array(String) | refused rows: `bitor` operation not supported for dtype `{a}`
+Null Array(Int64) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | List(String) | refused rows: cannot | two list columns with non-numeric inner types: (left: list[str], right: list[str])
+Null Array(Int64) List(Boolean) Array(Boolean) Array(Date) Array(Datetime) | List(Int64) | refused rows: `bitor` operation not supported for dtype `{a}`
+Null Array(String) Array(Binary) | List(Binary) | refused rows: cannot | two list columns with non-numeric inner types: (left: {a}, right: {a})
+Null Array(String) | Array(Binary) | refused rows: `bitor` operation not supported for dtype `{a}`
+Null List(Int64) Array(Int64) List(Boolean) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | List(Float64) | refused rows: `bitor` operation not supported for dtype `{a}`
+Null | Duration | refused rows: | not allowed on duration[μs] and duration[μs]
+Null | Int* UInt* Boolean | allowed {A} many
+Null | Null | refused rows: `bitor` operation not supported for dtype `{r}`
+Null | Struct Array(Boolean) Array(Date) | refused rows: `bitor` operation not supported for dtype `{a}`
+String Null | Binary | refused rows: `bitor` operation not supported for dtype `{a}`
+String | Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: 'String')
+String | Array(Boolean) | refused rows: cannot cast Array type (inner: 'Boolean', to: 'String')
+String | Array(Date) | refused rows: cannot cast Array type (inner: 'Date', to: 'String')
+String | Array(Datetime) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'String')
+String | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'String')
+String | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
+String | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'String')
+String | Duration | refused rows: casting from Duration('μs') to String not supported
+String | Int* UInt* Float* String Boolean Null Struct Decimal | refused rows: `bitor` operation not supported for dtype `{r}`
+String | List(Binary) | refused rows: cannot cast List type (inner: 'Binary', to: 'String')
+String | List(Boolean) | refused rows: cannot cast List type (inner: 'Boolean', to: 'String')
+String | List(Date) | refused rows: cannot cast List type (inner: 'Date', to: 'String')
+String | List(Datetime) | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'String')
+String | List(Float64) | refused rows: cannot cast List type (inner: 'Float64', to: 'String')
+String | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
+String | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'String')
+Struct | Binary Boolean Duration | refused schema: failed to determine supertype of {r} and {a}
+Struct | Int* UInt* Float* | refused rows: must specify one field in the struct
+Struct | Null List(Int64) List(String) Struct Array(Int64) Decimal List(Float64) Array(Float64) Array(String) | refused rows: `bitor` operation not supported for dtype `{r}`
+Time | * - Time | refused schema: | not allowed on {r} and {a}
+Time | Time | refused schema: | not allowed on {r} and {r}
+UInt128 | UInt* Null | allowed {R} many
+UInt16 | Int32 Int64 Int128 UInt32 UInt64 UInt128 | allowed {A} many
+UInt16 | Int8 Int16 | allowed Int32 many
+UInt16 | UInt8 UInt16 Null | allowed {R} many
+UInt32 | Int64 Int128 UInt64 UInt128 | allowed {A} many
+UInt32 | Int8 Int16 Int32 | allowed Int64 many
+UInt32 | UInt8 UInt16 UInt32 Null | allowed {R} many
+UInt64 UInt128 | Int8 Int16 Int32 Int64 | allowed Int128 many
+UInt64 | Int128 UInt128 | allowed {A} many
+UInt64 | UInt8 UInt16 UInt32 UInt64 Null | allowed {R} many
+UInt8 | Int16 Int32 Int64 Int128 UInt16 UInt32 UInt64 UInt128 | allowed {A} many
+UInt8 | Int8 | allowed Int16 many
+UInt8 | UInt8 Null | allowed {R} many

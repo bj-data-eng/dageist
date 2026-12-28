@@ -1,0 +1,97 @@
+= all
+* - List(*) Array(*) | empty_as_null=false, keep_nulls=false | allowed {R} counted
+* - List(*) Array(*) | empty_as_null=false, keep_nulls=true | allowed {R} counted
+* - List(*) Array(*) | empty_as_null=true, keep_nulls=false | allowed {R} counted
+* - List(*) Array(*) | empty_as_null=true, keep_nulls=true | allowed {R} counted
+List(Binary) Array(Binary) | empty_as_null=false, keep_nulls=false | allowed Binary counted
+List(Binary) Array(Binary) | empty_as_null=false, keep_nulls=true | allowed Binary counted
+List(Binary) Array(Binary) | empty_as_null=true, keep_nulls=false | allowed Binary counted
+List(Binary) Array(Binary) | empty_as_null=true, keep_nulls=true | allowed Binary counted
+List(Boolean) Array(Boolean) | empty_as_null=false, keep_nulls=false | allowed Boolean counted
+List(Boolean) Array(Boolean) | empty_as_null=false, keep_nulls=true | allowed Boolean counted
+List(Boolean) Array(Boolean) | empty_as_null=true, keep_nulls=false | allowed Boolean counted
+List(Boolean) Array(Boolean) | empty_as_null=true, keep_nulls=true | allowed Boolean counted
+List(Date) Array(Date) | empty_as_null=false, keep_nulls=false | allowed Date counted
+List(Date) Array(Date) | empty_as_null=false, keep_nulls=true | allowed Date counted
+List(Date) Array(Date) | empty_as_null=true, keep_nulls=false | allowed Date counted
+List(Date) Array(Date) | empty_as_null=true, keep_nulls=true | allowed Date counted
+List(Datetime) Array(Datetime) | empty_as_null=false, keep_nulls=false | allowed Datetime(us) counted
+List(Datetime) Array(Datetime) | empty_as_null=false, keep_nulls=true | allowed Datetime(us) counted
+List(Datetime) Array(Datetime) | empty_as_null=true, keep_nulls=false | allowed Datetime(us) counted
+List(Datetime) Array(Datetime) | empty_as_null=true, keep_nulls=true | allowed Datetime(us) counted
+List(DatetimeZoned) Array(DatetimeZoned) | empty_as_null=false, keep_nulls=false | allowed Datetime(us, UTC) counted
+List(DatetimeZoned) Array(DatetimeZoned) | empty_as_null=false, keep_nulls=true | allowed Datetime(us, UTC) counted
+List(DatetimeZoned) Array(DatetimeZoned) | empty_as_null=true, keep_nulls=false | allowed Datetime(us, UTC) counted
+List(DatetimeZoned) Array(DatetimeZoned) | empty_as_null=true, keep_nulls=true | allowed Datetime(us, UTC) counted
+List(Decimal) Array(Decimal) | empty_as_null=false, keep_nulls=false | allowed Decimal(10, 2) counted
+List(Decimal) Array(Decimal) | empty_as_null=false, keep_nulls=true | allowed Decimal(10, 2) counted
+List(Decimal) Array(Decimal) | empty_as_null=true, keep_nulls=false | allowed Decimal(10, 2) counted
+List(Decimal) Array(Decimal) | empty_as_null=true, keep_nulls=true | allowed Decimal(10, 2) counted
+List(Duration) Array(Duration) | empty_as_null=false, keep_nulls=false | allowed Duration(us) counted
+List(Duration) Array(Duration) | empty_as_null=false, keep_nulls=true | allowed Duration(us) counted
+List(Duration) Array(Duration) | empty_as_null=true, keep_nulls=false | allowed Duration(us) counted
+List(Duration) Array(Duration) | empty_as_null=true, keep_nulls=true | allowed Duration(us) counted
+List(Float16) Array(Float16) | empty_as_null=false, keep_nulls=false | allowed Float16 counted
+List(Float16) Array(Float16) | empty_as_null=false, keep_nulls=true | allowed Float16 counted
+List(Float16) Array(Float16) | empty_as_null=true, keep_nulls=false | allowed Float16 counted
+List(Float16) Array(Float16) | empty_as_null=true, keep_nulls=true | allowed Float16 counted
+List(Float32) Array(Float32) | empty_as_null=false, keep_nulls=false | allowed Float32 counted
+List(Float32) Array(Float32) | empty_as_null=false, keep_nulls=true | allowed Float32 counted
+List(Float32) Array(Float32) | empty_as_null=true, keep_nulls=false | allowed Float32 counted
+List(Float32) Array(Float32) | empty_as_null=true, keep_nulls=true | allowed Float32 counted
+List(Float64) Array(Float64) | empty_as_null=false, keep_nulls=false | allowed Float64 counted
+List(Float64) Array(Float64) | empty_as_null=false, keep_nulls=true | allowed Float64 counted
+List(Float64) Array(Float64) | empty_as_null=true, keep_nulls=false | allowed Float64 counted
+List(Float64) Array(Float64) | empty_as_null=true, keep_nulls=true | allowed Float64 counted
+List(Int128) Array(Int128) | empty_as_null=false, keep_nulls=false | allowed Int128 counted
+List(Int128) Array(Int128) | empty_as_null=false, keep_nulls=true | allowed Int128 counted
+List(Int128) Array(Int128) | empty_as_null=true, keep_nulls=false | allowed Int128 counted
+List(Int128) Array(Int128) | empty_as_null=true, keep_nulls=true | allowed Int128 counted
+List(Int16) Array(Int16) | empty_as_null=false, keep_nulls=false | allowed Int16 counted
+List(Int16) Array(Int16) | empty_as_null=false, keep_nulls=true | allowed Int16 counted
+List(Int16) Array(Int16) | empty_as_null=true, keep_nulls=false | allowed Int16 counted
+List(Int16) Array(Int16) | empty_as_null=true, keep_nulls=true | allowed Int16 counted
+List(Int32) Array(Int32) | empty_as_null=false, keep_nulls=false | allowed Int32 counted
+List(Int32) Array(Int32) | empty_as_null=false, keep_nulls=true | allowed Int32 counted
+List(Int32) Array(Int32) | empty_as_null=true, keep_nulls=false | allowed Int32 counted
+List(Int32) Array(Int32) | empty_as_null=true, keep_nulls=true | allowed Int32 counted
+List(Int64) Array(Int64) | empty_as_null=false, keep_nulls=false | allowed Int64 counted
+List(Int64) Array(Int64) | empty_as_null=false, keep_nulls=true | allowed Int64 counted
+List(Int64) Array(Int64) | empty_as_null=true, keep_nulls=false | allowed Int64 counted
+List(Int64) Array(Int64) | empty_as_null=true, keep_nulls=true | allowed Int64 counted
+List(Int8) Array(Int8) | empty_as_null=false, keep_nulls=false | allowed Int8 counted
+List(Int8) Array(Int8) | empty_as_null=false, keep_nulls=true | allowed Int8 counted
+List(Int8) Array(Int8) | empty_as_null=true, keep_nulls=false | allowed Int8 counted
+List(Int8) Array(Int8) | empty_as_null=true, keep_nulls=true | allowed Int8 counted
+List(Null) Array(Null) | empty_as_null=false, keep_nulls=false | allowed Null counted
+List(Null) Array(Null) | empty_as_null=false, keep_nulls=true | allowed Null counted
+List(Null) Array(Null) | empty_as_null=true, keep_nulls=false | allowed Null counted
+List(Null) Array(Null) | empty_as_null=true, keep_nulls=true | allowed Null counted
+List(String) Array(String) | empty_as_null=false, keep_nulls=false | allowed String counted
+List(String) Array(String) | empty_as_null=false, keep_nulls=true | allowed String counted
+List(String) Array(String) | empty_as_null=true, keep_nulls=false | allowed String counted
+List(String) Array(String) | empty_as_null=true, keep_nulls=true | allowed String counted
+List(Time) Array(Time) | empty_as_null=false, keep_nulls=false | allowed Time counted
+List(Time) Array(Time) | empty_as_null=false, keep_nulls=true | allowed Time counted
+List(Time) Array(Time) | empty_as_null=true, keep_nulls=false | allowed Time counted
+List(Time) Array(Time) | empty_as_null=true, keep_nulls=true | allowed Time counted
+List(UInt128) Array(UInt128) | empty_as_null=false, keep_nulls=false | allowed UInt128 counted
+List(UInt128) Array(UInt128) | empty_as_null=false, keep_nulls=true | allowed UInt128 counted
+List(UInt128) Array(UInt128) | empty_as_null=true, keep_nulls=false | allowed UInt128 counted
+List(UInt128) Array(UInt128) | empty_as_null=true, keep_nulls=true | allowed UInt128 counted
+List(UInt16) Array(UInt16) | empty_as_null=false, keep_nulls=false | allowed UInt16 counted
+List(UInt16) Array(UInt16) | empty_as_null=false, keep_nulls=true | allowed UInt16 counted
+List(UInt16) Array(UInt16) | empty_as_null=true, keep_nulls=false | allowed UInt16 counted
+List(UInt16) Array(UInt16) | empty_as_null=true, keep_nulls=true | allowed UInt16 counted
+List(UInt32) Array(UInt32) | empty_as_null=false, keep_nulls=false | allowed UInt32 counted
+List(UInt32) Array(UInt32) | empty_as_null=false, keep_nulls=true | allowed UInt32 counted
+List(UInt32) Array(UInt32) | empty_as_null=true, keep_nulls=false | allowed UInt32 counted
+List(UInt32) Array(UInt32) | empty_as_null=true, keep_nulls=true | allowed UInt32 counted
+List(UInt64) Array(UInt64) | empty_as_null=false, keep_nulls=false | allowed UInt64 counted
+List(UInt64) Array(UInt64) | empty_as_null=false, keep_nulls=true | allowed UInt64 counted
+List(UInt64) Array(UInt64) | empty_as_null=true, keep_nulls=false | allowed UInt64 counted
+List(UInt64) Array(UInt64) | empty_as_null=true, keep_nulls=true | allowed UInt64 counted
+List(UInt8) Array(UInt8) | empty_as_null=false, keep_nulls=false | allowed UInt8 counted
+List(UInt8) Array(UInt8) | empty_as_null=false, keep_nulls=true | allowed UInt8 counted
+List(UInt8) Array(UInt8) | empty_as_null=true, keep_nulls=false | allowed UInt8 counted
+List(UInt8) Array(UInt8) | empty_as_null=true, keep_nulls=true | allowed UInt8 counted

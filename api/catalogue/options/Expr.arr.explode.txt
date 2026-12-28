@@ -1,0 +1,125 @@
+= all
+* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: {R}
+Array(Binary) | empty_as_null=false, keep_nulls=false | allowed Binary counted
+Array(Binary) | empty_as_null=false, keep_nulls=true | allowed Binary counted
+Array(Binary) | empty_as_null=true, keep_nulls=false | allowed Binary counted
+Array(Binary) | empty_as_null=true, keep_nulls=true | allowed Binary counted
+Array(Boolean) | empty_as_null=false, keep_nulls=false | allowed Boolean counted
+Array(Boolean) | empty_as_null=false, keep_nulls=true | allowed Boolean counted
+Array(Boolean) | empty_as_null=true, keep_nulls=false | allowed Boolean counted
+Array(Boolean) | empty_as_null=true, keep_nulls=true | allowed Boolean counted
+Array(Date) | empty_as_null=false, keep_nulls=false | allowed Date counted
+Array(Date) | empty_as_null=false, keep_nulls=true | allowed Date counted
+Array(Date) | empty_as_null=true, keep_nulls=false | allowed Date counted
+Array(Date) | empty_as_null=true, keep_nulls=true | allowed Date counted
+Array(Datetime) | empty_as_null=false, keep_nulls=false | allowed Datetime(us) counted
+Array(Datetime) | empty_as_null=false, keep_nulls=true | allowed Datetime(us) counted
+Array(Datetime) | empty_as_null=true, keep_nulls=false | allowed Datetime(us) counted
+Array(Datetime) | empty_as_null=true, keep_nulls=true | allowed Datetime(us) counted
+Array(DatetimeZoned) | empty_as_null=false, keep_nulls=false | allowed Datetime(us, UTC) counted
+Array(DatetimeZoned) | empty_as_null=false, keep_nulls=true | allowed Datetime(us, UTC) counted
+Array(DatetimeZoned) | empty_as_null=true, keep_nulls=false | allowed Datetime(us, UTC) counted
+Array(DatetimeZoned) | empty_as_null=true, keep_nulls=true | allowed Datetime(us, UTC) counted
+Array(Decimal) | empty_as_null=false, keep_nulls=false | allowed Decimal(10, 2) counted
+Array(Decimal) | empty_as_null=false, keep_nulls=true | allowed Decimal(10, 2) counted
+Array(Decimal) | empty_as_null=true, keep_nulls=false | allowed Decimal(10, 2) counted
+Array(Decimal) | empty_as_null=true, keep_nulls=true | allowed Decimal(10, 2) counted
+Array(Duration) | empty_as_null=false, keep_nulls=false | allowed Duration(us) counted
+Array(Duration) | empty_as_null=false, keep_nulls=true | allowed Duration(us) counted
+Array(Duration) | empty_as_null=true, keep_nulls=false | allowed Duration(us) counted
+Array(Duration) | empty_as_null=true, keep_nulls=true | allowed Duration(us) counted
+Array(Float16) | empty_as_null=false, keep_nulls=false | allowed Float16 counted
+Array(Float16) | empty_as_null=false, keep_nulls=true | allowed Float16 counted
+Array(Float16) | empty_as_null=true, keep_nulls=false | allowed Float16 counted
+Array(Float16) | empty_as_null=true, keep_nulls=true | allowed Float16 counted
+Array(Float32) | empty_as_null=false, keep_nulls=false | allowed Float32 counted
+Array(Float32) | empty_as_null=false, keep_nulls=true | allowed Float32 counted
+Array(Float32) | empty_as_null=true, keep_nulls=false | allowed Float32 counted
+Array(Float32) | empty_as_null=true, keep_nulls=true | allowed Float32 counted
+Array(Float64) | empty_as_null=false, keep_nulls=false | allowed Float64 counted
+Array(Float64) | empty_as_null=false, keep_nulls=true | allowed Float64 counted
+Array(Float64) | empty_as_null=true, keep_nulls=false | allowed Float64 counted
+Array(Float64) | empty_as_null=true, keep_nulls=true | allowed Float64 counted
+Array(Int128) | empty_as_null=false, keep_nulls=false | allowed Int128 counted
+Array(Int128) | empty_as_null=false, keep_nulls=true | allowed Int128 counted
+Array(Int128) | empty_as_null=true, keep_nulls=false | allowed Int128 counted
+Array(Int128) | empty_as_null=true, keep_nulls=true | allowed Int128 counted
+Array(Int16) | empty_as_null=false, keep_nulls=false | allowed Int16 counted
+Array(Int16) | empty_as_null=false, keep_nulls=true | allowed Int16 counted
+Array(Int16) | empty_as_null=true, keep_nulls=false | allowed Int16 counted
+Array(Int16) | empty_as_null=true, keep_nulls=true | allowed Int16 counted
+Array(Int32) | empty_as_null=false, keep_nulls=false | allowed Int32 counted
+Array(Int32) | empty_as_null=false, keep_nulls=true | allowed Int32 counted
+Array(Int32) | empty_as_null=true, keep_nulls=false | allowed Int32 counted
+Array(Int32) | empty_as_null=true, keep_nulls=true | allowed Int32 counted
+Array(Int64) | empty_as_null=false, keep_nulls=false | allowed Int64 counted
+Array(Int64) | empty_as_null=false, keep_nulls=true | allowed Int64 counted
+Array(Int64) | empty_as_null=true, keep_nulls=false | allowed Int64 counted
+Array(Int64) | empty_as_null=true, keep_nulls=true | allowed Int64 counted
+Array(Int8) | empty_as_null=false, keep_nulls=false | allowed Int8 counted
+Array(Int8) | empty_as_null=false, keep_nulls=true | allowed Int8 counted
+Array(Int8) | empty_as_null=true, keep_nulls=false | allowed Int8 counted
+Array(Int8) | empty_as_null=true, keep_nulls=true | allowed Int8 counted
+Array(Null) | empty_as_null=false, keep_nulls=false | allowed Null counted
+Array(Null) | empty_as_null=false, keep_nulls=true | allowed Null counted
+Array(Null) | empty_as_null=true, keep_nulls=false | allowed Null counted
+Array(Null) | empty_as_null=true, keep_nulls=true | allowed Null counted
+Array(String) | empty_as_null=false, keep_nulls=false | allowed String counted
+Array(String) | empty_as_null=false, keep_nulls=true | allowed String counted
+Array(String) | empty_as_null=true, keep_nulls=false | allowed String counted
+Array(String) | empty_as_null=true, keep_nulls=true | allowed String counted
+Array(Time) | empty_as_null=false, keep_nulls=false | allowed Time counted
+Array(Time) | empty_as_null=false, keep_nulls=true | allowed Time counted
+Array(Time) | empty_as_null=true, keep_nulls=false | allowed Time counted
+Array(Time) | empty_as_null=true, keep_nulls=true | allowed Time counted
+Array(UInt128) | empty_as_null=false, keep_nulls=false | allowed UInt128 counted
+Array(UInt128) | empty_as_null=false, keep_nulls=true | allowed UInt128 counted
+Array(UInt128) | empty_as_null=true, keep_nulls=false | allowed UInt128 counted
+Array(UInt128) | empty_as_null=true, keep_nulls=true | allowed UInt128 counted
+Array(UInt16) | empty_as_null=false, keep_nulls=false | allowed UInt16 counted
+Array(UInt16) | empty_as_null=false, keep_nulls=true | allowed UInt16 counted
+Array(UInt16) | empty_as_null=true, keep_nulls=false | allowed UInt16 counted
+Array(UInt16) | empty_as_null=true, keep_nulls=true | allowed UInt16 counted
+Array(UInt32) | empty_as_null=false, keep_nulls=false | allowed UInt32 counted
+Array(UInt32) | empty_as_null=false, keep_nulls=true | allowed UInt32 counted
+Array(UInt32) | empty_as_null=true, keep_nulls=false | allowed UInt32 counted
+Array(UInt32) | empty_as_null=true, keep_nulls=true | allowed UInt32 counted
+Array(UInt64) | empty_as_null=false, keep_nulls=false | allowed UInt64 counted
+Array(UInt64) | empty_as_null=false, keep_nulls=true | allowed UInt64 counted
+Array(UInt64) | empty_as_null=true, keep_nulls=false | allowed UInt64 counted
+Array(UInt64) | empty_as_null=true, keep_nulls=true | allowed UInt64 counted
+Array(UInt8) | empty_as_null=false, keep_nulls=false | allowed UInt8 counted
+Array(UInt8) | empty_as_null=false, keep_nulls=true | allowed UInt8 counted
+Array(UInt8) | empty_as_null=true, keep_nulls=false | allowed UInt8 counted
+Array(UInt8) | empty_as_null=true, keep_nulls=true | allowed UInt8 counted
+Datetime | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: Datetime('μs')
+Datetime | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: Datetime('μs')
+Datetime | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: Datetime('μs')
+Datetime | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: Datetime('μs')
+DatetimeZoned | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
+DatetimeZoned | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
+DatetimeZoned | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
+DatetimeZoned | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
+Duration | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: Duration('μs')
+Duration | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: Duration('μs')
+Duration | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: Duration('μs')
+Duration | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: Duration('μs')
+List(Datetime) | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
+List(Datetime) | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
+List(Datetime) | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
+List(Datetime) | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
+List(DatetimeZoned) | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
+List(DatetimeZoned) | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
+List(DatetimeZoned) | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
+List(DatetimeZoned) | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
+List(Duration) | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+List(Duration) | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+List(Duration) | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+List(Duration) | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+Struct | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})
+Struct | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})
+Struct | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})
+Struct | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

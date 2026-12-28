@@ -1,0 +1,32 @@
+= - | all | -
+* - Array(*) Datetime DatetimeZoned Duration Struct List(Datetime) List(DatetimeZoned) List(Duration) | - | refused schema: expected Array datatype for array operation, got: {R}
+Array(Binary) | - | allowed Binary counted
+Array(Boolean) | - | allowed Boolean counted
+Array(Date) | - | allowed Date counted
+Array(Datetime) | - | allowed Datetime(us) counted
+Array(DatetimeZoned) | - | allowed Datetime(us, UTC) counted
+Array(Decimal) | - | allowed Decimal(10, 2) counted
+Array(Duration) | - | allowed Duration(us) counted
+Array(Float16) | - | allowed Float16 counted
+Array(Float32) | - | allowed Float32 counted
+Array(Float64) | - | allowed Float64 counted
+Array(Int128) | - | allowed Int128 counted
+Array(Int16) | - | allowed Int16 counted
+Array(Int32) | - | allowed Int32 counted
+Array(Int64) | - | allowed Int64 counted
+Array(Int8) | - | allowed Int8 counted
+Array(Null) | - | allowed Null counted
+Array(String) | - | allowed String counted
+Array(Time) | - | allowed Time counted
+Array(UInt128) | - | allowed UInt128 counted
+Array(UInt16) | - | allowed UInt16 counted
+Array(UInt32) | - | allowed UInt32 counted
+Array(UInt64) | - | allowed UInt64 counted
+Array(UInt8) | - | allowed UInt8 counted
+Datetime | - | refused schema: expected Array datatype for array operation, got: Datetime('μs')
+DatetimeZoned | - | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
+Duration | - | refused schema: expected Array datatype for array operation, got: Duration('μs')
+List(Datetime) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
+List(DatetimeZoned) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
+List(Duration) | - | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+Struct | - | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

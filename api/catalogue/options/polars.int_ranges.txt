@@ -1,0 +1,85 @@
+= measured
+* - Binary | dtype=Binary, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'binary'
+* - Boolean | dtype=Boolean, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'bool'
+* - Date | dtype=Date, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'date'
+* - Datetime | dtype=Datetime(us), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'datetime[μs]'
+* - DatetimeZoned | dtype=Datetime(us, UTC), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'datetime[μs, UTC]'
+* - Duration | dtype=Duration(us), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'duration[μs]'
+* - Float16 | dtype=Float16, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'f16'
+* - Float32 | dtype=Float32, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'f32'
+* - Float64 | dtype=Float64, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'f64'
+* - Int* UInt* Float* Null Decimal | dtype=Int128, eager=false | refused schema: `start` must be numeric for `int_ranges`, got {r}
+* - Int* UInt* Float* Null Decimal | dtype=Int16, eager=false | refused schema: `start` must be numeric for `int_ranges`, got {r}
+* - Int* UInt* Float* Null Decimal | dtype=Int32, eager=false | refused schema: `start` must be numeric for `int_ranges`, got {r}
+* - Int* UInt* Float* Null Decimal | dtype=Int64, eager=false | refused schema: `start` must be numeric for `int_ranges`, got {r}
+* - Int* UInt* Float* Null Decimal | dtype=Int8, eager=false | refused schema: `start` must be numeric for `int_ranges`, got {r}
+* - Int* UInt* Float* Null Decimal | dtype=UInt128, eager=false | refused schema: `start` must be numeric for `int_ranges`, got {r}
+* - Int* UInt* Float* Null Decimal | dtype=UInt16, eager=false | refused schema: `start` must be numeric for `int_ranges`, got {r}
+* - Int* UInt* Float* Null Decimal | dtype=UInt32, eager=false | refused schema: `start` must be numeric for `int_ranges`, got {r}
+* - Int* UInt* Float* Null Decimal | dtype=UInt64, eager=false | refused schema: `start` must be numeric for `int_ranges`, got {r}
+* - Int* UInt* Float* Null Decimal | dtype=UInt8, eager=false | refused schema: `start` must be numeric for `int_ranges`, got {r}
+* - Int64 List(Int64) | dtype=List(Int64), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'list[i64]'
+* - Null | dtype=Null, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'null'
+* - String List(String) | dtype=List(String), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'list[str]'
+* - String | dtype=String, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'str'
+* - Time | dtype=Time, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'time'
+* | dtype=Binary, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Boolean, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Date, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Datetime(us), eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Datetime(us, UTC), eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Duration(us), eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Float16, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Float32, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Float64, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Int128, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Int16, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Int32, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Int64, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Int8, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=List(Int64), eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=List(String), eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Null, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=String, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=Time, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=UInt128, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=UInt16, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=UInt32, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=UInt64, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+* | dtype=UInt8, eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+Binary | dtype=Binary, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
+Boolean | dtype=Boolean, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
+Date | dtype=Date, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
+Datetime | dtype=Datetime(us), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
+DatetimeZoned | dtype=Datetime(us, UTC), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
+Duration | dtype=Duration(us), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
+Float16 | dtype=Float16, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
+Float32 | dtype=Float32, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
+Float64 | dtype=Float64, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
+Int* Float* UInt16 UInt32 UInt64 UInt128 Null Decimal | dtype=UInt8, eager=false | allowed List(UInt8) many
+Int* Float* UInt8 UInt16 UInt32 UInt128 Null Decimal | dtype=UInt64, eager=false | allowed List(UInt64) many
+Int* Float* UInt8 UInt16 UInt32 UInt64 Null Decimal | dtype=UInt128, eager=false | allowed List(UInt128) many
+Int* Float* UInt8 UInt16 UInt64 UInt128 Null Decimal | dtype=UInt32, eager=false | allowed List(UInt32) many
+Int* Float* UInt8 UInt32 UInt64 UInt128 Null Decimal | dtype=UInt16, eager=false | allowed List(UInt16) many
+Int128 | dtype=Int128, eager=false | allowed List({R}) many
+Int16 | dtype=Int16, eager=false | allowed List({R}) many
+Int32 | dtype=Int32, eager=false | allowed List({R}) many
+Int64 | dtype=Int64, eager=false | allowed List({R}) many
+Int64 | dtype=List(Int64), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'list[{r}]'
+Int8 | dtype=Int8, eager=false | allowed List({R}) many
+List(Int64) | dtype=List(Int64), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
+List(String) | dtype=List(String), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
+Null | dtype=Null, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
+String | dtype=List(String), eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: 'list[{r}]'
+String | dtype=String, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
+Time | dtype=Time, eager=false | refused schema: non-integer `dtype` passed to `int_ranges`: '{r}'
+UInt* Float* Int16 Int32 Int64 Int128 Null Decimal | dtype=Int8, eager=false | allowed List(Int8) many
+UInt* Float* Int8 Int16 Int32 Int128 Null Decimal | dtype=Int64, eager=false | allowed List(Int64) many
+UInt* Float* Int8 Int16 Int32 Int64 Null Decimal | dtype=Int128, eager=false | allowed List(Int128) many
+UInt* Float* Int8 Int16 Int64 Int128 Null Decimal | dtype=Int32, eager=false | allowed List(Int32) many
+UInt* Float* Int8 Int32 Int64 Int128 Null Decimal | dtype=Int16, eager=false | allowed List(Int16) many
+UInt128 | dtype=UInt128, eager=false | allowed List({R}) many
+UInt16 | dtype=UInt16, eager=false | allowed List({R}) many
+UInt32 | dtype=UInt32, eager=false | allowed List({R}) many
+UInt64 | dtype=UInt64, eager=false | allowed List({R}) many
+UInt8 | dtype=UInt8, eager=false | allowed List({R}) many

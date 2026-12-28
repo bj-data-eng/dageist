@@ -1,0 +1,12 @@
+= - | measured | -
+* - Int* UInt* Float* | - | refused rows: `hist` operation not supported for dtype `{r}` (expected: integer or float)
+Int* UInt* Float* | - | allowed UInt32 counted
+= bins | measured | measured
+* - Int* UInt* Float* | * - List(*) String Binary Struct Array(Int64) | refused rows: `hist` operation not supported for dtype `{r}` (expected: integer or float)
+* | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+* | Binary | refused rows: casting from BinaryView to Float64 not supported
+* | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+* | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+* | String | refused rows: hist-bins-are-no-string-or-struct: `bins` `{A}`
+* | Struct | refused rows: hist-bins-are-no-string-or-struct: `bins` `Struct`
+Int* UInt* Float* | * - List(*) String Binary Struct Array(Int64) | allowed UInt32 counted

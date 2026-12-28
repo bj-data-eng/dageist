@@ -1,0 +1,9 @@
+= - | measured | -
+Array(Int64) | - | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs')')
+Binary | - | refused rows: casting from BinaryView to Int64 not supported
+Decimal | - | refused rows: casting from {R} to Datetime('μs') not supported
+Int* UInt* Float* Boolean Date Datetime DatetimeZoned Null | - | allowed Int64 many
+List(Int64) | - | refused rows: cannot cast List type (inner: 'Int64', to: 'Datetime('μs')')
+List(String) | - | refused rows: cannot cast List type (inner: 'String', to: 'Datetime('μs')')
+String Struct | - | refused rows: casting from string to datetime is not supported. It was removed in Polars 2.0. Use `str.to_datetime()` instead.
+Time Duration | - | refused rows: `timestamp` operation not supported for dtype `{r}`

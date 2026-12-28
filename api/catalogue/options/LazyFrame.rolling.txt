@@ -1,0 +1,5 @@
+= -
+- | closed=both | allowed -
+- | closed=left | allowed -
+- | closed=none | allowed -
+- | closed=right | allowed -

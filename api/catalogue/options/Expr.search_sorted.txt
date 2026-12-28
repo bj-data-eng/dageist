@@ -1,0 +1,13 @@
+= measured+core
+* - UInt32 | side=any, descending=false | allowed UInt32 many
+* - UInt32 | side=any, descending=true | allowed UInt32 many
+* - UInt32 | side=left, descending=false | allowed UInt32 many
+* - UInt32 | side=left, descending=true | allowed UInt32 many
+* - UInt32 | side=right, descending=false | allowed UInt32 many
+* - UInt32 | side=right, descending=true | allowed UInt32 many
+UInt32 | side=any, descending=false | allowed {R} many
+UInt32 | side=any, descending=true | allowed {R} many
+UInt32 | side=left, descending=false | allowed {R} many
+UInt32 | side=left, descending=true | allowed {R} many
+UInt32 | side=right, descending=false | allowed {R} many
+UInt32 | side=right, descending=true | allowed {R} many

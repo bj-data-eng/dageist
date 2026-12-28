@@ -1,0 +1,3 @@
+= - | measured | -
+* - Int* UInt* Boolean | - | allowed {R} many
+Int* UInt* Boolean | - | allowed Float64 many

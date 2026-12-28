@@ -1,0 +1,5 @@
+= -
+- | descending=false, nulls_last=false | allowed -
+- | descending=false, nulls_last=true | allowed -
+- | descending=true, nulls_last=false | allowed -
+- | descending=true, nulls_last=true | allowed -

@@ -1,0 +1,5 @@
+= measured
+* - String | literal=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+* - String | literal=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `a`
+String | literal=false | allowed UInt32 many
+String | literal=true | allowed UInt32 many

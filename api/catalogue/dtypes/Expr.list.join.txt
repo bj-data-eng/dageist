@@ -1,0 +1,5 @@
+= separator | all | all
+* - Array(*) Int* UInt* Float* String Binary Boolean Date Time Datetime DatetimeZoned Duration Null List(String) Struct Decimal | * | refused schema: attempted list join with non-string dtype: {r}
+* - List(*) | * | refused schema: attempted list to_struct on non-list dtype: {r}
+List(String) | * - String | refused rows: invalid series dtype: expected `String`, got `{a}` for series with name `b`
+List(String) | String | allowed {A} many

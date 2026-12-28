@@ -1,0 +1,5 @@
+= measured
+* - Time Datetime DatetimeZoned | fractional=false | refused rows: `second` operation not supported for dtype `{r}`
+* - Time Datetime DatetimeZoned | fractional=true | refused rows: `second` operation not supported for dtype `{r}`
+Time Datetime DatetimeZoned | fractional=false | allowed Int8 many
+Time Datetime DatetimeZoned | fractional=true | allowed Float64 many

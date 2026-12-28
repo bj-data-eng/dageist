@@ -1,0 +1,34 @@
+= -
+- | how=align, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+- | how=align, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+- | how=align, strict=unset | allowed -
+- | how=align_full, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+- | how=align_full, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+- | how=align_full, strict=unset | allowed -
+- | how=align_inner, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+- | how=align_inner, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+- | how=align_inner, strict=unset | allowed -
+- | how=align_left, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+- | how=align_left, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+- | how=align_left, strict=unset | allowed -
+- | how=align_right, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+- | how=align_right, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+- | how=align_right, strict=unset | allowed -
+- | how=diagonal, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+- | how=diagonal, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+- | how=diagonal, strict=unset | allowed -
+- | how=diagonal_relaxed, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+- | how=diagonal_relaxed, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+- | how=diagonal_relaxed, strict=unset | allowed -
+- | how=horizontal, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+- | how=horizontal, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+- | how=horizontal, strict=unset | allowed -
+- | how=horizontal_extend, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+- | how=horizontal_extend, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+- | how=horizontal_extend, strict=unset | allowed -
+- | how=vertical, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+- | how=vertical, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+- | how=vertical, strict=unset | allowed -
+- | how=vertical_relaxed, strict=false | refused schema: concat-takes-no-strict: `strict` is given
+- | how=vertical_relaxed, strict=true | refused schema: concat-takes-no-strict: `strict` is given
+- | how=vertical_relaxed, strict=unset | allowed -

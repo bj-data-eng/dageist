@@ -1,0 +1,2 @@
+= - | measured | -
+* | - | allowed UInt32 one

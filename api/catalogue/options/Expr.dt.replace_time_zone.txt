@@ -1,0 +1,33 @@
+= measured
+* - Time Datetime DatetimeZoned | ambiguous=earliest, non_existent=null | refused schema: replace-time-zone operation not supported for dtype `{r}` (expected: Datetime)
+* - Time Datetime DatetimeZoned | ambiguous=earliest, non_existent=raise | refused schema: replace-time-zone operation not supported for dtype `{r}` (expected: Datetime)
+* - Time Datetime DatetimeZoned | ambiguous=latest, non_existent=null | refused schema: replace-time-zone operation not supported for dtype `{r}` (expected: Datetime)
+* - Time Datetime DatetimeZoned | ambiguous=latest, non_existent=raise | refused schema: replace-time-zone operation not supported for dtype `{r}` (expected: Datetime)
+* - Time Datetime DatetimeZoned | ambiguous=null, non_existent=null | refused schema: replace-time-zone operation not supported for dtype `{r}` (expected: Datetime)
+* - Time Datetime DatetimeZoned | ambiguous=null, non_existent=raise | refused schema: replace-time-zone operation not supported for dtype `{r}` (expected: Datetime)
+* - Time Datetime DatetimeZoned | ambiguous=raise, non_existent=null | refused schema: replace-time-zone operation not supported for dtype `{r}` (expected: Datetime)
+* - Time Datetime DatetimeZoned | ambiguous=raise, non_existent=raise | refused schema: replace-time-zone operation not supported for dtype `{r}` (expected: Datetime)
+Datetime | ambiguous=earliest, non_existent=null | allowed Datetime(us, UTC) many
+Datetime | ambiguous=earliest, non_existent=raise | allowed Datetime(us, UTC) many
+Datetime | ambiguous=latest, non_existent=null | allowed Datetime(us, UTC) many
+Datetime | ambiguous=latest, non_existent=raise | allowed Datetime(us, UTC) many
+Datetime | ambiguous=null, non_existent=null | allowed Datetime(us, UTC) many
+Datetime | ambiguous=null, non_existent=raise | allowed Datetime(us, UTC) many
+Datetime | ambiguous=raise, non_existent=null | allowed Datetime(us, UTC) many
+Datetime | ambiguous=raise, non_existent=raise | allowed Datetime(us, UTC) many
+DatetimeZoned | ambiguous=earliest, non_existent=null | allowed {R} many
+DatetimeZoned | ambiguous=earliest, non_existent=raise | allowed {R} many
+DatetimeZoned | ambiguous=latest, non_existent=null | allowed {R} many
+DatetimeZoned | ambiguous=latest, non_existent=raise | allowed {R} many
+DatetimeZoned | ambiguous=null, non_existent=null | allowed {R} many
+DatetimeZoned | ambiguous=null, non_existent=raise | allowed {R} many
+DatetimeZoned | ambiguous=raise, non_existent=null | allowed {R} many
+DatetimeZoned | ambiguous=raise, non_existent=raise | allowed {R} many
+Time | ambiguous=earliest, non_existent=null | refused schema: replace-{r}-zone operation not supported for dtype `{r}` (expected: Datetime)
+Time | ambiguous=earliest, non_existent=raise | refused schema: replace-{r}-zone operation not supported for dtype `{r}` (expected: Datetime)
+Time | ambiguous=latest, non_existent=null | refused schema: replace-{r}-zone operation not supported for dtype `{r}` (expected: Datetime)
+Time | ambiguous=latest, non_existent=raise | refused schema: replace-{r}-zone operation not supported for dtype `{r}` (expected: Datetime)
+Time | ambiguous=null, non_existent=null | refused schema: replace-{r}-zone operation not supported for dtype `{r}` (expected: Datetime)
+Time | ambiguous=null, non_existent=raise | refused schema: replace-{r}-zone operation not supported for dtype `{r}` (expected: Datetime)
+Time | ambiguous=raise, non_existent=null | refused schema: replace-{r}-zone operation not supported for dtype `{r}` (expected: Datetime)
+Time | ambiguous=raise, non_existent=raise | refused schema: replace-{r}-zone operation not supported for dtype `{r}` (expected: Datetime)

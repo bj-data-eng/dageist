@@ -1,0 +1,25 @@
+= -
+- | descending=false, maintain_order=false | allowed -
+- | descending=false, maintain_order=true | allowed -
+- | descending=false, multithreaded=false | allowed -
+- | descending=false, multithreaded=true | allowed -
+- | descending=false, nulls_last=false | allowed -
+- | descending=false, nulls_last=true | allowed -
+- | descending=true, maintain_order=false | allowed -
+- | descending=true, maintain_order=true | allowed -
+- | descending=true, multithreaded=false | allowed -
+- | descending=true, multithreaded=true | allowed -
+- | descending=true, nulls_last=false | allowed -
+- | descending=true, nulls_last=true | allowed -
+- | maintain_order=false, multithreaded=false | allowed -
+- | maintain_order=false, multithreaded=true | allowed -
+- | maintain_order=true, multithreaded=false | allowed -
+- | maintain_order=true, multithreaded=true | allowed -
+- | nulls_last=false, maintain_order=false | allowed -
+- | nulls_last=false, maintain_order=true | allowed -
+- | nulls_last=false, multithreaded=false | allowed -
+- | nulls_last=false, multithreaded=true | allowed -
+- | nulls_last=true, maintain_order=false | allowed -
+- | nulls_last=true, maintain_order=true | allowed -
+- | nulls_last=true, multithreaded=false | allowed -
+- | nulls_last=true, multithreaded=true | allowed -

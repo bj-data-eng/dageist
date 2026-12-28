@@ -1,0 +1,4 @@
+= measured
+* - Boolean | eager=false | refused rows: filter predicate must be of type `Boolean`, got `{r}`
+* | eager=true | refused schema: `eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.
+Boolean | eager=false | allowed UInt32 counted

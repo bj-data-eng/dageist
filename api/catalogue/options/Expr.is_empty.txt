@@ -1,0 +1,5 @@
+= measured
+* - Boolean | ignore_nulls=false | allowed Boolean one
+* - Boolean | ignore_nulls=true | allowed Boolean one
+Boolean | ignore_nulls=false | allowed {R} one
+Boolean | ignore_nulls=true | allowed {R} one

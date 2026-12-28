@@ -1,0 +1,17 @@
+= measured
+* - List(*) Float64 String Binary Struct Array(Int64) | bias=false | allowed Float64 one
+* - List(*) Float64 String Binary Struct Array(Int64) | bias=true | allowed Float64 one
+Array(Int64) | bias=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Int64) | bias=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Binary | bias=false | refused rows: casting from BinaryView to Float64 not supported
+Binary | bias=true | refused rows: casting from BinaryView to Float64 not supported
+Float64 | bias=false | allowed {R} one
+Float64 | bias=true | allowed {R} one
+List(Int64) | bias=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Int64) | bias=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(String) | bias=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(String) | bias=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+String | bias=false | refused rows: conversion from `{r}` to `f64` failed in column 'a' for 2 out of 3 values: ["1d", "2d"]
+String | bias=true | refused rows: conversion from `{r}` to `f64` failed in column 'a' for 2 out of 3 values: ["1d", "2d"]
+Struct | bias=false | refused rows: conversion from `{r}` to `{r}` failed in column 'a' for 2 out of 3 values: [{1,"a"}, {3,"c"}]
+Struct | bias=true | refused rows: conversion from `{r}` to `{r}` failed in column 'a' for 2 out of 3 values: [{1,"a"}, {3,"c"}]

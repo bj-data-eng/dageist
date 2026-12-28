@@ -1,0 +1,11 @@
+= measured
+* - Int* UInt* Float* String Binary Boolean Null Decimal | ignore_nulls=false | refused schema: expected boolean input for 'any()' (got {r})
+* - Int* UInt* Float* String Binary Boolean Null Decimal | ignore_nulls=true | refused schema: expected boolean input for 'any_ignore_nulls()' (got {r})
+Binary | ignore_nulls=false | refused rows: casting from BinaryView to Boolean not supported
+Binary | ignore_nulls=true | refused rows: casting from BinaryView to Boolean not supported
+Boolean | ignore_nulls=false | allowed {R} one
+Boolean | ignore_nulls=true | allowed {R} one
+Int* UInt* Float* Null Decimal | ignore_nulls=false | allowed Boolean one
+Int* UInt* Float* Null Decimal | ignore_nulls=true | allowed Boolean one
+String | ignore_nulls=false | refused rows: casting from Utf8View to Boolean not supported
+String | ignore_nulls=true | refused rows: casting from Utf8View to Boolean not supported

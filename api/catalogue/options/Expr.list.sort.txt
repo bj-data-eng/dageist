@@ -1,0 +1,37 @@
+= all
+* - List(*) Datetime DatetimeZoned Duration Struct Array(Datetime) Array(DatetimeZoned) Array(Duration) | descending=false, nulls_last=false | refused schema: expected List data type for list operation, got: {R}
+* - List(*) Datetime DatetimeZoned Duration Struct Array(Datetime) Array(DatetimeZoned) Array(Duration) | descending=false, nulls_last=true | refused schema: expected List data type for list operation, got: {R}
+* - List(*) Datetime DatetimeZoned Duration Struct Array(Datetime) Array(DatetimeZoned) Array(Duration) | descending=true, nulls_last=false | refused schema: expected List data type for list operation, got: {R}
+* - List(*) Datetime DatetimeZoned Duration Struct Array(Datetime) Array(DatetimeZoned) Array(Duration) | descending=true, nulls_last=true | refused schema: expected List data type for list operation, got: {R}
+Array(Datetime) | descending=false, nulls_last=false | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)
+Array(Datetime) | descending=false, nulls_last=true | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)
+Array(Datetime) | descending=true, nulls_last=false | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)
+Array(Datetime) | descending=true, nulls_last=true | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)
+Array(DatetimeZoned) | descending=false, nulls_last=false | refused schema: expected List data type for list operation, got: Array(Datetime('μs', 'UTC'), 2)
+Array(DatetimeZoned) | descending=false, nulls_last=true | refused schema: expected List data type for list operation, got: Array(Datetime('μs', 'UTC'), 2)
+Array(DatetimeZoned) | descending=true, nulls_last=false | refused schema: expected List data type for list operation, got: Array(Datetime('μs', 'UTC'), 2)
+Array(DatetimeZoned) | descending=true, nulls_last=true | refused schema: expected List data type for list operation, got: Array(Datetime('μs', 'UTC'), 2)
+Array(Duration) | descending=false, nulls_last=false | refused schema: expected List data type for list operation, got: Array(Duration('μs'), 2)
+Array(Duration) | descending=false, nulls_last=true | refused schema: expected List data type for list operation, got: Array(Duration('μs'), 2)
+Array(Duration) | descending=true, nulls_last=false | refused schema: expected List data type for list operation, got: Array(Duration('μs'), 2)
+Array(Duration) | descending=true, nulls_last=true | refused schema: expected List data type for list operation, got: Array(Duration('μs'), 2)
+Datetime | descending=false, nulls_last=false | refused schema: expected List data type for list operation, got: Datetime('μs')
+Datetime | descending=false, nulls_last=true | refused schema: expected List data type for list operation, got: Datetime('μs')
+Datetime | descending=true, nulls_last=false | refused schema: expected List data type for list operation, got: Datetime('μs')
+Datetime | descending=true, nulls_last=true | refused schema: expected List data type for list operation, got: Datetime('μs')
+DatetimeZoned | descending=false, nulls_last=false | refused schema: expected List data type for list operation, got: Datetime('μs', 'UTC')
+DatetimeZoned | descending=false, nulls_last=true | refused schema: expected List data type for list operation, got: Datetime('μs', 'UTC')
+DatetimeZoned | descending=true, nulls_last=false | refused schema: expected List data type for list operation, got: Datetime('μs', 'UTC')
+DatetimeZoned | descending=true, nulls_last=true | refused schema: expected List data type for list operation, got: Datetime('μs', 'UTC')
+Duration | descending=false, nulls_last=false | refused schema: expected List data type for list operation, got: Duration('μs')
+Duration | descending=false, nulls_last=true | refused schema: expected List data type for list operation, got: Duration('μs')
+Duration | descending=true, nulls_last=false | refused schema: expected List data type for list operation, got: Duration('μs')
+Duration | descending=true, nulls_last=true | refused schema: expected List data type for list operation, got: Duration('μs')
+List(*) | descending=false, nulls_last=false | allowed {R} many
+List(*) | descending=false, nulls_last=true | allowed {R} many
+List(*) | descending=true, nulls_last=false | allowed {R} many
+List(*) | descending=true, nulls_last=true | allowed {R} many
+Struct | descending=false, nulls_last=false | refused schema: expected List data type for list operation, got: Struct({'x': Int64, 'y': String})
+Struct | descending=false, nulls_last=true | refused schema: expected List data type for list operation, got: Struct({'x': Int64, 'y': String})
+Struct | descending=true, nulls_last=false | refused schema: expected List data type for list operation, got: Struct({'x': Int64, 'y': String})
+Struct | descending=true, nulls_last=true | refused schema: expected List data type for list operation, got: Struct({'x': Int64, 'y': String})

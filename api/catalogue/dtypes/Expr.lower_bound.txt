@@ -1,0 +1,6 @@
+= - | measured | -
+Date | - | allowed Int32 one
+Decimal | - | allowed Int128 one
+Int* UInt* Float* | - | allowed {R} one
+List(*) String Binary Boolean Null Struct Array(Int64) | - | refused schema: cannot determine lower bound for dtype `{r}`
+Time Datetime DatetimeZoned Duration | - | allowed Int64 one

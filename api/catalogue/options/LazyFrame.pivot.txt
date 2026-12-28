@@ -1,0 +1,5 @@
+= -
+- | maintain_order=false, column_naming=auto | allowed -
+- | maintain_order=false, column_naming=combine | allowed -
+- | maintain_order=true, column_naming=auto | allowed -
+- | maintain_order=true, column_naming=combine | allowed -

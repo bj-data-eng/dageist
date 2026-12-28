@@ -1,0 +1,10 @@
+= - | all | -
+* - List(*) Array(*) | - | refused schema: expected List or Array type, got dtype: {r}
+Array(*) | - | refused rows: invalid series dtype: expected `List`, got `{r}` for series with name `a`
+List(Date) List(Datetime) | - | allowed Datetime(us) many
+List(DatetimeZoned) | - | allowed Datetime(us, UTC) many
+List(Duration) | - | allowed Duration(us) many
+List(Float16) | - | refused rows: element-dtype-is-implemented
+List(Float32) | - | allowed Float32 many
+List(Int*) List(UInt*) List(String) List(Float64) List(Binary) List(Boolean) List(Null) List(Decimal) | - | allowed Float64 many
+List(Time) | - | allowed Time many

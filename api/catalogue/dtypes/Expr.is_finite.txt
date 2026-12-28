@@ -1,0 +1,3 @@
+= - | measured | -
+* - Int* UInt* Float* Null | - | refused rows: `is_finite` operation not supported for dtype `{r}`
+Int* UInt* Float* Null | - | allowed Boolean many

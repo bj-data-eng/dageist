@@ -1,0 +1,15 @@
+= measured
+* - Int* UInt* Float* | include_category=false, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `{r}` (expected: integer or float)
+* - Int* UInt* Float* | include_category=false, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `{r}` (expected: integer or float)
+* - Int* UInt* Float* | include_category=true, include_breakpoint=false | refused rows: `hist` operation not supported for dtype `{r}` (expected: integer or float)
+* - Int* UInt* Float* | include_category=true, include_breakpoint=true | refused rows: `hist` operation not supported for dtype `{r}` (expected: integer or float)
+Float64 | include_category=false, include_breakpoint=true | allowed Struct(breakpoint: {R}, count: UInt32) counted
+Float64 | include_category=true, include_breakpoint=true | allowed Struct(breakpoint: {R}, category: Categorical, count: UInt32) counted
+Int* Float* UInt8 UInt16 UInt64 UInt128 | include_category=false, include_breakpoint=false | allowed UInt32 counted
+Int* Float* UInt8 UInt16 UInt64 UInt128 | include_category=true, include_breakpoint=false | allowed Struct(category: Categorical, count: UInt32) counted
+Int* UInt8 UInt16 UInt64 UInt128 Float16 Float32 | include_category=false, include_breakpoint=true | allowed Struct(breakpoint: Float64, count: UInt32) counted
+Int* UInt8 UInt16 UInt64 UInt128 Float16 Float32 | include_category=true, include_breakpoint=true | allowed Struct(breakpoint: Float64, category: Categorical, count: UInt32) counted
+UInt32 | include_category=false, include_breakpoint=false | allowed {R} counted
+UInt32 | include_category=false, include_breakpoint=true | allowed Struct(breakpoint: Float64, count: {R}) counted
+UInt32 | include_category=true, include_breakpoint=false | allowed Struct(category: Categorical, count: {R}) counted
+UInt32 | include_category=true, include_breakpoint=true | allowed Struct(breakpoint: Float64, category: Categorical, count: {R}) counted
