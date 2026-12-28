@@ -330,7 +330,7 @@ pub type OptionKey = (&'static str, Option<Representative>, Vec<OptionValue>);
 
 /// The packed copy of the tables, which the build script makes from `api/catalogue/`. It is one
 /// `static`, so that the program holds it once.
-static PACKED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/tables.bin"));
+pub(super) static PACKED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/tables.bin"));
 
 /// The packed tables, with each of their outcomes read when it is first asked for.
 struct Loaded {

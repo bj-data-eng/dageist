@@ -7,13 +7,14 @@ use std::path::Path;
 use crate::allowed::context::{Context, ContextPosition, Nested, Outer};
 use crate::allowed::dtype::{Representative, ResultDtype};
 use crate::allowed::pack;
+use crate::allowed::packed::Packed;
 use crate::allowed::rules::{
     forbids_end, forbids_update_fields, governing, rule_needs_boolean_end, rule_statement,
 };
 use crate::allowed::table::dtype_name;
 use crate::allowed::table::{
-    self, ContextLine, CountLine, DtypeLine, ExpressionEnd, OptionLine, Outcome, ResultLength,
-    Tables, measured_classes,
+    self, ContextLine, CountLine, DtypeLine, ExpressionEnd, OptionLine, Outcome, PACKED,
+    ResultLength, Tables, measured_classes,
 };
 use crate::allowed::text_form::{self, Table};
 use crate::{self as catalog, Applies, Kind, ParameterDefault};
@@ -95,6 +96,34 @@ fn every_combination_of_the_committed_text_is_read_and_looked_up_as_it_is_writte
         assert_eq!(tables.counts.get(&key), Some(&line.outcome), "{text}");
     }
     assert_eq!(tables.counts.len(), counts.len());
+}
+
+/// The bounds of what the tables cost to keep, to carry and to load, which hold as the catalogue
+/// grows. A bound that the tables reach calls for a smaller form, or for a decision to raise it.
+#[test]
+fn the_tables_are_within_their_budgets() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../api/catalogue");
+    let files = text_form::read_folder(&folder).expect("the folder of the tables reads");
+    let total: usize = files.values().map(String::len).sum();
+    let (largest, length) = files
+        .iter()
+        .map(|(path, text)| (path, text.len()))
+        .max_by_key(|&(_, length)| length)
+        .expect("the folder has files");
+    let packed = Packed::new(PACKED);
+    let records = packed.dtype_blocks()
+        + packed.context_blocks()
+        + packed.option_groups()
+        + packed.counts().count();
+    for (what, held, bound) in [
+        ("bytes of api/catalogue/", total, 6_000_000),
+        (largest.as_str(), length, 200_000),
+        ("bytes of the packed copy", PACKED.len(), 6_000_000),
+        ("records read when the tables load", records, 10_000),
+        ("distinct outcomes", packed.outcomes(), 60_000),
+    ] {
+        assert!(held <= bound, "{what}: {held}, over the budget of {bound}");
+    }
 }
 
 #[test]

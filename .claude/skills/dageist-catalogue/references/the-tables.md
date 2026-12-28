@@ -38,6 +38,13 @@ with its file and its line, except in [a refresh](refresh-the-tables.md#where-th
 outcome when it is first asked for. The same script takes the digest of the text, which is part of
 the compatibility digest.
 
+## The Budgets
+
+The test `the_tables_are_within_their_budgets` in
+[tests.rs](../../../../crates/dageist-catalog/src/allowed/tests.rs) bounds the size of the folder
+and of its largest file, the size of the packed copy, the records that a load reads and the
+distinct outcomes. A change that goes over a bound needs a smaller form or a decision to raise it.
+
 ## Where A Fact About The Tables Lives
 
 | Fact | Owner |
