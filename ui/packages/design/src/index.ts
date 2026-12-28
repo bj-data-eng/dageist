@@ -28,6 +28,7 @@ export {
   Argument,
   Assigned,
   Chain,
+  Comment,
   Dragged,
   Dtype,
   FixedWord,

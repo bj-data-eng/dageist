@@ -145,6 +145,16 @@ export function Assigned({
   );
 }
 
+/** What the engine says of the code before it, as a comment at the end of its line. */
+export function Comment({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
+  return (
+    <span className="dg-comment">
+      {'#\u00a0'}
+      {children}
+    </span>
+  );
+}
+
 /** The dtype of what a step reports, in the quiet face of a type. */
 export function Dtype({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
   return <span className="dg-dtype">{children}</span>;

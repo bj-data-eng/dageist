@@ -811,6 +811,13 @@ select.dg-given {
 /* ------------------------------------------------------------------ */
 
 /* The dtype a step returns, or what it adds. */
+/* What the engine says of the code before it, as a comment is written: it is no word of the code. */
+.dg-comment {
+  padding: 0 7px;
+  color: color-mix(in srgb, var(--color-muted) 80%, var(--ground));
+  overflow-wrap: break-word;
+}
+
 .dg-dtype {
   color: color-mix(in srgb, var(--color-dtype) 70%, var(--ground));
   font: 12px/24px var(--font-mono);
@@ -842,6 +849,16 @@ select.dg-given {
 
 .dg-peek:hover {
   background-color: var(--hover);
+}
+
+/* One that is a comment keeps the look of one while it is pointed at. */
+.dg-peek.dg-peek-quiet {
+  padding: 2px 0;
+  cursor: inherit;
+}
+
+.dg-peek.dg-peek-quiet:hover {
+  background: none;
 }
 
 .dg-peek[aria-expanded='true'] {

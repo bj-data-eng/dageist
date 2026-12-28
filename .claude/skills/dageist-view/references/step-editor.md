@@ -142,8 +142,9 @@ goes to a line of its own where the code would have less than 320 pixels beside 
 The end of a row says how many rows and columns the step gives, and lists the columns that it adds,
 replaces and removes when it is pressed. A filter says how many rows it keeps instead, a step that
 groups how many groups it gives, and a join which columns it adds. Each new column, named key and
-named aggregate has its dtype beside it, which shows the first values of the column when it is
-pressed. [`report.ts`](../../../../ui/packages/steps/src/model/report.ts) prepares these.
+named aggregate has its dtype after it as a comment, such as `# Int64`. A comment has the quiet color
+of the brackets and does not answer to the pointer. A click on it shows the first values of the column.
+[`report.ts`](../../../../ui/packages/steps/src/model/report.ts) prepares these.
 
 ## Lines Under A Step
 
