@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 94 grid files with 562 grids. The engine worker judges the cells of 505 of them.
+The folder has 95 grid files with 579 grids. The engine worker judges the cells of 522 of them.
 
 ## Grid files
 
@@ -17,6 +17,7 @@ The folder has 94 grid files with 562 grids. The engine worker judges the cells 
 | [`bin_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/bin_methods.rs) | 9 | Yes | The grids of this file hold to Polars the thirteen methods of the `bin` namespace and `str.decode`. They check that the walk and Polars both allow or both refuse the step of each cell, and that the dtype the walk gives is the one Polars gives. |
 | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | 10 | Yes | The grids of this file hold `Expr.dt.add_business_days`, `Expr.dt.is_business_day` and `polars.business_day_count` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | 11 | Yes | The grids of this file hold nine methods to Polars. Each of the methods follows another column, looks for a value or asks what a dtype holds. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | 17 | Yes | The grids of this file hold to Polars the calls that read a `Categorical` or an `Enum` column, whose outcomes the categories of the dtype decide. They check that the walk and Polars both allow or both refuse the step of each cell, and that the class the walk gives at each location of an allowed step is the dtype Polars resolves there. |
 | [`concat.rs`](../../crates/dageist-polars/fuzz/tests/grids/concat.rs) | 8 | Yes | The grids of this file hold to Polars the steps `polars.concat` and `polars.union`, which put the table of the step together with the tables of `items`. They check that the walk and Polars both allow or both refuse the step of each cell, with every word `how` offers. |
 | [`date_diff.rs`](../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) | 4 | Yes | The grids of this file hold `polars.date_diff` to Polars: they check that the walk and Polars both allow or both refuse the step of each cell, and that the walk gives the dtype that Polars gives. |
 | [`datetime_constants.rs`](../../crates/dageist-polars/fuzz/tests/grids/datetime_constants.rs) | 2 | Partly | The grids of this file ask about a `Datetime` literal that `polars.datetime` makes, in every time unit. The literal stands alone and as the bounds of a range. |
@@ -154,6 +155,23 @@ The folder has 94 grid files with 562 grids. The engine worker judges the cells 
 | `by-and-bounds-others` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
 | `by-and-bounds-pairs` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
 | `by-and-bounds-receivers` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
+| `categorical-bound` | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | Yes |
+| `categorical-carried` | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | Yes |
+| `categorical-casts` | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | Yes |
+| `categorical-conditions` | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | Yes |
+| `categorical-connected` | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | Yes |
+| `categorical-fields` | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | Yes |
+| `categorical-functions` | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | Yes |
+| `categorical-given` | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | Yes |
+| `categorical-literals` | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | Yes |
+| `categorical-method-results` | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | Yes |
+| `categorical-options` | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | Yes |
+| `categorical-pairs` | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | Yes |
+| `categorical-pivot` | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | Yes |
+| `categorical-replaced` | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | Yes |
+| `categorical-results` | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | Yes |
+| `categorical-rules` | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | Yes |
+| `categorical-three` | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | Yes |
 | `column-direct-cuts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
 | `concat-casts-through-three` | [`concat.rs`](../../crates/dageist-polars/fuzz/tests/grids/concat.rs) | Yes |
 | `concat-dtypes` | [`concat.rs`](../../crates/dageist-polars/fuzz/tests/grids/concat.rs) | Yes |

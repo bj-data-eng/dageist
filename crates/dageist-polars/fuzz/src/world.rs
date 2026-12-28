@@ -11,8 +11,8 @@ use dageist_catalog::allowed::{Inner, Representative};
 use dageist_fuzz::grid::{Choices, LeftOut, Scale};
 use dageist_polars::polars_types::from_polars_dtype;
 use polars::prelude::{
-    Categories, Column as FrameColumn, DataFrame, DataType, FrozenCategories, IntoSeries,
-    ListChunked, NamedFrom, Series, StructChunked, TimeUnit, TimeZone,
+    CategoricalPhysical, Categories, Column as FrameColumn, DataFrame, DataType, FrozenCategories,
+    IntoSeries, ListChunked, NamedFrom, Series, StructChunked, TimeUnit, TimeZone,
 };
 
 /// A column of the world.
@@ -139,10 +139,10 @@ pub fn values_of(class: Representative, name: &str) -> Option<Series> {
     }
 }
 
-/// The dtypes the tables have no class of, or have one class of for several units and zones: a
-/// `Datetime` and a `Duration` in every time unit, the `Datetime` with and without a time zone, a
-/// decimal of the widest precision, a categorical and an enum. The walk reads each as the
-/// class that stands for it, or does not judge it.
+/// The dtypes the tables have no class of, or have one class of for several units, zones and
+/// categories: a `Datetime` and a `Duration` in every time unit, the `Datetime` with and without a
+/// time zone, a decimal of the widest precision, two `Enum`s and two `Categorical`s of other
+/// categories. The walk reads each as the class that stands for it, or does not judge it.
 #[must_use]
 pub fn dtypes_without_a_class() -> Vec<(String, DataType)> {
     let mut dtypes = Vec::new();
@@ -181,6 +181,21 @@ pub fn dtypes_without_a_class() -> Vec<(String, DataType)> {
     dtypes.push((
         "Categorical".to_owned(),
         DataType::from_categories(Categories::global()),
+    ));
+    // Other categories of each, which no column of the two above shares.
+    if let Ok(enumeration) = FrozenCategories::new(["3", "1"]) {
+        dtypes.push((
+            "Enum reversed".to_owned(),
+            DataType::from_frozen_categories(enumeration),
+        ));
+    }
+    dtypes.push((
+        "Categorical named".to_owned(),
+        DataType::from_categories(Categories::new(
+            "n".into(),
+            "".into(),
+            CategoricalPhysical::U8,
+        )),
     ));
     dtypes
 }

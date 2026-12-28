@@ -324,6 +324,14 @@ fn list_table(column: &Column, shape: SubLists) -> DataFrame {
         .expect("lists")
         .get_as_series(0)
         .expect("the first sub-list");
+    // Sub-lists of a `Categorical` or an `Enum` are built of its strings: a list built of the
+    // values themselves holds their codes, which do not cast back to the categories.
+    let (values, inner) = if matches!(*inner, DataType::Categorical(..) | DataType::Enum(..)) {
+        let strings = values.cast(&DataType::String).expect("the strings");
+        (strings, Box::new(DataType::String))
+    } else {
+        (values, inner)
+    };
     let first = values.slice((0_usize, 1));
     let second = values.slice((values.len().saturating_sub(1), 1));
     let empty = values.slice((0_usize, 0));

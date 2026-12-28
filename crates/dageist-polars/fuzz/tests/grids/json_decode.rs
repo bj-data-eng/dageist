@@ -1626,9 +1626,11 @@ fn written(read: &Series) -> Vec<String> {
 /// only, and which hold no null. Then the first of them and the second of them three times, and
 /// three nulls. Three nulls alone where `word` reads no such strings.
 fn control_columns(word: &str) -> Vec<Series> {
-    let boolean = dtype_of(word) == Some(DataType::Boolean);
+    // A `Boolean` has two values, and so have these `Enum`s, of two categories.
+    let two_values = matches!(dtype_of(word), Some(DataType::Boolean | DataType::Enum(..)));
     let distinct = [
         ["1", "2", "3"],
+        [r#""1""#, r#""3""#, r#""1""#],
         ["true", "false", "true"],
         [r#""a""#, r#""b""#, r#""c""#],
         [
@@ -1652,7 +1654,8 @@ fn control_columns(word: &str) -> Vec<Series> {
         let no_null = !values.iter().any(|value| value.contains("null"));
         values.sort();
         values.dedup();
-        (no_null && (values.len() == 3 || (boolean && values.len() == 2))).then_some((held, read))
+        (no_null && (values.len() == 3 || (two_values && values.len() == 2)))
+            .then_some((held, read))
     });
     let mut columns = Vec::new();
     if let Some(([first, second, _], read)) = distinct {
@@ -1675,6 +1678,7 @@ fn control_literals(word: &str) -> Vec<&'static str> {
         "true",
         "false",
         r#""a""#,
+        r#""1""#,
         r#""2024-01-02T03:04:05""#,
         "[1]",
         r#"["a"]"#,
