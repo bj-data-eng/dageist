@@ -38,7 +38,8 @@
 //!   `group_by`/`agg` and a window;
 //! - the options: each word of `encoding` and each value of `strict` on values that each encoding
 //!   reads and on values that neither does, each unit of `size`, and each dtype word of
-//!   `reinterpret` in each byte order, on values of every width.
+//!   `reinterpret` in each byte order, on values of every width, alone and followed by a call that
+//!   reads the time unit and the time zone of what it gives.
 //!
 //! Each grid crosses the in-memory engine and the streaming engine. Polars is asked as a step, in
 //! the rows of a table and of a table with no rows, as the tables count a combination. A cell is
@@ -346,6 +347,27 @@ impl From<Operand> for Held {
     }
 }
 
+/// A method that follows the call of a cell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Then {
+    Sort,
+    First,
+    OffsetByADay,
+}
+
+impl Then {
+    fn call(self) -> Value {
+        match self {
+            Self::Sort => call("Expr.sort", json!({})),
+            Self::First => call("Expr.first", json!({})),
+            Self::OffsetByADay => call(
+                "Expr.dt.offset_by",
+                json!({ "by": doc::string_literal("1d") }),
+            ),
+        }
+    }
+}
+
 /// What a cell asks: one call of a method, in a context.
 #[derive(Debug, Clone)]
 struct Spec {
@@ -357,6 +379,8 @@ struct Spec {
     form: Form,
     /// The first rows of the receiver that a cell keeps.
     cut: Cut,
+    /// A method that follows the call, where a cell has one.
+    after: Option<Then>,
     rows: Rows,
     beside: bool,
     expression_context: ExpressionContext,
@@ -378,6 +402,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         arguments.insert((*parameter).to_owned(), value);
     }
     methods.push(call(spec.which.id(), Value::Object(arguments)));
+    methods.extend(spec.after.map(Then::call));
     Ok(expression_from(root, methods))
 }
 
@@ -511,6 +536,7 @@ struct Point {
     receiver: Column,
     form: Form,
     cut: Cut,
+    after: Option<Then>,
     rows: Rows,
     beside: bool,
     expression_context: Option<ExpressionContext>,
@@ -526,6 +552,7 @@ impl Default for Point {
             receiver: World::get().column("Binary").clone(),
             form: Form::Column,
             cut: Cut::All,
+            after: None,
             rows: Rows::World,
             beside: false,
             expression_context: None,
@@ -542,6 +569,7 @@ impl Point {
             receiver: self.receiver.clone(),
             form: self.form,
             cut: self.cut,
+            after: self.after,
             rows: self.rows,
             beside: self.beside,
             expression_context: self.expression_context.unwrap_or_else(select),
@@ -1223,6 +1251,18 @@ fn reinterpret_grid() -> Verdicts<Outcome> {
             ),
             |point, rows| point.rows = *rows,
         )
+        .axis(
+            Choices::of(
+                "then",
+                [
+                    ("nothing", None),
+                    ("sort", Some(Then::Sort)),
+                    ("first", Some(Then::First)),
+                    ("dt.offset_by", Some(Then::OffsetByADay)),
+                ],
+            ),
+            |point, after| point.after = *after,
+        )
         .axis(receiver_forms(), |point, (column, form)| {
             point.receiver = column.clone();
             point.form = *form;
@@ -1589,6 +1629,47 @@ fn known_lengths() -> Vec<Known<Kind>> {
     known
 }
 
+/// The cells of the grid of the dtypes of `reinterpret`.
+fn known_reinterpret() -> Vec<Known<Kind>> {
+    let mut known = known();
+    known.extend([
+        Known::new(
+            Kind::DtypeDiffers,
+            Pattern::new()
+                .is("then", "dt.offset_by")
+                .contains_one_of("dtype", ["Europe/Berlin"]),
+            "after a method of the `dt` namespace, the walk gives a time-zone-aware `Datetime` \
+             in the zone of the class's example, `UTC`, whatever the zone of what it follows \
+             (#425)",
+        )
+        .saying("the walk gives"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("then", "dt.offset_by")
+                .is("rows", "of every width")
+                .contains_one_of("dtype", ["Europe/Berlin"]),
+            "eight bytes of `0x7f` are a `Datetime` past the calendar, and Polars panics where \
+             `dt.offset_by` adds a day to it in a time zone other than `UTC`: the values decide it \
+             (#292)",
+        )
+        .saying("out-of-range datetime"),
+    ]);
+    known.push(
+        Known::new(
+            Kind::DtypeDiffers,
+            Pattern::new()
+                .one_of("then", ["sort", "first"])
+                .contains_one_of("dtype", ["'ms'", "'ns'", "Europe/Berlin"]),
+            "after a call that keeps the dtype of what it follows, the walk gives the example \
+             of the class, a time unit of `us` and the zone `UTC`, whatever the time unit and the \
+             time zone of what it follows (#425)",
+        )
+        .saying("the walk gives"),
+    );
+    known
+}
+
 /// The cells of the grid of the encodings.
 fn known_encodings() -> Vec<Known<Kind>> {
     let mut known = known();
@@ -1645,5 +1726,5 @@ fn each_unit_of_bin_size_is_what_polars_says() {
 
 #[test]
 fn each_dtype_and_byte_order_of_reinterpret_is_what_polars_says() {
-    reinterpret_grid().assert_agree(&known(), 300);
+    reinterpret_grid().assert_agree(&known_reinterpret(), 300);
 }
