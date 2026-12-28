@@ -319,8 +319,9 @@ Product packages share the root lockfile.
 
 Do not run blanket workspace tests. While only this repository's work uses the
 machine, keep Cargo's default parallelism. Do this also when several Cargo
-commands run at the same time. When other sessions or projects also build, give
-each concurrent Cargo command one build job with `-j 1`. Start no heavy build or
+commands run at the same time, in this worktree or in other worktrees and
+sessions of this repository. When another project also builds, give each
+concurrent Cargo command one build job with `-j 1`. Start no heavy build or
 campaign while `pisct host status` reports less than about 120 GB of free disk.
 Keep default test parallelism unless host status recommends a limit.
 

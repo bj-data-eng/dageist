@@ -443,8 +443,8 @@ recorded campaign elapsed time.
 
 See [crate guidance](AGENTS.md) for focused checks and the
 [repository notice](../../NOTICE.md) for this crate's direct dependency
-attribution. When several Cargo commands run at the same time, give each one
-build job with `-j 1`, as the [repository guide](../../AGENTS.md) directs.
+attribution. The [repository guide](../../AGENTS.md#command-inventory) says when
+to limit the build jobs of a Cargo command.
 
 ### Resolved coverage engine identity
 
