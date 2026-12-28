@@ -2,6 +2,7 @@
 //! arguments, what Polars takes of breakpoints beside a column, and the dtypes it tells. The grids
 //! of the engine-fuzz package hold the same calls to Polars cell by cell.
 
+use dageist_catalog::allowed::unknown_dtype;
 use dageist_editor::allowed::{Allowance, Verdict};
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::polars::LiteralError;
@@ -339,8 +340,8 @@ fn breakpoints_hold_no_null_and_do_not_decrease_once_they_are_cast() {
     assert_eq!(walked("l", integers(&[2, 1])), Some("not a rule"));
 }
 
-/// The engine gives back no scalar of a `Decimal`, so the walk reads a string beside one as a
-/// number, and refuses a Boolean itself.
+/// The engine gives back no scalar of a `Decimal`, so the walk parses a string beside one as
+/// Polars does, and refuses a Boolean itself.
 #[test]
 fn breakpoints_beside_a_decimal_are_numbers() {
     let walked = |breaks: Value| {
@@ -563,6 +564,47 @@ fn a_struct_of_bins_and_breakpoints_is_no_predicate() {
         );
         assert_eq!(rule_of(&walk), Some("filter-predicate-is-boolean"));
     }
+}
+
+/// The walk does not keep the precision and the scale of a `Decimal` past the first method. It
+/// then claims no dtype for the breakpoints that an integer list gives back beside one, and the
+/// `Float64` of a float list, which is the supertype whatever they are.
+#[test]
+fn a_decimal_of_unknown_precision_claims_no_dtype_beside_integers() {
+    let given = |breaks: Value| {
+        let walk = selected(
+            "n",
+            vec![
+                call("Expr.first", json!({})),
+                call(
+                    "Expr.bin_intervals",
+                    json!({
+                        "intervals": breaks,
+                        "labels": no_labels(),
+                        "include_intervals": { "boolean": true },
+                    }),
+                ),
+            ],
+        );
+        assert_eq!(rule_of(&walk), None);
+        told(&walk, 2)
+    };
+    let sides = |dtype: Option<Dtype>| match dtype {
+        Some(Dtype::Struct(fields)) => fields
+            .iter()
+            .skip(1)
+            .map(|field| field.dtype().clone())
+            .collect::<Vec<_>>(),
+        other => panic!("{other:?} is no struct"),
+    };
+    assert_eq!(
+        sides(given(integers(&[1]))),
+        [unknown_dtype(), unknown_dtype()]
+    );
+    assert_eq!(
+        sides(given(floats(&[1.5]))),
+        [Dtype::Float64, Dtype::Float64]
+    );
 }
 
 #[test]

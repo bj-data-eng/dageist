@@ -284,12 +284,14 @@ pub enum Rule {
     /// `bin_quantiles` that also holds a number; it refuses a list of `bin_quantiles` of Booleans
     /// alone.
     BinArgumentIsValid,
-    /// The breakpoints of `bin_intervals` given as a list are of one dtype, cast to the dtype of
-    /// the column, hold no null and do not decrease once they are cast. Polars refuses the other
-    /// lists at schema resolution, whatever the rows, in the in-memory and the streaming engine.
-    /// Where both are numeric, Polars casts both to their supertype, which each breakpoint fits.
-    /// Where the walk cannot tell the dtype of the column, its categories or the order of two cast
-    /// values, it leaves the list to Polars.
+    /// The breakpoints of `bin_intervals` given as a list make one `Series`, of the dtype of the
+    /// first of them, which is cast to the dtype of the column, or with the column to their
+    /// supertype where both are numeric. The cast list holds no null, no value that the dtype does
+    /// not hold, and no value smaller than the one before it. Polars refuses the other lists at
+    /// schema resolution, whatever the rows, in the in-memory and the streaming engine. No
+    /// `Decimal` of `s` places holds an integer of a magnitude of `10^(38 - s)` or more. Where the
+    /// walk cannot tell the dtype of the column, its categories or the values as that dtype holds
+    /// them, it leaves the list to Polars.
     BinBreaksAreValid,
     /// A count of bins is `1 <= n <= 100000`. Polars refuses zero bins when the expression is
     /// built, and allocates a breakpoint for each bin of a count before it reads the column.

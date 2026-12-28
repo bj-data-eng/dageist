@@ -72,7 +72,7 @@ pub use rules::{
     is_a_having_predicate, is_a_pattern, key_count_rule, rule_governs, rule_needs_boolean_end,
     rule_statement, unpivot_string_supertype, update_string_supertype, width_of_an_array_slice,
 };
-pub use several_tables::{ConcatRefusal, forbids_concat};
+pub use several_tables::{ConcatRefusal, forbids_concat, supertype};
 pub use table::{Outcome, Produces, Reason, ResultLength, dtype_name, unknown_dtype};
 
 #[cfg(test)]
