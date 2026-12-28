@@ -563,7 +563,8 @@ fn is_broadcast_by_its_dtype(entry: &Entry, name: &str, operand: &Operand) -> bo
 /// last and `limit` keep and for the length of a slice, and for every offset and count a float with
 /// a non-zero fractional part, which Polars refuses as no integer, whatever its value is. The
 /// literal is cast as the step engine casts it. Thus, a float or a string given the dtype of
-/// integers is the integer it casts to.
+/// integers is the integer it casts to. `bin.slice` takes a float, which it truncates, and is
+/// refused a negative length alone, as [`negative_byte_length`] says.
 pub(super) fn negative_or_float_slice_length(
     method: &Call,
     questions: QuestionContext<'_>,
@@ -571,6 +572,7 @@ pub(super) fn negative_or_float_slice_length(
     let parameters: &[&str] = match method.entry_id() {
         "Expr.head" | "Expr.limit" | "Expr.tail" => &["n"],
         "Expr.slice" => &["offset", "length"],
+        "Expr.bin.slice" => return negative_byte_length(method, questions),
         "Expr.gather_every" => {
             return Ok(
                 matches!(method.argument("n"), Some(Value::Integer(0))).then(|| {
@@ -600,6 +602,65 @@ pub(super) fn negative_or_float_slice_length(
         }
     }
     Ok(None)
+}
+
+/// Why `bin.slice` may not take the `length` it is given, where it is a negative literal. Polars
+/// casts the length to a `UInt64`, truncating a float toward zero, and refuses a negative one on a
+/// table with rows and on one with none, so that a float above -1 is the length 0. An offset may be
+/// negative.
+fn negative_byte_length(
+    method: &Call,
+    questions: QuestionContext<'_>,
+) -> Result<Option<String>, EngineError> {
+    let said = |length: &dyn std::fmt::Display| {
+        format!(
+            "values cannot be sliced by `length` {length}: Polars cannot extract a negative length from them"
+        )
+    };
+    let literal = match method.argument("length") {
+        Some(Value::Integer(length)) => return Ok((*length < 0).then(|| said(length))),
+        Some(Value::Expression(expression)) if expression.methods().is_empty() => {
+            match expression.root() {
+                Root::Call(root) if root.entry_id() == "polars.lit" => root,
+                _ => return Ok(None),
+            }
+        }
+        _ => return Ok(None),
+    };
+    let Some(value) = literal.argument("value") else {
+        return Ok(None);
+    };
+    Ok(match (literal.argument("dtype"), value) {
+        (None, Value::Integer(length)) => (*length < 0).then(|| said(length)),
+        (None, Value::Float(length)) => (*length <= -1.0).then(|| said(length)),
+        (Some(Value::Dtype(dtype)), value) => {
+            let Some(scalar) = cast_literal(value, dtype, questions)? else {
+                return Ok(None);
+            };
+            match *scalar.value() {
+                ScalarValue::Integer(length) => (length < 0).then(|| said(&length)),
+                // A temporal value is cast as the integer that holds it.
+                ScalarValue::Date(length) => (length < 0).then(|| said(&length)),
+                ScalarValue::Datetime(length) | ScalarValue::Duration(length) => {
+                    (length < 0).then(|| said(&length))
+                }
+                ScalarValue::Float16(bits) => {
+                    let length = half_value(bits);
+                    (length <= -1.0).then(|| said(&length))
+                }
+                ScalarValue::Float32(bits) => {
+                    let length = f32::from_bits(bits);
+                    (length <= -1.0).then(|| said(&length))
+                }
+                ScalarValue::Float64(bits) => {
+                    let length = f64::from_bits(bits);
+                    (length <= -1.0).then(|| said(&length))
+                }
+                _ => None,
+            }
+        }
+        _ => None,
+    })
 }
 
 /// Why `extend_constant` may not be told to add the values it is told to, where the number of them

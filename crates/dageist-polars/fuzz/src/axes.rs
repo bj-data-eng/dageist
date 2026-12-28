@@ -229,6 +229,7 @@ fn takes_a_list_of_strings(entry: &Entry, param: &Parameter) -> bool {
             "Expr.str.contains_any"
                 | "Expr.str.extract_many"
                 | "Expr.str.find_many"
+                | "Expr.bin.find_many"
                 | "Expr.str.replace_many",
             "patterns"
         ) | ("Expr.str.replace_many", "replace_with")
@@ -785,6 +786,7 @@ pub fn accepted_class(entry: &Entry) -> Representative {
         Some(Dtypes::Time) => Representative::Time,
         Some(Dtypes::Duration) => Representative::Duration,
         Some(Dtypes::String) => Representative::String,
+        Some(Dtypes::Binary) => Representative::Binary,
         Some(Dtypes::Boolean) => Representative::Boolean,
         Some(Dtypes::List) => Representative::List(Inner::Int64),
         Some(Dtypes::Array) => Representative::Array(Inner::Int64),

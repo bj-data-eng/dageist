@@ -105,8 +105,8 @@ impl dageist_catalog::allowed::table::Tables
 pub fn dageist_catalog::allowed::table::Tables::dtype(&self, entry: &'static str, parameter: core::option::Option<&'static str>, receiver: core::option::Option<dageist_catalog::allowed::Representative>, argument: core::option::Option<dageist_catalog::allowed::Representative>) -> dageist_catalog::allowed::table::Looked
 pub const dageist_catalog::allowed::table::COERCING: [&str; 17]
 pub const dageist_catalog::allowed::table::CORE_NESTED: [dageist_catalog::allowed::Representative; 11]
-pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 21]
-pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 49]
+pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 22]
+pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 50]
 pub const dageist_catalog::allowed::table::TABLE_NAME_BEFORE_CLAUSE: &str
 pub fn dageist_catalog::allowed::table::coerces(entry: &str) -> bool
 pub fn dageist_catalog::allowed::table::coerces_to_supertype(entry: &str) -> bool
@@ -117,6 +117,7 @@ pub fn dageist_catalog::allowed::table::is_of_nested_dtypes(entry: &str) -> bool
 pub fn dageist_catalog::allowed::table::later_expressions_of(entry: &dageist_catalog::Entry) -> core::option::Option<&'static str>
 pub fn dageist_catalog::allowed::table::measured_as(entry: &str, class: dageist_catalog::allowed::Representative) -> core::option::Option<dageist_catalog::allowed::Representative>
 pub fn dageist_catalog::allowed::table::measured_classes(entry: &str) -> &'static [dageist_catalog::allowed::Representative]
+pub fn dageist_catalog::allowed::table::option_classes(entry: &str) -> &'static [dageist_catalog::allowed::Representative]
 pub fn dageist_catalog::allowed::table::restored(outcome: &dageist_catalog::allowed::Outcome, asked: &[core::option::Option<dageist_catalog::allowed::Representative>], read: &[core::option::Option<dageist_catalog::allowed::Representative>]) -> dageist_catalog::allowed::Outcome
 pub fn dageist_catalog::allowed::table::stands_as(entry: &str) -> &str
 pub fn dageist_catalog::allowed::table::subject_of(entry: &dageist_catalog::Entry) -> core::option::Option<&'static str>
@@ -622,6 +623,7 @@ pub const dageist_catalog::choices::CORRELATION_METHOD: &[&str]
 pub const dageist_catalog::choices::CSV_ENCODING: &[&str]
 pub const dageist_catalog::choices::CSV_QUOTE_STYLE: &[&str]
 pub const dageist_catalog::choices::DATE_DIFF_UNIT: &[&str]
+pub const dageist_catalog::choices::ENDIANNESS: &[&str]
 pub const dageist_catalog::choices::EPOCH_UNIT: &[&str]
 pub const dageist_catalog::choices::ERROR_TIGHTNESS: &[&str]
 pub const dageist_catalog::choices::EXTERNAL_COMPRESSION: &[&str]
@@ -643,9 +645,10 @@ pub const dageist_catalog::choices::RANK_METHOD: &[&str]
 pub const dageist_catalog::choices::ROLLING_RANK_METHOD: &[&str]
 pub const dageist_catalog::choices::ROUND_MODE: &[&str]
 pub const dageist_catalog::choices::SEARCH_SIDE: &[&str]
+pub const dageist_catalog::choices::SIZE_UNIT: &[&str]
 pub const dageist_catalog::choices::START_BY: &[&str]
-pub const dageist_catalog::choices::STRING_ENCODING: &[&str]
 pub const dageist_catalog::choices::TIME_UNIT: &[&str]
+pub const dageist_catalog::choices::TRANSFER_ENCODING: &[&str]
 pub const dageist_catalog::choices::UNICODE_FORM: &[&str]
 pub const dageist_catalog::choices::UNIQUE_KEEP: &[&str]
 pub const dageist_catalog::choices::UPCAST: &[&str]
@@ -791,6 +794,7 @@ pub fn dageist_catalog::DefaultValue::from_python(text: &str) -> Self
 pub enum dageist_catalog::Dtypes
 pub dageist_catalog::Dtypes::Any
 pub dageist_catalog::Dtypes::Array
+pub dageist_catalog::Dtypes::Binary
 pub dageist_catalog::Dtypes::Boolean
 pub dageist_catalog::Dtypes::Date
 pub dageist_catalog::Dtypes::Datetime
@@ -803,7 +807,7 @@ pub dageist_catalog::Dtypes::Struct
 pub dageist_catalog::Dtypes::Temporal
 pub dageist_catalog::Dtypes::Time
 impl dageist_catalog::Dtypes
-pub const dageist_catalog::Dtypes::ALL: [Self; 13]
+pub const dageist_catalog::Dtypes::ALL: [Self; 14]
 pub const fn dageist_catalog::Dtypes::key(self) -> &'static str
 pub enum dageist_catalog::EntryKind
 pub dageist_catalog::EntryKind::Condition

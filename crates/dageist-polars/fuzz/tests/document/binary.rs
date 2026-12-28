@@ -7,9 +7,9 @@ use crate::support::{
     integer_literal, many, string_literal,
 };
 use dageist_editor::document::{Document, Walk};
-use dageist_engine_contract::{Inputs, TimeZonePolicy};
+use dageist_engine_contract::{Inputs, RefusalSource, Rule, TimeZonePolicy};
 use dageist_polars::polars_types::from_polars_schema;
-use dageist_polars_fuzz::doc::dtype;
+use dageist_polars_fuzz::doc::{dtype, float_literal};
 use polars::prelude::*;
 use serde_json::{Value, json};
 
@@ -212,4 +212,74 @@ fn the_walk_cannot_tell_a_coalesce_of_a_binary_and_a_condition_of_a_date_and_an_
         said.ends_with("the dtype of an argument of `polars.coalesce` is not known"),
         "{said:?}"
     );
+}
+
+/// The rule by which the walk refuses the call of `entry` on the column `b`, if it refuses it by
+/// a rule.
+fn rule_refusing(entry: &str, arguments: Value) -> Option<Rule> {
+    let walk = walked(col_call("b"), vec![call(entry, arguments)]);
+    match walk.refusal()?.refusal().source() {
+        RefusalSource::Rule(rule) => Some(rule),
+        _ => None,
+    }
+}
+
+#[test]
+fn the_walk_refuses_a_negative_length_of_bin_slice_whatever_dtype_it_is_given() {
+    let typed = |value: Value, word: &str| {
+        expression_from(
+            call(
+                "polars.lit",
+                json!({ "value": value, "dtype": dtype(word) }),
+            ),
+            vec![],
+        )
+    };
+    let refused = [
+        ("an integer literal", integer_literal(-1)),
+        ("a float literal", float_literal(-1.5)),
+        ("a typed integer", typed(json!({ "integer": -1 }), "Int64")),
+        ("a typed float", typed(json!({ "float": -1.5 }), "Float64")),
+        ("a date", typed(json!({ "integer": -1 }), "Date")),
+        (
+            "a duration",
+            typed(json!({ "integer": -1 }), "Duration(time_unit='ms')"),
+        ),
+    ];
+    for (what, length) in refused {
+        assert_eq!(
+            rule_refusing(
+                "Expr.bin.slice",
+                json!({ "offset": integer_literal(0), "length": length }),
+            ),
+            Some(Rule::RangeIsValid),
+            "{what}"
+        );
+    }
+    for length in [integer_literal(0), integer_literal(2)] {
+        assert_eq!(
+            rule_refusing(
+                "Expr.bin.slice",
+                json!({ "offset": integer_literal(-1), "length": length }),
+            ),
+            None
+        );
+    }
+}
+
+#[test]
+fn the_walk_refuses_bin_find_many_told_to_overlap_and_to_take_the_leftmost_match() {
+    let asked = |overlapping: bool, leftmost: bool| {
+        rule_refusing(
+            "Expr.bin.find_many",
+            json!({
+                "patterns": column_argument("ls"),
+                "overlapping": { "boolean": overlapping },
+                "leftmost": { "boolean": leftmost },
+            }),
+        )
+    };
+    assert_eq!(asked(true, true), Some(Rule::OverlappingIsNotLeftmost));
+    assert_eq!(asked(true, false), None);
+    assert_eq!(asked(false, true), None);
 }

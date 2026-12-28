@@ -391,8 +391,8 @@ struct OptionCount {
 /// document can hold. A Boolean option that another option is given in place of has no `unset`
 /// word.
 fn option_values(entry: &catalog::Entry) -> Vec<OptionCount> {
-    let classes = Representative::MEASURED
-        .into_iter()
+    let classes = table::option_classes(entry.id().as_str())
+        .iter()
         .filter(|class| DocumentDtype::new(class.example_dtype(), TimeZonePolicy::Validate).is_ok())
         .count();
     let stood_in_for = |name: &str| {

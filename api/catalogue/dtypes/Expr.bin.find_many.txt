@@ -1,0 +1,17 @@
+= patterns | measured+core | measured+core
+* - Binary List(Binary) | List(Binary) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{a}`
+* - Binary List(String) | List(String) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{a}`
+* - List(Boolean) | List(Boolean) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{a}`
+* - List(Date) | List(Date) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{a}`
+* - List(Datetime) | List(Datetime) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{a}`
+* - List(Float64) | List(Float64) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{a}`
+* - List(Int64) | List(Int64) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{a}`
+* | * - List(*) | refused schema: `bin.find_many` with a flat {a} datatype is invalid. Use `implode` to wrap the value into a list.
+Binary | List(String) List(Binary) | allowed List(UInt32) many
+List(Binary) | List(Binary) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
+List(Boolean) | List(Boolean) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
+List(Date) | List(Date) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
+List(Datetime) | List(Datetime) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
+List(Float64) | List(Float64) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
+List(Int64) | List(Int64) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
+List(String) | List(String) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`

@@ -7,11 +7,11 @@
 use crate::choices::{
     AMBIGUOUS, APPROX_QUANTILE_METHOD, ASOF_STRATEGY, BUILD_SIDE, BUSINESS_ROLL, CLOSED,
     COLUMN_NAMING, CONCAT_HOW, CORRELATION_METHOD, CSV_ENCODING, CSV_QUOTE_STYLE, DATE_DIFF_UNIT,
-    EPOCH_UNIT, ERROR_TIGHTNESS, EXTERNAL_COMPRESSION, EXTRA_COLUMNS, FILL_STRATEGY, HOW,
-    INTERPOLATION, IPC_COMPRESSION, JOIN_WHERE_HOW, LABEL, MAINTAIN_ORDER, MAPPING_STRATEGY,
+    ENDIANNESS, EPOCH_UNIT, ERROR_TIGHTNESS, EXTERNAL_COMPRESSION, EXTRA_COLUMNS, FILL_STRATEGY,
+    HOW, INTERPOLATION, IPC_COMPRESSION, JOIN_WHERE_HOW, LABEL, MAINTAIN_ORDER, MAPPING_STRATEGY,
     MISSING_COLUMNS, NON_EXISTENT, NULL_BEHAVIOR, PARQUET_COMPRESSION, QUANTILE_METHOD,
-    RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, START_BY, STRING_ENCODING,
-    TIME_UNIT, UNICODE_FORM, UNIQUE_KEEP, UPCAST, UPDATE_HOW, VALIDATE,
+    RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, SIZE_UNIT, START_BY, TIME_UNIT,
+    TRANSFER_ENCODING, UNICODE_FORM, UNIQUE_KEEP, UPCAST, UPDATE_HOW, VALIDATE,
 };
 
 use super::{
@@ -42,16 +42,26 @@ const NDJSON_UNREAD: &[UnreadDtype] =
 const INTEGER: &[Dtypes] = &[Dtypes::Integer];
 const BOOLEAN: &[Dtypes] = &[Dtypes::Boolean];
 const STRING: &[Dtypes] = &[Dtypes::String];
+const BINARY: &[Dtypes] = &[Dtypes::Binary];
 const LIST: &[Dtypes] = &[Dtypes::List];
 const ARRAY: &[Dtypes] = &[Dtypes::Array];
 const STRUCT: &[Dtypes] = &[Dtypes::Struct];
 
 // What Polars accepts on the receiver, from the functions that run it: `cum_sum` adds
 // numeric values, durations and (as counts of `True`) Booleans; `cum_max` orders anything with a
-// numeric physical representation, strings and Booleans; `Date` and `Time` pass through `dt.date`
-// and `dt.time` unchanged.
+// numeric physical representation, strings, binary values and Booleans; `Date` and `Time` pass
+// through `dt.date` and `dt.time` unchanged.
 const CUM_SUM: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean, Dtypes::Duration];
 const CUM_MAX: &[Dtypes] = &[
+    Dtypes::Numeric,
+    Dtypes::Temporal,
+    Dtypes::String,
+    Dtypes::Binary,
+    Dtypes::Boolean,
+];
+// What `pct_change` takes: what `cum_max` orders but a binary value, which Polars casts to no
+// float.
+const PERCENTAGE: &[Dtypes] = &[
     Dtypes::Numeric,
     Dtypes::Temporal,
     Dtypes::String,
@@ -63,6 +73,7 @@ const REPLACEABLE: &[Dtypes] = &[
     Dtypes::Numeric,
     Dtypes::Temporal,
     Dtypes::String,
+    Dtypes::Binary,
     Dtypes::Boolean,
     Dtypes::List,
     Dtypes::Array,
@@ -98,13 +109,15 @@ const EPOCH_COUNTABLE: &[Dtypes] = &[
 // tables of allowed combinations say which operands, and which members of the group, such as
 // the unsigned integers for `neg`, Polars refuses.
 //
-// `+` adds numeric values, concatenates strings, counts Booleans, adds durations to each other and
-// to dates and datetimes, and has no kernel for a `Time`; `*` and `/` take numeric values,
-// Booleans and durations; `//` and `%` take numeric values and Booleans, and `**` numeric values;
-// `neg` takes the signed numeric dtypes and durations, `abs` numeric values and durations.
+// `+` adds numeric values, concatenates strings and binary values, counts Booleans, adds durations
+// to each other and to dates and datetimes, and has no kernel for a `Time`; `*` and `/` take
+// numeric values, Booleans and durations; `//` and `%` take numeric values and Booleans, and `**`
+// numeric values; `neg` takes the signed numeric dtypes and durations, `abs` numeric values and
+// durations.
 const ADDABLE: &[Dtypes] = &[
     Dtypes::Numeric,
     Dtypes::String,
+    Dtypes::Binary,
     Dtypes::Boolean,
     Dtypes::Datetime,
     Dtypes::Date,
@@ -161,6 +174,7 @@ const CLIPPABLE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Temporal];
 const JOINABLE: &[Dtypes] = &[
     Dtypes::Numeric,
     Dtypes::String,
+    Dtypes::Binary,
     Dtypes::Boolean,
     Dtypes::Datetime,
     Dtypes::Date,
@@ -514,10 +528,10 @@ const ELEMENT: Parameter = required("element", EXPRESSION, Shape::One)
     .not_broadcasting()
     .reading_a_scalar(ScalarForm::Scalar);
 
-/// `patterns` of `str.find_many` and `str.extract_many`: the strings to look for in each string, as
-/// a list literal written with `polars.lit` or an expression that gives a list of strings. Polars
-/// searches each string for the patterns in the list of the same row. It broadcasts one list to
-/// every row.
+/// `patterns` of `str.find_many`, `str.extract_many` and `bin.find_many`: what to look for in each
+/// value, as a list literal written with `polars.lit` or an expression that gives a list of
+/// strings, and for `bin.find_many` of strings or binary values. Polars searches each value for the
+/// patterns in the list of the same row. It broadcasts one list to every row.
 const MANY_PATTERNS: Parameter = required("patterns", Kind::Expression(LIST), Shape::One);
 
 /// `patterns` of `str.contains_any` and `str.replace_many`: the strings to look for in every
@@ -553,6 +567,26 @@ const OVERLAPPING: Parameter = boolean("overlapping", "False").keyword_only();
 /// `leftmost`: whether the leftmost match is the one that is taken, as the order of the
 /// patterns breaks a tie.
 const LEFTMOST: Parameter = boolean("leftmost", "False").keyword_only();
+
+/// What `bin.contains`, `starts_with`, `ends_with` and `find` look for in each binary value: a
+/// `Binary` or a `String`, whose bytes Polars looks for. A string literal serves, since a step
+/// document writes no literal of bytes.
+const fn sought(name: &'static str) -> Parameter {
+    required(
+        name,
+        Kind::Expression(&[Dtypes::Binary, Dtypes::String]),
+        Shape::One,
+    )
+}
+
+/// A count of bytes that a method of the `bin` namespace takes, or the index of one. An integer
+/// literal without an explicit dtype keeps its dtype and adapts to no other.
+const fn bytes_counted(name: &'static str, python: &'static str) -> Parameter {
+    optional(name, Kind::Expression(INTEGER), Shape::One, python).with_role(Role::Count)
+}
+
+/// `encoding` of `decode` and `encode` of `str` and `bin`.
+const ENCODING: Parameter = required("encoding", Kind::Choice(TRANSFER_ENCODING), Shape::One);
 
 /// `characters`: what `strip_chars` and its two sides take off the string, which is whitespace
 /// where it is not given.
@@ -1096,6 +1130,129 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Nulls,
         accepts: ANY,
         parameters: &[LIMIT],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.bin.contains"),
+        family: Family::Compare,
+        accepts: BINARY,
+        parameters: &[sought("literal")],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.bin.decode"),
+        family: Family::Conversion,
+        accepts: BINARY,
+        parameters: &[ENCODING, boolean("strict", "True").keyword_only()],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.bin.encode"),
+        family: Family::Conversion,
+        accepts: BINARY,
+        parameters: &[ENCODING],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.bin.ends_with"),
+        family: Family::Compare,
+        accepts: BINARY,
+        parameters: &[sought("suffix")],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.bin.find"),
+        family: Family::Search,
+        accepts: BINARY,
+        parameters: &[sought("literal")],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.bin.find_many"),
+        family: Family::Search,
+        accepts: BINARY,
+        parameters: &[MANY_PATTERNS, ASCII_CASE_INSENSITIVE, OVERLAPPING, LEFTMOST],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.bin.get"),
+        family: Family::Rows,
+        accepts: BINARY,
+        parameters: &[
+            required("index", Kind::Expression(INTEGER), Shape::One).with_role(Role::Count),
+            boolean("null_on_oob", "False").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.bin.head"),
+        family: Family::Substrings,
+        accepts: BINARY,
+        parameters: &[bytes_counted("n", "5")],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    // `reinterpret` reads the bytes of each value as `dtype`, a numeric or a temporal dtype or an
+    // `Array` of one, which a document has no word for. A value whose size is not that of the
+    // dtype gives null.
+    Entry {
+        id: EntryId("Expr.bin.reinterpret"),
+        family: Family::Conversion,
+        accepts: BINARY,
+        parameters: &[
+            required("dtype", Kind::Dtype, Shape::One).keyword_only(),
+            optional(
+                "endianness",
+                Kind::Choice(ENDIANNESS),
+                Shape::One,
+                "'little'",
+            )
+            .keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.bin.size"),
+        family: Family::Substrings,
+        accepts: BINARY,
+        parameters: &[optional("unit", Kind::Choice(SIZE_UNIT), Shape::One, "'b'")],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.bin.slice"),
+        family: Family::Substrings,
+        accepts: BINARY,
+        parameters: &[
+            required("offset", Kind::Expression(INTEGER), Shape::One).with_role(Role::Count),
+            optional("length", Kind::Expression(INTEGER), Shape::One, "None")
+                .with_role(Role::Length),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.bin.starts_with"),
+        family: Family::Compare,
+        accepts: BINARY,
+        parameters: &[sought("prefix")],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.bin.tail"),
+        family: Family::Substrings,
+        accepts: BINARY,
+        parameters: &[bytes_counted("n", "5")],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -2825,7 +2982,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry {
         id: EntryId("Expr.pct_change"),
         family: Family::Rows,
-        accepts: CUM_MAX,
+        accepts: PERCENTAGE,
         parameters: &[optional("n", Kind::Expression(INTEGER), Shape::One, "1")
             .with_role(Role::Count)
             .not_broadcasting()
@@ -3458,14 +3615,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.str.decode"),
+        family: Family::Conversion,
+        accepts: STRING,
+        parameters: &[ENCODING, boolean("strict", "True").keyword_only()],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.str.encode"),
         family: Family::Conversion,
         accepts: STRING,
-        parameters: &[required(
-            "encoding",
-            Kind::Choice(STRING_ENCODING),
-            Shape::One,
-        )],
+        parameters: &[ENCODING],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

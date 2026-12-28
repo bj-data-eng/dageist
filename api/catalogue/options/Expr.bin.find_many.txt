@@ -1,0 +1,35 @@
+= measured+core
+* - List(*) Binary | ascii_case_insensitive=false, leftmost=false | refused schema: `bin.find_many` with a flat {r} datatype is invalid. Use `implode` to wrap the value into a list.
+* - List(*) Binary | ascii_case_insensitive=false, leftmost=true | refused schema: `bin.find_many` with a flat {r} datatype is invalid. Use `implode` to wrap the value into a list.
+* - List(*) Binary | ascii_case_insensitive=false, overlapping=false | refused schema: `bin.find_many` with a flat {r} datatype is invalid. Use `implode` to wrap the value into a list.
+* - List(*) Binary | ascii_case_insensitive=false, overlapping=true | refused schema: `bin.find_many` with a flat {r} datatype is invalid. Use `implode` to wrap the value into a list.
+* - List(*) Binary | ascii_case_insensitive=true, leftmost=false | refused schema: `bin.find_many` with a flat {r} datatype is invalid. Use `implode` to wrap the value into a list.
+* - List(*) Binary | ascii_case_insensitive=true, leftmost=true | refused schema: `bin.find_many` with a flat {r} datatype is invalid. Use `implode` to wrap the value into a list.
+* - List(*) Binary | ascii_case_insensitive=true, overlapping=false | refused schema: `bin.find_many` with a flat {r} datatype is invalid. Use `implode` to wrap the value into a list.
+* - List(*) Binary | ascii_case_insensitive=true, overlapping=true | refused schema: `bin.find_many` with a flat {r} datatype is invalid. Use `implode` to wrap the value into a list.
+* - List(*) Binary | overlapping=false, leftmost=false | refused schema: `bin.find_many` with a flat {r} datatype is invalid. Use `implode` to wrap the value into a list.
+* - List(*) Binary | overlapping=false, leftmost=true | refused schema: `bin.find_many` with a flat {r} datatype is invalid. Use `implode` to wrap the value into a list.
+* - List(*) Binary | overlapping=true, leftmost=false | refused schema: `bin.find_many` with a flat {r} datatype is invalid. Use `implode` to wrap the value into a list.
+* | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Binary | ascii_case_insensitive=false, leftmost=false | allowed List(UInt32) many
+Binary | ascii_case_insensitive=false, leftmost=true | allowed List(UInt32) many
+Binary | ascii_case_insensitive=false, overlapping=false | allowed List(UInt32) many
+Binary | ascii_case_insensitive=false, overlapping=true | allowed List(UInt32) many
+Binary | ascii_case_insensitive=true, leftmost=false | allowed List(UInt32) many
+Binary | ascii_case_insensitive=true, leftmost=true | allowed List(UInt32) many
+Binary | ascii_case_insensitive=true, overlapping=false | allowed List(UInt32) many
+Binary | ascii_case_insensitive=true, overlapping=true | allowed List(UInt32) many
+Binary | overlapping=false, leftmost=false | allowed List(UInt32) many
+Binary | overlapping=false, leftmost=true | allowed List(UInt32) many
+Binary | overlapping=true, leftmost=false | allowed List(UInt32) many
+List(*) | ascii_case_insensitive=false, leftmost=false | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | ascii_case_insensitive=false, leftmost=true | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | ascii_case_insensitive=false, overlapping=false | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | ascii_case_insensitive=false, overlapping=true | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | ascii_case_insensitive=true, leftmost=false | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | ascii_case_insensitive=true, leftmost=true | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | ascii_case_insensitive=true, overlapping=false | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | ascii_case_insensitive=true, overlapping=true | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | overlapping=false, leftmost=false | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | overlapping=false, leftmost=true | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
+List(*) | overlapping=true, leftmost=false | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`

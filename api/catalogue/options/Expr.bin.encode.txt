@@ -1,0 +1,5 @@
+= measured
+* - Binary | encoding=base64 | refused rows: invalid series dtype: expected `Binary`, got `{r}` for series with name `a`
+* - Binary | encoding=hex | refused rows: invalid series dtype: expected `Binary`, got `{r}` for series with name `a`
+Binary | encoding=base64 | allowed String many
+Binary | encoding=hex | allowed String many

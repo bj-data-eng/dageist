@@ -2,6 +2,7 @@
 
 pub(super) mod aggregates;
 mod arithmetic;
+mod binary;
 mod business;
 mod column_functions;
 mod conditions;
@@ -203,6 +204,31 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "Expr.backward_fill",
         Build::Expression(values::backward_fill),
     ),
+    ("Expr.bin.contains", Build::Expression(binary::bin_contains)),
+    ("Expr.bin.decode", Build::Expression(binary::bin_decode)),
+    ("Expr.bin.encode", Build::Expression(binary::bin_encode)),
+    (
+        "Expr.bin.ends_with",
+        Build::Expression(binary::bin_ends_with),
+    ),
+    ("Expr.bin.find", Build::Expression(binary::bin_find)),
+    (
+        "Expr.bin.find_many",
+        Build::Expression(binary::bin_find_many),
+    ),
+    ("Expr.bin.get", Build::Expression(binary::bin_get)),
+    ("Expr.bin.head", Build::Expression(binary::bin_head)),
+    (
+        "Expr.bin.reinterpret",
+        Build::Expression(binary::bin_reinterpret),
+    ),
+    ("Expr.bin.size", Build::Expression(binary::bin_size)),
+    ("Expr.bin.slice", Build::Expression(binary::bin_slice)),
+    (
+        "Expr.bin.starts_with",
+        Build::Expression(binary::bin_starts_with),
+    ),
+    ("Expr.bin.tail", Build::Expression(binary::bin_tail)),
     ("Expr.bitwise_and", Build::Expression(unary::bitwise_and)),
     (
         "Expr.bitwise_count_ones",
@@ -732,6 +758,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "Expr.str.count_matches",
         Build::Expression(strings::str_count_matches),
     ),
+    ("Expr.str.decode", Build::Expression(strings::str_decode)),
     ("Expr.str.encode", Build::Expression(strings::str_encode)),
     (
         "Expr.str.ends_with",

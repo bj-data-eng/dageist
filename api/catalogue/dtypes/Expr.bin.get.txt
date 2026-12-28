@@ -1,0 +1,8 @@
+= index | measured | measured
+* - Binary | * | refused rows: invalid series dtype: expected `Binary`, got `{r}` for series with name `a`
+Binary | * - List(*) Binary Struct Array(Int64) | allowed UInt8 many
+Binary | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int64')
+Binary | Binary | refused rows: casting from BinaryView to Int64 not supported
+Binary | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Int64')
+Binary | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int64')
+Binary | Struct | refused rows: invalid series dtype: expected `Int64`, got `{a}` for series with name `b`

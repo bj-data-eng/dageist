@@ -46,7 +46,7 @@ refusals and errors, documentation, comments, test names and identifiers.
 | dtype; supertype | kind, the dtype two values meet in |
 | supertype; broadcast; operand | meet, for two values in one operation |
 | column (of a frame); field (of a `Struct` only); row | field for a frame's column |
-| expression; method; namespace (`str`, `dt`, `list`, `arr`, `struct`, `name`) | chain, link, start, piece |
+| expression; method; namespace (`str`, `dt`, `list`, `arr`, `bin`, `struct`, `name`) | chain, link, start, piece |
 | parameter; argument; literal; literal without an explicit dtype | typed in, written without a dtype |
 | list literal (`[1, 2]`, `pl.lit([1, 2])`) | a list typed in |
 | context (`select`, `with_columns`, `filter`, `group_by`/`agg`, `over`) | place an expression stands |

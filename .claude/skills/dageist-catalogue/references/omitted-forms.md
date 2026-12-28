@@ -8,7 +8,9 @@ refuses.
 
 - A whole item has no entry. [`left_out.rs`](../../../../crates/dageist-catalog/src/left_out.rs)
   lists the item with its `Reason`. The comment before `LEFT_OUT` gives the
-  reason of each `NeverOffered` item.
+  reason of each `NeverOffered` item, the forms of a catalogued parameter that
+  wait, and the other spellings of a choice that are not offered, such as
+  `kilobytes` for `kb` of `unit` of `bin.size`.
 - A form of one parameter is omitted, and the entry stands.
   [`omitted.rs`](../../../../crates/dageist-catalog/src/omitted.rs) lists the
   form with its Polars issue and its rule. [omit-a-deprecated-form.md](omit-a-deprecated-form.md)

@@ -2,8 +2,10 @@
 
 use super::super::refusals::zfill_width;
 use super::super::{Arguments, BuildError, PatternMeans, backend_error};
-use super::reading::{index, integer, one_character, pattern_with_literal};
-use dageist_catalog::choices::{STRING_ENCODING, UNICODE_FORM};
+use super::reading::{
+    TransferEncoding, index, integer, one_character, pattern_with_literal, transfer_encoding,
+};
+use dageist_catalog::choices::UNICODE_FORM;
 use polars::prelude::{Expr, NULL, PolarsError, UnicodeForm, lit};
 
 /// The characters a trim takes off, which Python makes the null literal where none are given, and
@@ -137,9 +139,10 @@ pub(super) fn str_contains_any(expr: Expr, arguments: &Arguments) -> Result<Expr
     ))
 }
 
-/// The Booleans `extract_many` and `find_many` are given, which Python refuses to read where
-/// overlapping matches are asked of the match that starts first, before it asks Polars.
-fn match_parameters(arguments: &Arguments) -> Result<(bool, bool, bool), BuildError> {
+/// The Booleans `str.extract_many`, `str.find_many` and `bin.find_many` are given, which Python
+/// refuses to read where overlapping matches are asked of the match that starts first, before it
+/// asks Polars.
+pub(super) fn match_parameters(arguments: &Arguments) -> Result<(bool, bool, bool), BuildError> {
     let ascii_case_insensitive = arguments.boolean("ascii_case_insensitive", false)?;
     let overlapping = arguments.boolean("overlapping", false)?;
     let leftmost = arguments.boolean("leftmost", false)?;
@@ -249,17 +252,20 @@ pub(super) fn str_normalize(expr: Expr, arguments: &Arguments) -> Result<Expr, B
 /// Python's `encode`, which dispatches on its required `encoding` to the method of Polars that
 /// writes hexadecimal or base64, and refuses any other word before it asks Polars.
 pub(super) fn str_encode(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    if arguments.get("encoding").is_none() {
-        return Err(BuildError::Missing {
-            parameter: "encoding".into(),
-        });
-    }
-    Ok(
-        match arguments.choice("encoding", STRING_ENCODING, "hex")? {
-            "base64" => expr.str().base64_encode(),
-            _ => expr.str().hex_encode(),
-        },
-    )
+    Ok(match transfer_encoding(arguments)? {
+        TransferEncoding::Base64 => expr.str().base64_encode(),
+        TransferEncoding::Hex => expr.str().hex_encode(),
+    })
+}
+
+/// As Python's `decode` takes its arguments: `strict`, which refuses a value that the encoding
+/// does not read where it is true, is true where it is not given.
+pub(super) fn str_decode(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let strict = arguments.boolean("strict", true)?;
+    Ok(match transfer_encoding(arguments)? {
+        TransferEncoding::Base64 => expr.str().base64_decode(strict),
+        TransferEncoding::Hex => expr.str().hex_decode(strict),
+    })
 }
 
 /// The value at the path, a string literal, as Python's `json_path_match` takes it.

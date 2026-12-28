@@ -1191,7 +1191,7 @@
     },
     {
       "name": "overlapping-is-not-leftmost",
-      "statement": "`str.extract_many` and `str.find_many` take not both `overlapping=True` and `leftmost=True`. Set one and remove the other."
+      "statement": "`str.extract_many`, `str.find_many` and `bin.find_many` take not both `overlapping=True` and `leftmost=True`. Set one and remove the other."
     },
     {
       "name": "parameter-takes-one-value",
@@ -1239,7 +1239,7 @@
     },
     {
       "name": "range-is-valid",
-      "statement": "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`; `hist` `0 <= bin_count <= 4294967295`. Correct the argument."
+      "statement": "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `bin.slice` `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`; `hist` `0 <= bin_count <= 4294967295`. Correct the argument."
     },
     {
       "name": "reader-reads-the-dtype",

@@ -43,6 +43,10 @@ fn sample() -> DataFrame {
             // Quantiles between 0 and 1, which a quantile takes.
             Series::new("q".into(), [0.1_f64, 0.5, 0.9]).into(),
             Series::new("s".into(), ["1d", "2d", "3d"]).into(),
+            cast("bn", DataType::String)
+                .cast(&DataType::Binary)
+                .expect("strings cast to bytes")
+                .into(),
             Series::new("f".into(), [true, false, true]).into(),
             // Two rows in a group of two and one in a group of one, so a value of one row is not
             // the length of every group.
@@ -264,6 +268,7 @@ fn receivers_of(entry: &Entry) -> Vec<&'static str> {
     let first: &[&str] = match entry.accepts().first() {
         Some(Dtypes::Boolean) => &["f"],
         Some(Dtypes::String) => &["s"],
+        Some(Dtypes::Binary) => &["bn"],
         Some(Dtypes::Datetime) => &["ts"],
         Some(Dtypes::Date) => &["d"],
         Some(Dtypes::Time) => &["tm"],
@@ -599,7 +604,8 @@ fn left_out_as_a_list_of_strings(param: &Param) -> Option<String> {
             "Expr.str.contains_any"
                 | "Expr.str.extract_many"
                 | "Expr.str.find_many"
-                | "Expr.str.replace_many",
+                | "Expr.str.replace_many"
+                | "Expr.bin.find_many",
             "patterns"
         ) | ("Expr.str.replace_many", "replace_with")
     )

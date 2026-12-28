@@ -5253,8 +5253,13 @@ mod tests {
                 };
                 let gives = gives.result.to_string();
                 let is_one = |class: Option<Representative>| class.is_some_and(|c| c.is_nested());
-                let of_patterns = matches!(id, "Expr.str.find_many" | "Expr.str.extract_many")
-                    && argument == Some(Representative::List(Inner::String));
+                let of_patterns = matches!(
+                    id,
+                    "Expr.str.find_many" | "Expr.str.extract_many" | "Expr.bin.find_many"
+                ) && matches!(
+                    argument,
+                    Some(Representative::List(Inner::String | Inner::Binary))
+                );
                 let row = found.entry(id).or_default();
                 row.makes |= !is_one(receiver)
                     && (of_patterns || !is_one(argument))
@@ -5287,6 +5292,7 @@ mod tests {
         // patterns.
         assert!(makes_a_collection(&["Expr.str.find_many"]));
         assert!(makes_a_collection(&["Expr.str.extract_many"]));
+        assert!(makes_a_collection(&["Expr.bin.find_many"]));
         // `col(text).str.extract_all(p)`, whose rows are keyed by no parameter, and `implode`.
         assert!(makes_a_collection(&["Expr.str.extract_all"]));
         assert!(makes_a_collection(&["Expr.implode"]));

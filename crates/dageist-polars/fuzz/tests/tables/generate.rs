@@ -15,7 +15,7 @@ use dageist_catalog::allowed::default_word;
 use dageist_catalog::allowed::table::{
     ContextLine, CountLine, DtypeKey, DtypeLine, ExpressionEnd, OptionLine, OptionValue, Outcome,
     Produces, Reason, ResultLength, TABLE_NAME_BEFORE_CLAUSE, coerces, later_expressions_of,
-    measured_classes, subject_of,
+    measured_classes, option_classes, subject_of,
 };
 use dageist_catalog::allowed::{
     Context, Nested, Outer, forbids_argument_of_classes, forbids_conversion, forbids_receiver,
@@ -460,13 +460,18 @@ fn companions(
         // A reinterpretation is given `signed`, which every numeric dtype takes, `Decimal` among
         // them, and which `dtype` is given in place of.
         ("Expr.reinterpret", _) => vec![("signed", Argument::Boolean(Some(true)))],
+        // The bytes of each value are read as `Int16`, which the two bytes of the sample's values
+        // fill. The option table holds each dtype.
+        ("Expr.bin.reinterpret", _) => vec![("dtype", Argument::Dtype(DataType::Int16))],
         ("Expr.replace" | "Expr.replace_strict", Some("old")) => vec![("new", replacing())],
         ("Expr.replace" | "Expr.replace_strict", Some("new")) => vec![("old", own())],
         // Polars casts the default and what replaces to their supertype, so each is tested with
         // the other of the dtype the argument has.
         ("Expr.replace_strict", Some("default")) => vec![("old", own())],
         // A slice that is tested for its length begins at an offset: the second character.
-        ("Expr.str.slice", Some("length")) => vec![("offset", expression(integer(1)))],
+        ("Expr.str.slice" | "Expr.bin.slice", Some("length")) => {
+            vec![("offset", expression(integer(1)))]
+        }
         ("Expr.slice" | "Expr.list.slice" | "Expr.arr.slice", Some("length")) => {
             vec![("offset", expression(integer(1)))]
         }
@@ -513,7 +518,7 @@ fn companions(
         ("Expr.list.gather_every", Some("offset")) => vec![("n", expression(integer(2)))],
         // An index out of bounds of a list or an array is a null, as it is of `gather`: the lists
         // of the sample have no third value, and the data decide whether an index is out of bounds.
-        ("Expr.list.get" | "Expr.arr.get" | "Expr.list.gather", _) => {
+        ("Expr.list.get" | "Expr.arr.get" | "Expr.list.gather" | "Expr.bin.get", _) => {
             vec![("null_on_oob", Argument::Boolean(Some(true)))]
         }
         // A window of a `Duration` is of the unit its key counts in: two rows of an integer of 32
@@ -1461,11 +1466,11 @@ fn context_plan(
 }
 
 /// Whether a key of the dtype cannot be cast to the dtype of the other table's key, as a `List`, an
-/// `Array` and a `Struct` are not numeric.
+/// `Array`, a `Struct` and a `Binary` are not numeric.
 const fn cannot_be_cast_to_a_key(dtype: &DataType) -> bool {
     matches!(
         dtype,
-        DataType::List(_) | DataType::Array(_, _) | DataType::Struct(_)
+        DataType::List(_) | DataType::Array(_, _) | DataType::Struct(_) | DataType::Binary
     )
 }
 
@@ -2019,9 +2024,10 @@ fn context_line(
         argument_dtype,
     );
     // Where the expression ends in a join key, the other table's key has the dtype the key has.
-    // Where it goes on, the key is cast to the dtype of the other, which a list, an array or a
-    // struct cannot be: such a key is no integer, and the call is measured as the end of the
-    // expression, with the other table's key the dtype the key has, as Polars joins on one.
+    // Where it goes on, the key is cast to the dtype of the other, which a list, an array, a
+    // struct or a binary value cannot be: such a key is no integer, and the call is measured as the
+    // end of the expression, with the other table's key the dtype the key has, as Polars joins on
+    // one.
     let in_a_join_key = matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight);
     let held = in_a_join_key.then(|| held_dtype(context, &*subject, &probe));
     let measured = match &held {
@@ -2195,10 +2201,12 @@ pub(super) struct OptionParameter {
     in_place_of: Option<&'static str>,
 }
 
-/// The classes a document can hold as a dtype, which a parameter of a dtype takes as its words.
-fn dtype_classes() -> Vec<Representative> {
-    Representative::MEASURED
-        .into_iter()
+/// The classes of `classes` that a document can hold as a dtype, which a parameter of a dtype
+/// takes as its words.
+fn document_classes(classes: &[Representative]) -> Vec<Representative> {
+    classes
+        .iter()
+        .copied()
         .filter(|class| {
             dageist_engine_contract::DocumentDtype::new(
                 class.example_dtype(),
@@ -2247,7 +2255,7 @@ pub(super) fn option_parameters(entry: &'static Entry) -> Vec<OptionParameter> {
                     .map(|word| ((*word).to_owned(), Argument::Choice((*word).to_owned())))
                     .collect(),
                 // The dtype a call gives is a word of its own, which the class names.
-                Kind::Dtype => dtype_classes()
+                Kind::Dtype => document_classes(option_classes(entry.id().as_str()))
                     .into_iter()
                     .map(|class| {
                         (

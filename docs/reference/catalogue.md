@@ -19,7 +19,7 @@ This table lists the families in the order that the step editor offers them. A s
 | Family | Title in the step editor | Entries |
 | --- | --- | --- |
 | [`Steps`](#steps) | Steps · select, filter, with_columns, join | 56 |
-| [`Rows`](#rows) | Rows · filter, gather, slice, shift, diff | 56 |
+| [`Rows`](#rows) | Rows · filter, gather, slice, shift, diff | 57 |
 | [`Order`](#order) | Order · sort, reverse, rank | 12 |
 | [`Cumulative`](#cumulative) | Cumulative | 5 |
 | [`Rolling`](#rolling) | Rolling · rolling_mean, rolling_std, ewm_mean | 26 |
@@ -31,15 +31,15 @@ This table lists the families in the order that the step editor offers them. A s
 | [`Temporal`](#temporal) | dt · year, truncate, offset_by, strftime | 45 |
 | [`Structs`](#structs) | struct · field, rename_fields, unnest | 8 |
 | [`Strings`](#strings) | str · to_lowercase, strip_chars, pad_start, replace | 17 |
-| [`Substrings`](#substrings) | str · slice, split, join, len_chars | 13 |
-| [`Search`](#search) | str · find, count_matches, extract | 9 |
+| [`Substrings`](#substrings) | str, bin · slice, split, join, len_chars, size | 17 |
+| [`Search`](#search) | str, bin · find, count_matches, extract | 11 |
 | [`Window`](#window) | Window | 1 |
 | [`Grouped`](#grouped) | Group by · having, agg | 15 |
-| [`Compare`](#compare) | Comparison · eq, is_between, is_in, contains | 23 |
+| [`Compare`](#compare) | Comparison · eq, is_between, is_in, contains | 26 |
 | [`Checks`](#checks) | Checks · is_nan, is_infinite, is_duplicated, is_unique | 12 |
 | [`Logic`](#logic) | Logic · and, or, not | 10 |
 | [`Nulls`](#nulls) | Nulls · fill_null, drop_nulls, null_count | 11 |
-| [`Conversion`](#conversion) | Conversion · cast, replace, str.strptime, to_physical | 19 |
+| [`Conversion`](#conversion) | Conversion · cast, replace, str.strptime, to_physical | 23 |
 | [`Names`](#names) | Names · alias, prefix, suffix | 10 |
 | [`Functions`](#functions) | Functions · col, lit, int_range, sum_horizontal | 51 |
 | [`Condition`](#condition) | Condition · when, then, otherwise | 7 |
@@ -133,6 +133,7 @@ The step editor shows this family as "Rows · filter, gather, slice, shift, diff
 | [`Expr.arr.slice`](../../crates/dageist-catalog/src/entries.rs) | `arr.slice(offset: expr[integer], length: expr[integer] = None, *, as_array: bool = False)` | `Array` | slice of each sub-array from offset |
 | [`Expr.arr.tail`](../../crates/dageist-catalog/src/entries.rs) | `arr.tail(n: expr[integer] = 5, *, as_array: bool = False)` | `Array` | last n values of each sub-array |
 | [`Expr.arr.unique`](../../crates/dageist-catalog/src/entries.rs) | `arr.unique(*, maintain_order: bool = False)` | `Array` | unique values of each sub-array |
+| [`Expr.bin.get`](../../crates/dageist-catalog/src/entries.rs) | `bin.get(index: expr[integer], *, null_on_oob: bool = False)` | `Binary` | byte at an index of each binary value, as a UInt8 |
 | [`Expr.bottom_k`](../../crates/dageist-catalog/src/entries.rs) | `bottom_k(k: expr[integer] = 5)` | `any` | the k smallest elements |
 | [`Expr.bottom_k_by`](../../crates/dageist-catalog/src/entries.rs) | `bottom_k_by(by: list[expr], k: expr[integer] = 5, *, reverse: bool \| list[bool] = False)` | `any` | the elements at the k smallest values of by |
 | [`Expr.diff`](../../crates/dageist-catalog/src/entries.rs) | `diff(n: expr[integer] = 1, null_behavior: Literal['ignore', 'drop'] = 'ignore')` | `numeric`, `temporal` | first discrete difference between values n slots apart |
@@ -208,8 +209,8 @@ The step editor shows this family as "Cumulative".
 | Entry | Signature | Accepts | Hint |
 | --- | --- | --- | --- |
 | [`Expr.cum_count`](../../crates/dageist-catalog/src/entries.rs) | `cum_count(*, reverse: bool = False)` | `any` | cumulative count of the non-null values |
-| [`Expr.cum_max`](../../crates/dageist-catalog/src/entries.rs) | `cum_max(*, reverse: bool = False)` | `numeric`, `temporal`, `String`, `Boolean` | cumulative maximum |
-| [`Expr.cum_min`](../../crates/dageist-catalog/src/entries.rs) | `cum_min(*, reverse: bool = False)` | `numeric`, `temporal`, `String`, `Boolean` | cumulative minimum |
+| [`Expr.cum_max`](../../crates/dageist-catalog/src/entries.rs) | `cum_max(*, reverse: bool = False)` | `numeric`, `temporal`, `String`, `Binary`, `Boolean` | cumulative maximum |
+| [`Expr.cum_min`](../../crates/dageist-catalog/src/entries.rs) | `cum_min(*, reverse: bool = False)` | `numeric`, `temporal`, `String`, `Binary`, `Boolean` | cumulative minimum |
 | [`Expr.cum_prod`](../../crates/dageist-catalog/src/entries.rs) | `cum_prod(*, reverse: bool = False)` | `numeric`, `Boolean` | cumulative product |
 | [`Expr.cum_sum`](../../crates/dageist-catalog/src/entries.rs) | `cum_sum(*, reverse: bool = False)` | `numeric`, `Boolean`, `Duration` | cumulative sum |
 
@@ -257,7 +258,7 @@ The step editor shows this family as "Arithmetic".
 | Entry | Signature | Accepts | Hint |
 | --- | --- | --- | --- |
 | [`Expr.abs`](../../crates/dageist-catalog/src/entries.rs) | `abs()` | `numeric`, `Duration` | absolute value |
-| [`Expr.add`](../../crates/dageist-catalog/src/entries.rs) | `add(other: expr)` | `numeric`, `String`, `Boolean`, `Datetime`, `Date`, `Duration` | addition: expr + other |
+| [`Expr.add`](../../crates/dageist-catalog/src/entries.rs) | `add(other: expr)` | `numeric`, `String`, `Binary`, `Boolean`, `Datetime`, `Date`, `Duration` | addition: expr + other |
 | [`Expr.clip`](../../crates/dageist-catalog/src/entries.rs) | `clip(lower_bound: expr = None, upper_bound: expr = None)` | `numeric`, `temporal` | values outside the bounds set to the boundary value |
 | [`Expr.floordiv`](../../crates/dageist-catalog/src/entries.rs) | `floordiv(other: expr)` | `numeric`, `Boolean` | integer division: expr // other |
 | [`Expr.mod`](../../crates/dageist-catalog/src/entries.rs) | `mod(other: expr)` | `numeric`, `Boolean` | modulus: expr % other |
@@ -335,8 +336,8 @@ The step editor shows this family as "Aggregation · sum, mean, min, max, count"
 | --- | --- | --- | --- |
 | [`Expr.all`](../../crates/dageist-catalog/src/entries.rs) | `all(*, ignore_nulls: bool = True)` | `numeric`, `Boolean` | true if all values are true |
 | [`Expr.any`](../../crates/dageist-catalog/src/entries.rs) | `any(*, ignore_nulls: bool = True)` | `numeric`, `Boolean` | true if any value is true |
-| [`Expr.approx_n_unique`](../../crates/dageist-catalog/src/entries.rs) | `approx_n_unique()` | `numeric`, `temporal`, `String`, `Boolean` | approximate count of unique values |
-| [`Expr.approx_quantile`](../../crates/dageist-catalog/src/entries.rs) | `approx_quantile(quantile: expr[numeric], *, method: Literal['auto', 'kll', 'req_lo', 'req_hi', 'req_both'] = 'auto', error: float = 0.001, error_tightness: Literal['empirical', 'formal'] = 'empirical')` | `numeric`, `temporal`, `String`, `Boolean` | approximate quantile value |
+| [`Expr.approx_n_unique`](../../crates/dageist-catalog/src/entries.rs) | `approx_n_unique()` | `numeric`, `temporal`, `String`, `Binary`, `Boolean` | approximate count of unique values |
+| [`Expr.approx_quantile`](../../crates/dageist-catalog/src/entries.rs) | `approx_quantile(quantile: expr[numeric], *, method: Literal['auto', 'kll', 'req_lo', 'req_hi', 'req_both'] = 'auto', error: float = 0.001, error_tightness: Literal['empirical', 'formal'] = 'empirical')` | `numeric`, `temporal`, `String`, `Binary`, `Boolean` | approximate quantile value |
 | [`Expr.arg_max`](../../crates/dageist-catalog/src/entries.rs) | `arg_max()` | `any` | index of a maximum value |
 | [`Expr.arg_min`](../../crates/dageist-catalog/src/entries.rs) | `arg_min()` | `any` | index of a minimum value |
 | [`Expr.arr.all`](../../crates/dageist-catalog/src/entries.rs) | `arr.all(*, ignore_nulls: bool = True)` | `Array` | true if all values of each sub-array are true |
@@ -377,15 +378,15 @@ The step editor shows this family as "Aggregation · sum, mean, min, max, count"
 | [`Expr.list.sum`](../../crates/dageist-catalog/src/entries.rs) | `list.sum()` | `List` | sum of each sub-list |
 | [`Expr.list.var`](../../crates/dageist-catalog/src/entries.rs) | `list.var(ddof: int = 1)` | `List` | variance of each sub-list |
 | [`Expr.lower_bound`](../../crates/dageist-catalog/src/entries.rs) | `lower_bound()` | `numeric`, `temporal` | lowest value possible for the dtype |
-| [`Expr.max`](../../crates/dageist-catalog/src/entries.rs) | `max()` | `numeric`, `temporal`, `String`, `Boolean` | maximum value |
+| [`Expr.max`](../../crates/dageist-catalog/src/entries.rs) | `max()` | `numeric`, `temporal`, `String`, `Binary`, `Boolean` | maximum value |
 | [`Expr.max_by`](../../crates/dageist-catalog/src/entries.rs) | `max_by(by: expr)` | `any` | value at the maximum of by |
 | [`Expr.mean`](../../crates/dageist-catalog/src/entries.rs) | `mean()` | `numeric`, `Boolean`, `temporal` | mean value |
 | [`Expr.median`](../../crates/dageist-catalog/src/entries.rs) | `median()` | `numeric`, `Boolean`, `temporal` | median value |
-| [`Expr.min`](../../crates/dageist-catalog/src/entries.rs) | `min()` | `numeric`, `temporal`, `String`, `Boolean` | minimum value |
+| [`Expr.min`](../../crates/dageist-catalog/src/entries.rs) | `min()` | `numeric`, `temporal`, `String`, `Binary`, `Boolean` | minimum value |
 | [`Expr.min_by`](../../crates/dageist-catalog/src/entries.rs) | `min_by(by: expr)` | `any` | value at the minimum of by |
 | [`Expr.n_unique`](../../crates/dageist-catalog/src/entries.rs) | `n_unique()` | `any` | number of unique values |
-| [`Expr.nan_max`](../../crates/dageist-catalog/src/entries.rs) | `nan_max()` | `numeric`, `temporal`, `String`, `Boolean` | maximum value, propagating NaN values |
-| [`Expr.nan_min`](../../crates/dageist-catalog/src/entries.rs) | `nan_min()` | `numeric`, `temporal`, `String`, `Boolean` | minimum value, propagating NaN values |
+| [`Expr.nan_max`](../../crates/dageist-catalog/src/entries.rs) | `nan_max()` | `numeric`, `temporal`, `String`, `Binary`, `Boolean` | maximum value, propagating NaN values |
+| [`Expr.nan_min`](../../crates/dageist-catalog/src/entries.rs) | `nan_min()` | `numeric`, `temporal`, `String`, `Binary`, `Boolean` | minimum value, propagating NaN values |
 | [`Expr.product`](../../crates/dageist-catalog/src/entries.rs) | `product()` | `numeric`, `Boolean` | product of the values |
 | [`Expr.quantile`](../../crates/dageist-catalog/src/entries.rs) | `quantile(quantile: expr[numeric], interpolation: Literal['nearest', 'higher', 'lower', 'midpoint', 'linear', 'equiprobable'] = 'nearest')` | `numeric`, `temporal` | quantile value |
 | [`Expr.skew`](../../crates/dageist-catalog/src/entries.rs) | `skew(*, bias: bool = True)` | `numeric`, `Boolean`, `temporal` | sample skewness |
@@ -493,17 +494,21 @@ The step editor shows this family as "str · to_lowercase, strip_chars, pad_star
 
 ### Substrings
 
-Methods that split or measure strings: `str.slice`, `str.head`, `str.split`, `str.join` and the lengths. They give a substring, a list of substrings, one string or a count.
+Methods that split or measure strings and binary values: `str.slice`, `str.head`, `str.split`, `str.join`, `bin.slice`, `bin.size` and the lengths. They give a part of a value, a list of parts, one string or a count.
 
-The step editor shows this family as "str · slice, split, join, len_chars".
+The step editor shows this family as "str, bin · slice, split, join, len_chars, size".
 
 | Entry | Signature | Accepts | Hint |
 | --- | --- | --- | --- |
 | [`Expr.arr.join`](../../crates/dageist-catalog/src/entries.rs) | `arr.join(separator: expr[String], *, ignore_nulls: bool = True)` | `Array` | string items of each sub-array joined with separator |
+| [`Expr.bin.head`](../../crates/dageist-catalog/src/entries.rs) | `bin.head(n: expr[integer] = 5)` | `Binary` | first n bytes of each binary value |
+| [`Expr.bin.size`](../../crates/dageist-catalog/src/entries.rs) | `bin.size(unit: Literal['b', 'kb', 'mb', 'gb', 'tb'] = 'b')` | `Binary` | number of bytes of each binary value, in unit |
+| [`Expr.bin.slice`](../../crates/dageist-catalog/src/entries.rs) | `bin.slice(offset: expr[integer], length: expr[integer] = None)` | `Binary` | part of each binary value from offset |
+| [`Expr.bin.tail`](../../crates/dageist-catalog/src/entries.rs) | `bin.tail(n: expr[integer] = 5)` | `Binary` | last n bytes of each binary value |
 | [`Expr.list.concat`](../../crates/dageist-catalog/src/entries.rs) | `list.concat(other: list[expr])` | `any` | each sub-list concatenated with the sub-lists of other |
 | [`Expr.list.join`](../../crates/dageist-catalog/src/entries.rs) | `list.join(separator: expr[String], *, ignore_nulls: bool = True)` | `List` | string items of each sub-list joined with separator |
 | [`Expr.str.head`](../../crates/dageist-catalog/src/entries.rs) | `str.head(n: expr)` | `String` | first n characters of each string |
-| [`Expr.str.join`](../../crates/dageist-catalog/src/entries.rs) | `str.join(delimiter: str = '', *, ignore_nulls: bool = True)` | `numeric`, `String`, `Boolean`, `Datetime`, `Date`, `Time` | all strings of the column concatenated into one, with delimiter between |
+| [`Expr.str.join`](../../crates/dageist-catalog/src/entries.rs) | `str.join(delimiter: str = '', *, ignore_nulls: bool = True)` | `numeric`, `String`, `Binary`, `Boolean`, `Datetime`, `Date`, `Time` | all strings of the column concatenated into one, with delimiter between |
 | [`Expr.str.json_path_match`](../../crates/dageist-catalog/src/entries.rs) | `str.json_path_match(json_path: str)` | `String` | first match of json_path in each JSON string, cast to String |
 | [`Expr.str.len_bytes`](../../crates/dageist-catalog/src/entries.rs) | `str.len_bytes()` | `String` | length of each string in bytes |
 | [`Expr.str.len_chars`](../../crates/dageist-catalog/src/entries.rs) | `str.len_chars()` | `String` | length of each string in characters |
@@ -515,13 +520,15 @@ The step editor shows this family as "str · slice, split, join, len_chars".
 
 ### Search
 
-Methods that search a string with a pattern, such as `str.find`, `str.count_matches` and `str.extract`. Each method takes the pattern. They give the index of a match, the count of the matches or the matched substring.
+Methods that search a string or a binary value with a pattern, such as `str.find`, `str.count_matches`, `str.extract` and `bin.find`. Each method takes what it searches for. They give the index of a match, the count of the matches or the matched substring.
 
-The step editor shows this family as "str · find, count_matches, extract".
+The step editor shows this family as "str, bin · find, count_matches, extract".
 
 | Entry | Signature | Accepts | Hint |
 | --- | --- | --- | --- |
 | [`Expr.arr.count_matches`](../../crates/dageist-catalog/src/entries.rs) | `arr.count_matches(element: expr)` | `Array` | number of occurrences of element in each sub-array |
+| [`Expr.bin.find`](../../crates/dageist-catalog/src/entries.rs) | `bin.find(literal: expr[Binary, String])` | `Binary` | byte offset of the first match of literal, null if it is not found |
+| [`Expr.bin.find_many`](../../crates/dageist-catalog/src/entries.rs) | `bin.find_many(patterns: expr[List], *, ascii_case_insensitive: bool = False, overlapping: bool = False, leftmost: bool = False)` | `Binary` | List of the byte offsets at which each match of patterns starts |
 | [`Expr.list.count_matches`](../../crates/dageist-catalog/src/entries.rs) | `list.count_matches(element: expr)` | `List` | number of occurrences of element in each sub-list |
 | [`Expr.str.count_matches`](../../crates/dageist-catalog/src/entries.rs) | `str.count_matches(pattern: pattern, *, literal: bool = False)` | `String` | number of non-overlapping matches of pattern in each string |
 | [`Expr.str.extract`](../../crates/dageist-catalog/src/entries.rs) | `str.extract(pattern: pattern, group_index: int = 1)` | `String` | capture group group_index of pattern in each string |
@@ -574,22 +581,25 @@ The step editor shows this family as "Comparison · eq, is_between, is_in, conta
 | Entry | Signature | Accepts | Hint |
 | --- | --- | --- | --- |
 | [`Expr.arr.contains`](../../crates/dageist-catalog/src/entries.rs) | `arr.contains(item: expr, *, nulls_equal: bool = True)` | `Array` | true where the sub-array contains item |
+| [`Expr.bin.contains`](../../crates/dageist-catalog/src/entries.rs) | `bin.contains(literal: expr[Binary, String])` | `Binary` | true where the binary value contains literal |
+| [`Expr.bin.ends_with`](../../crates/dageist-catalog/src/entries.rs) | `bin.ends_with(suffix: expr[Binary, String])` | `Binary` | true where the binary value ends with suffix |
+| [`Expr.bin.starts_with`](../../crates/dageist-catalog/src/entries.rs) | `bin.starts_with(prefix: expr[Binary, String])` | `Binary` | true where the binary value starts with prefix |
 | [`Expr.eq`](../../crates/dageist-catalog/src/entries.rs) | `eq(other: expr)` | `any` | true where expr == other |
 | [`Expr.eq_missing`](../../crates/dageist-catalog/src/entries.rs) | `eq_missing(other: expr)` | `any` | true where expr == other, with null equal to null |
-| [`Expr.ge`](../../crates/dageist-catalog/src/entries.rs) | `ge(other: expr)` | `numeric`, `temporal`, `String`, `Boolean` | true where expr >= other |
-| [`Expr.gt`](../../crates/dageist-catalog/src/entries.rs) | `gt(other: expr)` | `numeric`, `temporal`, `String`, `Boolean` | true where expr > other |
-| [`Expr.is_between`](../../crates/dageist-catalog/src/entries.rs) | `is_between(lower_bound: expr, upper_bound: expr, closed: Literal['both', 'left', 'right', 'none'] = 'both')` | `numeric`, `temporal`, `String`, `Boolean` | true where the value is between lower_bound and upper_bound |
+| [`Expr.ge`](../../crates/dageist-catalog/src/entries.rs) | `ge(other: expr)` | `numeric`, `temporal`, `String`, `Binary`, `Boolean` | true where expr >= other |
+| [`Expr.gt`](../../crates/dageist-catalog/src/entries.rs) | `gt(other: expr)` | `numeric`, `temporal`, `String`, `Binary`, `Boolean` | true where expr > other |
+| [`Expr.is_between`](../../crates/dageist-catalog/src/entries.rs) | `is_between(lower_bound: expr, upper_bound: expr, closed: Literal['both', 'left', 'right', 'none'] = 'both')` | `numeric`, `temporal`, `String`, `Binary`, `Boolean` | true where the value is between lower_bound and upper_bound |
 | [`Expr.is_close`](../../crates/dageist-catalog/src/entries.rs) | `is_close(other: expr, *, abs_tol: float = 0.0, rel_tol: float = 1e-09, nans_equal: bool = False)` | `numeric`, `temporal`, `Boolean` | true where the value is close to other |
 | [`Expr.is_in`](../../crates/dageist-catalog/src/entries.rs) | `is_in(other: expr, *, nulls_equal: bool = False)` | `any` | true where the value is in other |
 | [`Expr.is_not_null`](../../crates/dageist-catalog/src/entries.rs) | `is_not_null()` | `any` | true where the value is not null |
 | [`Expr.is_null`](../../crates/dageist-catalog/src/entries.rs) | `is_null()` | `any` | true where the value is null |
-| [`Expr.le`](../../crates/dageist-catalog/src/entries.rs) | `le(other: expr)` | `numeric`, `temporal`, `String`, `Boolean` | true where expr <= other |
+| [`Expr.le`](../../crates/dageist-catalog/src/entries.rs) | `le(other: expr)` | `numeric`, `temporal`, `String`, `Binary`, `Boolean` | true where expr <= other |
 | [`Expr.list.contains`](../../crates/dageist-catalog/src/entries.rs) | `list.contains(item: expr, *, nulls_equal: bool = True)` | `List` | true where the sub-list contains item |
 | [`Expr.list.set_difference`](../../crates/dageist-catalog/src/entries.rs) | `list.set_difference(other: expr)` | `List` | set difference of the elements of each sub-list and other |
 | [`Expr.list.set_intersection`](../../crates/dageist-catalog/src/entries.rs) | `list.set_intersection(other: expr)` | `List` | set intersection of the elements of each sub-list and other |
 | [`Expr.list.set_symmetric_difference`](../../crates/dageist-catalog/src/entries.rs) | `list.set_symmetric_difference(other: expr)` | `List` | set symmetric difference of the elements of each sub-list and other |
 | [`Expr.list.set_union`](../../crates/dageist-catalog/src/entries.rs) | `list.set_union(other: expr)` | `List` | set union of the elements of each sub-list and other |
-| [`Expr.lt`](../../crates/dageist-catalog/src/entries.rs) | `lt(other: expr)` | `numeric`, `temporal`, `String`, `Boolean` | true where expr < other |
+| [`Expr.lt`](../../crates/dageist-catalog/src/entries.rs) | `lt(other: expr)` | `numeric`, `temporal`, `String`, `Binary`, `Boolean` | true where expr < other |
 | [`Expr.ne`](../../crates/dageist-catalog/src/entries.rs) | `ne(other: expr)` | `any` | true where expr != other |
 | [`Expr.ne_missing`](../../crates/dageist-catalog/src/entries.rs) | `ne_missing(other: expr)` | `any` | true where expr != other, with null equal to null |
 | [`Expr.str.contains`](../../crates/dageist-catalog/src/entries.rs) | `str.contains(pattern: pattern, *, literal: bool = False, strict: bool = True)` | `String` | true where the string contains a match of pattern |
@@ -667,13 +677,17 @@ The step editor shows this family as "Conversion · cast, replace, str.strptime,
 | --- | --- | --- | --- |
 | [`Expr.arr.to_list`](../../crates/dageist-catalog/src/entries.rs) | `arr.to_list()` | `Array` | List column with the same inner dtype as the Array |
 | [`Expr.arr.to_struct`](../../crates/dageist-catalog/src/entries.rs) | `arr.to_struct(fields: list[str] = None)` | `Array` | Struct with a field for each element of the Array |
+| [`Expr.bin.decode`](../../crates/dageist-catalog/src/entries.rs) | `bin.decode(encoding: Literal['hex', 'base64'], *, strict: bool = True)` | `Binary` | each binary value decoded from hex or base64 |
+| [`Expr.bin.encode`](../../crates/dageist-catalog/src/entries.rs) | `bin.encode(encoding: Literal['hex', 'base64'])` | `Binary` | each binary value encoded as a hex or base64 string |
+| [`Expr.bin.reinterpret`](../../crates/dageist-catalog/src/entries.rs) | `bin.reinterpret(*, dtype: dtype, endianness: Literal['little', 'big'] = 'little')` | `Binary` | the bytes of each binary value reinterpreted as a numeric or temporal dtype, null where the size differs |
 | [`Expr.cast`](../../crates/dageist-catalog/src/entries.rs) | `cast(dtype: dtype, *, strict: bool = True, wrap_numerical: bool = False)` | `any` | values cast to another dtype |
 | [`Expr.hash`](../../crates/dageist-catalog/src/entries.rs) | `hash(seed: int = 0)` | `any` | hash value of each element, a UInt64 |
 | [`Expr.list.to_array`](../../crates/dageist-catalog/src/entries.rs) | `list.to_array(width: int)` | `List` | Array column of the given width, with the same inner dtype as the List |
 | [`Expr.list.to_struct`](../../crates/dageist-catalog/src/entries.rs) | `list.to_struct(fields: list[str])` | `List` | Struct of the first values of each sub-list, named by fields |
 | [`Expr.reinterpret`](../../crates/dageist-catalog/src/entries.rs) | `reinterpret(*, signed: bool = None, dtype: dtype = None)` | `numeric` | underlying bits reinterpreted as a signed or unsigned integer, float or decimal |
-| [`Expr.replace`](../../crates/dageist-catalog/src/entries.rs) | `replace(old: expr, new: expr = NO_DEFAULT)` | `numeric`, `temporal`, `String`, `Boolean`, `List`, `Array`, `Struct` | values replaced by others of the same dtype |
-| [`Expr.replace_strict`](../../crates/dageist-catalog/src/entries.rs) | `replace_strict(old: expr, new: expr = NO_DEFAULT, *, default: expr = NO_DEFAULT, return_dtype: dtype = None)` | `numeric`, `temporal`, `String`, `Boolean`, `List`, `Array`, `Struct` | all values replaced by different values |
+| [`Expr.replace`](../../crates/dageist-catalog/src/entries.rs) | `replace(old: expr, new: expr = NO_DEFAULT)` | `numeric`, `temporal`, `String`, `Binary`, `Boolean`, `List`, `Array`, `Struct` | values replaced by others of the same dtype |
+| [`Expr.replace_strict`](../../crates/dageist-catalog/src/entries.rs) | `replace_strict(old: expr, new: expr = NO_DEFAULT, *, default: expr = NO_DEFAULT, return_dtype: dtype = None)` | `numeric`, `temporal`, `String`, `Binary`, `Boolean`, `List`, `Array`, `Struct` | all values replaced by different values |
+| [`Expr.str.decode`](../../crates/dageist-catalog/src/entries.rs) | `str.decode(encoding: Literal['hex', 'base64'], *, strict: bool = True)` | `String` | each string decoded from hex or base64 to a binary value |
 | [`Expr.str.encode`](../../crates/dageist-catalog/src/entries.rs) | `str.encode(encoding: Literal['hex', 'base64'])` | `String` | each string encoded as hex or base64 |
 | [`Expr.str.from_code_point`](../../crates/dageist-catalog/src/entries.rs) | `str.from_code_point()` | `integer` | string of one character for each integer Unicode code point |
 | [`Expr.str.json_decode`](../../crates/dageist-catalog/src/entries.rs) | `str.json_decode(dtype: dtype)` | `String` | value of each JSON string as dtype; each string must hold one JSON value |
@@ -814,7 +828,7 @@ What an entry is applied to.
 | Applies to | Entries | Description |
 | --- | --- | --- |
 | [`Condition`](../../crates/dageist-catalog/src/lib.rs) | 7 | A call of a `when-then-otherwise` expression: `when`, `then` or `otherwise`. The call begins, continues or ends the condition. Of these calls, `otherwise` alone gives an expression. |
-| [`Expression`](../../crates/dageist-catalog/src/lib.rs) | 378 | A method of an expression, such as `shift`. The methods of the namespaces of an expression are included, such as `dt.offset_by`. |
+| [`Expression`](../../crates/dageist-catalog/src/lib.rs) | 392 | A method of an expression, such as `shift`. The methods of the namespaces of an expression are included, such as `dt.offset_by`. |
 | [`Frame`](../../crates/dageist-catalog/src/lib.rs) | 56 | A method of a `LazyFrame`, or a function of tables such as `polars.concat`, which begins a step on a table. It gives a `LazyFrame`, or a `LazyGroupBy` as `group_by`, `rolling` and `group_by_dynamic` do. A `Grouped` call finishes the `LazyGroupBy`. |
 | [`Function`](../../crates/dageist-catalog/src/lib.rs) | 51 | A function that makes an expression from its arguments, such as `col`. |
 | [`Grouped`](../../crates/dageist-catalog/src/lib.rs) | 15 | A method of the `LazyGroupBy` that a call that groups gives, such as `group_by`. `having` filters the groups. `agg`, its shortcuts, `head` and `tail` finish the `LazyGroupBy`. The call comes after the call that groups, which begins its step. |
@@ -829,6 +843,7 @@ A dtype group: the Polars dtypes that an entry takes for an expression.
 | --- | --- | --- | --- |
 | [`Any`](../../crates/dageist-catalog/src/lib.rs) | `any` | every dtype | Every dtype. |
 | [`Array`](../../crates/dageist-catalog/src/lib.rs) | `Array` | fixed-width arrays of one inner dtype | `Array`, of any inner dtype and any width. |
+| [`Binary`](../../crates/dageist-catalog/src/lib.rs) | `Binary` | binary values: strings of bytes | `Binary`. |
 | [`Boolean`](../../crates/dageist-catalog/src/lib.rs) | `Boolean` | the values True and False | `Boolean`. |
 | [`Date`](../../crates/dageist-catalog/src/lib.rs) | `Date` | days since the Unix epoch | `Date`. |
 | [`Datetime`](../../crates/dageist-catalog/src/lib.rs) | `Datetime` | naive or time-zone-aware, with a time unit | `Datetime`. |
@@ -900,7 +915,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | --- | --- | --- |
 | [`Deprecated`](../../crates/dageist-catalog/src/left_out.rs) | 2 | Polars marks the item deprecated. |
 | [`NeverOffered`](../../crates/dageist-catalog/src/left_out.rs) | 110 | The item is not an operation that a step can use. It always raises an error, is Python's syntax for an operation with its own entry, returns its input, sets state of the Python process, gives several tables, or runs, reads or shows a query or an expression. The host runs, reads and shows queries and expressions itself. The comment before `LEFT_OUT` gives the reason for each item. |
-| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 47 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
+| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 33 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
 | [`PythonObject`](../../crates/dageist-catalog/src/left_out.rs) | 10 | The item needs an object that exists in Python alone, such as a pyarrow dataset or a Delta table. |
 | [`TakesPythonFunction`](../../crates/dageist-catalog/src/left_out.rs) | 19 | A parameter takes a Python function. The item belongs to the custom expression language, and not to an entry. |
 
@@ -938,19 +953,6 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`Expr.__xor__`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`Expr.arr.agg`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.arr.eval`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`Expr.bin.contains`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`Expr.bin.decode`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`Expr.bin.encode`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`Expr.bin.ends_with`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`Expr.bin.find`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`Expr.bin.find_many`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`Expr.bin.get`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`Expr.bin.head`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`Expr.bin.reinterpret`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`Expr.bin.size`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`Expr.bin.slice`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`Expr.bin.starts_with`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`Expr.bin.tail`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.bin_intervals`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.bin_quantiles`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.bin_ranks`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
@@ -1009,7 +1011,6 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`Expr.qcut`](../../crates/dageist-catalog/src/left_out.rs) | `Deprecated` |
 | [`Expr.rolling`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.rolling_map`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
-| [`Expr.str.decode`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.struct.eval`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.struct.with_fields`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`LazyFrame.__contains__`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |

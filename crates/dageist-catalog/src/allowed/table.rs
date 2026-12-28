@@ -774,14 +774,16 @@ pub fn has_a_subject(entry: &catalog::Entry) -> bool {
 /// given to the elements. `to_physical` gives the elements of a list or an array the dtype Polars
 /// stores them as, which is another for a `Date` or a `Datetime` than for an integer. The
 /// business-day calls are here too: their holidays are a list of dates, and Polars refuses a list
-/// of any other inner dtype. A test that runs Polars on every class holds this list to the methods
+/// of any other inner dtype. So is `bin.find_many`, whose patterns are a list of `Binary` or of
+/// `String`. A test that runs Polars on every class holds this list to the methods
 /// that need it: a method that is not here judges a list or an array as the class that stands for
 /// it does, and one that is here is measured on [`CORE_NESTED`] as well.
-pub const SENSITIVE: [&str; 49] = [
+pub const SENSITIVE: [&str; 50] = [
     "Expr.add",
     "Expr.and_",
     "Expr.append",
     "Expr.approx_quantile",
+    "Expr.bin.find_many",
     "Expr.cast",
     "Expr.diff",
     "Expr.dt.add_business_days",
@@ -939,6 +941,19 @@ pub fn measured_classes(entry: &str) -> &'static [Representative] {
         &Representative::ALL
     } else if SENSITIVE.contains(&entry) {
         &MEASURED_AND_CORE
+    } else {
+        &Representative::MEASURED
+    }
+}
+
+/// The classes whose dtypes the options of a parameter of `entry` that holds a dtype are measured
+/// on, those of them that a document writes. `bin.reinterpret` is measured on every class, since
+/// Polars refuses it a `List` of every inner dtype and the walk reads a dtype word by its own
+/// class.
+#[must_use]
+pub fn option_classes(entry: &str) -> &'static [Representative] {
+    if entry == "Expr.bin.reinterpret" {
+        &Representative::ALL
     } else {
         &Representative::MEASURED
     }
@@ -1111,26 +1126,26 @@ pub fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
 /// The options that no line of the option table is measured for, because what Polars does with
 /// them is for the data to say, or for the walk to refuse: `gather` and `get` refuse an index out
 /// of bounds of what they follow, which a table of no rows has for every index, unless
-/// `null_on_oob` is set, and so do `list.gather`, `list.get` and `arr.get`, for the lists of the
-/// sample are shorter than some indices. `as_array` of `arr.head`, `arr.tail` and `arr.slice`
-/// makes an array of a width that the integer literals and the width of the array decide, which
-/// Polars takes from the expressions as written, refuses a column for and panics on where one is a
-/// calculation, so the rule `array-cut-is-of-a-constant` refuses those. `strict` of the methods
-/// that parse a string as a temporal value or an integer is whether a string that does not parse
-/// is refused or is a null, which the strings of the rows decide: the tables measure those methods
-/// with it unset, as they measure the strings of the sample, which parse as none of them. `method`
-/// and `propagate_nans` of `corr` are read with the pair it is given: the tables measure an option
-/// of a function that coerces its expressions beside the first's own dtype, which says nothing of a
-/// first beside another, so the walk reads the pairs, and for `spearman`, which ranks each
-/// expression, lifts what only a pair of `pearson` refuses. `week_mask` of the business-day calls
-/// is a list of seven Booleans, not one Boolean: it is no option of the table, and the walk reads
-/// it. `roll` of `add_business_days` is what a `Date` that is no business day gives, and `raise`
-/// refuses it at execution: a date of the sample is a Sunday, so the tables measure the call with
-/// `forward`, which the dates do not decide. `with_replacement` of `sample` and of `list.sample`
-/// is set where the tables measure the call, as a table of no rows has no value for a sample
-/// without replacement to take, which Polars refuses; the walk allows the call either way, and the
-/// rows decide which a count is.
-pub const NOT_MEASURED: [(&str, &str); 21] = [
+/// `null_on_oob` is set, and so do `list.gather`, `list.get`, `arr.get` and `bin.get`, for the
+/// lists and the binary values of the sample are shorter than some indices. `as_array` of
+/// `arr.head`, `arr.tail` and `arr.slice` makes an array of a width that the integer literals and
+/// the width of the array decide, which Polars takes from the expressions as written, refuses a
+/// column for and panics on where one is a calculation, so the rule `array-cut-is-of-a-constant`
+/// refuses those. `strict` of the methods that parse a string as a temporal value or an integer is
+/// whether a string that does not parse is refused or is a null, which the strings of the rows
+/// decide: the tables measure those methods with it unset, as they measure the strings of the
+/// sample, which parse as none of them. `method` and `propagate_nans` of `corr` are read with the
+/// pair it is given: the tables measure an option of a function that coerces its expressions beside
+/// the first's own dtype, which says nothing of a first beside another, so the walk reads the
+/// pairs, and for `spearman`, which ranks each expression, lifts what only a pair of `pearson`
+/// refuses. `week_mask` of the business-day calls is a list of seven Booleans, not one Boolean: it
+/// is no option of the table, and the walk reads it. `roll` of `add_business_days` is what a `Date`
+/// that is no business day gives, and `raise` refuses it at execution: a date of the sample is a
+/// Sunday, so the tables measure the call with `forward`, which the dates do not decide.
+/// `with_replacement` of `sample` and of `list.sample` is set where the tables measure the call, as
+/// a table of no rows has no value for a sample without replacement to take, which Polars refuses;
+/// the walk allows the call either way, and the rows decide which a count is.
+pub const NOT_MEASURED: [(&str, &str); 22] = [
     ("Expr.sample", "with_replacement"),
     ("Expr.list.sample", "with_replacement"),
     ("polars.corr", "method"),
@@ -1145,6 +1160,7 @@ pub const NOT_MEASURED: [(&str, &str); 21] = [
     ("Expr.list.gather", "null_on_oob"),
     ("Expr.list.get", "null_on_oob"),
     ("Expr.arr.get", "null_on_oob"),
+    ("Expr.bin.get", "null_on_oob"),
     ("Expr.arr.head", "as_array"),
     ("Expr.arr.slice", "as_array"),
     ("Expr.arr.tail", "as_array"),

@@ -3,6 +3,7 @@
 mod accepts;
 mod arguments;
 mod asof;
+mod binary;
 mod build;
 mod builder_census;
 mod business_days;

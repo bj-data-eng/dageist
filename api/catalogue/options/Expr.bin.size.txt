@@ -1,0 +1,11 @@
+= measured
+* - Binary | unit=b | refused rows: invalid series dtype: expected `Binary`, got `{r}` for series with name `a`
+* - Binary | unit=gb | refused rows: invalid series dtype: expected `Binary`, got `{r}` for series with name `a`
+* - Binary | unit=kb | refused rows: invalid series dtype: expected `Binary`, got `{r}` for series with name `a`
+* - Binary | unit=mb | refused rows: invalid series dtype: expected `Binary`, got `{r}` for series with name `a`
+* - Binary | unit=tb | refused rows: invalid series dtype: expected `Binary`, got `{r}` for series with name `a`
+Binary | unit=b | allowed UInt32 many
+Binary | unit=gb | allowed Float64 many
+Binary | unit=kb | allowed Float64 many
+Binary | unit=mb | allowed Float64 many
+Binary | unit=tb | allowed Float64 many

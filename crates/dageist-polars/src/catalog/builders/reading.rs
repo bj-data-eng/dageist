@@ -2,6 +2,7 @@
 //! and floats, the names and the lists that the builders take.
 
 use super::super::{Argument, Arguments, BuildError, PatternMeans, backend_error};
+use dageist_catalog::choices::TRANSFER_ENCODING;
 use dageist_catalog::{Entry, Kind, KindName, Writes};
 use polars::prelude::{DataType, Expr, PolarsError, col, lit};
 
@@ -226,6 +227,29 @@ pub(super) fn optional_dtype(
         Some(Argument::Dtype(dtype)) => Ok(Some(dtype.clone())),
         Some(other) => Err(Arguments::wrong(parameter, KindName::Dtype.name(), other)),
     }
+}
+
+/// The encoding that `decode` and `encode` of `str` and `bin` are given, Python's
+/// `TransferEncoding`.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum TransferEncoding {
+    Hex,
+    Base64,
+}
+
+/// The word of `encoding`, which Python's signature requires.
+pub(super) fn transfer_encoding(arguments: &Arguments) -> Result<TransferEncoding, BuildError> {
+    if arguments.get("encoding").is_none() {
+        return Err(BuildError::Missing {
+            parameter: "encoding".into(),
+        });
+    }
+    Ok(
+        match arguments.choice("encoding", TRANSFER_ENCODING, "hex")? {
+            "base64" => TransferEncoding::Base64,
+            _ => TransferEncoding::Hex,
+        },
+    )
 }
 
 /// The integer given for the required `parameter` as an `i32`, as Python's binding takes it.

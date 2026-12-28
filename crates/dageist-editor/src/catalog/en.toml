@@ -45,10 +45,10 @@ title = "struct · field, rename_fields, unnest"
 title = "str · to_lowercase, strip_chars, pad_start, replace"
 
 [families.substrings]
-title = "str · slice, split, join, len_chars"
+title = "str, bin · slice, split, join, len_chars, size"
 
 [families.search]
-title = "str · find, count_matches, extract"
+title = "str, bin · find, count_matches, extract"
 
 [families.window]
 title = "Window"
@@ -121,6 +121,10 @@ hint = "a time delta, with a time unit"
 [dtypes.String]
 name = "String"
 hint = "UTF-8 strings"
+
+[dtypes.Binary]
+name = "Binary"
+hint = "binary values: strings of bytes"
 
 [dtypes.Boolean]
 name = "Boolean"
@@ -4531,6 +4535,157 @@ hint = "cumulative product"
 name = "reverse"
 hint = "reverse the operation"
 
+[entries."Expr.bin.contains"]
+name = "bin.contains"
+hint = "true where the binary value contains literal"
+
+[entries."Expr.bin.contains".parameters.literal]
+name = "literal"
+hint = "binary value to search for"
+
+[entries."Expr.bin.decode"]
+name = "bin.decode"
+hint = "each binary value decoded from hex or base64"
+
+[entries."Expr.bin.decode".parameters.encoding]
+name = "encoding"
+hint = "encoding of the values, hex or base64"
+
+[entries."Expr.bin.decode".parameters.encoding.choices]
+hex = "hex"
+base64 = "base64"
+
+[entries."Expr.bin.decode".parameters.strict]
+name = "strict"
+hint = "raise an error if a value is not in the encoding, instead of a null"
+
+[entries."Expr.bin.encode"]
+name = "bin.encode"
+hint = "each binary value encoded as a hex or base64 string"
+
+[entries."Expr.bin.encode".parameters.encoding]
+name = "encoding"
+hint = "encoding to apply, hex or base64"
+
+[entries."Expr.bin.encode".parameters.encoding.choices]
+hex = "hex"
+base64 = "base64"
+
+[entries."Expr.bin.ends_with"]
+name = "bin.ends_with"
+hint = "true where the binary value ends with suffix"
+
+[entries."Expr.bin.ends_with".parameters.suffix]
+name = "suffix"
+hint = "binary suffix to check for"
+
+[entries."Expr.bin.find"]
+name = "bin.find"
+hint = "byte offset of the first match of literal, null if it is not found"
+
+[entries."Expr.bin.find".parameters.literal]
+name = "literal"
+hint = "binary value to search for"
+
+[entries."Expr.bin.find_many"]
+name = "bin.find_many"
+hint = "List of the byte offsets at which each match of patterns starts"
+
+[entries."Expr.bin.find_many".parameters.patterns]
+name = "patterns"
+hint = "binary or string patterns to search for"
+
+[entries."Expr.bin.find_many".parameters.ascii_case_insensitive]
+name = "ascii_case_insensitive"
+hint = "match ASCII letters a-z and A-Z without regard to case"
+
+[entries."Expr.bin.find_many".parameters.overlapping]
+name = "overlapping"
+hint = "allow matches to overlap"
+
+[entries."Expr.bin.find_many".parameters.leftmost]
+name = "leftmost"
+hint = "use the leftmost match where matches overlap"
+
+[entries."Expr.bin.get"]
+name = "bin.get"
+hint = "byte at an index of each binary value, as a UInt8"
+
+[entries."Expr.bin.get".parameters.index]
+name = "index"
+hint = "index of the byte; negative indexing is supported"
+
+[entries."Expr.bin.get".parameters.null_on_oob]
+name = "null_on_oob"
+hint = "null for an out-of-bounds index instead of an error"
+
+[entries."Expr.bin.head"]
+name = "bin.head"
+hint = "first n bytes of each binary value"
+
+[entries."Expr.bin.head".parameters.n]
+name = "n"
+hint = "number of bytes to keep; a negative n drops bytes from the end"
+
+[entries."Expr.bin.reinterpret"]
+name = "bin.reinterpret"
+hint = "the bytes of each binary value reinterpreted as a numeric or temporal dtype, null where the size differs"
+
+[entries."Expr.bin.reinterpret".parameters.dtype]
+name = "dtype"
+hint = "numeric or temporal dtype to reinterpret the bytes as"
+
+[entries."Expr.bin.reinterpret".parameters.endianness]
+name = "endianness"
+hint = "byte order of the values"
+
+[entries."Expr.bin.reinterpret".parameters.endianness.choices]
+little = "little"
+big = "big"
+
+[entries."Expr.bin.size"]
+name = "bin.size"
+hint = "number of bytes of each binary value, in unit"
+
+[entries."Expr.bin.size".parameters.unit]
+name = "unit"
+hint = "unit of the size, a power of 1024 bytes"
+
+[entries."Expr.bin.size".parameters.unit.choices]
+b = "b"
+kb = "kb"
+mb = "mb"
+gb = "gb"
+tb = "tb"
+
+[entries."Expr.bin.slice"]
+name = "bin.slice"
+hint = "part of each binary value from offset"
+
+[entries."Expr.bin.slice".parameters.offset]
+name = "offset"
+hint = "start index in bytes; negative indexing is supported"
+
+[entries."Expr.bin.slice".parameters.length]
+name = "length"
+hint = "length of the slice in bytes"
+
+[entries."Expr.bin.starts_with"]
+name = "bin.starts_with"
+hint = "true where the binary value starts with prefix"
+
+[entries."Expr.bin.starts_with".parameters.prefix]
+name = "prefix"
+hint = "binary prefix to check for"
+
+[entries."Expr.bin.tail"]
+name = "bin.tail"
+hint = "last n bytes of each binary value"
+
+[entries."Expr.bin.tail".parameters.n]
+name = "n"
+hint = "number of bytes to keep; a negative n drops bytes from the start"
+
 [entries."Expr.bitwise_and"]
 name = "bitwise_and"
 hint = "aggregation of bitwise ANDs over the values"
@@ -5868,6 +6023,22 @@ NFC = "NFC"
 NFKC = "NFKC"
 NFD = "NFD"
 NFKD = "NFKD"
+
+[entries."Expr.str.decode"]
+name = "str.decode"
+hint = "each string decoded from hex or base64 to a binary value"
+
+[entries."Expr.str.decode".parameters.encoding]
+name = "encoding"
+hint = "encoding of the values, hex or base64"
+
+[entries."Expr.str.decode".parameters.encoding.choices]
+hex = "hex"
+base64 = "base64"
+
+[entries."Expr.str.decode".parameters.strict]
+name = "strict"
+hint = "raise an error if a value is not in the encoding, instead of a null"
 
 [entries."Expr.str.encode"]
 name = "str.encode"

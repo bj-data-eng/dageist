@@ -361,9 +361,9 @@ pub enum Rule {
     PatternIsValid,
     /// A range or a repeat given as literals is one Polars can build and slice: a non-zero step, an
     /// interval of the time unit its bounds are in, bounds the dtype holds, a count `n >= 0` and,
-    /// of it, no negative length to slice any value by; the `n` of `extend_constant`, an
-    /// integer `n >= 0`; the `by` of `repeat_by`, a value that a `UInt32` holds or a null; and the
-    /// `bin_count` of `hist`, an integer that a `UInt32` holds.
+    /// of it, no negative length to slice any value or the bytes of a binary value by; the `n` of
+    /// `extend_constant`, an integer `n >= 0`; the `by` of `repeat_by`, a value that a `UInt32`
+    /// holds or a null; and the `bin_count` of `hist`, an integer that a `UInt32` holds.
     RangeIsValid,
     /// A replacement is given as many new values as old ones, or one, and a strict one a
     /// default of as many values as what it follows, or one. Polars refuses `new` of many values
@@ -728,9 +728,10 @@ pub enum Rule {
     /// `list.concat` at execution, even on a table with no rows, as a value with no supertype with
     /// the array, for it resolves the schema as a `List` of an unknown dtype.
     FlatNumberIsNoList,
-    /// A method that matches many patterns at once, `extract_many` or `find_many`, is not given
-    /// `overlapping` and `leftmost` together: Python refuses the two set before it asks Polars,
-    /// with "can not match overlapping patterns when leftmost == True", whatever the rows.
+    /// A method that matches many patterns at once, `str.extract_many`, `str.find_many` or
+    /// `bin.find_many`, is not given `overlapping` and `leftmost` together: Python refuses the two
+    /// set before it asks Polars, with "can not match overlapping patterns when leftmost ==
+    /// True", whatever the rows.
     OverlappingIsNotLeftmost,
     /// The `replace_with` of `replace_many`, where it and the `patterns` are both list literals, is
     /// one string or as many strings as the patterns: Polars refuses any other length at execution,

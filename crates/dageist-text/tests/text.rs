@@ -599,6 +599,37 @@ fn a_list_literal_is_written_as_the_list_python_takes_and_read_back_as_the_same_
 }
 
 #[test]
+fn the_bin_methods_and_str_decode_are_written_as_python_takes_them_and_read_back() {
+    for call in [
+        "bin.contains(pl.lit(\"x\"))",
+        "bin.starts_with(pl.col(\"b\"))",
+        "bin.ends_with(pl.lit(\"x\"))",
+        "bin.find(pl.col(\"b\"))",
+        "bin.find_many(pl.lit([\"x\"]), ascii_case_insensitive=True, overlapping=True)",
+        "bin.decode(\"hex\", strict=False)",
+        "bin.encode(\"base64\")",
+        "bin.size()",
+        "bin.size(\"kb\")",
+        "bin.reinterpret(dtype=pl.Datetime(\"ms\"), endianness=\"big\")",
+        "bin.slice(1, length=2)",
+        "bin.head()",
+        "bin.tail(-1)",
+        "bin.get(0, null_on_oob=True)",
+        "str.decode(\"base64\")",
+    ] {
+        let text = format!("lf.with_columns(pl.col(\"a\").{call})\n");
+        let document = read(&text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        let written = write(&document).expect("written");
+        assert_eq!(
+            read(&written, TimeZonePolicy::Validate).expect("read"),
+            document,
+            "{written}"
+        );
+    }
+}
+
+#[test]
 fn what_lit_cannot_hold_is_refused_with_the_dtypes_it_takes_a_list_of_them_among_them() {
     let error = read(
         "lf.with_columns(pl.lit(pl.col(\"a\")))",
@@ -628,6 +659,7 @@ fn the_methods_that_take_another_list_are_written_as_python_takes_them_and_read_
         "lf.with_columns(\n    pl.col(\"a\").str.contains_any(pl.lit([\"x\", \"y\"]), ascii_case_insensitive=True),\n)\n",
         "lf.with_columns(pl.col(\"a\").str.extract_many(pl.lit([\"x\", \"y\"]), overlapping=True))\n",
         "lf.with_columns(pl.col(\"a\").str.find_many(pl.col(\"b\"), leftmost=True))\n",
+        "lf.with_columns(pl.col(\"a\").bin.find_many(pl.col(\"b\"), leftmost=True))\n",
         "lf.with_columns(pl.col(\"a\").str.replace_many(pl.lit([\"x\", \"y\"]), pl.lit([\"1\", \"2\"])))\n",
     ] {
         let document = read(text, TimeZonePolicy::Validate)
@@ -681,6 +713,10 @@ fn a_list_of_plain_values_given_to_a_method_that_takes_another_list_is_the_list_
         (
             "lf.with_columns(pl.col(\"a\").str.contains_any([\"x\", \"y\"]))\n",
             "lf.with_columns(pl.col(\"a\").str.contains_any(pl.lit([\"x\", \"y\"])))\n",
+        ),
+        (
+            "lf.with_columns(pl.col(\"a\").bin.find_many([\"x\", \"y\"]))\n",
+            "lf.with_columns(pl.col(\"a\").bin.find_many(pl.lit([\"x\", \"y\"])))\n",
         ),
         (
             "lf.with_columns(pl.col(\"a\").str.replace_many([\"x\", \"y\"], [\"1\", \"2\"]))\n",
