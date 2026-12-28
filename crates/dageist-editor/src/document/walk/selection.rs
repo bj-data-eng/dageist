@@ -86,8 +86,8 @@ pub(super) enum Picked {
     Columns(Vec<String>),
     /// No column, for this reason: Polars refuses it whatever the rows.
     Refused(Refusal),
-    /// In a pivot's aggregate, the values the pivot aggregates: Polars takes `first()` and
-    /// `nth(0)`, `strict` set or not, there as it takes `element()`.
+    /// In a body, an element: Polars takes `first()` and `nth(0)`, `strict` set or not, there as
+    /// it takes `element()`.
     Element,
     /// In a pivot's aggregate, a column selected by its index or by its name, which Polars refuses.
     ReadsAColumn,
@@ -192,7 +192,10 @@ pub(super) struct Against<'a> {
     /// The output names of the keys of the group by that the expression aggregates, which `*` and
     /// a pattern leave out: empty outside `agg` and `having`, and `None` where they are not known.
     pub(super) keys: Option<&'a [String]>,
-    /// Whether the expression stands in the aggregate of a pivot.
+    /// Whether the expression stands in a body, where Polars reads `first()` and `nth(0)` as
+    /// `element()`.
+    pub(super) in_a_body: bool,
+    /// Whether the expression stands in the aggregate of a pivot, which reads no column.
     pub(super) in_a_pivot: bool,
     pub(super) patterns: &'a Patterns,
 }
@@ -392,27 +395,31 @@ pub(super) fn selected(root: &Call, excludes: &[Call], against: Against<'_>) -> 
         })
 }
 
+/// Whether Polars reads the root `root` as `element()` in a body: `first()` and `nth(0)`.
+fn is_read_as_the_element(root: &Call) -> bool {
+    match root.entry_id() {
+        "polars.first" => names_given(root).is_empty(),
+        "polars.nth" => {
+            matches!(root.argument("indices"), Some(Value::List(items))
+                if matches!(items.as_slice(), [Value::Integer(0)]))
+        }
+        _ => false,
+    }
+}
+
 /// What the root `root` picks of the table, where it is a selection, and `None` where it is another
-/// call. In a pivot's aggregate, Polars takes `first()` and `nth(0)`, `strict` set or not, as it
-/// takes `element()`, the values of a group, and refuses every other form of these functions.
+/// call. In a body, Polars takes `first()` and `nth(0)`, `strict` set or not, as it takes
+/// `element()`. A pivot's aggregate reads no column: Polars refuses every other form of `first`,
+/// `last` and `nth` there, and `all` and `exclude`.
 pub(super) fn picked(root: &Call, against: Against<'_>) -> Option<Picked> {
+    if against.in_a_body && is_read_as_the_element(root) {
+        return Some(Picked::Element);
+    }
     if against.in_a_pivot
         && (is_by_index(root.entry_id())
             || matches!(root.entry_id(), "polars.all" | "polars.exclude"))
     {
-        let element = match root.entry_id() {
-            "polars.first" => names_given(root).is_empty(),
-            "polars.nth" => {
-                matches!(root.argument("indices"), Some(Value::List(items))
-                    if matches!(items.as_slice(), [Value::Integer(0)]))
-            }
-            _ => false,
-        };
-        return Some(if element {
-            Picked::Element
-        } else {
-            Picked::ReadsAColumn
-        });
+        return Some(Picked::ReadsAColumn);
     }
     let indices: Vec<i64> = match root.entry_id() {
         "polars.col" => return Some(named(names_given(root), against)),
@@ -552,6 +559,7 @@ mod tests {
         Against {
             schema,
             keys: Some(&[]),
+            in_a_body: false,
             in_a_pivot: false,
             patterns,
         }
@@ -559,6 +567,7 @@ mod tests {
 
     fn in_a_pivot<'a>(schema: &'a Schema, patterns: &'a Patterns) -> Against<'a> {
         Against {
+            in_a_body: true,
             in_a_pivot: true,
             ..against(Some(schema), patterns)
         }

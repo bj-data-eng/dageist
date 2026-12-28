@@ -5,7 +5,7 @@ use super::literals::{list_literal_of, literal_class};
 use super::output_names::Reading;
 use super::selection::{Against, Picked, is_a_value_of_named_columns, picked};
 use super::time::made_dtype;
-use super::{Operand, Walker};
+use super::{ElementScope, Operand, Walker};
 use crate::document::model::admitted_entry;
 use dageist_catalog::allowed::{
     ContextPosition, Nested, Outer, Representative, ResultLength, rule_refusal_because,
@@ -148,6 +148,11 @@ impl Walker<'_> {
             }
             let context_position = ContextPosition::of_parameter(entry, given.parameter());
             self.context_positions.extend(context_position);
+            // The aggregate of a `pivot` is a body, over the values of one group.
+            let is_a_body = context_position == Some(ContextPosition::Outer(Outer::PivotAggregate));
+            if is_a_body {
+                self.element = Some(self.scope_of_a_pivot_aggregate());
+            }
             // What an expression held here ends: a filter's predicate does, and
             // a value of a condition does when the condition does.
             let ends = match context_position {
@@ -193,6 +198,9 @@ impl Walker<'_> {
             }
             if context_position.is_some() {
                 self.context_positions.pop();
+            }
+            if is_a_body {
+                self.element = None;
             }
             self.path.pop();
         }
@@ -267,6 +275,7 @@ impl Walker<'_> {
             } else {
                 Some(&[])
             },
+            in_a_body: self.element.is_some(),
             in_a_pivot: self.in_a_pivot_aggregate(),
             patterns: &self.patterns,
         }
@@ -323,16 +332,26 @@ impl Walker<'_> {
         }
     }
 
-    /// The dtype of the column a pivot takes its values from, which `element` stands for, where it
-    /// takes them from one.
-    fn values_of_a_pivot(&self) -> Option<&Dtype> {
-        let Some(Value::Columns(names)) = self.step.argument("values") else {
-            return None;
+    /// The scope of the aggregate of a `pivot`: an element is a value of the column that the
+    /// `pivot` takes its values from. Where it takes them from several columns, `element()` is of
+    /// no one dtype.
+    fn scope_of_a_pivot_aggregate(&self) -> ElementScope {
+        let dtype = match self.step.argument("values") {
+            Some(Value::Columns(names)) => match names.as_slice() {
+                [name] => self.source.get(name).cloned(),
+                _ => None,
+            },
+            _ => None,
         };
-        let [name] = names.as_slice() else {
-            return None;
-        };
-        self.source.get(name)
+        ElementScope {
+            class: dtype.as_ref().and_then(Representative::of),
+            dtype,
+        }
+    }
+
+    /// The dtype in full of `element()` here, where the walk stands in a body and knows it.
+    fn element_dtype(&self) -> Option<&Dtype> {
+        self.element.as_ref()?.dtype.as_ref()
     }
 
     /// What the names of an expression are read against here.
@@ -344,28 +363,12 @@ impl Walker<'_> {
         }
     }
 
-    /// Whether the expression being walked stands in the aggregate of a pivot, where a function
-    /// that selects columns by index reads what the pivot aggregates.
+    /// Whether the expression being walked stands in the aggregate of a pivot, which reads no
+    /// column, and in which Polars puts the values it aggregates in the place of `element()`.
     pub(super) fn in_a_pivot_aggregate(&self) -> bool {
         self.step.entry_id() == "LazyFrame.pivot"
             && self.context_positions.first()
                 == Some(&ContextPosition::Outer(Outer::PivotAggregate))
-    }
-
-    /// The class of what a pivot's group holds, which `element` stands for: the
-    /// column the pivot takes values from, where it takes them from one.
-    fn group_of(&self) -> Option<Representative> {
-        if self.step.entry_id() != "LazyFrame.pivot" {
-            return None;
-        }
-        let Some(Value::Columns(names)) = self.step.argument("values") else {
-            return None;
-        };
-        // A group of several columns has the dtype of none of them alone.
-        let [name] = names.as_slice() else {
-            return None;
-        };
-        Representative::of(self.source.get(name)?)
     }
 
     /// The dtype a root gives, where its arguments decide it: that of the column it reads, or
@@ -376,7 +379,7 @@ impl Walker<'_> {
     ) -> Option<Cow<'dtype, Dtype>> {
         match root.entry_id() {
             // The column a selection takes, where it takes one and the table is known, and what a
-            // pivot's aggregate reads as `element()`.
+            // body reads as `element()`.
             // `all` of names gives a `Boolean` of each column it reads.
             "polars.all" if is_a_value_of_named_columns(root) => {
                 match picked(root, self.against())? {
@@ -392,7 +395,7 @@ impl Walker<'_> {
                     };
                     self.read_against()?.get(name).map(Cow::Borrowed)
                 }
-                Picked::Element => self.values_of_a_pivot().map(Cow::Borrowed),
+                Picked::Element => self.element_dtype().map(Cow::Borrowed),
                 Picked::Refused(_) | Picked::ReadsAColumn | Picked::Unknown => None,
             },
             "polars.lit" => match (list_literal_of(root), root.argument("dtype")) {
@@ -400,7 +403,7 @@ impl Walker<'_> {
                 (None, Some(Value::Dtype(dtype))) => Some(Cow::Borrowed(dtype.as_dtype())),
                 _ => None,
             },
-            "polars.element" => self.values_of_a_pivot().map(Cow::Borrowed),
+            "polars.element" => self.element_dtype().map(Cow::Borrowed),
             _ => made_dtype(root, self.questions.time_zone_policy()).map(Cow::Owned),
         }
     }
@@ -424,7 +427,7 @@ impl Walker<'_> {
     pub(super) fn root_class(&self, root: &Call) -> Result<Option<Representative>, EngineError> {
         Ok(match root.entry_id() {
             "polars.lit" => literal_class(root, self.questions)?,
-            "polars.element" => self.group_of(),
+            "polars.element" => self.element.as_ref().and_then(|element| element.class),
             "polars.col" | "polars.all" | "polars.exclude" | "polars.first" | "polars.last"
             | "polars.nth" => self
                 .root_dtype(root)
