@@ -5226,7 +5226,7 @@ mod tests {
         /// An allowed row of the call, whose receiver and argument are neither a list nor an
         /// array, gives a list or an array; for `str.find_many` and `str.extract_many`,
         /// whose rows are of strings and a list of patterns, the argument may be that
-        /// list.
+        /// list. `OVER_JOINED` makes one too.
         makes: bool,
         /// An allowed row of the call takes a list or an array as its receiver and gives what is
         /// neither.
@@ -5236,6 +5236,21 @@ mod tests {
     /// Whether a list or an array is a dtype of a table.
     fn is_a_collection(dtype: &str) -> bool {
         dtype.starts_with("List(") || dtype.starts_with("Array(")
+    }
+
+    /// `over` with `mapping_strategy="join"`, which gives a list of the values of each group
+    /// where the expression before it holds more than one value per group. The tables hold no
+    /// row of it, because `mapping_strategy` keys none. The walk says which of the two a case
+    /// is, and this check takes each `join` for a list.
+    const OVER_JOINED: &str = "Expr.over, mapping_strategy=join";
+
+    /// What `makes_a_collection` reads a call of a written document by: its entry, or
+    /// `OVER_JOINED`.
+    fn read_as(call: &serde_json::Value) -> Option<&str> {
+        let entry = call["entry"].as_str()?;
+        let joined =
+            entry == "Expr.over" && call["arguments"]["mapping_strategy"]["choice"] == "join";
+        Some(if joined { OVER_JOINED } else { entry })
     }
 
     /// What every call's allowed rows say, whatever parameter they are keyed by. A call with no
@@ -5266,12 +5281,13 @@ mod tests {
                     && is_a_collection(&gives);
                 row.gives_up |= is_one(receiver) && !is_a_collection(&gives);
             }
+            found.entry(OVER_JOINED).or_default().makes = true;
             found
         });
         COLLECTIONS.get(id).copied().unwrap_or_default()
     }
 
-    /// Whether the calls of an expression, given by the ids of their entries, give a list or an
+    /// Whether the calls of an expression, given as `read_as` reads them, give a list or an
     /// array that no column says: a call makes one of what is neither, and each call after it keeps
     /// it.
     fn makes_a_collection(calls: &[&str]) -> bool {
@@ -5319,6 +5335,28 @@ mod tests {
         assert!(!makes_a_collection(&["Expr.eq"]));
         assert!(!makes_a_collection(&["Expr.list.contains"]));
         assert!(!makes_a_collection(&[]));
+        // `over` of each group's values joined makes one, and `over` alone none.
+        assert!(makes_a_collection(&[OVER_JOINED]));
+        assert!(!makes_a_collection(&["Expr.over"]));
+        assert!(!makes_a_collection(&[OVER_JOINED, "Expr.eq"]));
+    }
+
+    #[test]
+    fn a_call_of_over_is_read_as_a_maker_of_a_collection_where_its_mapping_strategy_is_join() {
+        let over = |arguments| serde_json::json!({"entry": "Expr.over", "arguments": arguments});
+        let strategy = |word: &str| over(serde_json::json!({"mapping_strategy": {"choice": word}}));
+        assert_eq!(read_as(&strategy("join")), Some(OVER_JOINED));
+        for other in [
+            strategy("group_to_rows"),
+            strategy("explode"),
+            over(serde_json::json!({})),
+        ] {
+            assert_eq!(read_as(&other), Some("Expr.over"), "{other}");
+        }
+        assert_eq!(
+            read_as(&serde_json::json!({"entry": "Expr.implode", "arguments": {}})),
+            Some("Expr.implode")
+        );
     }
 
     /// The cases that a campaign focused on `text` makes of the first `offsets` entropies.
@@ -5387,10 +5425,7 @@ mod tests {
                 // receiver and an argument that are neither. Each call after it keeps the
                 // collection: the tables hold no allowed row of it that takes a list or an array
                 // and gives something else, as `len` and `list.contains` do.
-                let calls = then
-                    .iter()
-                    .filter_map(|method| method["entry"].as_str())
-                    .collect::<Vec<_>>();
+                let calls = then.iter().filter_map(read_as).collect::<Vec<_>>();
                 let makes_a_list = makes_a_collection(&calls);
                 assert!(
                     imploded
