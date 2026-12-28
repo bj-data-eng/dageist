@@ -124,10 +124,20 @@ pub fn ask(document: &Document, frames: &Frames) -> Option<Observed> {
         expressions: planned
             .traces
             .into_iter()
-            .map(|traced| SeenExpression {
-                location: traced.location,
-                root: seen(traced.root),
-                methods: traced.methods.into_iter().map(seen).collect(),
+            .map(|traced| {
+                // The step engine reports no dtype for a part of a body from `element()`.
+                let reported = |said| {
+                    if traced.from_element {
+                        Seen::Unsaid
+                    } else {
+                        seen(said)
+                    }
+                };
+                SeenExpression {
+                    location: traced.location,
+                    root: reported(traced.root),
+                    methods: traced.methods.into_iter().map(reported).collect(),
+                }
             })
             .collect(),
         ..Observed::default()

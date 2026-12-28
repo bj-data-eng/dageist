@@ -805,6 +805,7 @@ fn the_dtype_the_walk_claims_for_a_root_alone_is_held_to_what_polars_resolves_af
         methods: Vec::new(),
         root_output_names: None,
         method_output_names: Vec::new(),
+        from_element: false,
     };
     // A root alone: the example of the class is not what Polars resolves, and the dtype in
     // full is.
