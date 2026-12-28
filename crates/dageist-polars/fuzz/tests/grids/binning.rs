@@ -176,7 +176,6 @@ fn question(engine: Engine) -> Question {
         .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
-        .cannot_tell(|_| true)
         .on(engine)
 }
 

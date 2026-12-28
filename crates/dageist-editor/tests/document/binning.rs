@@ -425,6 +425,34 @@ fn include_intervals_gives_the_breakpoints_in_the_dtype_polars_bins_in() {
     assert_eq!(given("e", strings(&["a"])), of(enumeration()));
 }
 
+/// With `include_intervals` the call gives a `Struct`, which is no predicate, whether it is one
+/// value or a value of each row.
+#[test]
+fn a_struct_of_bins_and_breakpoints_is_no_predicate() {
+    let with_intervals = call(
+        "Expr.bin_intervals",
+        json!({
+            "intervals": { "integer": 2 },
+            "labels": no_labels(),
+            "include_intervals": { "boolean": true },
+        }),
+    );
+    for methods in [
+        vec![with_intervals.clone()],
+        vec![call("Expr.first", json!({})), with_intervals],
+    ] {
+        let walk = walk_with(
+            &document(vec![step(
+                "s",
+                "LazyFrame.filter",
+                json!({ "predicates": many(vec![expression_from(col_call("i"), methods)]) }),
+            )]),
+            &fixture_engine(),
+        );
+        assert_eq!(rule_of(&walk), Some("filter-predicate-is-boolean"));
+    }
+}
+
 #[test]
 fn bins_by_the_data_are_no_join_key() {
     let joined = |method: Value| {
