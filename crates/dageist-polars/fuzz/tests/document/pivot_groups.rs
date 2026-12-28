@@ -21,7 +21,7 @@ use crate::support::{
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use dageist_editor::document::{Document, Outcome};
-use dageist_engine_contract::{Inputs, StepId, StepRows, TimeZonePolicy};
+use dageist_engine_contract::{Inputs, Resolution, StepId, StepRows, TimeZonePolicy};
 use polars::prelude::{
     AnyValue, DataFrame, DataType, IntoLazy, NamedFrom, Series, SortMultipleOptions, df,
 };
@@ -295,4 +295,26 @@ fn the_sum_of_the_means_of_arrays_sorted_in_a_pivot_is_the_sum_of_each_group() {
         found.as_ref().is_ok_and(|found| same(found, &expected)),
         "{found:?}"
     );
+}
+
+/// A select of the step's table cannot read `element()`, so the report gives no dtype after a
+/// root that is `element()`, nor after the methods that follow it.
+#[test]
+fn the_report_gives_no_dtype_for_an_expression_of_element_in_a_pivot() {
+    let text = pivot("n", vec![method("Expr.sum")], false);
+    let report = Document::read(&text, TimeZonePolicy::Validate)
+        .expect("a document")
+        .run_on(
+            &inputs(),
+            &working_rows(&working("n")),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
+        )
+        .expect("the table has a schema");
+    let [aggregate] = report.steps()[0].expressions() else {
+        panic!("one expression: {:?}", report.steps()[0].expressions());
+    };
+    assert!(matches!(aggregate.root(), Resolution::NoContext));
+    assert!(matches!(aggregate.methods(), [Resolution::NoContext]));
 }
