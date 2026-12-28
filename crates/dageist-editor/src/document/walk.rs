@@ -512,8 +512,7 @@ struct Operand {
     /// expressions into a list or an array as it is, which no call that follows it keeps.
     full: Option<FullAt>,
     /// The dtype of no class of the tables it is, where it is a column of one, or one value of it
-    /// that the calls that give back the dtype they follow took: a binary, a categorical or an
-    /// enum.
+    /// that the calls that give back the dtype they follow took: a categorical or an enum.
     opaque: Option<Opaque>,
     /// The dtype in full of a value of no class of the tables, where the walk carries it: a
     /// column, what `exclude` leaves or a field read of a `Struct`, and what `implode` and the
@@ -596,7 +595,7 @@ struct Around<'a> {
     /// The fields of the struct the method follows, where they are known.
     fields: Option<FieldsAt>,
     /// The dtype of no class of the tables that the method follows, where it is a column read as
-    /// it is: a binary, a categorical or an enum.
+    /// it is: a categorical or an enum.
     opaque: Option<Opaque>,
     /// The dtype in full of the value the method follows, where it is the root of the expression
     /// and its arguments decide it: a column or a typed literal.

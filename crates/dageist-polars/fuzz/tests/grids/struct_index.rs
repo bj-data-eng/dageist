@@ -346,10 +346,10 @@ fn known_dtypes() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()
-                .one_of("field", ["Binary", "Categorical", "Enum"])
+                .one_of("field", ["Categorical", "Enum"])
                 .is("struct", "as a field")
                 .is("after", "name.keep"),
-            "the tables have no class of `Binary`, `Categorical` or `Enum`, so the walk gives a \
+            "the tables have no class of `Categorical` or `Enum`, so the walk gives a \
              field of one of them no dtype and asks no method after it, where Polars renames it \
              (#237)",
         )

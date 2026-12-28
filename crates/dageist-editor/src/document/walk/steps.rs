@@ -932,9 +932,9 @@ impl Walker<'_> {
     /// values the dtype Polars finds for the columns it turns into rows together. Polars takes the
     /// dtype of each column, in the order the step names them, with the dtype it found for the
     /// columns before it, from the dtype Null, whatever their number, and the walk does the same:
-    /// the rule of their dtypes gives the supertype of a binary, a categorical, an enum and the
-    /// dtype Null, which the tables have no class of, and the tables give the supertype of two
-    /// others, as `polars.coalesce` of two columns of them. A name that is a pattern in `on`, or in
+    /// the rule of their dtypes gives the supertype of a categorical or an enum, which the tables
+    /// have no class of, and of the dtype Null, and the tables give the supertype of two others, as
+    /// `polars.coalesce` of two columns of them. A name that is a pattern in `on`, or in
     /// `index` where `on` is left to every column but it, picks columns the walk does not read,
     /// which leaves the columns turned into rows unknown.
     fn unpivot_columns(&mut self) -> Result<(), EngineError> {

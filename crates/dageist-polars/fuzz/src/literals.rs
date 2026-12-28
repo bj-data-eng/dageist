@@ -126,9 +126,10 @@ impl Literal {
 }
 
 /// One value of `class` as the editor writes a literal of it: an integer of the classes that are
-/// counted, a float of the floats, each given the class's dtype, a string and a Boolean as they are
-/// written, and a null given the dtype `Null`. `None` for a nested class or a `Struct`, which the
-/// editor writes no literal of, or a class whose dtype a document cannot write.
+/// counted, a float of the floats, each given the class's dtype, a string given `Binary`, a string
+/// and a Boolean as they are written, and a null given the dtype `Null`. `None` for a nested class
+/// or a `Struct`, which the editor writes no literal of, or a class whose dtype a document cannot
+/// write.
 #[must_use]
 pub fn one_of(class: Representative) -> Option<Literal> {
     if class.is_nested() || class == Representative::Struct {
@@ -144,6 +145,8 @@ pub fn one_of(class: Representative) -> Option<Literal> {
             (Written::Float(1.0), Some(word()?))
         }
         Representative::String => (Written::String("1".to_owned()), None),
+        // A document writes no literal of bytes: a string given the dtype `Binary` is one.
+        Representative::Binary => (Written::String("1".to_owned()), Some(word()?)),
         Representative::Boolean => (Written::Boolean(true), None),
         Representative::Null => (Written::Null, Some(word()?)),
         _ => (Written::Integer(1), Some(word()?)),

@@ -6,7 +6,7 @@ use dageist_catalog::allowed::{Inner, Representative as R};
 
 #[test]
 fn every_class_is_written_as_polars_names_it_with_no_parameter_the_class_does_not_say() {
-    let spellings: [(R, &str); 67] = [
+    let spellings: [(R, &str); 70] = [
         (R::Int8, "Int8"),
         (R::Int16, "Int16"),
         (R::Int32, "Int32"),
@@ -28,6 +28,7 @@ fn every_class_is_written_as_polars_names_it_with_no_parameter_the_class_does_no
         (R::DatetimeZoned, "Datetime"),
         (R::Duration, "Duration"),
         (R::Decimal, "Decimal"),
+        (R::Binary, "Binary"),
         (R::Null, "Null"),
         (R::Struct, "Struct"),
         (R::List(Inner::Int8), "List(Int8)"),
@@ -44,6 +45,7 @@ fn every_class_is_written_as_polars_names_it_with_no_parameter_the_class_does_no
         (R::List(Inner::Float32), "List(Float32)"),
         (R::List(Inner::Float64), "List(Float64)"),
         (R::List(Inner::String), "List(String)"),
+        (R::List(Inner::Binary), "List(Binary)"),
         (R::List(Inner::Boolean), "List(Boolean)"),
         (R::List(Inner::Date), "List(Date)"),
         (R::List(Inner::Time), "List(Time)"),
@@ -66,6 +68,7 @@ fn every_class_is_written_as_polars_names_it_with_no_parameter_the_class_does_no
         (R::Array(Inner::Float32), "Array(Float32)"),
         (R::Array(Inner::Float64), "Array(Float64)"),
         (R::Array(Inner::String), "Array(String)"),
+        (R::Array(Inner::Binary), "Array(Binary)"),
         (R::Array(Inner::Boolean), "Array(Boolean)"),
         (R::Array(Inner::Date), "Array(Date)"),
         (R::Array(Inner::Time), "Array(Time)"),

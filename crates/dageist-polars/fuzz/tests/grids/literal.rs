@@ -823,6 +823,33 @@ fn known_function_parameters() -> Vec<Known<Kind>> {
             "tables of Polars at Execution: casting from Duration('μs') to Datetime('μs') not supported",
         ),
     ];
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "part",
+                    [
+                        "polars.datetime(day)",
+                        "polars.datetime(hour)",
+                        "polars.datetime(microsecond)",
+                        "polars.datetime(minute)",
+                        "polars.datetime(month)",
+                        "polars.datetime(second)",
+                        "polars.datetime(year)",
+                        "polars.linear_spaces(num_samples)",
+                        "polars.time_ranges(end)",
+                        "polars.time_ranges(start)",
+                    ],
+                )
+                .is("dtype", "Binary")
+                .is("value", "null"),
+            "Polars takes a null of `Binary` as a part of a datetime, a bound of `time_ranges` or \
+             a number of samples, and gives a null; the table measured columns of `Binary`, which \
+             fail the cast at execution (#228)",
+        )
+        .saying("casting from BinaryView to"),
+    );
     known.extend(known_datetime_function_parameters());
     known.extend(known_supertype_function_parameters());
     known.extend(known_pair_function_parameters());
@@ -1859,7 +1886,11 @@ fn known_null_with_dtype_of_another_dtype() -> Known<Kind> {
          in a list or an array filled with a null of a numeric, Boolean or date dtype, or a struct \
          divided by a null. The walk allows it (#228)",
     )
-    .saying_one_of(&["failed to determine supertype of", "cannot div two structs"])
+    .saying_one_of(&[
+        "failed to determine supertype of",
+        "cannot div two structs",
+        "`divide` operation not supported for dtype `struct[",
+    ])
 }
 
 fn known_date_out_of_bounds() -> Known<Kind> {
@@ -2007,7 +2038,7 @@ fn known_datetime_out_of_range_in_string_fill() -> Known<Kind> {
     Known::new(
         Kind::PolarsPanicked,
         Pattern::new()
-            .is("column", "String")
+            .one_of("column", ["Binary", "String"])
             .one_of("dtype", DATETIME_DTYPES)
             .one_of(
                 "parameter",
@@ -2217,6 +2248,7 @@ fn known_literal_refused_at_execution() -> Vec<Known<Kind>> {
 /// context for.
 fn known_comparison_refused_at_execution() -> Vec<Known<Kind>> {
     let mut known = known_comparisons_refused_at_execution();
+    known.extend(known_binary_compared_at_the_rows());
     known.push(
         Known::new(
             Kind::PolarsRefusesOnly,
@@ -2932,6 +2964,8 @@ fn known_literal_grid() -> Vec<Known<Kind>> {
     known.extend(known_or_false_skips_bitwise());
     known.extend(known_struct_arithmetic_with_other_temporal_literals());
     known.push(known_booleans_replaced_by_other_temporal_literals());
+    known.extend(known_binary_by_role());
+    known.push(known_binary_column_bounded_by_the_literal());
     // The grid asked the rows of every cell may judge these otherwise, so the lines are shared.
     known.push(known_date_out_of_bounds().shared());
     known.push(known_null_with_dtype_folded().shared());
@@ -2955,6 +2989,23 @@ fn the_walk_takes_a_literal_count_or_length_as_polars_does_at_execution() {
         Pattern::new().one_of("parameter", ["Expr.sample(n)", "Expr.sample(fraction)"]),
     ));
     known.extend(super::lists_of_values::known_counts_of_repeat_by());
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "Int64")
+                .one_of(
+                    "parameter",
+                    ["Expr.pct_change(n)", "Expr.repeat_by(by)", "Expr.sample(n)"],
+                )
+                .is("dtype", "Binary")
+                .is("value", "null"),
+            "Polars takes a null of `Binary` as the count of these calls and gives a null; the \
+             tables measured the cast of the non-null values of `Binary`, which Polars refuses \
+             (#228)",
+        )
+        .saying("casting from BinaryView to"),
+    );
     count_grid().assert_agree(&known, 1_000);
 }
 
@@ -2995,7 +3046,233 @@ fn known_comparison_grid() -> Vec<Known<Kind>> {
     known.extend(known_interval_with_duration());
     known.extend(known_string_bounded_by_other_temporal_literals());
     known.push(known_decimal_with_a_wide_integer());
+    known.push(known_binary_column_bounded_by_the_literal());
     known
+}
+
+/// The comparisons of a `Binary` that Polars refuses at execution and the walk allows.
+fn known_binary_compared_at_the_rows() -> Vec<Known<Kind>> {
+    let of_no_issue_of_temporals = ["Boolean"]
+        .into_iter()
+        .chain(INTEGER_AND_FLOAT_DTYPES)
+        .collect::<Vec<_>>();
+    let compared_with_binary = ["Boolean", "Null"]
+        .into_iter()
+        .chain(INTEGER_AND_FLOAT_DTYPES)
+        .collect::<Vec<_>>();
+    vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("column", "Binary").is("dtype", "none"),
+            "Polars refuses a comparison of a `Binary` with a numeric or Boolean literal without \
+             an explicit dtype, on either side, at execution, which the walk leaves not known and \
+             allows (#227)",
+        )
+        .saying("comparison between series"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("column", "Binary")
+                .one_of("parameter", BETWEEN_BOUNDS)
+                .one_of("dtype", TEMPORAL_COLUMNS),
+            "Polars refuses to compare a `Binary` with a temporal literal of an explicit dtype as \
+             a bound of an interval at execution, which the walk leaves not known and allows \
+             (#280)",
+        )
+        .saying("comparison between series"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("column", "Binary")
+                .one_of("parameter", BETWEEN_BOUNDS)
+                .one_of("dtype", of_no_issue_of_temporals),
+            "Polars refuses to compare a `Binary` with a Boolean or numeric literal of an explicit \
+             dtype as a bound of an interval at execution, which the walk leaves not known and \
+             allows (#370)",
+        )
+        .saying("comparison between series"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("column", compared_with_binary)
+                .one_of("parameter", BETWEEN_BOUNDS)
+                .is("dtype", "Binary"),
+            "Polars refuses to compare a Boolean, a numeric value or a null with a `Binary` \
+             literal as a bound of an interval at execution, which the walk leaves not known and \
+             allows (#370)",
+        )
+        .saying("comparison between series"),
+    ]
+}
+
+/// The calls of a numeric type and of a `Binary` in the grids of the literals by their role that
+/// the walk and Polars judge apart, at the plan and at the rows.
+fn known_binary_by_role() -> Vec<Known<Kind>> {
+    let arithmetic = [
+        "Expr.add(other)",
+        "Expr.floordiv(other)",
+        "Expr.mod(other)",
+        "Expr.mul(other)",
+        "Expr.sub(other)",
+        "Expr.truediv(other)",
+        "Expr.truncdiv(other)",
+    ];
+    let stricter = "the two dtypes have no supertype, and the rule refuses the fill whatever the \
+                    count; the grid shifts by 0, which keeps every row, where Polars gives the \
+                    column: stricter by design";
+    vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "Binary")
+                .is("parameter", "Expr.shift(fill_value)")
+                .is("order", "the column first"),
+            stricter,
+        )
+        .saying("rule shift-fill-meets-the-shifted-dtype")
+        .shared(),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("dtype", "Binary")
+                .is("parameter", "Expr.shift(fill_value)")
+                .is("order", "the column first"),
+            stricter,
+        )
+        .saying("rule shift-fill-meets-the-shifted-dtype")
+        .shared(),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "Binary")
+                .is("dtype", "none")
+                .is("order", "the column first")
+                .one_of(
+                    "parameter",
+                    [
+                        "Expr.and_(others)",
+                        "Expr.dot(other)",
+                        "Expr.floordiv(other)",
+                        "Expr.mod(other)",
+                        "Expr.mul(other)",
+                        "Expr.or_(others)",
+                        "Expr.sub(other)",
+                        "Expr.truncdiv(other)",
+                        "Expr.xor(other)",
+                    ],
+                ),
+            "Polars plans an unknown dtype for these calls of a `Binary` and a numeric literal \
+             without an explicit dtype, and refuses them only where it runs them; the walk refuses \
+             them at the schema: the verdict is the same, and its stage is not",
+        )
+        .saying("tables of Polars at SchemaResolution: failed to determine supertype of binary")
+        .shared(),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("column", "Struct(x: Int64, y: String)")
+                .is("dtype", "Binary")
+                .one_of("parameter", arithmetic),
+            "Polars finds no supertype of a field of the struct and a `Binary` literal, or casts \
+             the literal to the dtype of a quotient, on either side; the walk judges arithmetic on \
+             a struct field by field, does not tell what it gives, and allows it (#688)",
+        )
+        .saying_one_of(&[
+            "failed to determine supertype of",
+            "casting from BinaryView to",
+        ]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("column", "Boolean")
+                .is("dtype", "Binary")
+                .is("order", "the column first")
+                .one_of(
+                    "parameter",
+                    ["Expr.replace_strict(default)", "Expr.replace_strict(new)"],
+                ),
+            "the grid supplies a Boolean for the other branch of replace_strict, and Polars finds \
+             no supertype of a Boolean and a `Binary`; the walk allows it (#688)",
+        )
+        .saying("failed to determine supertype of"),
+    ]
+}
+
+/// The calls of a `Binary` in the grid of the literals by their role that Polars refuses or
+/// panics on where it runs them, and the walk allows.
+fn known_binary_by_role_at_the_rows() -> Vec<Known<Kind>> {
+    let replaced = ["Expr.replace_strict(default)", "Expr.replace_strict(new)"];
+    vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("column", "Binary").is("dtype", "none"),
+            "Polars finds no supertype of a `Binary` and a numeric literal without an explicit \
+             dtype, or casts the `Binary` to a number, on either side, at execution; the walk \
+             leaves the dtype of such a literal not known beside a `Binary` and allows the call \
+             (#227)",
+        )
+        .saying_one_of(&[
+            "failed to determine supertype of",
+            "failed to materialize unknown type",
+            "casting from BinaryView to",
+        ]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("dtype", "Binary")
+                .is("order", "the column first")
+                .one_of("parameter", replaced),
+            "the grid supplies a numeric literal without an explicit dtype for the other branch of \
+             replace_strict, and Polars finds no supertype of it and a `Binary`; the walk leaves \
+             its dtype not known beside the `Binary` and allows the call (#227)",
+        )
+        .saying("failed to determine supertype of binary"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("column", "Binary")
+                .is("dtype", "Duration(us)")
+                .one_of("parameter", replaced),
+            "the grid supplies a string for the other branch of replace_strict, and Polars casts \
+             the duration literal to String, which it does not support; the walk allows it (#280)",
+        )
+        .saying("casting from Duration('μs') to String not supported"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("column", "Binary")
+                .is("dtype", "none")
+                .is("order", "the literal first")
+                .one_of(
+                    "parameter",
+                    ["Expr.floordiv(other)", "Expr.truncdiv(other)"],
+                ),
+            "a number floor divided, or divided with the quotient rounded toward zero, by a column \
+             of `Binary`, which Polars panics on where its kernel borrows the column as a series \
+             of numbers; the walk cannot tell the dtype of the number beside a `Binary` (#227; a \
+             Polars bug candidate, #292)",
+        )
+        .saying("from Binary"),
+    ]
+}
+
+/// The interval of a literal whose bounds are a string and a column of `Binary`.
+fn known_binary_column_bounded_by_the_literal() -> Known<Kind> {
+    Known::new(
+        Kind::PolarsRefusesOnly,
+        Pattern::new()
+            .is("column", "Binary")
+            .is("parameter", "Expr.is_between(upper_bound)")
+            .is("order", "the literal first"),
+        "the other bound of the interval is a string literal without an explicit dtype, which the \
+         grid gives for a `Binary` column; Polars refuses to compare a numeric or temporal literal \
+         with it at execution, and the walk leaves that bound not known and allows the call (#370)",
+    )
+    .saying_one_of(&[
+        "cannot compare 'date/datetime/time' to a string value",
+        "cannot compare string with numeric",
+        "and series 'literal' of dtype: String",
+    ])
 }
 
 #[test]
@@ -3009,6 +3286,16 @@ fn the_walk_takes_a_comparison_in_a_condition_with_equal_branches_as_polars_does
 fn at_the_rows_of_every_cell_a_comparison_in_a_condition_with_equal_branches_agrees_with_polars() {
     let mut known = known_casts();
     known.push(known_null_with_dtype_folded().shared());
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("column", "Binary").is("dtype", "none"),
+            "Polars refuses a comparison of a `Binary` with a numeric literal without an explicit \
+             dtype where it evaluates the predicate at execution; the walk cannot tell the dtype of \
+             that argument and allows it (#227)",
+        )
+        .saying("comparison between series"),
+    );
     known.push(
         Known::new(
             Kind::PolarsRefusesOnly,
@@ -3094,6 +3381,8 @@ fn at_the_rows_of_every_cell_the_walk_takes_a_literal_by_the_role_of_its_paramet
 {
     let mut known = known_literal_grid();
     known.extend(known_literal_refused_at_execution());
+    known.extend(known_binary_compared_at_the_rows());
+    known.extend(known_binary_by_role_at_the_rows());
     known.push(super::samples::known_a_sample_the_rows_decide(
         Pattern::new().one_of("parameter", ["Expr.sample(n)", "Expr.sample(fraction)"]),
     ));

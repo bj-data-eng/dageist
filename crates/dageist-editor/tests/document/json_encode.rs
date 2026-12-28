@@ -26,7 +26,7 @@ fn a_struct(fields: &[(&str, Dtype)]) -> Dtype {
 }
 
 fn table() -> Schema {
-    let binary = || unclassified("Binary");
+    let binary = || Dtype::Binary;
     let list = |inner| Dtype::List(Box::new(inner));
     schema([
         ("i", Dtype::Int64),

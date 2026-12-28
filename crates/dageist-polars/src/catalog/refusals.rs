@@ -341,12 +341,12 @@ fn writes_a_size_past(expression: &Expr, most: f64) -> bool {
 /// Polars asks the check as it plans the expression, where the call stands, and plans the
 /// expression the check gives, so the plan holds no function and is the one of Polars' own call.
 /// The check reads the planned dtype and no value, and Polars can plan a dtype that does not show
-/// the `Binary` of a value. The check does not see such a `Binary` (#620), such as one in
+/// the `Binary` of a value. The check does not see such a `Binary`, such as one in
 ///
 /// - a value whose planned dtype has an unknown part, as that of a `coalesce` with a condition of a
-///   `Date` and an integer literal without a dtype;
+///   `Date` and an integer literal without a dtype, whose dtype the walk cannot tell either (#227);
 /// - the result of a set method of lists, such as `list.set_union`, whose planned dtype is that of
-///   the first list, where the `Binary` is in the second.
+///   the first list, where the `Binary` is in the second. The walk refuses such a set method.
 pub(super) fn without_binary(value: Expr) -> Expr {
     value.pipe_with_dtype(PlanCallback::new(
         |(mut values, dtypes): (Vec<Expr>, Vec<DataType>)| {

@@ -626,7 +626,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 pattern,
-                "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+                "the tables have no class for Categorical or Enum, so the walk cannot tell \
                  what a call gives of one or whether it takes it as a key, and does not offer it \
                  (#237)",
             )

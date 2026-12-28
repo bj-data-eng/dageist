@@ -30,8 +30,10 @@
 //!   show, after the calls that give a value of the dtype they follow and after `implode`, in a
 //!   `select` and in `agg`.
 //!
-//! A cell of a `Map` or an extension dtype is one that the walk cannot tell: the dtype that the
-//! walk is given of either holds no inner dtype. The check of the builder reads Polars' planned
+//! A value whose `Binary` Polars plans with an unknown part is one that the walk cannot tell: it
+//! is made of a condition of a `Date` and an integer literal without a dtype (#227). A cell of a
+//! `Map` or an extension dtype is one that the walk cannot tell either: the dtype that the walk is
+//! given of either holds no inner dtype. The check of the builder reads Polars' planned
 //! dtype, and the test `json_encode_of_a_hidden_binary_is_refused_by_the_run` of the `document`
 //! target holds that the run refuses such a step by the rule.
 
@@ -174,6 +176,7 @@ enum Source {
     ConditionOfADate,
     ConditionHidingBinary,
     CoalesceHidingBinary,
+    CoalesceOfFirstHidingBinary,
     SetUnionHidingBinary,
 }
 
@@ -192,6 +195,10 @@ fn sources() -> Choices<Source> {
                 Source::ConditionHidingBinary,
             ),
             ("coalesce that hides Binary", Source::CoalesceHidingBinary),
+            (
+                "coalesce of a first Binary that hides it",
+                Source::CoalesceOfFirstHidingBinary,
+            ),
             (
                 "a set method that hides Binary",
                 Source::SetUnionHidingBinary,
@@ -364,6 +371,19 @@ fn through_calls(point: &Point) -> Result<(DataFrame, Value), String> {
             );
             (struct_of(HELD, vec![binary("x")]), coalesce)
         }
+        // Polars plans `Unknown` for the `coalesce` of the first `Binary` and a condition of a
+        // `Date`, and gives a `Binary`.
+        Source::CoalesceOfFirstHidingBinary => {
+            let first = expression_from(column_call(HELD), vec![call("Expr.first", json!({}))]);
+            let coalesce = call(
+                "polars.coalesce",
+                json!({
+                    "exprs": first,
+                    "more_exprs": many(vec![json!({ "expression": chosen_or_one(column_call("d")) })]),
+                }),
+            );
+            (binary(HELD), coalesce)
+        }
         // Polars plans the dtype of the first list, here `ls`, for `list.set_union`.
         Source::SetUnionHidingBinary => {
             methods.push(call(
@@ -467,8 +487,38 @@ fn calls_grid() -> Verdicts<Outcome> {
         )
         .axis(rows(), |point, rows| point.rows = *rows)
         .axis(engines(), |point, engine| point.engine = Some(*engine))
-        .judge(|point| judged(question(), point, through_calls))
+        .judge(|point| {
+            let question = if point.source.is_some_and(is_of_an_unknown_part) {
+                question().cannot_tell(|words| {
+                    NOT_TOLD_OF_A_CONDITION
+                        .iter()
+                        .any(|not| words.contains(not))
+                })
+            } else {
+                question()
+            };
+            judged(question, point, through_calls)
+        })
 }
+
+/// Whether the source of the cell hides its `Binary` behind a part of the dtype that Polars plans
+/// as unknown.
+fn is_of_an_unknown_part(source: Source) -> bool {
+    matches!(
+        source,
+        Source::ConditionHidingBinary
+            | Source::CoalesceHidingBinary
+            | Source::CoalesceOfFirstHidingBinary
+    )
+}
+
+/// The words of what the walk cannot tell of such a source: of the `list.concat` of a `Date` and
+/// an integer literal without a dtype that a condition gives, and of a `coalesce` that holds the
+/// condition.
+const NOT_TOLD_OF_A_CONDITION: [&str; 2] = [
+    "the dtype of an argument of `Expr.list.concat` is not known",
+    "the dtype of an argument of `polars.coalesce` is not known",
+];
 
 #[test]
 fn json_encode_after_a_call_is_what_polars_says() {
@@ -497,61 +547,42 @@ fn known_dtypes() -> Vec<Known<Kind>> {
     ]
 }
 
-/// The sources whose value holds `Binary` behind an unknown part of the dtype Polars plans.
-const UNKNOWN_HIDES: [&str; 2] = [
-    "a condition that hides Binary",
-    "coalesce that hides Binary",
-];
-
 /// The cells that the grid through calls is known to differ in.
 fn known_calls() -> Vec<Known<Kind>> {
     vec![
         Known::new(
-            Kind::PolarsPanicked,
-            Pattern::new().one_of("source", UNKNOWN_HIDES),
-            "Polars plans the value with an unknown part, so the planned dtype that the check of \
-             the builder reads does not show the `Binary` that the value holds, and the walk does \
-             not refuse the call; Polars panics as it writes the value, in the in-memory and the \
-             streaming engine. The walk judges such a value once `Binary` has a class (#620)",
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().one_of(
+                "source",
+                [
+                    "a condition that hides Binary",
+                    "coalesce that hides Binary",
+                    "coalesce of a first Binary that hides it",
+                ],
+            ),
+            "the walk cannot tell the dtype of a condition of a `Date` and an integer literal \
+             without a dtype, so it does not judge `json_encode` after it; Polars allows the step \
+             where it writes no value of the `Binary`, such as on a table with no rows, and panics \
+             where it writes one (#227)",
         )
-        .saying("Writing BinaryView to JSON"),
+        .saying("the dtype of an argument of"),
         Known::new(
-            Kind::PolarsPanicked,
-            Pattern::new().is("source", "a set method that hides Binary"),
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("source", "a set method that hides Binary")
+                .is("context", "aggregate")
+                .is("table", "no rows")
+                .is("engine", "streaming"),
             "Polars plans the dtype of the first list for a set method of lists, here a \
-             `List(String)`, so neither the check of the builder, which reads the planned dtype, \
-             nor the walk sees the `Binary` of the second list, and Polars panics as it writes \
-             the value. The walk judges such a value once `Binary` has a class (#620)",
+             `List(String)`, and gives a `List(Binary)`, so the walk refuses the set method; in \
+             `agg` of a table with no rows, its streaming engine writes no value and allows the \
+             step: stricter by design (#292)",
         )
-        .saying("Writing BinaryView to JSON"),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new().is("source", "a condition that hides Binary"),
-            "Polars plans `List(Unknown)` for the condition and finds as it executes it that its \
-             two values, of integers and of `Binary`, have no supertype, where the walk does not \
-             refuse the step: the walk judges such a value once `Binary` has a class (#620)",
-        )
-        .saying("failed to determine supertype of i32 and binary"),
-        Known::new(
-            Kind::PolarsPanicked,
-            Pattern::new()
-                .is("source", "a condition that hides Binary")
-                .is("table", "no rows"),
-            "on a table with no rows Polars panics on the condition, planned `List(Unknown)`, \
-             itself: a Polars bug candidate (#292)",
-        )
-        .saying("not implemented"),
+        .saying("the schema says List(String) and the rows give List(Binary)"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .one_of(
-                    "source",
-                    [
-                        "a condition of a Date",
-                        "a condition that hides Binary",
-                        "coalesce that hides Binary",
-                    ],
-                )
+                .is("source", "a condition of a Date")
                 .one_of("before", ["first", "last", "item"])
                 .is("engine", "streaming"),
             "Polars plans the value with an unknown part, and its streaming engine then fails as \
@@ -569,8 +600,6 @@ fn known_calls() -> Vec<Known<Kind>> {
                         "polars.struct of Int64",
                         "an Int64 column",
                         "a condition of a Date",
-                        "coalesce that hides Binary",
-                        "a set method that hides Binary",
                     ],
                 )
                 .is("before", "item"),

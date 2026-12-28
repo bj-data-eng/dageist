@@ -353,8 +353,8 @@ fn first_rows() -> Vec<String> {
 fn known() -> Vec<Known<Kind>> {
     let classless = Known::new(
         Kind::PolarsRefusesOnly,
-        Pattern::new().one_of("column", ["Binary", "Categorical", "Enum"]),
-        "Polars refuses Binary, Categorical and Enum, which the tables have no class for, so the \
+        Pattern::new().one_of("column", ["Categorical", "Enum"]),
+        "Polars refuses Categorical and Enum, which the tables have no class for, so the \
          walk does not tell what `date_diff` takes of one (#237)",
     )
     .saying_one_of(&[

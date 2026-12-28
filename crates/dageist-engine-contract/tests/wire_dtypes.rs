@@ -58,6 +58,7 @@ fn remaining_dtype_leaves_round_trip() {
         Dtype::Float32,
         Dtype::Float64,
         Dtype::String,
+        Dtype::Binary,
         Dtype::Boolean,
         Dtype::Null,
         Dtype::Date,

@@ -91,8 +91,8 @@ fn string(value: &str) -> String {
 /// `dtype` as Python Polars names it, written from its structure: each dtype is an
 /// attribute of `pl`, and a parameter is by name, as in
 /// `pl.Datetime(time_unit='us', time_zone=None)` and `pl.List(pl.Int64)`. It is
-/// `None` for a dtype Python Polars has no one name for, such as a decimal, a
-/// struct or binary.
+/// `None` for a dtype Python Polars has no one name for, such as a decimal or a
+/// struct. It names each dtype that a document writes.
 fn dtype_python(dtype: &Dtype) -> Option<String> {
     let simple = match dtype {
         Dtype::Boolean => "Boolean",
@@ -100,6 +100,7 @@ fn dtype_python(dtype: &Dtype) -> Option<String> {
         Dtype::Time => "Time",
         Dtype::Null => "Null",
         Dtype::String => "String",
+        Dtype::Binary => "Binary",
         Dtype::Float16 => "Float16",
         Dtype::Float32 => "Float32",
         Dtype::Float64 => "Float64",

@@ -64,6 +64,7 @@ pub fn dtype_samples() -> Vec<DtypeSample> {
         sample("Time", D::Time, Text("10:11:12"), Text("x")),
         sample("Null", D::Null, Missing, Bare("1")),
         sample("String", D::String, Text("a"), Bare("1")),
+        sample("Binary", D::Binary, Text("a"), Bare("1")),
         float("Float16", D::Float16),
         float("Float32", D::Float32),
         float("Float64", D::Float64),

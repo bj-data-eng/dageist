@@ -241,7 +241,7 @@ describe('the catalogue the host sends', () => {
       ...['Boolean', 'Date', 'Time'].map(simple),
       { kind: 'datetime', timeUnit: 'us', timeZone: null },
       { kind: 'duration', timeUnit: 'us' },
-      ...['Null', 'String', 'Float16', 'Float32', 'Float64'].map(simple),
+      ...['Null', 'String', 'Binary', 'Float16', 'Float32', 'Float64'].map(simple),
       ...['Int8', 'Int16', 'Int32', 'Int64', 'Int128'].map(simple),
       ...['UInt8', 'UInt16', 'UInt32', 'UInt64', 'UInt128'].map(simple),
       { kind: 'list', inner: simple('String') },

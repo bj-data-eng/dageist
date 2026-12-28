@@ -60,8 +60,8 @@
 //!   crosses every column;
 //! - no column of the world holds two equal neighbours, so no cell shows Polars refusing a count of
 //!   runs of `rle` that differs from the rows: the axis of the tables says so;
-//! - a column of no class (Binary, Categorical, Enum) is a receiver of the grids that cross every
-//!   column, where the tables have no class for it and the walk says it cannot tell (#237).
+//! - a column of no class (Categorical, Enum) is a receiver of the grids that cross every column,
+//!   where the tables have no class for it and the walk says it cannot tell (#237).
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
@@ -1257,7 +1257,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of("receiver", NO_CLASS),
-            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+            "the tables have no class for Categorical or Enum, so the walk cannot tell \
              what a call gives of one or whether it accepts one, and does not offer it (#237)",
         )
         .saying("is not known"),

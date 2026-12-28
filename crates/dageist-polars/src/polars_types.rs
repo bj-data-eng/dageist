@@ -26,6 +26,7 @@ pub fn from_polars_dtype(dtype: &DataType) -> Dtype {
         DataType::Float32 => Dtype::Float32,
         DataType::Float64 => Dtype::Float64,
         DataType::String => Dtype::String,
+        DataType::Binary => Dtype::Binary,
         DataType::Boolean => Dtype::Boolean,
         DataType::Null => Dtype::Null,
         DataType::Date => Dtype::Date,
@@ -91,6 +92,7 @@ pub fn try_to_polars_dtype(dtype: &Dtype) -> Result<DataType, PolarsError> {
         Dtype::Float32 => DataType::Float32,
         Dtype::Float64 => DataType::Float64,
         Dtype::String => DataType::String,
+        Dtype::Binary => DataType::Binary,
         Dtype::Boolean => DataType::Boolean,
         Dtype::Null => DataType::Null,
         Dtype::Date => DataType::Date,
@@ -186,7 +188,11 @@ fn from_polars_value(dtype: Dtype, value: &AnyValue<'_>) -> Result<Scalar, Scala
             ScalarValue::List(elements)
         }
         (
-            Dtype::Decimal(..) | Dtype::Array(..) | Dtype::Struct(_) | Dtype::Unclassified { .. },
+            Dtype::Binary
+            | Dtype::Decimal(..)
+            | Dtype::Array(..)
+            | Dtype::Struct(_)
+            | Dtype::Unclassified { .. },
             _,
         ) => {
             return Err(ScalarError::UnsupportedDtype(dtype));
@@ -232,14 +238,22 @@ mod tests {
         );
     }
 
-    /// The rule `shift-fill-meets-the-shifted-dtype` reads a binary, a categorical and an enum by
-    /// the short name of the unclassified dtype, which is Polars' own: a name it spelled
-    /// otherwise would switch the rule off for that dtype without a word.
     #[test]
-    fn a_binary_a_categorical_and_an_enum_are_named_as_the_shift_rule_reads_them() {
+    fn a_binary_is_a_dtype_of_its_own_and_so_is_a_list_of_it() {
+        matches_native(&DataType::Binary, &Dtype::Binary);
+        matches_native(
+            &DataType::List(Box::new(DataType::Binary)),
+            &Dtype::List(Box::new(Dtype::Binary)),
+        );
+    }
+
+    /// The rule `shift-fill-meets-the-shifted-dtype` reads a categorical and an enum by the short
+    /// name of the unclassified dtype, which is Polars' own: a name it spelled otherwise would
+    /// switch the rule off for that dtype without a word.
+    #[test]
+    fn a_categorical_and_an_enum_are_named_as_the_shift_rule_reads_them() {
         use dageist_catalog::allowed::Opaque;
         for (native, expected) in [
-            (DataType::Binary, Opaque::Binary),
             (
                 DataType::from_categories(polars::prelude::Categories::global()),
                 Opaque::Categorical,
@@ -569,20 +583,14 @@ mod tests {
                 DataType::Binary,
                 AnyValue::Binary(b"bytes")
             )),
-            Err(ScalarError::UnsupportedDtype(Dtype::Unclassified {
-                name: "Binary".to_owned(),
-                display: "binary".to_owned()
-            })),
+            Err(ScalarError::UnsupportedDtype(Dtype::Binary)),
         );
         assert_eq!(
             from_polars_scalar(&PolarsScalar::null(DataType::List(Box::new(
                 DataType::Binary
             )))),
             Err(ScalarError::UnsupportedDtype(Dtype::List(Box::new(
-                Dtype::Unclassified {
-                    name: "Binary".to_owned(),
-                    display: "binary".to_owned()
-                }
+                Dtype::Binary
             )))),
         );
         assert_eq!(

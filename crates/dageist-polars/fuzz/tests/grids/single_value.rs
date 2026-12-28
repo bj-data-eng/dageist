@@ -542,8 +542,8 @@ fn known_of_item() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of("receiver", ["Binary", "Categorical", "Enum"]),
-            "the tables have no class of a `Binary`, a `Categorical` or an `Enum`, so the walk \
+            Pattern::new().one_of("receiver", ["Categorical", "Enum"]),
+            "the tables have no class of a `Categorical` or an `Enum`, so the walk \
              cannot judge `item` after one, and Polars takes it (#237)",
         )
         .saying(NOT_KNOWN_BEFORE_ITEM),

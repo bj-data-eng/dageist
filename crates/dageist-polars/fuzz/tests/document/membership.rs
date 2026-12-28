@@ -365,9 +365,10 @@ fn a_list_column_looked_up_in_lists_of_lists_is_not_refused_for_an_option_either
 #[test]
 fn is_in_in_the_deprecated_form_of_a_dtype_no_class_holds_is_refused_by_the_rule_before_it_is_built()
  {
-    // A binary, an enum and a categorical are no class of the tables, so the walk does not know
-    // their dtype and judges none of these. The step's run does, and refuses each by the rule that
-    // refuses the form, where Polars would accept it with a warning that it is deprecated.
+    // An enum and a categorical are no class of the tables, so the walk does not know their dtype
+    // and judges none of these. The step's run does, and refuses each by the rule that refuses the
+    // form, where Polars would accept it with a warning that it is deprecated. A binary has a
+    // class, and is refused by the same rule.
     let enumeration = FrozenCategories::new(["x", "y"]).expect("the categories of an enum");
     let dtypes = [
         ("i", DataType::Int64),

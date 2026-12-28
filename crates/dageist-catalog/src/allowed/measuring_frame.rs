@@ -19,7 +19,7 @@ type Rewrite = fn(&str) -> Option<String>;
 
 /// The rewrites, one for each shape of error that names the frame. The shapes do not overlap, so
 /// the first that reads an error is the only one that would.
-const REWRITES: [Rewrite; 9] = [
+const REWRITES: [Rewrite; 10] = [
     the_name_of_a_series_at_the_end,
     the_names_of_two_series_compared,
     the_column_and_values_of_a_failed_conversion,
@@ -29,6 +29,7 @@ const REWRITES: [Rewrite; 9] = [
     the_name_of_a_duplicate,
     the_names_of_two_join_keys,
     the_lengths_of_an_order_by,
+    the_value_of_a_parameter_refused,
 ];
 
 /// `error`, the error Polars gave on the measuring frame, without the names of the frame's columns
@@ -151,6 +152,14 @@ fn the_names_of_two_join_keys(error: &str) -> Option<String> {
             "datatypes of join keys don't match - {left_dtype} on left does not match {right_dtype}"
         )
     })
+}
+
+/// `invalid value of 'k' in top_k: BinaryOwned([49])`: the value, a sample value written as Polars
+/// debugs it, goes. The name is that of Polars' parameter, and no name of the frame.
+fn the_value_of_a_parameter_refused(error: &str) -> Option<String> {
+    error.strip_prefix("invalid value of '")?;
+    let (said, _) = error.split_once(": BinaryOwned(")?;
+    error.ends_with(')').then(|| said.to_owned())
 }
 
 /// `lengths don't match: the order by expression evaluated to a length: 2 that doesn't match the

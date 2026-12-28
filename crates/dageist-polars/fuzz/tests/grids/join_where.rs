@@ -2145,9 +2145,8 @@ fn known_of_the_dtypes() -> Vec<Known<Kind>> {
             .shared()
     };
     let nested = || Pattern::new().contains_one_of("dtypes", ["Array(", "List("]);
-    let no_class = || {
-        Pattern::new().contains_one_of("dtypes", ["Binary", "Categorical", "Enum", "List(Struct"])
-    };
+    let no_class =
+        || Pattern::new().contains_one_of("dtypes", ["Categorical", "Enum", "List(Struct"]);
     vec![
         of(
             Kind::WalkRefusesOnly,
@@ -2220,16 +2219,14 @@ fn known_of_the_dtypes() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             no_class(),
             &["the dtype of the expression before"],
-            "the walk has no class of the dtype of the column of the first table, a `Binary`, a \
-             `Categorical`, an `Enum` or a list of structs, and cannot tell what follows it, as in \
+            "the walk has no class of the dtype of the column of the first table, a `Categorical`, an `Enum` or a list of structs, and cannot tell what follows it, as in \
              a `filter`; Polars takes the comparison (#607)",
         ),
         of(
             Kind::CannotTellPolarsAllows,
             no_class(),
             &["the dtype of an argument of"],
-            "the walk has no class of the dtype of the column of the second table, a `Binary`, a \
-             `Categorical`, an `Enum` or a list of structs, and cannot tell what it is compared \
+            "the walk has no class of the dtype of the column of the second table, a `Categorical`, an `Enum` or a list of structs, and cannot tell what it is compared \
              with, as in a `filter`; Polars takes the comparison (#607)",
         ),
         of(

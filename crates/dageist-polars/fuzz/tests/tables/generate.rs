@@ -305,6 +305,17 @@ fn argument_expression(
             column(scope.argument),
             Vec::new(),
         )
+    } else if matches!((entry, parameter), ("Expr.sample", "n" | "fraction"))
+        && dtype == Representative::Binary
+    {
+        // A literal of bytes is no numeric value, which the engine's build for tests refuses a
+        // sample with replacement before Polars is asked: the first value of a column is a scalar
+        // of the dtype.
+        method(
+            super::build::entry("Expr.first"),
+            column(scope.argument),
+            Vec::new(),
+        )
     } else if (entry, parameter) == ("Expr.hist", "bins") {
         // Polars takes no null among the edges, which a column of the sample holds, and edges that
         // increase, so the edges are the values of the column that are no null, each once and in

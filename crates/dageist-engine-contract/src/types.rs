@@ -79,6 +79,8 @@ pub enum Dtype {
     Float64,
     /// A UTF-8 string.
     String,
+    /// A string of bytes.
+    Binary,
     /// A Boolean value.
     Boolean,
     /// A null with no more specific dtype.
@@ -125,6 +127,7 @@ impl fmt::Display for Dtype {
             Self::Float32 => "f32",
             Self::Float64 => "f64",
             Self::String => "str",
+            Self::Binary => "binary",
             Self::Boolean => "bool",
             Self::Null => "null",
             Self::Date => "date",

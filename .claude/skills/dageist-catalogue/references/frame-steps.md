@@ -159,7 +159,7 @@ The view draws the second form as `every column` in
 a `Schema` or a dtype expression as `dtypes`, because the step names its columns as `drop` does.
 
 Among the dtypes that a document has a word for are `Datetime` and `Duration` in each time unit, a
-time-zone-aware `Datetime` and a `List`. A decimal, a `Binary`, a `Categorical`, an `Enum`, an
+time-zone-aware `Datetime`, `Binary` and a `List`. A decimal, a `Categorical`, an `Enum`, an
 `Array` and a `Struct` have no word.
 
 ### Quantile

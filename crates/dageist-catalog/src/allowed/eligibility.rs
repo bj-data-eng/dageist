@@ -468,7 +468,7 @@ pub fn rule_forbids_a_range_that_cannot_be_made(said: &str) -> Result<(), Refusa
 /// one or zero, and of a `List` or an `Array` as a list of the value of its inner dtype, which is a
 /// null where the inner dtype has none, so a list of `Date` is the list of a null. It refuses every
 /// other dtype, at the top level, with a `TypeError` before it asks Polars: `Date`, `Time`,
-/// `Datetime`, `Duration`, `Null`, `Struct`, and the dtypes the tables have no class of.
+/// `Datetime`, `Duration`, `Null`, `Binary`, `Struct`, and the dtypes the tables have no class of.
 ///
 /// # Errors
 ///

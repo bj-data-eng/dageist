@@ -604,8 +604,8 @@ fn known() -> Vec<Known<Kind>> {
 fn known_of_no_class(axis: &'static str) -> Known<Kind> {
     Known::new(
         Kind::CannotTellPolarsAllows,
-        Pattern::new().one_of(axis, ["Binary", "Categorical", "Enum"]),
-        "the tables have no class of a `Binary`, a `Categorical` or an `Enum`, so the walk cannot \
+        Pattern::new().one_of(axis, ["Categorical", "Enum"]),
+        "the tables have no class of a `Categorical` or an `Enum`, so the walk cannot \
          judge `interpolate` after one, and Polars takes it (#237)",
     )
     .saying("is not known")

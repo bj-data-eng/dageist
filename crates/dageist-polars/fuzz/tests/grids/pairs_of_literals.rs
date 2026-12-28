@@ -831,6 +831,37 @@ fn known_of_pairs_at_the_rows() -> Vec<Known<Kind>> {
 fn known_beside_another_dtype() -> Vec<Known<Kind>> {
     vec![
         Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("column", "Binary").one_of(
+                "outer",
+                [
+                    "Expr.add(other)",
+                    "Expr.and_(others)",
+                    "Expr.append(other)",
+                    "Expr.dot(other)",
+                    "Expr.fill_nan(value)",
+                    "Expr.floordiv(other)",
+                    "Expr.mod(other)",
+                    "Expr.sub(other)",
+                ],
+            ),
+            "Polars plans an unknown dtype for these calls of a `Binary` and a numeric literal \
+             without an explicit dtype that a call keeps, and refuses them only where it runs \
+             them; the walk, which follows the literal's dtype through the call, refuses them at \
+             the schema: the verdict is the same, and its stage is not",
+        )
+        .saying("tables of Polars at SchemaResolution: failed to determine supertype of"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "Binary")
+                .is("outer", "Expr.shift(fill_value)"),
+            "a `Binary` and a numeric literal that a call keeps have no supertype, and the rule \
+             refuses the fill at the schema, where Polars plans the column and refuses or panics \
+             only where the shift fills a row: stricter at the schema by design",
+        )
+        .saying("rule shift-fill-meets-the-shifted-dtype"),
+        Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .is("outer", "Expr.shift(fill_value)")

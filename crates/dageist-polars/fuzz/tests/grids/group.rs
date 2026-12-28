@@ -785,6 +785,17 @@ fn known_nested_values(axis: &'static str) -> Vec<Known<Kind>> {
         )
         .saying("cannot cast List type")
         .shared(),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .contains_one_of(axis, ["list.concat"])
+                .is("class", "List(Binary)"),
+            "`concat` of lists of `Binary` is given a numeric literal without an explicit dtype, \
+             whose dtype the walk leaves not known, so it does not see that Polars finds no \
+             supertype of the two (#227)",
+        )
+        .saying("failed to determine supertype of binary and")
+        .shared(),
     ];
     // Checks of the debug build alone: a release build does not make them, and the reason of each
     // line says what it does instead.
@@ -1638,11 +1649,12 @@ pub(super) fn predicates_known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             one.clone(),
-            "Polars cannot cast a non-null string or temporal result of a single predicate to a \
-             Boolean; the walk lets these results through (#257)",
+            "Polars cannot cast a non-null string, binary or temporal result of a single predicate \
+             to a Boolean; the walk lets these results through (#257)",
         )
         .saying_one_of(&[
             "casting from Utf8View to Boolean not supported",
+            "casting from BinaryView to Boolean not supported",
             "casting from Date to Boolean not supported",
             "casting from Datetime('μs') to Boolean not supported",
             "casting from Datetime('μs', 'UTC') to Boolean not supported",
@@ -1718,6 +1730,36 @@ pub(super) fn predicates_known() -> Vec<Known<Kind>> {
         )
         .saying("Polars never ends"),
     ];
+    let binary: Vec<&str> = [
+        "a literal of Binary, Expr.add",
+        "a literal of Binary, Expr.eq",
+        "a literal of Binary, Expr.fill_null",
+        "a literal of Binary, Expr.ge",
+        "a literal of Binary, Expr.is_between",
+        "a literal of Binary, Expr.list.concat",
+        "a null of Binary, Expr.add",
+        "a null of Binary, Expr.eq",
+        "a null of Binary, Expr.fill_null",
+        "a null of Binary, Expr.ge",
+        "a null of Binary, Expr.is_between",
+        "a null of Binary, Expr.list.concat",
+    ]
+    .into();
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of("predicate", binary),
+            "Polars refuses a numeric literal without an explicit dtype beside a `Binary` literal \
+             or a null of `Binary` in these calls; the walk cannot tell the dtype of that argument \
+             and lets the predicate through (#227)",
+        )
+        .saying_one_of(&[
+            "could not evaluate comparison between",
+            "could not evaluate '>=' comparison between",
+            "failed to determine supertype of binary and",
+            "'[binary, dyn ",
+        ]),
+    );
     known.extend(known_measured_in_a_select());
     known.extend(known_strings_measured_as_1d());
     known.extend(known_a_literal_without_dtype_beside_booleans_strings_and_nulls());
@@ -1750,6 +1792,14 @@ fn known_null_predicates() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::WalkRefusesOnly,
+            Pattern::new().starts("predicate", "a null of Binary, "),
+            "Polars gives what these calls make of a null of `Binary` without reading a value; the \
+             tables measure the cast of non-null `Binary` values that the calls make, which Polars \
+             refuses, and the walk keeps that refusal (#228)",
+        )
+        .saying("casting from BinaryView to"),
+        Known::new(
+            Kind::WalkRefusesOnly,
             null_cast().one_of("class", ["List(Int64)", "List(String)"]),
             "Polars casts a null with an explicit dtype to a null with another one in these cells; \
              the tables reflect the refusal to cast non-null values from the source dtype to a \
@@ -1772,6 +1822,7 @@ fn known_null_predicates() -> Vec<Known<Kind>> {
             null_cast().one_of(
                 "class",
                 [
+                    "Binary",
                     "Boolean",
                     "Date",
                     "Datetime(us)",
@@ -1784,6 +1835,7 @@ fn known_null_predicates() -> Vec<Known<Kind>> {
              the corresponding unsupported cast on non-null values (#228)",
         )
         .saying_one_of(&[
+            "to Binary not supported",
             "to Boolean not supported",
             "to Date not supported",
             "to Datetime('μs') not supported",
@@ -1811,7 +1863,7 @@ fn known_null_predicates() -> Vec<Known<Kind>> {
                 ],
             )
             .starts("predicate", "a null of Duration(us), ")
-            .is("class", "String"),
+            .one_of("class", ["Binary", "String"]),
             "Polars can cast a null duration to a string explicitly or for a comparison to a \
              string; the table measures a non-null duration, for which the cast is refused \
              (#228)",
@@ -1833,7 +1885,7 @@ fn known_null_predicates() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("class", "String")
+                .one_of("class", ["Binary", "String"])
                 .is("predicate", "a null of Duration(us), Expr.is_between"),
             "Polars yields a null with a null duration and string bounds; the table measures a \
              comparison of a non-null duration to a string and keeps that refusal (#228)",

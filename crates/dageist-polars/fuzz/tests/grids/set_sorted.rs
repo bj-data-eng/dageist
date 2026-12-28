@@ -1328,7 +1328,7 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
                 ])
                 .chain(JOIN_WHERE_STEPS),
             ),
-            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell what \
+            "the tables have no class for Categorical or Enum, so the walk cannot tell what \
              a call on one of them gives, where Polars allows the calls it can make of them (#237)",
         )
         .saying_one_of(&[
@@ -1397,6 +1397,17 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
             "tables of Polars at Execution: casting from ",
             "tables of Polars at Execution: conversion from `struct",
         ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "Binary")
+                .is("step", "cast the column to Float64")
+                .one_of("data", no_values),
+            "Polars refuses a cast of a `Binary` to a float only where it casts a value, and \
+             accepts it on a table of no row or of nulls alone; the tables were measured on a \
+             column that holds values: stricter by design",
+        )
+        .saying("tables of Polars at Execution: casting from BinaryView to Float64"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()

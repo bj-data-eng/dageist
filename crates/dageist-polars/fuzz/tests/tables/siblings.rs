@@ -274,7 +274,7 @@ fn a_method_that_depends_on_the_inner_dtype_is_judged_for_the_classes_it_is_meas
     let tables = Tables::committed();
     for id in SENSITIVE {
         let measured = measured_classes(id);
-        assert_eq!(measured.len(), 35, "{id}");
+        assert_eq!(measured.len(), 38, "{id}");
         for job in dtype_jobs_over(|_| Representative::ALL.to_vec())
             .into_iter()
             .filter(|job| job.entry.id().as_str() == id)

@@ -124,7 +124,7 @@ a fold of the supertype of two expressions at a time.
   `supertype_not_known` in
   [`structs.rs`](../../../../crates/dageist-editor/src/document/walk/structs.rs) holds the cases.
   The grid leaves the call to Polars with a `Known` line.
-- The same holds for a class that the tables do not hold: `Binary`, `Categorical` or `Enum`. A
+- The same holds for a class that the tables do not hold: `Categorical` or `Enum`. A
   numeric literal without an explicit dtype is another case. `kept_dynamic` in
   [`expressions.rs`](../../../../crates/dageist-editor/src/document/walk/expressions.rs) holds it.
 - `Datetime` values in two time zones have no supertype. `moments-share-a-zone` refuses them for the

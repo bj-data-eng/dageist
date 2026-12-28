@@ -50,7 +50,7 @@ describe('the census the host wrote', () => {
     expect(census.parameterKinds).toHaveLength(13);
     expect(census.optionKinds).toEqual(['boolean', 'choice']);
     // The classes of dtype the tables hold lines for and the lists and arrays of the others, in three shapes.
-    expect(census.dtypeClasses).toHaveLength(67);
+    expect(census.dtypeClasses).toHaveLength(70);
     expect(census.resultLengths).toEqual(['scalar', 'frameLength', 'counted']);
     expect(census.causes).toHaveLength(5);
     expect(census.outcomes).toEqual(['valid', 'refused', 'incomplete', 'notRun']);

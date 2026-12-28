@@ -17,13 +17,6 @@ use crate::support::{
     fixture_engine, integer_literal, many, schema, step, string_literal,
 };
 
-fn unclassified(name: &str) -> Dtype {
-    Dtype::Unclassified {
-        name: name.to_owned(),
-        display: name.to_owned(),
-    }
-}
-
 fn zoned(unit: TimeUnit, zone: &str) -> Dtype {
     Dtype::Datetime(unit, Some(zone.to_owned()))
 }
@@ -43,7 +36,7 @@ fn columns() -> Schema {
         ("f", Dtype::Boolean),
         ("s", Dtype::String),
         ("d", Dtype::Date),
-        ("bin", unclassified("Binary")),
+        ("bin", Dtype::Binary),
         ("t_us", Dtype::Datetime(TimeUnit::Microseconds, None)),
         ("t_ms", Dtype::Datetime(TimeUnit::Milliseconds, None)),
         ("t_ns", Dtype::Datetime(TimeUnit::Nanoseconds, None)),
@@ -57,6 +50,10 @@ fn columns() -> Schema {
         (
             "st_text",
             Dtype::Struct(vec![Field::new("t", Dtype::String)]),
+        ),
+        (
+            "st_binary",
+            Dtype::Struct(vec![Field::new("b", Dtype::Binary)]),
         ),
         ("r2", array(Dtype::Int64, 2)),
         ("r3", array(Dtype::Int64, 3)),
@@ -584,7 +581,7 @@ fn a_statement_and_its_clause_read_as_one_reason_with_no_punctuation_doubled() {
 }
 
 /// The statement of `struct-arithmetic-needs-numbers`, as `rules.rs` says it.
-const STRUCT_ARITHMETIC: &str = "`abs`, `neg`, `sign`, `clip` and `pow` take no `Struct`, and `+`, `-`, `*`, `/`, `//`, `%` and `truncdiv` take no `List` after a `Struct`, nor a numeric or `Boolean` operand beside a `Struct` with a `String`, `Date`, `Datetime` or `Time` field. Apply the operation to a field with `struct.field`.";
+const STRUCT_ARITHMETIC: &str = "`abs`, `neg`, `sign`, `clip` and `pow` take no `Struct`, and `+`, `-`, `*`, `/`, `//`, `%` and `truncdiv` take no `List` after a `Struct`, nor a numeric or `Boolean` operand beside a `Struct` with a `String`, `Binary`, `Date`, `Datetime` or `Time` field. Apply the operation to a field with `struct.field`.";
 
 /// The statement of `field-names-fit-the-struct`.
 const FIELD_NAMES: &str = "`struct.rename_fields` and `arr.to_struct` take one name per field, and the fields of a `Struct` must have distinct names. Give one distinct name per field.";
@@ -653,18 +650,20 @@ fn an_operator_of_a_struct_and_a_list_names_the_list_given_and_not_the_operator(
 fn a_struct_with_a_field_that_is_not_numeric_is_refused_with_the_field_and_its_dtype() {
     // The clause is Polars' own error, with the name and the dtype of the field, which the rule
     // draws as dageist's words.
-    let refusal = refused_by(
-        Rule::StructArithmeticNeedsNumbers,
-        method(
-            "st_text",
-            "Expr.add",
-            json!({ "other": integer_literal(1) }),
-        ),
-    );
-    assert_eq!(
-        reason_parts(&refusal).detail(),
-        Some("cannot + a struct with non-numeric field: (field: t, dtype: String)")
-    );
+    for (column, field) in [
+        ("st_text", "(field: t, dtype: String)"),
+        ("st_binary", "(field: b, dtype: Binary)"),
+    ] {
+        let refusal = refused_by(
+            Rule::StructArithmeticNeedsNumbers,
+            method(column, "Expr.add", json!({ "other": integer_literal(1) })),
+        );
+        assert_eq!(
+            reason_parts(&refusal).detail(),
+            Some(format!("cannot + a struct with non-numeric field: {field}").as_str()),
+            "{column}"
+        );
+    }
 }
 
 #[test]

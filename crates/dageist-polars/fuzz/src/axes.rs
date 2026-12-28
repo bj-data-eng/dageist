@@ -148,8 +148,8 @@ pub fn dtype_group_of_run(class: Representative) -> &'static str {
     }
 }
 
-/// The dtype group of a class: signed and unsigned integers, floats, Booleans, strings, temporal
-/// dtypes and the rest, `Date`, `Time` and `Duration` among the temporal dtypes.
+/// The dtype group of a class: signed and unsigned integers, floats, Booleans, strings, binaries,
+/// temporal dtypes and the rest, `Date`, `Time` and `Duration` among the temporal dtypes.
 #[must_use]
 pub fn dtype_group_of_class(class: Representative) -> &'static str {
     use Representative as R;
@@ -159,6 +159,7 @@ pub fn dtype_group_of_class(class: Representative) -> &'static str {
         R::Float16 | R::Float32 | R::Float64 => "float",
         R::Boolean => "Boolean",
         R::String => "string",
+        R::Binary => "binary",
         R::Date | R::Datetime | R::DatetimeZoned | R::Time | R::Duration => "temporal",
         R::Decimal => "decimal",
         R::Null => "null",
@@ -349,13 +350,14 @@ pub fn method_given(
 }
 
 /// A literal of the dtype of the values of `column`: a Boolean for Booleans, a numeric string for
-/// strings, a float for floats, and an integer for the rest.
+/// strings and for `Binary`, which a document writes no literal of, a float for floats, and an
+/// integer for the rest.
 #[must_use]
 pub fn companion(column: Option<&Column>) -> Written {
     use polars::prelude::DataType;
     match column.map(|column| &column.dtype) {
         Some(DataType::Boolean) => Written::Boolean(true),
-        Some(DataType::String) => Written::String("1".to_owned()),
+        Some(DataType::String | DataType::Binary) => Written::String("1".to_owned()),
         Some(DataType::Float16 | DataType::Float32 | DataType::Float64) => Written::Float(1.0),
         _ => Written::Integer(1),
     }

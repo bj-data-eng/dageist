@@ -392,7 +392,7 @@ fn casts(from: &Dtype, to: &Dtype) -> bool {
                 [field] if !matches!(field.dtype(), Dtype::Struct(_)) && casts(from, field.dtype())
             ),
         },
-        to if Opaque::of(to) == Some(Opaque::Binary) => {
+        Dtype::Binary => {
             !matches!(
                 from,
                 Dtype::Date

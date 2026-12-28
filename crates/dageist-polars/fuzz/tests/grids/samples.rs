@@ -1019,6 +1019,17 @@ fn known_shared(without: Without) -> Vec<Known<Kind>> {
         .saying("to `null` failed")
         .shared()
     }));
+    known.extend(["size", "given"].map(|axis| {
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().contains_one_of(axis, ["n=null as Binary", "fraction=null as Binary"]),
+            "Polars takes a null of `Binary` as the count or the fraction and gives no value of it; \
+             the tables measured the cast of the non-null values of `Binary`, which Polars refuses \
+             (#228)",
+        )
+        .saying("casting from BinaryView to")
+        .shared()
+    }));
     known.extend(without(Pattern::new()).into_iter().map(|pattern| {
         Known::new(
             Kind::PolarsRefusesOnly,
@@ -1188,8 +1199,8 @@ fn known_of_the_forms() -> Vec<Known<Kind>> {
     known.extend(known_of_the_walk_counts());
     known.extend([Known::new(
         Kind::CannotTellPolarsAllows,
-        Pattern::new().contains_one_of("receiver", ["Binary ", "Categorical ", "Enum "]),
-        "the tables have no class for Binary, Categorical or Enum, so the walk does not know what \
+        Pattern::new().contains_one_of("receiver", ["Categorical ", "Enum "]),
+        "the tables have no class for Categorical or Enum, so the walk does not know what \
          a sample of one follows, where Polars accepts the call (#237)",
     )
     .saying_one_of(&[

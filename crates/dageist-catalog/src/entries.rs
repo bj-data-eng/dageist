@@ -31,7 +31,12 @@ const STRING_PAIRS: Kind = Kind::Pairs(
     &Kind::Value(ValueType::String),
 );
 /// The dtypes of which Polars' CSV reader reads no value.
-const CSV_UNREAD: &[UnreadDtype] = &[UnreadDtype::Null, UnreadDtype::Duration, UnreadDtype::List];
+const CSV_UNREAD: &[UnreadDtype] = &[
+    UnreadDtype::Null,
+    UnreadDtype::Duration,
+    UnreadDtype::List,
+    UnreadDtype::Binary,
+];
 const NDJSON_UNREAD: &[UnreadDtype] =
     &[UnreadDtype::TimeAtAnyDepth, UnreadDtype::DurationAtAnyDepth];
 const INTEGER: &[Dtypes] = &[Dtypes::Integer];

@@ -624,13 +624,7 @@ fn a_struct_stored_physically_says_nothing_of_a_field_whose_storage_the_tables_h
                 display: "cat".to_owned(),
             },
         ),
-        Field::new(
-            "b",
-            Dtype::Unclassified {
-                name: "Binary".to_owned(),
-                display: "binary".to_owned(),
-            },
-        ),
+        Field::new("b", Dtype::Binary),
     ]))
     .expect("a struct");
     let stored = physical_fields(&fields);
@@ -728,10 +722,7 @@ fn a_struct_given_as_an_exponent_is_named_by_its_dtype_where_every_field_is_know
 
 #[test]
 fn json_encode_is_not_offered_after_a_struct_that_holds_binary() {
-    let binary = Dtype::Unclassified {
-        name: "Binary".to_owned(),
-        display: "binary".to_owned(),
-    };
+    let binary = Dtype::Binary;
     let after = |fields: Option<&Fields>| {
         offer(
             entry("Expr.struct.json_encode"),

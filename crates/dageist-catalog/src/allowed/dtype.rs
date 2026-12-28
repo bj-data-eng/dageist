@@ -38,6 +38,8 @@ pub enum Inner {
     Float64,
     /// `String`.
     String,
+    /// `Binary`.
+    Binary,
     /// `Boolean`.
     Boolean,
     /// `Date`.
@@ -58,7 +60,7 @@ pub enum Inner {
 
 impl Inner {
     /// Every scalar dtype a list or an array holds, in the order the tables list them.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::Int8,
         Self::Int16,
         Self::Int32,
@@ -73,6 +75,7 @@ impl Inner {
         Self::Float32,
         Self::Float64,
         Self::String,
+        Self::Binary,
         Self::Boolean,
         Self::Date,
         Self::Time,
@@ -101,6 +104,7 @@ impl Inner {
             Self::Float32 => Representative::Float32,
             Self::Float64 => Representative::Float64,
             Self::String => Representative::String,
+            Self::Binary => Representative::Binary,
             Self::Boolean => Representative::Boolean,
             Self::Date => Representative::Date,
             Self::Time => Representative::Time,
@@ -129,8 +133,8 @@ impl Inner {
 pub(super) const MEASURED_WIDTH: usize = 2;
 
 /// One of the representative dtypes the tables cover: every integer and float width, `String`,
-/// `Boolean`, `Date`, `Time`, `Datetime` with and without a time zone, `Duration`, `Null`,
-/// `Decimal`, `Struct`, and a `List` and an `Array` of each of the scalar ones.
+/// `Binary`, `Boolean`, `Date`, `Time`, `Datetime` with and without a time zone, `Duration`,
+/// `Null`, `Decimal`, `Struct`, and a `List` and an `Array` of each of the scalar ones.
 ///
 /// A dtype that has parameters stands for its whole class: a `Datetime` of any
 /// time unit and no zone is [`Representative::Datetime`], a `Decimal` of
@@ -168,6 +172,8 @@ pub enum Representative {
     Float64,
     /// `String`.
     String,
+    /// `Binary`.
+    Binary,
     /// `Boolean`.
     Boolean,
     /// `Date`.
@@ -197,7 +203,7 @@ impl Representative {
     /// the list of an integer and of `String`, `Struct`, an array of integers and `Decimal`.
     /// A list or an array of another inner dtype is judged as the one of these that stands for
     /// it, where an ordinary method does not tell them apart.
-    pub const MEASURED: [Self; 26] = [
+    pub const MEASURED: [Self; 27] = [
         Self::Int8,
         Self::Int16,
         Self::Int32,
@@ -212,6 +218,7 @@ impl Representative {
         Self::Float32,
         Self::Float64,
         Self::String,
+        Self::Binary,
         Self::Boolean,
         Self::Date,
         Self::Time,
@@ -228,8 +235,8 @@ impl Representative {
 
     /// Every class: those the tables hold lines for first, then the list and the array of each
     /// other scalar dtype.
-    pub const ALL: [Self; 67] = {
-        let mut all = [Self::Int8; 67];
+    pub const ALL: [Self; 70] = {
+        let mut all = [Self::Int8; 70];
         let mut at = 0;
         while at < Self::MEASURED.len() {
             all[at] = Self::MEASURED[at];
@@ -274,6 +281,7 @@ impl Representative {
             Dtype::Float32 => Self::Float32,
             Dtype::Float64 => Self::Float64,
             Dtype::String => Self::String,
+            Dtype::Binary => Self::Binary,
             Dtype::Boolean => Self::Boolean,
             Dtype::Date => Self::Date,
             Dtype::Time => Self::Time,
@@ -322,6 +330,7 @@ impl Representative {
             Self::Float32 => Dtype::Float32,
             Self::Float64 => Dtype::Float64,
             Self::String => Dtype::String,
+            Self::Binary => Dtype::Binary,
             Self::Boolean => Dtype::Boolean,
             Self::Date => Dtype::Date,
             Self::Time => Dtype::Time,

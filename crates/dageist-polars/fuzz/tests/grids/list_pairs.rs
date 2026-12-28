@@ -994,14 +994,14 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().one_of("receiver", NO_CLASS),
-                "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+                "the tables have no class for Categorical or Enum, so the walk cannot tell \
                  what a call gives of one or whether it takes it, and does not offer it (#237)",
             )
             .saying("is not known"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().contains_one_of("other", NO_CLASS),
-                "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+                "the tables have no class for Categorical or Enum, so the walk cannot tell \
                  what a call gives of one beside another expression or whether it takes it, and \
                  does not offer it (#237)",
             )
@@ -1232,7 +1232,7 @@ fn known_set_methods() -> Vec<Known<Kind>> {
                 .is("receiver", "List(Null)")
                 .one_of("method", SETS)
                 .contains_one_of("other", NO_CLASS),
-            "the tables have no class for Binary, Categorical or Enum, so the walk cannot judge a \
+            "the tables have no class for Categorical or Enum, so the walk cannot judge a \
              list or an array built of one beside a list of nulls, and refuses it at execution, \
              where Polars takes it (#237)",
         )

@@ -538,6 +538,8 @@ pub enum UnreadDtype {
     Duration,
     /// `List`, of any inner dtype.
     List,
+    /// `Binary`.
+    Binary,
     /// `Time`, or a `List` that holds it at any depth.
     TimeAtAnyDepth,
     /// `Duration`, of any time unit, or a `List` that holds it at any depth.
@@ -552,6 +554,7 @@ impl UnreadDtype {
             (Self::Null, Dtype::Null)
             | (Self::Duration | Self::DurationAtAnyDepth, Dtype::Duration(_))
             | (Self::List, Dtype::List(_))
+            | (Self::Binary, Dtype::Binary)
             | (Self::TimeAtAnyDepth, Dtype::Time) => true,
             (Self::TimeAtAnyDepth | Self::DurationAtAnyDepth, Dtype::List(inner)) => {
                 self.holds(inner)

@@ -1070,8 +1070,8 @@ mod tests {
         expected.push(json!({ "kind": "duration", "timeUnit": "us" }));
         expected.extend(
             [
-                "Null", "String", "Float16", "Float32", "Float64", "Int8", "Int16", "Int32",
-                "Int64", "Int128", "UInt8", "UInt16", "UInt32", "UInt64", "UInt128",
+                "Null", "String", "Binary", "Float16", "Float32", "Float64", "Int8", "Int16",
+                "Int32", "Int64", "Int128", "UInt8", "UInt16", "UInt32", "UInt64", "UInt128",
             ]
             .map(simple),
         );

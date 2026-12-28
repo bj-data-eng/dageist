@@ -346,8 +346,8 @@ fn the_reader_of_json_lines_names_the_dtypes_that_it_parses_no_text_into() {
     }
 }
 
-/// The CSV reader reads no value of `Null`, `Duration` and `List`, at any inner dtype, and the
-/// Parquet reader reads each.
+/// The CSV reader reads no value of `Null`, `Duration`, `Binary` and `List`, at any inner dtype,
+/// and the Parquet reader reads each.
 #[test]
 fn the_csv_reader_names_the_dtypes_that_it_reads_no_value_of() {
     let unread = |id: &str, parameter: &str| declared(id, parameter).unread_dtypes();
@@ -361,7 +361,9 @@ fn the_csv_reader_names_the_dtypes_that_it_reads_no_value_of() {
         for dtype in [
             Dtype::Null,
             Dtype::Duration(TimeUnit::Milliseconds),
+            Dtype::Binary,
             Dtype::List(Box::new(Dtype::Int64)),
+            Dtype::List(Box::new(Dtype::Binary)),
             nested.clone(),
         ] {
             assert!(holds(&dtype), "{parameter} {dtype}");

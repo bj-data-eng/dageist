@@ -31,7 +31,7 @@ fn table() -> Schema {
         ("b", Dtype::Boolean),
         ("c", opaque("Categorical")),
         ("e", opaque("Enum")),
-        ("x", opaque("Binary")),
+        ("x", Dtype::Binary),
         ("m0", Dtype::Decimal(38, 0)),
         ("m2", Dtype::Decimal(38, 2)),
         ("n", Dtype::Null),

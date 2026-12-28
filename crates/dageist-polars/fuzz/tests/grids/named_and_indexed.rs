@@ -2493,8 +2493,8 @@ fn known_with_classes() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of("column", ["Binary", "Categorical", "Enum"]),
-            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+            Pattern::new().one_of("column", ["Categorical", "Enum"]),
+            "the tables have no class for Categorical or Enum, so the walk cannot tell \
              what a method on one of them gives, where Polars allows the methods it can call on \
              them (#237)",
         )

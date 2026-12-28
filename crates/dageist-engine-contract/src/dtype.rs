@@ -4,7 +4,7 @@
 //! `Datetime(time_unit='us', time_zone=None)`, `Duration(time_unit='ms')`,
 //! `List(Int64)`. There is one spelling for each dtype, so what is read is
 //! what is written back. The dtypes are the integers, the floats, `String`,
-//! `Boolean`, `Date`, `Time`, `Null`, `Datetime`, `Duration` and `List` of any
+//! `Binary`, `Boolean`, `Date`, `Time`, `Null`, `Datetime`, `Duration` and `List` of any
 //! of them, nested up to 32 deep.
 
 use super::types::{Dtype, TimeUnit};
@@ -173,12 +173,13 @@ impl fmt::Display for DocumentDtype {
 
 /// The dtypes with no parameters, each with its name, in the order a list of
 /// them is given. Reading a name and writing a dtype are both made from it.
-const SIMPLE: [(&str, Dtype); 18] = [
+const SIMPLE: [(&str, Dtype); 19] = [
     ("Boolean", Dtype::Boolean),
     ("Date", Dtype::Date),
     ("Time", Dtype::Time),
     ("Null", Dtype::Null),
     ("String", Dtype::String),
+    ("Binary", Dtype::Binary),
     ("Float16", Dtype::Float16),
     ("Float32", Dtype::Float32),
     ("Float64", Dtype::Float64),
