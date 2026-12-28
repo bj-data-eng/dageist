@@ -31,7 +31,12 @@ fn table() -> Schema {
         ("i8", Dtype::Int8),
         ("u", Dtype::UInt64),
         ("f", Dtype::Float32),
+        ("h", Dtype::Float16),
+        ("finest", Dtype::Decimal(38, 38)),
         ("n", Dtype::Decimal(10, 2)),
+        ("fine", Dtype::Decimal(38, 37)),
+        ("whole18", Dtype::Decimal(18, 0)),
+        ("whole20", Dtype::Decimal(20, 0)),
         ("s", Dtype::String),
         ("b", Dtype::Boolean),
         ("d", Dtype::Date),
@@ -64,6 +69,10 @@ fn casting(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, Litera
         (LiteralValue::Integer(value), Dtype::String) => {
             scalar(ScalarValue::String(value.to_string()))
         }
+        // Polars writes a float with its point.
+        (LiteralValue::Float(value), Dtype::String) => {
+            scalar(ScalarValue::String(format!("{:?}", value.get())))
+        }
         (LiteralValue::Integer(value), Dtype::Date) => scalar(ScalarValue::Date(
             i32::try_from(*value).map_err(|_| refused())?,
         )),
@@ -71,6 +80,15 @@ fn casting(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, Litera
         (LiteralValue::String(text), Dtype::Float64) => scalar(ScalarValue::Float64(
             text.parse::<f64>().map_err(|_| refused())?.to_bits(),
         )),
+        // The bits of 0.5 and 1.5, and of 1 for what a `Float16` rounds to it.
+        (LiteralValue::String(text), Dtype::Float16) => {
+            scalar(ScalarValue::Float16(match text.as_str() {
+                "0.5" => 0x3800,
+                "1" | "1.00000001" => 0x3C00,
+                "1.5" => 0x3E00,
+                _ => return Err(refused()),
+            }))
+        }
         _ => return Err(refused()),
     })
 }
@@ -337,6 +355,96 @@ fn breakpoints_beside_a_decimal_are_numbers() {
         walked(json!({ "list": [{ "boolean": false }, { "boolean": true }] })),
         breaks
     );
+    // The column keeps two places: a string is rounded to them, a half to the even digit.
+    assert_eq!(walked(strings(&["1.004", "1.001"])), None);
+    assert_eq!(walked(strings(&["1.015", "1.02"])), None);
+    assert_eq!(walked(strings(&["1.006", "1.004"])), breaks);
+    assert_eq!(walked(strings(&["-1.004", "-1.006"])), breaks);
+    assert_eq!(walked(strings(&["999", "1e3"])), None);
+    assert_eq!(walked(strings(&["1e3", "999"])), breaks);
+    assert_eq!(walked(strings(&["+.5", "5."])), None);
+    assert_eq!(walked(strings(&["inf"])), breaks);
+    assert_eq!(walked(strings(&[""])), breaks);
+    // Ten digits, two of them places.
+    assert_eq!(walked(strings(&["99999999.99"])), None);
+    assert_eq!(walked(strings(&["100000000"])), breaks);
+}
+
+/// Polars casts an integer breakpoint and the column to their supertype, which is
+/// `Decimal(38, scale)` for these columns and holds no integer of `10^(38 - scale)` or more.
+#[test]
+fn an_integer_breakpoint_fits_the_supertype_of_a_decimal() {
+    let walked = |name: &str, breaks: Value| {
+        let walk = selected(name, vec![intervals(breaks)]);
+        rule_of(&walk)
+    };
+    let breaks = Some("bin-breaks-are-valid");
+    assert_eq!(walked("fine", integers(&[-9, 9])), None);
+    assert_eq!(walked("fine", integers(&[10])), breaks);
+    assert_eq!(walked("fine", integers(&[-10])), breaks);
+    assert_eq!(walked("fine", integers(&[1, 10])), breaks);
+    // Two places leave 36 digits, which hold every integer of a document.
+    assert_eq!(walked("n", integers(&[i64::MIN, i64::MAX])), None);
+}
+
+/// Python makes one `Series` of a list, of the dtype of its first item, so a list is judged by
+/// the values that the `Series` holds: a float first makes floats of the integers after it, and an
+/// integer first makes integers of the Booleans after it.
+#[test]
+fn a_list_of_two_kinds_is_judged_as_the_series_python_makes_of_it() {
+    let walked = |name: &str, breaks: Value| {
+        let walk = selected(name, vec![intervals(breaks)]);
+        rule_of(&walk)
+    };
+    let breaks = Some("bin-breaks-are-valid");
+    let list = |items: [Value; 2]| json!({ "list": items });
+    let float_first =
+        |one: f64, two: i64| list([json!({ "float": one }), json!({ "integer": two })]);
+    let boolean_after = |one: i64| list([json!({ "integer": one }), json!({ "boolean": true })]);
+    assert_eq!(walked("i", float_first(1.5, 1)), breaks);
+    assert_eq!(walked("i", float_first(1.5, 2)), None);
+    assert_eq!(walked("i", boolean_after(2)), breaks);
+    assert_eq!(walked("i", boolean_after(1)), None);
+    // A `String` column takes `1.0` and `1.0`, which the two items are.
+    assert_eq!(walked("s", float_first(1.0, 1)), None);
+    // The supertype of a `Decimal` and a `Float64` is a `Float64`, which holds 10.
+    assert_eq!(walked("fine", float_first(0.5, 10)), None);
+    // `True` is the integer 1, which no `Decimal(38, 38)` holds.
+    assert_eq!(walked("finest", boolean_after(0)), breaks);
+    assert_eq!(walked("fine", boolean_after(0)), None);
+}
+
+/// Two integers that the supertype holds as one value do not decrease.
+#[test]
+fn breakpoints_are_ordered_once_the_column_of_floats_holds_them() {
+    let walked = |name: &str, breaks: Value| {
+        let walk = selected(name, vec![intervals(breaks)]);
+        rule_of(&walk)
+    };
+    let past = 1_i64 << 53;
+    assert_eq!(walked("f", integers(&[past + 1, past])), None);
+    assert_eq!(
+        walked("f", integers(&[past + 2, past + 1])),
+        Some("bin-breaks-are-valid")
+    );
+    assert_eq!(
+        walked("i", integers(&[past + 1, past])),
+        Some("bin-breaks-are-valid")
+    );
+}
+
+#[test]
+fn strings_beside_a_float16_are_compared_as_the_column_holds_them() {
+    let walked = |breaks: Value| {
+        let walk = selected("h", vec![intervals(breaks)]);
+        rule_of(&walk)
+    };
+    assert_eq!(walked(strings(&["0.5", "1.5"])), None);
+    assert_eq!(
+        walked(strings(&["1.5", "0.5"])),
+        Some("bin-breaks-are-valid")
+    );
+    assert_eq!(walked(strings(&["1.00000001", "1"])), None);
 }
 
 #[test]
@@ -419,6 +527,10 @@ fn include_intervals_gives_the_breakpoints_in_the_dtype_polars_bins_in() {
     assert_eq!(given("f", integers(&[1])), of(Dtype::Float64));
     assert_eq!(given("i8", floats(&[1.5])), of(Dtype::Float64));
     assert_eq!(given("n", integers(&[1])), of(Dtype::Decimal(38, 2)));
+    // A `Decimal` of 19 digits before its point or more holds every integer, and is kept.
+    assert_eq!(given("whole18", integers(&[1])), of(Dtype::Decimal(38, 0)));
+    assert_eq!(given("whole20", integers(&[1])), of(Dtype::Decimal(20, 0)));
+    assert_eq!(given("n", floats(&[1.5])), of(Dtype::Float64));
     assert_eq!(given("i8", integers(&[])), of(Dtype::Int8));
     assert_eq!(given("i8", json!({ "integer": 2 })), of(Dtype::Int8));
     assert_eq!(given("s", strings(&["a"])), of(Dtype::String));

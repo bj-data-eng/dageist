@@ -18,6 +18,9 @@
 //!   does, and a pivot's aggregate, with and without labels and intervals;
 //! - the breakpoints: lists of each kind of literal, in order and out of order, with a null, of two
 //!   kinds, and of strings that are and are not values of the column, on every receiver;
+//! - in `binning-breakpoints-of-numbers`, those lists with the breakpoints given back, on each
+//!   dtype of numbers that the walk tells apart, `Decimal` columns on each side of each edge of
+//!   their precision and scale among them;
 //! - the counts, on each side of their bounds, and the values that are no count;
 //! - the fractions, on each side of 0 and 1, in order and out of order, and the values that are no
 //!   fraction;
@@ -51,8 +54,8 @@ use dageist_polars_fuzz::doc::{call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{
     Case, Connections, Depth, Kind, Outcome, Question, exact_end_dtype_difference,
 };
-use dageist_polars_fuzz::world::{Column, World};
-use polars::prelude::{Engine, df};
+use dageist_polars_fuzz::world::{Column, World, name_of};
+use polars::prelude::{DataFrame, DataType, Engine, NamedFrom, Series, df};
 use serde_json::{Map, Value, json};
 
 use super::rolling::{ExpressionContext, Form, given, known_unbuildable, select};
@@ -88,7 +91,7 @@ pub(super) struct Point {
     pub(super) after: Vec<Value>,
     pub(super) expression_context: Option<ExpressionContext>,
     /// The table of the receiver, where a cell replaces the world's.
-    pub(super) table: Option<polars::prelude::DataFrame>,
+    pub(super) table: Option<DataFrame>,
 }
 
 impl Default for Point {
@@ -417,14 +420,126 @@ fn breakpoints() -> Choices<Value> {
             ("'9' and '10'", texts(&["9", "10"])),
             ("'10' and '9'", texts(&["10", "9"])),
             ("'1.5'", texts(&["1.5"])),
+            // Two values of a `Float32` and of a `Decimal` of two places that are one once cast.
+            ("'1.004' before '1.001'", texts(&["1.004", "1.001"])),
+            ("'1.00000001' before '1'", texts(&["1.00000001", "1"])),
+            ("'inf'", texts(&["inf"])),
             ("'a' and 'b'", texts(&["a", "b"])),
             ("'b' and 'a'", texts(&["b", "a"])),
             ("'zz'", texts(&["zz"])),
             ("an empty string", texts(&[""])),
             ("'2026-03-02'", texts(&["2026-03-02"])),
             ("a string and an integer", list([text("1"), integer(2)])),
+            ("'1' twice", texts(&["1", "1"])),
+            (
+                "'2^53+1' before '2^53'",
+                texts(&["9007199254740993", "9007199254740992"]),
+            ),
+            ("2^53 before 2^53+1", integers(&[TWO_TO_53, TWO_TO_53 + 1])),
+            ("2^53+1 before 2^53", integers(&[TWO_TO_53 + 1, TWO_TO_53])),
+            (
+                "2^53+2 before 2^53+1",
+                integers(&[TWO_TO_53 + 2, TWO_TO_53 + 1]),
+            ),
+            ("1.5 twice", floats(&[1.5, 1.5])),
+            ("1.5 before 1", list([float(1.5), integer(1)])),
+            ("1.5 and 2", list([float(1.5), integer(2)])),
+            ("1.0 before 1", list([float(1.0), integer(1)])),
+            ("0.5 and 10", list([float(0.5), integer(10)])),
+            (
+                "2^53.0 and 2^53+1",
+                list([float(9_007_199_254_740_992.0), integer(TWO_TO_53 + 1)]),
+            ),
+            ("2 before True", list([integer(2), boolean(true)])),
+            ("1 and True", list([integer(1), boolean(true)])),
+            ("0 and True", list([integer(0), boolean(true)])),
+            ("0.5 and True", list([float(0.5), boolean(true)])),
+            ("1.5 before True", list([float(1.5), boolean(true)])),
+            ("-9 and 9", integers(&[-9, 9])),
+            ("9 and -9", integers(&[9, -9])),
+            ("-10", integers(&[-10])),
+            ("10", integers(&[10])),
+            ("10^18-1", integers(&[10_i64.pow(18) - 1])),
+            ("10^18", integers(&[10_i64.pow(18)])),
+            ("-10^18", integers(&[-(10_i64.pow(18))])),
         ],
     )
+}
+
+/// The least integer that a `Float64` does not hold each neighbour of.
+const TWO_TO_53: i64 = 1 << 53;
+
+/// A `Decimal` column of the given precision and scale, of zeros and a null, which every scale
+/// holds.
+fn decimal_column(precision: usize, scale: usize) -> (Column, DataFrame) {
+    let label = format!("Decimal({precision}, {scale})");
+    let name = name_of(&label);
+    let dtype = DataType::Decimal(precision, scale);
+    let series = Series::new(name.as_str().into(), [Some("0"), None, Some("0")])
+        .cast(&dtype)
+        .expect("zero in every `Decimal`");
+    let table = DataFrame::new(3, vec![series.into()]).expect("a column");
+    let class = dageist_catalog::allowed::Representative::of(
+        &dageist_polars::polars_types::from_polars_dtype(&dtype),
+    );
+    (
+        Column {
+            label,
+            name,
+            dtype,
+            class,
+        },
+        table,
+    )
+}
+
+/// Every dtype of numbers that the walk tells apart, a `Decimal` on each side of each edge of its
+/// precision and scale, and a `String`.
+fn numeric_receivers() -> Choices<(Column, Option<DataFrame>)> {
+    let mut axis = Choices::new("receiver");
+    for label in [
+        "Int8", "Int64", "UInt64", "UInt128", "Float16", "Float32", "Float64", "String",
+    ] {
+        axis = axis.with(label, (World::get().column(label).clone(), None));
+    }
+    // The supertype of a `Decimal` and an integer keeps the column's own where its precision less
+    // its scale is 19 or more, and holds no integer of `10^(38 - scale)` or more.
+    for (precision, scale) in [
+        (10, 2),
+        (18, 0),
+        (19, 0),
+        (20, 2),
+        (21, 2),
+        (38, 19),
+        (38, 20),
+        (38, 37),
+        (38, 38),
+    ] {
+        let (column, table) = decimal_column(precision, scale);
+        axis = axis.with(column.label.clone(), (column, Some(table)));
+    }
+    axis.leave_out(
+        "every other dtype",
+        "the grid of the breakpoints on every receiver crosses every dtype of the world",
+    )
+}
+
+/// The grid of the breakpoints on each dtype of numbers, with the breakpoints given back, so that
+/// their dtype is held in full.
+fn numbers_grid() -> Verdicts<Outcome> {
+    grid_of("binning-breakpoints-of-numbers")
+        .axis(select_only(), |point, context| {
+            point.expression_context = Some(*context);
+        })
+        .axis(numeric_receivers(), |point, (column, table)| {
+            point.receiver = column.clone();
+            point.table = table.clone();
+        })
+        .axis(breakpoints(), |point, breaks| {
+            point.call = Some(intervals(breaks.clone()));
+            point.set("include_intervals", boolean(true));
+        })
+        .judge(judged)
 }
 
 /// The grid of the breakpoints on every receiver.
@@ -864,6 +979,11 @@ fn each_context_of_a_binning_method_is_what_polars_says() {
 #[test]
 fn the_breakpoints_of_bin_intervals_are_taken_as_polars_takes_them() {
     breakpoints_grid().assert_agree(&known(), 500);
+}
+
+#[test]
+fn the_breakpoints_beside_numbers_are_taken_and_given_back_as_polars_does() {
+    numbers_grid().assert_agree(&known(), 100);
 }
 
 #[test]
