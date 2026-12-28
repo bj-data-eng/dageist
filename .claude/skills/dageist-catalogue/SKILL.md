@@ -91,8 +91,8 @@ review accepts the change.
 2. **Run the short checks.** These are:
    - Clippy of each changed package and `cargo fmt --all -- --check`
    - the commands that write the generated files again. The test runs that follow
-     them in a refresh procedure are long checks, except those that the last item
-     of this list names.
+     them in a refresh procedure are long checks, except those that an item below
+     names.
    - the tests of `dageist-catalog`, `dageist-editor` and `dageist-text`, if the
      change affects them. These packages build without Polars.
    - the scripts `check` and `test` of the view, if the change adds an entry or a
@@ -100,6 +100,13 @@ review accepts the change.
      census (`cargo test --offline --locked -p dageist-tauri -- corpus:: census::`).
      These checks find a handwritten list that lacks the new entry or rule. Run
      all of them after the refresh of the snapshots.
+   - the targets `document`, `tables` and `allowed_fuzz` of the harness
+     (`dageist-polars-fuzz`) in a debug build, and Clippy of
+     `dageist-engine-client`, if the change adds a class or changes the harness.
+     The grids of such a change already build Polars, so these runs are short.
+     They find a test helper, a count or the size of a type that the change makes
+     wrong. Apart from the refresh of the tables, the runs of these targets in
+     the `measure` profile stay long checks.
 3. **List the long checks.** Put them in the report, under "Checks after the
    review". Name each mutation with the grid or the test that must fail on it.
 4. **Review and correct.** A fresh reviewer reads the change and each round of
@@ -328,9 +335,9 @@ timeout ends it.
 ## What Review Rounds Have Found
 
 - A new entry reaches every grid that iterates the catalogue, so it affects the
-  whole `grids` and `tables` targets and the host. The long checks run `tables`
-  and the host with no filter, and the [focused grids](#run-only-the-focused-grids)
-  of `grids`.
+  whole `grids` and `tables` targets and the host. The checks of the change run
+  `tables` and the host with no filter, and the
+  [focused grids](#run-only-the-focused-grids) of `grids`.
 - A check that fails once and passes on a rerun is a finding, not a pass.
 - New walk state reaches calls that the batch does not name. The first brief
   lists every reader of this state, each with a grid axis or a test. The
