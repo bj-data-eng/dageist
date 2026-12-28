@@ -14,7 +14,7 @@ use dageist_catalog::allowed::{Inner, Representative};
 use dageist_editor::allowed::After;
 use dageist_editor::document::{Document, Outcome, Report};
 use dageist_engine_contract::{
-    Inputs, Resolution, RunCause, Segment, StepId, StepRows, TimeZonePolicy,
+    Inputs, RefusalSource, Resolution, Rule, RunCause, Segment, StepId, StepRows, TimeZonePolicy,
 };
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::polars_example_dtype;
@@ -1494,4 +1494,86 @@ fn the_walk_names_the_classes_of_the_native_columns_by_the_tables() {
     for beyond in BEYOND {
         assert_eq!(classes[beyond], None, "{beyond} is beyond one level");
     }
+}
+
+/// The walk tells nothing of `element()` where a pivot takes its values from a column of lists of
+/// lists, which has no class, or from no one column. The run holds each call after it to the dtype
+/// of those values, which it reads before Polars builds the call: `list.diff` depends on the inner
+/// dtype, which the tables do not measure for a list of lists.
+#[test]
+fn a_call_after_element_is_refused_by_the_dtype_of_the_values_the_pivot_takes() {
+    assert_diff_of_element_is_refused(pivot_of_g(Some(&["deep_list"])), &frame());
+}
+
+/// The call is judged for each value column: the list of integers, which the table holds before
+/// the list of lists, takes `list.diff`.
+#[test]
+fn a_call_after_element_is_refused_by_the_dtype_of_the_second_of_two_value_columns() {
+    let lists = column_of(Representative::List(Inner::Int64));
+    assert_diff_of_element_is_refused(pivot_of_g(Some(&[&lists, "deep_list"])), &frame());
+}
+
+/// Where `values` is omitted, the pivot takes its values from each column that `on` and `index` do
+/// not name, which here is the list of lists alone.
+#[test]
+fn a_call_after_element_is_refused_by_the_dtype_of_the_values_of_a_pivot_that_names_none() {
+    let table = frame()
+        .select(["g", "k", "deep_list"])
+        .expect("columns of the table");
+    assert_diff_of_element_is_refused(pivot_of_g(None), &table);
+}
+
+/// The pivot of `g` by `k` whose aggregate is `element().list.diff().first()`, with `values` where
+/// it names them.
+fn pivot_of_g(values: Option<&[&str]>) -> Value {
+    let aggregate = expression_from(
+        call("polars.element", json!({})),
+        vec![
+            call("Expr.list.diff", json!({})),
+            call("Expr.first", json!({})),
+        ],
+    );
+    let mut arguments = json!({
+        "on": { "columns": ["g"] },
+        "on_columns": { "table": "on_g" },
+        "index": { "columns": ["k"] },
+        "aggregate_function": aggregate,
+    });
+    if let Some(values) = values {
+        arguments["values"] = json!({ "columns": values });
+    }
+    step("s", "LazyFrame.pivot", arguments)
+}
+
+/// Runs the pivot `held` on `table`, where the walk refuses nothing and the run refuses
+/// `list.diff` by the rule that the tables are not measured on the dtype of its receiver.
+fn assert_diff_of_element_is_refused(held: Value, table: &DataFrame) {
+    let report = Document::read(&document(vec![held]), TimeZonePolicy::Validate)
+        .expect("a document")
+        .run_on(
+            &inputs(),
+            &working_rows(table),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
+        )
+        .expect("the table has a schema");
+    assert_eq!(report.steps()[0].walk().refusal(), None);
+    let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
+        panic!("not refused: {:?}", report.steps()[0].outcome());
+    };
+    assert_eq!(
+        refusal.location().path(),
+        [
+            Segment::Parameter("aggregate_function".to_owned()),
+            Segment::Method(0)
+        ]
+    );
+    let RunCause::NotAllowed(not_allowed) = refusal.cause() else {
+        panic!("not a rule: {refusal}");
+    };
+    assert_eq!(
+        not_allowed.source(),
+        RefusalSource::Rule(Rule::ElementDtypeIsMeasured)
+    );
 }

@@ -16,8 +16,8 @@ use dageist_catalog::allowed::{
 use dageist_editor::allowed::{After, ConditionState, Ending, InsertionPoint, Unknown};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::{
-    Dtype, Inputs, ListOrigin, RefusalSource, Rule, Scalar, ScalarValue, Schema, Segment,
-    TimeZonePolicy,
+    Dtype, Field, Inputs, ListOrigin, RefusalSource, Rule, Scalar, ScalarValue, Schema, Segment,
+    TimeUnit, TimeZonePolicy,
 };
 use serde_json::{Value, json};
 
@@ -538,6 +538,88 @@ fn element_has_no_dtype_where_a_pivot_takes_values_from_several_columns() {
         insertion_points.iter().all(Option::is_some),
         "{insertion_points:?}"
     );
+}
+
+/// The walk of a pivot of the values of the columns `values` of `source`, whose aggregate is `root`
+/// followed by `methods`.
+fn pivot_of(source: &Schema, values: &[&str], root: Value, methods: Vec<Value>) -> Walk {
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    let context = engine_context(&request);
+    document_of(
+        "LazyFrame.pivot",
+        json!({
+            "on": { "columns": ["h"] },
+            "on_columns": { "table": "other" },
+            "values": { "columns": values },
+            "aggregate_function": expression_from(root, methods),
+        }),
+    )
+    .steps()[0]
+        .walk(
+            0,
+            source,
+            &inputs().facts(context.engine, context.request),
+            context.questions(),
+        )
+        .expect("the fixture supplies schema and questions")
+}
+
+/// The dtype that the walk gives for the call `at` of the aggregate of `walk`, the root being the
+/// call 0.
+fn dtype_in_the_aggregate(walk: &Walk, at: usize) -> Option<Dtype> {
+    expression_at(walk, &[parameter("aggregate_function")])
+        .calls()
+        .get(at)?
+        .verdict()?
+        .allowance()?
+        .result()?
+        .dtype()
+        .cloned()
+}
+
+#[test]
+fn element_is_of_the_dtype_of_the_one_column_a_pivot_takes_values_from() {
+    let zoned = Dtype::Datetime(TimeUnit::Milliseconds, Some("Europe/Berlin".to_owned()));
+    let fields = Dtype::Struct(vec![
+        Field::new("x", Dtype::Int64),
+        Field::new("y", Dtype::String),
+    ]);
+    let source = schema([("h", Dtype::String), ("t", zoned.clone()), ("s", fields)]);
+    let repeat_by = || call("Expr.repeat_by", json!({ "by": integer_literal(1) }));
+    let field_y = || call("Expr.struct.field", json!({ "name": { "field": "y" } }));
+    let first = || call("Expr.first", json!({}));
+    // Polars reads `first()` and `nth(0)` there as `element()`: each is the values of `t`, with
+    // their time unit and time zone, and the values of `s`, with their fields. `repeat_by` gives a
+    // list of the dtype that it follows, in full.
+    for root in [
+        call("polars.element", json!({})),
+        call("polars.first", json!({})),
+        call(
+            "polars.nth",
+            json!({ "indices": { "list": [{ "integer": 0 }] } }),
+        ),
+    ] {
+        let of_instants = pivot_of(&source, &["t"], root.clone(), vec![repeat_by(), first()]);
+        assert_eq!(
+            dtype_in_the_aggregate(&of_instants, 1),
+            Some(Dtype::List(Box::new(zoned.clone()))),
+            "{root}"
+        );
+        let of_a_field = pivot_of(&source, &["s"], root.clone(), vec![field_y(), first()]);
+        assert_eq!(
+            dtype_in_the_aggregate(&of_a_field, 1),
+            Some(Dtype::String),
+            "{root}"
+        );
+    }
+    // Two columns give `element()` no one dtype: the walk names none of its fields.
+    let of_both = pivot_of(
+        &source,
+        &["t", "s"],
+        call("polars.element", json!({})),
+        vec![field_y(), first()],
+    );
+    assert_eq!(dtype_in_the_aggregate(&of_both, 1), None);
 }
 
 #[test]

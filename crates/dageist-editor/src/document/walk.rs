@@ -348,6 +348,7 @@ impl Step {
             base: Location::of_step(index, Some(self.id().clone())),
             path: Vec::new(),
             context_positions: Vec::new(),
+            element: None,
             walked: Vec::new(),
             refusal: None,
             not_known: None,
@@ -664,6 +665,17 @@ enum Cur {
     Dead,
 }
 
+/// The scope of a body, an expression that a call evaluates over the elements of a value: what
+/// `element()` is in it.
+#[derive(Debug, Clone)]
+struct ElementScope {
+    /// The dtype in full of an element, where the walk knows it. The fields of an element are
+    /// those of this dtype.
+    dtype: Option<Dtype>,
+    /// The class of an element, where the walk knows it.
+    class: Option<Representative>,
+}
+
 #[derive(Clone)]
 struct Walker<'a> {
     step: &'a Call,
@@ -679,6 +691,8 @@ struct Walker<'a> {
     base: Location,
     path: Vec<Segment>,
     context_positions: Vec<ContextPosition>,
+    /// The scope of `element()` while a body is walked, and `None` outside one.
+    element: Option<ElementScope>,
     walked: Vec<WalkedExpression>,
     refusal: Option<WalkRefusal>,
     not_known: Option<String>,

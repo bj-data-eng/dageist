@@ -1257,6 +1257,22 @@ mod tests {
     }
 
     #[test]
+    fn a_pivot_of_element_is_said_alike_by_the_engine_and_the_asker() {
+        // The step engine reports no dtype for a part of a body from `element()`, so the two agree
+        // only where the campaign takes none from the asker there.
+        let text = r#"{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.pivot","arguments":{"on":{"columns":["h"]},"on_columns":{"table":"on_h"},"index":{"columns":["k"]},"values":{"columns":["a"]},"aggregate_function":{"expression":{"root":{"entry":"polars.element","arguments":{}},"methods":[{"entry":"Expr.sum","arguments":{}}]}}}}}]}"#;
+        let case = Case {
+            receiver: Representative::Int64,
+            argument: Representative::String,
+            structs: Structs::default(),
+            document: Document::read(text, TimeZonePolicy::Validate).expect("a document"),
+        };
+        assert_eq!(predict(&case).verdict, Verdict::Allows);
+        let observed = observe_checked(&case);
+        assert_eq!((&observed.refusal, &observed.drift), (&None, &None));
+    }
+
+    #[test]
     fn a_separator_a_boolean_makes_a_literal_string_is_allowed_by_the_engine_and_the_asker() {
         // `(` is no regular expression, and `literal` makes it a literal string.
         let case = splitting_by_a_bracket(r#","literal":{"boolean":true}"#);

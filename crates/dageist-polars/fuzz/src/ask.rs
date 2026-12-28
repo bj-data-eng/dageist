@@ -20,7 +20,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::entry_of;
-use dageist_catalog::allowed::{Context, ContextPosition, Representative};
+use dageist_catalog::allowed::{Context, ContextPosition, Outer, Representative};
 use dageist_catalog::call::{JOIN_WHERE, join_where_suffix};
 use dageist_catalog::{DefaultValue, EntryKind, Kind};
 use dageist_editor::allowed;
@@ -29,7 +29,7 @@ use dageist_engine_contract::polars::{DurationUse, PatternError, TemporalDtype};
 use dageist_engine_contract::{BuildError, EngineError};
 use dageist_engine_contract::{Call, Expression, Location, Root, Rule, Segment, Value};
 use dageist_polars::catalog::{
-    Argument, Arguments, Build, Conditional, any_datetime, builder, check_duration,
+    Argument, Arguments, Build, Conditional, ElementScope, any_datetime, builder, check_duration,
     columns_of_a_join_where, counted_key,
 };
 use dageist_polars::polars_types::{from_polars_dtype, try_to_polars_dtype};
@@ -101,8 +101,8 @@ type Tables<'a> = Connected<'a>;
 pub enum Said {
     /// A single column of this dtype, its name as the tables write it, and the class it is of.
     Dtype(DataType, String, Option<Representative>),
-    /// More than one column, a condition that is not finished, or an expression from `element`,
-    /// which has no dtype outside a pivot.
+    /// More than one column, a condition that is not finished, or a part of a body from
+    /// `element()` that Polars gives no one dtype over the values of its scope.
     Unsaid,
     /// Polars refuses the expression up to here, in these words.
     Refused(String),
@@ -133,6 +133,9 @@ pub struct Traced {
     pub root_output_names: Option<Vec<String>>,
     /// The same after each method, in the order of `methods`.
     pub method_output_names: Vec<Option<Vec<String>>>,
+    /// Whether the root of the expression is `element()`. Its dtypes are then those its scope
+    /// gives, and the step engine reports none.
+    pub from_element: bool,
 }
 
 /// Where Polars refused the step, and its words, the first line of them.
@@ -599,6 +602,9 @@ struct Asking<'a> {
     /// The named positions, of a step and of the expressions inside it, that hold the expression
     /// being built, outermost first.
     positions: Vec<ContextPosition>,
+    /// The scope of `element()` while a body is built, and `None` outside one, or where the dtypes
+    /// are not wanted.
+    element: Option<ElementScope>,
     traces: Vec<Traced>,
     /// The grouping the step makes, once its call is built: an aggregate and a predicate after it
     /// are evaluated on the rows of each group.
@@ -622,6 +628,7 @@ impl<'a> Asking<'a> {
             base: Location::of_step(index, Some(step.id().clone())),
             path: Vec::new(),
             positions: Vec::new(),
+            element: None,
             traces: Vec::new(),
             grouping: None,
             given: Vec::new(),
@@ -782,6 +789,15 @@ impl<'a> Asking<'a> {
                 .push(Segment::Parameter(argument.parameter().to_owned()));
             let position = ContextPosition::of_parameter(entry, argument.parameter());
             self.positions.extend(position);
+            // The aggregate of a `pivot` is a body, over the values of one group.
+            let is_a_body = position == Some(ContextPosition::Outer(Outer::PivotAggregate));
+            if is_a_body {
+                self.element = self
+                    .probe
+                    .as_ref()
+                    .and_then(|probe| probe.clone().collect_schema().ok())
+                    .and_then(|table| ElementScope::of_the_groups(entry_of(call), call, &table));
+            }
             // A predicate of `join_where` sees the columns of both tables.
             let before_both = if entry == JOIN_WHERE && argument.parameter() == "predicates" {
                 self.probe_of_both(call)
@@ -822,6 +838,9 @@ impl<'a> Asking<'a> {
             given.push((argument.parameter(), built));
             if position.is_some() {
                 self.positions.pop();
+            }
+            if is_a_body {
+                self.element = None;
             }
             self.path.pop();
         }
@@ -1028,6 +1047,7 @@ impl<'a> Asking<'a> {
                 methods: methods.into_iter().flatten().collect(),
                 root_output_names,
                 method_output_names,
+                from_element,
             });
         }
         match state {
@@ -1040,6 +1060,9 @@ impl<'a> Asking<'a> {
     /// aggregate or a predicate of a group by is what it gives for each group, a value for an
     /// expression that aggregates and a list of the values of the group for one that does not.
     fn traced(&self, state: &Built, from_element: bool) -> Option<Said> {
+        if from_element {
+            return self.in_the_scope(state);
+        }
         let in_a_group = matches!(
             Context::from_context_positions(&self.positions).map(|context| context.outer()),
             Some(
@@ -1047,10 +1070,8 @@ impl<'a> Asking<'a> {
                     | dageist_catalog::allowed::Outer::Having
             )
         );
-        let (Some(grouping), Some(probe), true, false) =
-            (&self.grouping, &self.probe, in_a_group, from_element)
-        else {
-            return self.resolve(state, from_element);
+        let (Some(grouping), Some(probe), true) = (&self.grouping, &self.probe, in_a_group) else {
+            return self.resolve(state, false);
         };
         let expr = match state {
             Built::Expr(expr) => expr.clone(),
@@ -1078,6 +1099,25 @@ impl<'a> Asking<'a> {
                 }
             }
             Err(error) => Said::Refused(first_line(&error.to_string())),
+        })
+    }
+
+    /// What `state`, a part of a body from `element()`, has over the values of its scope, where
+    /// the dtypes are wanted: the dtype Polars gives it, where the values are those of one column.
+    /// What Polars refuses is not said, for the step engine does not locate a refusal by it.
+    fn in_the_scope(&self, state: &Built) -> Option<Said> {
+        self.probe.as_ref()?;
+        let expr = match state {
+            Built::Expr(expr) => expr.clone(),
+            Built::Condition(condition) => match condition.clone().into_expr() {
+                Ok(expr) => expr,
+                Err(_) => return Some(Said::Unsaid),
+            },
+        };
+        let dtypes = self.element.as_ref().map(|scope| scope.dtypes_of(&expr));
+        Some(match dtypes.as_deref() {
+            Some([Some(dtype)]) => Said::of_dtype(dtype),
+            _ => Said::Unsaid,
         })
     }
 

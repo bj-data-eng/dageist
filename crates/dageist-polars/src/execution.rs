@@ -14,14 +14,14 @@ use dageist_engine_contract::{
 };
 use polars::lazy::frame::LazyGroupBy;
 use polars::prelude::{
-    DataFrame, DataType, Expr, Field, IdxSize, IntoLazy, LazyFrame, PolarsError,
-    Schema as NativeSchema, SchemaRef, col,
+    DataFrame, DataType, Expr, IdxSize, IntoLazy, LazyFrame, PolarsError, Schema as NativeSchema,
+    SchemaRef,
 };
 
 use crate::InProcessEngine;
 use crate::catalog::{
-    Argument, Arguments, Build, Conditional, WindowIn, builder, group_aggregates, group_conditions,
-    group_keys, is_of_binary_written_as_json, list_lookup, written_columns,
+    Argument, Arguments, Build, Conditional, ElementScope, WindowIn, builder, group_aggregates,
+    group_conditions, group_keys, is_of_binary_written_as_json, list_lookup, written_columns,
 };
 use crate::engine::handle_error;
 use crate::inputs::{literal, table, validate_handles};
@@ -396,7 +396,7 @@ fn run_step_with_schema(
         questions: mode.questions(),
         probe: trace.then(|| DataFrame::empty_with_schema(schema).lazy()),
         blind: trace && step.unjudged,
-        elements: Vec::new(),
+        element: None,
         given: Vec::new(),
         base: base.clone(),
         path: Vec::new(),
@@ -503,9 +503,9 @@ struct Builder<'a> {
     /// Whether the tables could not follow the dtype of the step's expressions to their ends, so
     /// that what the dtypes Polars gives say of a call that Polars panics on, the tables did not.
     blind: bool,
-    /// The dtypes of the values a pivot aggregates, which an expression whose root is `element` is
-    /// evaluated against.
-    elements: Vec<DataType>,
+    /// The scope of `element()` while a body is built, and `None` outside one, or where the dtypes
+    /// are not wanted.
+    element: Option<ElementScope>,
     /// The dtypes of the expressions the call built last was given, by the names of its
     /// parameters.
     given: Vec<(String, Dtype)>,
@@ -632,7 +632,6 @@ impl Builder<'_> {
     fn step(&mut self, step: &AllowedStep<'_>, input: LazyFrame) -> Result<LazyFrame, Stop> {
         let call = step.call;
         let (entry, build) = self.operation(call)?;
-        self.elements = self.values_of_a_group(entry, call);
         let arguments = self.arguments(call, entry)?;
         if entry.id().as_str() == JOIN_WHERE {
             self.predicates_are_elementwise(call, &arguments)?;
@@ -898,6 +897,15 @@ impl Builder<'_> {
                 .push(Segment::Parameter(argument.parameter().to_owned()));
             let position = ContextPosition::of_parameter(id, argument.parameter());
             self.positions.extend(position);
+            // The aggregate of a `pivot` is a body, over the values of one group.
+            let is_a_body = position == Some(ContextPosition::Outer(Outer::PivotAggregate));
+            if is_a_body {
+                self.element = self
+                    .probe
+                    .as_ref()
+                    .and_then(|probe| probe.clone().collect_schema().ok())
+                    .and_then(|table| ElementScope::of_the_groups(entry, call, &table));
+            }
             // A predicate of `join_where` sees the columns of both tables, which it is judged
             // against as the other arguments are against the table of the step.
             let before_both = if id == JOIN_WHERE && argument.parameter() == "predicates" {
@@ -966,6 +974,9 @@ impl Builder<'_> {
             given.push((argument.parameter(), built));
             if position.is_some() {
                 self.positions.pop();
+            }
+            if is_a_body {
+                self.element = None;
             }
             self.path.pop();
         }
@@ -1258,7 +1269,7 @@ impl Builder<'_> {
     }
 
     /// The dtypes of the value `state` is, which a call that follows it is given: the one dtype it
-    /// has, or one for each of the values a pivot aggregates where its root is `element`.
+    /// has, or, where its root is `element()`, one for each column of values of its scope.
     fn receivers(&self, state: &Built, from_element: bool) -> Vec<DataType> {
         if !from_element {
             return match self.resolve(state, false) {
@@ -1266,31 +1277,10 @@ impl Builder<'_> {
                 _ => Vec::new(),
             };
         }
-        let (true, Built::Expr(expr)) = (self.probe.is_some(), state) else {
+        let (Some(scope), Built::Expr(expr)) = (&self.element, state) else {
             return Vec::new();
         };
-        // A pivot evaluates the aggregate against the values of a group, as a list of them is
-        // evaluated: what it gives is a list of the dtype it has.
-        self.elements
-            .iter()
-            .filter_map(|dtype| {
-                let schema: NativeSchema = [Field::new("values".into(), dtype.clone())]
-                    .into_iter()
-                    .collect();
-                let mut frame =
-                    DataFrame::empty_with_schema(&schema)
-                        .lazy()
-                        .select([col("values")
-                            .implode(true)
-                            .list()
-                            .eval(expr.clone())
-                            .alias("given")]);
-                match frame.collect_schema().ok()?.get("given")? {
-                    DataType::List(inner) => Some((**inner).clone()),
-                    _ => None,
-                }
-            })
-            .collect()
+        scope.dtypes_of(expr).into_iter().flatten().collect()
     }
 
     /// The dtypes of the expressions `argument` holds, when the dtypes are wanted and Polars can
@@ -1313,41 +1303,6 @@ impl Builder<'_> {
                 .collect(),
             _ => Vec::new(),
         }
-    }
-
-    /// The dtypes of the values a step hands to the aggregate it is given, as a pivot does, from
-    /// the table the probe stands for.
-    fn values_of_a_group(&self, entry: &Entry, call: &Call) -> Vec<DataType> {
-        let Some(probe) = &self.probe else {
-            return Vec::new();
-        };
-        if !matches!(GroupValues::of(entry), Some(GroupValues::Hands)) {
-            return Vec::new();
-        }
-        let Ok(schema) = probe.clone().collect_schema() else {
-            return Vec::new();
-        };
-        let named = |parameter: &str| match call.argument(parameter) {
-            Some(Value::Columns(names)) => Some(names.clone()),
-            _ => None,
-        };
-        let (on, index, values) = (named("on"), named("index"), named("values"));
-        schema
-            .iter()
-            .filter(|(name, _)| match &values {
-                Some(values) => values.iter().any(|value| value.as_str() == name.as_str()),
-                None => {
-                    let held = |names: &Option<Vec<String>>| {
-                        names
-                            .iter()
-                            .flatten()
-                            .any(|held| held.as_str() == name.as_str())
-                    };
-                    !held(&on) && !held(&index)
-                }
-            })
-            .map(|(_, dtype)| dtype.clone())
-            .collect()
     }
 
     /// The dtype `state` has where the report says it, when the dtypes are wanted: what it gives

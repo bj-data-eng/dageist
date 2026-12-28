@@ -8,6 +8,7 @@ mod arguments;
 mod builders;
 mod condition;
 mod duration;
+mod element_scope;
 mod join_where;
 mod nested;
 mod nested_values;
@@ -25,6 +26,10 @@ pub use builders::Build;
 pub use condition::Conditional;
 pub(crate) use duration::{TOO_LARGE, fits_polars};
 pub use duration::{any_datetime, check_duration, counted_key};
+#[cfg(feature = "test-util")]
+pub use element_scope::ElementScope;
+#[cfg(not(feature = "test-util"))]
+pub(crate) use element_scope::ElementScope;
 pub use join_where::columns_of_a_join_where;
 pub(crate) use join_where::predicate_that_is_not_elementwise;
 #[cfg(feature = "test-util")]

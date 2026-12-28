@@ -8,7 +8,9 @@ use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::doc::{
     self, call, column_call, document, expression_from, float_literal, integer_literal, many, step,
 };
-use polars::prelude::{DataFrame, Engine, IntoSeries, ListChunked, NamedFrom, Series};
+use polars::prelude::{
+    DataFrame, DataType, Engine, IntoLazy, IntoSeries, ListChunked, NamedFrom, Series, col, df,
+};
 use serde_json::{Value, json};
 
 #[test]
@@ -404,4 +406,77 @@ fn a_plan_of_several_steps_holds_every_shape() {
     // Alone it is asked.
     let rows = ask::collect(&given, 0, &table, connected, 10).expect("rows");
     assert_eq!(rows.height(), 1);
+}
+
+/// A pivot of the values of the columns `values`, whose aggregate is `element().sum().first()`.
+fn pivoting_step(values: &[&str]) -> dageist_editor::document::Step {
+    let aggregate = expression_from(
+        call("polars.element", json!({})),
+        vec![call("Expr.sum", json!({})), call("Expr.first", json!({}))],
+    );
+    let text = document(vec![step(
+        "s",
+        "LazyFrame.pivot",
+        json!({
+            "on": { "columns": ["on"] },
+            "on_columns": { "table": "made" },
+            "index": { "columns": ["index"] },
+            "values": { "columns": values },
+            "aggregate_function": aggregate,
+        }),
+    )]);
+    Document::read(&text, TimeZonePolicy::Validate)
+        .expect("a document")
+        .steps()[0]
+        .clone()
+}
+
+#[test]
+fn an_expression_of_element_in_a_pivot_is_given_the_dtypes_of_the_values_it_reads() {
+    let table = df!(
+        "on" => ["x"],
+        "index" => [1_i64],
+        "small" => [1_i32],
+        "other" => [1_i32],
+    )
+    .expect("a table")
+    .lazy()
+    .with_column(col("small").cast(DataType::Int8))
+    .collect()
+    .expect("an integer cast to Int8");
+    let made = |_: &str| Some(df!("on" => ["x"]).expect("the values").lazy());
+    // Polars sums an `Int8` into an `Int64`, so that the root has the dtype of the values and the
+    // calls after it that of their sum.
+    let asked = ask::resolve_schema(
+        &pivoting_step(&["small"]),
+        0,
+        &table,
+        Connected::tables(&made),
+    )
+    .expect("a schema resolution");
+    let [aggregate] = asked.traces.as_slice() else {
+        panic!("one expression: {:?}", asked.traces);
+    };
+    let dtype = |said: &ask::Said| match said {
+        ask::Said::Dtype(dtype, ..) => Some(dtype.clone()),
+        _ => None,
+    };
+    assert_eq!(dtype(&aggregate.root), Some(DataType::Int8));
+    assert_eq!(
+        aggregate.methods.iter().map(dtype).collect::<Vec<_>>(),
+        [Some(DataType::Int64), Some(DataType::Int64)]
+    );
+    // Values of two columns give `element()` no one dtype.
+    let asked = ask::resolve_schema(
+        &pivoting_step(&["small", "other"]),
+        0,
+        &table,
+        Connected::tables(&made),
+    )
+    .expect("a schema resolution");
+    let [aggregate] = asked.traces.as_slice() else {
+        panic!("one expression: {:?}", asked.traces);
+    };
+    assert_eq!(aggregate.root, ask::Said::Unsaid);
+    assert_eq!(aggregate.methods, [ask::Said::Unsaid, ask::Said::Unsaid]);
 }
