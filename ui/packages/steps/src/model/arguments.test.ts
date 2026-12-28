@@ -4,7 +4,7 @@ import type { ArgumentView, CallView, DtypeView, EntryView, ParameterView } from
 import { decodeCatalogue } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
-import { bare, calls, col, expressionFrom } from '../../test-support/expressions';
+import { bare, calls, col, expressionFrom, lit } from '../../test-support/expressions';
 import {
   addingWord,
   bracketsOf,
@@ -194,6 +194,15 @@ describe('the faint word after the items of a list', () => {
       bare('Then.otherwise'),
     ]);
     expect(adding('LazyFrame.sort', 'by', list(when))).toBe('+ key');
+    // A method after `otherwise` stands on a line of its own among them.
+    const followed = { ...when, methods: [...when.methods, ABS] };
+    expect(adding('LazyFrame.sort', 'by', list(followed))).toBe('+ key');
+  });
+
+  it('says what it adds after a list literal, which ends in a bracket however it is held', () => {
+    const literal = list({ kind: 'integer', shown: '1' }, { kind: 'integer', shown: '2' });
+    expect(after(literal, 'Expr.and_', 'others')).toBe('+ value');
+    expect(after(expressionFrom(calls(lit(literal))), 'Expr.and_', 'others')).toBe('+ value');
   });
 
   it('is a plus after a function that has no brackets', () => {
