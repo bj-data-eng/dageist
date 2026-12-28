@@ -4,6 +4,7 @@
 pub mod dageist_engine_contract
 pub mod dageist_engine_contract::limits
 pub enum dageist_engine_contract::limits::Limit
+pub dageist_engine_contract::limits::Limit::BinCount
 pub dageist_engine_contract::limits::Limit::BlockBytes
 pub dageist_engine_contract::limits::Limit::BlockRows
 pub dageist_engine_contract::limits::Limit::ColumnValues
@@ -30,6 +31,7 @@ pub const fn dageist_engine_contract::limits::LimitExceeded::requested(self) -> 
 impl core::error::Error for dageist_engine_contract::limits::LimitExceeded
 impl core::fmt::Display for dageist_engine_contract::limits::LimitExceeded
 pub fn dageist_engine_contract::limits::LimitExceeded::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const dageist_engine_contract::limits::MAX_BIN_COUNT: u64
 pub const dageist_engine_contract::limits::MAX_BLOCK_ROWS: usize
 pub const dageist_engine_contract::limits::MAX_COLUMN_VALUES: usize
 pub const dageist_engine_contract::limits::MAX_LIVE_LEASES: usize
