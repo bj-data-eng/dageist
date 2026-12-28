@@ -16,12 +16,20 @@ export interface PeekProps {
   readonly lines: readonly string[];
   /** Whether the lines are code, and so set in the code font. */
   readonly code: boolean;
+  /** Whether it looks as the text round it and does not answer to the pointer, as a comment does not. */
+  readonly quiet?: boolean;
   /** What the word says. */
   readonly children: React.ReactNode;
 }
 
 /** Shows `children` as a word that opens `lines` beneath it when pressed. */
-export function Peek({ describedAs, lines, code, children }: PeekProps): React.JSX.Element {
+export function Peek({
+  describedAs,
+  lines,
+  code,
+  quiet = false,
+  children,
+}: PeekProps): React.JSX.Element {
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => {
@@ -34,7 +42,7 @@ export function Peek({ describedAs, lines, code, children }: PeekProps): React.J
         type="button"
         aria-label={describedAs}
         aria-expanded={open}
-        className="dg-peek"
+        className={cx('dg-peek', quiet && 'dg-peek-quiet')}
         onClick={() => {
           setOpen(!open);
         }}

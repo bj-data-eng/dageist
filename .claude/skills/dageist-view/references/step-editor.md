@@ -55,6 +55,10 @@ a method stands for the method. The sign of a comparison stands for its line. Th
 column, a named key or a named aggregate stands for the name and what it holds. The root of an
 expression stands for the expression. A faint `step` after the last step adds a step there.
 
+A column, a connected input, a value or a function at the root of an expression can be changed to
+another of these where it stands, and the methods after it stay. The list of a function offers no typed
+value. A `when`, `element` and the column of a comparison have lists of their own.
+
 ## Expressions
 
 An expression is a root followed by methods, each behind a caret. It can stand wherever a
@@ -65,11 +69,30 @@ method is added after it.
 The methods of an expression stand on one line with its root where all of them fit there. Where they
 do not, or where one of them holds lines of its own, such as those of a `when`, each method has a
 line of its own, set in. A method that is wider than the row wraps after its caret. A drag of the
-name of a method moves the method. An expression with methods that is written inside what a method
-is given, such as a key of `over`, stands in round brackets, unless its root is a function that is
-set out on lines of its own. A function such as `when` is not called on a value, so it stands only
-at the root of an expression.
+name of a method moves the method. A function such as `when` is not called on a value, so it stands
+only at the root of an expression.
 [`Expression.tsx`](../../../../ui/packages/steps/src/Expression.tsx) draws an expression.
+
+## An Expression Inside Another
+
+An expression that a method or a function is given is written out where it stands, at any depth. Each
+word of it does what the same word does elsewhere. No sign stands for an expression that is not shown.
+
+- **In a method:** An expression with methods, or a `when`, stands in round brackets, as in
+  `quantity › mul (unit_price › mul 1.2)`. What follows the brackets belongs to the outer expression.
+- **In a function:** What a function is given stands in round brackets directly after its name, as in
+  `duration(days=quantity)`. A function that is given nothing, such as `len`, has none.
+- **On the line or on lines:** The brackets and what is in them stand on the line where they fit. Where
+  they do not, what is in them has lines of its own, set in, and the closing bracket stands below them.
+  This is always so for a `when`. It is also so for a function that is given several things, one of
+  which is more than one word. No comma stands between lines.
+- **The faint `+`:** In a function, `+ value` adds a value. In a method or a step, a `+` directly after
+  the last word of a list adds an item to that list. After a bracket, a comma or the `+` of another
+  list it says what it adds, as `+ predicate`, `+ key` and `+ entry` do.
+
+[`arguments.ts`](../../../../ui/packages/steps/src/model/arguments.ts) and
+[`rootFunctions.ts`](../../../../ui/packages/steps/src/model/rootFunctions.ts) hold these rules, and
+[`arrange.ts`](../../../../ui/packages/design/src/arrange.ts) measures the room.
 
 ## Punctuation
 
@@ -79,7 +102,8 @@ form also leaves out the name of a further argument that Python needs, which the
 - **Position and name:** The first argument stands without its name, unless Python takes it only by
   its name. So do the arguments of a starred parameter that follow it, such as the further keys of
   `over`. Every other argument is `name=value`, with no space around the equals sign. An option on a
-  line of its own always has its name, and so has one that waits for its value. Before keyword
+  line of its own always has its name, and so has one that waits for its value. In the brackets of a
+  function, only the values of a list stand without a name. Before keyword
   arguments, such as the constraints of a filter, the name of their parameter stands as a word.
 - **Commas:** A comma stands between two things on one line, directly after the first.
 - **Brackets:** Several things of one argument stand in square brackets where the argument has its
@@ -120,8 +144,9 @@ goes to a line of its own where the code would have less than 320 pixels beside 
 The end of a row says how many rows and columns the step gives, and lists the columns that it adds,
 replaces and removes when it is pressed. A filter says how many rows it keeps instead, a step that
 groups how many groups it gives, and a join which columns it adds. Each new column, named key and
-named aggregate has its dtype beside it, which shows the first values of the column when it is
-pressed. [`report.ts`](../../../../ui/packages/steps/src/model/report.ts) prepares these.
+named aggregate has its dtype after it as a comment, such as `# Int64`. A comment has the quiet color
+of the brackets and does not answer to the pointer. A click on it shows the first values of the column.
+[`report.ts`](../../../../ui/packages/steps/src/model/report.ts) prepares these.
 
 ## Lines Under A Step
 
@@ -135,8 +160,9 @@ line whole when only that line has room for it, together with its name where it 
 is wider than a line folds to the room there is, with a count of the rest. The first column shows
 beside the count, unless both together are wider than a line. The closing brackets after the list
 count as part of it, but they go to the next line where they would leave no column in view.
-[`arrange.ts`](../../../../ui/packages/design/src/arrange.ts) breaks the long expressions, folds the
-lists and keeps the closing brackets with the word before them after each drawing. These items are
+[`arrange.ts`](../../../../ui/packages/design/src/arrange.ts) breaks the long expressions, opens the
+brackets, folds the lists and keeps the closing brackets with the word before them after each drawing.
+These items are
 dragged to another position among those in view:
 
 - A column of such a list.
@@ -205,7 +231,8 @@ The step says what it lacks: the parameter, the item of a list by its index, or 
 named column. A part that must be picked and is not has the color of a mistake as soon as it exists.
 An expression that can be left out has the color of a value while it is not given. A condition with
 no predicate has the color of a mistake in a `when` that has no keyword constraint, and where the
-engine refuses the call that takes it. A filter and a `having` run without a predicate.
+engine refuses the call that takes it. The name of a refused method has this color, and the values that
+it is given keep their own. A filter and a `having` run without a predicate.
 
 ## Values
 

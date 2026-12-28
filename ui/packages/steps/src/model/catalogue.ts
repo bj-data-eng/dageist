@@ -91,20 +91,14 @@ export function verbEntry(catalogue: Catalogue, verb: string): EntryView | null 
   return catalogue.entries.get(verbId(verb)) ?? null;
 }
 
-/** A method's argument: the first parameter of its entry, when that takes one expression. */
-export interface ArgumentParameter {
-  readonly parameter: ParameterView;
-}
-
 /**
- * Returns the argument of `entry`, which is drawn as one word beside its name: its first parameter,
- * when that takes one expression. A first parameter of any other kind, such as the list of keys of
- * `over`, is drawn as the other parameters are.
+ * Returns the first parameter of `entry` where that takes one expression, which is drawn directly after
+ * its name, or `null`. A first parameter of any other kind, such as the list of keys of `over`, is
+ * drawn as the other parameters are.
  */
-export function argumentOf(entry: EntryView): ArgumentParameter | null {
-  const [first] = entry.parameters;
-  if (first?.kind.kind !== 'expression' || first.shape.shape !== 'one') return null;
-  return { parameter: first };
+export function argumentOf(entry: EntryView | null): ParameterView | null {
+  const first = entry?.parameters[0];
+  return first?.kind.kind === 'expression' && first.shape.shape === 'one' ? first : null;
 }
 
 /** Returns the position that holds the expression the parameter `name` of `entry` takes, or `null` when no named position does. */
@@ -143,24 +137,6 @@ export const ELEMENT_ID = 'polars.element';
 /** Returns the catalogue entry of `element`, or `null` when there is none. */
 export function elementEntry(catalogue: Catalogue): EntryView | null {
   return catalogue.entries.get(ELEMENT_ID) ?? null;
-}
-
-/** What a method's argument is: its catalogue parameter and the name the method is shown by. */
-export interface ArgumentRule {
-  readonly name: string;
-  /** The name the catalogue shows the method by. */
-  readonly shown: string;
-  readonly parameter: ParameterView;
-}
-
-/**
- * Returns the rule of the argument of the method `entry`, or `null` when its first parameter is not
- * one expression.
- */
-export function argumentRule(entry: EntryView | null): ArgumentRule | null {
-  const argument = entry === null ? null : argumentOf(entry);
-  if (entry === null || argument === null) return null;
-  return { name: entry.id, shown: entry.name, ...argument };
 }
 
 /** Returns the parameters of `entry` that can be added to a call as options: those the engine offers, but `covered`. */

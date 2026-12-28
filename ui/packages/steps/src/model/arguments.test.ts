@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ArgumentView, CallView, EntryView, ParameterView } from '@dageist/host';
+import type { ArgumentView, CallView, DtypeView, EntryView, ParameterView } from '@dageist/host';
 import { decodeCatalogue } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
-import { bare, calls, col, expressionFrom } from '../../test-support/expressions';
+import { bare, calls, col, expressionFrom, lit } from '../../test-support/expressions';
+import type { AddedTo } from './arguments';
 import {
+  addingWord,
   bracketsOf,
   isArgumentDrawn,
   isByPosition,
@@ -92,7 +94,7 @@ const INDEXED = indexCatalogue(catalogue);
 
 /** Whether `expression` stands in brackets inside a method. */
 function grouped(expression: ExpressionView): boolean {
-  return isGrouped(expression, INDEXED);
+  return isGrouped(expression);
 }
 
 describe('an expression inside what a method is given', () => {
@@ -108,17 +110,152 @@ describe('an expression inside what a method is given', () => {
     }
   });
 
-  it('stands in none where its root is set out on lines of its own', () => {
-    expect(grouped(expressionFrom(calls(bare('polars.coalesce')), [ABS]))).toBe(false);
+  it('stands in them whatever its root is, so that what follows the brackets is not part of it', () => {
+    expect(grouped(expressionFrom(calls(bare('polars.coalesce')), [ABS]))).toBe(true);
+    const cases = [bare('When.then'), bare('Then.otherwise')];
+    expect(grouped(expressionFrom(calls(bare('polars.when')), [...cases, ABS]))).toBe(true);
+    // The cases of a `when` are methods, so it stands in them with nothing after `otherwise` too.
+    expect(grouped(expressionFrom(calls(bare('polars.when')), cases))).toBe(true);
+  });
+
+  it('stands in none where it is a function alone, which has brackets of its own', () => {
+    expect(grouped(expressionFrom(calls(bare('polars.coalesce'))))).toBe(false);
+  });
+});
+
+/**
+ * The word that adds to the parameter `name` of the step or the method `id`, which holds `argument`:
+ * `closed` where brackets stand round it or a comma after it, and `waiting` what waits after it.
+ */
+function adding(
+  id: string,
+  name: string,
+  argument: ArgumentView | undefined,
+  following: Partial<Pick<AddedTo, 'closed' | 'waiting'>> = {},
+): string {
+  const parameter = parameterOf(id, name);
+  return addingWord(
+    {
+      parameter,
+      argument,
+      inMethod: id.startsWith('Expr.'),
+      closed: false,
+      waiting: null,
+      ...following,
+    },
+    INDEXED,
+  );
+}
+
+/** The word after `last`, the last item of the parameter `name` of the method `id`. */
+function after(last: ArgumentView, id: string, name: string): string {
+  return adding(id, name, list(REGION, last));
+}
+
+/** The dtype `dtype` for one column. */
+function dtypeOfOne(dtype: DtypeView): ArgumentView {
+  return {
+    kind: 'pairs',
+    pairs: [{ key: { kind: 'columns', names: ['a'] }, value: { kind: 'dtype', dtype } }],
+  };
+}
+
+describe('the faint word after the items of a list', () => {
+  const chained = expressionFrom(calls(col('region')), [ABS]);
+  const called = expressionFrom(calls(bare('polars.any_horizontal')));
+
+  it('is a plus after a word, which shows what it adds', () => {
+    expect(after(QUANTITY, 'Expr.over', 'partition_by')).toBe('+');
+    expect(adding('Expr.over', 'order_by', undefined)).toBe('+');
+    expect(adding('Expr.over', 'order_by', list())).toBe('+');
+  });
+
+  it('says what it adds after a closing bracket', () => {
+    expect(after(chained, 'Expr.over', 'partition_by')).toBe('+ key');
+    expect(after(called, 'Expr.over', 'order_by')).toBe('+ key');
+    expect(after(called, 'Expr.filter', 'predicates')).toBe('+ predicate');
+    expect(after(called, 'Expr.and_', 'others')).toBe('+ value');
+  });
+
+  it('says what it adds after the brackets round the list and after a comma', () => {
+    // over([region, quantity], order_by=...) and over(region, order_by=...)
+    const keys = list(REGION, QUANTITY);
+    expect(adding('Expr.over', 'partition_by', keys, { closed: true })).toBe('+ key');
+    expect(adding('Expr.over', 'partition_by', list(REGION), { closed: true })).toBe('+ key');
+  });
+
+  it('is a plus after a word that waits for its value', () => {
     expect(
-      grouped(
-        expressionFrom(calls(bare('polars.when')), [
-          bare('When.then'),
-          bare('Then.otherwise'),
-          ABS,
-        ]),
-      ),
-    ).toBe(false);
+      adding('Expr.over', 'partition_by', list(chained), { waiting: { value: undefined } }),
+    ).toBe('+');
+  });
+
+  it('says that it adds an entry after a dtype with parameters, and is a plus after one without', () => {
+    const int64: DtypeView = { kind: 'simple', name: 'Int64' };
+    expect(adding('LazyFrame.cast', 'dtypes', dtypeOfOne(int64))).toBe('+');
+    expect(adding('LazyFrame.cast', 'dtypes', dtypeOfOne({ kind: 'list', inner: int64 }))).toBe(
+      '+ entry',
+    );
+  });
+
+  it('says what it adds after the lines of a condition', () => {
+    const when = expressionFrom(calls(bare('polars.when')), [
+      bare('When.then'),
+      bare('Then.otherwise'),
+    ]);
+    expect(adding('LazyFrame.sort', 'by', list(when))).toBe('+ key');
+    // A method after `otherwise` stands on a line of its own among them.
+    const followed = { ...when, methods: [...when.methods, ABS] };
+    expect(adding('LazyFrame.sort', 'by', list(followed))).toBe('+ key');
+  });
+
+  it('says what it adds after a list literal, which ends in a bracket however it is held', () => {
+    const literal = list({ kind: 'integer', shown: '1' }, { kind: 'integer', shown: '2' });
+    expect(after(literal, 'Expr.and_', 'others')).toBe('+ value');
+    expect(after(expressionFrom(calls(lit(literal))), 'Expr.and_', 'others')).toBe('+ value');
+  });
+
+  it('is a plus after a function that has no brackets', () => {
+    expect(after(expressionFrom(calls(bare('polars.len'))), 'Expr.and_', 'others')).toBe('+');
+  });
+
+  it('is a plus after an expression of a step that ends in a word, since it stands in no brackets', () => {
+    expect(adding('LazyFrame.sort', 'by', list(chained))).toBe('+');
+    expect(adding('LazyFrame.sort', 'by', list(called))).toBe('+ key');
+  });
+
+  it('says what it adds after an expression of a step whose last method ends in a bracket or a plus', () => {
+    // quantity.add(duration(days=quantity)) and quantity.sum().over(region)
+    const days = { parameter: 'days', value: QUANTITY };
+    const duration = expressionFrom(calls({ entry: 'polars.duration', arguments: [days] }));
+    const added = expressionFrom(calls(col('quantity')), [
+      { entry: 'Expr.add', arguments: [{ parameter: 'other', value: duration }] },
+    ]);
+    const windowed = expressionFrom(calls(col('quantity')), [
+      { entry: 'Expr.over', arguments: [{ parameter: 'partition_by', value: list(REGION) }] },
+    ]);
+    expect(adding('LazyFrame.sort', 'by', list(added))).toBe('+ key');
+    expect(adding('LazyFrame.sort', 'by', list(windowed))).toBe('+ key');
+  });
+
+  it('calls what a method sorts by a key, as it does for a step', () => {
+    for (const id of ['Expr.sort_by', 'Expr.top_k_by', 'Expr.bottom_k_by']) {
+      expect(after(chained, id, 'by'), id).toBe('+ key');
+    }
+  });
+});
+
+/** The word after an entry of dtypes for columns that waits for its column and has `dtype` picked. */
+function afterWaiting(dtype: DtypeView): string {
+  return adding('LazyFrame.cast', 'dtypes', undefined, {
+    waiting: { value: { kind: 'dtype', dtype } },
+  });
+}
+
+describe('the faint word after an entry that waits for its key', () => {
+  it('is a plus where its value is a word, and says what it adds where that ends in a bracket', () => {
+    expect(afterWaiting({ kind: 'simple', name: 'Int64' })).toBe('+');
+    expect(afterWaiting({ kind: 'duration', timeUnit: 'us' })).toBe('+ entry');
   });
 });
 

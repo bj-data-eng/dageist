@@ -13,6 +13,7 @@ export {
   CloseBracket,
   Colon,
   Comma,
+  Enclosed,
   Equals,
   OpenBracket,
   Remark,
@@ -24,8 +25,10 @@ export type { BracketKind, Look, Tone, TokenProps } from './Token';
 export { FreshContext, Line, Lines, Note, Notes } from './Lists';
 export type { Fresh } from './Lists';
 export {
+  Argument,
   Assigned,
   Chain,
+  Comment,
   Dragged,
   Dtype,
   FixedWord,
@@ -36,9 +39,6 @@ export {
   Ground,
   Method,
   Paired,
-  ParameterName,
-  ArgumentCell,
-  ParameterGrid,
 } from './Rows';
 export { Hint } from './Hint';
 export type { HintLines, HintProps } from './Hint';

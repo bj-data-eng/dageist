@@ -7,6 +7,8 @@
 
 import { createContext, useContext } from 'react';
 
+import type { ArgumentRequest } from '@dageist/host';
+
 import type { PlaceActions } from './PartUnit';
 import type { ExpressionView, Path } from './model/doc';
 import type { Schema } from './model/schema';
@@ -35,6 +37,8 @@ export interface ExpressionBlocksProps {
   readonly schema: Schema;
   /** The place the expression stands in, whose actions its root word offers with its own. */
   readonly place: PlaceActions;
+  /** The argument of a method that the expression is, which the engine says what fits. */
+  readonly argument?: ArgumentRequest | null | undefined;
 }
 
 /** What draws an expression and the list that adds a method to it. */

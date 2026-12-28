@@ -19,7 +19,7 @@ import type { Catalogue } from './catalogue';
 import {
   CONDITION_PREDICATES,
   HEAD,
-  argumentRule,
+  argumentOf,
   groupedHeadOf,
   stepOptionParameters,
   verbOf,
@@ -35,7 +35,7 @@ import { formOf, takesBothForms } from './forms';
 import { groupLayoutOf } from './group';
 import { namedEntries } from './named';
 import type { Part } from './parts';
-import { rootFunctionLayoutOf, valuesOf } from './rootFunctions';
+import { rootFunctionLayoutOf, valueOf, valuesOf } from './rootFunctions';
 import { headParameters, optionRowsOf } from './steps';
 import { expressionBodyOf, lineDrawing, valueDrawing } from './words';
 
@@ -98,22 +98,20 @@ class Walk {
       this.parameter(parameter, namedArgumentOf(call, parameter.name));
     }
     for (const list of layout.lists) {
-      for (const { parameter, item } of valuesOf(list, call)) {
-        const given = namedArgumentOf(call, parameter.name);
-        if (item === null) this.value(given, 'slot');
-        else this.value(given?.kind === 'list' ? given.items[item] : undefined, 'functionItem');
+      for (const value of valuesOf(list, call)) {
+        this.value(valueOf(call, value), value.item === null ? 'slot' : 'functionItem');
       }
     }
     this.options(layout.options, call);
   }
 
-  /** Walks a method: its first argument where that is one expression, which is one word, and its options. */
+  /** Walks a method: its first argument where that is one expression, and its options. */
   private method(call: CallView): void {
     this.add('method');
     const entry = this.entryOf(call);
-    const rule = argumentRule(entry);
-    const given = rule === null ? undefined : namedArgumentOf(call, rule.parameter.name);
-    if (rule !== null && isArgumentDrawn(rule.parameter, given, false)) this.add('argument');
+    const first = argumentOf(entry);
+    const given = first === null ? undefined : namedArgumentOf(call, first.name);
+    if (first !== null && isArgumentDrawn(first, given, false)) this.value(given, 'slot');
     this.options(methodOptionParameters(entry), call);
     for (const parameter of entry === null ? [] : waitingParameters(entry, call, false)) {
       this.add('option');

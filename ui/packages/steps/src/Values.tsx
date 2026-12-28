@@ -11,13 +11,12 @@ import { useCallback, useContext, useState } from 'react';
 
 import type { Look, OfferGroup, Tone } from '@dageist/design';
 import {
-  CloseBracket,
+  Enclosed,
   FreshContext,
   Hint,
   Line,
   Lines,
   OfferList,
-  OpenBracket,
   Popover,
   Picker,
 } from '@dageist/design';
@@ -155,6 +154,8 @@ export interface ValueSlotProps {
   readonly item?: ItemPlace | undefined;
   /** Whether the slot may stay empty. An empty slot shows as a mistake otherwise. */
   readonly optional?: boolean | undefined;
+  /** What an empty slot says. */
+  readonly unset?: string | undefined;
   /** Whether the value is given to a method, whose expression goes on after it. */
   readonly inMethod?: boolean | undefined;
   /** Says what the person picked for it. */
@@ -186,6 +187,7 @@ export function ValueSlot({
   openId,
   item,
   optional = false,
+  unset = 'value',
   inMethod = false,
   onSet,
 }: ValueSlotProps): React.JSX.Element {
@@ -248,16 +250,15 @@ export function ValueSlot({
     );
     // The groups go from the shortest to the longest, so a long one never hides a short one.
     return listedGroups(
-      { word: 'value', fromPath: path !== null },
+      { word: 'value', fromPath: path !== null && expression !== null },
       {
         expression: () => [titled(null, listsExpressionRow(typed) ? [expressionOffer] : [])],
         values: () => [valueGroup({ ...rows, readings })],
         inputs: () => [inputGroup(rows)],
         columns: () => [columnGroup(rows)],
-        // A function becomes the root of the expression that is in the document, so it needs the
-        // location of that expression.
+        // A function becomes the root of the expression that is in the document, so there must be one.
         functions: () =>
-          path === null
+          path === null || expression === null
             ? []
             : rootFunctions(catalogue, rootOffers, rootKnown, typed, (id) => {
                 void edits.setRootFunction(path, id).then((sent) => {
@@ -271,7 +272,6 @@ export function ValueSlot({
 
   if (drawing.drawn === 'expression' && expression !== null && path !== null) {
     // An expression is written where it stands. Its root takes the whole expression away.
-    const grouped = inMethod && isGrouped(expression, catalogue);
     const remove = 'Remove the expression';
     const place: PlaceActions =
       item === undefined
@@ -287,11 +287,24 @@ export function ValueSlot({
             },
           }
         : { part: item.part, made: { remove: { label: remove, onPress: item.onRemove } } };
+    const drawn = (
+      <ExpressionBlocks
+        expression={expression}
+        path={path}
+        schema={schema}
+        place={place}
+        argument={argument}
+      />
+    );
     return (
       <ContextPositionsContext.Provider value={contextPositions ?? NO_CONTEXT_POSITIONS}>
-        {grouped && <OpenBracket kind="group" />}
-        <ExpressionBlocks expression={expression} path={path} schema={schema} place={place} />
-        {grouped && <CloseBracket kind="group" />}
+        {inMethod ? (
+          <Enclosed kind="group" bare={!isGrouped(expression)}>
+            {drawn}
+          </Enclosed>
+        ) : (
+          drawn
+        )}
       </ContextPositionsContext.Provider>
     );
   }
@@ -328,7 +341,7 @@ export function ValueSlot({
   } else {
     // No value is picked, so the slot says what goes there, in the colour of what is missing where
     // it must be given.
-    shown = { label: 'value', tone: 'value', look: 'none', wrong: !optional, lines: [] };
+    shown = { label: unset, tone: 'value', look: 'none', wrong: !optional, lines: [] };
   }
   return (
     <>

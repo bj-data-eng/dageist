@@ -37,14 +37,12 @@ const WORDS: readonly ListedWord[] = [
   { word: 'root' },
   { word: 'rootFunction', options: true },
   { word: 'rootFunction', options: false },
-  { word: 'literalRoot' },
   { word: 'method', options: true },
   { word: 'method', options: false },
   { word: 'insertion', wraps: true },
   { word: 'insertion', wraps: false },
   { word: 'value', fromPath: true },
   { word: 'value', fromPath: false },
-  { word: 'argument' },
   { word: 'step', options: true },
   { word: 'step', options: false },
   { word: 'newStep' },
@@ -81,8 +79,9 @@ describe('the groups each kind of word may list', () => {
 });
 
 describe('the groups a word lists', () => {
-  it('are the functions, inputs and columns for the root word of an expression', () => {
-    expect(listsOf({ word: 'root' })).toEqual(['functions', 'inputs', 'columns']);
+  it('are the literals first, then the functions, inputs and columns, for the root word of an expression', () => {
+    // A column that a method is given can be changed to a literal where it stands.
+    expect(listsOf({ word: 'root' })).toEqual(['values', 'functions', 'inputs', 'columns']);
   });
 
   it('are the options, where the function has some, then the functions, inputs and columns, for the root word of a function call', () => {
@@ -97,11 +96,6 @@ describe('the groups a word lists', () => {
       'inputs',
       'columns',
     ]);
-  });
-
-  it('are the literals first, then the functions, inputs and columns, for the root word of a literal', () => {
-    // The literal is retyped where it stands, so its list offers what a literal is parsed as.
-    expect(listsOf({ word: 'literalRoot' })).toEqual(['values', 'functions', 'inputs', 'columns']);
   });
 
   it('are the options, where the method has some, then the methods, for the name of a method', () => {
@@ -130,10 +124,6 @@ describe('the groups a word lists', () => {
     ]);
   });
 
-  it('are the literals, inputs and columns for the argument of a method', () => {
-    expect(listsOf({ word: 'argument' })).toEqual(['values', 'inputs', 'columns']);
-  });
-
   it('are the options, where there are some, then the steps for the name of a step, and the steps for a new one', () => {
     expect(listsOf({ word: 'step', options: true })).toEqual(['options', 'steps']);
     expect(listsOf({ word: 'step', options: false })).toEqual(['steps']);
@@ -158,7 +148,6 @@ describe('the groups a kind of word may list', () => {
       { word: 'insertion', wraps: false },
       { word: 'value', fromPath: true },
       { word: 'value', fromPath: false },
-      { word: 'argument' },
       { word: 'step', options: true },
       { word: 'step', options: false },
       { word: 'newStep' },
@@ -287,7 +276,7 @@ describe('the root word of an expression', () => {
       expressionFrom(calls(lit({ kind: 'integer', shown: '5' })), [bare('Expr.abs')]),
     );
 
-    expect(rootWordOf(literalBody)).toEqual({ word: 'literalRoot' });
+    expect(rootWordOf(literalBody)).toEqual({ word: 'root' });
     expect(listsOf(rootWordOf(literalBody))).toContain('values');
   });
 
@@ -304,14 +293,15 @@ describe('the root word of an expression', () => {
     });
   });
 
-  it('is the word that lists no literal for a column, an input and no value yet', () => {
+  it('is the same word for a column, an input, a literal and no value yet, which can each be a literal instead', () => {
     for (const body of [
       expressionBodyOf(expressionFrom(calls(col('document_id')))),
       expressionBodyOf(expressionFrom(input('as_of'))),
+      expressionBodyOf(expressionFrom(calls(lit({ kind: 'integer', shown: '5' })))),
       expressionBodyOf(expressionFrom(HOLE_ROOT)),
     ]) {
       expect(rootWordOf(body)).toEqual({ word: 'root' });
-      expect(listsOf(rootWordOf(body))).not.toContain('values');
+      expect(listsOf(rootWordOf(body))).toContain('values');
     }
   });
 });

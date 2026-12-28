@@ -16,6 +16,7 @@ import {
   Assigned,
   Token,
   cx,
+  Comment,
   Dtype,
   FixedWord,
   Ended,
@@ -325,10 +326,15 @@ function NamedExpression({
       {dtype !== null && (
         <Hint lines={words.hinted && called !== undefined ? [called.hint] : []} code={false}>
           {first === null ? (
-            <Dtype>{dtype}</Dtype>
+            <Comment>{dtype}</Comment>
           ) : (
-            <Peek describedAs={`${name} is ${dtype}: show its first values`} lines={[first]} code>
-              <Dtype>{dtype}</Dtype>
+            <Peek
+              describedAs={`${name} is ${dtype}: show its first values`}
+              lines={[first]}
+              code
+              quiet
+            >
+              <Comment>{dtype}</Comment>
             </Peek>
           )}
         </Hint>

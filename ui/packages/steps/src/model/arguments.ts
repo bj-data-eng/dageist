@@ -4,15 +4,17 @@
  * by name stands in brackets, and an argument that is not given is not written.
  */
 
-import type { ArgumentView, CallView, EntryView, ParameterView } from '@dageist/host';
+import type { ArgumentView, CallView, EntryView, ParameterView, RootView } from '@dageist/host';
 
 import type { Catalogue } from './catalogue';
+import { CONDITION_PREDICATES } from './catalogue';
 import { columnsHeld } from './columns';
 import { controlOf, isRequired, methodOptionParameters } from './controls';
 import type { ExpressionView, Path } from './doc';
-import { itemSegment, namedArgumentOf, under } from './doc';
+import { LITERAL_ID, expressionOf, itemSegment, namedArgumentOf, under } from './doc';
+import { dtypeName, dtypeText } from './dtypes';
 import { formOf } from './forms';
-import { hasLines, rootFunctionLayoutOf } from './rootFunctions';
+import { isCall } from './rootFunctions';
 import { expressionBodyOf } from './words';
 
 /**
@@ -85,18 +87,115 @@ export function openingPathOf(parameter: ParameterView, path: Path): Path {
 }
 
 /**
- * Returns whether `expression`, written inside what a method is given, stands in round brackets,
- * which part its methods from those that follow it, as in Python. One with no methods needs none,
- * nor does one that is set out on lines of its own: a condition, or a function with such lines.
+ * Returns whether `expression`, written inside what a method is given, stands in round brackets, which
+ * part its methods from those that follow it, as in Python. One with no methods needs none: it is a
+ * word, or a function with brackets of its own.
  */
-export function isGrouped(expression: ExpressionView, catalogue: Catalogue): boolean {
-  if (expression.methods.length === 0) return false;
-  const { body } = expressionBodyOf(expression);
-  if (body === 'when') return false;
-  const { root } = expression;
-  if (body !== 'function' || root.kind !== 'call') return true;
-  const entry = catalogue.entries.get(root.call.entry) ?? null;
-  return !hasLines(rootFunctionLayoutOf(entry), root.call);
+export function isGrouped(expression: ExpressionView): boolean {
+  // The `then` and the `otherwise` of a condition are methods of it.
+  return expression.methods.length > 0;
+}
+
+/** How a list, or pairs, that a faint word adds to is drawn. */
+export interface AddedTo {
+  readonly parameter: ParameterView;
+  readonly argument: ArgumentView | undefined;
+  /** Whether the parameter is one of a method, where an expression with methods stands in brackets. */
+  readonly inMethod: boolean;
+  /** Whether brackets stand round it, or a comma stands after it, before the faint word. */
+  readonly closed: boolean;
+  /** What waits to be complete after what the document holds, with the value picked for it, or `null`. */
+  readonly waiting: { readonly value: ArgumentView | undefined } | null;
+}
+
+/**
+ * Returns the faint word that adds a thing to a list, or to pairs, after those that it holds. Where it
+ * stands directly after a word of the last thing, a plus is enough to show what it adds. After a
+ * bracket, a comma or the faint word of another list it says so itself.
+ */
+export function addingWord(
+  { parameter, argument, inMethod, closed, waiting }: AddedTo,
+  catalogue: Catalogue,
+): string {
+  const held =
+    argument?.kind === 'list'
+      ? argument.items.at(-1)
+      : argument?.kind === 'pairs'
+        ? argument.pairs.at(-1)?.value
+        : undefined;
+  const last = waiting === null ? held : waiting.value;
+  const followsWord = !closed && (last === undefined || endsInWord(last, inMethod, catalogue));
+  return followsWord ? '+' : `+ ${nounOf(parameter)}`;
+}
+
+/** Returns whether the last thing that is drawn of `argument`, one value, is a word. */
+function endsInWord(argument: ArgumentView, inMethod: boolean, catalogue: Catalogue): boolean {
+  if (argument.kind === 'dtype') {
+    return argument.dtype === null || dtypeText(argument.dtype) === dtypeName(argument.dtype);
+  }
+  const expression = expressionOf(argument);
+  if (expression === null) return argument.kind !== 'list';
+  if (inMethod && isGrouped(expression)) return false;
+  const last = expression.methods.at(-1);
+  if (last === undefined) return !isListLiteral(expression.root) && !isCall(expression, catalogue);
+  // A condition is set out on lines, with the methods after it.
+  if (expressionBodyOf(expression).body === 'when') return false;
+  return methodEndsInWord(last, catalogue);
+}
+
+/** Returns whether `root` is a list literal. */
+function isListLiteral(root: RootView): boolean {
+  return (
+    root.kind === 'call' &&
+    root.call.entry === LITERAL_ID &&
+    root.call.arguments[0]?.value.kind === 'list'
+  );
+}
+
+/** Returns whether the last thing that is drawn of the method `call` is a word. */
+function methodEndsInWord(call: CallView, catalogue: Catalogue): boolean {
+  const entry = catalogue.entries.get(call.entry);
+  const parameter = entry?.parameters
+    .filter(({ name }) => namedArgumentOf(call, name) !== undefined)
+    .at(-1);
+  if (entry === undefined || parameter === undefined) return true;
+  const argument = namedArgumentOf(call, parameter.name);
+  const standing = { named: !isByPosition(entry, call, parameter), followed: false };
+  if (argument === undefined || bracketsOf(parameter, argument, standing) !== null) return false;
+  const { shape } = controlOf(parameter);
+  switch (shape) {
+    case 'many':
+    case 'pairs':
+      // It ends in a faint word of its own.
+      return false;
+    case 'one':
+      return endsInWord(argument, true, catalogue);
+    case 'columns':
+    case 'perItem':
+      return true;
+    default:
+      return shape satisfies never;
+  }
+}
+
+/** The names of the parameters that hold what a table or a column is sorted by. */
+const SORTED_BY: readonly string[] = ['by', 'more_by'];
+
+/** Returns what a thing that the list, or the pairs, `parameter` holds is, in a word. */
+function nounOf({ name, kind, contextPosition }: ParameterView): string {
+  if (kind.kind === 'pairs') return 'entry';
+  if (name === CONDITION_PREDICATES) return 'predicate';
+  if (SORTED_BY.includes(name)) return 'key';
+  switch (contextPosition?.name) {
+    case 'over.partition_by':
+    case 'over.order_by':
+    case 'group_key':
+    case 'join_left':
+    case 'join_right':
+      return 'key';
+    default:
+      return 'value';
+  }
 }
 
 /** The brackets that a value stands in: those of a list, or those of a dictionary. */

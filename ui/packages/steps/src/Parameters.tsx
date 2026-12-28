@@ -50,8 +50,7 @@ import {
   Line,
   Lines,
   MultiPicker,
-  ParameterName,
-  ArgumentCell,
+  Argument,
   Picker,
   Word,
   Remark,
@@ -79,7 +78,7 @@ import { anyColumn, counted, columnOffers, matches, offer, titled } from './offe
 import { ReadTableContext, useColumnHint } from './origins';
 import { useListState, useContextPositions } from './contextPositions';
 import { usePreparedStep } from './engine';
-import { bracketsOf, isByPosition, isForEvery, openingPathOf } from './model/arguments';
+import { addingWord, bracketsOf, isByPosition, isForEvery, openingPathOf } from './model/arguments';
 import type { ColumnFollower, ColumnsChange } from './model/columns';
 import { columnFollowers, columnsAction, columnsHeld, goesAwayEmpty } from './model/columns';
 import { countedWords } from './model/counted';
@@ -1131,6 +1130,7 @@ function ManyDrawing({
   const edits = useStepEdits();
   const step = useStepAt();
   const drafts = useDrafts();
+  const catalogue = useCatalogue();
   const { kind } = parameter;
   const items = argument?.kind === 'list' ? argument.items : [];
   const draftAt = draftKey('item', step.id, pathKey(path));
@@ -1170,6 +1170,16 @@ function ManyDrawing({
   const isEmptyList =
     argument !== undefined && items.length === 0 && parameter.default.kind !== 'empty';
   const drawnBrackets = isEmptyList ? 'list' : brackets;
+  const adds = addingWord(
+    {
+      parameter,
+      argument,
+      inMethod: around.method !== undefined,
+      closed: drawnBrackets !== null || comma,
+      waiting: drafting ? { value: undefined } : null,
+    },
+    catalogue,
+  );
   // An item that waits for its value counts as one that the list holds.
   const { add, remove } = itemOffers(parameter, items.length + (drafting ? 1 : 0));
   return (
@@ -1236,7 +1246,7 @@ function ManyDrawing({
       {comma && <Comma />}
       {add && (
         <Token
-          label="+"
+          label={adds}
           tone="ink"
           look="plain"
           waits
@@ -1394,6 +1404,7 @@ function PairsDrawing({
   const edits = useStepEdits();
   const step = useStepAt();
   const drafts = useDrafts();
+  const catalogue = useCatalogue();
   const { kind } = parameter;
   const entries = argument?.kind === 'pairs' ? argument.pairs : [];
   const draftAt = draftKey('entry', step.id, pathKey(path));
@@ -1441,6 +1452,17 @@ function PairsDrawing({
   if (kind.kind !== 'pairs') return <></>;
   // Keyword arguments are named; a dictionary maps one thing to another.
   const joiner = pairsJoiner(parameter);
+  const last = waiting.at(-1);
+  const adds = addingWord(
+    {
+      parameter,
+      argument,
+      inMethod: around.method !== undefined,
+      closed: brackets !== null || comma,
+      waiting: last === undefined ? null : { value: waitingArgument(last.value) },
+    },
+    catalogue,
+  );
   const described = describe(parameter);
   /** Picks `request` for `side` of the entry numbered `id`. */
   const pick = (id: number, side: Side, request: ValueRequest): void => {
@@ -1581,7 +1603,7 @@ function PairsDrawing({
       {brackets !== null && <CloseBracket kind={brackets} />}
       {comma && <Comma />}
       <Token
-        label="+"
+        label={adds}
         tone="ink"
         look="plain"
         waits
@@ -1986,13 +2008,15 @@ export interface OptionRowsProps {
   readonly parameters: readonly ParameterView[];
   readonly around: Surroundings;
   /**
-   * Whether each parameter stands on a line of its own beneath the owner, as `lines` in lines of
-   * their own that the rows themselves make, `cells` as the name and the value of each in the two
-   * columns of a grid the owner makes, or all follow it on its line.
+   * Whether each parameter stands on a line of its own beneath the owner, as `lines` that the rows
+   * themselves make, all follow it on its line, or each is one of the `arguments` in the brackets that
+   * the owner makes.
    */
-  readonly layout: 'inline' | 'lines' | 'cells';
+  readonly layout: 'inline' | 'lines' | 'arguments';
   /** Whether another argument of the call stands before them on their line. */
   readonly follows?: boolean | undefined;
+  /** Whether the owner is given another thing after them, where they are `arguments`. */
+  readonly followed?: boolean | undefined;
   /** The parameters drawn waiting for their value where the document does not hold one: those the owner must be given. */
   readonly waits?: readonly string[] | undefined;
 }
@@ -2006,6 +2030,7 @@ export function OptionRows({
   around,
   layout,
   follows = false,
+  followed = false,
   waits = [],
 }: OptionRowsProps): React.JSX.Element | null {
   // Whether a parameter is at what Polars holds when it is not given is the engine's to say.
@@ -2036,8 +2061,8 @@ export function OptionRows({
   });
   const rows = drawn.map(({ parameter, argument }, at, all) => {
     const path = under(callPath, parameterSegment(parameter.name));
-    // On a line of its own every argument has its name, and so has one that waits for its value,
-    // which says what is waited for.
+    // On a line of its own and in the brackets of a function each of these arguments has its name, and
+    // so has one that waits for its value, which says what is waited for.
     const named =
       layout !== 'inline' || argument === undefined || !isByPosition(entry, call, parameter);
     const comma = layout === 'inline' && at < all.length - 1;
@@ -2045,6 +2070,7 @@ export function OptionRows({
       <Row
         key={parameter.name}
         layout={layout}
+        comma={layout === 'arguments' && (at < all.length - 1 || followed)}
         label={named ? <NameOf parameter={parameter} /> : null}
       >
         <ReadTableContext.Provider value={tableReadBy(parameter, call, readTable)}>
@@ -2108,22 +2134,26 @@ export function NameOf({ parameter }: { readonly parameter: ParameterView }): Re
 
 function Row({
   layout,
+  comma,
   label,
   children,
 }: {
-  readonly layout: 'inline' | 'lines' | 'cells';
-  /** The parameter's name, which a grid sets in a column of its own, or `null` where it has none. */
+  readonly layout: 'inline' | 'lines' | 'arguments';
+  /** Whether another of the `arguments` follows it. */
+  readonly comma: boolean;
+  /** The parameter's name, or `null` where it has none. */
   readonly label: React.ReactNode;
   readonly children: React.ReactNode;
 }): React.JSX.Element {
-  if (layout === 'cells') {
-    return (
-      <>
-        <ParameterName>{label}</ParameterName>
-        <ArgumentCell>{children}</ArgumentCell>
-      </>
-    );
-  }
   const drawn = label === null ? <>{children}</> : <Paired lead={label}>{children}</Paired>;
-  return layout === 'inline' ? drawn : <Line>{drawn}</Line>;
+  switch (layout) {
+    case 'inline':
+      return drawn;
+    case 'lines':
+      return <Line>{drawn}</Line>;
+    case 'arguments':
+      return <Argument comma={comma}>{drawn}</Argument>;
+    default:
+      return layout satisfies never;
+  }
 }

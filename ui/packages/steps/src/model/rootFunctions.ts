@@ -2,21 +2,23 @@
  * @file How a root function of an expression is laid out, decided from its catalogue entry and
  * from what the document holds of it, and nothing else. The catalogue says which parameters a
  * function has, of which kind and shape, and which it must be given; this says which of them the
- * editor draws as a list of values on lines of its own, which as a named part on a line of its own,
- * which as an option that follows the function's name, and which it does not draw. The components
- * draw what is returned and decide none of it.
+ * editor draws as a list of values, which as a named part, which as an option after those, and which
+ * it does not draw, and whether each has a line of its own. The components draw what is returned and
+ * decide none of it.
  *
  * A parameter the catalogue does not offer is never drawn. A list of values is the parameter that
  * holds several expressions, with the parameter that holds the first one where the catalogue
  * names them as Polars does, `exprs` and `more_exprs`. A part is a parameter that holds one
  * expression, or any value the function must be given; one that Polars has a default for is an
- * option that is added from the list of the function's name, and is then drawn as a line.
+ * option that is added from the list of the function's name.
  */
 
 import type { Tone } from '@dageist/design';
-import type { CallView, EntryView, ParameterView } from '@dageist/host';
+import type { ArgumentView, CallView, EntryView, ParameterView } from '@dageist/host';
 
+import type { Catalogue } from './catalogue';
 import { CONDITION_PREDICATES, conditionId } from './catalogue';
+import type { ExpressionView } from './doc';
 import { expressionOf, namedArgumentOf, shapeOf } from './doc';
 import type { LabelledItem } from './items';
 
@@ -27,7 +29,7 @@ import type { LabelledItem } from './items';
  */
 export const ROOT_FUNCTION_TONE: Tone = 'call';
 
-/** A list of values: each is an expression on a line of its own, and a faint word adds another. */
+/** A list of values: each is an expression, and a faint word adds another. */
 export interface ValueList {
   /** The parameter that holds the first value, where the catalogue has one beside the list. */
   readonly head: ParameterView | null;
@@ -40,8 +42,8 @@ export interface RootFunctionLayout {
   /** The lists of values, in the order the catalogue gives them. */
   readonly lists: readonly ValueList[];
   /**
-   * The parts the function must be given, in the order the catalogue gives them: each stands on a
-   * line of its own whether or not it has a value yet, and waits to be picked until it has.
+   * The parts the function must be given, in the order the catalogue gives them: each is drawn
+   * whether or not it has a value yet, and waits to be picked until it has.
    */
   readonly required: readonly ParameterView[];
   /**
@@ -97,40 +99,66 @@ export function rootFunctionLayoutOf(entry: EntryView | null): RootFunctionLayou
   };
 }
 
-/** How a part that is added is drawn: after the function's name, or on a line of its own. */
-export type ParameterLayout = 'inline' | 'line';
+/** What a function is given, in the order it is drawn. */
+interface Given {
+  readonly parameter: ParameterView;
+  /** What the document holds, or `undefined` for a part that waits to be picked. */
+  readonly argument: ArgumentView | undefined;
+}
+
+/** Returns what `call` gives the function with `layout`, with the parts that wait to be picked. */
+function givenTo(layout: RootFunctionLayout, call: CallView): readonly Given[] {
+  const given = (parameter: ParameterView): Given => ({
+    parameter,
+    argument: namedArgumentOf(call, parameter.name),
+  });
+  const values = layout.lists.flatMap((list) =>
+    valuesOf(list, call).map(({ parameter, item }) => ({
+      parameter,
+      argument: valueOf(call, { parameter, item }),
+    })),
+  );
+  const options = layout.options.map(given).filter(({ argument }) => argument !== undefined);
+  return [...layout.required.map(given), ...values, ...options];
+}
 
 /**
- * Returns where the option `parameter` is drawn once it is given: an expression, and pairs, which
- * hold expressions, each stand on a line of their own, and any other value follows the function's
- * name as a method's options follow the method's.
+ * Returns whether the function with `layout`, given what `call` holds, has brackets after its name:
+ * where it is given something, and where it waits for a part or takes a list of values.
  */
-export function parameterLayoutOf(parameter: ParameterView): ParameterLayout {
-  return parameter.kind.kind === 'expression' || parameter.kind.kind === 'pairs'
-    ? 'line'
-    : 'inline';
+export function hasBrackets(layout: RootFunctionLayout, call: CallView): boolean {
+  return layout.lists.length > 0 || givenTo(layout, call).length > 0;
 }
 
-/** Returns the options that follow the function's name when they are given, in the catalogue's order. */
-export function inlineOptions(layout: RootFunctionLayout): readonly ParameterView[] {
-  return layout.options.filter((parameter) => parameterLayoutOf(parameter) === 'inline');
-}
-
-/** Returns the options that stand on a line of their own when they are given, in the catalogue's order. */
-export function lineOptions(layout: RootFunctionLayout): readonly ParameterView[] {
-  return layout.options.filter((parameter) => parameterLayoutOf(parameter) === 'line');
+/** Returns whether `expression` is a function alone that has brackets after its name. */
+export function isCall(expression: ExpressionView, catalogue: Catalogue): boolean {
+  const { root, methods } = expression;
+  if (root.kind !== 'call' || methods.length > 0) return false;
+  if (shapeOf(expression).kind !== 'expression') return false;
+  const entry = catalogue.entries.get(root.call.entry) ?? null;
+  return hasBrackets(rootFunctionLayoutOf(entry), root.call);
 }
 
 /**
- * Returns whether the function with `layout`, given what `call` holds, has anything to set on lines
- * of its own: a part it must be given, a list of values, or an option that is given and is an
- * expression. A function with none is drawn on one line, as a method is.
+ * Returns whether each thing that `call` gives the function with `layout` has a line of its own,
+ * whatever room there is: where there are several and one of them is an expression that is more than
+ * one word, or is pairs. Otherwise they stand on the line of the function where they fit.
  */
-export function hasLines(layout: RootFunctionLayout, call: CallView): boolean {
+export function standsOnLines(
+  layout: RootFunctionLayout,
+  call: CallView,
+  catalogue: Catalogue,
+): boolean {
+  const given = givenTo(layout, call);
   return (
-    layout.required.length > 0 ||
-    layout.lists.length > 0 ||
-    lineOptions(layout).some((parameter) => namedArgumentOf(call, parameter.name) !== undefined)
+    given.length > 1 &&
+    given.some(({ parameter, argument }) => {
+      const expression = expressionOf(argument);
+      return (
+        parameter.kind.kind === 'pairs' ||
+        (expression !== null && (expression.methods.length > 0 || isCall(expression, catalogue)))
+      );
+    })
   );
 }
 
@@ -153,6 +181,16 @@ export function valuesOf(list: ValueList, call: CallView): readonly ListedValue[
   return [...first, ...others];
 }
 
+/** Returns what `call` holds for one value of a list, or `undefined` where it holds none. */
+export function valueOf(
+  call: CallView,
+  { parameter, item }: ListedValue,
+): ArgumentView | undefined {
+  const argument = namedArgumentOf(call, parameter.name);
+  if (item === null) return argument;
+  return argument?.kind === 'list' ? argument.items[item] : undefined;
+}
+
 /**
  * Returns the values of the list that `of` names, for a parameter that holds one value for each: a
  * column by its name, any other value by its index in the list. A value with no pick is left out,
@@ -168,12 +206,7 @@ export function valueLabels(
   );
   if (list === undefined) return [];
   return valuesOf(list, call)
-    .map(({ parameter, item }, drawn) => {
-      const argument = namedArgumentOf(call, parameter.name);
-      const held =
-        item === null ? argument : argument?.kind === 'list' ? argument.items[item] : undefined;
-      return { held, drawn };
-    })
+    .map((value, drawn) => ({ held: valueOf(call, value), drawn }))
     .filter(({ held }) => held !== undefined)
     .flatMap(({ held, drawn }, index) => {
       const expression = expressionOf(held);

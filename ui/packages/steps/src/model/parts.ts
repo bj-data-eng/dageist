@@ -129,7 +129,13 @@ const WORD_WAITS = {
 /** What puts a thing after the others of a list. */
 const FAINT_PLUS = {
   state: 'elsewhere',
-  by: 'the faint `+` after the last one',
+  by: 'the faint `+` after the last one, which says what it adds where it does not follow a word of it',
+} as const satisfies Cell;
+
+/** What puts a value after the others of a function. */
+const FAINT_VALUE = {
+  state: 'elsewhere',
+  by: 'the faint `+ value` after the last one',
 } as const satisfies Cell;
 
 /** What puts a line after the others of a condition. */
@@ -205,13 +211,6 @@ const NOTHING_BESIDE_GROUP = {
     'the word over a condition that is one group adds a predicate in the group, and none beside it',
 } as const satisfies Cell;
 
-/** Why the one expression that a method takes first is not edited where it stands. */
-const ARGUMENT_IS_ONE_WORD = {
-  state: 'missing',
-  reason:
-    'a first argument of a method that is one expression is drawn as one word: it shows as `…` and is only replaced',
-} as const satisfies Cell;
-
 /** The parts the editor draws. */
 export const PARTS = {
   // The root word of an expression, by how the expression is laid out.
@@ -233,7 +232,7 @@ export const PARTS = {
   literal: {
     form: 'expression',
     place: null,
-    word: 'literalRoot',
+    word: 'root',
     actions: {
       choose: OFFERED,
       set: OPTIONS_NOT_DRAWN,
@@ -364,28 +363,6 @@ export const PARTS = {
       unwrap: { state: 'elsewhere', by: 'the word over the group, whose list takes it apart' },
     },
   },
-  /** The first argument of a method, where that takes one expression. */
-  argument: {
-    form: 'expression',
-    place: 'slot',
-    word: 'argument',
-    actions: {
-      choose: OFFERED,
-      set: ARGUMENT_IS_ONE_WORD,
-      extend: ARGUMENT_IS_ONE_WORD,
-      wrap: ARGUMENT_IS_ONE_WORD,
-      unwrap: ARGUMENT_IS_ONE_WORD,
-      fill: {
-        state: 'elsewhere',
-        by: 'the word that waits in it, or the name of the method, whose list adds it where the method can be called without it',
-      },
-      remove: {
-        state: 'elsewhere',
-        by: 'the name of the method, whose list takes it away where the method can be called without it',
-      },
-    },
-  },
-
   // One value.
 
   /**
@@ -565,7 +542,7 @@ export const PARTS = {
     place: 'item',
     word: null,
     actions: {
-      append: FAINT_PLUS,
+      append: FAINT_VALUE,
       add: ADDS_AT_THE_END,
       remove: OFFERED,
       move: {
