@@ -6,7 +6,8 @@
 
 use crate::support::{
     RequestContext, call, col_call, col_then, column_argument, document, engine_context,
-    expression_from, fixture_engine, integer_literal, many, native_dtype, step, working_rows,
+    expression_from, fixture_engine, grouping, integer_literal, many, native_dtype, step,
+    working_rows,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -14,7 +15,8 @@ use dageist_catalog::allowed::{Inner, Representative};
 use dageist_editor::allowed::After;
 use dageist_editor::document::{Document, Outcome, Report};
 use dageist_engine_contract::{
-    Inputs, RefusalSource, Resolution, Rule, RunCause, Segment, StepId, StepRows, TimeZonePolicy,
+    Dtype, Inputs, RefusalSource, Resolution, Rule, RunCause, Scalar, ScalarValue, Segment, StepId,
+    StepRows, TimeZonePolicy,
 };
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::polars_example_dtype;
@@ -1559,4 +1561,119 @@ fn assert_diff_of_element_is_refused(held: Value, table: &DataFrame) {
         not_allowed.source(),
         RefusalSource::Rule(Rule::ElementDtypeIsMeasured)
     );
+}
+
+#[test]
+fn a_run_reads_the_element_after_a_body_in_a_body_as_its_own_list_gives_it() {
+    // The inner body reads the strings that the element is cast to, and the element added after
+    // it is an `Int64` again.
+    let element = || expression_from(call("polars.element", json!({})), Vec::new());
+    let held = expression_from(
+        call("polars.element", json!({})),
+        vec![
+            call("Expr.cast", json!({ "dtype": { "dtype": "String" } })),
+            call("Expr.implode", json!({})),
+            call("Expr.list.eval", json!({ "expr": element() })),
+            call("Expr.list.len", json!({})),
+            call("Expr.add", json!({ "other": element() })),
+        ],
+    );
+    let listed = expression_from(
+        call(
+            "polars.lit",
+            json!({ "value": { "list": [{ "integer": 1 }] } }),
+        ),
+        vec![call("Expr.list.eval", json!({ "expr": held }))],
+    );
+    let written = document(vec![step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![listed]) }),
+    )]);
+    let report = Document::read(&written, TimeZonePolicy::Validate)
+        .expect("a document")
+        .run_on(
+            &Inputs::new(),
+            &working_rows(&df!("a" => [1_i64]).expect("a table")),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
+        )
+        .expect("the documents have a schema");
+    let added = report.steps()[0]
+        .expressions()
+        .iter()
+        .find(|traced| {
+            matches!(
+                traced.location().path().last(),
+                Some(Segment::Parameter(name)) if name == "other"
+            )
+        })
+        .expect("the element that is added");
+    assert!(
+        matches!(added.root(), Resolution::Dtype(dtype) if *dtype == Dtype::Int64),
+        "{added:?}"
+    );
+}
+
+#[test]
+fn a_run_takes_a_body_that_reads_a_column_after_a_connected_list_value_in_a_group() {
+    // A connected value is a literal to Polars, as `pl.lit` of it is.
+    let element = Scalar::new(Dtype::Int64, ScalarValue::Integer(1)).expect("an element");
+    let value = Scalar::new(
+        Dtype::List(Box::new(Dtype::Int64)),
+        ScalarValue::List(vec![element]),
+    )
+    .expect("a value");
+    let mut inputs = Inputs::new();
+    inputs.add_parameter("v", value).expect("a connected value");
+    let held = expression_from(
+        call("polars.element", json!({})),
+        vec![call("Expr.add", json!({ "other": column_argument("a") }))],
+    );
+    let item = json!({ "expression": {
+        "root": { "input": "v" },
+        "methods": [call("Expr.list.eval", json!({ "expr": held }))],
+    } });
+    for over in [false, true] {
+        let written = document(vec![if over {
+            let mut item = item.clone();
+            item["expression"]["methods"]
+                .as_array_mut()
+                .expect("the methods")
+                .push(call(
+                    "Expr.over",
+                    json!({ "partition_by": many(vec![column_argument("a")]) }),
+                ));
+            step(
+                "s",
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![item]) }),
+            )
+        } else {
+            grouping(
+                "s",
+                json!({ "by": many(vec![column_argument("a")]) }),
+                vec![call(
+                    "LazyGroupBy.agg",
+                    json!({ "aggs": many(vec![item.clone()]) }),
+                )],
+            )
+        }]);
+        let report = Document::read(&written, TimeZonePolicy::Validate)
+            .expect("a document")
+            .run_on(
+                &inputs,
+                &working_rows(&df!("a" => [1_i64, 1, 2]).expect("a table")),
+                engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                    3600,
+                ))),
+            )
+            .expect("the documents have a schema");
+        assert!(
+            matches!(report.steps()[0].outcome(), Outcome::Valid { .. }),
+            "{:?}",
+            report.steps()[0].outcome()
+        );
+    }
 }

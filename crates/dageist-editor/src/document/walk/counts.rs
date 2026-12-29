@@ -1021,6 +1021,14 @@ fn counted_by(method: &Call, counting: Counting, held: Option<Count>) -> Count {
         Counting::FromAnOffset => {
             let offset = natural(integer_literal(method, "offset"));
             let length = natural(integer_literal(method, "length"));
+            // From an offset at or past the most that there is, there is no value.
+            if offset
+                .zip(most)
+                .is_some_and(|(offset, most)| offset >= most)
+                && !matches!(held, Count::Exactly(_))
+            {
+                return Count::AtMost(0);
+            }
             match (held, offset, length) {
                 (Count::Exactly(count), Some(offset), Some(length)) => {
                     Count::Exactly(count.saturating_sub(offset).min(length))

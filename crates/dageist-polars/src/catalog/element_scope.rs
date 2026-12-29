@@ -72,14 +72,6 @@ impl ElementScope {
         }
     }
 
-    /// Whether the body reads the columns of a table, as the body of `list.eval` does. Every part
-    /// of such a body is then resolved in the scope, whatever its root is, and never on the table
-    /// alone, where `first()` would be a column of the table and not the element.
-    #[must_use]
-    pub const fn reads_a_table(&self) -> bool {
-        self.table.is_some()
-    }
-
     /// The dtypes Polars resolves `part` of the body to over the values of the scope: one where
     /// the values of each column give the same, and one for each run of columns that differs
     /// where they do not. `None` where the scope holds no column, or Polars refuses the part for

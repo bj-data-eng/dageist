@@ -134,9 +134,19 @@ pub struct WalkedExpression {
     names: Vec<Option<Vec<String>>>,
     item_names: Option<Vec<String>>,
     gives_none: bool,
+    /// Whether the expression stands in the body of a list.
+    in_a_list_body: bool,
 }
 
 impl WalkedExpression {
+    /// Whether the expression stands in the body of a list, where it is evaluated on the elements
+    /// of one sub-list: its insertion points have the aggregation context, and what it gives is a
+    /// value for each element, as no group gathers it.
+    #[must_use]
+    pub const fn is_in_a_list_body(&self) -> bool {
+        self.in_a_list_body
+    }
+
     /// Whether the walk gives the expression no expression. This is so where its root picks no
     /// column, or where it is an unnest of a struct of no field. It is so for a call that is given
     /// what gives none and does not leave it out. It is so where its root is a function that

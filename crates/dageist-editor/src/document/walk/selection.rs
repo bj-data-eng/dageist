@@ -251,6 +251,15 @@ fn names_given(root: &Call) -> Vec<Option<String>> {
     }
 }
 
+/// Whether the selection `root` reads one column that it names, as `col("a")`, `first("a")` and
+/// `col("")` do: no selection by index or dtype, of several names or by a pattern.
+pub(super) fn names_one_column(root: &Call) -> bool {
+    matches!(
+        names_given(root).as_slice(),
+        [Some(name)] if name != "*" && !(name.starts_with('^') && name.ends_with('$'))
+    )
+}
+
 /// The names that `exclude`, as a root or a method, is given.
 fn excluded_names(call: &Call) -> Vec<Option<String>> {
     match call.entry_id() {

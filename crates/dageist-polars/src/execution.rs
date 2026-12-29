@@ -397,6 +397,7 @@ fn run_step_with_schema(
         probe: trace.then(|| DataFrame::empty_with_schema(schema).lazy()),
         blind: trace && step.unjudged,
         element: None,
+        in_a_list_body: false,
         given: Vec::new(),
         base: base.clone(),
         path: Vec::new(),
@@ -507,6 +508,9 @@ struct Builder<'a> {
     /// The scope of `element()` while a body is built, and `None` outside one, or where the dtypes
     /// are not wanted.
     element: Option<ElementScope>,
+    /// Whether the expression being built is a part of the body of a list, whether or not the
+    /// dtypes are wanted.
+    in_a_list_body: bool,
     /// The dtypes of the expressions the call built last was given, by the names of its
     /// parameters.
     given: Vec<(String, Dtype)>,
@@ -621,7 +625,7 @@ impl Builder<'_> {
             return Ok(());
         };
         // The body of `list.eval` is a scope of its own, in which `element` stands in any context.
-        if entry.id().as_str() == "polars.element" && self.in_a_list_body() {
+        if entry.id().as_str() == "polars.element" && self.in_a_list_body {
             return Ok(());
         }
         match allowed::rule_forbids(entry, context) {
@@ -973,14 +977,6 @@ impl Builder<'_> {
         }
     }
 
-    /// Whether the expression being built is a part of a body that reads the columns of a table,
-    /// as that of `list.eval` does.
-    fn in_a_list_body(&self) -> bool {
-        self.element
-            .as_ref()
-            .is_some_and(ElementScope::reads_a_table)
-    }
-
     /// The arguments of `call`, a method after a value of the dtypes `receivers`, or a call that
     /// follows no value, built, and checked as the catalogue checks them.
     fn arguments(
@@ -1036,11 +1032,13 @@ impl Builder<'_> {
             // around it is that of the calls that follow.
             let outside = body.map(|body| {
                 let scope = self.scope_of_a_body(body, entry, call, receivers);
-                std::mem::replace(&mut self.element, scope)
+                let in_a_list =
+                    std::mem::replace(&mut self.in_a_list_body, body == Body::ListElements);
+                (std::mem::replace(&mut self.element, scope), in_a_list)
             });
             let built = self.argument(argument.value());
-            if let Some(outside) = outside {
-                self.element = outside;
+            if let Some((scope, in_a_list)) = outside {
+                (self.element, self.in_a_list_body) = (scope, in_a_list);
             }
             if let Some(own) = own {
                 self.probe = own;
@@ -1415,7 +1413,7 @@ impl Builder<'_> {
                     return dtypes;
                 }
                 // On the table alone, a part of the body of `list.eval` would read other values.
-                if self.in_a_list_body() {
+                if self.in_a_list_body {
                     return Vec::new();
                 }
                 let mut frame = probe.clone().select([expr.clone()]);
@@ -1442,7 +1440,7 @@ impl Builder<'_> {
             Some(Outer::Aggregate | Outer::Having)
         );
         // A part of the body of `list.eval` is not evaluated on the groups.
-        let in_a_group = in_a_group && !self.in_a_list_body();
+        let in_a_group = in_a_group && !self.in_a_list_body;
         let (Some(grouping), Some(probe), true, false) =
             (&self.grouping, &self.probe, in_a_group, from_element)
         else {
@@ -1499,7 +1497,7 @@ impl Builder<'_> {
         let probe = self.probe.as_ref()?;
         // In the body of `list.eval`, an expression from `element()` is resolved in the scope as
         // every other part is.
-        if from_element && !self.in_a_list_body() {
+        if from_element && !self.in_a_list_body {
             return Some(NativeResolution::NoContext);
         }
         let expr = match state {
@@ -1524,7 +1522,7 @@ impl Builder<'_> {
         }
         // What Polars refuses in the body it refuses at the call that holds it, so no part of the
         // body is refused here, and none is asked on the table alone.
-        if self.in_a_list_body() {
+        if self.in_a_list_body {
             return Some(NativeResolution::NoContext);
         }
         let mut frame = probe.clone().select([expr]);

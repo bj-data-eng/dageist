@@ -1,7 +1,7 @@
 //! Walking an expression: its root, then each method after it.
 
 use super::arguments::option_words;
-use super::bodies::{Followed, is_known_in_full};
+use super::bodies::{Followed, holds_a_nested_cast, is_known_in_full};
 use super::categories;
 use super::conditions::{
     array_widths, arrays_of_other_widths, literal_of_all, structs_of_other_fields, unify,
@@ -32,7 +32,9 @@ use super::selection::{
     Picked, is_a_selection, is_a_value_of_named_columns, leading_excludes, may_be_excluded_from,
     picked, selected,
 };
-use super::structs::{StructInput, carried_after, width_after};
+use super::structs::{
+    StructInput, carried_after, cast_dtype, keeps_the_dtype_in_full, width_after,
+};
 use super::time::{
     Supertype, array_width_refused, date_diff_refused, incompatible_bounds,
     is_folded_into_a_literal, range_class, unit_after, unit_of,
@@ -230,6 +232,7 @@ impl Walker<'_> {
                 names: Vec::new(),
                 item_names: None,
                 gives_none: false,
+                in_a_list_body: self.in_a_list_body(),
             });
             return Ok(unsaid);
         };
@@ -762,7 +765,6 @@ impl Walker<'_> {
                                     (Some((ResultLength::Counted, _)), _) | (_, Some(_)) => {
                                         ResultLength::Counted
                                     }
-                                    _ if of_a_row => ResultLength::Scalar,
                                     _ => allowance.result_length(),
                                 },
                                 count: match (made, broadcast_in_count, held_by_condition) {
@@ -987,6 +989,16 @@ impl Walker<'_> {
             }),
             _ => None,
         };
+        // Whether the dtype that the walk carries is the one the value has, unit, zone and
+        // precision included: that of the root where its arguments decide it, through the calls
+        // that give the dtype they follow. A dtype that a call of the tables gives is the one
+        // they measured.
+        let mut carried_is_exact = matches!(expression.root(), Root::Call(root)
+            if self.root_dtype(root).is_some());
+        // The dtype in full that the elements of a body are of, followed beside what the walk
+        // carries: that of a connected list or value, or the one a cast names, through the calls
+        // that give the dtype they follow.
+        let mut elements_dtype = self.input_dtype(expression.root());
         // Whether schema resolution takes the root for a scalar, and then each method, judged
         // from the operands that each call does not leave out.
         let mut scalars = vec![match expression.root() {
@@ -1058,7 +1070,15 @@ impl Walker<'_> {
                 && method.entry_id() == "Expr.exclude"
             {
                 let selection = selected(root, &expression.methods()[..=at], self.against());
-                let excluded = self.excluded(selection, method_context, &mut cur, &mut last_end)?;
+                // In the body of a list, `first()` alone is the element, and with an `exclude`
+                // after it a column: no dtype before the `exclude` is said of it.
+                let of_the_element = self.in_a_list_body()
+                    && super::selection::is_read_as_the_element_of_a_list(root);
+                let mut excluded =
+                    self.excluded(selection, method_context, &mut cur, &mut last_end)?;
+                if of_the_element {
+                    excluded.walked_call.follows = None;
+                }
                 gives_no_expression |= excluded.none;
                 arguments_gave_none |= excluded.none;
                 calls.push(excluded.walked_call);
@@ -1111,23 +1131,26 @@ impl Walker<'_> {
                 Some((_, Body::ListElements))
             )
             .then(|| {
-                self.scope_of_the_elements(
-                    expression.root(),
-                    Followed {
-                        class: match &cur {
-                            Cur::Value { dtype, .. } => *dtype,
-                            _ => None,
-                        },
-                        received: received.as_ref(),
-                        carried: carried.as_ref(),
-                        unit,
-                        zone,
-                        decimal: decimal_of_start.filter(|_| at == excludes),
-                        width,
-                        fields,
-                        categories,
+                // After a cast to a nested dtype, the class can be that of the value before it.
+                let cast = holds_a_nested_cast(expression, at);
+                self.scope_of_the_elements(Followed {
+                    class: match &cur {
+                        Cur::Value { dtype, .. } => *dtype,
+                        _ => None,
                     },
-                )
+                    received: received.as_ref().filter(|_| !cast),
+                    carried: carried
+                        .as_ref()
+                        .filter(|_| carried_is_exact && !cast)
+                        .or(elements_dtype.as_ref()),
+                    unit,
+                    zone,
+                    decimal: decimal_of_start.filter(|_| at == excludes),
+                    width,
+                    fields,
+                    categories,
+                    holds_a_nested_cast: cast,
+                })
             });
             let arguments = self.arguments(method, values_end, elements.as_ref())?;
             // A call given what gives no expression is made as if it were not there, so what it
@@ -1248,7 +1271,11 @@ impl Walker<'_> {
                     string,
                     from_a_list,
                     received: received.as_ref(),
-                    carried: carried.as_ref(),
+                    // A list that has no class is asked of `list.eval` by the dtype in full that
+                    // its elements are of.
+                    carried: carried
+                        .as_ref()
+                        .or(elements_dtype.as_ref().filter(|_| body.is_some())),
                     output_name: name_before.as_deref(),
                     null_kept,
                     literal: is_made_of_literals(expression, at),
@@ -1429,6 +1456,18 @@ impl Walker<'_> {
                 }
             } else {
                 carried_after(method, followed, &walked_call)
+            };
+            // A cast gives the dtype it names, whatever it follows, which the class of the
+            // tables does not say of a list.
+            elements_dtype = match cast_dtype(method) {
+                Some(named) => Some(named.clone()),
+                None => elements_dtype
+                    .filter(|_| keeps_the_dtype_in_full(method))
+                    .and_then(|followed| carried_after(method, Some(followed), &walked_call)),
+            };
+            carried_is_exact = match &body {
+                Some(_) => carried.as_ref().is_some_and(is_known_in_full),
+                None => carried_is_exact && keeps_the_dtype_in_full(method),
             };
             fields = self.fields_after(&walked_call);
             held_fields.push(fields);
@@ -1669,6 +1708,11 @@ impl Walker<'_> {
             {
                 carried.clone().filter(is_known_in_full)
             }
+            // In the body of a list, what the element or a column holds through the calls that
+            // keep its dtype: what `list.eval` gives is a list of it.
+            _ if self.in_a_list_body() && carried_is_exact => {
+                carried.clone().filter(is_known_in_full)
+            }
             Root::Call(root) if expression.methods().is_empty() => match root.entry_id() {
                 "polars.concat_list"
                 | "polars.concat_arr"
@@ -1691,18 +1735,17 @@ impl Walker<'_> {
             _ => None,
         };
         // Every insertion point of an expression in a receiver is in that receiver.
+        // Every insertion point of an expression in the body of a list has the aggregation
+        // context.
         let receiver = match around_receiver {
             Some(_) => Some((context, usize::MAX)),
+            None if self.in_a_list_body() => Some((context, usize::MAX)),
             None => rolling_at.map(|last| (receiver_context, last)),
         };
         let scalar_at_schema_resolution = scalars.last() == Some(&true);
         self.walked.push(WalkedExpression {
             location,
-            context: if self.in_a_list_body() {
-                self.context_here()
-            } else {
-                Context::from_context_positions(&self.context_positions)
-            },
+            context: Context::from_context_positions(&self.context_positions),
             receiver,
             calls,
             next,
@@ -1717,6 +1760,7 @@ impl Walker<'_> {
             names: held_names,
             item_names,
             gives_none: gives_no_expression,
+            in_a_list_body: self.in_a_list_body(),
         });
         let name_at = name.clone().map(|held| {
             self.names.push(held);

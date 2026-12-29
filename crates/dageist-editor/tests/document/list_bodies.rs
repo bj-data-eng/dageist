@@ -8,11 +8,12 @@
 
 use crate::support::{
     RequestContext, call, col_call, column_argument, document, engine_context, expression_from,
-    grouping, integer_literal, many, schema, step,
+    fixture_engine, grouping, integer_literal, many, schema, step,
 };
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::{
-    Dtype, Inputs, RefusalSource, Rule, Schema, Segment, TimeUnit, TimeZonePolicy,
+    Dtype, Field, Inputs, ListOrigin, RefusalSource, Rule, Scalar, ScalarValue, Schema, Segment,
+    TimeUnit, TimeZonePolicy,
 };
 use serde_json::{Value, json};
 
@@ -32,6 +33,10 @@ fn source() -> Schema {
 
 /// The walk of the document of one step.
 fn walk_of(held: Value) -> Walk {
+    walk_over(&source(), held)
+}
+
+fn walk_over(table: &Schema, held: Value) -> Walk {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     let document =
@@ -39,7 +44,7 @@ fn walk_of(held: Value) -> Walk {
     document.steps()[0]
         .walk(
             0,
-            &source(),
+            table,
             &Inputs::new().facts(context.engine, context.request),
             context.questions(),
         )
@@ -66,6 +71,11 @@ fn aggregated(item: Value) -> Walk {
 
 fn element() -> Value {
     call("polars.element", json!({}))
+}
+
+/// The root `col("a")`.
+fn column_root() -> Value {
+    col_call("a")
 }
 
 /// The body of the root `root` and the methods `then`.
@@ -166,6 +176,24 @@ fn a_body_after_a_body_and_a_body_in_a_body_read_the_elements_of_their_own_lists
 }
 
 #[test]
+fn element_after_a_body_in_a_body_is_of_its_own_list_again() {
+    // The inner body reads the strings that the element is cast to, and the sum after it adds
+    // the `Int64` element of `l`.
+    let held = body(
+        element(),
+        vec![
+            call("Expr.cast", json!({ "dtype": { "dtype": "String" } })),
+            call("Expr.implode", json!({})),
+            evaluated(body(element(), vec![])),
+            call("Expr.list.len", json!({})),
+            call("Expr.add", json!({ "other": body(element(), vec![]) })),
+        ],
+    );
+    let walk = selected(on("l", held, Vec::new()));
+    assert_eq!(given(&walk), list(Dtype::Int64));
+}
+
+#[test]
 fn first_nth_zero_and_the_empty_column_are_the_element_and_exclude_reads_the_table() {
     for root in [
         call("polars.first", json!({})),
@@ -214,6 +242,22 @@ fn a_column_in_a_body_needs_a_value_for_each_row_where_polars_needs_it() {
             vec![evaluated(reads())],
         )
     };
+    // No value is not broadcast to the rows either.
+    for none in [
+        head(0),
+        call("Expr.tail", json!({ "n": integer_literal(0) })),
+        call("Expr.limit", json!({ "n": integer_literal(0) })),
+        call(
+            "Expr.slice",
+            json!({ "offset": integer_literal(0), "length": integer_literal(0) }),
+        ),
+    ] {
+        assert_eq!(
+            refused_by(&selected(held(vec![none.clone()]))),
+            rule(Rule::ColumnInABodyMeetsTheRows),
+            "{none}"
+        );
+    }
     // In a select, a scalar and one value are broadcast to the rows.
     assert_eq!(refused_by(&selected(held(vec![]))), None);
     assert_eq!(refused_by(&selected(held(vec![first.clone()]))), None);
@@ -226,6 +270,18 @@ fn a_column_in_a_body_needs_a_value_for_each_row_where_polars_needs_it() {
     // In `agg`, a literal is taken and an aggregation or a count is not.
     assert_eq!(refused_by(&aggregated(held(vec![]))), None);
     assert_eq!(refused_by(&aggregated(literal())), None);
+    // A literal that a method reverses is no literal to Polars.
+    let reversed = expression_from(
+        call(
+            "polars.lit",
+            json!({ "value": { "list": [{ "integer": 1 }] } }),
+        ),
+        vec![call("Expr.reverse", json!({})), evaluated(reads())],
+    );
+    assert_eq!(
+        refused_by(&aggregated(reversed)),
+        rule(Rule::ColumnInABodyMeetsTheRows)
+    );
     for receiver in [vec![first.clone()], vec![head(1)]] {
         assert_eq!(
             refused_by(&aggregated(held(receiver))),
@@ -281,41 +337,82 @@ fn a_body_gives_one_column() {
 
 #[test]
 fn rolling_stands_in_no_body_of_a_list() {
-    let rolled = body(
-        element(),
-        vec![
-            call("Expr.sum", json!({})),
-            call(
-                "Expr.rolling",
-                json!({ "index_column": { "columns": ["a"] }, "period": { "duration": "2i" } }),
-            ),
-        ],
-    );
-    assert_eq!(
-        refused_by(&selected(on("l", rolled, Vec::new()))),
-        rule(Rule::RollingStandsInNoListBody)
-    );
+    // By a column of the table, and by the element itself, which Polars takes.
+    for index in ["a", ""] {
+        let rolled = body(
+            element(),
+            vec![
+                call("Expr.sum", json!({})),
+                call(
+                    "Expr.rolling",
+                    json!({ "index_column": { "columns": [index] }, "period": { "duration": "2i" } }),
+                ),
+            ],
+        );
+        assert_eq!(
+            refused_by(&selected(on("l", rolled, Vec::new()))),
+            rule(Rule::RollingStandsInNoListBody),
+            "{index:?}"
+        );
+    }
 }
 
 #[test]
-fn arg_sort_by_in_a_body_names_its_first_key() {
+fn arg_sort_by_in_a_body_takes_an_aliased_key_or_a_column() {
     let sorted = |key: Value| body(call("polars.arg_sort_by", json!({ "exprs": key })), vec![]);
-    assert_eq!(
-        refused_by(&selected(on(
-            "l",
-            sorted(body(element(), vec![])),
-            Vec::new()
-        ))),
-        rule(Rule::ArgSortByNamesItsFirstKey)
-    );
-    let added = body(
-        element(),
-        vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
-    );
-    assert_eq!(
-        refused_by(&selected(on("l", sorted(added), Vec::new()))),
-        None
-    );
+    let refused = |key: Value| {
+        refused_by(&selected(on("l", sorted(key), Vec::new())))
+            == rule(Rule::ArgSortByNamesItsFirstKey)
+    };
+    let root = |entry: &str, arguments: Value| body(call(entry, arguments), vec![]);
+    let column = |name: &str| root("polars.col", json!({ "name": { "columns": [name] } }));
+    let alias = || call("Expr.alias", json!({ "name": { "string": "x" } }));
+    let aliased = |mut held: Value| {
+        held["expression"]["methods"]
+            .as_array_mut()
+            .expect("the methods")
+            .push(alias());
+        held
+    };
+    let elements = |calls: Vec<Value>| body(element(), calls);
+    let last = || root("polars.last", json!({}));
+    let strip = || {
+        call(
+            "Expr.name.strip_prefix",
+            json!({ "prefix": { "string": "a" } }),
+        )
+    };
+    let keys = [
+        elements(vec![]),
+        elements(vec![call("Expr.abs", json!({}))]),
+        last(),
+        root(
+            "polars.coalesce",
+            json!({
+                "exprs": elements(vec![strip()]),
+                "more_exprs": many(vec![column("a")]),
+            }),
+        ),
+    ];
+    for key in keys {
+        assert!(refused(key.clone()), "{key}");
+        assert!(!refused(aliased(key.clone())), "{key}");
+    }
+    // A column by its name is named; a call after it, and an expression that Polars names from
+    // its parts, take an alias.
+    assert!(!refused(column("a")));
+    assert!(!refused(column("")));
+    for key in [
+        body(column_root(), vec![call("Expr.abs", json!({}))]),
+        root("polars.len", json!({})),
+        integer_literal(1),
+        elements(vec![call(
+            "Expr.add",
+            json!({ "other": integer_literal(1) }),
+        )]),
+    ] {
+        assert!(refused(key.clone()), "{key}");
+    }
 }
 
 #[test]
@@ -348,4 +445,733 @@ fn name_keep_takes_no_name_from_the_element_and_one_from_a_column_of_a_body() {
         .and_then(|expression| expression.written_names())
         .expect("the names");
     assert_eq!(names, ["a".to_owned()]);
+}
+
+#[test]
+fn the_angle_of_a_struct_element_is_refused_in_a_body_as_outside_one() {
+    // Polars overflows its stack on it, so no grid asks Polars.
+    let angle = body(
+        call(
+            "polars.arctan2",
+            json!({ "y": body(element(), vec![]), "x": column_argument("a") }),
+        ),
+        vec![],
+    );
+    let table = schema([
+        ("a", Dtype::Int64),
+        (
+            "s",
+            list(Dtype::Struct(vec![Field::new("x", Dtype::Int64)])),
+        ),
+    ]);
+    let walk = walk_over(
+        &table,
+        step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![on("s", angle, Vec::new())]) }),
+        ),
+    );
+    assert_eq!(refused_by(&walk), rule(Rule::AngleIsNotOfAStruct));
+}
+
+#[test]
+fn a_column_in_a_body_in_the_aggregate_of_a_pivot_is_refused() {
+    // Polars refuses a column in the aggregate of a pivot, in a `list.eval` there as anywhere.
+    let table = schema([("k", Dtype::Int64), ("l", list(Dtype::Int64))]);
+    let reads = body(
+        element(),
+        vec![call("Expr.add", json!({ "other": column_argument("k") }))],
+    );
+    // A constraint of a condition reads its column, `k` here.
+    let held = || expression_from(element(), Vec::new());
+    let constrained = body(
+        call(
+            "polars.when",
+            json!({ "constraints": { "pairs": [[{ "columns": ["k"] }, integer_literal(1)]] } }),
+        ),
+        vec![
+            call("When.then", json!({ "statement": held() })),
+            call("Then.otherwise", json!({ "statement": held() })),
+        ],
+    );
+    for body in [reads, constrained] {
+        let walk = walk_over(
+            &table,
+            step(
+                "s",
+                "LazyFrame.pivot",
+                json!({
+                    "on": { "columns": ["k"] },
+                    "on_columns": { "table": "on_k" },
+                    "index": { "columns": ["k"] },
+                    "values": { "columns": ["l"] },
+                    "aggregate_function": expression_from(
+                        element(),
+                        vec![evaluated(body.clone()), call("Expr.first", json!({}))],
+                    ),
+                }),
+            ),
+        );
+        assert_eq!(
+            refused_by(&walk),
+            rule(Rule::PivotAggregateReadsNoColumn),
+            "{body}"
+        );
+    }
+}
+
+#[test]
+fn a_body_after_a_connected_list_reads_the_elements_of_what_the_calls_give() {
+    let listed = list(Dtype::Int64);
+    let read = |calls: Vec<Value>, held: Value| {
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
+        let context = engine_context(&request);
+        let mut inputs = Inputs::new();
+        inputs
+            .add_list(
+                "series",
+                ListOrigin::Parameter,
+                fixture_engine().column(listed.clone()),
+            )
+            .expect("a connected list");
+        let mut methods = calls;
+        methods.push(evaluated(held));
+        let item = json!({ "expression": { "root": { "input": "series" }, "methods": methods } });
+        let document = Document::read(
+            &document(vec![step(
+                "s",
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![item]) }),
+            )]),
+            TimeZonePolicy::Validate,
+        )
+        .expect("a document");
+        document.steps()[0]
+            .walk(
+                0,
+                &source(),
+                &inputs.facts(context.engine, context.request),
+                context.questions(),
+            )
+            .expect("a walk")
+    };
+    let cast = || call("Expr.cast", json!({ "dtype": { "dtype": "List(String)" } }));
+    let lengths = || body(element(), vec![call("Expr.str.len_chars", json!({}))]);
+    let added = || {
+        body(
+            element(),
+            vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
+        )
+    };
+    // The dtype that a cast names is that of what `list.eval` gives of the elements.
+    let floats = call(
+        "Expr.cast",
+        json!({ "dtype": { "dtype": "List(Float64)" } }),
+    );
+    assert_eq!(
+        given(&read(vec![floats], body(element(), vec![]))),
+        list(Dtype::Float64)
+    );
+    // The elements of the list cast to strings are strings.
+    assert_eq!(given(&read(vec![cast()], lengths())), list(Dtype::UInt32));
+    let added_to_one = body(
+        element(),
+        vec![call(
+            "Expr.add",
+            json!({ "other": expression_from(
+                call("polars.lit", json!({ "value": { "integer": 1 }, "dtype": { "dtype": "Int64" } })),
+                vec![],
+            ) }),
+        )],
+    );
+    assert!(read(vec![cast()], added_to_one).refusal().is_some());
+    // The elements of the imploded list are lists.
+    let implode = || call("Expr.implode", json!({}));
+    let of_lists = body(element(), vec![call("Expr.list.len", json!({}))]);
+    assert_eq!(given(&read(vec![implode()], of_lists)), list(Dtype::UInt32));
+    let walk = read(vec![implode()], added());
+    assert_eq!(walk.refusal(), None);
+    assert!(walk.not_known().is_some());
+}
+
+#[test]
+fn a_body_reads_a_column_in_a_group_after_a_literal_alone() {
+    let listed = || {
+        call(
+            "polars.lit",
+            json!({ "value": { "list": [{ "integer": 1 }, { "integer": 2 }] } }),
+        )
+    };
+    let one = || {
+        call(
+            "polars.lit",
+            json!({ "value": { "integer": 1 }, "dtype": { "dtype": "Int64" } }),
+        )
+    };
+    let reads = || {
+        body(
+            element(),
+            vec![call("Expr.add", json!({ "other": column_argument("a") }))],
+        )
+    };
+    let after = |root: Value, mut calls: Vec<Value>| {
+        calls.push(evaluated(reads()));
+        aggregated(expression_from(root, calls))
+    };
+    let implode = || call("Expr.implode", json!({}));
+    let suffix = || call("Expr.name.suffix", json!({ "suffix": { "string": "x" } }));
+    let alias = || call("Expr.alias", json!({ "name": { "string": "x" } }));
+    let cast = || {
+        call(
+            "Expr.cast",
+            json!({ "dtype": { "dtype": "List(Float64)" } }),
+        )
+    };
+    for calls in [vec![], vec![cast()], vec![alias(), suffix()]] {
+        assert_eq!(
+            refused_by(&after(listed(), calls.clone())),
+            None,
+            "{calls:?}"
+        );
+    }
+    let literal = || expression_from(one(), Vec::new());
+    let when = || {
+        call(
+            "polars.when",
+            json!({ "predicates": many(vec![expression_from(
+                call("polars.lit", json!({ "value": { "boolean": true } })),
+                vec![],
+            )]) }),
+        )
+    };
+    let branches = || {
+        vec![
+            call("When.then", json!({ "statement": literal() })),
+            call("Then.otherwise", json!({ "statement": literal() })),
+        ]
+    };
+    let mut condition = branches();
+    condition.push(implode());
+    let added = call("Expr.add", json!({ "other": literal() }));
+    let others = [
+        // A literal gathered into a list is one to Polars only where Polars folds what it follows.
+        (one(), vec![added.clone(), implode()]),
+        (one(), vec![call("Expr.set_sorted", json!({})), implode()]),
+        (listed(), vec![added.clone(), implode()]),
+        (
+            call("polars.coalesce", json!({ "exprs": literal() })),
+            vec![implode()],
+        ),
+        (when(), condition),
+        (listed(), vec![evaluated(reads()), implode()]),
+        // Other calls of a literal, which the walk takes none of.
+        (listed(), vec![added]),
+        (listed(), vec![call("Expr.list.reverse", json!({}))]),
+        (listed(), vec![call("Expr.reverse", json!({}))]),
+        (listed(), vec![call("Expr.drop_nulls", json!({}))]),
+        // A column that a call is given does not make the literal a column.
+        (
+            listed(),
+            vec![call("Expr.add", json!({ "other": column_argument("a") }))],
+        ),
+        (
+            listed(),
+            vec![call("Expr.sort_by", json!({ "by": many(vec![literal()]) }))],
+        ),
+        (
+            listed(),
+            vec![call(
+                "Expr.over",
+                json!({ "partition_by": many(vec![column_argument("k")]) }),
+            )],
+        ),
+    ];
+    for (root, calls) in others {
+        assert_eq!(
+            refused_by(&after(root.clone(), calls.clone())),
+            rule(Rule::ColumnInABodyMeetsTheRows),
+            "{root} {calls:?}"
+        );
+    }
+}
+
+#[test]
+fn a_column_in_a_body_gives_the_one_value_of_the_row() {
+    // The first two elements are as many as the data decide, and the value of `a` in the row is
+    // broadcast to them.
+    let held = body(
+        element(),
+        vec![
+            call("Expr.head", json!({ "n": integer_literal(2) })),
+            call("Expr.add", json!({ "other": column_argument("a") })),
+        ],
+    );
+    assert_eq!(refused_by(&selected(on("l", held, Vec::new()))), None);
+}
+
+#[test]
+fn what_a_body_reads_of_a_column_makes_no_literal_of_the_list_before_it() {
+    let read = expression_from(
+        call(
+            "polars.lit",
+            json!({ "value": { "list": [{ "integer": 1 }] } }),
+        ),
+        vec![
+            evaluated(column_argument("a")),
+            call("Expr.list.first", json!({})),
+        ],
+    );
+    let item = expression_from(
+        call("polars.concat_list", json!({ "exprs": read })),
+        vec![call(
+            "Expr.replace",
+            json!({ "old": column_argument("a"), "new": integer_literal(2) }),
+        )],
+    );
+    assert_ne!(
+        refused_by(&aggregated(item)),
+        rule(Rule::LiteralBesideValuesInAGroup)
+    );
+}
+
+#[test]
+fn several_columns_in_an_argument_of_a_body_are_not_told() {
+    // Polars refuses the two columns that each of these bodies gives.
+    let table = schema([
+        ("a", Dtype::Int64),
+        ("k", Dtype::Int64),
+        ("l", list(Dtype::Int64)),
+    ]);
+    let two = || {
+        body(
+            call(
+                "polars.col",
+                json!({
+                    "name": { "columns": ["a"] },
+                    "more_names": many(vec![json!({ "columns": ["k"] })]),
+                }),
+            ),
+            vec![],
+        )
+    };
+    let all = || body(call("polars.all", json!({})), vec![]);
+    let above = body(element(), vec![call("Expr.is_not_null", json!({}))]);
+    let held = [
+        body(element(), vec![call("Expr.add", json!({ "other": two() }))]),
+        body(element(), vec![call("Expr.add", json!({ "other": all() }))]),
+        body(
+            call("polars.when", json!({ "predicates": many(vec![above]) })),
+            vec![
+                call("When.then", json!({ "statement": two() })),
+                call("Then.otherwise", json!({ "statement": integer_literal(0) })),
+            ],
+        ),
+        body(
+            element(),
+            vec![call(
+                "Expr.filter",
+                json!({ "predicates": many(vec![two()]) }),
+            )],
+        ),
+    ];
+    for body in held {
+        let walk = walk_over(
+            &table,
+            step(
+                "s",
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![on("l", body.clone(), Vec::new())]) }),
+            ),
+        );
+        assert!(walk.not_known().is_some(), "{body}");
+    }
+}
+
+#[test]
+fn a_body_after_a_cast_of_a_list_and_another_call_cannot_tell_the_element() {
+    // Polars gives `Float64` elements after each of these, where the class of the walk is that of
+    // the list before the cast.
+    let cast = || {
+        call(
+            "Expr.cast",
+            json!({ "dtype": { "dtype": "List(Float64)" } }),
+        )
+    };
+    let table = schema([("s", list(Dtype::String)), ("k", Dtype::Int64)]);
+    for after in [
+        call("Expr.list.reverse", json!({})),
+        call("Expr.sort", json!({})),
+        call("Expr.reverse", json!({})),
+        call("Expr.shift", json!({})),
+        call(
+            "Expr.over",
+            json!({ "partition_by": many(vec![column_argument("k")]) }),
+        ),
+    ] {
+        for held in [
+            body(element(), vec![]),
+            body(element(), vec![call("Expr.str.len_chars", json!({}))]),
+        ] {
+            let item = expression_from(col_call("s"), vec![cast(), after.clone(), evaluated(held)]);
+            let walk = walk_over(
+                &table,
+                step(
+                    "s",
+                    "LazyFrame.select",
+                    json!({ "exprs": many(vec![item]) }),
+                ),
+            );
+            assert_eq!(walk.refusal(), None, "{after}");
+            assert!(walk.not_known().is_some(), "{after}");
+            let claimed = walk
+                .expressions()
+                .iter()
+                .find(|expression| {
+                    expression.location().path()
+                        == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
+                })
+                .and_then(|expression| {
+                    expression
+                        .calls()
+                        .last()?
+                        .verdict()?
+                        .allowance()?
+                        .result()?
+                        .dtype()
+                        .cloned()
+                });
+            assert_ne!(claimed, Some(list(Dtype::String)), "{after}");
+        }
+    }
+}
+
+#[test]
+fn a_slice_from_the_end_of_the_values_that_are_left_gives_none() {
+    let reads = body(
+        element(),
+        vec![call("Expr.add", json!({ "other": column_argument("a") }))],
+    );
+    let head = call("Expr.head", json!({ "n": integer_literal(1) }));
+    let slice = call(
+        "Expr.slice",
+        json!({ "offset": integer_literal(1), "length": integer_literal(1) }),
+    );
+    let item = expression_from(col_call("l"), vec![head, slice, evaluated(reads)]);
+    assert_eq!(
+        refused_by(&selected(item)),
+        rule(Rule::ColumnInABodyMeetsTheRows)
+    );
+}
+
+#[test]
+fn a_body_reads_a_column_in_a_group_after_a_connected_list_value() {
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    let context = engine_context(&request);
+    let mut inputs = Inputs::new();
+    let item = Scalar::new(Dtype::Int64, ScalarValue::Integer(1)).expect("an element");
+    inputs
+        .add_parameter(
+            "v",
+            Scalar::new(list(Dtype::Int64), ScalarValue::List(vec![item])).expect("a value"),
+        )
+        .expect("a connected value");
+    let reads = body(
+        element(),
+        vec![call("Expr.add", json!({ "other": column_argument("a") }))],
+    );
+    let cast = call(
+        "Expr.cast",
+        json!({ "dtype": { "dtype": "List(Float64)" } }),
+    );
+    let item = json!({ "expression": {
+        "root": { "input": "v" },
+        "methods": [cast, evaluated(reads)],
+    } });
+    let document = Document::read(
+        &document(vec![grouping(
+            "g",
+            json!({ "by": many(vec![column_argument("k")]) }),
+            vec![call("LazyGroupBy.agg", json!({ "aggs": many(vec![item]) }))],
+        )]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document");
+    let walk = document.steps()[0]
+        .walk(
+            0,
+            &source(),
+            &inputs.facts(context.engine, context.request),
+            context.questions(),
+        )
+        .expect("a walk");
+    assert_eq!(walk.refusal(), None);
+}
+
+/// The keyword constraint `a=1` of a condition, which reads the column `a`.
+fn constraint() -> Value {
+    json!({ "pairs": [[{ "columns": ["a"] }, integer_literal(1)]] })
+}
+
+/// `when(a=1).then(element()).otherwise(element())`.
+fn constrained_elements() -> Value {
+    let held = || expression_from(element(), Vec::new());
+    body(
+        call("polars.when", json!({ "constraints": constraint() })),
+        vec![
+            call("When.then", json!({ "statement": held() })),
+            call("Then.otherwise", json!({ "statement": held() })),
+        ],
+    )
+}
+
+#[test]
+fn a_constraint_reads_its_column_as_a_column_does() {
+    // Polars refuses each of these, as it refuses a body that reads `col("a")` there, and takes
+    // the body after a column that is read row by row.
+    let head = || call("Expr.head", json!({ "n": integer_literal(2) }));
+    let first = || call("Expr.first", json!({}));
+    let counted = expression_from(
+        col_call("l"),
+        vec![head(), evaluated(constrained_elements())],
+    );
+    let grouped = expression_from(
+        col_call("l"),
+        vec![first(), evaluated(constrained_elements())],
+    );
+    for walk in [selected(counted), aggregated(grouped)] {
+        assert_eq!(refused_by(&walk), rule(Rule::ColumnInABodyMeetsTheRows));
+    }
+    let row_by_row = expression_from(col_call("l"), vec![evaluated(constrained_elements())]);
+    assert_eq!(aggregated(row_by_row).refusal(), None);
+    // In a body, a constraint of a condition that is a body in a body reads the table too.
+    let inner = body(element(), vec![evaluated(constrained_elements())]);
+    let implode = call("Expr.implode", json!({}));
+    let nested = expression_from(list_literal(), vec![implode, evaluated(inner)]);
+    assert_eq!(
+        refused_by(&aggregated(nested)),
+        rule(Rule::ColumnInABodyMeetsTheRows)
+    );
+}
+
+/// A literal list, `lit([1, 2])`.
+fn list_literal() -> Value {
+    call(
+        "polars.lit",
+        json!({ "value": { "list": [{ "integer": 1 }, { "integer": 2 }] } }),
+    )
+}
+
+/// `when(predicate).then(taken).otherwise(left)`.
+fn condition(predicate: Value, taken: Value, left: Value) -> (Value, Vec<Value>) {
+    (
+        call("polars.when", predicate),
+        vec![
+            call("When.then", json!({ "statement": taken })),
+            call("Then.otherwise", json!({ "statement": left })),
+        ],
+    )
+}
+
+/// The receiver followed by `list.eval(element() + col("a"))`.
+fn reading_a_column((root, mut calls): (Value, Vec<Value>)) -> Value {
+    calls.push(evaluated(body(
+        element(),
+        vec![call("Expr.add", json!({ "other": column_argument("a") }))],
+    )));
+    expression_from(root, calls)
+}
+
+#[test]
+fn a_condition_and_a_function_read_a_column_in_any_of_their_parts() {
+    // Polars takes a condition of which one predicate or one branch reads a column row by row, and
+    // a function of which one argument does. It refuses one whose columns are all aggregated
+    // beside literals, and a body after it.
+    let column = || expression_from(col_call("l"), Vec::new());
+    let first = || expression_from(col_call("l"), vec![call("Expr.first", json!({}))]);
+    let literal = || expression_from(list_literal(), Vec::new());
+    let holds = || {
+        json!({ "predicates": many(vec![expression_from(
+            call("polars.lit", json!({ "value": { "boolean": true } })),
+            Vec::new(),
+        )]) })
+    };
+    let coalesce = |one: Value, other: Value| {
+        (
+            call(
+                "polars.coalesce",
+                json!({ "exprs": one, "more_exprs": many(vec![other]) }),
+            ),
+            Vec::new(),
+        )
+    };
+    let taken = [
+        condition(holds(), column(), column()),
+        condition(holds(), column(), literal()),
+        condition(holds(), literal(), column()),
+        coalesce(column(), first()),
+        coalesce(literal(), column()),
+    ];
+    for receiver in taken {
+        let item = reading_a_column(receiver.clone());
+        assert_eq!(aggregated(item).refusal(), None, "{receiver:?}");
+    }
+    let refused = [
+        condition(holds(), first(), literal()),
+        condition(holds(), first(), first()),
+        coalesce(literal(), first()),
+    ];
+    for receiver in refused {
+        assert_eq!(
+            refused_by(&aggregated(reading_a_column(receiver.clone()))),
+            rule(Rule::ColumnInABodyMeetsTheRows),
+            "{receiver:?}"
+        );
+    }
+    // A later predicate of the chain reads a column as the first does, and a chain of literals
+    // alone is refused.
+    let other = || {
+        expression_from(
+            call(
+                "polars.lit",
+                json!({ "value": { "list": [{ "integer": 3 }] } }),
+            ),
+            Vec::new(),
+        )
+    };
+    let chained = |predicate: Value| {
+        (
+            call("polars.when", holds()),
+            vec![
+                call("When.then", json!({ "statement": literal() })),
+                call("Then.when", json!({ "predicates": many(vec![predicate]) })),
+                call("ChainedWhen.then", json!({ "statement": other() })),
+                call("ChainedThen.otherwise", json!({ "statement": literal() })),
+            ],
+        )
+    };
+    let positive = expression_from(
+        col_call("a"),
+        vec![call("Expr.gt", json!({ "other": integer_literal(0) }))],
+    );
+    let walk = aggregated(reading_a_column(chained(positive)));
+    assert_eq!(walk.refusal(), None);
+    let fixed = expression_from(
+        call("polars.lit", json!({ "value": { "boolean": false } })),
+        Vec::new(),
+    );
+    assert_eq!(
+        refused_by(&aggregated(reading_a_column(chained(fixed)))),
+        rule(Rule::ColumnInABodyMeetsTheRows)
+    );
+}
+
+#[test]
+fn a_body_after_a_value_that_holds_a_cast_to_a_list_never_takes_the_dtype_before_the_cast() {
+    // Polars gives the elements of the dtype that the cast names, where the class of the walk can
+    // be that of the list before the cast. So the walk tells what the cast names, or nothing.
+    let table = schema([
+        ("s", list(Dtype::String)),
+        ("n", list(Dtype::Int64)),
+        ("x", list(list(Dtype::String))),
+    ]);
+    let cast = |name: &str| call("Expr.cast", json!({ "dtype": { "dtype": name } }));
+    let floats = || cast("List(Float64)");
+    let cast_column = |name| expression_from(col_call(name), vec![floats()]);
+    let reverse = || call("Expr.list.reverse", json!({}));
+    let head = || call("Expr.head", json!({ "n": integer_literal(2) }));
+    let read = || body(element(), vec![call("Expr.str.len_chars", json!({}))]);
+    let function =
+        |name: &str, held: Value| (call(name, json!({ "exprs": held })), Vec::<Value>::new());
+    let inner = body(element(), vec![cast("List(Float64)")]);
+    let deeper = body(element(), vec![evaluated(read())]);
+    // The root and the methods before the body, the body, and the dtype before the cast.
+    let cases = [
+        (
+            (col_call("s"), vec![floats(), floats(), reverse()]),
+            read(),
+            list(Dtype::String),
+        ),
+        (
+            (col_call("s"), vec![floats(), head(), floats(), reverse()]),
+            read(),
+            list(Dtype::String),
+        ),
+        (
+            function("polars.coalesce", cast_column("s")),
+            read(),
+            list(Dtype::String),
+        ),
+        (
+            function("polars.concat_list", cast_column("s")),
+            read(),
+            list(Dtype::String),
+        ),
+        (
+            function("polars.max_horizontal", many(vec![cast_column("s")])),
+            read(),
+            list(Dtype::String),
+        ),
+        (
+            (
+                col_call("n"),
+                vec![call("Expr.fill_null", json!({ "value": cast_column("n") }))],
+            ),
+            body(element(), vec![]),
+            list(Dtype::Int64),
+        ),
+        (
+            (col_call("x"), vec![evaluated(inner)]),
+            deeper,
+            list(list(Dtype::UInt32)),
+        ),
+        (
+            (
+                call(
+                    "polars.struct",
+                    json!({ "exprs": many(vec![cast_column("s")]) }),
+                ),
+                vec![call(
+                    "Expr.struct.field",
+                    json!({ "name": { "field": "s" } }),
+                )],
+            ),
+            read(),
+            list(Dtype::String),
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for ((root, mut calls), held, before) in cases {
+        calls.push(evaluated(held));
+        let item = expression_from(root, calls);
+        let walk = walk_over(
+            &table,
+            step(
+                "s",
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![item.clone()]) }),
+            ),
+        );
+        let claimed = walk
+            .expressions()
+            .iter()
+            .find(|expression| {
+                expression.location().path()
+                    == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
+            })
+            .and_then(|expression| {
+                expression
+                    .calls()
+                    .last()?
+                    .verdict()?
+                    .allowance()?
+                    .result()?
+                    .dtype()
+                    .cloned()
+            });
+        if walk.not_known().is_none() || claimed == Some(before) {
+            wrong.push(format!("{item}: {claimed:?}"));
+        }
+    }
+    assert_eq!(wrong, Vec::<String>::new());
 }

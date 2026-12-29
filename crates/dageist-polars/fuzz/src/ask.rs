@@ -317,12 +317,15 @@ pub fn claimed_classes(
     expression: &WalkedExpression,
 ) -> (Option<Representative>, Vec<Option<Representative>>) {
     let insertion_points = expression.insertion_points();
-    let by_group = expression.context().is_some_and(|context| {
-        matches!(
-            context.outer(),
-            dageist_catalog::allowed::Outer::Aggregate | dageist_catalog::allowed::Outer::Having
-        )
-    });
+    // A part of the body of a list is not gathered for each group, whatever holds the body.
+    let by_group = !expression.is_in_a_list_body()
+        && expression.context().is_some_and(|context| {
+            matches!(
+                context.outer(),
+                dageist_catalog::allowed::Outer::Aggregate
+                    | dageist_catalog::allowed::Outer::Having
+            )
+        });
     let followed = insertion_points
         .first()
         .copied()
@@ -622,6 +625,9 @@ struct Asking<'a> {
     /// The scope of `element()` while a body is built, and `None` outside one, or where the dtypes
     /// are not wanted.
     element: Option<ElementScope>,
+    /// Whether the expression being built is a part of the body of a list, whether or not the
+    /// dtypes are wanted.
+    in_a_list_body: bool,
     traces: Vec<Traced>,
     /// The grouping the step makes, once its call is built: an aggregate and a predicate after it
     /// are evaluated on the rows of each group.
@@ -646,6 +652,7 @@ impl<'a> Asking<'a> {
             path: Vec::new(),
             positions: Vec::new(),
             element: None,
+            in_a_list_body: false,
             traces: Vec::new(),
             grouping: None,
             given: Vec::new(),
@@ -735,7 +742,7 @@ impl<'a> Asking<'a> {
             return Ok(());
         };
         // The body of `list.eval` is a scope of its own, in which `element` stands.
-        if self.in_a_list_body() {
+        if self.in_a_list_body {
             return Ok(());
         }
         match dageist_catalog::allowed::forbids(entry_of(call).id().as_str(), context) {
@@ -800,14 +807,6 @@ impl<'a> Asking<'a> {
             .replace(DataFrame::empty_with_schema(&both).lazy())
     }
 
-    /// Whether the expression being built is a part of a body that reads the columns of a table,
-    /// as that of `list.eval` does.
-    fn in_a_list_body(&self) -> bool {
-        self.element
-            .as_ref()
-            .is_some_and(ElementScope::reads_a_table)
-    }
-
     /// The scope of a body over `body` that the call `call` is given: of the values of the groups
     /// it makes, or of the elements of the lists it follows, whose dtypes are `receivers`.
     fn scope_of_a_body(
@@ -864,11 +863,13 @@ impl<'a> Asking<'a> {
             // that follow.
             let outside = body.map(|body| {
                 let scope = self.scope_of_a_body(body, call, receivers);
-                std::mem::replace(&mut self.element, scope)
+                let in_a_list =
+                    std::mem::replace(&mut self.in_a_list_body, body == Body::ListElements);
+                (std::mem::replace(&mut self.element, scope), in_a_list)
             });
             let built = self.argument(argument.value());
-            if let Some(outside) = outside {
-                self.element = outside;
+            if let Some((scope, in_a_list)) = outside {
+                (self.element, self.in_a_list_body) = (scope, in_a_list);
             }
             if let Some(own) = own {
                 self.probe = own;
@@ -1133,7 +1134,7 @@ impl<'a> Asking<'a> {
     /// aggregate or a predicate of a group by is what it gives for each group, a value for an
     /// expression that aggregates and a list of the values of the group for one that does not.
     fn traced(&self, state: &Built, from_element: bool) -> Option<Said> {
-        if from_element && !self.in_a_list_body() {
+        if from_element && !self.in_a_list_body {
             return self.in_the_scope(state);
         }
         let in_a_group = matches!(
@@ -1144,7 +1145,7 @@ impl<'a> Asking<'a> {
             )
         );
         // A part of the body of `list.eval` is not evaluated on the groups.
-        let in_a_group = in_a_group && !self.in_a_list_body();
+        let in_a_group = in_a_group && !self.in_a_list_body;
         let (Some(grouping), Some(probe), true) = (&self.grouping, &self.probe, in_a_group) else {
             return self.resolve(state, false);
         };
@@ -1182,7 +1183,7 @@ impl<'a> Asking<'a> {
         if self.probe.is_none() {
             return Vec::new();
         }
-        let scoped = from_element || self.in_a_list_body();
+        let scoped = from_element || self.in_a_list_body;
         let (Built::Expr(expr), Some(mut probe)) = (state, self.probe.clone()) else {
             return Vec::new();
         };
@@ -1273,7 +1274,7 @@ impl<'a> Asking<'a> {
     /// What `state` has, when the dtypes are wanted: the dtype Polars gives it, or its refusal.
     fn resolve(&self, state: &Built, from_element: bool) -> Option<Said> {
         let probe = self.probe.as_ref()?;
-        if from_element && !self.in_a_list_body() {
+        if from_element && !self.in_a_list_body {
             return Some(Said::Unsaid);
         }
         let expr = match state {
@@ -1296,7 +1297,7 @@ impl<'a> Asking<'a> {
             });
         }
         // What Polars refuses in the body it refuses at the call that holds it.
-        if self.in_a_list_body() {
+        if self.in_a_list_body {
             return Some(Said::Unsaid);
         }
         let mut frame = probe.clone().select([expr]);
