@@ -6,8 +6,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::doc::{
-    call, column, column_call, document, expression_from, integer_literal, many, rolled, step,
-    window_grouping,
+    call, column, column_call, document, element, evaluating, expression_from, integer_literal,
+    many, rolled, split, step, then, window_grouping,
 };
 use crate::{range_size, repeat_size};
 
@@ -386,4 +386,87 @@ fn a_histogram_beside_windows_that_cannot_be_read_is_held_back() {
         vec![binned_then(1, vec![rolled("a", "1i")])],
         3
     ));
+}
+
+/// Five rows: `a` of the integers 1 to 5.
+fn five() -> DataFrame {
+    df!("a" => [1_i64, 2, 3, 4, 5]).expect("a table")
+}
+
+/// Whether the guard holds `receiver.list.eval(body)` on the table of five rows.
+fn held_in_a_body(receiver: Value, body: Value) -> bool {
+    let item = evaluating(receiver, "Expr.list.eval", body);
+    past_what_is_asked(&selecting(vec![item]), &[&five()], &[])
+}
+
+/// `element().reshape(dimensions)`.
+fn reshaping_elements(dimensions: &[i64]) -> Value {
+    then(
+        element(),
+        [call(
+            "Expr.reshape",
+            json!({ "dimensions": { "list": dimensions.iter().map(|d| json!({ "integer": d })).collect::<Vec<_>>() } }),
+        )],
+    )
+}
+
+/// `element().hist` given `arguments`.
+fn binning_elements(arguments: Value) -> Value {
+    then(element(), [call("Expr.hist", arguments)])
+}
+
+/// `element().hist(bin_count=count)`.
+fn counting_elements(count: i64) -> Value {
+    binning_elements(json!({ "bin_count": { "integer": count } }))
+}
+
+#[test]
+fn the_rows_that_a_shape_in_a_body_makes_are_counted_over_its_runs() {
+    // 5 evaluations of at most 5 elements: 25 times 400 are 10,000.
+    let shapes: [fn(i64) -> Value; 2] = [counting_elements, |rows| reshaping_elements(&[rows, 0])];
+    for shape in shapes {
+        let once = |count| held_in_a_body(column("l"), shape(count));
+        assert!(!once(400));
+        assert!(once(401));
+        // A body in a body: 125 times 80.
+        let twice = |count| {
+            let inner = evaluating(element(), "Expr.list.eval", shape(count));
+            held_in_a_body(column("l"), inner)
+        };
+        assert!(!twice(80));
+        assert!(twice(81));
+    }
+}
+
+#[test]
+fn the_bins_of_edges_that_are_an_expression_in_a_body_are_the_values_of_its_receiver() {
+    // Lists of at most `5 k` values make as many bins: 5 evaluations of as many runs are 125 times
+    // `k` squared, which is 8,000 at 8 and 10,125 at 9.
+    let held = |k: i64| {
+        let receiver = then(
+            column("a"),
+            [call("Expr.repeat_by", json!({ "by": integer_literal(k) }))],
+        );
+        held_in_a_body(receiver, binning_elements(json!({ "bins": element() })))
+    };
+    assert!(!held(8));
+    assert!(held(9));
+}
+
+#[test]
+fn a_shape_behind_a_receiver_that_the_guard_cannot_count_is_held_back() {
+    let unread = || then(column("s"), [split()]);
+    assert!(held_in_a_body(unread(), counting_elements(1)));
+    let inner = evaluating(element(), "Expr.list.eval", counting_elements(1));
+    assert!(held_in_a_body(unread(), inner));
+    // Edges that make values longer than the tables hold cannot be read in a body either.
+    let edges = binning_elements(json!({ "bins": element_repeated() }));
+    assert!(held_in_a_body(column("l"), edges));
+}
+
+fn element_repeated() -> Value {
+    then(
+        element(),
+        [call("Expr.repeat_by", json!({ "by": integer_literal(2) }))],
+    )
 }

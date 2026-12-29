@@ -145,6 +145,32 @@ pub(crate) fn rolled(index: &str, period: &str) -> Value {
     )
 }
 
+/// The expression argument `receiver` followed by the call of `entry`, which evaluates `body`, an
+/// expression argument, over its elements.
+#[cfg(test)]
+pub(crate) fn evaluating(receiver: Value, entry: &str, body: Value) -> Value {
+    let parameter = if entry == "Expr.list.filter" {
+        "predicate"
+    } else {
+        "expr"
+    };
+    let mut arguments = json!({});
+    arguments[parameter] = body;
+    then(receiver, [call(entry, arguments)])
+}
+
+/// The call of `Expr.str.split`, whose elements no guard counts.
+#[cfg(test)]
+pub(crate) fn split() -> Value {
+    call("Expr.str.split", json!({ "by": string_literal(",") }))
+}
+
+/// The root `polars.element` of an expression, as an expression argument.
+#[cfg(test)]
+pub(crate) fn element() -> Value {
+    expression_from(call("polars.element", json!({})), Vec::new())
+}
+
 /// A step that calls `entry`.
 #[must_use]
 pub fn step(id: &str, entry: &str, arguments: Value) -> Value {
@@ -231,6 +257,10 @@ pub const MOST_ROWS_IN_WINDOWS: u128 = 100_000;
 /// Why a case that holds a window grouping of more, or one that the guard cannot bound, is not
 /// asked of Polars.
 pub const WINDOW_NOT_ASKED: &str = "Polars makes the windows of `rolling` and `group_by_dynamic` and reserves memory for them before it refuses anything, and on groups it checks no period of `Expr.rolling`, so a document whose windows can be more than 10,000 in a group, hold more than 100,000 rows together, wrap, have no end or have a size the guard cannot read is no cell to run";
+
+/// The words of why a case is not asked: a group or a window evaluates a constant body of
+/// `list.agg`.
+pub const CONSTANT_BODY_NOT_ASKED: &str = "Polars evaluates a constant body of `list.agg` once for each element and, in a group or a window, reads memory that nothing wrote or ends the process, so a document where a group or a window evaluates one is no cell to run";
 
 /// The first integer that no count of `extend_constant` reads: 2^64, which is cast to null.
 pub const PAST_COUNTS: f64 = 18_446_744_073_709_551_616.0;

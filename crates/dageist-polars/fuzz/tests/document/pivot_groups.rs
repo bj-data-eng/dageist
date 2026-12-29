@@ -15,8 +15,8 @@
 //! cells are null.
 
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, fixture_engine, native_rows,
-    step, working_rows,
+    RequestContext, call, document, engine_context, expression_from, fixture_engine, native_dtype,
+    native_rows, step, working_rows,
 };
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -317,4 +317,67 @@ fn the_report_gives_no_dtype_for_an_expression_of_element_in_a_pivot() {
     };
     assert!(matches!(aggregate.root(), Resolution::NoContext));
     assert!(matches!(aggregate.methods(), [Resolution::NoContext]));
+}
+
+/// The root and each method of a part of an aggregate that reads the values, whatever its root is,
+/// have the dtypes Polars gives them over those values.
+#[test]
+fn the_report_gives_the_dtypes_of_the_values_to_a_part_that_reads_them() {
+    let dtypes = |values: &str, root: Value, methods: Vec<Value>| {
+        let text = document(vec![step(
+            "s",
+            "LazyFrame.pivot",
+            json!({
+                "on": { "columns": ["h"] },
+                "on_columns": { "table": "on_h" },
+                "index": { "columns": ["k"] },
+                "values": { "columns": [values] },
+                "aggregate_function": expression_from(root, methods),
+            }),
+        )]);
+        let report = Document::read(&text, TimeZonePolicy::Validate)
+            .expect("a document")
+            .run_on(
+                &inputs(),
+                &working_rows(&working(values)),
+                engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                    3600,
+                ))),
+            )
+            .expect("the table has a schema");
+        let aggregate = report.steps()[0]
+            .expressions()
+            .last()
+            .expect("an expression")
+            .clone();
+        std::iter::once(aggregate.root())
+            .chain(aggregate.methods())
+            .map(|resolution| match resolution {
+                Resolution::Dtype(dtype) => native_dtype(dtype),
+                other => panic!("not one dtype: {other:?}"),
+            })
+            .collect::<Vec<_>>()
+    };
+    let summed = call(
+        "Expr.add",
+        json!({ "other": expression_from(
+            call("polars.element", json!({})),
+            vec![method("Expr.sum")],
+        ) }),
+    );
+    let one = call("polars.lit", json!({ "value": { "integer": 1 } }));
+    assert_eq!(
+        dtypes("n", one, vec![summed]),
+        [DataType::Int32, DataType::Int64]
+    );
+    // `first()` is the element in the body, and no column of the table: the values of `s` are
+    // strings, where the first column of the table is `k`, of integers.
+    assert_eq!(
+        dtypes(
+            "s",
+            call("polars.first", json!({})),
+            vec![method("Expr.max")]
+        ),
+        [DataType::String, DataType::String]
+    );
 }

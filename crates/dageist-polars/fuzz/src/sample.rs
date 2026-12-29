@@ -444,7 +444,8 @@ mod tests {
 
     use super::*;
     use crate::doc::{
-        call, column, column_call, document, expression_from, integer_literal, many, rolled, step,
+        call, column, column_call, document, element, evaluating, expression_from, integer_literal,
+        many, rolled, split, step, then,
     };
 
     /// A table of three rows.
@@ -1250,5 +1251,129 @@ mod tests {
         );
         assert!(held_in_windows(vec![unread], Vec::new(), 3));
         assert!(!held_in_windows(vec![rolled("a", "1i")], Vec::new(), 3));
+    }
+
+    /// Five rows: `a` of the integers 1 to 5.
+    fn five() -> DataFrame {
+        df!("a" => [1_i64, 2, 3, 4, 5]).expect("a table")
+    }
+
+    /// `element().sample(n=size, with_replacement=True)`.
+    fn sampling_elements(size: Value) -> Value {
+        then(
+            element(),
+            [call("Expr.sample", replacing(json!({ "n": size })))],
+        )
+    }
+
+    /// Whether the guard holds `receiver` followed by `entry` of `body` on the table of five rows.
+    fn held_in_a_body(receiver: Value, entry: &str, body: Value) -> bool {
+        let item = evaluating(receiver, entry, body);
+        let text = document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![item]) }),
+        )]);
+        held(&text, &five())
+    }
+
+    /// The column `a` repeated into lists of `times` values each.
+    fn lists_of(times: i64) -> Value {
+        then(
+            column("a"),
+            [call(
+                "Expr.repeat_by",
+                json!({ "by": integer_literal(times) }),
+            )],
+        )
+    }
+
+    #[test]
+    fn a_sample_in_a_body_is_counted_once_for_each_run() {
+        // Lists of at most `5 k` values: 5 evaluations of as many runs, 16 values each, are 400
+        // times `k`, which is 100,000 at 250.
+        let once = |k| {
+            held_in_a_body(
+                lists_of(k),
+                "Expr.list.eval",
+                sampling_elements(integer_literal(16)),
+            )
+        };
+        assert!(!once(250));
+        assert!(once(251));
+        // A body in a body over lists twice as long: 4,000 times `k` squared, which is 100,000 at
+        // 5.
+        let twice = |k| {
+            let doubled = then(
+                element(),
+                [call("Expr.repeat_by", json!({ "by": integer_literal(2) }))],
+            );
+            let inner = evaluating(
+                doubled,
+                "Expr.list.eval",
+                sampling_elements(integer_literal(16)),
+            );
+            held_in_a_body(lists_of(k), "Expr.list.eval", inner)
+        };
+        assert!(!twice(5));
+        assert!(twice(6));
+        // An array of the width 1,250 runs 1,250 times for each of 5 rows.
+        let arrays = |width: i64| {
+            let receiver = then(
+                column("l"),
+                [call(
+                    "Expr.list.to_array",
+                    json!({ "width": doc::integer(width) }),
+                )],
+            );
+            held_in_a_body(
+                receiver,
+                "Expr.arr.eval",
+                sampling_elements(integer_literal(16)),
+            )
+        };
+        assert!(!arrays(1_250));
+        assert!(arrays(1_251));
+    }
+
+    #[test]
+    fn the_length_that_sizes_a_sample_in_a_body_is_that_of_its_receiver() {
+        let held = |k| held_in_a_body(lists_of(k), "Expr.list.eval", sampling_elements(length()));
+        // At most 15 values, which is a size of 15; at most 20, past 16.
+        assert!(!held(3));
+        assert!(held(4));
+    }
+
+    #[test]
+    fn a_sample_behind_a_receiver_that_the_guard_cannot_count_is_held_back() {
+        let unread = || then(column("s"), [split()]);
+        let sample = || sampling_elements(integer_literal(1));
+        assert!(held_in_a_body(unread(), "Expr.list.eval", sample()));
+        let inner = evaluating(element(), "Expr.list.eval", sample());
+        assert!(held_in_a_body(unread(), "Expr.list.eval", inner));
+        // A sample without replacement is never held.
+        let without = then(
+            element(),
+            [call("Expr.sample", json!({ "n": integer_literal(1) }))],
+        );
+        assert!(!held_in_a_body(unread(), "Expr.list.eval", without));
+    }
+
+    #[test]
+    fn a_sample_in_a_body_of_a_document_of_several_steps_is_held_back() {
+        let item = evaluating(
+            column("l"),
+            "Expr.list.eval",
+            sampling_elements(integer_literal(1)),
+        );
+        let text = document(vec![
+            sample_step("Expr.sample", json!({ "n": integer_literal(1) })),
+            step(
+                "t",
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![item]) }),
+            ),
+        ]);
+        assert!(held(&text, &five()));
     }
 }

@@ -56,6 +56,7 @@ use std::sync::OnceLock;
 
 pub mod ask;
 pub mod axes;
+pub mod constant_body;
 pub mod contexts;
 pub mod doc;
 pub mod dtype_samples;

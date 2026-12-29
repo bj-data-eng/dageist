@@ -207,7 +207,8 @@ mod tests {
 
     use super::*;
     use crate::doc::{
-        call, column, column_call, dtype, expression_from, integer_literal, named, rolled, string,
+        call, column, column_call, dtype, element, evaluating, expression_from, integer_literal,
+        named, rolled, split, string, then,
     };
 
     /// `a.extend_constant(value, n = count)` in a `select`.
@@ -712,5 +713,117 @@ mod tests {
             Vec::new(),
             3
         ));
+    }
+
+    /// Five rows: `a` of the integers 1 to 5, and `b` of the counts 1 to 3,000.
+    fn five() -> DataFrame {
+        df!("a" => [1_i64, 2, 3, 4, 5], "b" => [1_i64, 2, 3, 4, 3_000]).expect("a table")
+    }
+
+    /// `element().extend_constant(1, n=count)`.
+    fn extending_elements(count: Value) -> Value {
+        then(element(), [extended(integer_literal(1), count)])
+    }
+
+    /// What the guard says of `receiver.list.eval(body)` on the table of five rows.
+    fn in_a_body(receiver: Value, body: Value) -> Option<Held> {
+        let item = evaluating(receiver, "Expr.list.eval", body);
+        let text = doc::document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![item]) }),
+        )]);
+        past_what_is_asked(&text, &five(), Connected::tables(&|_| None))
+    }
+
+    #[test]
+    fn a_count_in_a_body_is_counted_over_its_runs() {
+        // 5 evaluations of at most 5 elements: 25 times 2,800 values are 70,000.
+        let once =
+            |count| in_a_body(column("l"), extending_elements(integer_literal(count))).is_some();
+        assert!(!once(2_800));
+        assert!(once(2_801));
+        // A body in a body: 125 times 560.
+        let twice = |count| {
+            let inner = evaluating(
+                element(),
+                "Expr.list.eval",
+                extending_elements(integer_literal(count)),
+            );
+            in_a_body(column("l"), inner).is_some()
+        };
+        assert!(!twice(560));
+        assert!(twice(561));
+        // A column of counts is read from the tables: its greatest is 3,000.
+        assert!(in_a_body(column("l"), extending_elements(column("b"))).is_some());
+        assert!(in_a_body(column("l"), extending_elements(column("a"))).is_none());
+        // And the length of a list is that of the receiver: at most 5 times `k` values, so that
+        // 5 evaluations of as many runs, each of as many values, are 125 times `k` squared,
+        // which is past at 24.
+        let length = |k: i64| {
+            let receiver = then(
+                column("a"),
+                [call("Expr.repeat_by", json!({ "by": integer_literal(k) }))],
+            );
+            let count = expression_from(call("polars.len", json!({})), Vec::new());
+            in_a_body(receiver, extending_elements(count)).is_some()
+        };
+        assert!(!length(23));
+        assert!(length(24));
+    }
+
+    #[test]
+    fn a_count_behind_a_body_that_the_guard_cannot_count_is_held_back() {
+        let unread = || then(column("s"), [split()]);
+        assert!(in_a_body(unread(), extending_elements(integer_literal(1))).is_some());
+        let inner = evaluating(
+            element(),
+            "Expr.list.eval",
+            extending_elements(integer_literal(1)),
+        );
+        assert!(in_a_body(unread(), inner).is_some());
+        // A count that the guard does not read, which Polars is not asked in a select either.
+        let length = then(element(), [call("Expr.len", json!({}))]);
+        assert!(in_a_body(column("l"), extending_elements(length)).is_some());
+        assert!(in_a_body(column("l"), extending_elements(product(2, 2))).is_some());
+    }
+
+    #[test]
+    fn a_count_that_holds_a_body_is_never_asked_of_polars() {
+        let count = then(
+            evaluating(column("a"), "Expr.list.eval", column("a")),
+            [
+                call("Expr.list.len", json!({})),
+                call("Expr.first", json!({})),
+            ],
+        );
+        assert_eq!(
+            asked(&selecting(extended(one(), count))),
+            Some(Held::InAContext)
+        );
+    }
+
+    #[test]
+    fn a_count_in_a_body_of_a_document_of_several_steps_is_held_back() {
+        let first = step(
+            "a",
+            "LazyFrame.with_columns",
+            json!({ "exprs": many(vec![column("a")]) }),
+        );
+        let item = evaluating(
+            column("l"),
+            "Expr.list.eval",
+            extending_elements(integer_literal(1)),
+        );
+        let second = step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![item]) }),
+        );
+        let text = doc::document(vec![first, second]);
+        assert_eq!(
+            past_what_is_asked(&text, &five(), Connected::tables(&|_| None)),
+            Some(Held::InAContext)
+        );
     }
 }

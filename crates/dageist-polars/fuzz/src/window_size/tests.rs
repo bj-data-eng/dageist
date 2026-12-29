@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::doc::{
-    call, choice, column, column_call, document, expression_from, grouping, many, rolled, step,
-    then, window_grouping,
+    self, call, choice, column, column_call, document, element, evaluating, expression_from,
+    grouping, many, rolled, split, step, then, window_grouping,
 };
 
 /// Three rows: `i` of 0, 1 and 100.
@@ -732,4 +732,71 @@ fn a_select_with_a_rolling_expression_is_held_through_the_path_of_a_single_step(
         )],
     )]));
     assert_eq!(through(&windowed_over, 3), (true, true));
+}
+
+/// `rows` rows of `i`, which counts them.
+fn counted_rows(rows: i64) -> DataFrame {
+    df!("i" => (0..rows).collect::<Vec<_>>()).expect("a table")
+}
+
+/// `element().rolling(index_column="i", period="1i")`.
+fn rolled_elements() -> Value {
+    then(element(), [rolled("i", "1i")])
+}
+
+/// Whether the guard holds `receiver` followed by `entry` of `body` on `rows` rows.
+fn held_in_a_body(receiver: Value, entry: &str, body: Value, rows: i64) -> bool {
+    let item = evaluating(receiver, entry, body);
+    held(
+        &document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![item]) }),
+        )]),
+        &counted_rows(rows),
+    )
+}
+
+/// The column `i` as arrays of the width `width`.
+fn arrays(width: i64) -> Value {
+    then(
+        column("i"),
+        [call(
+            "Expr.list.to_array",
+            json!({ "width": doc::integer(width) }),
+        )],
+    )
+}
+
+#[test]
+fn the_windows_of_an_expression_rolling_in_a_body_are_counted_over_its_runs() {
+    // Each of `n` runs of at most `n` values makes `n` windows of at most `n` rows: 46 cubed is
+    // 97,336 and 47 cubed is past 100,000.
+    let lists = |rows| held_in_a_body(column("l"), "Expr.list.eval", rolled_elements(), rows);
+    assert!(!lists(46));
+    assert!(lists(47));
+    // An array of the width 1,000 runs 1,000 times, on the 10 values of 10 rows: 100,000.
+    let wide = |width| held_in_a_body(arrays(width), "Expr.arr.eval", rolled_elements(), 10);
+    assert!(!wide(1_000));
+    assert!(wide(1_001));
+    // A body of a list in the body of an array of the width 100: 10 times as many runs.
+    let twice = |width| {
+        let inner = evaluating(element(), "Expr.list.eval", rolled_elements());
+        held_in_a_body(arrays(width), "Expr.arr.eval", inner, 10)
+    };
+    assert!(!twice(100));
+    assert!(twice(101));
+}
+
+#[test]
+fn an_expression_rolling_behind_a_receiver_that_the_guard_cannot_count_is_held_back() {
+    let unread = || then(column("s"), [split()]);
+    assert!(held_in_a_body(
+        unread(),
+        "Expr.list.eval",
+        rolled_elements(),
+        1
+    ));
+    let inner = evaluating(element(), "Expr.list.eval", rolled_elements());
+    assert!(held_in_a_body(unread(), "Expr.list.eval", inner, 1));
 }

@@ -6,8 +6,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::doc::{
-    call, column, column_call, document, expression_from, integer_literal, many, rolled, step,
-    string_literal, window_grouping,
+    call, column, column_call, document, element, evaluating, expression_from, integer_literal,
+    many, rolled, split, step, string_literal, then, window_grouping,
 };
 
 /// Three rows: `a` of the integers 1, 2 and 3, `n` of the counts 1, 0 and 2, and `s` of strings of
@@ -419,4 +419,141 @@ fn a_repeat_beside_windows_that_cannot_be_read_is_held_back() {
     );
     assert!(held_items(vec![windowed(1, vec![unread])], 3));
     assert!(!held_items(vec![windowed(1, vec![rolled("a", "1i")])], 3));
+}
+
+/// Five rows: `a` of the integers 1 to 5.
+fn five() -> DataFrame {
+    df!("a" => [1_i64, 2, 3, 4, 5]).expect("a table")
+}
+
+/// `lit("x").repeat_by(by)`.
+fn of_x(by: Value) -> Value {
+    repeated(
+        expression_from(
+            call("polars.lit", json!({ "value": { "string": "x" } })),
+            Vec::new(),
+        ),
+        by,
+        Vec::new(),
+    )
+}
+
+/// `lit("x").repeat_by(by)` of an integer.
+fn times(by: i64) -> Value {
+    let root = call("polars.lit", json!({ "value": { "string": "x" } }));
+    repeated(root, integer_literal(by), Vec::new())
+}
+
+/// Whether the guard holds the item on the table of five rows.
+fn held_of_five(item: Value) -> bool {
+    past_what_is_asked(&selecting(vec![item]), &[&five()], &[])
+}
+
+fn over_the_elements(receiver: Value, body: Value) -> Value {
+    evaluating(receiver, "Expr.list.eval", body)
+}
+
+/// `a.repeat_by(by)`.
+fn lists_of(by: i64) -> Value {
+    repeated(column_call("a"), integer_literal(by), Vec::new())
+}
+
+#[test]
+fn a_repeat_in_a_body_is_counted_over_its_runs() {
+    // 5 evaluations of at most 5 elements: 25 times 40,000 values are a million.
+    let once = |count| held_of_five(over_the_elements(column("l"), times(count)));
+    assert!(!once(40_000));
+    assert!(once(40_001));
+    // A body in a body: 125 times 8,000.
+    let twice = |count| {
+        let inner = over_the_elements(element(), times(count));
+        held_of_five(over_the_elements(column("l"), inner))
+    };
+    assert!(!twice(8_000));
+    assert!(twice(8_001));
+    // A receiver of lists 10 long: 5 evaluations, 50 elements, and the counts 10 and `count`
+    // multiplied, 2,500 times 400.
+    let made = |count| held_of_five(over_the_elements(lists_of(10), times(count)));
+    assert!(!made(400));
+    assert!(made(401));
+}
+
+#[test]
+fn a_repeat_in_no_body_is_not_counted_over_the_runs_of_one_beside_it() {
+    // Five evaluations: 200,000 are a million, whatever body the document holds elsewhere.
+    let beside = |count| {
+        let body = over_the_elements(column("l"), element());
+        past_what_is_asked(&selecting(vec![times(count), body]), &[&five()], &[])
+    };
+    assert!(!beside(200_000));
+    assert!(beside(200_001));
+}
+
+#[test]
+fn the_runs_of_a_repeat_are_those_of_the_kind_of_its_body() {
+    // An array of the width 40 runs 40 times for each of 5 rows.
+    let to_array = || {
+        then(
+            column("l"),
+            [call(
+                "Expr.list.to_array",
+                json!({ "width": crate::doc::integer(40) }),
+            )],
+        )
+    };
+    let arrays = |count| held_of_five(evaluating(to_array(), "Expr.arr.eval", times(count)));
+    assert!(!arrays(5_000));
+    assert!(arrays(5_001));
+    // A cumulative evaluation of 4 values runs 10 times.
+    let four = df!("a" => [1_i64, 2, 3, 4]).expect("a table");
+    let cumulative = |count| {
+        let item = evaluating(column("a"), "Expr.cumulative_eval", times(count));
+        past_what_is_asked(&selecting(vec![item]), &[&four], &[])
+    };
+    assert!(!cumulative(25_000));
+    assert!(cumulative(25_001));
+}
+
+#[test]
+fn a_repeat_behind_a_receiver_that_the_guard_cannot_count_is_held_back() {
+    let unread = || then(column("s"), [split()]);
+    assert!(held_of_five(over_the_elements(unread(), times(1))));
+    let inner = over_the_elements(element(), times(1));
+    assert!(held_of_five(over_the_elements(unread(), inner)));
+    // The count itself is unread.
+    assert!(held_of_five(over_the_elements(
+        column("l"),
+        of_x(element())
+    )));
+}
+
+#[test]
+fn the_length_that_counts_a_repeat_in_a_body_is_that_of_its_receiver() {
+    // Each list of the receiver holds at most 5 times `k` values: 5 evaluations of as many runs,
+    // the counts `k` and `len()` multiplied, are 125 times `k` cubed, which is a million at 20.
+    let held = |k: i64| {
+        let length = expression_from(call("polars.len", json!({})), Vec::new());
+        held_of_five(over_the_elements(lists_of(k), of_x(length)))
+    };
+    assert!(!held(20));
+    assert!(held(21));
+}
+
+#[test]
+fn a_repeat_in_a_body_of_a_document_of_several_steps_is_held_back() {
+    let first = step(
+        "a",
+        "LazyFrame.with_columns",
+        json!({ "exprs": many(vec![column("a")]) }),
+    );
+    let second = step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![over_the_elements(column("l"), times(1))]) }),
+    );
+    assert!(past_what_is_asked(
+        &document(vec![first, second]),
+        &[&five()],
+        &[]
+    ));
 }
