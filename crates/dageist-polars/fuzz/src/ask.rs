@@ -30,12 +30,13 @@ use dageist_engine_contract::{BuildError, EngineError};
 use dageist_engine_contract::{Call, Expression, Location, Root, Rule, Segment, Value};
 use dageist_polars::catalog::{
     Argument, Arguments, Build, Conditional, ElementScope, any_datetime, builder, check_duration,
-    columns_of_a_join_where, counted_key,
+    columns_of_a_join_where, counted_key, list_lookup,
 };
 use dageist_polars::polars_types::{from_polars_dtype, try_to_polars_dtype};
 use polars::lazy::frame::LazyGroupBy;
 use polars::prelude::{
-    DataFrame, DataType, Engine, Expr, IdxSize, IntoLazy, LazyFrame, PolarsError, SchemaRef, lit,
+    DataFrame, DataType, Engine, Expr, IdxSize, IntoLazy, LazyFrame, LiteralValue, PolarsError,
+    SchemaRef, lit,
 };
 use polars_core::query_result::QueryResult;
 
@@ -95,6 +96,15 @@ impl Connected<'_> {
 }
 
 type Tables<'a> = Connected<'a>;
+
+/// Whether `value` is a connected list with no method, of which `built` is the `Series` literal.
+fn is_a_list_alone(value: &Value, built: &Expr) -> bool {
+    matches!(
+        value,
+        Value::Expression(expression)
+            if expression.methods().is_empty() && matches!(expression.root(), Root::Input(_))
+    ) && matches!(built, Expr::Literal(LiteralValue::Series(_)))
+}
 
 /// What an expression has, up to one of its methods, as Polars resolves it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -825,6 +835,17 @@ impl<'a> Asking<'a> {
                     built?
                 }
                 None => self.argument(argument.value())?,
+            };
+            // As the run does, a connected list alone that `is_in` looks a value up in is
+            // gathered into one list: a `Series` of the values is the deprecated form.
+            let built = match built {
+                Argument::Expression(expression)
+                    if list_lookup(&entry_of(call).id()) == Some(argument.parameter())
+                        && is_a_list_alone(argument.value(), &expression) =>
+                {
+                    Argument::Expression(expression.implode(true))
+                }
+                other => other,
             };
             if let Argument::Expression(expression) = &built
                 && let Some(Said::Dtype(dtype, ..)) =
