@@ -30,6 +30,7 @@ mod ipc_and_lines_readers;
 mod ipc_writers;
 mod json_decode;
 mod json_encode;
+mod list_bodies;
 mod list_literals;
 mod list_pairs;
 mod many_patterns;

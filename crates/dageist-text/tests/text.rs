@@ -1701,3 +1701,26 @@ fn rolling_of_an_expression_is_written_and_read_back_as_the_call_python_makes() 
         .expect("read")
     );
 }
+
+#[test]
+fn a_body_is_written_as_an_expression_and_a_literal_alone_is_refused_there() {
+    for text in [
+        "lf.with_columns(pl.col(\"l\").list.eval(pl.element().add(1)))\n",
+        "lf.with_columns(pl.col(\"l\").list.eval(pl.lit(1)))\n",
+        "lf.with_columns(pl.col(\"l\").list.eval(pl.lit(True)))\n",
+        "lf.with_columns(\n    pl.col(\"l\").list.eval(pl.element().list.eval(pl.element().mul(pl.col(\"n\")))),\n)\n",
+        "lf.with_columns(pl.col(\"l\").list.eval(pl.element(), parallel=True))\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate).expect("read");
+        assert_eq!(write(&document).expect("written"), text);
+    }
+    // Python Polars refuses a literal written alone as a body.
+    for (written, end) in [("1", 40), ("1.5", 42), ("True", 43)] {
+        refused(
+            &format!("lf.with_columns(pl.col(\"l\").list.eval({written}))"),
+            (1, 39, end),
+            |problem| matches!(problem, Problem::LiteralForABody),
+            "pl.lit(...)",
+        );
+    }
+}
