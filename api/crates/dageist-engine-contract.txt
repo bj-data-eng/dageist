@@ -1412,6 +1412,7 @@ pub dageist_engine_contract::Rule::AlignSharedColumnsAreKeys
 pub dageist_engine_contract::Rule::AlignTakesACommonColumn
 pub dageist_engine_contract::Rule::AngleIsNotOfAStruct
 pub dageist_engine_contract::Rule::AppendWithoutUpcastMeetsOneDtype
+pub dageist_engine_contract::Rule::ArgSortByNamesItsFirstKey
 pub dageist_engine_contract::Rule::ArrayCutIsOfAConstant
 pub dageist_engine_contract::Rule::ArrayCutKeepsItsDtype
 pub dageist_engine_contract::Rule::ArrayPlaceIsInTheWidth
@@ -1432,11 +1433,13 @@ pub dageist_engine_contract::Rule::BinBreaksAreValid
 pub dageist_engine_contract::Rule::BinCountIsWithinBounds
 pub dageist_engine_contract::Rule::BinCountTakesNumeric
 pub dageist_engine_contract::Rule::BinLabelsAreOneForEachBin
+pub dageist_engine_contract::Rule::BodyGivesOneColumn
 pub dageist_engine_contract::Rule::BoundNeedsADtype
 pub dageist_engine_contract::Rule::CatMethodTakesCategories
 pub dageist_engine_contract::Rule::CatToTakesCategories
 pub dageist_engine_contract::Rule::CatToTakesCodes
 pub dageist_engine_contract::Rule::CategoriesAreTheSame
+pub dageist_engine_contract::Rule::ColumnInABodyMeetsTheRows
 pub dageist_engine_contract::Rule::ColumnPlaceIsInTheTable
 pub dageist_engine_contract::Rule::CommentPrefixIsNotEmpty
 pub dageist_engine_contract::Rule::CompressionLevelFitsTheCompression
@@ -1457,7 +1460,7 @@ pub dageist_engine_contract::Rule::DecimalScaleIsInRange
 pub dageist_engine_contract::Rule::DurationIsValid
 pub dageist_engine_contract::Rule::ElementDtypeIsImplemented
 pub dageist_engine_contract::Rule::ElementDtypeIsMeasured
-pub dageist_engine_contract::Rule::ElementOnlyInPivotAggregate
+pub dageist_engine_contract::Rule::ElementOnlyInABody
 pub dageist_engine_contract::Rule::EnumFillTakesNoStringLiteral
 pub dageist_engine_contract::Rule::EnumLiteralIsACategory
 pub dageist_engine_contract::Rule::EwmDecayIsValid
@@ -1545,6 +1548,7 @@ pub dageist_engine_contract::Rule::ReplacementValuesMatchInNumber
 pub dageist_engine_contract::Rule::ReshapeDimensionsAreValid
 pub dageist_engine_contract::Rule::RollingKeyMatchesTheValues
 pub dageist_engine_contract::Rule::RollingMinSamplesFitsTheWindow
+pub dageist_engine_contract::Rule::RollingStandsInNoListBody
 pub dageist_engine_contract::Rule::RollingValuesAreNotAStruct
 pub dageist_engine_contract::Rule::RowCountIsUnsigned
 pub dageist_engine_contract::Rule::RowIndexNameIsNoLineColumn
@@ -1594,7 +1598,7 @@ pub dageist_engine_contract::Rule::WindowKeyGivesEachRowAValue
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 186]
+pub const dageist_engine_contract::Rule::ALL: [Self; 190]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

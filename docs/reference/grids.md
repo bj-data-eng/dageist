@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 99 grid files with 607 grids. The engine worker judges the cells of 550 of them.
+The folder has 100 grid files with 617 grids. The engine worker judges the cells of 560 of them.
 
 ## Grid files
 
@@ -50,6 +50,7 @@ The folder has 99 grid files with 607 grids. The engine worker judges the cells 
 | [`kernels.rs`](../../crates/dageist-polars/fuzz/tests/grids/kernels.rs) | 3 | Yes | The grids of this file hold to Polars what a group by evaluates on the values of each group, in `agg` and in `having`. They check that the walk and Polars both allow or both refuse the step of each cell. Each case is also asked in a select. The select shows whether a refusal comes from the group. |
 | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | 19 | Yes | The grids of this file hold to Polars the lists of keys and of Booleans of five entries. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`lengths.rs`](../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) | 11 | Yes | The grids of this file hold three methods to Polars. These methods give a column of another length than the column that they follow. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | 10 | Yes | The grids of this file hold `Expr.list.eval` and the scope of its body to Polars. They check that the walk and Polars both allow or both refuse the step of each cell, and that they give the same dtype. |
 | [`list_literals.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_literals.rs) | 6 | Yes | The grids of this file hold a list literal, `polars.lit` of a list, to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | 13 | Yes | The grids of this file hold to Polars the methods of the `list` namespace that take another list. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`list_set_nulls.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_set_nulls.rs) | 1 | Yes | The grid of this file holds the set operations of two lists, beside a null, to Polars. It checks that the walk and Polars both allow or both refuse the step of each cell. |
@@ -441,6 +442,16 @@ The folder has 99 grid files with 607 grids. The engine worker judges the cells 
 | `list-built` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
 | `list-concat-several` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
 | `list-contexts` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
+| `list-eval-bodies` | [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | Yes |
+| `list-eval-columns` | [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | Yes |
+| `list-eval-connected` | [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | Yes |
+| `list-eval-contexts` | [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | Yes |
+| `list-eval-counts` | [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | Yes |
+| `list-eval-functions` | [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | Yes |
+| `list-eval-literal-receivers` | [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | Yes |
+| `list-eval-methods` | [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | Yes |
+| `list-eval-parts` | [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | Yes |
+| `list-eval-sort-keys` | [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | Yes |
 | `list-forms` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
 | `list-gather-oob` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
 | `list-item-in-contexts` | [`single_value.rs`](../../crates/dageist-polars/fuzz/tests/grids/single_value.rs) | Yes |

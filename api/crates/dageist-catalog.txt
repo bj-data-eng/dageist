@@ -766,6 +766,9 @@ pub enum dageist_catalog::AsManyAs
 pub dageist_catalog::AsManyAs::ExactlyTheReceiver
 pub dageist_catalog::AsManyAs::Parameter(&'static str)
 pub dageist_catalog::AsManyAs::TheReceiver
+pub enum dageist_catalog::Body
+pub dageist_catalog::Body::GroupValues
+pub dageist_catalog::Body::ListElements
 pub enum dageist_catalog::Comparison
 pub dageist_catalog::Comparison::AtLeast
 pub dageist_catalog::Comparison::AtMost
@@ -1050,6 +1053,7 @@ pub struct dageist_catalog::Entry
 impl dageist_catalog::Entry
 pub const fn dageist_catalog::Entry::accepts(&self) -> &'static [dageist_catalog::Dtypes]
 pub const fn dageist_catalog::Entry::applies(&self) -> dageist_catalog::Applies
+pub fn dageist_catalog::Entry::body_parameter(&self) -> core::option::Option<(&'static dageist_catalog::Parameter, dageist_catalog::Body)>
 pub const fn dageist_catalog::Entry::family(&self) -> dageist_catalog::Family
 pub fn dageist_catalog::Entry::groups_by_windows(&self) -> bool
 pub const fn dageist_catalog::Entry::id(&self) -> dageist_catalog::EntryId
@@ -1057,6 +1061,7 @@ pub fn dageist_catalog::Entry::index_parameter(&self) -> core::option::Option<&'
 pub fn dageist_catalog::Entry::key_parameters(&self) -> impl core::iter::traits::iterator::Iterator<Item = &'static dageist_catalog::Parameter>
 pub const fn dageist_catalog::Entry::kind(&self) -> dageist_catalog::EntryKind
 pub const fn dageist_catalog::Entry::laziness(&self) -> dageist_catalog::Laziness
+pub fn dageist_catalog::Entry::parameter(&self, name: &str) -> core::option::Option<&'static dageist_catalog::Parameter>
 pub const fn dageist_catalog::Entry::parameters(&self) -> &'static [dageist_catalog::Parameter]
 pub struct dageist_catalog::EntryId(_)
 impl dageist_catalog::EntryId
@@ -1078,6 +1083,7 @@ pub struct dageist_catalog::Parameter
 impl dageist_catalog::Parameter
 pub const fn dageist_catalog::Parameter::adapts_to_numeric_only(&self) -> bool
 pub const fn dageist_catalog::Parameter::as_many_as(&self) -> core::option::Option<dageist_catalog::AsManyAs>
+pub const fn dageist_catalog::Parameter::body(&self) -> core::option::Option<dageist_catalog::Body>
 pub const fn dageist_catalog::Parameter::broadcasts(&self) -> bool
 pub const fn dageist_catalog::Parameter::broadcasts_in_a_window(&self) -> bool
 pub const fn dageist_catalog::Parameter::casts(&self) -> &'static [&'static str]

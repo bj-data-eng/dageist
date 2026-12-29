@@ -692,6 +692,7 @@ pub const fn dageist_editor::document::WalkedExpression::ending(&self) -> core::
 pub fn dageist_editor::document::WalkedExpression::fields(&self) -> &[core::option::Option<dageist_editor::allowed::Fields>]
 pub const fn dageist_editor::document::WalkedExpression::gives_no_expression(&self) -> bool
 pub fn dageist_editor::document::WalkedExpression::insertion_points(&self) -> alloc::vec::Vec<core::option::Option<dageist_editor::allowed::InsertionPoint>>
+pub const fn dageist_editor::document::WalkedExpression::is_in_a_list_body(&self) -> bool
 pub const fn dageist_editor::document::WalkedExpression::location(&self) -> &dageist_engine_contract::location::Location
 pub fn dageist_editor::document::WalkedExpression::names(&self) -> &[core::option::Option<alloc::vec::Vec<alloc::string::String>>]
 pub fn dageist_editor::document::WalkedExpression::written_names(&self) -> core::option::Option<&[alloc::string::String]>
