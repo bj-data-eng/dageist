@@ -8,13 +8,13 @@ use dageist_editor::document::{Document, Outcome};
 use dageist_engine_contract::{
     RefusalSource, RunCause, Segment, Stage, StepId, StepRows, TimeZonePolicy,
 };
-use polars::prelude::{Engine, IntoLazy, col};
+use polars::prelude::{Categories, DataType, Engine, IntoLazy, col, df};
 use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
 use crate::support::{
-    RequestContext, call, col_then, column_argument, document, engine_context, integer_literal,
-    named, step, string_literal, working_rows,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
+    integer_literal, many, named, native_rows, step, string_literal, working_rows,
 };
 
 /// The one-step document that selects `expression` as the column `out`.
@@ -389,4 +389,51 @@ fn a_window_added_with_no_partition_is_refused_by_polars_until_it_is_given_one()
         ordered.steps()[0].outcome(),
         Outcome::Valid { .. }
     ));
+}
+
+#[test]
+fn a_rule_of_a_receiver_is_asked_of_each_column_of_a_root_that_reads_several() {
+    // `c` and `d` are categories and `s` holds strings, which `cat.len_chars` does not take.
+    let categories = DataType::from_categories(Categories::global());
+    let frame = df!("c" => ["a", "bb"], "d" => ["ccc", "d"], "s" => ["e", "ff"])
+        .expect("the table")
+        .lazy()
+        .with_columns([col("c").cast(categories.clone()), col("d").cast(categories)])
+        .collect()
+        .expect("two columns of categories");
+    let lengths = |names: [&str; 2]| {
+        let text = document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![expression_from(
+                call("polars.col", json!({ "name": { "columns": names } })),
+                vec![call("Expr.cat.len_chars", json!({}))],
+            )]) }),
+        )]);
+        let read = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
+        let context = RequestContext::within(std::time::Duration::from_secs(3600));
+        let rows = working_rows(&frame);
+        let report = read
+            .run_on(&inputs(), &rows, engine_context(&context))
+            .expect("the table has a schema");
+        match report.steps()[0].outcome() {
+            Outcome::Valid { .. } => {
+                let id = StepId::new("s").expect("an identifier");
+                let run = read
+                    .rows(&inputs(), &rows, &id, 100, engine_context(&context))
+                    .expect("the rows of the step");
+                Ok(native_rows(&run).clone())
+            }
+            other => Err(format!("{other:?}")),
+        }
+    };
+    let refused = lengths(["c", "s"]).expect_err("a refusal");
+    assert!(
+        refused.contains("take a `Categorical` or an `Enum` only"),
+        "{refused}"
+    );
+    // The characters of `a` and `bb`, and of `ccc` and `d`.
+    let expected = df!("c" => [1_u32, 2], "d" => [3_u32, 1]).expect("the lengths");
+    let taken = lengths(["c", "d"]).expect("both columns are taken");
+    assert!(taken.equals(&expected), "{taken}");
 }
