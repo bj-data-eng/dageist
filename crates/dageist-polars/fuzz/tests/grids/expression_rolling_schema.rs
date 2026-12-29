@@ -1028,5 +1028,17 @@ fn known_of_options() -> Vec<Known<Kind>> {
              that it sorts (#430)",
         )
         .saying("expressions in 'sort_by' must have matching group lengths"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            first_value("sort_by(n)")
+                .is("after", "list.len()")
+                .is("rows", "three")
+                .is("engine", "streaming"),
+            "Polars' streaming engine raises either the length error of `sort_by` or the error of \
+             the call of a list, which is given the scalar there, and which of the two it raises \
+             varies from run to run (a Polars bug candidate, #292; the walk's gap is #430)",
+        )
+        .saying("expected `List`, got `i64`")
+        .shared(),
     ]
 }
