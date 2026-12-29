@@ -182,6 +182,12 @@ export const GAPS: readonly Gap[] = [
     cover: { kind: 'stepParameter', entry: 'polars.concat', parameter: 'strict' },
     reason: 'Polars deprecates `strict`, so the catalogue omits it and it is not offered by design',
   },
+  // A method that takes a body, an expression evaluated on the elements of each sub-list (#611).
+  {
+    cover: { kind: 'entry', entry: 'Expr.list.eval' },
+    reason:
+      'the editor does not draw a body, the expression that `list.eval` evaluates on each sub-list; write it in the step document or in the text form',
+  },
   // The columns of the second table of a step (#638).
   {
     cover: { kind: 'secondTable', entry: 'LazyFrame.join_where', parameter: 'predicates' },

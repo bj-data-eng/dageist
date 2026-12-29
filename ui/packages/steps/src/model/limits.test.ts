@@ -12,7 +12,7 @@ import { GAPS, coverKey, editorLimit } from './limits';
 const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
 
 describe('the declared gaps', () => {
-  it('are what a column, a literal and a condition leave unset, the parameters of a step that are not offered, the columns of a second table, the starts of a query other than the connected table, the writer of a query, several dtypes that are not shown, and the actions the parts lack', () => {
+  it('are the method that takes a body, what a column, a literal and a condition leave unset, the parameters of a step that are not offered, the columns of a second table, the starts of a query other than the connected table, the writer of a query, several dtypes that are not shown, and the actions the parts lack', () => {
     expect(sorted(GAPS.map((gap) => coverKey(gap.cover)))).toEqual(
       sorted([
         'action column add',
@@ -51,6 +51,7 @@ describe('the declared gaps', () => {
         'action when choose',
         'action when set',
         'action when unwrap',
+        'entry Expr.list.eval',
         'parameter ChainedThen.when constraints',
         'parameter Expr.struct.drop names',
         'parameter Expr.struct.field name',

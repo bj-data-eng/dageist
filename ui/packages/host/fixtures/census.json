@@ -820,6 +820,10 @@
       "statement": "With `as_array=True`, `num_samples` of `linear_spaces` is the width of the `Array`: write an integer literal, or set `as_array` to `False`."
     },
     {
+      "name": "arg-sort-by-names-its-first-key",
+      "statement": "In a body, the first expression of `arg_sort_by` must hold a column, a literal or an `alias`, not the element alone. Name it with `alias`."
+    },
+    {
       "name": "asof-by-column-is-not-nested-alone",
       "statement": "The single `by` column of `join_asof` must not be a `List`, an `Array` or a `Struct`. Name a column of another dtype, such as a field of the `Struct` after `unnest`."
     },
@@ -880,6 +884,10 @@
       "statement": "`labels` must be `False` or a list of strings that differ, one for each bin: one more than the breakpoints or fractions, or as many as the count. Correct `labels`."
     },
     {
+      "name": "body-gives-one-column",
+      "statement": "The body of `list.eval` must give one column. Read one column, or one field of a `Struct`, in it."
+    },
+    {
       "name": "bound-needs-a-dtype",
       "statement": "An integer or float literal, or an expression of such literals, followed by `lower_bound` or `upper_bound` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column."
     },
@@ -894,6 +902,10 @@
     {
       "name": "cat-to-takes-codes",
       "statement": "`cat.to` takes codes, which a `String` and a `Struct` do not hold. Cast a `String` of categories with `cast`, or read a field of a `Struct` with `struct.field` first."
+    },
+    {
+      "name": "column-in-a-body-meets-the-rows",
+      "statement": "A body that reads a column needs one value for each row from the receiver: not an aggregation or a count in `agg`, `having` or `over`, and not a count elsewhere. Aggregate or count after the call, or read no column in the body."
     },
     {
       "name": "column-place-is-in-the-table",
@@ -976,8 +988,8 @@
       "statement": "This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Binary`, `Categorical`, `Enum`, `Date` or `Datetime` only. Cast the inner dtype to one of them."
     },
     {
-      "name": "element-only-in-pivot-aggregate",
-      "statement": "`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere."
+      "name": "element-only-in-a-body",
+      "statement": "`pl.element()` is allowed only in a body, such as the `expr` of `list.eval` or the `aggregate_function` of `pivot`. Read a column with `pl.col` elsewhere."
     },
     {
       "name": "ewm-decay-is-valid",
@@ -1318,6 +1330,10 @@
     {
       "name": "rolling-min-samples-fits-the-window",
       "statement": "`min_samples` of `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`, `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile`, `rolling_rank`, `rolling_corr` and `rolling_cov` must be `<= window_size`. Decrease `min_samples`, or increase `window_size`."
+    },
+    {
+      "name": "rolling-stands-in-no-list-body",
+      "statement": "The body of `list.eval` must hold no `rolling`, whose index names one column of the table: a body has one value of it for each sub-list. Use a `rolling_*` method, such as `rolling_sum`, in the body."
     },
     {
       "name": "rolling-values-are-not-a-struct",

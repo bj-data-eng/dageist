@@ -622,6 +622,22 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans reads a column by its index or its name in a pivot's aggregate. Whether one is possible is untested. The grid of the roots in a pivot's aggregate holds each such cell to Polars",
     ),
     (
+        "arg-sort-by-names-its-first-key",
+        "no document the corpus plans gives the body of `list.eval` anything but `element()`; the grid of the bodies holds each cell of it to Polars",
+    ),
+    (
+        "body-gives-one-column",
+        "no document the corpus plans gives the body of `list.eval` anything but `element()`; the grid of the bodies holds each cell of it to Polars",
+    ),
+    (
+        "column-in-a-body-meets-the-rows",
+        "no document the corpus plans gives the body of `list.eval` anything but `element()`; the grid of the bodies holds each cell of it to Polars",
+    ),
+    (
+        "rolling-stands-in-no-list-body",
+        "no document the corpus plans gives the body of `list.eval` anything but `element()`; the grid of the bodies holds each cell of it to Polars",
+    ),
+    (
         "name-keep-needs-a-column",
         "no document the corpus plans keeps the name of an expression without a column. Such expressions include integer and string literals, the row count and ranges. Whether such a document is possible is untested. The grid of the roots of a name holds each such cell to Polars",
     ),

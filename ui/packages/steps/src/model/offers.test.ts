@@ -87,7 +87,7 @@ describe('the methods the engine offers after a timestamp', () => {
       ['substrings', 20],
       ['rolling', 26],
       ['compare', 28],
-      ['conversion', 28],
+      ['conversion', 29],
       ['temporal', 45],
       ['rows', 57],
       ['aggregate', 60],
