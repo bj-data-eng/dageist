@@ -6,7 +6,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::doc::{
-    call, column, column_call, document, expression_from, integer_literal, many, step,
+    call, column, column_call, document, expression_from, integer_literal, many, rolled, step,
+    window_grouping,
 };
 use crate::{range_size, repeat_size};
 
@@ -321,4 +322,68 @@ fn a_shape_in_a_dynamic_grouping_is_counted_once_for_each_window() {
     assert!(!held("1i", 10));
     assert!(held("1i", 11));
     assert!(held("0i", 1));
+}
+
+/// `rows` rows of the column `a`, which counts them.
+fn rows_of(rows: i64) -> DataFrame {
+    df!("a" => (0..rows).collect::<Vec<_>>()).expect("a table")
+}
+
+/// `a.hist(bin_count=bins)` followed by `methods`.
+fn binned_then(bins: i64, methods: Vec<Value>) -> Value {
+    crate::doc::then(counting(bins), methods)
+}
+
+fn held_items(items: Vec<Value>, rows: i64) -> bool {
+    past_what_is_asked(&selecting(items), &[&rows_of(rows)], &[])
+}
+
+#[test]
+fn a_histogram_in_the_receiver_of_nested_windows_of_an_expression_is_counted_in_each() {
+    // 81 * 10 * 10 bins of 9 rows, and 100 * 11 * 10 of 10.
+    let nested = || vec![binned_then(10, vec![rolled("a", "1i"), rolled("a", "1i")])];
+    assert!(!held_items(nested(), 9));
+    assert!(held_items(nested(), 10));
+}
+
+#[test]
+fn the_windows_beside_a_histogram_add_to_its_evaluations() {
+    // 100 pairs of 10 rows, in each of two windows: 10,000 values of 50 bins.
+    let beside = |bins: i64| {
+        let other = expression_from(column_call("a"), vec![rolled("a", "1i")]);
+        vec![binned_then(bins, vec![rolled("a", "1i")]), other]
+    };
+    assert!(!held_items(beside(50), 10));
+    assert!(held_items(beside(51), 10));
+}
+
+#[test]
+fn a_histogram_in_an_expression_rolling_in_a_rolling_step_is_counted_in_both_windows() {
+    // 10 rows: 1,000 evaluations of 10 bins each, and of 11 bins.
+    let text = |bins: i64| {
+        document(vec![window_grouping(
+            "s",
+            "LazyFrame.rolling",
+            json!({ "index_column": { "columns": ["a"] }, "period": { "duration": "1i" } }),
+            vec![call(
+                "LazyGroupBy.agg",
+                json!({ "aggs": many(vec![binned_then(bins, vec![rolled("a", "1i")])]) }),
+            )],
+        )])
+    };
+    assert!(!past_what_is_asked(&text(10), &[&rows_of(10)], &[]));
+    assert!(past_what_is_asked(&text(11), &[&rows_of(10)], &[]));
+}
+
+#[test]
+fn a_histogram_beside_windows_that_cannot_be_read_is_held_back() {
+    let unread = call(
+        "Expr.rolling",
+        json!({ "index_column": { "columns": ["a"] }, "period": { "string": "1i" } }),
+    );
+    assert!(held_items(vec![binned_then(1, vec![unread])], 3));
+    assert!(!held_items(
+        vec![binned_then(1, vec![rolled("a", "1i")])],
+        3
+    ));
 }

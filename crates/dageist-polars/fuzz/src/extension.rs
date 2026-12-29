@@ -191,11 +191,11 @@ fn calculated(text: &str, working: &DataFrame, connected: Connected<'_>) -> Opti
 
 #[cfg(test)]
 mod tests {
-    use polars::prelude::df;
+    use polars::prelude::{IntoLazy, df};
 
     use super::*;
     use crate::doc::{
-        call, column, column_call, dtype, expression_from, integer_literal, named, string,
+        call, column, column_call, dtype, expression_from, integer_literal, named, rolled, string,
     };
 
     /// `a.extend_constant(value, n = count)` in a `select`.
@@ -585,5 +585,120 @@ mod tests {
             asked(&rows, rolling, ("period", "1i"), 222),
             Some(Held::Past(222.0))
         );
+    }
+
+    /// `rows` rows of the column `a`, which counts them.
+    fn counting(rows: i64) -> DataFrame {
+        df!("a" => (0..rows).collect::<Vec<_>>()).expect("a table")
+    }
+
+    /// Whether the guard holds the items on `rows` rows: `a.extend_constant(1, n=count)` followed
+    /// by `methods`, and each of `beside`.
+    fn held_in_windows(count: Value, methods: Vec<Value>, beside: Vec<Value>, rows: i64) -> bool {
+        let mut extending = vec![extended(one(), count)];
+        extending.extend(methods);
+        let mut items = vec![expression_from(column_call("a"), extending)];
+        items.extend(beside);
+        let text = doc::document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(items) }),
+        )]);
+        past_what_is_asked(&text, &counting(rows), Connected::tables(&|_| None)).is_some()
+    }
+
+    #[test]
+    fn a_count_in_the_receiver_of_an_expression_rolling_is_read_once_for_each_window() {
+        // 1,000 values in each of 70 windows are 70,000.
+        let once = |rows| {
+            held_in_windows(
+                integer_literal(1_000),
+                vec![rolled("a", "1i")],
+                Vec::new(),
+                rows,
+            )
+        };
+        assert!(!once(70));
+        assert!(once(71));
+        // Nested windows multiply: 100 values in 25 + 25^2 = 650 windows, and in 702 of 26 rows.
+        let nested = |rows| {
+            let methods = vec![rolled("a", "1i"), rolled("a", "1i")];
+            held_in_windows(integer_literal(100), methods, Vec::new(), rows)
+        };
+        assert!(!nested(25));
+        assert!(nested(26));
+        // Windows beside each other add.
+        let beside = |rows| {
+            let other = expression_from(column_call("a"), vec![rolled("a", "1i")]);
+            held_in_windows(
+                integer_literal(1_000),
+                vec![rolled("a", "1i")],
+                vec![other],
+                rows,
+            )
+        };
+        assert!(!beside(35));
+        assert!(beside(36));
+    }
+
+    #[test]
+    fn a_count_in_an_expression_rolling_in_a_rolling_step_is_read_in_both_windows() {
+        // 100 values in 26^2 = 676 windows are 67,600, and in 729 of 27 rows are 72,900.
+        let text = doc::document(vec![doc::window_grouping(
+            "s",
+            "LazyFrame.rolling",
+            json!({ "index_column": { "columns": ["a"] }, "period": { "duration": "1i" } }),
+            vec![call(
+                "LazyGroupBy.agg",
+                json!({ "aggs": many(vec![expression_from(
+                    column_call("a"),
+                    vec![extended(one(), integer_literal(100)), rolled("a", "1i")],
+                )]) }),
+            )],
+        )]);
+        let asked = |rows| past_what_is_asked(&text, &counting(rows), Connected::tables(&|_| None));
+        assert_eq!(asked(26), None);
+        assert_eq!(asked(27), Some(Held::Past(100.0)));
+    }
+
+    #[test]
+    fn a_count_in_a_predicate_of_join_where_is_read_in_the_windows_of_the_pairs_of_rows() {
+        // The windows of an expression in a predicate are those of the pairs of rows: 2 rows beside
+        // 35 are 70, and beside 36 are 72.
+        let predicate = expression_from(
+            column_call("a"),
+            vec![extended(one(), integer_literal(1_000)), rolled("a", "1i")],
+        );
+        let text = doc::document(vec![step(
+            "s",
+            "LazyFrame.join_where",
+            json!({ "other": { "table": "other" }, "predicates": many(vec![predicate]) }),
+        )]);
+        let asked = |other: i64| {
+            let other = counting(other);
+            let tables = move |name: &str| (name == "other").then(|| other.clone().lazy());
+            past_what_is_asked(&text, &counting(2), Connected::tables(&tables))
+        };
+        assert_eq!(asked(35), None);
+        assert_eq!(asked(36), Some(Held::Past(1_000.0)));
+    }
+
+    #[test]
+    fn a_count_in_the_receiver_of_an_expression_rolling_that_calculates_is_held_back() {
+        // A sum is that of the rows of each window, which a `select` does not give.
+        let sum = sum_of_the_difference(300);
+        assert!(!held_in_windows(sum.clone(), Vec::new(), Vec::new(), 3));
+        assert!(held_in_windows(sum, vec![rolled("a", "1i")], Vec::new(), 3));
+        // A count beside windows that cannot be read is held back.
+        let unread = call(
+            "Expr.rolling",
+            json!({ "index_column": { "columns": ["a"] }, "period": { "string": "1i" } }),
+        );
+        assert!(held_in_windows(
+            integer_literal(1),
+            vec![unread],
+            Vec::new(),
+            3
+        ));
     }
 }

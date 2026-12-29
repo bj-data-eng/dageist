@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::doc::{
-    self, call, column, column_call, document, expression_from, integer_literal, many, step,
-    string_literal, then,
+    self, call, column, column_call, document, expression_from, integer_literal, many, rolled,
+    step, string_literal, then, window_grouping,
 };
 
 /// Three rows: `a` of the integers 1, 2 and 3.
@@ -999,4 +999,64 @@ fn an_expression_of_a_dynamic_grouping_is_counted_once_for_each_window() {
     assert!(held("1i", 324));
     // Windows that cannot be bounded hold the case.
     assert!(held("0i", 1));
+}
+
+/// `rows` rows of the column `a`, which counts them.
+fn counting(rows: i64) -> DataFrame {
+    df!("a" => (0..rows).collect::<Vec<_>>()).expect("a table")
+}
+
+/// `int_ranges(0, end)` followed by `methods`.
+fn ranged(end: i64, methods: Vec<Value>) -> Value {
+    expression_from(call("polars.int_ranges", ints(0, end)), methods)
+}
+
+fn held_items(items: Vec<Value>, rows: i64) -> bool {
+    past_what_is_asked(&selecting(items), &[&counting(rows)], &[])
+}
+
+#[test]
+fn a_range_in_the_receiver_of_nested_windows_of_an_expression_is_counted_in_each() {
+    // One window makes the ranges of the rows squared, and the second multiplies them by the rows:
+    // 81 * 10 * 100 values of 9 rows, and 100 * 11 * 100 of 10.
+    let nested = || vec![ranged(100, vec![rolled("a", "1i"), rolled("a", "1i")])];
+    assert!(!held_items(nested(), 9));
+    assert!(held_items(nested(), 10));
+}
+
+#[test]
+fn the_windows_beside_a_range_add_to_its_evaluations() {
+    // 100 pairs of 10 rows, in each of two windows: 100,000 values of 500 a row.
+    let beside = |end: i64| {
+        let other = expression_from(column_call("a"), vec![rolled("a", "1i")]);
+        vec![ranged(end, vec![rolled("a", "1i")]), other]
+    };
+    assert!(!held_items(beside(500), 10));
+    assert!(held_items(beside(501), 10));
+}
+
+#[test]
+fn a_range_in_an_expression_rolling_in_a_rolling_step_is_counted_in_both_windows() {
+    // 10 rows: 1,000 evaluations of 100 values each, and 11 rows are 1,331.
+    let text = document(vec![window_grouping(
+        "s",
+        "LazyFrame.rolling",
+        json!({ "index_column": { "columns": ["a"] }, "period": { "duration": "1i" } }),
+        vec![call(
+            "LazyGroupBy.agg",
+            json!({ "aggs": many(vec![ranged(100, vec![rolled("a", "1i")])]) }),
+        )],
+    )]);
+    assert!(!past_what_is_asked(&text, &[&counting(10)], &[]));
+    assert!(past_what_is_asked(&text, &[&counting(11)], &[]));
+}
+
+#[test]
+fn a_range_beside_windows_that_cannot_be_read_is_held_back() {
+    let unread = call(
+        "Expr.rolling",
+        json!({ "index_column": { "columns": ["a"] }, "period": { "string": "1i" } }),
+    );
+    assert!(held_items(vec![ranged(1, vec![unread])], 3));
+    assert!(!held_items(vec![ranged(1, vec![rolled("a", "1i")])], 3));
 }

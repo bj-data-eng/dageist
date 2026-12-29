@@ -4,7 +4,10 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, NamedFrom, Series, TimeUnit
 use serde_json::{Value, json};
 
 use super::*;
-use crate::doc::{call, document, step};
+use crate::doc::{
+    call, choice, column, column_call, document, expression_from, grouping, many, rolled, step,
+    then, window_grouping,
+};
 
 /// Three rows: `i` of 0, 1 and 100.
 fn three() -> DataFrame {
@@ -189,4 +192,411 @@ fn the_guards_of_sizes_count_an_expression_once_for_each_window() {
         json!({ "index_column": index(), "period": duration("1i") }),
     ) }] });
     assert_eq!(windows_of(&rows), (Some(3), Some(1)));
+}
+
+/// The call of `Expr.rolling` over `i` given `period`, and `offset` and `closed` where given.
+fn rolling_call(period: &str, offset: Option<&str>, closed: Option<&str>) -> Value {
+    let mut windowed = rolled("i", period);
+    if let Some(offset) = offset {
+        windowed["arguments"]["offset"] = duration(offset);
+    }
+    if let Some(closed) = closed {
+        windowed["arguments"]["closed"] = choice(closed);
+    }
+    windowed
+}
+
+/// `polars.len()` followed by `methods`, a receiver that reads no column.
+fn length_then(methods: Vec<Value>) -> Value {
+    expression_from(call("polars.len", json!({})), methods)
+}
+
+/// `len().rolling("i", period)`.
+fn windowed(period: &str) -> Value {
+    length_then(vec![rolled("i", period)])
+}
+
+/// The document of a `select` of `items`.
+fn selecting(items: Vec<Value>) -> String {
+    document(vec![step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(items) }),
+    )])
+}
+
+/// `aggregate` in the `agg` of a `group_by` of `i`.
+fn aggregating(aggregate: Value) -> String {
+    document(vec![grouping(
+        "s",
+        json!({ "by": many(vec![column("i")]) }),
+        vec![call(
+            "LazyGroupBy.agg",
+            json!({ "aggs": many(vec![aggregate]) }),
+        )],
+    )])
+}
+
+/// `aggregate` in the `agg` of the window grouping `entry` by `i` given `arguments`.
+fn in_windows(entry: &str, mut arguments: Value, aggregate: Value) -> String {
+    arguments["index_column"] = index();
+    document(vec![window_grouping(
+        "s",
+        entry,
+        arguments,
+        vec![call(
+            "LazyGroupBy.agg",
+            json!({ "aggs": many(vec![aggregate]) }),
+        )],
+    )])
+}
+
+/// The documents that hold `item` where Polars computes windows on groups: in each, a period of no
+/// time is one that Polars does not check.
+fn on_groups(item: &Value) -> Vec<(&'static str, String)> {
+    let having = document(vec![grouping(
+        "s",
+        json!({ "by": many(vec![column("i")]) }),
+        vec![
+            call(
+                "LazyGroupBy.having",
+                json!({ "predicates": many(vec![item.clone()]) }),
+            ),
+            call(
+                "LazyGroupBy.agg",
+                json!({ "aggs": many(vec![column("i")]) }),
+            ),
+        ],
+    )]);
+    let over = then(
+        item.clone(),
+        [call(
+            "Expr.over",
+            json!({ "partition_by": many(vec![column("i")]) }),
+        )],
+    );
+    let receiver = then(item.clone(), [rolled("i", "1i")]);
+    let mut documents = vec![
+        ("agg", aggregating(item.clone())),
+        ("having", having),
+        ("over", selecting(vec![over])),
+        ("the receiver of rolling", selecting(vec![receiver])),
+        (
+            "the agg of rolling",
+            in_windows(
+                "LazyFrame.rolling",
+                json!({ "period": duration("1i") }),
+                item.clone(),
+            ),
+        ),
+        (
+            "the agg of group_by_dynamic",
+            in_windows(
+                "LazyFrame.group_by_dynamic",
+                json!({ "every": duration("1i") }),
+                item.clone(),
+            ),
+        ),
+    ];
+    for (name, entry) in [
+        ("join_where", "LazyFrame.join_where"),
+        ("pivot", "LazyFrame.pivot"),
+    ] {
+        documents.push((
+            name,
+            document(vec![step(
+                "s",
+                entry,
+                json!({ "predicates": many(vec![item.clone()]) }),
+            )]),
+        ));
+    }
+    // A body over the elements of a value, a struct body and the keys of a group.
+    for entry in [
+        "Expr.arr.agg",
+        "Expr.arr.eval",
+        "Expr.cumulative_eval",
+        "Expr.list.agg",
+        "Expr.list.eval",
+        "Expr.list.filter",
+        "Expr.struct.eval",
+        "Expr.struct.with_fields",
+    ] {
+        documents.push((
+            entry,
+            selecting(vec![length_then(vec![call(
+                entry,
+                json!({ "expr": item.clone() }),
+            )])]),
+        ));
+    }
+    for root in ["polars.element", "polars.field"] {
+        documents.push((
+            root,
+            selecting(vec![
+                item.clone(),
+                expression_from(call(root, json!({})), Vec::new()),
+            ]),
+        ));
+    }
+    documents
+}
+
+#[test]
+fn a_period_of_no_time_in_the_unit_of_the_index_is_held_back_on_groups() {
+    let index_of = |dtype: DataType| indexed(&[0, 1, 2], dtype);
+    let datetime = |unit| DataType::Datetime(unit, None);
+    // Each period is zero, negative or below one unit of the index, as Polars computes it: `2i` is
+    // 2 nanoseconds, and a unit of a calendar is not one of them.
+    let cases = [
+        (
+            index_of(DataType::Int64),
+            vec!["0i", "-1i", "0ns", "0d", "-1d", ""],
+        ),
+        (
+            index_of(datetime(TimeUnit::Milliseconds)),
+            vec!["0ms", "999us", "1us", "2i", "999999ns", "-1ms"],
+        ),
+        (
+            index_of(datetime(TimeUnit::Microseconds)),
+            vec!["0us", "999ns", "2i", "-1us"],
+        ),
+        (
+            index_of(datetime(TimeUnit::Nanoseconds)),
+            vec!["0ns", "0i", "-1ns"],
+        ),
+        (index_of(DataType::Date), vec!["0d", "999ns", "2i", "-1d"]),
+    ];
+    for (table, periods) in &cases {
+        for period in periods {
+            for (name, text) in on_groups(&windowed(period)) {
+                assert!(held(&text, table), "{period} in {name}");
+            }
+        }
+    }
+    // A period of one unit, or more, is asked there. A unit of the other kind is what Polars
+    // computes of it: `1d` on an integer is 86400000000000, and `2000i` on a `Datetime` of
+    // microseconds is 2 of them.
+    let asked = [
+        (index_of(DataType::Int64), vec!["1i", "1ns", "1d", "1i1d"]),
+        (
+            index_of(datetime(TimeUnit::Milliseconds)),
+            vec!["1ms", "1d", "1000000i"],
+        ),
+        (
+            index_of(datetime(TimeUnit::Microseconds)),
+            vec!["1us", "1mo", "2000i"],
+        ),
+        (index_of(datetime(TimeUnit::Nanoseconds)), vec!["1ns", "2i"]),
+        (index_of(DataType::Date), vec!["1us", "1d"]),
+    ];
+    for (table, periods) in &asked {
+        for period in periods {
+            for (name, text) in on_groups(&windowed(period)) {
+                // The windows of three rows nest at most twice here, far below the bound.
+                assert!(!held(&text, table), "{period} in {name}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_period_that_polars_refuses_on_a_whole_table_is_asked_there() {
+    let int = indexed(&[0, 1, 2], DataType::Int64);
+    let ms = indexed(&[0, 1, 2], DataType::Datetime(TimeUnit::Milliseconds, None));
+    for (table, period) in [
+        (&int, "0i"),
+        (&int, "-1i"),
+        (&int, "1d"),
+        (&ms, "0ms"),
+        (&ms, "-1ms"),
+        (&ms, "2i"),
+    ] {
+        for closed in [None, Some("none")] {
+            let item = length_then(vec![rolling_call(period, None, closed)]);
+            assert!(!held(&selecting(vec![item]), table), "{period}");
+        }
+    }
+    // A period below one unit passes Polars' check there, and closed on neither side its windows
+    // end before they begin.
+    for closed in [None, Some("left"), Some("right"), Some("both")] {
+        let item = length_then(vec![rolling_call("999us", None, closed)]);
+        assert!(!held(&selecting(vec![item]), &ms), "{closed:?}");
+    }
+    for offset in [None, Some("-1d")] {
+        let item = length_then(vec![rolling_call("999us", offset, Some("none"))]);
+        assert!(held(&selecting(vec![item]), &ms), "{offset:?}");
+    }
+}
+
+#[test]
+fn an_offset_that_takes_a_window_past_the_end_of_int64_is_held_back() {
+    let table = indexed(&[0, 1, 2], DataType::Int64);
+    let windowed = |period: &str, offset: Option<&str>| {
+        selecting(vec![length_then(vec![rolling_call(period, offset, None)])])
+    };
+    // 2^62 is 4611686018427387904: the offset and the period together stay below it.
+    assert!(!held(&windowed("1i", Some("4611686018427387902i")), &table));
+    assert!(held(&windowed("1i", Some("4611686018427387903i")), &table));
+    assert!(held(&windowed("1i", Some("-4611686018427387903i")), &table));
+    // With no offset it is the negated period.
+    assert!(!held(&windowed("2305843009213693951i", None), &table));
+    assert!(held(&windowed("2305843009213693952i", None), &table));
+    assert!(held(&windowed("9223372036854775808i", None), &table));
+    assert!(held(&windowed("1i", Some("9223372036854775808i")), &table));
+    // So is an index near the end.
+    let near = indexed(&[0, i64::MAX], DataType::Int64);
+    assert!(held(&windowed("1i", None), &near));
+}
+
+/// The table of `rows` rows whose column `i` counts them, in `dtype`.
+fn counting(rows: i64, dtype: DataType) -> DataFrame {
+    indexed(&(0..rows).collect::<Vec<_>>(), dtype)
+}
+
+#[test]
+fn the_rows_that_the_windows_of_an_expression_hold_are_bounded_nested_and_beside() {
+    // A window for each row, of at most the rows: 316 rows are 99,856, 317 are 100,489.
+    let one = selecting(vec![windowed("1i")]);
+    for dtype in [DataType::Int64, DataType::UInt32, DataType::UInt64] {
+        assert!(!held(&one, &counting(316, dtype.clone())), "{dtype}");
+        assert!(held(&one, &counting(317, dtype.clone())), "{dtype}");
+    }
+    // Nested windows multiply: 46 rows are 46^2 + 46^3 = 99,452, 47 are 106,032.
+    let nested = selecting(vec![then(windowed("1i"), [rolled("i", "1i")])]);
+    assert!(!held(&nested, &counting(46, DataType::Int64)));
+    assert!(held(&nested, &counting(47, DataType::Int64)));
+    // Windows beside each other add: 223 rows are 2 * 223^2 = 99,458, 224 are 100,352.
+    let beside = selecting(vec![windowed("1i"), windowed("2i")]);
+    assert!(!held(&beside, &counting(223, DataType::Int64)));
+    assert!(held(&beside, &counting(224, DataType::Int64)));
+}
+
+#[test]
+fn an_expression_in_the_aggregates_of_a_window_grouping_is_counted_in_each_window() {
+    // `rolling` of the table has a window for each row: 46^3 = 97,336, 47^3 = 103,823.
+    let rows = in_windows(
+        "LazyFrame.rolling",
+        json!({ "period": duration("1i") }),
+        windowed("1i"),
+    );
+    assert!(!held(&rows, &counting(46, DataType::Int64)));
+    assert!(held(&rows, &counting(47, DataType::Int64)));
+    // `group_by_dynamic` of `i` from 0 to `rows - 1` by `1i` has `rows + 2` windows: 47 of 45 rows
+    // squared are 95,175, and 48 of 46 rows squared are 101,568.
+    let dynamic = in_windows(
+        "LazyFrame.group_by_dynamic",
+        json!({ "every": duration("1i") }),
+        windowed("1i"),
+    );
+    assert!(!held(&dynamic, &counting(45, DataType::Int64)));
+    assert!(held(&dynamic, &counting(46, DataType::Int64)));
+    // Two window groupings cannot be counted.
+    let two = document(vec![
+        step(
+            "s",
+            "LazyFrame.rolling",
+            json!({ "index_column": index(), "period": duration("1i") }),
+        ),
+        step(
+            "t",
+            "LazyFrame.rolling",
+            json!({ "index_column": index(), "period": duration("1i") }),
+        ),
+    ]);
+    assert!(held(&two, &three()));
+}
+
+#[test]
+fn an_expression_rolling_that_cannot_be_read_is_held_back() {
+    let table = indexed(&[0, 1, 2], DataType::Int64);
+    let given =
+        |arguments: Value| selecting(vec![length_then(vec![call("Expr.rolling", arguments)])]);
+    let index = || json!({ "columns": ["i"] });
+    assert!(!held(
+        &given(json!({ "index_column": index(), "period": duration("1i") })),
+        &table
+    ));
+    for arguments in [
+        json!({ "index_column": index() }),
+        json!({ "period": duration("1i") }),
+        json!({ "index_column": index(), "period": { "string": "1i" } }),
+        json!({ "index_column": index(), "period": duration("1i"), "offset": { "string": "1i" } }),
+        json!({ "index_column": column("i"), "period": duration("1i") }),
+        json!({ "index_column": { "columns": ["i", "i"] }, "period": duration("1i") }),
+        json!({ "index_column": { "columns": ["*"] }, "period": duration("1i") }),
+        json!({ "index_column": { "columns": ["^i$"] }, "period": duration("1i") }),
+    ] {
+        assert!(held(&given(arguments.clone()), &table), "{arguments}");
+    }
+    // A `closed` that cannot be read may be `none`.
+    let ms = indexed(&[0, 1], DataType::Datetime(TimeUnit::Milliseconds, None));
+    let closed = json!({ "index_column": index(), "period": duration("999us"), "closed": "none" });
+    assert!(held(&given(closed), &ms));
+    // A call that is no method of an expression is one the guard does not read.
+    assert!(held(
+        &selecting(vec![expression_from(rolled("i", "1i"), Vec::new())]),
+        &table
+    ));
+    // A document of several steps, one that starts elsewhere and a string that cannot be read.
+    let two = document(vec![
+        step("s", "LazyFrame.reverse", json!({})),
+        step(
+            "t",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![windowed("1i")]) }),
+        ),
+    ]);
+    assert!(held(&two, &table));
+    let mut started: Value = serde_json::from_str(&selecting(vec![windowed("1i")])).expect("JSON");
+    started["start"] = call("polars.scan_csv", json!({}));
+    assert!(held(&started.to_string(), &table));
+    assert!(held("{\"entry\": \"Expr.rolling\"", &table));
+}
+
+#[test]
+fn what_polars_refuses_of_an_index_is_asked_of_an_expression_rolling() {
+    // A dtype the method takes none of, and a column that no table holds, whatever the period is.
+    let float = indexed(&[0, 1], DataType::Float64);
+    assert!(!held(&aggregating(windowed("0i")), &float));
+    let lacking = length_then(vec![rolled("z", "0i")]);
+    assert!(!held(&aggregating(lacking.clone()), &three()));
+    // In a predicate of `join_where` a column can carry the suffix of the other table, so a name
+    // that no table holds is one the guard cannot read.
+    let joined = document(vec![step(
+        "s",
+        "LazyFrame.join_where",
+        json!({ "predicates": many(vec![lacking]) }),
+    )]);
+    assert!(held(&joined, &three()));
+    // A table of no rows makes no window.
+    let empty = indexed(&[], DataType::Int64);
+    assert!(!held(&aggregating(windowed("0i")), &empty));
+}
+
+/// A `select` of a `rolling` whose receiver holds `len().rolling("i", period)` in an argument of a
+/// method.
+fn in_an_argument_of_a_method(period: &str) -> String {
+    let added = call("Expr.add", json!({ "other": windowed(period) }));
+    let receiver = expression_from(column_call("i"), vec![added, rolled("i", "1i")]);
+    selecting(vec![receiver])
+}
+
+/// The same in an argument of the root of the receiver.
+fn in_an_argument_of_a_root(period: &str) -> String {
+    let root = call(
+        "polars.sum_horizontal",
+        json!({ "exprs": many(vec![windowed(period)]) }),
+    );
+    selecting(vec![expression_from(root, vec![rolled("i", "1i")])])
+}
+
+#[test]
+fn a_call_in_an_argument_of_a_receiver_is_on_groups_and_counted_in_each_window() {
+    for nested in [in_an_argument_of_a_method, in_an_argument_of_a_root] {
+        assert!(held(&nested("-1i"), &counting(3, DataType::Int64)));
+        // 46 rows are 46^2 + 46^3 = 99,452 rows in windows, 47 are 106,032.
+        assert!(!held(&nested("1i"), &counting(46, DataType::Int64)));
+        assert!(held(&nested("1i"), &counting(47, DataType::Int64)));
+    }
 }

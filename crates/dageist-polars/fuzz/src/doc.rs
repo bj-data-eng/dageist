@@ -136,6 +136,15 @@ pub fn named(entries: Vec<(&str, Value)>) -> Value {
         .collect::<Vec<_>>() })
 }
 
+/// The call of `Expr.rolling` over the column `index` with the duration `period`.
+#[cfg(test)]
+pub(crate) fn rolled(index: &str, period: &str) -> Value {
+    call(
+        "Expr.rolling",
+        json!({ "index_column": columns(&[index]), "period": { "duration": period } }),
+    )
+}
+
 /// A step that calls `entry`.
 #[must_use]
 pub fn step(id: &str, entry: &str, arguments: Value) -> Value {
