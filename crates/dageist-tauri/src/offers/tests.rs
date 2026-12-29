@@ -282,6 +282,32 @@ fn no_function_holds_an_expression_where_there_is_no_value_yet() {
 }
 
 #[test]
+fn an_offer_of_rolling_reads_from_the_request_whether_the_receiver_is_a_scalar() {
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
+    let offered = |scalar_at_schema_resolution: bool| {
+        // The result length stays one value per row, which the flag does not follow.
+        let insertion_point = InsertionPointRequest {
+            scalar_at_schema_resolution,
+            ..at(
+                &outer(Outer::Select),
+                value(Representative::Int64, ResultLengthView::FrameLength),
+            )
+        };
+        let answer = json_of(&offers_view(&insertion_point, questions).expect("offers"));
+        answer["entries"]
+            .as_array()
+            .expect("entries")
+            .iter()
+            .find(|entry| entry["entry"] == "Expr.rolling")
+            .expect("an offer of rolling")["verdict"]["result"]
+            .clone()
+    };
+    assert_eq!(offered(true), json!("Int64"));
+    assert_eq!(offered(false), json!("List(Int64)"));
+}
+
+#[test]
 fn a_method_that_takes_an_integer_by_default_is_offered_with_it() {
     let answer = invoke(
         "offers_at",
