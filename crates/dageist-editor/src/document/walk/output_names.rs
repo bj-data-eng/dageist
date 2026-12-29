@@ -794,8 +794,10 @@ impl Walker<'_> {
     /// calls after the group by are given as it evaluates the items of a select, which it does
     /// not for the groups of a key, as the grid of the kernels of a group shows. A grouping by
     /// windows has groups whatever its keys are.
+    /// The receiver of an `Expr.rolling` is evaluated in windows, which are groups.
     pub(super) fn has_no_key(&self) -> bool {
-        !self.methods.is_empty()
+        self.receiver_of_rolling.is_none()
+            && !self.methods.is_empty()
             && !admitted_entry(self.step).groups_by_windows()
             && admitted_entry(self.step).key_parameters().all(|parameter| {
                 match self.step.argument(parameter.name()) {

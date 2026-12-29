@@ -1,57 +1,202 @@
-//! The checks of a step that groups a table by windows over an index column: `rolling` and
-//! `group_by_dynamic`.
+//! Windows over an index column: those of a step that groups a table by them, `rolling` and
+//! `group_by_dynamic`, and those of `Expr.rolling`.
 //!
 //! The keys of `group_by` beside the index are walked as the keys of a `group_by` are, in the same
 //! context, and the calls after the step are walked as after a `group_by` with keys, whatever the
-//! keys are: Polars evaluates them on the rows of each window. The checks here are of the index
-//! column, of the durations, which the engine is asked on the dtype of the index, and of the keys.
+//! keys are: Polars evaluates them on the rows of each window. The receiver of `Expr.rolling`,
+//! which is the expression before it, is walked in that context too, and its call and what
+//! follows it where the expression stands. The checks here are of the index column, of the
+//! durations, which the engine is asked on the dtype of the index, of the keys and of what
+//! `Expr.rolling` gives.
 
 use dageist_catalog::allowed::{
-    Context, Outer, Representative, forbids_weekday_start, forbids_window_index, forbids_window_key,
+    Context, ContextPosition, Inner, Outer, Representative, ResultDtype, forbids_weekday_start,
+    forbids_window_index, forbids_window_key, unknown_dtype,
 };
 use dageist_catalog::interval::negated_duration;
+use dageist_catalog::{EXPR_ROLLING, Entry};
 use dageist_engine_contract::polars::{DurationUse, QueryError, TemporalDtype};
-use dageist_engine_contract::{Call, EngineError, Location, Rule, Segment, Value};
+use dageist_engine_contract::{
+    Call, Dtype, EngineError, Expression, Location, Root, Rule, Segment, Value,
+};
 
+use super::counts::is_an_aggregation;
+use super::selection::{is_a_selection, is_a_value_of_named_columns, leading_excludes};
 use super::{Operand, Walker};
 use crate::document::model::admitted_entry;
+
+/// What the receiver of `Expr.rolling` is, as far as the walk tells whether Polars plans it as a
+/// scalar, which decides what the call gives: the dtype of the receiver where it does, and a
+/// `List` of it where it does not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Rolled {
+    /// A column of the table, which `exclude` may follow.
+    Column,
+    /// A literal or a connected value, or an expression that ends in an aggregation and gives a
+    /// scalar.
+    Scalar,
+    /// Another expression, of which the walk does not tell.
+    NotKnown,
+}
+
+/// What the calls of `expression` before its method at `at` are to `Expr.rolling`, where `scalar`
+/// says whether the walk takes them to give a scalar, and `value_input` whether a connected input
+/// at the root is a value and not a list.
+pub(super) fn receiver_of_a_rolling(
+    expression: &Expression,
+    at: usize,
+    scalar: bool,
+    value_input: bool,
+) -> Rolled {
+    let methods = &expression.methods()[..at.min(expression.methods().len())];
+    if let Root::Call(root) = expression.root()
+        && is_a_selection(root)
+        && !is_a_value_of_named_columns(root)
+        && methods.len() == leading_excludes(methods).len()
+    {
+        return Rolled::Column;
+    }
+    let ends_as_a_scalar = match (methods.last(), expression.root()) {
+        (Some(last), _) => is_an_aggregation(last),
+        (None, Root::Call(root)) => {
+            is_an_aggregation(root)
+                || root.entry_id() == "polars.lit"
+                    && !matches!(root.argument("value"), Some(Value::List(_)))
+        }
+        (None, Root::Input(_)) => value_input,
+        (None, Root::Hole) => false,
+    };
+    if ends_as_a_scalar && scalar {
+        Rolled::Scalar
+    } else {
+        Rolled::NotKnown
+    }
+}
+
+/// What `Expr.rolling` gives of a receiver of the class `class` that is `rolled`, whose dtype in
+/// full is `full` where the walk knows it: a `List` of it for a column, itself for a scalar, and
+/// `None` where the walk does not tell.
+pub(super) fn rolled_dtype(
+    rolled: Rolled,
+    class: Representative,
+    full: Option<Dtype>,
+) -> Option<ResultDtype> {
+    match rolled {
+        Rolled::Column => Some(match full {
+            Some(dtype) => ResultDtype::of_dtype(Dtype::List(Box::new(dtype))),
+            None => Inner::of_class(class).map_or_else(
+                || ResultDtype::of_dtype(Dtype::List(Box::new(unknown_dtype()))),
+                |inner| ResultDtype::of_class_alone(Representative::List(inner)),
+            ),
+        }),
+        Rolled::Scalar => {
+            Some(full.map_or_else(|| ResultDtype::of_class_alone(class), ResultDtype::of_dtype))
+        }
+        Rolled::NotKnown => None,
+    }
+}
+
+/// Whether `call` is `Expr.rolling`.
+pub(super) fn is_rolling(call: &Call) -> bool {
+    call.entry_id() == EXPR_ROLLING
+}
+
+/// The name of the index column that `call`, of an entry that makes windows, is given, where it
+/// names one.
+fn index_of<'a>(call: &'a Call, entry: &Entry) -> Option<(&'static str, &'a str)> {
+    let parameter = entry
+        .index_parameter()
+        .map_or("index_column", |parameter| parameter.name());
+    match call.argument(parameter) {
+        Some(Value::Columns(names)) => match names.as_slice() {
+            [name] => Some((parameter, name.as_str())),
+            _ => None,
+        },
+        _ => None,
+    }
+}
 
 impl Walker<'_> {
     /// The name of the index column of the windows the step groups by, if it groups by windows and
     /// names one.
     pub(super) fn index_name(&self) -> Option<String> {
-        let parameter = admitted_entry(self.step).index_parameter()?;
-        match self.step.argument(parameter.name()) {
-            Some(Value::Columns(names)) => match names.as_slice() {
-                [name] => Some(name.clone()),
-                _ => None,
-            },
-            _ => None,
-        }
+        let entry = admitted_entry(self.step);
+        entry.index_parameter()?;
+        index_of(self.step, entry).map(|(_, name)| name.to_owned())
     }
 
-    /// Refuses the index column, the durations and the `start_by` of a window grouping: a pattern
-    /// or a name the table lacks, then a dtype that Polars does not take, then each duration in the
-    /// order Python reads them, as the engine says of it on the dtype of the index, and then a
-    /// weekday `start_by` beside an integer index.
+    /// The context the walk is in: that of the named positions, but inside the receiver of an
+    /// `Expr.rolling` that of the aggregation of a grouping with keys, as Polars evaluates the
+    /// receiver for each window, with the nested positions that the receiver holds.
+    pub(super) fn context_here(&self) -> Option<Context> {
+        let Some(depth) = self.receiver_of_rolling else {
+            return Context::from_context_positions(&self.context_positions);
+        };
+        let mut positions = vec![ContextPosition::Outer(Outer::Aggregate)];
+        positions.extend(self.context_positions.get(depth..).unwrap_or_default());
+        Context::from_context_positions(&positions)
+    }
+
+    /// Refuses the index column, the durations and the `start_by` of a window grouping, as
+    /// [`index_refused`](Self::index_refused) says.
     pub(super) fn window_index_and_durations(&mut self) -> Result<(), EngineError> {
         let entry = admitted_entry(self.step);
-        let Some(index_parameter) = entry.index_parameter() else {
-            return Ok(());
-        };
-        let Some(index) = self.index_name() else {
-            return Ok(());
-        };
-        let dtype = self.source.get(&index).cloned();
-        if let Some(refused) = forbids_window_index(self.step.entry_id(), &index, dtype.as_ref()) {
-            let at = Segment::Parameter(index_parameter.name().to_owned());
-            self.refuse_rule(vec![at], refused);
+        if entry.index_parameter().is_none() {
             return Ok(());
         }
-        let Some(on) = TemporalDtype::of_a_window_key(dtype.as_ref()) else {
+        let Some((_, index)) = index_of(self.step, entry) else {
             return Ok(());
         };
-        let start_by = match self.step.argument("start_by") {
+        let dtype = self.source.get(index).cloned();
+        if let Some((parameter, rule, said)) =
+            self.index_refused(self.step, entry, dtype.as_ref())?
+        {
+            let at = Segment::Parameter(parameter.to_owned());
+            self.refuse_rule(vec![at], (rule, said));
+        }
+        Ok(())
+    }
+
+    /// The index column and the durations of the `Expr.rolling` call `call` that are refused, by
+    /// the parameter that holds what is refused, judged on the table that the expression reads.
+    /// Where that table is not known, the walk says that it cannot tell.
+    pub(super) fn rolling_refused(
+        &mut self,
+        call: &Call,
+    ) -> Result<Option<(&'static str, Rule, String)>, EngineError> {
+        let entry = admitted_entry(call);
+        let Some((_, index)) = index_of(call, entry) else {
+            return Ok(None);
+        };
+        let Some(dtype) = self.read_against().map(|schema| schema.get(index).cloned()) else {
+            self.blind("the table that the index column is in is not known");
+            return Ok(None);
+        };
+        self.index_refused(call, entry, dtype.as_ref())
+    }
+
+    /// What is refused of the index column, the durations and the `start_by` that `call`, of an
+    /// entry that makes windows, is given, where `dtype` is the dtype of the index column in the
+    /// table it reads, and `None` where the table has none of the name: a pattern or a name the
+    /// table lacks, then a dtype that Polars does not take, then each duration in the order Python
+    /// reads them, as the engine says of it on the dtype of the index, and then a weekday
+    /// `start_by` beside an integer index.
+    fn index_refused(
+        &self,
+        call: &Call,
+        entry: &'static Entry,
+        dtype: Option<&Dtype>,
+    ) -> Result<Option<(&'static str, Rule, String)>, EngineError> {
+        let Some((index_parameter, index)) = index_of(call, entry) else {
+            return Ok(None);
+        };
+        if let Some((rule, said)) = forbids_window_index(call.entry_id(), index, dtype) {
+            return Ok(Some((index_parameter, rule, said)));
+        }
+        let Some(on) = TemporalDtype::of_a_window_key(dtype) else {
+            return Ok(None);
+        };
+        let start_by = match call.argument("start_by") {
             Some(Value::Choice(word)) => word.as_str(),
             _ => "window",
         };
@@ -65,9 +210,9 @@ impl Walker<'_> {
             };
             // Where `rolling` is given no `offset`, Python gives it the negated `period`, which
             // Polars refuses at the `period` it is made of.
-            let (at, text) = match self.step.argument(parameter.name()) {
+            let (at, text) = match call.argument(parameter.name()) {
                 Some(Value::Duration(text)) => (parameter.name(), text.clone()),
-                None if using == DurationUse::RollingOffset => match self.step.argument("period") {
+                None if using == DurationUse::RollingOffset => match call.argument("period") {
                     Some(Value::Duration(period)) => ("period", negated_duration(period)),
                     _ => continue,
                 },
@@ -80,20 +225,14 @@ impl Walker<'_> {
             {
                 Ok(()) => {}
                 Err(QueryError::Rejected(said)) => {
-                    let at = Segment::Parameter(at.to_owned());
-                    self.refuse_rule(vec![at], (Rule::DurationIsValid, said.to_string()));
-                    return Ok(());
+                    return Ok(Some((at, Rule::DurationIsValid, said.to_string())));
                 }
                 Err(QueryError::Engine(error)) => return Err(error),
             }
         }
-        if let Some(refused) = dtype
-            .as_ref()
+        Ok(dtype
             .and_then(|dtype| forbids_weekday_start(start_by, dtype))
-        {
-            self.refuse_rule(vec![Segment::Parameter("start_by".to_owned())], refused);
-        }
-        Ok(())
+            .map(|(rule, said)| ("start_by", rule, said)))
     }
 
     /// Whether a condition whose predicates and values are each a scalar gives a scalar in

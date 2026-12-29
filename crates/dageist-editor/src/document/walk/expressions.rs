@@ -34,13 +34,15 @@ use super::time::{
     Supertype, array_width_refused, date_diff_refused, incompatible_bounds,
     is_folded_into_a_literal, range_class, unit_after, unit_of,
 };
+use super::windows::{Rolled, is_rolling, receiver_of_a_rolling, rolled_dtype};
 use super::{
     Around, CategoriesAt, Cur, FieldsAt, NameAt, Operand, Taken, Valued, WalkedCall,
     WalkedExpression, Walker, Zone,
 };
 use crate::allowed;
 use crate::allowed::{
-    After, Chosen, ConditionState, Ending, Fields, InsertionPoint, StructArgument, Unknown, Verdict,
+    After, Chosen, ConditionState, Ending, Fields, InsertionPoint, RolledResult, StructArgument,
+    Unknown, Verdict,
 };
 use crate::document::model::admitted_entry;
 use crate::document::ranges::{Made, made_by, refused_for_each_row};
@@ -126,7 +128,18 @@ impl Walker<'_> {
                 .iter()
                 .all(|method| admitted_entry(method).applies() == Applies::Condition);
         let location = self.here();
-        let context = Context::from_context_positions(&self.context_positions);
+        // The receiver of the last `Expr.rolling` is walked as Polars evaluates it, for each
+        // window. A pivot's aggregate keeps its context: Polars refuses the call there.
+        let around_receiver = self.receiver_of_rolling;
+        let context = self.context_here();
+        let rolling_at = expression
+            .methods()
+            .iter()
+            .rposition(is_rolling)
+            .filter(|_| context.is_some_and(|context| context.outer() != Outer::PivotAggregate));
+        let in_the_receiver = rolling_at.map(|_| self.context_positions.len());
+        self.receiver_of_rolling = in_the_receiver.or(around_receiver);
+        let receiver_context = self.context_here();
         let unsaid = Operand {
             dtype: None,
             literal_without_dtype: None,
@@ -186,11 +199,13 @@ impl Walker<'_> {
             self.adapt_string_literals(root.entry_id(), None, &mut root_arguments);
         }
         self.record_a_value_without_dtype(&root_arguments);
-        let Some(context) = context else {
+        let (Some(context), Some(receiver_context)) = (context, receiver_context) else {
+            self.receiver_of_rolling = around_receiver;
             self.blind("the context of the expression is not known");
             self.walked.push(WalkedExpression {
                 location,
                 context: None,
+                receiver: None,
                 calls,
                 next: None,
                 ending: None,
@@ -349,7 +364,7 @@ impl Walker<'_> {
                     }
                     _ => allowed::offer(
                         entry,
-                        &InsertionPoint::new(context, After::Root),
+                        &InsertionPoint::new(receiver_context, After::Root),
                         &chosen,
                         self.questions,
                     )?,
@@ -459,7 +474,7 @@ impl Walker<'_> {
                     if counted && allowance.result_length() != ResultLength::Counted {
                         verdict = allowed::offer(
                             entry,
-                            &InsertionPoint::new(context, After::Root),
+                            &InsertionPoint::new(receiver_context, After::Root),
                             &chosen.giving_result_length(ResultLength::Counted),
                             self.questions,
                         )?;
@@ -563,7 +578,7 @@ impl Walker<'_> {
                     && let Verdict::Refused(refusal) = allowed::offer(
                         made_of,
                         &InsertionPoint::new(
-                            context,
+                            receiver_context,
                             After::Value {
                                 dtype: class,
                                 result_length: ResultLength::FrameLength,
@@ -692,7 +707,7 @@ impl Walker<'_> {
                                 widths: Vec::new(),
                                 structs: Vec::new(),
                                 read: Vec::new(),
-                                scalar: !self.constrains_a_window_key(root, context)
+                                scalar: !self.constrains_a_window_key(root, receiver_context)
                                     && root_arguments.iter().all(|(_, operand)| {
                                         !operand.known
                                             || operand.result_length == ResultLength::Scalar
@@ -769,7 +784,8 @@ impl Walker<'_> {
                     count: Count::NotKnown,
                     taken: Taken::default(),
                 };
-                let walked_call = self.input_root(name, context, &mut cur, &mut last_end)?;
+                let walked_call =
+                    self.input_root(name, receiver_context, &mut cur, &mut last_end)?;
                 calls.push(walked_call);
             }
         }
@@ -790,8 +806,9 @@ impl Walker<'_> {
         // it gives is the rows of the group, a list for each group. A key of a window grouping
         // gives as many values as its predicate, whatever the values are, and Polars does not
         // broadcast it.
-        let keeps_the_predicate = matches!(context.outer(), Outer::Aggregate | Outer::Having)
-            || self.is_a_key_of_a_window_grouping(context);
+        let keeps_the_predicate =
+            matches!(receiver_context.outer(), Outer::Aggregate | Outer::Having)
+                || self.is_a_key_of_a_window_grouping(receiver_context);
         let mut branches_are_one = !keeps_the_predicate
             && statements.len() > 1
             && statements.windows(2).all(|pair| pair[0] == pair[1])
@@ -944,6 +961,17 @@ impl Walker<'_> {
         };
         for (at, method) in expression.methods().iter().enumerate() {
             self.path.push(Segment::Method(at));
+            let in_receiver = rolling_at.is_some_and(|last| at < last);
+            self.receiver_of_rolling = if in_receiver {
+                in_the_receiver
+            } else {
+                around_receiver
+            };
+            let method_context = if in_receiver {
+                receiver_context
+            } else {
+                context
+            };
             // `exclude` follows a selection and no other expression, which Python refuses as it
             // builds it, whatever the expression gives.
             if method.entry_id() == "Expr.exclude"
@@ -993,7 +1021,7 @@ impl Walker<'_> {
             {
                 let selection = selected(root, &expression.methods()[..at], self.against())
                     .map(|base| without(base, method, self.against()));
-                let excluded = self.excluded(selection, context, &mut cur, &mut last_end)?;
+                let excluded = self.excluded(selection, method_context, &mut cur, &mut last_end)?;
                 gives_no_expression |= excluded.none;
                 arguments_gave_none |= excluded.none;
                 calls.push(excluded.walked_call);
@@ -1126,10 +1154,20 @@ impl Walker<'_> {
             };
             let made = self.categories_after(method, receiver_class, categories, &arguments);
             self.condition_categories = None;
+            let value_input = matches!(
+                expression.root(),
+                Root::Input(name) if !self.is_input_list(name)
+            );
+            let rolled = receiver_of_a_rolling(
+                expression,
+                at,
+                receiver_result_length == Some(ResultLength::Scalar),
+                value_input,
+            );
             let (next, mut walked_call) = self.method(
                 method,
                 &arguments,
-                context,
+                method_context,
                 cur,
                 &mut last_end,
                 Around {
@@ -1152,7 +1190,8 @@ impl Walker<'_> {
                     output_name: name_before.as_deref(),
                     null_kept,
                     literal: is_made_of_literals(expression, at),
-                    alone: held.is_some(),
+                    alone: held.is_some() || in_receiver,
+                    rolled,
                     followed_by_an_aggregation: expression
                         .methods()
                         .get(at + 1)
@@ -1317,7 +1356,16 @@ impl Walker<'_> {
                 .filter(|_| receiver_class == Some(Representative::Struct))
                 .map(Fields::dtype)
                 .or_else(|| carried.take());
-            carried = carried_after(method, followed, &walked_call);
+            carried = if is_rolling(method) && walked_call.verdict().is_none() {
+                // A receiver of no class, which the call is not asked of.
+                match rolled {
+                    Rolled::Column => followed.map(|dtype| Dtype::List(Box::new(dtype))),
+                    Rolled::Scalar => followed,
+                    Rolled::NotKnown => None,
+                }
+            } else {
+                carried_after(method, followed, &walked_call)
+            };
             fields = self.fields_after(&walked_call);
             held_fields.push(fields);
             held_names.push(listed.clone());
@@ -1342,6 +1390,7 @@ impl Walker<'_> {
             calls.push(walked_call);
             self.path.pop();
         }
+        self.receiver_of_rolling = around_receiver;
         // A condition that has no `otherwise` and holds a numeric literal without an explicit dtype
         // beside a value of another dtype has no dtype to give, and Polars may find none for the
         // two.
@@ -1568,9 +1617,15 @@ impl Walker<'_> {
             },
             _ => None,
         };
+        // Every insertion point of an expression in a receiver is in that receiver.
+        let receiver = match around_receiver {
+            Some(_) => Some((context, usize::MAX)),
+            None => rolling_at.map(|last| (receiver_context, last)),
+        };
         self.walked.push(WalkedExpression {
             location,
-            context: Some(context),
+            context: Context::from_context_positions(&self.context_positions),
+            receiver,
             calls,
             next,
             ending,
@@ -1792,6 +1847,8 @@ impl Walker<'_> {
             null_kept,
             received,
             categories: receiver_categories,
+            carried,
+            rolled,
             ..
         } = around;
         // What the call says of a struct: the fields it follows, the names and integers it is
@@ -1826,6 +1883,24 @@ impl Walker<'_> {
                 }
             );
         let involves_a_list = receiver_listed || self.is_given_a_list(method, arguments);
+        // The index column and the durations of `Expr.rolling` are judged whatever the dtype of
+        // what it follows.
+        if is_rolling(method)
+            && !matches!(cur, Cur::Dead)
+            && let Some((parameter, rule, said)) = self.rolling_refused(method)?
+        {
+            let refusal = rule_refusal_because(rule, &said);
+            self.path.push(Segment::Parameter(parameter.to_owned()));
+            self.refuse(&refusal, false);
+            self.path.pop();
+            return Ok((
+                Cur::Dead,
+                WalkedCall {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
         if let Some(refusal) =
             self.refused_before_the_tables(method, arguments, context, &cur, around)?
         {
@@ -2038,12 +2113,18 @@ impl Walker<'_> {
                 ));
                 *last_end = None;
                 self.without_dtype.push(self.here());
+                // `Expr.rolling` gives one value for each row, whatever it follows.
+                let (result_length, count, taken) = if is_rolling(method) {
+                    (ResultLength::FrameLength, Count::NotKnown, Taken::default())
+                } else {
+                    (*result_length, *count, *taken)
+                };
                 return Ok((
                     Cur::Value {
                         dtype: None,
-                        result_length: *result_length,
-                        count: *count,
-                        taken: *taken,
+                        result_length,
+                        count,
+                        taken,
                     },
                     WalkedCall::not_asked(),
                 ));
@@ -2498,6 +2579,36 @@ impl Walker<'_> {
             }
             _ => None,
         };
+        // `Expr.rolling` gives a `List` of a column and the dtype of a scalar, which the tables,
+        // measured on columns of one dtype of a class, do not say in full.
+        let rolled_result = match &cur {
+            Cur::Value {
+                dtype: Some(class), ..
+            } if is_rolling(method) => {
+                let full = match rolled {
+                    Rolled::Column => received.or(carried).cloned(),
+                    _ => self.dtype_of_parts(
+                        *class,
+                        Parts {
+                            unit,
+                            zone,
+                            decimal,
+                            width,
+                            fields,
+                            categories: receiver_categories,
+                        },
+                    ),
+                };
+                if rolled == Rolled::NotKnown {
+                    self.blind(
+                        "whether Polars plans the expression before `Expr.rolling` as a scalar \
+                         is not known",
+                    );
+                }
+                Some(rolled_dtype(rolled, *class, full))
+            }
+            _ => None,
+        };
         let literals_without_dtype: Vec<&str> = resolved
             .iter()
             .filter(|(_, _, literal)| literal.is_some())
@@ -2534,7 +2645,11 @@ impl Walker<'_> {
             .named(output_name)
             .in_zone(zone_name.as_deref())
             .with_zone_clash(clash_of_zones)
-            .shaped(reshaped.as_ref().map(|(result, _, _)| result));
+            .shaped(reshaped.as_ref().map(|(result, _, _)| result))
+            .rolled(rolled_result.as_ref().map(|result| RolledResult {
+                result: result.as_ref(),
+                of_a_column: rolled == Rolled::Column,
+            }));
         let chosen = match gives {
             Some(dtype) => chosen.giving(dtype),
             None => chosen,

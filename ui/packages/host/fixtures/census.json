@@ -965,7 +965,7 @@
     },
     {
       "name": "duration-is-valid",
-      "statement": "A duration must be a valid duration string, such as `1d`, `2h30m` or `3i`, in bounds and accepted by its method, and `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit: correct it. In a window grouping, a duration must also be an integer count of the time unit of `index_column`, `every` and the `period` of `rolling` must be positive, and the `period` of `group_by_dynamic` must not be negative."
+      "statement": "A duration must be a valid duration string, such as `1d`, `2h30m` or `3i`, in bounds and accepted by its method, and `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit: correct it. For `rolling` and `group_by_dynamic`, a duration must also be an integer count of the time unit of `index_column`, `every` and the `period` of `rolling` must be positive, and the `period` of `group_by_dynamic` must not be negative."
     },
     {
       "name": "element-dtype-is-implemented",

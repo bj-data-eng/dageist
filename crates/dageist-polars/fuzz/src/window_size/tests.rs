@@ -695,3 +695,41 @@ fn a_rolling_step_closed_on_neither_side_is_held_back_for_a_period_below_one_uni
         &ms
     ));
 }
+
+#[test]
+fn a_select_with_a_rolling_expression_is_held_through_the_path_of_a_single_step() {
+    let step = |text: String| {
+        dageist_editor::document::Document::read(&text, crate::asked_policy())
+            .expect("a document")
+            .steps()[0]
+            .clone()
+    };
+    let no_table = |_: &str| None;
+    let through = |step: &Step, rows: i64| {
+        let table = counting(rows, DataType::Int64);
+        let held = past_what_is_asked_of_step(step, &table, Connected::tables(&no_table));
+        let asked = crate::ask::resolve_schema(step, 0, &table, Connected::tables(&no_table))
+            .expect("a step that can be asked")
+            .schema;
+        (
+            held,
+            asked
+                .err()
+                .is_some_and(|refused| refused.reason == crate::doc::WINDOW_NOT_ASKED),
+        )
+    };
+    // Each window of 316 rows holds at most 316 of them: 99,856 rows, and 317 are past.
+    let small = step(selecting(vec![windowed("2i")]));
+    assert!(groups_by_windows(&small));
+    assert_eq!(through(&small, 316), (false, false));
+    assert_eq!(through(&small, 317), (true, true));
+    // A negative period inside a window is on groups, where Polars does not check it.
+    let windowed_over = step(selecting(vec![then(
+        windowed("-1i"),
+        [call(
+            "Expr.over",
+            json!({ "partition_by": many(vec![column("i")]) }),
+        )],
+    )]));
+    assert_eq!(through(&windowed_over, 3), (true, true));
+}

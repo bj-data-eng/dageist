@@ -65,6 +65,7 @@ pub dageist_engine_contract::polars::DurationUse::Truncate
 pub dageist_engine_contract::polars::DurationUse::Window
 impl dageist_engine_contract::polars::DurationUse
 pub const fn dageist_engine_contract::polars::DurationUse::follows_a_key(self) -> bool
+pub const fn dageist_engine_contract::polars::DurationUse::follows_an_index(self) -> bool
 impl core::convert::From<dageist_engine_contract::polars::DurationUse> for dageist_engine_contract::wire::WireDurationUse
 pub fn dageist_engine_contract::wire::WireDurationUse::from(using: dageist_engine_contract::polars::DurationUse) -> Self
 impl core::convert::From<dageist_engine_contract::wire::WireDurationUse> for dageist_engine_contract::polars::DurationUse

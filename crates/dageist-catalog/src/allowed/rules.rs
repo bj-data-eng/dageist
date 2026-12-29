@@ -20,7 +20,7 @@ use crate::call::Constant;
 use crate::parsing::{
     forbids_base, forbids_nanoseconds_without_a_year, forbids_scale, has_an_offset,
 };
-use crate::{Decay, TemporalParse, alpha_of};
+use crate::{Decay, EXPR_ROLLING, TemporalParse, alpha_of};
 
 /// What the rule says, as the reason a step that breaks it is refused.
 #[must_use]
@@ -585,12 +585,15 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // hold is refused before Polars is asked, as Polars adds its amounts up unchecked.
         // A window grouping drops what is less than one time unit of its index, so that a row can
         // be in no window, and panics or does not end on an `every` of zero in that unit.
+        // `Expr.rolling` reads its `period` and `offset` against its index column too. In a group
+        // or a window Polars checks neither their unit nor the sign of the `period` there, so
+        // that a window can hold other rows, or its length can wrap or make Polars panic.
         // `dt.round` of a naive or UTC Datetime divides by `every` in the time unit and panics at
         // execution where it is zero, so a zero length is refused there, and an `every` that is
         // not a literal, which may be zero. A zero length elsewhere, as `dt.offset_by("0d")`, is
         // allowed.
         Rule::DurationIsValid => {
-            "A duration must be a valid duration string, such as `1d`, `2h30m` or `3i`, in bounds and accepted by its method, and `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit: correct it. In a window grouping, a duration must also be an integer count of the time unit of `index_column`, `every` and the `period` of `rolling` must be positive, and the `period` of `group_by_dynamic` must not be negative."
+            "A duration must be a valid duration string, such as `1d`, `2h30m` or `3i`, in bounds and accepted by its method, and `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit: correct it. For `rolling` and `group_by_dynamic`, a duration must also be an integer count of the time unit of `index_column`, `every` and the `period` of `rolling` must be positive, and the `period` of `group_by_dynamic` must not be negative."
         }
         // Polars reads y as numeric and overflows its stack at execution where a row of the Struct
         // holds a value, which ends the process in the in-memory and the streaming engine, whatever
@@ -751,12 +754,17 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::WindowInputIsNotWidened => {
             "The expression before `over` must not apply `dt.replace` to a scalar with any of `year` to `microsecond` as long as the table. Give each of these parameters a scalar, or apply `dt.replace` to a column."
         }
-        // Polars builds the step and panics on a pattern there, and `collect_schema` refuses a
-        // name the table lacks.
+        // Polars panics on a pattern there as it builds `rolling` or `group_by_dynamic`, and
+        // refuses a name the table lacks. `Expr.rolling` in a `select` refuses such a name too,
+        // and takes some patterns, such as one that matches one column. The entry holds its
+        // index to one name in every context, so the rule refuses a pattern.
         Rule::WindowIndexIsAColumn => {
             "`index_column` must be the name of one column of the table, not a pattern. Pick a column, or add it with `with_columns` first."
         }
-        // Polars refuses every other dtype at execution, with rows and with none.
+        // Polars refuses another dtype, such as a `String`, at execution: for `rolling` and
+        // `group_by_dynamic` with rows and with none, and for `Expr.rolling` in a `select`.
+        // `Expr.rolling` can take one on a table of no rows, such as in `over`. The entry holds
+        // its index to one list of dtypes in every context.
         Rule::WindowIndexIsADateOrInteger => {
             "`index_column` must be a `Date`, `Datetime`, `Int32` or `Int64` column, or for `rolling` also `UInt32` or `UInt64`. Cast it, or pick another column."
         }
@@ -2477,9 +2485,10 @@ pub fn forbids_sorted_booleans(
     None
 }
 
-/// The rule that forbids the step `entry` that groups by windows the `index_column` `index`, if
-/// one does, where `dtype` is the dtype of the column in the table, or `None` where the table has
-/// no column of the name.
+/// The rule that forbids `entry`, which makes windows over an index, the `index_column` `index`,
+/// if one does, where `dtype` is the dtype of the column in the table that the entry reads, or
+/// `None` where the table has no column of the name. `entry` is a step that groups by windows or
+/// `Expr.rolling`.
 #[must_use]
 pub fn forbids_window_index(
     entry: &str,
@@ -2498,7 +2507,7 @@ pub fn forbids_window_index(
     let taken = matches!(
         dtype,
         Dtype::Date | Dtype::Datetime(..) | Dtype::Int32 | Dtype::Int64
-    ) || (entry == "LazyFrame.rolling"
+    ) || (matches!(entry, "LazyFrame.rolling" | EXPR_ROLLING)
         && matches!(dtype, Dtype::UInt32 | Dtype::UInt64));
     (!taken).then(|| {
         (

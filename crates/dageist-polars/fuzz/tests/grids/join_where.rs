@@ -1615,6 +1615,10 @@ fn written_by_the_run(
     if is_expression && parameter.duration_string().is_some() {
         return Some(Ok(string_literal("1d")));
     }
+    // The tables of the run hold `n`, sorted and with no null, as their index column.
+    if entry.id().as_str() == "Expr.rolling" && parameter.kind() == ParameterKind::Column {
+        return Some(Ok(doc::columns(&["n"])));
+    }
     if run_call.counts_of_one && parameter.role().is_a_count() {
         return Some(Ok(if is_expression {
             integer_literal(1)
@@ -2481,7 +2485,7 @@ fn the_engine_takes_the_elementwise_predicates_of_join_where() {
 
 /// The calls that the engine refuses as not elementwise with the arguments of the receiver's
 /// class.
-const NOT_ELEMENTWISE_CALLS: [&str; 120] = [
+const NOT_ELEMENTWISE_CALLS: [&str; 121] = [
     "Expr.all",
     "Expr.any",
     "Expr.append",
@@ -2562,6 +2566,7 @@ const NOT_ELEMENTWISE_CALLS: [&str; 120] = [
     "Expr.reverse",
     "Expr.rle",
     "Expr.rle_id",
+    "Expr.rolling",
     "Expr.rolling_kurtosis",
     "Expr.rolling_max",
     "Expr.rolling_mean",

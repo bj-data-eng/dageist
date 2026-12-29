@@ -2,7 +2,7 @@
 
 use polars::prelude::{DataType, Expr, LazyFrame};
 
-use dageist_catalog::{Entry, Kind};
+use dageist_catalog::{EXPR_ROLLING, Entry, Kind};
 use dageist_engine_contract::BuildError;
 use dageist_polars::catalog::{self, Argument, Arguments, Build, Conditional};
 
@@ -33,6 +33,14 @@ pub(super) fn required_values(entry: &Entry) -> Vec<(&'static str, Argument)> {
         .filter(|parameter| parameter.is_needed())
         .filter_map(|parameter| {
             let one = match parameter.kind() {
+                // `Expr.rolling` makes a window of two integers of `u`, the sorted column with no
+                // null of the measuring frame, whatever it follows.
+                Kind::Column if entry.id().as_str() == EXPR_ROLLING => {
+                    Argument::Columns(vec!["u".to_owned()])
+                }
+                Kind::Duration if entry.id().as_str() == EXPR_ROLLING => {
+                    Argument::Duration("2i".to_owned())
+                }
                 // The one dimension that every column has: each of its values, inferred.
                 Kind::Value(dageist_catalog::ValueType::Integer)
                     if parameter.name() == "dimensions" =>

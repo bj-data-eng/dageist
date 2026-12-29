@@ -219,20 +219,19 @@ fn methods() -> Choices<(&'static Entry, DurationUse)> {
         "method",
         dageist_catalog::entries()
             .iter()
-            .filter(|entry| !entry.groups_by_windows())
             .filter_map(|entry| {
             entry
                 .parameters()
                 .iter()
                 .find_map(|parameter| parameter.duration_string())
-                .filter(|using| !using.follows_a_key())
+                .filter(|using| !using.follows_a_key() && !using.follows_an_index())
                 .map(|using| (entry.id().as_str(), (entry, using)))
         }),
     )
     .leave_out(
-        "the window groupings, `rolling` and `group_by_dynamic`",
-        "their durations follow the index column of the step, which the grids of the window \
-         groupings hold them on",
+        "the window groupings, `rolling` and `group_by_dynamic`, and `Expr.rolling`",
+        "their durations follow the index column, which the grids of the window groupings and \
+         those of `Expr.rolling` hold them on",
     )
     .leave_out(
         "the rolling methods with a duration string",

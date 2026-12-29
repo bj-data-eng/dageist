@@ -33,7 +33,7 @@ This table lists the families in the order that the step editor offers them. A s
 | [`Strings`](#strings) | str · to_lowercase, strip_chars, pad_start, replace | 17 |
 | [`Substrings`](#substrings) | str, bin · slice, split, join, len_chars, size | 20 |
 | [`Search`](#search) | str, bin · find, count_matches, extract | 11 |
-| [`Window`](#window) | Window | 1 |
+| [`Window`](#window) | Window | 2 |
 | [`Grouped`](#grouped) | Group by · having, agg | 15 |
 | [`Compare`](#compare) | Comparison · eq, is_between, is_in, contains | 28 |
 | [`Checks`](#checks) | Checks · is_nan, is_infinite, is_duplicated, is_unique | 12 |
@@ -550,6 +550,7 @@ The step editor shows this family as "Window".
 | Entry | Signature | Accepts | Hint |
 | --- | --- | --- | --- |
 | [`Expr.over`](../../crates/dageist-catalog/src/entries.rs) | `over(partition_by: list[expr] = None, *more_exprs: expr, order_by: list[expr] = None, descending: bool = False, nulls_last: bool = False, mapping_strategy: Literal['group_to_rows', 'join', 'explode'] = 'group_to_rows')` | `any` | expression computed over the given groups |
+| [`Expr.rolling`](../../crates/dageist-catalog/src/entries.rs) | `rolling(index_column: column, *, period: duration, offset: duration = None, closed: Literal['both', 'left', 'right', 'none'] = 'right')` | `any` | expression computed over one window of the rows for each row, by an index column that must be sorted |
 
 ### Grouped
 
@@ -838,7 +839,7 @@ What an entry is applied to.
 | Applies to | Entries | Description |
 | --- | --- | --- |
 | [`Condition`](../../crates/dageist-catalog/src/lib.rs) | 7 | A call of a `when-then-otherwise` expression: `when`, `then` or `otherwise`. The call begins, continues or ends the condition. Of these calls, `otherwise` alone gives an expression. |
-| [`Expression`](../../crates/dageist-catalog/src/lib.rs) | 402 | A method of an expression, such as `shift`. The methods of the namespaces of an expression are included, such as `dt.offset_by`. |
+| [`Expression`](../../crates/dageist-catalog/src/lib.rs) | 403 | A method of an expression, such as `shift`. The methods of the namespaces of an expression are included, such as `dt.offset_by`. |
 | [`Frame`](../../crates/dageist-catalog/src/lib.rs) | 56 | A method of a `LazyFrame`, or a function of tables such as `polars.concat`, which begins a step on a table. It gives a `LazyFrame`, or a `LazyGroupBy` as `group_by`, `rolling` and `group_by_dynamic` do. A `Grouped` call finishes the `LazyGroupBy`. |
 | [`Function`](../../crates/dageist-catalog/src/lib.rs) | 51 | A function that makes an expression from its arguments, such as `col`. |
 | [`Grouped`](../../crates/dageist-catalog/src/lib.rs) | 15 | A method of the `LazyGroupBy` that a call that groups gives, such as `group_by`. `having` filters the groups. `agg`, its shortcuts, `head` and `tail` finish the `LazyGroupBy`. The call comes after the call that groups, which begins its step. |
@@ -926,7 +927,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | --- | --- | --- |
 | [`Deprecated`](../../crates/dageist-catalog/src/left_out.rs) | 2 | Polars marks the item deprecated. |
 | [`NeverOffered`](../../crates/dageist-catalog/src/left_out.rs) | 110 | The item is not an operation that a step can use. It always raises an error, is Python's syntax for an operation with its own entry, returns its input, sets state of the Python process, gives several tables, or runs, reads or shows a query or an expression. The host runs, reads and shows queries and expressions itself. The comment before `LEFT_OUT` gives the reason for each item. |
-| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 23 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
+| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 22 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
 | [`PythonObject`](../../crates/dageist-catalog/src/left_out.rs) | 10 | The item needs an object that exists in Python alone, such as a pyarrow dataset or a Delta table. |
 | [`TakesPythonFunction`](../../crates/dageist-catalog/src/left_out.rs) | 19 | A parameter takes a Python function. The item belongs to the custom expression language, and not to an entry. |
 
@@ -1010,7 +1011,6 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`Expr.pipe`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
 | [`Expr.pipe_with_dtype`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
 | [`Expr.qcut`](../../crates/dageist-catalog/src/left_out.rs) | `Deprecated` |
-| [`Expr.rolling`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.rolling_map`](../../crates/dageist-catalog/src/left_out.rs) | `TakesPythonFunction` |
 | [`Expr.struct.eval`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.struct.with_fields`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |

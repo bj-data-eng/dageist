@@ -5357,6 +5357,24 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.rolling",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.rolling` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.rolling_kurtosis",
       "verdict": {
         "kind": "refused",

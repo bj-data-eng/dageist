@@ -1510,3 +1510,7 @@ pub fn entry(id: &str) -> Option<&'static Entry> {
 }
 
 pub use engine_compatibility::compatibility_digest;
+
+/// The entry that aggregates an expression over a window of each row of an index column. Each call
+/// of it gives one value for each row, whatever it follows.
+pub const EXPR_ROLLING: &str = "Expr.rolling";

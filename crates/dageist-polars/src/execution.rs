@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use dageist_catalog::allowed::{self, Context, ContextPosition, Outer};
 use dageist_catalog::call::{JOIN_WHERE, durations, join_where_suffix, patterns};
-use dageist_catalog::{Entry, Finish, GroupValues, Kind};
-use dageist_engine_contract::polars::{QueryError, QuestionContext, TemporalDtype};
+use dageist_catalog::{EXPR_ROLLING, Entry, Finish, GroupValues, Kind};
+use dageist_engine_contract::polars::{DurationUse, QueryError, QuestionContext, TemporalDtype};
 use dageist_engine_contract::{
     AllowedStep, BuildError, Call, Change, ColumnChange, ColumnValues, Counted, DocumentExecution,
     DocumentGate, DocumentMode, Dtype, EngineError, Expression, ExpressionDtypes, InputBinding,
@@ -406,6 +406,7 @@ fn run_step_with_schema(
         grouping: None,
         conditions: Vec::new(),
         schema: schema.clone(),
+        reading: Some(schema.clone()),
     };
     let mut frame = match builder.step(step, input) {
         Ok(frame) => frame,
@@ -526,6 +527,11 @@ struct Builder<'a> {
     /// The schema of the table the step reads, against which Polars resolves the keys of a group
     /// by.
     schema: SchemaRef,
+    /// The schema of the table that the expression being built reads its columns from, which the
+    /// index column of an `Expr.rolling` is looked up in: that of the step, of the other table of
+    /// a join's `right_on`, or of both tables for a predicate of `join_where`, and `None` where
+    /// Polars resolves no schema of them.
+    reading: Option<SchemaRef>,
 }
 
 /// What a step's call after the call that groups is, where another call is given.
@@ -867,6 +873,65 @@ impl Builder<'_> {
             .map(|schema| schema.iter_names().map(ToString::to_string).collect())
     }
 
+    /// The columns of both tables of `call`, a `join_where`, where they are known.
+    fn schema_of_both(&self, call: &Call) -> Result<Option<SchemaRef>, Stop> {
+        let Some(Value::Table(name)) = call.argument("other") else {
+            return Ok(None);
+        };
+        let second = table(self.engine, self.inputs, name).map_err(Stop::Engine)?;
+        Ok(second
+            .and_then(|second| self.columns_of_both(call, second))
+            .map(Arc::new))
+    }
+
+    /// Refuses the index column and the durations of the `Expr.rolling` call `call` of `entry`,
+    /// whose durations are `durations`, as the walk does, on the dtype of the index column in the
+    /// table that the expression reads. Polars checks neither inside a group, where a duration
+    /// that it refuses elsewhere gives wrong values or a panic.
+    fn rolled_index(
+        &self,
+        call: &Call,
+        entry: &Entry,
+        durations: &[(&'static str, &str, DurationUse)],
+    ) -> Result<(), Stop> {
+        let (Some(schema), Some(Value::Columns(names))) =
+            (&self.reading, call.argument("index_column"))
+        else {
+            return Ok(());
+        };
+        let [index] = names.as_slice() else {
+            return Ok(());
+        };
+        let dtype = schema.get(index).map(from_polars_dtype);
+        if let Some((rule, said)) =
+            allowed::forbids_window_index(entry.id().as_str(), index, dtype.as_ref())
+        {
+            let mut path = self.path.clone();
+            path.push(Segment::Parameter("index_column".to_owned()));
+            return Err(Stop::Located {
+                path,
+                cause: Some(Box::new(RunCause::NotAllowed(
+                    allowed::rule_refusal_because(rule, &said),
+                ))),
+            });
+        }
+        let Some(on) = TemporalDtype::of_a_window_key(dtype.as_ref()) else {
+            return Ok(());
+        };
+        for &(parameter, duration, using) in durations {
+            self.checked(
+                self.questions
+                    .engine
+                    .check_duration(self.questions.request, duration, using, &on),
+                |error| BuildError::NotADuration {
+                    parameter: parameter.into(),
+                    error,
+                },
+            )?;
+        }
+        Ok(())
+    }
+
     /// Where the dtypes are wanted and the columns of both tables of `call`, a `join_where`, are
     /// known, makes the probe an empty table of them, and gives the probe it replaces.
     fn probe_of_both(&mut self, call: &Call) -> Result<Option<LazyFrame>, Stop> {
@@ -928,7 +993,12 @@ impl Builder<'_> {
                 _ => None,
             };
             let from_another_table = from_table.is_some();
+            let read_before = self.reading.clone();
+            if id == JOIN_WHERE && argument.parameter() == "predicates" {
+                self.reading = self.schema_of_both(call)?;
+            }
             let built = if let Some(table) = from_table {
+                self.reading = table.clone().collect_schema().ok();
                 let own = self.probe.take();
                 self.probe = own.as_ref().and_then(|_| probe_of(table));
                 let built = self.argument(argument.value());
@@ -937,6 +1007,7 @@ impl Builder<'_> {
             } else {
                 self.argument(argument.value())?
             };
+            self.reading = read_before;
             // A connected list that a method looks the value up in is one list of its values, as
             // Polars asks for them: a series of their dtype is a collection nested as the value is,
             // which Polars deprecates as ambiguous and warns of.
@@ -1117,7 +1188,15 @@ impl Builder<'_> {
             // the walk let through, and of an execution that is not traced.
             let (method_entry, build) = self.operation(method)?;
             let durations = durations(method, method_entry);
-            if durations.iter().any(|(.., using)| !using.follows_a_key()) {
+            if method_entry.id().as_str() == EXPR_ROLLING {
+                self.rolled_index(method, method_entry, &durations)?;
+            }
+            let follows_the_value =
+                |using: DurationUse| !using.follows_a_key() && !using.follows_an_index();
+            if durations
+                .iter()
+                .any(|(.., using)| follows_the_value(*using))
+            {
                 let temporal = match self.resolve(&state, from_element) {
                     Some(NativeResolution::Dtype(DataType::Date)) => TemporalDtype::Date,
                     Some(NativeResolution::Dtype(dtype @ DataType::Datetime(..))) => {
@@ -1129,7 +1208,7 @@ impl Builder<'_> {
                     _ => TemporalDtype::Unknown,
                 };
                 for &(parameter, duration, using) in &durations {
-                    if using.follows_a_key() {
+                    if !follows_the_value(using) {
                         continue;
                     }
                     self.checked(
@@ -1779,5 +1858,229 @@ mod tests {
             };
             assert!(error.is_cancelled());
         }
+    }
+
+    /// An execution that keeps no trace of dtypes, as that of a preview's counted rows does,
+    /// refuses the index and the durations of `Expr.rolling` on the dtype of the index in the
+    /// table that the expression reads, wherever the call stands.
+    #[test]
+    fn counted_builder_holds_the_index_and_durations_of_rolling_to_the_table_read() {
+        let value = |name: &str, value: Value| NamedArgument::new(name, value);
+        let column = |name: &str| Value::Columns(vec![name.to_owned()]);
+        let summed_at = |name: &str, index: &str, period: &str, offset: Option<&str>| {
+            let mut given = vec![
+                value("index_column", column(index)),
+                value("period", Value::Duration(period.to_owned())),
+            ];
+            if let Some(offset) = offset {
+                given.push(value("offset", Value::Duration(offset.to_owned())));
+            }
+            Value::Expression(Expression::from_parts(
+                Root::Call(Call::from_parts(
+                    "polars.col",
+                    vec![value("name", column(name))],
+                )),
+                vec![
+                    Call::from_parts("Expr.sum", Vec::new()),
+                    Call::from_parts("Expr.rolling", given),
+                ],
+            ))
+        };
+        let summed = |name: &str, index: &str, period: &str| summed_at(name, index, period, None);
+        let read = |name: &str| {
+            Value::Expression(Expression::from_parts(
+                Root::Call(Call::from_parts(
+                    "polars.col",
+                    vec![value("name", column(name))],
+                )),
+                Vec::new(),
+            ))
+        };
+        let engine = InProcessEngine::new();
+        crate::startup::ensure();
+        let id = StepId::new("step").unwrap();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
+        let working = polars::df!("t" => [0_i64], "s" => ["a"], "v" => [1_i64]).expect("a table");
+        let mut inputs = Inputs::new();
+        // The other table holds an integer `s`, where the working table holds a string.
+        let other = polars::df!("k" => [1_i64], "s" => [0_i64]).expect("a table");
+        inputs
+            .add_frame("other", "Other", &engine.frame_from_lazy(other.lazy()))
+            .expect("a table");
+        let run_with = |call: Call, methods: Vec<Call>| {
+            let allowed = AllowedStep {
+                index: 0,
+                id: &id,
+                ordinal: 0,
+                call: &call,
+                methods: &methods,
+                unjudged: false,
+            };
+            let Ok(built) = run_step(
+                &engine,
+                &allowed,
+                &inputs,
+                working.clone().lazy(),
+                working.schema(),
+                RunMode::Counted(QuestionContext::new(&engine, &request)),
+            ) else {
+                panic!("an authored rejection is a step result");
+            };
+            built.result.err().map(|refusal| {
+                let parameter = refusal
+                    .location()
+                    .path()
+                    .iter()
+                    .rev()
+                    .find_map(|segment| match segment {
+                        Segment::Parameter(name) => Some(name.clone()),
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| panic!("{refusal}"));
+                let cause = match refusal.cause() {
+                    RunCause::NotAllowed(refused) => format!("{:?}", refused.source()),
+                    RunCause::Build(BuildError::NotADuration { .. }) => "duration".to_owned(),
+                    other => panic!("{other}"),
+                };
+                (parameter, cause)
+            })
+        };
+        let run = |call: Call| run_with(call, Vec::new());
+        let select = |name: &str, index: &str, period: &str| {
+            run(Call::from_parts(
+                "LazyFrame.select",
+                vec![value(
+                    "exprs",
+                    Value::List(vec![summed(name, index, period)]),
+                )],
+            ))
+        };
+        let refused = |parameter: &str, cause: &str| Some((parameter.to_owned(), cause.to_owned()));
+        // A count of integers is what an integer index takes.
+        assert_eq!(select("v", "t", "2i"), None);
+        assert_eq!(select("v", "t", "-1i"), refused("period", "duration"));
+        assert_eq!(select("v", "t", "1d"), refused("period", "duration"));
+        assert_eq!(
+            select("v", "s", "2i"),
+            refused("index_column", "Rule(WindowIndexIsADateOrInteger)")
+        );
+        assert_eq!(
+            select("v", "z", "2i"),
+            refused("index_column", "Rule(WindowIndexIsAColumn)")
+        );
+        assert_eq!(
+            run(Call::from_parts(
+                "LazyFrame.select",
+                vec![value(
+                    "exprs",
+                    Value::List(vec![summed_at("v", "t", "2i", Some("1d"))]),
+                )],
+            )),
+            refused("offset", "duration")
+        );
+        // A predicate of `join_where` reads both tables: `k`, a column of the second one alone, is
+        // an index there, and what `rolling` gives of it is no elementwise predicate.
+        let predicate = {
+            let Value::Expression(summed) = summed("v", "k", "2i") else {
+                panic!("an expression");
+            };
+            let mut methods = summed.methods().to_vec();
+            methods.push(Call::from_parts("Expr.is_null", Vec::new()));
+            Value::Expression(Expression::from_parts(summed.root().clone(), methods))
+        };
+        assert_eq!(
+            run(Call::from_parts(
+                "LazyFrame.join_where",
+                vec![
+                    value("other", Value::Table("other".to_owned())),
+                    value("predicates", Value::List(vec![predicate])),
+                ],
+            )),
+            refused("predicates", "Rule(JoinWherePredicateIsElementwise)")
+        );
+        // In a window, in an aggregation and in an operand, the call is held to the table of the
+        // step as well.
+        let over = |expression: Value| {
+            let Value::Expression(expression) = expression else {
+                panic!("an expression");
+            };
+            let mut methods = expression.methods().to_vec();
+            methods.push(Call::from_parts(
+                "Expr.over",
+                vec![value("partition_by", Value::List(vec![read("s")]))],
+            ));
+            Value::Expression(Expression::from_parts(expression.root().clone(), methods))
+        };
+        let added = |expression: Value| {
+            let Value::Expression(operand) = read("v") else {
+                panic!("an expression");
+            };
+            Value::Expression(Expression::from_parts(
+                operand.root().clone(),
+                vec![Call::from_parts(
+                    "Expr.add",
+                    vec![value("other", expression)],
+                )],
+            ))
+        };
+        let in_each = |index: &str, period: &str| {
+            let selected = |expression: Value| {
+                run(Call::from_parts(
+                    "LazyFrame.select",
+                    vec![value("exprs", Value::List(vec![expression]))],
+                ))
+            };
+            let aggregated = run_with(
+                Call::from_parts(
+                    "LazyFrame.group_by",
+                    vec![value("by", Value::List(vec![read("s")]))],
+                ),
+                vec![Call::from_parts(
+                    "LazyGroupBy.agg",
+                    vec![value("aggs", Value::List(vec![summed("v", index, period)]))],
+                )],
+            );
+            [
+                selected(over(summed("v", index, period))),
+                selected(added(summed("v", index, period))),
+                aggregated,
+            ]
+        };
+        assert_eq!(in_each("t", "2i"), [None, None, None]);
+        let negative = refused("period", "duration");
+        assert_eq!(
+            in_each("t", "-1i"),
+            [negative.clone(), negative.clone(), negative]
+        );
+        let of_a_string = refused("index_column", "Rule(WindowIndexIsADateOrInteger)");
+        assert_eq!(
+            in_each("s", "2i"),
+            [of_a_string.clone(), of_a_string.clone(), of_a_string]
+        );
+        // `right_on` reads the other table, where `s` is an integer. A join's key is elementwise,
+        // as a sum of what `rolling` gives is.
+        let summed_again = |key: Value| {
+            let Value::Expression(key) = key else {
+                panic!("an expression");
+            };
+            let mut methods = key.methods().to_vec();
+            methods.push(Call::from_parts("Expr.sum", Vec::new()));
+            Value::Expression(Expression::from_parts(key.root().clone(), methods))
+        };
+        let join = run(Call::from_parts(
+            "LazyFrame.join",
+            vec![
+                value("other", Value::Table("other".to_owned())),
+                value(
+                    "left_on",
+                    Value::List(vec![summed_again(summed("v", "t", "2i"))]),
+                ),
+                value(
+                    "right_on",
+                    Value::List(vec![summed_again(summed("k", "s", "2i"))]),
+                ),
+            ],
+        ));
+        assert_eq!(join, None);
     }
 }

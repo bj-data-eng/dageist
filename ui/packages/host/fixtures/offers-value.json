@@ -5012,6 +5012,20 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.rolling",
+      "verdict": {
+        "kind": "allowed",
+        "result": "List(Datetime(us))",
+        "resultLength": "frameLength",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": ["index_column", "period"]
+    },
+    {
       "entry": "Expr.rolling_kurtosis",
       "verdict": {
         "kind": "refused",

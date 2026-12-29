@@ -38,6 +38,7 @@ mod per_key_booleans;
 mod ranges;
 mod reading;
 mod reinterpret;
+mod rolled;
 mod roots;
 mod sample;
 mod selections;

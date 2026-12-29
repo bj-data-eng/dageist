@@ -30,6 +30,7 @@ mod durations;
 mod empty_table;
 mod ewm;
 mod explode_elements;
+mod expression_rolling;
 mod floor_division;
 mod frame_aggregates;
 mod frame_fills;

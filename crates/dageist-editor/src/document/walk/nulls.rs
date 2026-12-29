@@ -4,6 +4,7 @@
 use super::counts::{is_an_aggregation, is_counting, operands, wholly_scalar};
 use super::integers::{holds_a_replacement_of_columns, is_a_negative_integer};
 use super::selection::is_a_selection;
+use super::windows::is_rolling;
 use crate::document::model::{admitted_entry, checked_call, checked_expression};
 use dageist_catalog::Comparison;
 use dageist_catalog::binning::bins_by_the_data;
@@ -394,6 +395,7 @@ pub(super) fn is_not_elementwise(
         && comparisons == Comparisons::AllJudged
         && (holds_an_aggregate(key)
             || holds_what_polars_evaluates(key, &is_counting)
+            || holds_what_polars_evaluates(key, &is_rolling)
             || holds_what_polars_evaluates(key, &bins_by_the_data)
             || holds_a_null_comparison(with_nulls_for_null_columns)
             || holds_a_replacement_of_columns(key))

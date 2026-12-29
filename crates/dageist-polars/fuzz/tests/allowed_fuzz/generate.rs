@@ -18,8 +18,8 @@ use dageist_catalog::allowed::{
 };
 use dageist_catalog::binning::bin_parameter;
 use dageist_catalog::{
-    Applies, Counting, Decay, Entry, Kind, ListItems, ParameterDefault, Shape as ParamShape,
-    ValueType,
+    Applies, Counting, Decay, EXPR_ROLLING, Entry, Kind, ListItems, ParameterDefault,
+    Shape as ParamShape, ValueType,
 };
 use dageist_editor::allowed::{
     self, After, Chosen, ConditionState, Fields, InsertionPoint, StructArgument,
@@ -3314,6 +3314,7 @@ impl Gen<'_> {
         given.extend(self.struct_arguments(entry, receiver_fields));
         given.extend(self.numbers(entry, &given));
         given.extend(self.windows(entry));
+        given.extend(self.rolled(entry));
         given.extend(self.strings(entry));
         given.extend(self.patterns(entry));
         given.extend(self.excluded_names(entry));
@@ -3527,6 +3528,37 @@ impl Gen<'_> {
                 (parameter.name(), Value::Duration(text.to_owned()))
             })
             .collect()
+    }
+
+    /// The index column and the durations of `Expr.rolling`: an integer column of the case that
+    /// is sorted and holds no null, a `period` of counts of it, one that is zero and one that an
+    /// integer index refuses, and at times an `offset`. The guard holds back a `period` of zero
+    /// where Polars does not check it.
+    fn rolled(&mut self, entry: &'static Entry) -> Vec<(&'static str, Value)> {
+        if entry.id().as_str() != EXPR_ROLLING {
+            return Vec::new();
+        }
+        let index = if self.context == DrawnContext::JoinRight {
+            "rk"
+        } else {
+            self.draw.pick(&["u", "k"])
+        };
+        let mut given = vec![
+            ("index_column", Value::Columns(vec![index.to_owned()])),
+            (
+                "period",
+                Value::Duration(
+                    self.draw
+                        .pick(&["1i", "2i", "2i", "3i", "0i", "2d"])
+                        .to_owned(),
+                ),
+            ),
+        ];
+        if self.draw.chance(30) {
+            let offset = self.draw.pick(&["0i", "-1i", "1i", "-2i"]);
+            given.push(("offset", Value::Duration(offset.to_owned())));
+        }
+        given
     }
 
     /// The strings a method is given for the parameters that take one: what `join` puts between the

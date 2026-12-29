@@ -17,7 +17,7 @@ use dageist_catalog::allowed::{
     recorded_refusal, rule_refusal, rule_refusal_because, width_of_an_array_slice,
 };
 use dageist_catalog::datetime::nanosecond_refusal;
-use dageist_catalog::{Applies, Entry, Kind};
+use dageist_catalog::{Applies, EXPR_ROLLING, Entry, Kind};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Dtype, EngineError, Refusal, Rule, TimeUnit, resolve_time_zone};
 
@@ -577,6 +577,29 @@ pub(super) fn judge(
     if let Some(shaped) = chosen.shaped {
         result = Some(shaped.clone());
     }
+    // The tables measured `Expr.rolling` on a column, where it gives a `List`. What the walk says
+    // of the expression it follows comes first. An offer is told only the result length of that
+    // expression, and offers no dtype after a scalar.
+    let of_a_column = id == EXPR_ROLLING
+        && match chosen.rolled {
+            Some(rolled) => {
+                result = rolled.result.cloned();
+                rolled.of_a_column
+            }
+            None => {
+                let after_a_column = !matches!(
+                    insertion_point.after,
+                    After::Value {
+                        result_length: ResultLength::Scalar | ResultLength::Counted,
+                        ..
+                    }
+                );
+                if !after_a_column {
+                    result = None;
+                }
+                after_a_column
+            }
+        };
     // A bin is of the dtype that the labels of the call decide, and with `include_intervals` the
     // call gives a struct of bins and breakpoints, neither of which the tables, measured with no
     // labels and no intervals, say. The fields of the struct are given below.
@@ -703,6 +726,14 @@ pub(super) fn judge(
     // What the arguments given decide, which the tables, measured with columns, do not say.
     if let Some(given) = chosen.result_length {
         result_length = given;
+    }
+    // `Expr.rolling` gives one value for each row, after every receiver. How an expression ends
+    // there is measured after a column, so the rules alone judge it after another expression.
+    if id == EXPR_ROLLING {
+        result_length = ResultLength::FrameLength;
+        if !of_a_column {
+            ends = Outcome::Allowed(None);
+        }
     }
     // This is for values that are evaluated on the rows of each group. There, `drop_nulls`,
     // `unique`, `head`, `mode` and the like take some of the values of a scalar. Each gives a list

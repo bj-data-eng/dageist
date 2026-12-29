@@ -45,8 +45,8 @@
 //!   column besides with a `min_samples` above its window, the one setting a rule of the walk
 //!   refuses; a pivot's aggregate reads the values of its group only, so the key of a method of
 //!   `_by` there is those values cast to the dtype of the key;
-//! - `Expr.rolling` groups by a window, which is #243, and `Expr.rolling_map` takes a Python
-//!   function.
+//! - `Expr.rolling` aggregates an expression over windows of an index column, which the grids of
+//!   `expression_rolling.rs` hold, and `Expr.rolling_map` takes a Python function.
 
 use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_catalog::{Entry, Reason as LeftOutReason};
@@ -114,10 +114,6 @@ fn methods(name: &'static str, by: bool) -> Choices<Method> {
     {
         let id = item.id();
         axis = match (id, item.reason()) {
-            ("Expr.rolling", _) => axis.leave_out(
-                id,
-                "it groups by a window of a key, which is its own issue (#243)",
-            ),
             (_, LeftOutReason::TakesPythonFunction) => {
                 axis.leave_out(id, "it takes a Python function")
             }

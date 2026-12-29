@@ -64,13 +64,13 @@ describe('the methods the engine offers after a timestamp', () => {
     families.flatMap((family) => family.offers).find((offer) => offer.name === name);
 
   it('are grouped by family, the shortest group first, and those of a length in the catalogue order', () => {
-    // The methods of each family, by its key: `window` one, `cumulative` and `rounding` five,
+    // The methods of each family, by its key: `window` two, `cumulative` and `rounding` five,
     // `structs` eight, `maths` nine, `logic` and `names` ten, `search` and `nulls` eleven, `order`,
     // `arithmetic` and `checks` twelve, `trigonometry` fifteen, `strings` and `substrings`
     // seventeen, `conversion` twenty-three, `rolling` and `compare` twenty-six, `temporal`
     // forty-five, `rows` fifty-seven, and `aggregate` sixty.
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
-      ['window', 1],
+      ['window', 2],
       ['cumulative', 5],
       ['rounding', 5],
       ['structs', 8],

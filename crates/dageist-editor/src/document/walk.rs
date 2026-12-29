@@ -116,6 +116,10 @@ impl WalkedCall {
 pub struct WalkedExpression {
     location: Location,
     context: Option<Context>,
+    /// The aggregation context of an insertion point that is in the receiver of an `Expr.rolling`,
+    /// and the index of the last insertion point that is: that of the last such call of the
+    /// expression, or every one where an expression that holds this one is in a receiver.
+    receiver: Option<(Context, usize)>,
     calls: Vec<WalkedCall>,
     next: Option<After>,
     ending: Option<Ending>,
@@ -146,7 +150,8 @@ impl WalkedExpression {
     }
 
     /// The context the expression stands in. `None` when no named position
-    /// holds it.
+    /// holds it. That of an expression in the receiver of an `Expr.rolling` is where it is
+    /// written, and its insertion points have the aggregation context.
     #[must_use]
     pub const fn context(&self) -> Option<Context> {
         self.context
@@ -160,7 +165,9 @@ impl WalkedExpression {
 
     /// The `InsertionPoint` of each method, in order, and after them the one a method added at the
     /// end would stand in. `None` where the context or what comes before is not known. They are
-    /// what [`allowed::offers`](crate::allowed::offers()) is asked at.
+    /// what [`allowed::offers`](crate::allowed::offers()) is asked at. A method added up to and
+    /// including the point of the last `Expr.rolling` is in the receiver of that call, whose
+    /// context is the aggregation context.
     #[must_use]
     pub fn insertion_points(&self) -> Vec<Option<InsertionPoint>> {
         let follows = self
@@ -170,7 +177,14 @@ impl WalkedExpression {
             .map(WalkedCall::follows)
             .chain(std::iter::once(self.next));
         follows
-            .map(|after| Some(InsertionPoint::new(self.context?, after?)))
+            .enumerate()
+            .map(|(at, after)| {
+                let context = match self.receiver {
+                    Some((context, last)) if at <= last => Some(context),
+                    _ => self.context,
+                };
+                Some(InsertionPoint::new(context?, after?))
+            })
             .collect()
     }
 
@@ -354,6 +368,7 @@ impl Step {
             base: Location::of_step(index, Some(self.id().clone())),
             path: Vec::new(),
             context_positions: Vec::new(),
+            receiver_of_rolling: None,
             element: None,
             walked: Vec::new(),
             refusal: None,
@@ -638,6 +653,8 @@ struct Around<'a> {
     followed_by_an_aggregation: bool,
     /// Whether the expression the method is part of reads no column, which `name.keep` needs.
     reads_no_column: bool,
+    /// What the value the method follows is to `Expr.rolling`, which the method is.
+    rolled: windows::Rolled,
 }
 
 /// What an expression has so far.
@@ -711,6 +728,9 @@ struct Walker<'a> {
     base: Location,
     path: Vec<Segment>,
     context_positions: Vec<ContextPosition>,
+    /// The depth of `context_positions` at the expression whose receiver of an `Expr.rolling` is
+    /// being walked, and `None` outside one. [`Walker::context_here`] reads it.
+    receiver_of_rolling: Option<usize>,
     /// The scope of `element()` while a body is walked, and `None` outside one.
     element: Option<ElementScope>,
     walked: Vec<WalkedExpression>,

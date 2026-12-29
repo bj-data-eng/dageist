@@ -1663,3 +1663,41 @@ fn interpolate_by_a_key_is_written_as_python_calls_it_and_read_back() {
         .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
     assert_eq!(write(&document).expect("written"), text, "{text}");
 }
+
+/// `rolling` of an expression is written as Polars writes it, the index column as the string that
+/// names it and each duration as the string that holds it, and read back as the document it was
+/// written from. A call that leaves `offset` and `closed` to their defaults writes neither.
+#[test]
+fn rolling_of_an_expression_is_written_and_read_back_as_the_call_python_makes() {
+    for text in [
+        "lf.select(pl.col(\"v\").sum().rolling(\"t\", period=\"2i\"))\n",
+        "lf.select(pl.col(\"v\").rolling(\"t\", period=\"1d\", offset=\"-12h\", closed=\"both\"))\n",
+        "lf.select(pl.len().rolling(\"t\", period=\"3i\", closed=\"none\").name.keep())\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+        assert_eq!(
+            read(
+                &write(&document).expect("written"),
+                TimeZonePolicy::Validate
+            )
+            .expect("read back"),
+            document,
+            "{text}"
+        );
+    }
+    // Python takes the index by its name too.
+    assert_eq!(
+        read(
+            "lf.select(pl.col(\"v\").rolling(index_column=\"t\", period=\"2i\"))\n",
+            TimeZonePolicy::Validate
+        )
+        .expect("read"),
+        read(
+            "lf.select(pl.col(\"v\").rolling(\"t\", period=\"2i\"))\n",
+            TimeZonePolicy::Validate
+        )
+        .expect("read")
+    );
+}

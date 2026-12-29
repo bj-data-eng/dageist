@@ -1,0 +1,2 @@
+{"a":"Date","b":"Date","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1},"dtype":{"dtype":"Datetime(time_unit='us', time_zone=None)"}}},"methods":[{"entry":"Expr.rolling_sum","arguments":{"window_size":{"integer":2},"min_samples":{"integer":5}}}]}}]}}}}]}
