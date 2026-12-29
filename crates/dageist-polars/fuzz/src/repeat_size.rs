@@ -12,17 +12,18 @@
 //! A call makes at most its greatest count, times the size of one value of what it follows, for
 //! each row that evaluates it. It evaluates at most once for each element of the tables and
 //! connected lists, their sub-lists and sub-arrays included, once for each pair of them where the
-//! document holds a window, a pivot, a rolling or dynamic group or an evaluation of the elements of
-//! lists, and once more for each column where the document holds a root that reads several columns,
-//! which Polars expands the call over, or a step that runs an argument on each column, such as the
-//! value of `fill_null`. A join evaluates its keys on both its tables, and a document
-//! that holds one counts twice as many, also where `left_on` and `right_on` give the keys: the
-//! counts of the calls are multiplied here and not added. A count of one call can be the values
-//! that another repeated, so the greatest counts of the calls of a document
-//! are multiplied, and the product of the evaluations, those counts and the largest size of one
-//! value is held to [`doc::MOST_REPEATED_VALUES`]. A `group_by_dynamic` and the calls of
-//! `Expr.rolling` multiply the evaluations by their windows, as
-//! [`window_size`](crate::window_size) counts them.
+//! document holds a window, a pivot, or a rolling or dynamic group, and once more for each column
+//! where the document holds a root that reads several columns, which Polars expands the call over,
+//! or a step that runs an argument on each column, such as the value of `fill_null`. A join
+//! evaluates its keys on both its tables, and a document that holds one counts twice as many, also
+//! where `left_on` and `right_on` give the keys: the counts of the calls are multiplied here and
+//! not added. A count of one call can be the values that another repeated, so the greatest counts
+//! of the calls of a document are multiplied, and the product of the evaluations, those counts and
+//! the largest size of one value is held to [`doc::MOST_REPEATED_VALUES`]. A `group_by_dynamic` and
+//! the calls of `Expr.rolling` multiply the evaluations by their windows, as
+//! [`window_size`](crate::window_size) counts them. A call in a body is evaluated once for each
+//! of its runs ([`bodies`](crate::bodies)): the evaluations are multiplied by the most runs that
+//! a call of `repeat_by` of the document has.
 //!
 //! A count is read only as one of these forms, and every other expression is one the guard cannot
 //! read, as is a column that no table holds:
@@ -57,11 +58,10 @@ use polars::prelude::{AnyValue, DataFrame, DataType, Series};
 use serde_json::Value;
 
 use crate::ask::Connected;
+use crate::bodies;
 use crate::doc::MOST_REPEATED_VALUES;
 use crate::judge::{Case, Connections};
-use crate::range_size::{
-    self, EVALUATES_ELEMENTS, JOINS, MANY_EVALUATIONS, RANGES, SUBSETS, Tables,
-};
+use crate::range_size::{self, DYNAMIC_GROUPS, JOINS, MANY_EVALUATIONS, RANGES, SUBSETS, Tables};
 use crate::sample::{fragments, is_one_step, reads_one_column};
 use crate::{shape_size, window_size};
 
@@ -191,10 +191,10 @@ fn repeats<'a>(value: &'a Value, found: &mut Vec<Repeat<'a>>) {
     }
 }
 
-/// The greatest number of values the call `repeat` can give one row, or `None` where its count
-/// cannot be read.
-fn count_of(repeat: &Repeat<'_>, tables: &Tables<'_>) -> Option<u128> {
-    let by = repeat.arguments.get("by")?;
+/// The greatest number of values a call of `repeat_by` given `arguments` can give one row, or
+/// `None` where its count cannot be read.
+pub(crate) fn count_of(arguments: &Value, tables: &Tables<'_>) -> Option<u128> {
+    let by = arguments.get("by")?;
     // A count that no `UInt32` holds is one Polars refuses before it makes a value.
     let most = i128::from(u32::MAX) + 1;
     let root = by.get("expression")?.get("root")?.get("entry")?.as_str()?;
@@ -304,7 +304,7 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     };
     let tables = Tables::of(tables, lists).paired(&found).widened(rows);
     let mut evaluations =
-        range_size::evaluations(&found, &tables, &[&MANY_EVALUATIONS, &EVALUATES_ELEMENTS])
+        range_size::evaluations(&found, &tables, &[&MANY_EVALUATIONS, &DYNAMIC_GROUPS])
             .saturating_mul(windows);
     // `evaluations` doubles a join given `on`. A join by `left_on` and `right_on` has calls of its
     // own for each table, whose counts are multiplied below, so it is doubled here.
@@ -331,12 +331,20 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
                 .saturating_add(text.len() as u128),
         )
     });
+    let placed = bodies::placed(&read, tables);
     let mut counts = 1_u128;
     let mut size = 0_u128;
+    let mut times = 1_u128;
     for repeat in &calls {
-        let Some(count) = count_of(repeat, &tables) else {
+        let Some(call) = bodies::of(&placed, repeat.arguments) else {
             return true;
         };
+        let (Some(runs), Some(count)) =
+            (call.runs, count_of(repeat.arguments, &call.tables(tables)))
+        else {
+            return true;
+        };
+        times = times.max(runs.times);
         if count == 0 {
             continue;
         }
@@ -346,7 +354,11 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
         counts = counts.saturating_mul(count);
         size = size.max(followed);
     }
-    evaluations.saturating_mul(counts).saturating_mul(size) > MOST_REPEATED_VALUES
+    evaluations
+        .saturating_mul(times)
+        .saturating_mul(counts)
+        .saturating_mul(size)
+        > MOST_REPEATED_VALUES
 }
 
 /// The same for the document `text` of a case: the tables are the working one and each connected

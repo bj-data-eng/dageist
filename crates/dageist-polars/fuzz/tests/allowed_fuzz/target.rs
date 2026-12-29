@@ -718,6 +718,12 @@ fn extension_is_past_what_is_asked(case: &Case) -> bool {
         })
 }
 
+/// Whether a group or a window evaluates a constant body of `list.agg` in the case, which Polars is
+/// not asked of.
+pub(super) fn constant_body_is_in_a_group(case: &Case) -> bool {
+    dageist_polars_fuzz::constant_body::is_in_a_group(&case.document.write())
+}
+
 /// Whether a `rolling` or a `group_by_dynamic` in the case can make more windows than the grids and
 /// the campaigns ask of Polars, on the rows of any of the tables the case is run on. Polars
 /// reserves memory for its windows before it refuses anything, and can fail to end.
@@ -820,6 +826,14 @@ impl CaseTarget for AllowedTarget {
                 "the case holds no method in focus",
             )?));
         }
+        // A constant body of `list.agg` that a group or a window evaluates reads memory that
+        // nothing wrote, or ends the process, so such a case is drawn again.
+        if constant_body_is_in_a_group(&case) {
+            tally("drawn again: a constant body in a group or a window");
+            return Ok(Generation::Rejected(GenerationRejection::new(
+                dageist_polars_fuzz::doc::CONSTANT_BODY_NOT_ASKED,
+            )?));
+        }
         // Polars makes the windows of a grouping and reserves memory for them before it refuses
         // anything, so a case of more is drawn again. The guards after it count an expression once
         // for each window.
@@ -882,6 +896,10 @@ impl CaseTarget for AllowedTarget {
     fn evaluate(&self, case: &Case) -> Result<CaseOutcome> {
         // A kept case, a replay and a candidate of the reducer never pass `generate`, so the size
         // of its windows and of a sample is read here before anything is asked.
+        if constant_body_is_in_a_group(case) {
+            tally("a constant body in a group or a window");
+            return CaseOutcome::unsupported(dageist_polars_fuzz::doc::CONSTANT_BODY_NOT_ASKED);
+        }
         if window_is_past_what_is_asked(case) {
             tally("a window grouping that is no cell to run");
             return CaseOutcome::unsupported(dageist_polars_fuzz::doc::WINDOW_NOT_ASKED);

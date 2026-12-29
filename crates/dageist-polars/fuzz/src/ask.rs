@@ -337,11 +337,14 @@ pub fn claimed_classes(
     (root, methods)
 }
 
-/// Why Polars is not asked of `step` on `source`, where it is not: it holds a window grouping, a
-/// sample with replacement, a range for each row, a `repeat_by`, a `reshape` or a `hist` of more
-/// than the grids and the campaigns count.
+/// Why Polars is not asked of `step` on `source`, where it is not: a group or a window evaluates
+/// a constant body of `list.agg`, or it holds a window grouping, a sample with replacement, a
+/// range for each row or in a body, a `repeat_by`, a `reshape` or a `hist` of more than the grids
+/// and the campaigns count.
 fn not_asked(step: &Step, source: &DataFrame, tables: Tables) -> Option<&'static str> {
-    if crate::window_size::past_what_is_asked_of_step(step, source, tables) {
+    if crate::constant_body::is_in_a_group_of_step(step) {
+        Some(crate::doc::CONSTANT_BODY_NOT_ASKED)
+    } else if crate::window_size::past_what_is_asked_of_step(step, source, tables) {
         Some(crate::doc::WINDOW_NOT_ASKED)
     } else if crate::sample::past_what_is_asked_of_step(step, source, tables) {
         Some(crate::doc::SAMPLE_NOT_ASKED)
@@ -503,6 +506,9 @@ pub fn plan_of(steps: &[Step], source: LazyFrame, tables: Tables) -> Result<Lazy
             .collect_schema()
             .map_err(|error| first_line(&error.to_string()))?;
         let source = DataFrame::empty_with_schema(&schema);
+        if crate::constant_body::is_in_a_group_of_step(step) {
+            return Err(crate::doc::CONSTANT_BODY_NOT_ASKED.to_owned());
+        }
         // A window grouping reads the rows that the steps before it leave: they are executed, so
         // that its windows are counted on them.
         if crate::window_size::groups_by_windows(step) {
@@ -519,7 +525,8 @@ pub fn plan_of(steps: &[Step], source: LazyFrame, tables: Tables) -> Result<Lazy
             return Err(crate::doc::SAMPLE_NOT_ASKED.to_owned());
         }
         // The rows that the steps before this one leave are not known, so no size of a range for
-        // each row can be worked out in a plan of several steps.
+        // each row, or of a range or a repeat in a body, can be worked out in a plan of several
+        // steps.
         if crate::range_size::names_a_range(step) {
             return Err(crate::doc::RANGE_NOT_ASKED.to_owned());
         }

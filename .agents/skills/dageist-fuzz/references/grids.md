@@ -223,10 +223,14 @@ the fuzz skill. The module doc of each guard of the harness holds its bounds:
 
 - [`infer_length.rs`](../../../../crates/dageist-polars/fuzz/src/infer_length.rs) bounds the
   `infer_schema_length` of `scan_csv`, for which Polars reserves memory before it reads a line.
+- [`constant_body.rs`](../../../../crates/dageist-polars/fuzz/src/constant_body.rs) holds back a
+  constant body of `list.agg` that a group or a window evaluates, where Polars reads memory that
+  nothing wrote or ends the process.
 - [`sample.rs`](../../../../crates/dageist-polars/fuzz/src/sample.rs) bounds a sample with
   replacement, which draws all its values at once.
 - [`range_size.rs`](../../../../crates/dageist-polars/fuzz/src/range_size.rs) bounds the ranges for
-  each row, which make every list they are told to.
+  each row, which make every list they are told to, and the ranges and repeats that stand in a
+  body.
 - [`repeat_size.rs`](../../../../crates/dageist-polars/fuzz/src/repeat_size.rs) bounds
   `repeat_by`, which makes a list as long as each row's count.
 - [`shape_size.rs`](../../../../crates/dageist-polars/fuzz/src/shape_size.rs) bounds `reshape` and
@@ -235,6 +239,10 @@ the fuzz skill. The module doc of each guard of the harness holds its bounds:
   `extend_constant`, which builds its column at once.
 - [`zfill_width.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/zfill_width.rs) bounds the
   width of `str.zfill`. It counts the characters of a cell before it asks Polars.
+
+A call in a body of a list, an array or a `cumulative_eval` runs once for each sub-list or element.
+[`bodies.rs`](../../../../crates/dageist-polars/fuzz/src/bodies.rs) says how often, and the guards
+of a size multiply by it.
 
 A grid names each cell that a guard holds back as left out. It asks the same sizes where Polars
 refuses them first.

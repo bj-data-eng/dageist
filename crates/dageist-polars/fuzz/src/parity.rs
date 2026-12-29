@@ -296,8 +296,13 @@ const RESTARTED: &str = "the worker was started again for the cell";
 /// outcome already, and what the worker answers is not held to what a panic left.
 #[must_use]
 pub fn second_judge(case: &Case, depth: Depth, crashed: bool) -> Second {
-    // The worker is a second way to ask Polars of a case, so the guard of the window groupings
-    // stands here too: no run asks for the worker, and this is a net.
+    // The worker is a second way to ask Polars of a case, so each guard stands here too: no run
+    // asks for the worker, and this is a net. A constant body of `list.agg` in a group or a
+    // window reads memory that nothing wrote.
+    if crate::constant_body::is_in_a_group(&case.document.write()) {
+        return Second::without(crate::doc::CONSTANT_BODY_NOT_ASKED);
+    }
+    // The guard of the window groupings.
     if crate::window_size::of_case(case) {
         return Second::without(crate::doc::WINDOW_NOT_ASKED);
     }

@@ -373,9 +373,12 @@ fn a_body_that_reads_the_sub_list_or_aggregates_is_not_held_back() {
         ("col('k')", column("k")),
         ("first()", body(method("polars.first"), Vec::new())),
         (
-            "sum('k')",
+            "corr(lit(1), lit(1))",
             body(
-                call("polars.sum", json!({ "names": columns(&["k"]) })),
+                call(
+                    "polars.corr",
+                    json!({ "a": integer_literal(1), "b": integer_literal(1) }),
+                ),
                 Vec::new(),
             ),
         ),

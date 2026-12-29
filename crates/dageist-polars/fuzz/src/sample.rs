@@ -19,6 +19,10 @@
 //! connected tables of a step ([`past_what_is_asked_of_step`], through [`Connected`]). The case is
 //! held back where any of these holds:
 //!
+//! - a sample with replacement stands in a body behind a receiver that the guards cannot count, or
+//!   in a body of a document of several steps, or `g` times the runs of the body
+//!   ([`bodies`](crate::bodies)), each evaluation of it counted as [`range_size::evaluations`]
+//!   counts them and once for each window, is more than [`doc::MOST_SAMPLED_IN_WINDOWS`];
 //! - the document has more than [`doc::MOST_SAMPLES_WITH_REPLACEMENT`] samples with replacement
 //!   (`Expr.sample` and `Expr.list.sample` whose `with_replacement` is not absent and not exactly
 //!   `false`: an argument it cannot read counts as set);
@@ -69,12 +73,14 @@ use polars::prelude::{AnyValue, ChunkAgg, DataFrame, DataType, Series};
 use serde_json::Value;
 
 use crate::ask::{Connected, Named};
+use crate::bodies::{self, Runs};
 use crate::doc::{
     self, MOST_GROWTH_OF_SAMPLES, MOST_SAMPLED_FRACTION, MOST_SAMPLED_IN_WINDOWS,
     MOST_SAMPLES_WITH_REPLACEMENT,
 };
 use crate::judge::{Case, Connections};
-use crate::{range_size, window_size};
+use crate::range_size::{self, DYNAMIC_GROUPS, MANY_EVALUATIONS, Tables};
+use crate::window_size;
 
 /// The entries that sample.
 const SAMPLES: [&str; 2] = ["Expr.sample", "Expr.list.sample"];
@@ -115,6 +121,16 @@ pub(crate) fn fragments(text: &str) -> (Vec<Value>, bool) {
     (read, unread)
 }
 
+/// Whether the call of a sample given `arguments` draws with replacement: its `with_replacement`
+/// is given and is not the Boolean `false`. Arguments that are no object are not read, so they are
+/// held as drawing with replacement.
+pub(crate) fn replaces(arguments: &Value) -> bool {
+    arguments
+        .get("with_replacement")
+        .is_some_and(|boolean| *boolean != doc::boolean(false))
+        || !arguments.is_object()
+}
+
 /// The arguments of each call of a sample in `text` that gives `with_replacement` another word than
 /// false, or `None` where `text` may name a sample and cannot be read as JSON.
 fn samples_that_replace(text: &str) -> Option<Vec<Value>> {
@@ -125,11 +141,7 @@ fn samples_that_replace(text: &str) -> Option<Vec<Value>> {
                 let entry = map.get("entry").and_then(Value::as_str);
                 if entry.is_some_and(|entry| SAMPLES.contains(&entry)) {
                     let arguments = map.get("arguments").cloned().unwrap_or(Value::Null);
-                    let replaces = arguments
-                        .get("with_replacement")
-                        .is_some_and(|boolean| *boolean != doc::boolean(false));
-                    // Arguments that are no object are not read, so they are held as replacing.
-                    if replaces || !arguments.is_object() {
+                    if replaces(&arguments) {
                         found.push(arguments);
                     }
                 }
@@ -237,10 +249,9 @@ impl Sizes {
         let arguments = root.get("arguments")?;
         match root.get("entry")?.as_str()? {
             "polars.lit" if methods.is_empty() => literal_size(arguments),
-            // Inside a list `len()` is the length of the list. If `Expr.list.eval` is ever
-            // catalogued, `len()` reads more there (the length of a list the document makes): read
-            // it again then. In a predicate of `join_where` it is the pairs of rows, which the
-            // caller counts into `elements`.
+            // In a body `len()` is the number of values of a list of its receiver, and in a
+            // predicate of `join_where` it is the pairs of rows, both of which the caller counts
+            // into `elements`.
             "polars.len" if one_step && methods.is_empty() && is_empty_object(arguments) => {
                 Some(self.elements as f64)
             }
@@ -334,6 +345,15 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
             .max(usize::try_from(pairs).unwrap_or(usize::MAX));
     }
     let one_step = is_one_step(text);
+    let Some(runs) = runs_in_bodies(&read, &found, tables, lists, one_step) else {
+        return true;
+    };
+    if let Some(runs) = runs {
+        // `len()` in a body is the number of values of a list of its receiver.
+        sizes.elements = sizes
+            .elements
+            .max(usize::try_from(runs.values).unwrap_or(usize::MAX));
+    }
     let mut growth = 1.0_f64;
     for arguments in &calls {
         if !arguments.is_object() {
@@ -359,8 +379,37 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     let Some(windows) = window_size::windows(&read, tables) else {
         return true;
     };
+    // In a body, a value is sampled once for each run.
+    let times = runs.map_or(1, |runs| runs.times).saturating_mul(windows);
     growth > MOST_GROWTH_OF_SAMPLES
-        || (windows > 1 && growth * windows as f64 > MOST_SAMPLED_IN_WINDOWS)
+        || (times > 1 && growth * times as f64 > MOST_SAMPLED_IN_WINDOWS)
+}
+
+/// How often the samples with replacement in the bodies of the fragments `read`, whose calls are
+/// `found`, draw: `Some(None)` where none stands in a body, and `None` where it cannot be counted,
+/// behind a receiver that the guards cannot count or in a document of several steps. The times are
+/// for each element of the tables, as [`range_size::evaluations`] counts them.
+fn runs_in_bodies(
+    read: &[Value],
+    found: &[(&str, &Value)],
+    tables: &[&DataFrame],
+    lists: &[&Series],
+    one_step: bool,
+) -> Option<Option<Runs>> {
+    let sizes = Tables::of(tables, lists).paired(found);
+    let mut most: Option<Runs> = None;
+    for call in bodies::placed(read, sizes) {
+        if !(call.in_a_body && SAMPLES.contains(&call.entry) && replaces(call.arguments)) {
+            continue;
+        }
+        let runs = call.runs.filter(|_| one_step)?;
+        most = Some(most.map_or(runs, |held| held.most(runs)));
+    }
+    let evaluations = range_size::evaluations(found, &sizes, &[&MANY_EVALUATIONS, &DYNAMIC_GROUPS]);
+    Some(most.map(|runs| Runs {
+        times: runs.times.saturating_mul(evaluations),
+        ..runs
+    }))
 }
 
 /// The same for the document `text` of a case: the tables are the working one and each connected
@@ -1334,6 +1383,53 @@ mod tests {
         };
         assert!(!arrays(1_250));
         assert!(arrays(1_251));
+    }
+
+    #[test]
+    fn the_runs_of_two_samples_in_bodies_are_those_of_the_one_that_runs_more() {
+        // Sizes of 4 and 4 are a growth of 16. Lists of at most 1,255 values make 5 evaluations of
+        // as many runs, which is past; a name that no column has gives 5 values, 25 runs, which is
+        // not.
+        let sampled = |receiver| {
+            evaluating(
+                receiver,
+                "Expr.list.eval",
+                sampling_elements(integer_literal(4)),
+            )
+        };
+        let both = |first, second| {
+            let text = document(vec![step(
+                "s",
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![sampled(first), sampled(second)]) }),
+            )]);
+            held(&text, &five())
+        };
+        assert!(!both(column("l"), column("l")));
+        assert!(both(lists_of(251), column("l")));
+        assert!(both(column("l"), lists_of(251)));
+    }
+
+    #[test]
+    fn a_sample_in_a_body_in_a_predicate_of_join_where_runs_over_the_pairs_of_rows() {
+        // The predicate is evaluated on the pairs of rows: a list of them holds as many values,
+        // so 77 pairs make 77 evaluations of 77 runs, 16 values each, which are 94,864.
+        let joining = |first: i64, second: i64| {
+            let predicate = evaluating(
+                column("a"),
+                "Expr.list.eval",
+                sampling_elements(integer_literal(16)),
+            );
+            let text = document(vec![step(
+                "s",
+                "LazyFrame.join_where",
+                json!({ "other": { "table": "other" }, "predicates": many(vec![predicate]) }),
+            )]);
+            let rows = |height: i64| df!("a" => (0..height).collect::<Vec<_>>()).expect("a table");
+            past_what_is_asked(&text, &[&rows(first), &rows(second)], &[])
+        };
+        assert!(!joining(7, 11));
+        assert!(joining(8, 10));
     }
 
     #[test]

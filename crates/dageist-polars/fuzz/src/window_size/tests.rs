@@ -769,6 +769,57 @@ fn arrays(width: i64) -> Value {
 }
 
 #[test]
+fn a_window_in_a_body_by_an_index_that_no_table_holds_is_held_back() {
+    // In a body `''` is the element, over each list of which Polars makes the windows, and no
+    // table tells anything of them.
+    let over = |index: &str, period: &str| then(element(), [rolled(index, period)]);
+    let in_one = |body: Value, table: &DataFrame| {
+        let item = evaluating(column("l"), "Expr.list.eval", body);
+        held(&selecting(vec![item]), table)
+    };
+    for period in ["0i", "-1i", "1i"] {
+        assert!(in_one(over("", period), &three()), "{period}");
+        let inner = evaluating(element(), "Expr.list.eval", over("", period));
+        assert!(in_one(inner, &three()), "{period} in two bodies");
+    }
+    assert!(in_one(over("z", "1i"), &three()));
+    let unnamed = df!("" => [0_i64, 1, 2]).expect("a table");
+    assert!(in_one(over("", "1i"), &unnamed));
+    // Outside a body Polars refuses the call before it makes a window.
+    let outside = selecting(vec![then(column("i"), [rolled("", "1i")])]);
+    assert!(!held(&outside, &three()));
+}
+
+#[test]
+fn the_windows_of_a_body_are_counted_over_the_longest_connected_list() {
+    // Each of 10 runs of 10 values makes 10 windows of 10 rows, 1,000 in all. A connected list of
+    // 50 values makes them 50 cubed, 125,000.
+    let item = evaluating(column("l"), "Expr.list.eval", rolled_elements());
+    let text = selecting(vec![item]);
+    let rows = counted_rows(10);
+    assert!(!past_what_is_asked(&text, &[&rows], &[]));
+    let list = Series::new("x".into(), (0..50_i64).collect::<Vec<_>>());
+    assert!(past_what_is_asked(&text, &[&rows], &[&list]));
+}
+
+#[test]
+fn a_window_in_a_body_in_a_predicate_of_join_where_runs_over_the_pairs_of_rows() {
+    // Each of as many runs as there are pairs makes as many windows of as many rows: 45 pairs of
+    // rows cubed are 91,125, and 50 cubed is past.
+    let held_on = |first: i64, second: i64| {
+        let predicate = evaluating(column("i"), "Expr.list.eval", rolled_elements());
+        let text = document(vec![step(
+            "s",
+            "LazyFrame.join_where",
+            json!({ "other": { "table": "other" }, "predicates": many(vec![predicate]) }),
+        )]);
+        past_what_is_asked(&text, &[&counted_rows(first), &counted_rows(second)], &[])
+    };
+    assert!(!held_on(5, 9));
+    assert!(held_on(5, 10));
+}
+
+#[test]
 fn the_windows_of_an_expression_rolling_in_a_body_are_counted_over_its_runs() {
     // Each of `n` runs of at most `n` values makes `n` windows of at most `n` rows: 46 cubed is
     // 97,336 and 47 cubed is past 100,000.

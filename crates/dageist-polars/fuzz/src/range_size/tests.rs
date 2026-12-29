@@ -945,6 +945,19 @@ fn joining_where(predicate: Value) -> String {
 }
 
 #[test]
+fn a_body_in_a_predicate_of_join_where_runs_over_the_pairs_of_rows() {
+    // Three rows beside five make 15 pairs, so 15 evaluations of 15 runs: 444 values each are
+    // 99,900.
+    let five = df!("b" => [1_i64, 2, 3, 4, 5]).expect("a table");
+    let held = |end: i64| {
+        let predicate = over_the_elements(column("a"), int_range(end));
+        past_what_is_asked(&joining_where(predicate), &[&three(), &five], &[])
+    };
+    assert!(!held(444));
+    assert!(held(445));
+}
+
+#[test]
 fn a_predicate_of_join_where_is_counted_on_every_pair_of_rows() {
     // Polars evaluates a predicate on the rows that it crosses the two tables into: three rows
     // and five make 15, so 6,666 values a row are 99,990 and one more a row is 100,005.
@@ -1122,7 +1135,8 @@ fn typed(number: i64, dtype: &str) -> Value {
 fn each_range_and_repeat_of_one_value_in_a_body_is_counted_over_its_runs() {
     // Each call makes `count` values once in each of 25 runs: 4,000 are 100,000 and 4,001 are
     // past. A day of `date_ranges` is counted as 23 hours, so a span of 3,833 days makes 4,000.
-    let calls: [(&str, fn(i64) -> Value); 8] = [
+    type Sized = fn(i64) -> Value;
+    let calls: [(&str, Sized); 8] = [
         ("int_range", |count| ints(0, count)),
         ("date_range", |count| {
             let end = if count == 4_000 { 3_833 } else { 3_834 };
@@ -1137,9 +1151,11 @@ fn each_range_and_repeat_of_one_value_in_a_body_is_counted_over_its_runs() {
             })
         }),
         ("time_range", |count| {
+            // The second `count - 1` of the day, which is in its second hour.
+            let second = count - 1 - 3_600;
             json!({
-                "start": typed(0, "Time"),
-                "end": typed((count - 1) * 1_000_000_000, "Time"),
+                "start": clock(0, 0, 0),
+                "end": clock(1, second / 60, second % 60),
                 "interval": interval("1s"),
             })
         }),
@@ -1178,6 +1194,14 @@ fn each_range_and_repeat_of_one_value_in_a_body_is_counted_over_its_runs() {
     }
 }
 
+/// The call of `polars.time` of `hour`, `minute` and `second`.
+fn clock(hour: i64, minute: i64, second: i64) -> Value {
+    made(
+        "polars.time",
+        &[("hour", hour), ("minute", minute), ("second", second)],
+    )
+}
+
 /// Arguments of the range or the repeat `name` whose size the guard cannot read: the value of an
 /// element.
 fn unreadable(name: &str) -> Value {
@@ -1189,6 +1213,9 @@ fn unreadable(name: &str) -> Value {
         }),
         "repeat" => json!({ "value": integer_literal(1), "n": element() }),
         "ones" | "zeros" => json!({ "n": element() }),
+        // An unread bound of `time_range` is at an end of the day, which bounds the range, so the
+        // interval is what the guard cannot read.
+        "time_range" => json!({ "interval": element() }),
         _ => json!({ "start": element(), "end": element() }),
     }
 }
@@ -1470,6 +1497,26 @@ fn a_receiver_that_the_guard_cannot_count_holds_the_ranges_of_its_body() {
     // A call that no guard of the ranges counts stands behind such a receiver.
     let none = over_the_elements(unread(), element());
     assert!(!held_of_five(vec![none]));
+}
+
+#[test]
+fn a_text_that_cannot_be_read_and_may_name_a_range_or_a_repeat_is_held_back() {
+    for name in [
+        "polars.int_range",
+        "polars.date_ranges",
+        "polars.linear_space",
+        "polars.ones",
+        "polars.repeat",
+        "polars.zeros",
+    ] {
+        let text = format!(r#"{{"entry": "{name}""#);
+        assert!(past_what_is_asked(&text, &[&five()], &[]), "{name}");
+    }
+    assert!(!past_what_is_asked(
+        r#"{"entry": "polars.len""#,
+        &[&five()],
+        &[]
+    ));
 }
 
 #[test]

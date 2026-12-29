@@ -2,6 +2,8 @@
 
 use serde_json::{Value, json};
 
+use crate::bodies::BodyKind;
+
 /// A call of the catalogue entry `entry`.
 #[must_use]
 pub fn call(entry: &str, arguments: Value) -> Value {
@@ -220,16 +222,18 @@ pub const MOST_SAMPLED_IN_WINDOWS: f64 = 100_000.0;
 /// The words of why a case is not asked: it holds samples with replacement that can draw more than
 /// [`MOST_GROWTH_OF_SAMPLES`] times the values they follow, a fraction above
 /// [`MOST_SAMPLED_FRACTION`], a size the guard cannot read, or more than
-/// [`MOST_SAMPLES_WITH_REPLACEMENT`] of them.
-pub const SAMPLE_NOT_ASKED: &str = "Polars draws a sample with replacement of as many values as it is told at once and refuses no size first, so a document whose samples with replacement can draw more than 16 times the values they follow, a fraction above 3, a size the guard cannot read or a third such sample is no cell to run";
+/// [`MOST_SAMPLES_WITH_REPLACEMENT`] of them; or one in a body that runs it too often, or whose
+/// runs the guard cannot count.
+pub const SAMPLE_NOT_ASKED: &str = "Polars draws a sample with replacement of as many values as it is told at once and refuses no size first, so a document whose samples with replacement can draw more than 16 times the values they follow, a fraction above 3, a size the guard cannot read or a third such sample, or with such a sample in a body that runs too often, follows a receiver that the guard cannot count or stands in a document of several steps, is no cell to run";
 
-/// The most values the ranges for each row of one document may make together, on every row,
-/// group or window that evaluates them.
+/// The most values the ranges for each row of one document, and its ranges and repeats in bodies,
+/// may make together, on every row, group, window or run of a body that evaluates them.
 pub const MOST_RANGE_VALUES: u128 = 100_000;
 
-/// The words of why a case is not asked: it holds a range for each row that can make more than
-/// [`MOST_RANGE_VALUES`] values, or one whose size the guard cannot read.
-pub const RANGE_NOT_ASKED: &str = "Polars makes the list of each row of a range for each row and refuses no size first, so a document whose ranges for each row can make more than 100,000 values, or have a size the guard cannot read, is no cell to run";
+/// The words of why a case is not asked: it holds a range for each row, or a range or a repeat in
+/// a body, that can make more than [`MOST_RANGE_VALUES`] values, or one whose size the guard
+/// cannot read.
+pub const RANGE_NOT_ASKED: &str = "Polars makes the values of a range or a repeat at once and refuses no size first, so a document whose ranges for each row, or whose ranges and repeats in bodies, can make more than 100,000 values, or have a size the guard cannot read, is no cell to run";
 
 /// The most values, characters or fields that the calls of `repeat_by` of one case may make, as
 /// [`repeat_size`](crate::repeat_size) counts them.
@@ -266,9 +270,10 @@ pub const CONSTANT_BODY_NOT_ASKED: &str = "Polars evaluates a constant body of `
 pub const PAST_COUNTS: f64 = 18_446_744_073_709_551_616.0;
 
 /// The words of why a case is not asked: it holds a count of `extend_constant` that Polars casts
-/// to more than [`MOST_EXTENSION`], written or calculated, or one that calculates in a group or a
-/// window, which no count is worked out for.
-pub const EXTENSION_NOT_ASKED: &str = "Polars builds a column of the count `extend_constant` adds at once, so a count it reads, or calculates, of more than 70,000 values, or one that calculates in a group or a window, is no cell to run";
+/// to more than [`MOST_EXTENSION`], written or calculated, over the runs of a body and the groups
+/// of a pivot; one that calculates in a group or a window, or holds a body, which no count is
+/// worked out for; or one in a body whose runs the guard cannot count.
+pub const EXTENSION_NOT_ASKED: &str = "Polars builds a column of the count `extend_constant` adds at once, so a count it reads, or calculates, of more than 70,000 values, added up over the runs of a body and the groups of a pivot, one that calculates in a group or a window or holds a body, or one in a body that follows a receiver that the guard cannot count or stands in a document of several steps, is no cell to run";
 
 /// Whether Polars casts `count` to a count of more than [`MOST_EXTENSION`]. It does for a `count`
 /// above that limit and below 2^64, where a float is truncated toward zero. A value of 2^64 or more
@@ -278,16 +283,21 @@ pub fn is_past_what_is_asked(count: f64) -> bool {
     count > MOST_EXTENSION && count < PAST_COUNTS
 }
 
-/// The count of each call of `extend_constant` in the document `text`, or in the lines of a case,
-/// as the argument the document gives it. A call that is inside a count comes before the call whose
-/// count it is in, so that each count can be read once those inside it are known to be asked.
+/// The count of each call of `extend_constant` outside the bodies of lists and arrays in the
+/// document `text`, or in the lines of a case, as the argument the document gives it. A call that
+/// is inside a count comes before the call whose count it is in, so that each count can be read
+/// once those inside it are known to be asked.
 #[must_use]
 pub fn counts_of_extension(text: &str) -> Vec<Value> {
     fn scan(value: &Value, found: &mut Vec<Value>) {
         match value {
             Value::Object(map) => {
+                let entry = map.get("entry").and_then(Value::as_str);
+                if entry.is_some_and(|entry| BodyKind::of(entry).is_some()) {
+                    return;
+                }
                 map.values().for_each(|item| scan(item, found));
-                if map.get("entry").and_then(Value::as_str) == Some("Expr.extend_constant")
+                if entry == Some("Expr.extend_constant")
                     && let Some(count) = map.get("arguments").and_then(|given| given.get("n"))
                 {
                     found.push(count.clone());

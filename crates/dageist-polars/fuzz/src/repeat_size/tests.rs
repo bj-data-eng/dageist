@@ -340,6 +340,23 @@ fn a_predicate_of_join_where_is_counted_on_every_pair_of_rows() {
 }
 
 #[test]
+fn a_repeat_in_a_body_in_a_predicate_of_join_where_runs_over_the_pairs_of_rows() {
+    // Three rows beside three make nine pairs, so 9 evaluations of 9 runs: 12,345 copies each are
+    // 999,945.
+    let joining = |count: i64| {
+        let predicate = over_the_elements(column("a"), times(count));
+        let text = document(vec![step(
+            "s",
+            "LazyFrame.join_where",
+            json!({ "other": { "table": "other" }, "predicates": many(vec![predicate]) }),
+        )]);
+        past_what_is_asked(&text, &[&three(), &three()], &[])
+    };
+    assert!(!joining(12_345));
+    assert!(joining(12_346));
+}
+
+#[test]
 fn a_repeat_in_a_dynamic_grouping_is_counted_once_for_each_window() {
     // `i` spans 100, so `every` of 1i makes 103 windows, and the guard counts the call once for
     // each pair of the three rows in each: 1,078 copies are 999,306, and 1,079 are 1,000,233.
@@ -428,20 +445,13 @@ fn five() -> DataFrame {
 
 /// `lit("x").repeat_by(by)`.
 fn of_x(by: Value) -> Value {
-    repeated(
-        expression_from(
-            call("polars.lit", json!({ "value": { "string": "x" } })),
-            Vec::new(),
-        ),
-        by,
-        Vec::new(),
-    )
+    let root = call("polars.lit", json!({ "value": { "string": "x" } }));
+    repeated(root, by, Vec::new())
 }
 
 /// `lit("x").repeat_by(by)` of an integer.
 fn times(by: i64) -> Value {
-    let root = call("polars.lit", json!({ "value": { "string": "x" } }));
-    repeated(root, integer_literal(by), Vec::new())
+    of_x(integer_literal(by))
 }
 
 /// Whether the guard holds the item on the table of five rows.

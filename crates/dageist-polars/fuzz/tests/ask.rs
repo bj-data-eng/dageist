@@ -559,3 +559,28 @@ fn a_part_of_a_pivots_aggregate_that_reads_the_values_has_the_dtype_they_give() 
         [Some(DataType::Int32), None]
     );
 }
+
+#[test]
+fn a_repeat_of_one_value_in_a_pivots_aggregate_past_what_is_asked_is_not_asked() {
+    // One row and three columns evaluate the aggregate at most three times: 40,000 values each
+    // are past the bound of 100,000.
+    let table = df!("on" => ["x"], "index" => [1_i64], "value" => [1_i64]).expect("a table");
+    let made = |_: &str| Some(df!("on" => ["x"]).expect("the values").lazy());
+    let repeating = |count: i64| {
+        pivoting(
+            &["value"],
+            call(
+                "polars.ones",
+                json!({ "n": expression_from(
+                    call("polars.lit", json!({ "value": { "integer": count } })),
+                    Vec::new(),
+                ) }),
+            ),
+            vec![call("Expr.sum", json!({}))],
+        )
+    };
+    let refusal =
+        |count: i64| ask::refusal_of(&repeating(count), 0, &table, Connected::tables(&made));
+    assert_eq!(refusal(3), None);
+    assert_eq!(refusal(40_000).as_deref(), Some(doc::RANGE_NOT_ASKED));
+}

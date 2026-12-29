@@ -39,7 +39,8 @@
 //! `Expr.rolling` makes a window for each row, once for each window of each `rolling` in whose
 //! receiver it stands. Its case is held back where the windows of its calls, each of at most the
 //! rows and counted in each window of a grouping, hold more than [`MOST_ROWS_IN_WINDOWS`] rows
-//! together. It is also held back where any of these holds:
+//! together. A call in a body makes a window for each value of each run of the body, as
+//! [`bodies`](crate::bodies) counts them. It is also held back where any of these holds:
 //!
 //! - on groups, the `period` is zero, negative or below one time unit of the index, as Polars
 //!   computes it there, whatever the receiver is. A time unit beside an integer index and `i`
@@ -53,6 +54,9 @@
 //! - a duration whose amounts an `i64` does not hold, or an argument that the guard cannot read, an
 //!   `index_column` that is not the name of one column among them;
 //! - in a `join_where`, an index column that no table holds by its name;
+//! - in a body, an index column that no table holds by its name, or `''`, which is the element
+//!   there;
+//! - a call in a body behind a receiver that the guards cannot count;
 //! - a document of more than one step, or of a query that starts elsewhere than on its table.
 //!
 //! The guards of the ranges for each row, of `repeat_by`, of the shapes, of the samples and of
@@ -368,7 +372,7 @@ fn calls_in(read: &[Value]) -> Vec<(&str, &Value)> {
 pub(crate) fn windows(read: &[Value], tables: &[&DataFrame]) -> Option<u128> {
     let found = calls_in(read);
     let grouping = grouping_windows(&found, tables)?;
-    let expression = expression::windows(read, &found, tables)?;
+    let expression = expression::windows(read, &found, tables, &[])?;
     Some(grouping.saturating_mul(expression.made.max(1)))
 }
 
@@ -385,7 +389,7 @@ pub(crate) fn evaluation_windows(read: &[Value], tables: &[&DataFrame]) -> Optio
     } else {
         1
     };
-    let expression = expression::windows(read, &found, tables)?;
+    let expression = expression::windows(read, &found, tables, &[])?;
     let further = if expression.made == 0 {
         1
     } else if holds(ROLLING) {
@@ -400,7 +404,7 @@ pub(crate) fn evaluation_windows(read: &[Value], tables: &[&DataFrame]) -> Optio
 /// wrap, or can be more than the grids and the campaigns ask of Polars. It asks no Polars of the
 /// step.
 #[must_use]
-pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], _lists: &[&Series]) -> bool {
+pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) -> bool {
     let (read, unread) = fragments(text);
     if unread && may_name_a_window(text) {
         return true;
@@ -414,14 +418,11 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], _lists: &[&Series])
     }
     let (Some(grouping), Some(expression)) = (
         grouping_windows(&found, tables),
-        expression::windows(&read, &found, tables),
+        expression::windows(&read, &found, tables, lists),
     ) else {
         return true;
     };
-    grouping
-        .saturating_mul(expression.made)
-        .saturating_mul(expression.rows)
-        > MOST_ROWS_IN_WINDOWS
+    grouping.saturating_mul(expression.held) > MOST_ROWS_IN_WINDOWS
 }
 
 /// The same for the document `text` of a case: the tables are the working one and each connected

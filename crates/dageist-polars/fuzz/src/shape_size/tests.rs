@@ -301,6 +301,23 @@ fn a_predicate_of_join_where_is_counted_on_every_pair_of_rows() {
 }
 
 #[test]
+fn a_shape_in_a_body_in_a_predicate_of_join_where_runs_over_the_pairs_of_rows() {
+    // Three rows beside three make nine pairs, so 9 evaluations of 9 runs: 123 bins each are
+    // 9,963.
+    let joining = |count: i64| {
+        let predicate = evaluating(column("a"), "Expr.list.eval", counting(count));
+        let text = document(vec![step(
+            "s",
+            "LazyFrame.join_where",
+            json!({ "other": { "table": "other" }, "predicates": many(vec![predicate]) }),
+        )]);
+        past_what_is_asked(&text, &[&three(), &three()], &[])
+    };
+    assert!(!joining(123));
+    assert!(joining(124));
+}
+
+#[test]
 fn a_shape_in_a_dynamic_grouping_is_counted_once_for_each_window() {
     // `i` spans 100, so `every` of 1i makes 103 windows, and the guard counts the call once for
     // each pair of the three rows in each: 10 rows are 9,270 values, and 11 are 10,197.
@@ -469,4 +486,16 @@ fn element_repeated() -> Value {
         element(),
         [call("Expr.repeat_by", json!({ "by": integer_literal(2) }))],
     )
+}
+
+#[test]
+fn a_histogram_of_edges_that_are_an_expression_in_a_body_makes_a_shape() {
+    // The plan of several steps holds back such a step, whose bins the rows before it decide.
+    let holds = |item: Value| holds_a_shape(&fragments(&selecting(vec![item])).0);
+    let binning = || binning_elements(json!({ "bins": element() }));
+    assert!(holds(evaluating(column("l"), "Expr.list.eval", binning())));
+    assert!(!holds(method_of_a(
+        "Expr.hist",
+        json!({ "bins": column("n") })
+    )));
 }
