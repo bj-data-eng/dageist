@@ -10,17 +10,33 @@
 //! runs of a body in a body multiply.
 //!
 //! That most is that of the tables and connected lists, which the guards count already, times the
-//! growth of the receiver:
-//! what the calls in it make a column or a list longer by, all multiplied, those in a body of the
-//! receiver included. A range, a repeat, a list literal, `repeat_by`, `extend_constant`, a sample
-//! with replacement, a `hist`, a `reshape` with a zero dimension, a call that puts columns or lists
-//! after one another and an explode make something longer ([`growth`]). A split, a `find_many` and
-//! a `json_decode` make a list from a string or a binary, whose elements no guard counts, as none
-//! counts a size that the guards cannot read. Behind such a receiver the runs are not known, and
-//! each guard holds back the call that it counts there.
+//! growth of the receiver: what the calls in it make a column or a list longer by, all multiplied,
+//! those in a body of the receiver included. These calls make something longer ([`growth`]): a
+//! range, a repeat, a list literal, `repeat_by`, `extend_constant`, a root that reads several
+//! columns, a sample with replacement, a `hist`, a `reshape` with a zero dimension, a call that
+//! puts columns or lists after one another and an explode. The guards cannot count a split, a
+//! `find_many` or a `json_decode`, which make a list from a string or a binary; a `reshape` with
+//! no zero dimension, which takes the values of lists and arrays at every depth; or a size that
+//! they cannot read. Behind such a receiver the runs are not known, and each guard holds back the
+//! call that it counts there.
 //!
-//! The aggregate of a `pivot` is a body too, which runs once for each group. The guards count
-//! those runs with the windows ([`range_size::evaluations`]), so it multiplies nothing here.
+//! `struct.unnest`, and `struct.field` of anything but one name, make as many columns as the dtype
+//! has fields, which the guards do not read, and Polars evaluates the rest of their expression once
+//! for each column. So a guard holds back each call that it counts in a body in such an expression.
+//! A call outside a body there is not held, for that would hold the cells of grids that are asked,
+//! such as those of the fields of what `hist` gives. Its count can be too low: beside
+//! `struct.unnest` it is counted as beside one column, and beside `struct.field` of several names
+//! the guards that use [`range_size::evaluations`] count it once for each column of the tables,
+//! whatever the number of fields.
+//!
+//! An array is as wide as the columns of the tables and `list.to_array` make it: a document writes
+//! no `Array` dtype.
+//!
+//! The aggregate of a `pivot` is a body too, over the values of each group, and it multiplies
+//! nothing here. The guards of the ranges, of `repeat_by`, of the shapes and of `extend_constant`
+//! count its groups with the windows ([`range_size::evaluations`]). The guards of the samples and
+//! of the windows count none: the groups of a column are a partition of its rows, and a sample
+//! draws none for a group of no row.
 //!
 //! The guards read the names of the calls in the text of a document, so the rule holds before the
 //! entries of the bodies are in the catalogue.
@@ -29,6 +45,7 @@ use polars::prelude::DataType;
 use serde_json::Value;
 
 use crate::range_size::{self, Tables};
+use crate::sample::reads_one_column;
 use crate::{repeat_size, shape_size};
 
 /// The entry whose aggregate is a body over the values of each group.
@@ -121,7 +138,8 @@ pub(crate) struct Placed<'a> {
     pub(crate) in_a_body: bool,
     /// Whether it stands in the aggregate of a `pivot`.
     pub(crate) in_an_aggregate_of_a_pivot: bool,
-    /// `None` where a receiver around it holds what the guards cannot count.
+    /// `None` where a receiver around it holds what the guards cannot count, or where it stands in
+    /// a body of an expression that reads fields of a struct that they do not read.
     pub(crate) runs: Option<Runs>,
 }
 
@@ -140,6 +158,8 @@ impl Placed<'_> {
 struct Around {
     in_a_body: bool,
     in_an_aggregate_of_a_pivot: bool,
+    /// Whether it stands in an expression that reads fields which the guards do not read.
+    beside_unread_fields: bool,
     runs: Option<Runs>,
 }
 
@@ -196,8 +216,11 @@ impl<'a> Walk<'a, '_> {
         &mut self,
         root: &'a Value,
         methods: &'a [Value],
-        around: Around,
+        mut around: Around,
     ) -> Option<u128> {
+        around.beside_unread_fields |= std::iter::once(root)
+            .chain(methods)
+            .any(reads_unread_fields);
         let mut growth = self.value(root, around);
         for method in methods {
             let entry = method.get("entry").and_then(Value::as_str);
@@ -233,7 +256,9 @@ impl<'a> Walk<'a, '_> {
             arguments,
             in_a_body: around.in_a_body,
             in_an_aggregate_of_a_pivot: around.in_an_aggregate_of_a_pivot,
-            runs: around.runs,
+            runs: around
+                .runs
+                .filter(|_| !(around.in_a_body && around.beside_unread_fields)),
         });
     }
 
@@ -271,6 +296,60 @@ fn inputs(arguments: &Value) -> u128 {
         .sum()
 }
 
+/// Each list of names of columns that `value` gives.
+pub(crate) fn lists_of_names<'a>(value: &'a Value, found: &mut Vec<&'a [Value]>) {
+    match value {
+        Value::Object(map) => match map.get("columns") {
+            Some(Value::Array(names)) => found.push(names),
+            _ => map.values().for_each(|item| lists_of_names(item, found)),
+        },
+        Value::Array(items) => items.iter().for_each(|item| lists_of_names(item, found)),
+        _ => {}
+    }
+}
+
+/// Whether the columns that `arguments` name are not one column by its name, where they name any.
+pub(crate) fn names_several(arguments: &Value) -> bool {
+    let mut lists = Vec::new();
+    lists_of_names(arguments, &mut lists);
+    let names: Vec<&str> = lists
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    names.len() > 1 || names.iter().any(|name| is_a_pattern(name))
+}
+
+/// Whether `value` holds a call that makes as many columns as a dtype has fields, which the guards
+/// do not read: `struct.unnest`, or `struct.field` of anything but one name. Polars evaluates each
+/// call beside it in one expression once for each of them.
+pub(crate) fn reads_unread_fields(value: &Value) -> bool {
+    let mut found = Vec::new();
+    range_size::calls(value, &mut found);
+    found.iter().any(|(entry, arguments)| match *entry {
+        "Expr.struct.unnest" => true,
+        "Expr.struct.field" => !names_one_field(arguments),
+        _ => false,
+    })
+}
+
+/// Whether `arguments` of `struct.field` name one field by its name.
+fn names_one_field(arguments: &Value) -> bool {
+    let Some(given) = arguments.as_object() else {
+        return false;
+    };
+    let name = arguments
+        .get("name")
+        .and_then(|name| name.get("field"))
+        .and_then(Value::as_str);
+    given.len() == 1 && name.is_some_and(|name| !is_a_pattern(name))
+}
+
+/// Whether Polars takes `name` for more than a name: the wildcard or a regular expression.
+pub(crate) fn is_a_pattern(name: &str) -> bool {
+    name == "*" || (name.starts_with('^') && name.ends_with('$'))
+}
+
 /// The elements of the list that `polars.lit` given `arguments` holds, or 1.
 fn literal_elements(arguments: &Value) -> u128 {
     arguments
@@ -288,10 +367,17 @@ fn growth(entry: &str, arguments: &Value, tables: &Tables<'_>) -> Option<u128> {
     let made = match entry {
         "Expr.repeat_by" => repeat_size::count_of(arguments, tables)?,
         "polars.lit" => literal_elements(arguments),
-        // The bins of a `hist` and the rows that a `reshape` makes of no value are what no table
-        // holds. Bins between edges that are an expression are no more than the values.
+        // A root that reads several columns gives each call that puts them in one list as many.
+        "polars.col" if !reads_one_column(arguments) => tables.columns,
+        "polars.all" | "polars.exclude" | "polars.nth" => tables.columns,
+        "polars.first" | "polars.last" if names_several(arguments) => tables.columns,
+        // The bins of a `hist` are what no table holds. Bins between edges that are an expression
+        // are no more than the values.
         "Expr.hist" => shape_size::binned(arguments)?,
-        "Expr.reshape" => shape_size::reshaped(arguments)?,
+        // A `reshape` with a zero dimension is given no value and makes the rows that its
+        // dimensions say. Any other takes the values of the lists and arrays at every depth, and
+        // can give them arrays of a width that the guards do not read.
+        "Expr.reshape" => shape_size::reshaped(arguments).filter(|made| *made > 0)?,
         "Expr.extend_constant" => count("n")?.saturating_add(1),
         "Expr.sample" | "Expr.list.sample" if crate::sample::replaces(arguments) => {
             match (arguments.get("n"), arguments.get("fraction")) {
@@ -359,6 +445,7 @@ pub(crate) fn placed<'a>(read: &'a [Value], tables: Tables<'_>) -> Vec<Placed<'a
     let around = Around {
         in_a_body: false,
         in_an_aggregate_of_a_pivot: false,
+        beside_unread_fields: false,
         runs: Some(Runs {
             values: tables.elements,
             times: 1,
@@ -388,3 +475,7 @@ pub(crate) fn of<'p, 'a>(calls: &'p [Placed<'a>], arguments: &Value) -> Option<&
         .iter()
         .find(|call| std::ptr::eq(call.arguments, arguments))
 }
+
+#[cfg(test)]
+#[path = "bodies/tests.rs"]
+mod tests;

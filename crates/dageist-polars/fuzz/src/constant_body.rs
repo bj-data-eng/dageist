@@ -10,28 +10,39 @@
 //!
 //! # What the guard takes as constant
 //!
-//! The guard reads names, and takes a body as constant unless it surely is not. A body surely is
-//! not where a part that Polars evaluates reads the element, a column or `len`, or aggregates:
+//! The guard reads names. It takes a body as constant where Polars can drop a part of it, and
+//! otherwise unless a part that Polars evaluates reads the element, a column or `len`, or
+//! aggregates.
 //!
-//! - a root `element`, `col`, `first`, `last`, `nth`, `all`, `exclude`, `len`, `corr` or `cov`, and
-//!   any other function that is given such an expression, make a body vary, and so does a method
-//!   that is given one;
+//! Polars drops a part where a selector leaves no column, so that a body can lose what it reads or
+//! aggregates: `coalesce(lit(1), element().sum() + exclude("^.*$"))` is left with `lit(1)`. So a
+//! body that holds such a call at any depth is constant: `all`, `exclude`, `Expr.exclude`, `col`
+//! of anything but one plain name, `nth` unless it names indices and is strict, another call that
+//! is given a pattern for a name, `struct.unnest` and `struct.field` of anything but one name.
+//!
+//! Of the other bodies:
+//!
+//! - a root `element`, `col`, `first`, `last`, `nth`, `len`, `corr` or `cov`, and any other
+//!   function that is given such an expression, make a body vary, and so does a method that is
+//!   given one;
 //! - an aggregation makes it vary, `implode` apart, which Polars folds with a literal;
 //! - `lower_bound` and `upper_bound` drop what they follow;
-//! - `and_` and `or_` vary only where each operand does, for Polars folds `x & False` and `x |
-//!   True` of a scalar `x` into the literal;
-//! - so does a comparison beside `Expr.len` or `Expr.null_count`, which Polars folds where no count
-//!   can fail it;
-//! - a condition varies where the value of each branch does, and either it has an `otherwise` or
-//!   each predicate varies, for Polars drops a branch or a predicate that decides nothing.
+//! - a comparison and `is_between` vary only where the value they follow and each operand do;
+//! - the expression of a body of a list or an array, such as that of `list.eval`, reads the
+//!   elements of its own lists and leaves the value that the call follows as it is: `lit([1, 2])`
+//!   followed by `list.eval(element())` is constant.
 //!
-//! So the guard holds back some bodies that Polars evaluates for each row, such as `lit(1).sort()`
-//! and `int_range(0, 3)`.
+//! Polars puts a literal in the place of some comparisons of a scalar, such as an aggregation or
+//! `len`: with a null literal or one out of the range of the dtype, and of a count that no
+//! comparison can fail, such as `element().len() >= 0`. The rule of comparisons holds back more
+//! than those, whatever the literal is, and `element() > 1` too. It also holds back some bodies
+//! that Polars evaluates for each row, such as `lit(1).sort()` and `int_range(0, 3)`.
 
 use dageist_editor::document::{Document, Step};
 use serde_json::Value;
 
-use crate::bodies::BodyKind;
+use crate::bodies::{self, BodyKind};
+use crate::range_size;
 use crate::sample::fragments;
 
 /// The method whose body the guard reads.
@@ -43,15 +54,17 @@ const PIVOT: &str = "LazyFrame.pivot";
 /// The methods that make the expression they stand in a window.
 const WINDOWS: [&str; 2] = ["Expr.over", "Expr.rolling"];
 
+/// The calls that can leave no column whatever they are given: the selectors of every column, and
+/// of every column but some.
+const SELECTS_BY_WHAT_IT_LEAVES: [&str; 3] = ["Expr.exclude", "polars.all", "polars.exclude"];
+
 /// The roots that read the element, a column or the number of values, and the functions that
 /// aggregate whatever they are given.
-const VARYING_ROOTS: [&str; 10] = [
-    "polars.all",
+const VARYING_ROOTS: [&str; 8] = [
     "polars.col",
     "polars.corr",
     "polars.cov",
     "polars.element",
-    "polars.exclude",
     "polars.first",
     "polars.last",
     "polars.len",
@@ -105,31 +118,18 @@ const AGGREGATIONS: [&str; 39] = [
 /// The methods that drop what they follow.
 const BOUNDS: [&str; 2] = ["Expr.lower_bound", "Expr.upper_bound"];
 
-/// The counts whose comparisons Polars folds.
-const COUNTS: [&str; 2] = ["Expr.len", "Expr.null_count"];
-
-/// The operators whose result a literal operand can decide.
-const BOOLEAN_OPERATORS: [&str; 2] = ["Expr.and_", "Expr.or_"];
-
-const COMPARISONS: [&str; 8] = [
+/// The calls that vary only where what they follow and each operand do.
+const COMPARISONS: [&str; 9] = [
     "Expr.eq",
     "Expr.eq_missing",
     "Expr.ge",
     "Expr.gt",
+    "Expr.is_between",
     "Expr.le",
     "Expr.lt",
     "Expr.ne",
     "Expr.ne_missing",
 ];
-
-/// What the guard knows of an expression.
-#[derive(Debug, Clone, Copy)]
-struct Read {
-    /// Whether it surely is not constant.
-    varies: bool,
-    /// Whether it ends in a count of [`COUNTS`], a name apart.
-    counts: bool,
-}
 
 /// Each expression that `value` gives, alone, in a list or in pairs.
 fn expressions<'a>(value: &'a Value, found: &mut Vec<&'a Value>) {
@@ -143,11 +143,11 @@ fn expressions<'a>(value: &'a Value, found: &mut Vec<&'a Value>) {
     }
 }
 
-/// What the guard knows of each expression that `value` gives.
-fn read_each(value: &Value) -> Vec<Read> {
+/// Whether each expression that `value` gives surely varies.
+fn vary(value: &Value) -> Vec<bool> {
     let mut found = Vec::new();
     expressions(value, &mut found);
-    found.into_iter().map(read).collect()
+    found.into_iter().map(varies).collect()
 }
 
 fn entry_of(call: &Value) -> &str {
@@ -160,90 +160,98 @@ fn arguments_of(call: &Value) -> &Value {
     call.get("arguments").unwrap_or(&Value::Null)
 }
 
-/// What the guard knows of the expression `expression`.
-fn read(expression: &Value) -> Read {
+/// Whether `arguments` of `polars.nth` name at least one index, each of which Polars refuses
+/// where the columns do not have it.
+fn names_indices_strictly(arguments: &Value) -> bool {
+    let strict = arguments
+        .get("strict")
+        .and_then(|strict| strict.get("boolean"))
+        .and_then(Value::as_bool);
+    let indices = arguments
+        .get("indices")
+        .and_then(|indices| indices.get("list"))
+        .and_then(Value::as_array);
+    strict != Some(false) && indices.is_some_and(|indices| !indices.is_empty())
+}
+
+/// Whether the call of `entry` given `arguments` can leave no column.
+fn can_leave_no_column(entry: &str, arguments: &Value) -> bool {
+    if SELECTS_BY_WHAT_IT_LEAVES.contains(&entry) {
+        return true;
+    }
+    match entry {
+        "polars.nth" => !names_indices_strictly(arguments),
+        // Anything but one plain name, several among them.
+        "polars.col" => {
+            let mut lists = Vec::new();
+            bodies::lists_of_names(arguments, &mut lists);
+            lists.iter().all(|names| names.is_empty()) || bodies::names_several(arguments)
+        }
+        // Another call that is given names of columns, as `polars.first` is.
+        _ => {
+            let mut lists = Vec::new();
+            bodies::lists_of_names(arguments, &mut lists);
+            lists
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .any(bodies::is_a_pattern)
+        }
+    }
+}
+
+/// Whether Polars can drop a part of `expression` before it evaluates it. A selector that leaves
+/// no column, and so a `struct.field` that does not name one field or a `struct.unnest`, takes
+/// with it each call that it stands in, up to a function that takes any number of inputs, which
+/// is left with the others.
+fn can_drop_a_part(expression: &Value) -> bool {
+    let mut found = Vec::new();
+    range_size::calls(expression, &mut found);
+    bodies::reads_unread_fields(expression)
+        || found
+            .iter()
+            .any(|(entry, arguments)| can_leave_no_column(entry, arguments))
+}
+
+/// Whether the expression `expression` surely is not constant.
+fn varies(expression: &Value) -> bool {
+    // What a call that is left would read is not known from the names, whatever aggregates.
+    if can_drop_a_part(expression) {
+        return false;
+    }
     let root = expression.get("root").unwrap_or(&Value::Null);
-    let mut methods = expression
+    let mut known =
+        VARYING_ROOTS.contains(&entry_of(root)) || vary(arguments_of(root)).contains(&true);
+    let methods = expression
         .get("methods")
         .and_then(Value::as_array)
-        .map_or(&[][..], Vec::as_slice);
-    let entry = entry_of(root);
-    let varies = if entry == "polars.when" {
-        let (varies, rest) = condition(root, methods);
-        methods = rest;
-        varies
-    } else {
-        VARYING_ROOTS.contains(&entry)
-            || read_each(arguments_of(root))
-                .iter()
-                .any(|given| given.varies)
-    };
-    let mut known = Read {
-        varies,
-        counts: false,
-    };
+        .into_iter()
+        .flatten();
     for method in methods {
         let entry = entry_of(method);
-        let given = read_each(arguments_of(method));
-        let each = known.varies && given.iter().all(|given| given.varies);
-        let any = known.varies || given.iter().any(|given| given.varies);
-        let beside_a_count = known.counts || given.iter().any(|given| given.counts);
-        known = if BOUNDS.contains(&entry) {
-            Read {
-                varies: false,
-                counts: false,
-            }
-        } else if AGGREGATIONS.contains(&entry) {
-            Read {
-                varies: true,
-                counts: COUNTS.contains(&entry),
-            }
-        } else if BOOLEAN_OPERATORS.contains(&entry)
-            || (COMPARISONS.contains(&entry) && beside_a_count)
-        {
-            Read {
-                varies: each,
-                counts: false,
-            }
+        // The number of values of a call with a body is that of what it follows. Its body reads
+        // the elements of those values, so it says nothing of whether the call varies.
+        let given = if BodyKind::of(entry).is_some() {
+            Vec::new()
         } else {
-            Read {
-                varies: any,
-                counts: known.counts && (entry == "Expr.alias" || entry.starts_with("Expr.name.")),
-            }
+            vary(arguments_of(method))
+        };
+        known = if BOUNDS.contains(&entry) {
+            false
+        } else if AGGREGATIONS.contains(&entry) {
+            true
+        } else if COMPARISONS.contains(&entry) {
+            known && !given.contains(&false)
+        } else {
+            known || given.contains(&true)
         };
     }
     known
 }
 
-/// Whether the condition of the root `root` and the first of `methods` surely varies, and the
-/// methods that follow it.
-fn condition<'a>(root: &Value, methods: &'a [Value]) -> (bool, &'a [Value]) {
-    let varies = |value: &Value| read_each(value).iter().all(|given| given.varies);
-    let mut predicates = varies(arguments_of(root));
-    let mut statements = true;
-    let mut otherwise = false;
-    let mut rest = methods;
-    while let Some((method, after)) = rest.split_first() {
-        let entry = entry_of(method);
-        let of_a_condition = ["When.", "Then.", "ChainedWhen.", "ChainedThen."]
-            .iter()
-            .any(|of| entry.starts_with(of));
-        if !of_a_condition {
-            break;
-        }
-        match arguments_of(method).get("statement") {
-            Some(statement) => statements &= varies(statement),
-            None => predicates &= varies(arguments_of(method)),
-        }
-        otherwise |= entry.ends_with(".otherwise");
-        rest = after;
-    }
-    (statements && (otherwise || predicates), rest)
-}
-
 /// Whether the call of [`METHOD`] given `arguments` has a body that can be constant.
 fn can_be_constant(arguments: &Value) -> bool {
-    !read_each(arguments).iter().any(|body| body.varies)
+    !vary(arguments).contains(&true)
 }
 
 /// Whether `value`, which a group or a window evaluates where `grouped`, holds a constant body

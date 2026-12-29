@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::doc::{
-    self, call, column, column_call, column_then, columns, document, element, evaluating,
-    expression_from, integer_literal, many, rolled, split, step, string_literal, then,
+    self, call, column, column_call, column_then, columns as columns_of, document, element,
+    evaluating, expression_from, integer_literal, many, rolled, split, step, string_literal, then,
     window_grouping,
 };
 
@@ -1442,6 +1442,50 @@ fn a_receiver_of_two_and_of_five_times_the_values_multiplies_the_runs_by_as_much
 }
 
 #[test]
+fn a_root_that_reads_several_columns_can_put_each_in_one_list() {
+    // One row of ten columns: the call is evaluated once for each column, and a list of a row can
+    // hold all ten, so 100 times 1,000 values are 100,000.
+    let columns = (0..10).map(|at| Series::new(format!("c{at}").into(), [1_i64]).into());
+    let wide = DataFrame::new(1, columns.collect()).expect("a table");
+    let held = |name: &str, arguments: Value, end: i64| {
+        let receiver = range(
+            "polars.concat_list",
+            json!({ "exprs": range(name, arguments) }),
+        );
+        let item = over_the_elements(receiver, int_range(end));
+        past_what_is_asked(&selecting(vec![item]), &[&wide], &[])
+    };
+    for (name, arguments) in [
+        ("polars.all", json!({})),
+        ("polars.exclude", json!({ "columns": columns_of(&["c0"]) })),
+        ("polars.nth", json!({ "indices": { "list": [] } })),
+        (
+            "polars.first",
+            json!({ "columns": columns_of(&["c0", "c1"]) }),
+        ),
+        (
+            "polars.last",
+            json!({ "columns": columns_of(&["c0", "c1"]) }),
+        ),
+        ("polars.col", json!({ "name": columns_of(&["c0", "c1"]) })),
+        ("polars.first", json!({ "columns": columns_of(&["^c.$"]) })),
+        // Each name alone in a list, as a parameter of several is written.
+        (
+            "polars.last",
+            json!({ "columns": many(vec![columns_of(&["c0"]), columns_of(&["c1"])]) }),
+        ),
+        ("polars.col", json!({ "name": columns_of(&["*"]) })),
+    ] {
+        assert!(!held(name, arguments.clone(), 1_000), "{name}");
+        assert!(held(name, arguments, 1_001), "{name}");
+    }
+    // One name is one column.
+    let first = || json!({ "columns": columns_of(&["c0"]) });
+    assert!(!held("polars.first", first(), 100_000));
+    assert!(held("polars.first", first(), 100_001));
+}
+
+#[test]
 fn a_receiver_that_the_guard_cannot_count_holds_the_ranges_of_its_body() {
     let unread = || then(column("s"), [split()]);
     let one = |receiver| held_of_five(vec![over_the_elements(receiver, int_range(1))]);
@@ -1468,6 +1512,24 @@ fn a_receiver_that_the_guard_cannot_count_holds_the_ranges_of_its_body() {
             of_a("Expr.bin.find_many", json!({ "patterns": column("a") })),
         ),
         ("str.json_decode", of_a("Expr.str.json_decode", json!({}))),
+        (
+            "reshape to one dimension",
+            of_a(
+                "Expr.reshape",
+                json!({ "dimensions": { "list": [doc::integer(-1)] } }),
+            ),
+        ),
+        (
+            "reshape to two dimensions",
+            of_a(
+                "Expr.reshape",
+                json!({ "dimensions": { "list": [doc::integer(-1), doc::integer(2)] } }),
+            ),
+        ),
+        (
+            "reshape to unread dimensions",
+            of_a("Expr.reshape", json!({ "dimensions": column("a") })),
+        ),
         (
             "a range of an unread bound",
             range(
@@ -1497,6 +1559,56 @@ fn a_receiver_that_the_guard_cannot_count_holds_the_ranges_of_its_body() {
     // A call that no guard of the ranges counts stands behind such a receiver.
     let none = over_the_elements(unread(), element());
     assert!(!held_of_five(vec![none]));
+}
+
+/// The column `s` followed by `entry` given `arguments`.
+fn of_the_struct(entry: &str, arguments: Value) -> Value {
+    then(column("s"), [call(entry, arguments)])
+}
+
+#[test]
+fn a_struct_whose_fields_become_columns_holds_the_ranges_of_the_bodies_after_it() {
+    // The dtype decides how many columns there are, which the guard does not read, so a list of a
+    // row of them has a length that it cannot count.
+    let field = |name: &str| json!({ "name": { "field": name } });
+    let several = json!({ "name": { "field": "f" }, "more_names": { "fields": ["g"] } });
+    for (label, fields) in [
+        ("unnest", of_the_struct("Expr.struct.unnest", json!({}))),
+        ("field('*')", of_the_struct("Expr.struct.field", field("*"))),
+        (
+            "field('^f$')",
+            of_the_struct("Expr.struct.field", field("^f$")),
+        ),
+        (
+            "field('f', 'g')",
+            of_the_struct("Expr.struct.field", several),
+        ),
+    ] {
+        let receiver = || range("polars.concat_list", json!({ "exprs": fields.clone() }));
+        let body = over_the_elements(receiver(), int_range(1));
+        assert!(held_of_five(vec![body]), "{label}");
+        let inner = over_the_elements(element(), int_range(1));
+        let body_in_a_body = over_the_elements(receiver(), inner);
+        assert!(held_of_five(vec![body_in_a_body]), "{label}");
+    }
+    // One field by its name is one column: 5 evaluations of 5 runs, so 4,000 values are 100,000.
+    let held = |end: i64| {
+        let receiver = of_the_struct("Expr.struct.field", field("f"));
+        held_of_five(vec![over_the_elements(receiver, int_range(end))])
+    };
+    assert!(!held(4_000));
+    assert!(held(4_001));
+    // Beside such a call in one expression, a body is evaluated once for each of those columns,
+    // so a range in it is held however small it is. One outside a body is counted as beside one
+    // column.
+    let beside = |entry: &str, arguments: Value, range: Value| {
+        let add = call("Expr.add", json!({ "other": range }));
+        held_of_five(vec![then(column("s"), [call(entry, arguments), add])])
+    };
+    let in_a_body = || over_the_elements(column("l"), int_range(1));
+    assert!(beside("Expr.struct.unnest", json!({}), in_a_body()));
+    assert!(!beside("Expr.struct.field", field("f"), in_a_body()));
+    assert!(!beside("Expr.struct.unnest", json!({}), int_ranges(1)));
 }
 
 #[test]
@@ -1546,7 +1658,7 @@ fn a_range_of_one_value_in_a_pivots_aggregate_is_counted_on_every_group() {
         let text = document(vec![step(
             "s",
             "LazyFrame.pivot",
-            json!({ "on": columns(&["a"]), "aggregate_function": aggregate }),
+            json!({ "on": columns_of(&["a"]), "aggregate_function": aggregate }),
         )]);
         let table = df!("a" => [1_i64, 2, 3, 4, 5], "b" => [1_i64, 2, 3, 4, 5]).expect("a table");
         past_what_is_asked(&text, &[&table], &[])

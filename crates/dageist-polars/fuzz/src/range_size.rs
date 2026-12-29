@@ -182,6 +182,8 @@ pub(crate) fn evaluations(found: &[(&str, &Value)], tables: &Tables<'_>, more: &
             *entry,
             "polars.nth" | "polars.all" | "polars.exclude" | "Expr.exclude" | "Expr.struct.field"
         ) || (*entry == "polars.col" && !reads_one_column(arguments))
+            || (matches!(*entry, "polars.first" | "polars.last")
+                && bodies::names_several(arguments))
             || EACH_COLUMN
                 .iter()
                 .any(|(step, argument)| step == entry && arguments.get(argument).is_some())

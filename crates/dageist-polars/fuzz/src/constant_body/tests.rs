@@ -227,17 +227,498 @@ fn when(predicate: Value, truthy: Value, falsy: Option<Value>) -> Value {
     )
 }
 
+/// The root `element` followed by the aggregation `aggregation` and by the call of `entry` given
+/// `argument` as `other`.
+fn compared(aggregation: &str, entry: &str, argument: Value) -> Value {
+    body(
+        the_element(),
+        vec![method(aggregation), taking(entry, "other", argument)],
+    )
+}
+
+fn null() -> Value {
+    body(literal(json!({ "boolean": null })), Vec::new())
+}
+
+/// `lit(number, dtype)`.
+fn typed(number: Value, dtype: &str) -> Value {
+    body(
+        call(
+            "polars.lit",
+            json!({ "value": number, "dtype": { "dtype": dtype } }),
+        ),
+        Vec::new(),
+    )
+}
+
+/// `element()` followed by `aggregation` and `is_between(lower, upper)`.
+fn between(aggregation: &str, lower: Value, upper: Value) -> Value {
+    body(
+        the_element(),
+        vec![
+            method(aggregation),
+            call(
+                "Expr.is_between",
+                json!({ "lower_bound": lower, "upper_bound": upper }),
+            ),
+        ],
+    )
+}
+
+/// `entry` given `exclude('l')`, which leaves it no column in a body.
+fn of_no_column(entry: &str) -> Value {
+    let excluded = body(
+        call("polars.exclude", json!({ "columns": { "columns": ["l"] } })),
+        Vec::new(),
+    );
+    body(call(entry, json!({ "exprs": excluded })), Vec::new())
+}
+
+/// The bodies that Polars puts a literal in the place of, each in a `select` of two lists giving
+/// one value for each element.
+#[test]
+fn each_form_that_polars_makes_a_literal_of_is_held_back() {
+    let sum = || body(the_element(), vec![method("Expr.sum")]);
+    let equals_null = || compared("Expr.sum", "Expr.eq", null());
+    let largest = || typed(json!({ "integer": u64::MAX }), "UInt64");
+    let cases = [
+        // A comparison of a scalar with a null literal.
+        ("sum == null", equals_null()),
+        (
+            "null == sum",
+            body(
+                literal(json!({ "boolean": null })),
+                vec![taking("Expr.eq", "other", sum())],
+            ),
+        ),
+        ("first < null", compared("Expr.first", "Expr.lt", null())),
+        (
+            "len() == null",
+            body(
+                method("polars.len"),
+                vec![taking("Expr.eq", "other", null())],
+            ),
+        ),
+        (
+            "lit(1).sum() == null",
+            body(
+                one(),
+                vec![method("Expr.sum"), taking("Expr.eq", "other", null())],
+            ),
+        ),
+        (
+            "(sum == null).not()",
+            body(
+                the_element(),
+                vec![
+                    method("Expr.sum"),
+                    taking("Expr.eq", "other", null()),
+                    method("Expr.not_"),
+                ],
+            ),
+        ),
+        (
+            "any_horizontal(sum == null)",
+            body(
+                call("polars.any_horizontal", json!({ "exprs": equals_null() })),
+                Vec::new(),
+            ),
+        ),
+        // A horizontal function of the Booleans that a selector leaves no column.
+        (
+            "any_horizontal(exclude('l'))",
+            of_no_column("polars.any_horizontal"),
+        ),
+        (
+            "all_horizontal(exclude('l'))",
+            of_no_column("polars.all_horizontal"),
+        ),
+        // With `eq_missing` and `ne_missing`, with a literal that no value of the dtype equals.
+        (
+            "sum.eq_missing(2^64 - 1)",
+            compared("Expr.sum", "Expr.eq_missing", largest()),
+        ),
+        (
+            "count.eq_missing(-1)",
+            compared("Expr.count", "Expr.eq_missing", integer_literal(-1)),
+        ),
+        (
+            "n_unique.ne_missing(-1)",
+            compared("Expr.n_unique", "Expr.ne_missing", integer_literal(-1)),
+        ),
+        (
+            "sum.eq_missing(1.5)",
+            compared(
+                "Expr.sum",
+                "Expr.eq_missing",
+                body(literal(json!({ "float": 1.5 })), Vec::new()),
+            ),
+        ),
+        // `is_between` with a null bound.
+        (
+            "sum.is_between(0, null)",
+            between("Expr.sum", integer_literal(0), null()),
+        ),
+        (
+            "max.is_between(null, null)",
+            between("Expr.max", null(), null()),
+        ),
+        // A comparison of a count that no comparison can fail.
+        (
+            "element().len() >= 0",
+            compared("Expr.len", "Expr.ge", integer_literal(0)),
+        ),
+        (
+            "0 <= element().null_count()",
+            body(
+                literal(json!({ "integer": 0 })),
+                vec![taking(
+                    "Expr.le",
+                    "other",
+                    body(the_element(), vec![method("Expr.null_count")]),
+                )],
+            ),
+        ),
+        (
+            "element().len().name.suffix('n') != -1",
+            body(
+                the_element(),
+                vec![
+                    method("Expr.len"),
+                    taking("Expr.name.suffix", "suffix", json!({ "string": "n" })),
+                    taking("Expr.ne", "other", integer_literal(-1)),
+                ],
+            ),
+        ),
+        // The bounds of a dtype.
+        (
+            "element().sum().lower_bound()",
+            body(
+                the_element(),
+                vec![method("Expr.sum"), method("Expr.lower_bound")],
+            ),
+        ),
+        (
+            "element().upper_bound()",
+            body(the_element(), vec![method("Expr.upper_bound")]),
+        ),
+    ];
+    for (label, constant) in cases {
+        assert!(held(&in_a_group(aggregated(constant))), "{label}");
+    }
+}
+
+/// A call with a body after a list or an array that literals make gives as many values as they
+/// do, whatever its body reads, so Polars makes one value for each element of the outer body.
+#[test]
+fn a_call_with_a_body_after_a_constant_value_is_held_back() {
+    let pair = || literal(json!({ "list": [{ "integer": 1 }, { "integer": 2 }] }));
+    let listed = || body(pair(), Vec::new());
+    let of_the_element = || element();
+    let summed = || body(the_element(), vec![method("Expr.sum")]);
+    let not_null = body(the_element(), vec![method("Expr.is_not_null")]);
+    let joined = |entry: &str, arguments: Value| body(call(entry, arguments), Vec::new());
+    let beside = |count: usize| {
+        let mut arguments = json!({ "exprs": integer_literal(1) });
+        if count == 2 {
+            arguments["more_exprs"] = many(vec![integer_literal(1)]);
+        }
+        arguments
+    };
+    let cases = [
+        (
+            "lit([1, 2]).list.eval(element())",
+            evaluating(listed(), "Expr.list.eval", of_the_element()),
+        ),
+        (
+            "lit([1, 2]).list.eval(element().sum())",
+            evaluating(listed(), "Expr.list.eval", summed()),
+        ),
+        (
+            "lit([1, 2]).list.agg(element().sum())",
+            evaluating(listed(), "Expr.list.agg", summed()),
+        ),
+        (
+            "lit([1, 2]).list.filter(element().is_not_null())",
+            evaluating(listed(), "Expr.list.filter", not_null),
+        ),
+        (
+            "concat_list(lit(1)).list.eval(element())",
+            evaluating(
+                joined("polars.concat_list", beside(1)),
+                "Expr.list.eval",
+                of_the_element(),
+            ),
+        ),
+        (
+            "lit([1, 2]).list.agg(element().sum()) + lit(1)",
+            then(
+                evaluating(listed(), "Expr.list.agg", summed()),
+                [taking("Expr.add", "other", integer_literal(1))],
+            ),
+        ),
+        (
+            "concat_arr(lit(1)).arr.eval(element())",
+            evaluating(
+                joined("polars.concat_arr", beside(1)),
+                "Expr.arr.eval",
+                of_the_element(),
+            ),
+        ),
+        (
+            "concat_arr(lit(1), lit(1)).arr.agg(element().sum())",
+            evaluating(
+                joined("polars.concat_arr", beside(2)),
+                "Expr.arr.agg",
+                summed(),
+            ),
+        ),
+    ];
+    for (label, constant) in cases {
+        assert!(held(&in_a_group(aggregated(constant))), "{label}");
+    }
+    // The value that the call follows reads the element, so the call varies.
+    let of_the_element = evaluating(body(the_element(), Vec::new()), "Expr.list.eval", summed());
+    assert!(!held(&in_a_group(aggregated(of_the_element))));
+}
+
+/// `lit(1)` and `other` as the inputs of `entry`, a function that takes any number of them.
+fn beside_one(entry: &str, other: Value) -> Value {
+    body(
+        call(
+            entry,
+            json!({ "exprs": integer_literal(1), "more_exprs": many(vec![other]) }),
+        ),
+        Vec::new(),
+    )
+}
+
+/// The root `entry` given `arguments`, alone.
+fn root(entry: &str, arguments: Value) -> Value {
+    body(call(entry, arguments), Vec::new())
+}
+
+fn named_columns(names: &[&str]) -> Value {
+    json!({ "columns": names })
+}
+
+/// `element()` followed by `entry` given `arguments`, and by `sum`.
+fn summed_after(entry: &str, arguments: Value) -> Value {
+    body(
+        the_element(),
+        vec![call(entry, arguments), method("Expr.sum")],
+    )
+}
+
+/// A selector of no column: `exclude('^.*$')`.
+fn no_column() -> Value {
+    root(
+        "polars.exclude",
+        json!({ "columns": named_columns(&["^.*$"]) }),
+    )
+}
+
+/// Each body below can be left with `lit(1)`, for Polars drops what a selector of no column
+/// stands in.
+#[test]
+fn a_body_that_polars_can_drop_a_part_of_is_held_back() {
+    let summed = || body(the_element(), vec![method("Expr.sum")]);
+    let field = |arguments: Value| summed_after("Expr.struct.field", arguments);
+    let nth = |arguments: Value| root("polars.nth", arguments);
+    let others = [
+        ("exclude('^.*$')", no_column()),
+        (
+            "element().sum() + exclude('^.*$').sum()",
+            body(
+                the_element(),
+                vec![
+                    method("Expr.sum"),
+                    taking(
+                        "Expr.add",
+                        "other",
+                        body(no_column(), vec![method("Expr.sum")]),
+                    ),
+                ],
+            ),
+        ),
+        (
+            "element().filter(exclude('^.*$')).sum()",
+            summed_after("Expr.filter", json!({ "predicate": no_column() })),
+        ),
+        (
+            "element().sort_by(exclude('^.*$')).sum()",
+            summed_after("Expr.sort_by", json!({ "by": no_column() })),
+        ),
+        (
+            "when(exclude('^.*$')).then(element().sum())",
+            when(no_column(), summed(), Some(integer_literal(0))),
+        ),
+        (
+            "corr(exclude('^.*$'), element())",
+            root("polars.corr", json!({ "a": no_column(), "b": element() })),
+        ),
+        (
+            "element().list.eval(exclude('^.*$')).sum()",
+            body(
+                evaluating(
+                    body(the_element(), Vec::new()),
+                    "Expr.list.eval",
+                    no_column(),
+                ),
+                Vec::new(),
+            ),
+        ),
+        (
+            "element().struct.field('^z$').sum()",
+            field(json!({ "name": { "field": "^z$" } })),
+        ),
+        (
+            "element().struct.field('a', 'b').sum()",
+            field(json!({ "name": { "field": "a" }, "more_names": { "fields": ["b"] } })),
+        ),
+        (
+            "element().struct.unnest().sum()",
+            summed_after("Expr.struct.unnest", json!({})),
+        ),
+        (
+            "col('^z$')",
+            root("polars.col", json!({ "name": named_columns(&["^z$"]) })),
+        ),
+        (
+            "col('*')",
+            root("polars.col", json!({ "name": named_columns(&["*"]) })),
+        ),
+        (
+            "col([])",
+            root("polars.col", json!({ "name": named_columns(&[]) })),
+        ),
+        (
+            "col('k', 'l')",
+            root(
+                "polars.col",
+                json!({
+                    "name": named_columns(&["k"]),
+                    "more_names": { "list": [named_columns(&["l"])] },
+                }),
+            ),
+        ),
+        (
+            "element().sum() + exclude('k')",
+            body(
+                the_element(),
+                vec![
+                    method("Expr.sum"),
+                    taking(
+                        "Expr.add",
+                        "other",
+                        root(
+                            "polars.exclude",
+                            json!({ "columns": named_columns(&["k"]) }),
+                        ),
+                    ),
+                ],
+            ),
+        ),
+        (
+            "element().sum() + all()",
+            body(
+                the_element(),
+                vec![
+                    method("Expr.sum"),
+                    taking("Expr.add", "other", root("polars.all", json!({}))),
+                ],
+            ),
+        ),
+        (
+            "first('^z$')",
+            root(
+                "polars.first",
+                json!({ "columns": named_columns(&["^z$"]) }),
+            ),
+        ),
+        (
+            "first().exclude('k')",
+            body(
+                call("polars.first", json!({})),
+                vec![call(
+                    "Expr.exclude",
+                    json!({ "columns": named_columns(&["k"]) }),
+                )],
+            ),
+        ),
+        (
+            "nth(9, strict=False)",
+            nth(
+                json!({ "indices": { "list": [{ "integer": 9 }] }, "strict": { "boolean": false } }),
+            ),
+        ),
+        ("nth()", nth(json!({ "indices": { "list": [] } }))),
+    ];
+    for (label, other) in others {
+        let constant = beside_one("polars.coalesce", other);
+        assert!(held(&in_a_group(aggregated(constant))), "{label}");
+    }
+    // Each function that takes any number of inputs drops one that is no column.
+    for entry in [
+        "polars.concat_list",
+        "polars.list",
+        "polars.sum_horizontal",
+        "polars.min_horizontal",
+        "polars.max_horizontal",
+        "polars.struct",
+        "polars.concat_str",
+        "polars.concat_arr",
+        "polars.any_horizontal",
+        "polars.all_horizontal",
+    ] {
+        let constant = beside_one(entry, no_column());
+        assert!(held(&in_a_group(aggregated(constant))), "{entry}");
+    }
+    let concatenated = body(
+        literal(json!({ "list": [{ "integer": 1 }] })),
+        vec![taking("Expr.list.concat", "other", no_column())],
+    );
+    assert!(held(&in_a_group(aggregated(concatenated))));
+}
+
+/// Nothing is dropped of a body that selects by one plain name or one index.
+#[test]
+fn a_body_that_polars_drops_no_part_of_is_not_held_back() {
+    let summed = || body(the_element(), vec![method("Expr.sum")]);
+    let others = [
+        ("element().sum()", summed()),
+        (
+            "element().struct.field('a').sum()",
+            summed_after("Expr.struct.field", json!({ "name": { "field": "a" } })),
+        ),
+        ("col('k')", column("k")),
+        (
+            "col('')",
+            root("polars.col", json!({ "name": named_columns(&[""]) })),
+        ),
+        (
+            "nth(0)",
+            root(
+                "polars.nth",
+                json!({ "indices": { "list": [{ "integer": 0 }] } }),
+            ),
+        ),
+        ("first()", root("polars.first", json!({}))),
+        (
+            "last('k')",
+            root("polars.last", json!({ "columns": named_columns(&["k"]) })),
+        ),
+    ];
+    for (label, other) in others {
+        let varying = beside_one("polars.coalesce", other);
+        assert!(!held(&in_a_group(aggregated(varying))), "{label}");
+    }
+    let listed = beside_one("polars.concat_list", element());
+    assert!(!held(&in_a_group(aggregated(listed))));
+}
+
 #[test]
 fn a_body_that_polars_can_make_of_no_value_of_the_sub_list_is_held_back() {
-    let sum_of_one = || body(one(), vec![method("Expr.sum")]);
-    let positive = || {
-        vec![
-            method("Expr.sum"),
-            taking("Expr.gt", "other", integer_literal(0)),
-        ]
-    };
-    let no = || body(literal(json!({ "boolean": false })), Vec::new());
-    let yes = || body(literal(json!({ "boolean": true })), Vec::new());
     let cases = [
         ("lit(1)", integer_literal(1)),
         (
@@ -254,13 +735,6 @@ fn a_body_that_polars_can_make_of_no_value_of_the_sub_list_is_held_back() {
             body(method("polars.len"), vec![method("Expr.lower_bound")]),
         ),
         (
-            "element().sum().upper_bound()",
-            body(
-                the_element(),
-                vec![method("Expr.sum"), method("Expr.upper_bound")],
-            ),
-        ),
-        (
             "element().lower_bound() + lit(1)",
             body(
                 the_element(),
@@ -270,74 +744,47 @@ fn a_body_that_polars_can_make_of_no_value_of_the_sub_list_is_held_back() {
                 ],
             ),
         ),
-        // Polars folds `x & False` and `x | True` of a scalar `x` into the literal.
+        // A comparison is held back whatever it is compared with.
+        (
+            "element() > 1",
+            body(
+                the_element(),
+                vec![taking("Expr.gt", "other", integer_literal(1))],
+            ),
+        ),
+        (
+            "element().len().cast(Int64) > 0",
+            body(
+                the_element(),
+                vec![
+                    method("Expr.len"),
+                    taking("Expr.cast", "dtype", json!({ "dtype": "Int64" })),
+                    taking("Expr.gt", "other", integer_literal(0)),
+                ],
+            ),
+        ),
         (
             "(element().sum() > 0) & lit(False)",
-            body(the_element(), {
-                let mut methods = positive();
-                methods.push(taking("Expr.and_", "other", no()));
-                methods
-            }),
-        ),
-        (
-            "(element().sum() > 0) | lit(True)",
-            body(the_element(), {
-                let mut methods = positive();
-                methods.push(taking("Expr.or_", "other", yes()));
-                methods
-            }),
-        ),
-        // And a comparison of a count that no count can fail.
-        (
-            "element().len() > lit(-1)",
             body(
                 the_element(),
                 vec![
-                    method("Expr.len"),
-                    taking("Expr.gt", "other", integer_literal(-1)),
+                    method("Expr.sum"),
+                    taking("Expr.gt", "other", integer_literal(0)),
+                    taking(
+                        "Expr.and_",
+                        "other",
+                        body(literal(json!({ "boolean": false })), Vec::new()),
+                    ),
                 ],
             ),
         ),
         (
-            "lit(0) <= element().null_count()",
-            body(
-                literal(json!({ "integer": 0 })),
-                vec![taking(
-                    "Expr.le",
-                    "other",
-                    body(the_element(), vec![method("Expr.null_count")]),
-                )],
-            ),
-        ),
-        (
-            "element().len().alias('n') >= lit(0)",
-            body(
-                the_element(),
-                vec![
-                    method("Expr.len"),
-                    taking("Expr.alias", "name", json!({ "string": "n" })),
-                    taking("Expr.ge", "other", integer_literal(0)),
-                ],
-            ),
-        ),
-        // Polars drops the branch that a literal predicate does not take.
-        (
-            "when(lit(True)).then(lit(1)).otherwise(lit(1).sum())",
-            when(yes(), integer_literal(1), Some(sum_of_one())),
-        ),
-        // And the predicate of a condition whose branches are one.
-        (
-            "when(element().sum() > 0).then(lit(1)).otherwise(lit(1))",
+            "when(lit(True)).then(lit(1))",
             when(
-                body(the_element(), positive()),
+                body(literal(json!({ "boolean": true })), Vec::new()),
                 integer_literal(1),
-                Some(integer_literal(1)),
+                None,
             ),
-        ),
-        // With no `otherwise`, the other branch is a null literal.
-        (
-            "when(lit(False)).then(element().sum())",
-            when(no(), body(the_element(), vec![method("Expr.sum")]), None),
         ),
         (
             "a connected value",
@@ -354,6 +801,7 @@ fn a_body_that_polars_can_make_of_no_value_of_the_sub_list_is_held_back() {
 fn a_body_that_reads_the_sub_list_or_aggregates_is_not_held_back() {
     let summed = || body(one(), vec![method("Expr.sum")]);
     let of_the_element = || element();
+    let aggregate = |entry: &str| body(the_element(), vec![method(entry)]);
     let cases = [
         ("len()", body(method("polars.len"), Vec::new())),
         ("lit(1).sum()", summed()),
@@ -387,20 +835,34 @@ fn a_body_that_reads_the_sub_list_or_aggregates_is_not_held_back() {
             body(one(), vec![taking("Expr.add", "other", of_the_element())]),
         ),
         (
-            "struct(element(), lit(1))",
+            "struct(lit(1), element())",
             body(
                 call(
                     "polars.struct",
-                    json!({ "exprs": of_the_element(), "more_exprs": many(vec![integer_literal(1)]) }),
+                    json!({ "exprs": integer_literal(1), "more_exprs": many(vec![of_the_element()]) }),
                 ),
                 Vec::new(),
             ),
         ),
+        // A comparison of two values that vary.
         (
-            "element() > lit(1)",
+            "element().len() > element().sum()",
+            compared("Expr.len", "Expr.gt", aggregate("Expr.sum")),
+        ),
+        (
+            "element().sum().is_between(element().min(), element().max())",
+            between("Expr.sum", aggregate("Expr.min"), aggregate("Expr.max")),
+        ),
+        // An aggregation of a literal that Polars makes of a comparison.
+        (
+            "(element().sum() == null).sum()",
             body(
                 the_element(),
-                vec![taking("Expr.gt", "other", integer_literal(1))],
+                vec![
+                    method("Expr.sum"),
+                    taking("Expr.eq", "other", null()),
+                    method("Expr.sum"),
+                ],
             ),
         ),
         (
@@ -418,21 +880,18 @@ fn a_body_that_reads_the_sub_list_or_aggregates_is_not_held_back() {
             ),
         ),
         (
-            "when(element().is_null()).then(lit(1).sum()).otherwise(element())",
+            "when(lit(True)).then(lit(1)).otherwise(lit(1).sum())",
             when(
-                body(the_element(), vec![method("Expr.is_null")]),
-                summed(),
-                Some(of_the_element()),
+                body(literal(json!({ "boolean": true })), Vec::new()),
+                integer_literal(1),
+                Some(summed()),
             ),
         ),
         (
-            "when(element() > 1).then(element())",
+            "when(element().is_null()).then(lit(1))",
             when(
-                body(
-                    the_element(),
-                    vec![taking("Expr.gt", "other", integer_literal(1))],
-                ),
-                of_the_element(),
+                body(the_element(), vec![method("Expr.is_null")]),
+                integer_literal(1),
                 None,
             ),
         ),

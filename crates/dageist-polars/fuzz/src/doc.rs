@@ -233,7 +233,7 @@ pub const MOST_RANGE_VALUES: u128 = 100_000;
 /// The words of why a case is not asked: it holds a range for each row, or a range or a repeat in
 /// a body, that can make more than [`MOST_RANGE_VALUES`] values, or one whose size the guard
 /// cannot read.
-pub const RANGE_NOT_ASKED: &str = "Polars makes the values of a range or a repeat at once and refuses no size first, so a document whose ranges for each row, or whose ranges and repeats in bodies, can make more than 100,000 values, or have a size the guard cannot read, is no cell to run";
+pub const RANGE_NOT_ASKED: &str = "Polars makes the values of a range or a repeat at once and refuses no size first, so a document whose ranges for each row can make more than 100,000 values, counted with the ranges and repeats in its bodies, or have a size the guard cannot read, is no cell to run";
 
 /// The most values, characters or fields that the calls of `repeat_by` of one case may make, as
 /// [`repeat_size`](crate::repeat_size) counts them.
