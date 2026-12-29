@@ -1,5 +1,5 @@
-//! The size of what `rolling` and `group_by_dynamic` of a table make, read before Polars is asked
-//! of a case that holds one.
+//! The size of what `rolling` and `group_by_dynamic` of a table and `Expr.rolling` make, read
+//! before Polars is asked of a case that holds one.
 //!
 //! `rolling` makes one window for each row, so its windows hold at most the rows times the rows.
 //! `group_by_dynamic` makes the windows that the span of the index, `every`, `period` and `offset`
@@ -23,16 +23,41 @@
 //!   either direction: a `Date` is read in microseconds, a `Datetime` in its time unit and an
 //!   integer as it is;
 //! - for `rolling`, the rows times the rows are more than [`MOST_ROWS_IN_WINDOWS`];
+//! - for `rolling`, the `period` is below one time unit of the index, or its amounts or those of
+//!   the `offset` are ones an `i64` does not hold, and `closed` is neither `left`, `right` nor
+//!   `both`: Polars takes such a `period`, and a window closed on neither side can then end before
+//!   it begins, so that its length wraps;
 //! - for `group_by_dynamic`, `every` is zero, or zero in the time unit of the index;
 //! - for `group_by_dynamic`, the windows of a group, `(span + period + |offset|) / every + 2`, are
 //!   more than [`MOST_WINDOWS`], or the rows times the windows that hold one row, at most `period /
 //!   every + 2`, are more than [`MOST_ROWS_IN_WINDOWS`];
-//! - a duration whose amounts an `i64` does not hold;
+//! - for `group_by_dynamic`, a duration whose amounts an `i64` does not hold;
 //! - a document of more than one step, because a step before the grouping can make any table.
+//!
+//! # `Expr.rolling`
+//!
+//! `Expr.rolling` makes a window for each row, once for each window of each `rolling` in whose
+//! receiver it stands. Its case is held back where the windows of its calls, each of at most the
+//! rows and counted in each window of a grouping, hold more than [`MOST_ROWS_IN_WINDOWS`] rows
+//! together. It is also held back where any of these holds:
+//!
+//! - on groups, the `period` is zero, negative or below one time unit of the index, as Polars
+//!   computes it there, whatever the receiver is. A time unit beside an integer index and `i`
+//!   beside a temporal one are computed, not refused. The calls are on groups in a document that
+//!   groups, has a window, a `pivot`, a `join_where` or a body of a list, an array or a struct, and
+//!   in the receiver of another `rolling`;
+//! - on a whole table, the `period` is below one time unit of the index and `closed` is neither
+//!   `left`, `right` nor `both`. What Polars refuses there before it makes a window is asked;
+//! - the index holds a value near the end of `Int64`, as for the steps, or the `period` and the
+//!   `offset` reach [`NEAR_THE_END`] together;
+//! - a duration whose amounts an `i64` does not hold, or an argument that the guard cannot read, an
+//!   `index_column` that is not the name of one column among them;
+//! - in a `join_where`, an index column that no table holds by its name;
+//! - a document of more than one step, or of a query that starts elsewhere than on its table.
 //!
 //! The guards of the ranges for each row, of `repeat_by`, of the shapes, of the samples and of
 //! `extend_constant` count an expression once for each window too ([`windows`] and
-//! [`dynamic_windows`]).
+//! [`evaluation_windows`]).
 //!
 //! Polars skips the windows that hold no row, so the start that a weekday of `start_by` gives,
 //! which can be many windows before the first row beside an integer index, makes nothing of its
@@ -51,24 +76,35 @@ use crate::judge::{Case, Connections};
 use crate::range_size;
 use crate::sample::{fragments, is_one_step};
 
+mod expression;
+
 /// The step that makes a window for each row.
 const ROLLING: &str = "LazyFrame.rolling";
 
 /// The step that makes windows at each `every` of the index.
 const DYNAMIC: &str = "LazyFrame.group_by_dynamic";
 
+/// The method that makes a window for each row of an expression.
+const EXPRESSION: &str = "Expr.rolling";
+
 /// The entries that group a table by windows over an index.
 const WINDOW_GROUPINGS: [&str; 2] = [ROLLING, DYNAMIC];
+
+/// The calls that make windows over an index.
+const WINDOWED: [&str; 3] = [ROLLING, DYNAMIC, EXPRESSION];
 
 /// The largest magnitude of an index value, in the `i64` space of the windows, that the guard asks:
 /// past it, the bounds of a window leave `Int64`.
 const NEAR_THE_END: i128 = 1 << 62;
 
-/// Whether `text` may name a window grouping, which a string that cannot be read is held back for:
-/// it holds one of their names, or a backslash followed by `u`, with which the document reader
-/// decodes the name of an entry that this scan cannot.
+/// Whether `text` may name a call that makes windows, which a string that cannot be read is held
+/// back for: it holds the name of a window grouping or `Expr.rolling` and its closing quote, which
+/// tells it from the methods such as `Expr.rolling_sum`, or a backslash followed by `u`, with which
+/// the document reader decodes the name of an entry that this scan cannot.
 fn may_name_a_window(text: &str) -> bool {
-    WINDOW_GROUPINGS.iter().any(|entry| text.contains(entry)) || text.contains("\\u")
+    WINDOW_GROUPINGS.iter().any(|entry| text.contains(entry))
+        || text.contains("Expr.rolling\"")
+        || text.contains("\\u")
 }
 
 /// What a duration string is to the guard.
@@ -136,7 +172,9 @@ fn space(entry: &str, dtype: &DataType) -> Option<Space> {
         DataType::Date => Some(Space::Temporal(TimeUnit::Microseconds)),
         DataType::Datetime(unit, _) => Some(Space::Temporal(*unit)),
         DataType::Int32 | DataType::Int64 => Some(Space::Counted),
-        DataType::UInt32 | DataType::UInt64 if entry == ROLLING => Some(Space::Counted),
+        DataType::UInt32 | DataType::UInt64 if entry == ROLLING || entry == EXPRESSION => {
+            Some(Space::Counted)
+        }
         _ => None,
     }
 }
@@ -198,6 +236,35 @@ fn given<'a>(arguments: &'a Value, parameter: &str) -> Option<&'a str> {
     arguments.get(parameter)?.get("duration")?.as_str()
 }
 
+/// Whether a window of `rolling` of a table given `arguments`, beside an index of `space`, can end
+/// before it begins: the `period` is below one time unit of the index, which Polars takes, and
+/// `closed` is neither `left`, `right` nor `both`.
+fn windows_can_end_before_they_begin(arguments: &Value, space: Space) -> bool {
+    let closed = arguments.get("closed").map_or(Some("right"), |closed| {
+        closed.get("choice").and_then(Value::as_str)
+    });
+    if matches!(closed, Some("left" | "right" | "both")) {
+        return false;
+    }
+    // A step with no `period` is one that Polars is not asked to build.
+    let Some(period) = given(arguments, "period") else {
+        return false;
+    };
+    // With no `offset` it is the negated `period`, which Polars refuses or takes as it does that.
+    let offset = given(arguments, "offset").unwrap_or(period);
+    match (read_duration(period), read_duration(offset)) {
+        (Read::Refused, _) | (_, Read::Refused) => false,
+        (Read::Duration(period), Read::Duration(offset)) => {
+            let refused = period.negative()
+                || period.is_zero()
+                || space.refuses(&period)
+                || space.refuses(&offset);
+            !refused && period.duration(space.unit()) == 0
+        }
+        _ => true,
+    }
+}
+
 /// The windows that the grouping `entry` given `arguments` makes of `table` in one group, at most,
 /// or `None` where they cannot be bounded. A step that Polars refuses before it makes a window
 /// makes one.
@@ -221,6 +288,9 @@ fn counted(entry: &str, arguments: &Value, table: &DataFrame) -> Option<u128> {
     };
     let ends = ends(index, space).ok()?;
     if entry == ROLLING {
+        if windows_can_end_before_they_begin(arguments, space) {
+            return None;
+        }
         return (rows.saturating_mul(rows) <= MOST_ROWS_IN_WINDOWS).then_some(rows);
     }
     // A duration that is not given takes what Python gives it: `every` must be given, `period` is
@@ -270,7 +340,7 @@ fn counted(entry: &str, arguments: &Value, table: &DataFrame) -> Option<u128> {
 /// The windows that the window grouping among the calls `found` makes in one group of the first of
 /// `tables`, at most: 1 where there is none. `None` where they cannot be bounded, as where there is
 /// more than one window grouping.
-pub(crate) fn windows(found: &[(&str, &Value)], tables: &[&DataFrame]) -> Option<u128> {
+fn grouping_windows(found: &[(&str, &Value)], tables: &[&DataFrame]) -> Option<u128> {
     let mut groupings = found
         .iter()
         .filter(|(entry, _)| WINDOW_GROUPINGS.contains(entry));
@@ -284,36 +354,74 @@ pub(crate) fn windows(found: &[(&str, &Value)], tables: &[&DataFrame]) -> Option
     Some(counted(entry, arguments, table)?.max(1))
 }
 
-/// The same for `group_by_dynamic` alone, whose windows are no rows of a table: the guards count
-/// the windows of `rolling` as one for each element, by the list of the calls under which an
-/// expression is evaluated many times.
-pub(crate) fn dynamic_windows(found: &[(&str, &Value)], tables: &[&DataFrame]) -> Option<u128> {
-    if found.iter().any(|(entry, _)| *entry == DYNAMIC) {
-        windows(found, tables)
-    } else {
-        Some(1)
-    }
+/// Every call of the fragments `read`.
+fn calls_in(read: &[Value]) -> Vec<(&str, &Value)> {
+    let mut found = Vec::new();
+    read.iter()
+        .for_each(|parsed| range_size::calls(parsed, &mut found));
+    found
 }
 
-/// Whether the document `text`, run on `tables` and with `lists` connected, holds a window grouping
-/// that can make more windows than the grids and the campaigns ask of Polars. It asks no Polars of
-/// the step.
+/// The windows in which the document whose fragments are `read` can evaluate a call, at most: those
+/// of its window grouping on `tables`, each with those of its calls of `Expr.rolling`, and 1 where
+/// it has none. `None` where they cannot be bounded.
+pub(crate) fn windows(read: &[Value], tables: &[&DataFrame]) -> Option<u128> {
+    let found = calls_in(read);
+    let grouping = grouping_windows(&found, tables)?;
+    let expression = expression::windows(read, &found, tables)?;
+    Some(grouping.saturating_mul(expression.made.max(1)))
+}
+
+/// The factor that the windows of the document whose fragments are `read` put on the evaluations
+/// that [`range_size::evaluations`] counts on `tables`, or `None` where they cannot be bounded.
+/// Those evaluations hold one level of the windows of `rolling`, of the table or of an expression,
+/// and none of `group_by_dynamic`: so the factor is the windows of a `group_by_dynamic`, and the
+/// windows of the calls of `Expr.rolling` beyond the first level.
+pub(crate) fn evaluation_windows(read: &[Value], tables: &[&DataFrame]) -> Option<u128> {
+    let found = calls_in(read);
+    let holds = |entry: &str| found.iter().any(|(called, _)| *called == entry);
+    let dynamic = if holds(DYNAMIC) {
+        grouping_windows(&found, tables)?
+    } else {
+        1
+    };
+    let expression = expression::windows(read, &found, tables)?;
+    let further = if expression.made == 0 {
+        1
+    } else if holds(ROLLING) {
+        expression.made
+    } else {
+        (expression.made / expression.rows).max(1)
+    };
+    Some(dynamic.saturating_mul(further))
+}
+
+/// Whether the document `text`, run on `tables` and with `lists` connected, holds windows that can
+/// wrap, or can be more than the grids and the campaigns ask of Polars. It asks no Polars of the
+/// step.
 #[must_use]
 pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], _lists: &[&Series]) -> bool {
     let (read, unread) = fragments(text);
     if unread && may_name_a_window(text) {
         return true;
     }
-    let mut found = Vec::new();
-    read.iter()
-        .for_each(|parsed| range_size::calls(parsed, &mut found));
-    if !found
-        .iter()
-        .any(|(entry, _)| WINDOW_GROUPINGS.contains(entry))
-    {
+    let found = calls_in(&read);
+    if !found.iter().any(|(entry, _)| WINDOWED.contains(entry)) {
         return false;
     }
-    !is_one_step(text) || windows(&found, tables).is_none()
+    if !is_one_step(text) {
+        return true;
+    }
+    let (Some(grouping), Some(expression)) = (
+        grouping_windows(&found, tables),
+        expression::windows(&read, &found, tables),
+    ) else {
+        return true;
+    };
+    grouping
+        .saturating_mul(expression.made)
+        .saturating_mul(expression.rows)
+        > MOST_ROWS_IN_WINDOWS
 }
 
 /// The same for the document `text` of a case: the tables are the working one and each connected
@@ -329,10 +437,10 @@ pub fn of_case(case: &Case) -> bool {
     of_connections(&case.document.write(), &case.working, &case.connections)
 }
 
-/// Whether `step` groups by windows.
+/// Whether `step` makes windows over an index: it groups by windows, or it calls `Expr.rolling`.
 #[must_use]
 pub fn groups_by_windows(step: &Step) -> bool {
-    range_size::names(step, &WINDOW_GROUPINGS, may_name_a_window)
+    range_size::names(step, &WINDOWED, may_name_a_window)
 }
 
 /// The same for the one step `step`, run on `working` with `connected` as what it names. What the

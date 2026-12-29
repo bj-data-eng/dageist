@@ -31,8 +31,8 @@
 //!   holds one, which draws all its values at once.
 //! - [`shape_size`] reads the size of the rows that `reshape` and `hist` make before Polars is
 //!   asked of a case that holds one.
-//! - [`window_size`] reads the size of what `rolling` and `group_by_dynamic` of a table make before
-//!   Polars is asked of a case that holds one.
+//! - [`window_size`] reads the size of what `rolling` and `group_by_dynamic` of a table and
+//!   `Expr.rolling` make before Polars is asked of a case that holds one.
 //! - [`write_size`] counts the bytes of the file of a writer and of its compression level before
 //!   Polars is asked of a case that writes one.
 //! - [`timezones`] are the strings a time zone is written as: every name of the zone database the

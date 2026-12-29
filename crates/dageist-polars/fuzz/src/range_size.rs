@@ -26,8 +26,9 @@
 //! that runs an argument on each column, such as the value of `fill_null` ([`EACH_COLUMN`]). A join
 //! evaluates the expression of a key given by `on` on both its tables, so that a document whose
 //! join gives `on` counts twice as many; a key of `left_on` and `right_on` is a call of its own for
-//! each table. The sum of these products over the calls of the document is held to
-//! [`doc::MOST_RANGE_VALUES`].
+//! each table. A `group_by_dynamic` and the calls of `Expr.rolling` multiply each product by their
+//! windows, as [`window_size`](crate::window_size) counts them. The sum of these products over the
+//! calls of the document is held to [`doc::MOST_RANGE_VALUES`].
 //!
 //! Where `datetime_ranges` is given a `time_zone` or a time-zone-aware bound, Polars casts both
 //! bounds to that time zone, so the span is widened by a day at each end. `date_ranges` casts its
@@ -955,8 +956,8 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     let Some(rows) = shape_size::rows_made(&found) else {
         return true;
     };
-    // A dynamic grouping evaluates its expressions once for each window.
-    let Some(windows) = window_size::dynamic_windows(&found, tables) else {
+    // A dynamic grouping and an `Expr.rolling` evaluate their expressions once for each window.
+    let Some(windows) = window_size::evaluation_windows(&read, tables) else {
         return true;
     };
     let tables = Tables::of(tables, lists).paired(&found).widened(rows);

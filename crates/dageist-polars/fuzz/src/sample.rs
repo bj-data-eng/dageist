@@ -27,8 +27,9 @@
 //!   check of the builders under `test-util` holds too;
 //! - the product, over the samples with replacement, of the greater of 1 and the size is more than
 //!   [`doc::MOST_GROWTH_OF_SAMPLES`];
-//! - the document groups a table by windows, and that product times the windows that
-//!   [`window_size`](crate::window_size) counts is more than [`doc::MOST_SAMPLED_IN_WINDOWS`].
+//! - the document groups a table by windows or calls `Expr.rolling`, and that product times the
+//!   windows that [`window_size`](crate::window_size) counts is more than
+//!   [`doc::MOST_SAMPLED_IN_WINDOWS`], or it cannot count them.
 //!
 //! A size is read only as one of these two forms, and every other expression is a size the guard
 //! cannot read:
@@ -353,8 +354,9 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
         }
         growth *= size.unwrap_or(1.0).max(1.0);
     }
-    // In the windows of a grouping, a row is sampled once for each window that holds it.
-    let Some(windows) = window_size::windows(&found, tables) else {
+    // In the windows of a grouping or of an expression, a row is sampled once for each window that
+    // holds it.
+    let Some(windows) = window_size::windows(&read, tables) else {
         return true;
     };
     growth > MOST_GROWTH_OF_SAMPLES
@@ -442,7 +444,7 @@ mod tests {
 
     use super::*;
     use crate::doc::{
-        call, column, column_call, document, expression_from, integer_literal, many, step,
+        call, column, column_call, document, expression_from, integer_literal, many, rolled, step,
     };
 
     /// A table of three rows.
@@ -1195,5 +1197,58 @@ mod tests {
         // `rolling` has a window for each row, and past 316 rows they cannot be bounded.
         let rows = df!("i" => (0..317_i64).collect::<Vec<_>>()).expect("a table");
         assert!(held(&rows, "LazyFrame.rolling", ("period", "1i")));
+    }
+
+    /// `rows` rows of the column `a`, which counts them.
+    fn counting(rows: i64) -> DataFrame {
+        df!("a" => (0..rows).collect::<Vec<_>>()).expect("a table")
+    }
+
+    /// Whether the guard holds the items on `rows` rows: `a.sample(16)` with replacement followed
+    /// by `methods`, and each of `beside`.
+    fn held_in_windows(methods: Vec<Value>, beside: Vec<Value>, rows: i64) -> bool {
+        let mut sampled = vec![call(
+            "Expr.sample",
+            replacing(json!({ "n": integer_literal(16) })),
+        )];
+        sampled.extend(methods);
+        let mut items = vec![expression_from(column_call("a"), sampled)];
+        items.extend(beside);
+        let text = document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(items) }),
+        )]);
+        held(&text, &counting(rows))
+    }
+
+    #[test]
+    fn a_sample_in_the_receiver_of_an_expression_rolling_is_counted_once_for_each_window() {
+        // 16 values in each window: 6,250 windows are 100,000 values.
+        let once = |rows| held_in_windows(vec![rolled("a", "1i")], Vec::new(), rows);
+        assert!(!once(6_250));
+        assert!(once(6_251));
+        // Nested windows multiply: 78 rows make 78 + 78^2 = 6,162 windows, and 79 make 6,320.
+        let nested =
+            |rows| held_in_windows(vec![rolled("a", "1i"), rolled("a", "1i")], Vec::new(), rows);
+        assert!(!nested(78));
+        assert!(nested(79));
+        // Windows beside each other add.
+        let beside = |rows| {
+            let other = expression_from(column_call("a"), vec![rolled("a", "1i")]);
+            held_in_windows(vec![rolled("a", "1i")], vec![other], rows)
+        };
+        assert!(!beside(3_125));
+        assert!(beside(3_126));
+    }
+
+    #[test]
+    fn a_sample_beside_windows_that_cannot_be_read_is_held_back() {
+        let unread = call(
+            "Expr.rolling",
+            json!({ "index_column": { "columns": ["a"] }, "period": { "string": "1i" } }),
+        );
+        assert!(held_in_windows(vec![unread], Vec::new(), 3));
+        assert!(!held_in_windows(vec![rolled("a", "1i")], Vec::new(), 3));
     }
 }

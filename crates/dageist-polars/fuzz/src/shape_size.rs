@@ -24,7 +24,8 @@
 //!
 //! What the calls of a document make together, each evaluated once for each element of the tables
 //! and connected lists, or for each pair of rows of a `join_where`, and more as
-//! [`range_size::evaluations`] counts it, and once for each window of a dynamic grouping, is held
+//! [`range_size::evaluations`] counts it, and times the windows that
+//! [`window_size`](crate::window_size) adds for a dynamic grouping and for `Expr.rolling`, is held
 //! to [`doc::MOST_SHAPED_VALUES`]. A document of more than one step that holds a call that makes
 //! values is held back, because a step before it can make any number of rows. A dimension or a
 //! count that cannot be read is held back, as is a string that may name one of the calls and cannot
@@ -161,8 +162,8 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     if !is_one_step(text) {
         return true;
     }
-    // A dynamic grouping evaluates its expressions once for each window.
-    let Some(windows) = window_size::dynamic_windows(&found, tables) else {
+    // A dynamic grouping and an `Expr.rolling` evaluate their expressions once for each window.
+    let Some(windows) = window_size::evaluation_windows(&read, tables) else {
         return true;
     };
     let tables = Tables::of(tables, lists).paired(&found);

@@ -6,8 +6,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::doc::{
-    call, column, column_call, document, expression_from, integer_literal, many, step,
-    string_literal,
+    call, column, column_call, document, expression_from, integer_literal, many, rolled, step,
+    string_literal, window_grouping,
 };
 
 /// Three rows: `a` of the integers 1, 2 and 3, `n` of the counts 1, 0 and 2, and `s` of strings of
@@ -360,4 +360,63 @@ fn a_repeat_in_a_dynamic_grouping_is_counted_once_for_each_window() {
     assert!(!held("1i", 1_078));
     assert!(held("1i", 1_079));
     assert!(held("0i", 1));
+}
+
+/// `rows` rows of the column `a`, which counts them.
+fn counting(rows: i64) -> DataFrame {
+    df!("a" => (0..rows).collect::<Vec<_>>()).expect("a table")
+}
+
+/// `a.repeat_by(lit(by))` followed by `methods`.
+fn windowed(by: i64, methods: Vec<Value>) -> Value {
+    repeated(column_call("a"), integer_literal(by), methods)
+}
+
+fn held_items(items: Vec<Value>, rows: i64) -> bool {
+    past_what_is_asked(&selecting(items), &[&counting(rows)], &[])
+}
+
+#[test]
+fn a_repeat_in_the_receiver_of_nested_windows_of_an_expression_is_counted_in_each() {
+    // 81 * 10 * 1,000 values of 9 rows, and 100 * 11 * 1,000 of 10.
+    let nested = || vec![windowed(1_000, vec![rolled("a", "1i"), rolled("a", "1i")])];
+    assert!(!held_items(nested(), 9));
+    assert!(held_items(nested(), 10));
+}
+
+#[test]
+fn the_windows_beside_a_repeat_add_to_its_evaluations() {
+    // 100 pairs of 10 rows, in each of two windows: 1,000,000 values of 5,000 a row.
+    let beside = |by: i64| {
+        let other = expression_from(column_call("a"), vec![rolled("a", "1i")]);
+        vec![windowed(by, vec![rolled("a", "1i")]), other]
+    };
+    assert!(!held_items(beside(5_000), 10));
+    assert!(held_items(beside(5_001), 10));
+}
+
+#[test]
+fn a_repeat_in_an_expression_rolling_in_a_rolling_step_is_counted_in_both_windows() {
+    // 10 rows: 1,000 evaluations of 1,000 values each, and 11 rows are 1,331.
+    let text = document(vec![window_grouping(
+        "s",
+        "LazyFrame.rolling",
+        json!({ "index_column": { "columns": ["a"] }, "period": { "duration": "1i" } }),
+        vec![call(
+            "LazyGroupBy.agg",
+            json!({ "aggs": many(vec![windowed(1_000, vec![rolled("a", "1i")])]) }),
+        )],
+    )]);
+    assert!(!past_what_is_asked(&text, &[&counting(10)], &[]));
+    assert!(past_what_is_asked(&text, &[&counting(11)], &[]));
+}
+
+#[test]
+fn a_repeat_beside_windows_that_cannot_be_read_is_held_back() {
+    let unread = call(
+        "Expr.rolling",
+        json!({ "index_column": { "columns": ["a"] }, "period": { "string": "1i" } }),
+    );
+    assert!(held_items(vec![windowed(1, vec![unread])], 3));
+    assert!(!held_items(vec![windowed(1, vec![rolled("a", "1i")])], 3));
 }

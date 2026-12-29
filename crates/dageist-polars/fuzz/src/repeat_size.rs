@@ -20,7 +20,9 @@
 //! counts of the calls are multiplied here and not added. A count of one call can be the values
 //! that another repeated, so the greatest counts of the calls of a document
 //! are multiplied, and the product of the evaluations, those counts and the largest size of one
-//! value is held to [`doc::MOST_REPEATED_VALUES`].
+//! value is held to [`doc::MOST_REPEATED_VALUES`]. A `group_by_dynamic` and the calls of
+//! `Expr.rolling` multiply the evaluations by their windows, as
+//! [`window_size`](crate::window_size) counts them.
 //!
 //! A count is read only as one of these forms, and every other expression is one the guard cannot
 //! read, as is a column that no table holds:
@@ -296,8 +298,8 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     let Some(rows) = shape_size::rows_made(&found) else {
         return true;
     };
-    // A dynamic grouping evaluates its expressions once for each window.
-    let Some(windows) = window_size::dynamic_windows(&found, tables) else {
+    // A dynamic grouping and an `Expr.rolling` evaluate their expressions once for each window.
+    let Some(windows) = window_size::evaluation_windows(&read, tables) else {
         return true;
     };
     let tables = Tables::of(tables, lists).paired(&found).widened(rows);
