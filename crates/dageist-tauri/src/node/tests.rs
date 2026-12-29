@@ -596,7 +596,8 @@ fn a_step_with_something_still_to_be_picked_is_incomplete_at_it_and_the_next_is_
         item["insertionPoints"][0],
         json!({
             "context": { "outer": "select", "nested": null },
-            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
+            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" },
+            "scalarAtSchemaResolution": false
         })
     );
     assert_eq!(

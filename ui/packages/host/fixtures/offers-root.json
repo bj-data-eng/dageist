@@ -6,7 +6,8 @@
     },
     "after": {
       "kind": "root"
-    }
+    },
+    "scalarAtSchemaResolution": false
   },
   "entries": [
     {

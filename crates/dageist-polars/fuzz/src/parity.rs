@@ -129,7 +129,7 @@ use serde_json::Value;
 use dageist_fuzz::grid::{self, Judged};
 
 use crate::fixture_engine;
-use crate::judge::{Case, Depth};
+use crate::judge::{Case, Depth, integer_value};
 
 mod ending;
 mod order;
@@ -905,6 +905,14 @@ impl Worker {
             worker
                 .add_frame(name, name, w)
                 .expect("a table that is connected once");
+        }
+        for (name, value) in case.connections.values() {
+            native
+                .add_parameter(name, integer_value(value))
+                .expect("a value that is connected once");
+            worker
+                .add_parameter(name, integer_value(value))
+                .expect("a value that is connected once");
         }
         for (name, list) in case.connections.lists() {
             let Some(held) = self.prepared(true, &list.clone().into_frame())? else {

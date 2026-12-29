@@ -104,6 +104,7 @@ const AFTER = everyKind<AfterView>()([
 const INSERTION_POINT: InsertionPointRequest = {
   contextPositions: [{ kind: 'outer', name: 'select' }],
   after: { kind: 'root' },
+  scalarAtSchemaResolution: false,
 };
 
 const INSERTION_POINTS: readonly InsertionPointRequest[] = [

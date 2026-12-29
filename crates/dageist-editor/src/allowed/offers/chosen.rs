@@ -27,8 +27,8 @@ pub struct Bins {
 /// measured on columns, do not say of every expression.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct RolledResult<'a> {
-    /// The dtype the call gives, or `None` where the walk does not tell it.
-    pub result: Option<&'a ResultDtype>,
+    /// The dtype the call gives.
+    pub result: &'a ResultDtype,
     /// Whether the call follows a column, as the tables measured it, so that what they say of
     /// how an expression ends there holds.
     pub of_a_column: bool,

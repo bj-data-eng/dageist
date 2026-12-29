@@ -146,6 +146,7 @@ describe('the host that calls the bridge', () => {
     const insertionPoint = {
       contextPositions: [{ kind: 'outer', name: 'select' }],
       after: { kind: 'value', dtype: 'Datetime(us)', resultLength: 'frameLength' },
+      scalarAtSchemaResolution: false,
     } as const;
     bridgeAnswers(() => jsonResponse(offersFixture));
     const offers = await bridgeHost().offersAt(insertionPoint);
@@ -179,6 +180,7 @@ describe('the host that calls the bridge', () => {
     const insertionPoint = {
       contextPositions: [{ kind: 'outer', name: 'select' }],
       after: { kind: 'value', dtype: 'Int64', resultLength: 'frameLength' },
+      scalarAtSchemaResolution: false,
     } as const;
 
     const wraps = await bridgeHost().wrapsAt(insertionPoint);
@@ -209,6 +211,7 @@ describe('the host that calls the bridge', () => {
         insertionPoint: {
           contextPositions: [{ kind: 'outer', name: 'select' }],
           after: { kind: 'value', dtype: 'Datetime(us)', resultLength: 'frameLength' },
+          scalarAtSchemaResolution: false,
         },
       },
     } as const;
@@ -224,6 +227,7 @@ describe('the host that calls the bridge', () => {
     const insertionPoint = {
       contextPositions: [{ kind: 'outer', name: 'select' }],
       after: { kind: 'root' },
+      scalarAtSchemaResolution: false,
     } as const;
     await bridgeHost().offersAt(insertionPoint);
 

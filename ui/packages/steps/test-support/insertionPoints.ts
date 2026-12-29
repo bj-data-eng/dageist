@@ -195,7 +195,11 @@ export function canPick(
       return (
         insertionPoint.after.kind === 'condition' &&
         via !== undefined &&
-        canPick(catalogue, via, { context: insertionPoint.context, after: AT_ROOT })
+        canPick(catalogue, via, {
+          context: insertionPoint.context,
+          after: AT_ROOT,
+          scalarAtSchemaResolution: false,
+        })
       );
     }
     case 'none':

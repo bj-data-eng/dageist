@@ -102,9 +102,9 @@ use crate::graph::{
 use crate::identity::identity_view;
 use crate::node::{node_view, rows_view};
 use crate::offers::{
-    AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, ContextPositionRequest,
-    LiteralTargetRequest, fits_answer, offers_answer, options_view, readings_answer,
-    step_entries_view, wraps_answer,
+    ArgumentRequest, CandidateRequest, ChosenOptionRequest, ContextPositionRequest,
+    InsertionPointRequest, LiteralTargetRequest, fits_answer, offers_answer, options_view,
+    readings_answer, step_entries_view, wraps_answer,
 };
 use crate::sample_table::open_table::OpenTable;
 use crate::sample_table::{
@@ -209,14 +209,6 @@ struct ChooseArguments {
 #[serde(deny_unknown_fields)]
 struct FolderArguments {
     folder: String,
-}
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct OffersArguments {
-    #[serde(rename = "contextPositions")]
-    context_positions: Vec<ContextPositionRequest>,
-    after: AfterRequest,
 }
 
 #[derive(serde::Deserialize)]
@@ -475,18 +467,12 @@ impl Command {
                 )?)
             }
             Self::OffersAt => {
-                let OffersArguments {
-                    context_positions: positions,
-                    after,
-                } = arguments(body)?;
-                json(&offers_answer(&session.workspace, &positions, after)?)
+                let insertion_point: InsertionPointRequest = arguments(body)?;
+                json(&offers_answer(&session.workspace, &insertion_point)?)
             }
             Self::WrapsAt => {
-                let OffersArguments {
-                    context_positions: positions,
-                    after,
-                } = arguments(body)?;
-                json(&wraps_answer(&session.workspace, &positions, after)?)
+                let insertion_point: InsertionPointRequest = arguments(body)?;
+                json(&wraps_answer(&session.workspace, &insertion_point)?)
             }
             Self::CandidateFits => {
                 let FitsArguments {

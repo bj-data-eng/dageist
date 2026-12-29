@@ -180,10 +180,16 @@ export const readContext: Decode<ContextView> = readRecord(
 );
 
 export const readInsertionPoint: Decode<InsertionPointView> = readRecord(
-  ['context', 'after'],
+  ['context', 'after', 'scalarAtSchemaResolution'],
   (properties, path) => ({
     context: readProperty(properties, path, 'context', readContext),
     after: readProperty(properties, path, 'after', readAfter),
+    scalarAtSchemaResolution: readProperty(
+      properties,
+      path,
+      'scalarAtSchemaResolution',
+      readBoolean,
+    ),
   }),
 );
 

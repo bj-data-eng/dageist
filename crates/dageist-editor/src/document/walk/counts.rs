@@ -1369,6 +1369,11 @@ pub(in crate::document) const AGGREGATIONS: [&str; 45] = [
     "polars.len",
 ];
 
+/// Whether `call` holds a constraint, which compares a column with its value.
+pub(super) fn holds_a_constraint(call: &Call) -> bool {
+    matches!(call.argument("constraints"), Some(Value::Pairs(pairs)) if !pairs.is_empty())
+}
+
 /// What the values of a connected list are once they are gathered into one list: a list of their
 /// dtype, which is a scalar. Where the dtype is not one a list of the tables covers, it is not
 /// known.
@@ -1384,6 +1389,7 @@ pub(super) fn imploded(values: Operand) -> Operand {
         dynamic_in_supertype: false,
         gathered_dynamic: false,
         result_length: ResultLength::Scalar,
+        scalar_at_schema_resolution: true,
         count: Count::NotKnown,
         known: values.known && listed.is_some(),
         reliable: values.reliable && listed.is_some(),
@@ -1553,10 +1559,31 @@ pub(super) fn is_counting(call: &Call) -> bool {
     Counting::of(entry, &words).is_some()
 }
 
-/// Whether the first `upto` methods of `expression` give a scalar and no call beside them does not.
-/// This is so where an aggregate among them has only scalar results after it. With `literals`, it
-/// is also so where the root is made of literals. It is also so for a condition whose parts
-/// are scalars.
+/// Whether what stands after `method` is a scalar, where `scalar` says it of what stands before
+/// and `keeps` says whether a method keeps a scalar that it follows. An aggregation gives a scalar
+/// of whatever it follows.
+fn is_scalar_after(scalar: bool, method: &Call, keeps: &impl Fn(&Call) -> bool) -> bool {
+    is_an_aggregation(method) || scalar && keeps(method)
+}
+
+/// Whether the root function `root` gives a scalar, where `keeps` says whether it keeps the scalars
+/// that it is given: a condition and a function that takes expressions are scalars where it does.
+/// A range or a repeat, which is a count of values, is none, and an aggregation, as a correlation,
+/// is one whatever it is given.
+fn is_a_scalar_function(root: &Call, keeps: &impl Fn(&Call) -> bool) -> bool {
+    if root.entry_id() == "polars.when" {
+        return keeps(root);
+    }
+    let entry = admitted_entry(root);
+    Counting::of(entry, &[]) != Some(Counting::TheArguments)
+        && (is_an_aggregation(root) || takes_expressions(entry) && keeps(root))
+}
+
+/// Whether the first `upto` methods of `expression` give a scalar and no call beside them does not,
+/// as execution finds it. This is so where an aggregate among them has only scalar results after
+/// it. With `literals`, it is also so where the root is made of literals. It is also so for a
+/// condition whose parts are scalars. [`is_scalar_at_schema_resolution_after`] asks what schema
+/// resolution finds, which differs.
 pub(super) fn wholly_scalar(expression: &Expression, upto: usize, literals: bool) -> bool {
     let methods = &expression.methods()[..upto.min(expression.methods().len())];
     let scalar = |call: &Call| {
@@ -1575,30 +1602,58 @@ pub(super) fn wholly_scalar(expression: &Expression, upto: usize, literals: bool
                 .into_iter()
                 .all(|inside| wholly_scalar(inside, inside.methods().len(), true)))
     };
-    if let Some(last) = methods.iter().rposition(is_an_aggregation) {
-        return methods[last + 1..].iter().all(scalar);
+    let root = match expression.root() {
+        Root::Call(root) if root.entry_id() == "polars.lit" => literals,
+        Root::Call(root) => is_a_scalar_function(root, &scalar),
+        Root::Input(_) | Root::Hole => false,
+    };
+    methods
+        .iter()
+        .fold(root, |held, method| is_scalar_after(held, method, &scalar))
+}
+
+/// Whether schema resolution of Polars takes `root`, the root of an expression, for a scalar,
+/// where `operands` are the expressions that it is given and does not leave out.
+pub(super) fn is_a_scalar_root_at_schema_resolution(
+    root: &Call,
+    operands: &[(String, Operand)],
+) -> bool {
+    match root.entry_id() {
+        "polars.lit" => true,
+        // The indices that sort the values of expressions are one for each row.
+        "polars.arg_sort_by" => false,
+        _ => is_a_scalar_function(root, &|call| {
+            keeps_a_scalar_at_schema_resolution(call, operands)
+        }),
     }
-    match expression.root() {
-        Root::Call(root) if root.entry_id() == "polars.lit" => {
-            literals && methods.iter().all(scalar)
-        }
-        Root::Call(root) if root.entry_id() == "polars.when" => {
-            scalar(root) && methods.iter().all(scalar)
-        }
-        // A range or a repeat is a count of values, and is never a scalar, whatever it is given.
-        Root::Call(root)
-            if Counting::of(admitted_entry(root), &[]) == Some(Counting::TheArguments) =>
-        {
-            false
-        }
-        // A correlation and a covariance are scalars whatever their two expressions are.
-        Root::Call(root) if is_an_aggregation(root) => methods.iter().all(scalar),
-        // A function that makes a `Datetime` of what it is given is a scalar where each of them is.
-        Root::Call(root) if takes_expressions(admitted_entry(root)) => {
-            scalar(root) && methods.iter().all(scalar)
-        }
-        _ => false,
-    }
+}
+
+/// Whether schema resolution of Polars takes what stands after `method` for a scalar, where
+/// `scalar` says it of what stands before, and `operands` are the expressions that the method is
+/// given and does not leave out. It decides the dtype of what `Expr.rolling` gives, and execution
+/// can differ from it.
+pub(super) fn is_scalar_at_schema_resolution_after(
+    scalar: bool,
+    method: &Call,
+    operands: &[(String, Operand)],
+) -> bool {
+    is_scalar_after(scalar, method, &|call| {
+        keeps_a_scalar_at_schema_resolution(call, operands)
+    })
+}
+
+/// Whether what `call` gives is a scalar at schema resolution, where the value that it follows is
+/// one or, as the root of an expression, where its arguments are: it takes and makes no count of
+/// values, it is no window, and each of `operands` is a scalar, among them one for each comparison
+/// of a constraint. Polars reads no height of what a replacement looks up and replaces it with.
+fn keeps_a_scalar_at_schema_resolution(call: &Call, operands: &[(String, Operand)]) -> bool {
+    !is_counting(call)
+        && !is_rolling(call)
+        && call.entry_id() != "Expr.over"
+        && operands.iter().all(|(parameter, operand)| {
+            operand.scalar_at_schema_resolution
+                || is_a_replacement(call) && matches!(parameter.as_str(), "old" | "new")
+        })
 }
 
 /// Whether `entry` is a root function that takes expressions, as the ones

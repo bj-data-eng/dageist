@@ -26,12 +26,21 @@ function entryOf(id: string): EntryView {
  * condition.
  */
 const SELECT: ContextView = { outer: 'select', nested: null };
-const AT_ROOT = { context: SELECT, after: { kind: 'root' } } as const;
+const AT_ROOT = {
+  context: SELECT,
+  after: { kind: 'root' },
+  scalarAtSchemaResolution: false,
+} as const;
 const VALUE = {
   context: SELECT,
   after: { kind: 'value', dtype: 'Int64', resultLength: 'frameLength' },
+  scalarAtSchemaResolution: false,
 } as const;
-const CONDITION = { context: SELECT, after: { kind: 'condition', state: 'then' } } as const;
+const CONDITION = {
+  context: SELECT,
+  after: { kind: 'condition', state: 'then' },
+  scalarAtSchemaResolution: false,
+} as const;
 
 describe('the words that stand at a context position', () => {
   it('are a value slot and the root word of an expression at its root', () => {
@@ -152,7 +161,11 @@ describe('whether an entry can be picked at a context position', () => {
       ...catalogue,
       entries: new Map([...catalogue.entries].filter(([id]) => id !== 'LazyFrame.filter')),
     };
-    const filter = { context: { outer: 'filter', nested: null }, after: VALUE.after } as const;
+    const filter = {
+      context: { outer: 'filter', nested: null },
+      after: VALUE.after,
+      scalarAtSchemaResolution: false,
+    } as const;
     expect(canPick(catalogue, entryOf('Expr.abs'), filter)).toBe(true);
     expect(canPick(without, entryOf('Expr.abs'), filter)).toBe(false);
   });
@@ -167,6 +180,7 @@ describe('whether an entry can be picked at a context position', () => {
     const insertionPoint = {
       context: { outer: 'filter', nested: null },
       after: { kind: 'condition', state: 'then' },
+      scalarAtSchemaResolution: false,
     } as const;
     expect(canPick(catalogue, entryOf('When.then'), insertionPoint)).toBe(true);
     expect(canPick(without, entryOf('When.then'), insertionPoint)).toBe(false);

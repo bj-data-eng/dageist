@@ -379,17 +379,21 @@ pub(crate) fn context_view(context: Context) -> ContextView {
     }
 }
 
-/// An insertion point: in which context, and after what.
+/// An insertion point: in which context, after what, and whether what is there is a scalar at
+/// schema resolution.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct InsertionPointView {
     context: ContextView,
     after: AfterView,
+    #[serde(rename = "scalarAtSchemaResolution")]
+    scalar_at_schema_resolution: bool,
 }
 
 pub(crate) fn insertion_point_view(insertion_point: &InsertionPoint) -> InsertionPointView {
     InsertionPointView {
         context: context_view(insertion_point.context()),
         after: after_view(insertion_point.after()),
+        scalar_at_schema_resolution: insertion_point.scalar_at_schema_resolution(),
     }
 }
 

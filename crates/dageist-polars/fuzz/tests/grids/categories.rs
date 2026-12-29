@@ -883,17 +883,9 @@ fn a_connected_list_of_each_dtype_looked_up_in_is_what_polars_says() {
                     .list(CONNECTED, values);
                 case
             });
-            connected_question().judge(built)
+            question().judge(built)
         })
         .assert_agree(&known_connected(), 1);
-}
-
-/// As [`question`], without the dtypes: the harness gathers a connected list into one list, so that
-/// the dtype Polars gives its root is a list of the dtype the walk gives it.
-fn connected_question() -> Question {
-    Question::any_refusal()
-        .at(Depth::Execution)
-        .cannot_tell(|words| words.contains("is not known"))
 }
 
 fn known_connected() -> Vec<Known<Cell>> {

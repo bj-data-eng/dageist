@@ -162,22 +162,24 @@ impl From<AfterRequest> for After {
     }
 }
 
-/// An insertion point of a call: the context positions that hold the expression, and what
-/// it has so far.
+/// An insertion point of a call: the context positions that hold the expression, what it has so
+/// far, and whether that is a scalar at schema resolution, as the walk reports it.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct InsertionPointRequest {
     #[serde(rename = "contextPositions")]
     context_positions: Vec<ContextPositionRequest>,
     after: AfterRequest,
+    #[serde(rename = "scalarAtSchemaResolution")]
+    scalar_at_schema_resolution: bool,
 }
 
 impl InsertionPointRequest {
     pub(crate) fn insertion_point(&self) -> Result<InsertionPoint, ErrorView> {
-        Ok(InsertionPoint::new(
-            context_of(&self.context_positions)?,
-            self.after.into(),
-        ))
+        Ok(
+            InsertionPoint::new(context_of(&self.context_positions)?, self.after.into())
+                .with_scalar_at_schema_resolution(self.scalar_at_schema_resolution),
+        )
     }
 }
 
@@ -479,14 +481,12 @@ fn entry_named(id: &str) -> Result<&'static Entry, ErrorView> {
     })
 }
 
-/// Every call, offered or refused at the insertion point of an expression found by
-/// following `context_positions`, which has `after`.
+/// Every call, offered or refused at the insertion point that `request` names.
 pub fn offers_view(
-    context_positions: &[ContextPositionRequest],
-    after: AfterRequest,
+    request: &InsertionPointRequest,
     questions: QuestionContext<'_>,
 ) -> Result<OffersView, ErrorView> {
-    let insertion_point = InsertionPoint::new(context_of(context_positions)?, after.into());
+    let insertion_point = request.insertion_point()?;
     let entries = allowed::offers(&insertion_point, questions)?
         .into_iter()
         .map(|offer| {
@@ -527,14 +527,12 @@ pub fn offers_view(
 }
 
 /// Every root function of an expression, offered or refused as the one that holds, as its
-/// first argument, the expression found by following `context_positions` as it stands so far:
-/// `after` is what it has so far.
+/// first argument, the expression that has come to the insertion point that `request` names.
 pub fn wraps_view(
-    context_positions: &[ContextPositionRequest],
-    after: AfterRequest,
+    request: &InsertionPointRequest,
     questions: QuestionContext<'_>,
 ) -> Result<WrapsView, ErrorView> {
-    let insertion_point = InsertionPoint::new(context_of(context_positions)?, after.into());
+    let insertion_point = request.insertion_point()?;
     let entries = allowed::wraps(&insertion_point, questions)?
         .into_iter()
         .map(|offer| WrapOfferView {
@@ -741,33 +739,28 @@ pub fn step_entries_view(columns: &[String], tables: &[String]) -> StepEntriesVi
     StepEntriesView { entries }
 }
 
-/// Answers which calls may stand where an expression found by following `context_positions`,
-/// outermost first, has `after`, asking the engine of `workspace`. Both transports answer through
-/// it.
+/// Answers which calls may stand at the insertion point `insertion_point`, asking the engine of
+/// `workspace`. Both transports answer through it.
 pub fn offers_answer(
     workspace: &Workspace,
-    context_positions: &[ContextPositionRequest],
-    after: AfterRequest,
+    insertion_point: &InsertionPointRequest,
 ) -> Result<OffersView, ErrorView> {
     let request = Work::Question.request();
     offers_view(
-        context_positions,
-        after,
+        insertion_point,
         QuestionContext::new(workspace.engine(), &request),
     )
 }
 
-/// Answers which functions may hold the expression so far, where `context_positions` and `after`
-/// name it, asking the engine of `workspace`. Both transports answer through it.
+/// Answers which functions may hold the expression that has come to `insertion_point`, asking the
+/// engine of `workspace`. Both transports answer through it.
 pub fn wraps_answer(
     workspace: &Workspace,
-    context_positions: &[ContextPositionRequest],
-    after: AfterRequest,
+    insertion_point: &InsertionPointRequest,
 ) -> Result<WrapsView, ErrorView> {
     let request = Work::Question.request();
     wraps_view(
-        context_positions,
-        after,
+        insertion_point,
         QuestionContext::new(workspace.engine(), &request),
     )
 }
@@ -809,31 +802,41 @@ pub fn readings_answer(
 }
 
 /// Answers which calls may stand where an expression found by following
-/// `context_positions`, outermost first, has `after`.
+/// `context_positions`, outermost first, has `after`, which is a scalar at schema resolution where
+/// `scalar_at_schema_resolution` is true.
 #[tauri::command]
 pub async fn offers_at<R: Runtime>(
     app: AppHandle<R>,
     context_positions: Vec<ContextPositionRequest>,
     after: AfterRequest,
+    scalar_at_schema_resolution: bool,
 ) -> Result<OffersView, ErrorView> {
-    crate::native_ipc::blocking(move || {
-        offers_answer(&app.state::<Workspace>(), &context_positions, after)
-    })
-    .await
+    let insertion_point = InsertionPointRequest {
+        context_positions,
+        after,
+        scalar_at_schema_resolution,
+    };
+    crate::native_ipc::blocking(move || offers_answer(&app.state::<Workspace>(), &insertion_point))
+        .await
 }
 
 /// Answers which functions may hold, as their first argument, the expression found by following
-/// `context_positions`, outermost first, as it stands so far, where it has `after`.
+/// `context_positions`, outermost first, as it stands so far, where it has `after`, which is a
+/// scalar at schema resolution where `scalar_at_schema_resolution` is true.
 #[tauri::command]
 pub async fn wraps_at<R: Runtime>(
     app: AppHandle<R>,
     context_positions: Vec<ContextPositionRequest>,
     after: AfterRequest,
+    scalar_at_schema_resolution: bool,
 ) -> Result<WrapsView, ErrorView> {
-    crate::native_ipc::blocking(move || {
-        wraps_answer(&app.state::<Workspace>(), &context_positions, after)
-    })
-    .await
+    let insertion_point = InsertionPointRequest {
+        context_positions,
+        after,
+        scalar_at_schema_resolution,
+    };
+    crate::native_ipc::blocking(move || wraps_answer(&app.state::<Workspace>(), &insertion_point))
+        .await
 }
 
 /// Answers which of `candidates` fit a slot: an expression at the insertion point

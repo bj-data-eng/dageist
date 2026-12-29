@@ -134,11 +134,13 @@ export function bridgeHost(): Host {
       call('offers_at', decodeOffers, {
         contextPositions: insertionPoint.contextPositions,
         after: insertionPoint.after,
+        scalarAtSchemaResolution: insertionPoint.scalarAtSchemaResolution,
       }),
     wrapsAt: async (insertionPoint) =>
       call('wraps_at', decodeWraps, {
         contextPositions: insertionPoint.contextPositions,
         after: insertionPoint.after,
+        scalarAtSchemaResolution: insertionPoint.scalarAtSchemaResolution,
       }),
     candidateFits: async (request) =>
       call('candidate_fits', decodeFits, {

@@ -148,7 +148,8 @@
                   "kind": "value",
                   "dtype": "String",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null],
@@ -200,7 +201,8 @@
                   "kind": "value",
                   "dtype": "Datetime(us)",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null],
@@ -390,7 +392,8 @@
                   "kind": "value",
                   "dtype": "String",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null],
@@ -472,7 +475,8 @@
                   "kind": "value",
                   "dtype": "String",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -483,7 +487,8 @@
                   "kind": "value",
                   "dtype": "UInt32",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -494,7 +499,8 @@
                   "kind": "value",
                   "dtype": "UInt32",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null, null, null],
@@ -713,7 +719,8 @@
                   "kind": "value",
                   "dtype": "Int32",
                   "resultLength": "scalar"
-                }
+                },
+                "scalarAtSchemaResolution": true
               }
             ],
             "fields": [null],
@@ -775,7 +782,8 @@
                   "kind": "value",
                   "dtype": "String",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null],
@@ -857,7 +865,8 @@
                   "kind": "value",
                   "dtype": "Datetime(us)",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -868,7 +877,8 @@
                   "kind": "value",
                   "dtype": "Datetime(us)",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -879,7 +889,8 @@
                   "kind": "value",
                   "dtype": "Datetime(us)",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null, null, null],
@@ -1051,7 +1062,8 @@
                   "kind": "value",
                   "dtype": "Datetime(us)",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null],
@@ -1219,7 +1231,8 @@
                   "kind": "value",
                   "dtype": "Datetime(us)",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -1230,7 +1243,8 @@
                   "kind": "value",
                   "dtype": "Date",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null, null],
@@ -1428,7 +1442,8 @@
                   "kind": "value",
                   "dtype": "Datetime(us)",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null],
@@ -1508,7 +1523,8 @@
                   "kind": "value",
                   "dtype": "Datetime(us)",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -1519,7 +1535,8 @@
                   "kind": "value",
                   "dtype": "Duration(us)",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -1530,7 +1547,8 @@
                   "kind": "value",
                   "dtype": "Int64",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null, null, null],
@@ -1899,7 +1917,8 @@
                   "kind": "value",
                   "dtype": "String",
                   "resultLength": "scalar"
-                }
+                },
+                "scalarAtSchemaResolution": true
               }
             ],
             "fields": [null],
@@ -1985,7 +2004,8 @@
                   "kind": "value",
                   "dtype": "String",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -1996,7 +2016,8 @@
                   "kind": "value",
                   "dtype": "Boolean",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null, null],
@@ -2056,7 +2077,8 @@
                   "kind": "value",
                   "dtype": "Int64",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null],
@@ -2116,7 +2138,8 @@
                   "kind": "value",
                   "dtype": "Int32",
                   "resultLength": "scalar"
-                }
+                },
+                "scalarAtSchemaResolution": true
               }
             ],
             "fields": [null],
@@ -2180,7 +2203,8 @@
                   "kind": "value",
                   "dtype": "String",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null],
@@ -2289,7 +2313,8 @@
                 "after": {
                   "kind": "condition",
                   "state": "when"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -2299,7 +2324,8 @@
                 "after": {
                   "kind": "condition",
                   "state": "then"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -2310,7 +2336,8 @@
                   "kind": "value",
                   "dtype": "Int64",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -2321,7 +2348,8 @@
                   "kind": "value",
                   "dtype": "Int64",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -2332,7 +2360,8 @@
                   "kind": "value",
                   "dtype": "Int64",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null, null, null, null, null],
@@ -2513,7 +2542,8 @@
                   "kind": "value",
                   "dtype": "String",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null],
@@ -2565,7 +2595,8 @@
                   "kind": "value",
                   "dtype": "String",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null],
@@ -2901,7 +2932,8 @@
                   "kind": "value",
                   "dtype": "Int64",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null],
@@ -2987,7 +3019,8 @@
                   "kind": "value",
                   "dtype": "Int64",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -2998,7 +3031,8 @@
                   "kind": "value",
                   "dtype": "Boolean",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null, null],
@@ -3058,7 +3092,8 @@
                   "kind": "value",
                   "dtype": "String",
                   "resultLength": "scalar"
-                }
+                },
+                "scalarAtSchemaResolution": true
               }
             ],
             "fields": [null],
@@ -3118,7 +3153,8 @@
                   "kind": "value",
                   "dtype": "String",
                   "resultLength": "scalar"
-                }
+                },
+                "scalarAtSchemaResolution": true
               }
             ],
             "fields": [null],
@@ -3197,7 +3233,8 @@
                 "after": {
                   "kind": "condition",
                   "state": "when"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -3207,7 +3244,8 @@
                 "after": {
                   "kind": "condition",
                   "state": "then"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -3218,7 +3256,8 @@
                   "kind": "value",
                   "dtype": "String",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null, null, null],
@@ -3737,7 +3776,8 @@
                   "kind": "value",
                   "dtype": "Date",
                   "resultLength": "scalar"
-                }
+                },
+                "scalarAtSchemaResolution": true
               }
             ],
             "fields": [null],
@@ -3848,7 +3888,8 @@
                   "kind": "value",
                   "dtype": "Datetime(us)",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -3859,7 +3900,8 @@
                   "kind": "value",
                   "dtype": "Date",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -3870,7 +3912,8 @@
                   "kind": "value",
                   "dtype": "Boolean",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null, null, null],
@@ -3930,7 +3973,8 @@
                   "kind": "value",
                   "dtype": "String",
                   "resultLength": "scalar"
-                }
+                },
+                "scalarAtSchemaResolution": true
               }
             ],
             "fields": [null],
@@ -4019,7 +4063,8 @@
                   "kind": "value",
                   "dtype": "Int64",
                   "resultLength": "scalar"
-                }
+                },
+                "scalarAtSchemaResolution": true
               }
             ],
             "fields": [null],
@@ -4113,7 +4158,8 @@
                   "kind": "value",
                   "dtype": "Int64",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -4124,7 +4170,8 @@
                   "kind": "value",
                   "dtype": "Boolean",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null, null],
@@ -4192,7 +4239,8 @@
                   "kind": "value",
                   "dtype": "String",
                   "resultLength": "scalar"
-                }
+                },
+                "scalarAtSchemaResolution": true
               }
             ],
             "fields": [null],
@@ -4260,7 +4308,8 @@
                   "kind": "value",
                   "dtype": "String",
                   "resultLength": "scalar"
-                }
+                },
+                "scalarAtSchemaResolution": true
               }
             ],
             "fields": [null],
@@ -4347,7 +4396,8 @@
                 "after": {
                   "kind": "condition",
                   "state": "when"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -4357,7 +4407,8 @@
                 "after": {
                   "kind": "condition",
                   "state": "then"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -4368,7 +4419,8 @@
                   "kind": "value",
                   "dtype": "String",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null, null, null],
@@ -4447,7 +4499,8 @@
                 "after": {
                   "kind": "condition",
                   "state": "when"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -4457,7 +4510,8 @@
                 "after": {
                   "kind": "condition",
                   "state": "then"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -4468,7 +4522,8 @@
                   "kind": "value",
                   "dtype": "String",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               }
             ],
             "fields": [null, null, null],
@@ -4660,7 +4715,8 @@
                   "kind": "value",
                   "dtype": "Date",
                   "resultLength": "counted"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -4671,7 +4727,8 @@
                   "kind": "value",
                   "dtype": "UInt32",
                   "resultLength": "scalar"
-                }
+                },
+                "scalarAtSchemaResolution": true
               }
             ],
             "fields": [null, null],
@@ -4856,7 +4913,8 @@
                   "kind": "value",
                   "dtype": "Int64",
                   "resultLength": "frameLength"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               {
                 "context": {
@@ -4867,7 +4925,8 @@
                   "kind": "value",
                   "dtype": "Int64",
                   "resultLength": "scalar"
-                }
+                },
+                "scalarAtSchemaResolution": true
               }
             ],
             "fields": [null, null],

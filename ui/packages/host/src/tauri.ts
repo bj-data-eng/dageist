@@ -119,11 +119,13 @@ export function tauriHost(): Host | null {
       invokeDecoded('offers_at', decodeOffers, {
         contextPositions: insertionPoint.contextPositions,
         after: insertionPoint.after,
+        scalarAtSchemaResolution: insertionPoint.scalarAtSchemaResolution,
       }),
     wrapsAt: async (insertionPoint) =>
       invokeDecoded('wraps_at', decodeWraps, {
         contextPositions: insertionPoint.contextPositions,
         after: insertionPoint.after,
+        scalarAtSchemaResolution: insertionPoint.scalarAtSchemaResolution,
       }),
     candidateFits: async (request) =>
       invokeDecoded('candidate_fits', decodeFits, {

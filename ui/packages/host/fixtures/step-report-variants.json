@@ -133,7 +133,8 @@
                 "after": {
                   "kind": "condition",
                   "state": "chainedThen"
-                }
+                },
+                "scalarAtSchemaResolution": false
               },
               null
             ],

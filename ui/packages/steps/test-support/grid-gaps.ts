@@ -299,7 +299,11 @@ export function findGaps(
       cells += 1;
       const allowed = allowedAt(over, at, kind);
       if (allowed.length === 0) continue;
-      const insertionPoint: InsertionPointView = { context, after };
+      const insertionPoint: InsertionPointView = {
+        context,
+        after,
+        scalarAtSchemaResolution: false,
+      };
       // Which entries a list has a row for here, which the engine allows.
       const view = offersAt(insertionPoint, allowed);
       const methods = new Set(

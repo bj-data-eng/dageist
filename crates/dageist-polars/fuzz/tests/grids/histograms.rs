@@ -15,8 +15,9 @@
 //!   each of the options;
 //! - a few receivers with each count of bins about the edges of what a column holds, and each of
 //!   the options;
-//! - every column, literal and null as `bins`, and expressions of edges with no null, beside a
-//!   receiver of integers, of floats and of strings, with and without a count of bins;
+//! - every column, literal and null as `bins`, expressions of edges with no null and a connected
+//!   list of edges, beside a receiver of integers, of floats and of strings, with and without a
+//!   count of bins;
 //! - the counted receivers, in a select and in `with_columns`, alone and beside a column;
 //! - every context;
 //! - the fields of the `Struct` that the options give, read, unnested, renamed and encoded.
@@ -40,7 +41,7 @@ use dageist_polars_fuzz::judge::{
 };
 use dageist_polars_fuzz::literals::Written;
 use dageist_polars_fuzz::world::{Column, World};
-use polars::prelude::{Engine, df};
+use polars::prelude::{Engine, NamedFrom, Series, df};
 use serde_json::{Value, json};
 
 use super::rolling::{ExpressionContext, Form, given, select};
@@ -56,6 +57,8 @@ enum Bins {
     List(Vec<Value>),
     /// An expression.
     Operand(Operand),
+    /// A list that is connected to the step, of the values [`connected_edges`].
+    Connected,
     /// An expression made of a column, and the label of the class column it reads, where it reads
     /// one.
     Of(Value, Option<&'static str>),
@@ -77,6 +80,14 @@ fn edges_with_no_null() -> [(&'static str, Bins); 2] {
             Bins::Of(dropped, Some("Int64")),
         ),
     ]
+}
+
+/// The name of the connected list of edges.
+const CONNECTED: &str = "edges";
+
+/// The values of the connected list of edges, which make two bins.
+fn connected_edges() -> Series {
+    Series::new(CONNECTED.into(), [0_i64, 2, 4])
 }
 
 /// The integers `edges` as the items of a list.
@@ -183,6 +194,10 @@ impl Point {
             Bins::Of(expression, _) => {
                 arguments.insert("bins".to_owned(), expression.clone());
             }
+            Bins::Connected => {
+                let edges = expression_from(json!({ "input": CONNECTED }), Vec::new());
+                arguments.insert("bins".to_owned(), edges);
+            }
         }
         if let Some(Some(count)) = self.bin_count {
             arguments.insert("bin_count".to_owned(), json!({ "integer": count }));
@@ -251,12 +266,12 @@ impl Point {
                 } else {
                     "LazyFrame.select"
                 };
-                Case::of_step(
-                    step,
-                    json!({ "exprs": many(items) }),
-                    working,
-                    Connections::new(),
-                )
+                let connections = if matches!(self.bins, Some(Bins::Connected)) {
+                    Connections::new().list(CONNECTED, connected_edges())
+                } else {
+                    Connections::new()
+                };
+                Case::of_step(step, json!({ "exprs": many(items) }), working, connections)
             }
             ExpressionContext::Context(context) => contexts::at(context, held, working),
             ExpressionContext::Window | ExpressionContext::WindowThatJoins => {
@@ -445,17 +460,11 @@ fn counted_values() -> Choices<Column> {
 }
 
 /// Every column in each form, numeric literal and null as `bins`, the two expressions of edges with
-/// no null, and string literals. No connected list stands here: the harness gives Polars one
-/// gathered into one list, as `is_in` reads it, where a run gives `hist` its values, as it does the
-/// values of a list of edges, which the grids of the forms hold.
+/// no null, a connected list of edges, and string literals.
 fn every_bins() -> Choices<Bins> {
     let mut axis = operands("bins")
         .map(|operand| Bins::Operand(operand.clone()))
-        .leave_out(
-            "a connected list",
-            "the harness gives Polars a connected list gathered into one list, as `is_in` reads \
-             it, and not its values",
-        );
+        .with("a connected list", Bins::Connected);
     for (label, bins) in edges_with_no_null() {
         axis = axis.with(label, bins);
     }

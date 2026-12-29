@@ -578,27 +578,22 @@ pub(super) fn judge(
         result = Some(shaped.clone());
     }
     // The tables measured `Expr.rolling` on a column, where it gives a `List`. What the walk says
-    // of the expression it follows comes first. An offer is told only the result length of that
-    // expression, and offers no dtype after a scalar.
+    // of the expression it follows comes first. An offer is told whether that expression is a
+    // scalar at schema resolution, and gives the dtype of its class then.
     let of_a_column = id == EXPR_ROLLING
         && match chosen.rolled {
             Some(rolled) => {
-                result = rolled.result.cloned();
+                result = Some(rolled.result.clone());
                 rolled.of_a_column
             }
-            None => {
-                let after_a_column = !matches!(
-                    insertion_point.after,
-                    After::Value {
-                        result_length: ResultLength::Scalar | ResultLength::Counted,
-                        ..
-                    }
-                );
-                if !after_a_column {
-                    result = None;
+            None => match insertion_point.after {
+                After::Value { dtype, .. } if insertion_point.scalar_at_schema_resolution => {
+                    result = Some(ResultDtype::of_class(dtype).with_unknown_categories());
+                    false
                 }
-                after_a_column
-            }
+                After::Value { result_length, .. } => result_length == ResultLength::FrameLength,
+                _ => true,
+            },
         };
     // A bin is of the dtype that the labels of the call decide, and with `include_intervals` the
     // call gives a struct of bins and breakpoints, neither of which the tables, measured with no

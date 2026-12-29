@@ -70,13 +70,18 @@ fn asked(other: &str) -> Vec<(&'static str, Value, First)> {
         ),
         (
             "offers_at",
-            json!({ "contextPositions": select, "after": { "kind": "root" } }),
+            json!({
+                "contextPositions": select,
+                "after": { "kind": "root" },
+                "scalarAtSchemaResolution": false,
+            }),
         ),
         (
             "wraps_at",
             json!({
                 "contextPositions": select,
                 "after": { "kind": "value", "dtype": "Int64", "resultLength": "frameLength" },
+                "scalarAtSchemaResolution": false,
             }),
         ),
         (

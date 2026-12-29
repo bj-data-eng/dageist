@@ -31,6 +31,7 @@ mod empty_table;
 mod ewm;
 mod explode_elements;
 mod expression_rolling;
+mod expression_rolling_schema;
 mod floor_division;
 mod frame_aggregates;
 mod frame_fills;

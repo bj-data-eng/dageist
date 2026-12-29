@@ -274,7 +274,7 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
     let reply = call(
         &bridge,
         "offers_at",
-        &json!({ "contextPositions": select, "after": { "kind": "root" } }),
+        &json!({ "contextPositions": select, "after": { "kind": "root" }, "scalarAtSchemaResolution": false }),
     );
     assert_eq!(reply.status, 200);
     assert_eq!(reply.json(), fixture("offers-root.json"));
@@ -284,7 +284,8 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
         "offers_at",
         &json!({
             "contextPositions": select,
-            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
+            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" },
+            "scalarAtSchemaResolution": false
         }),
     );
     assert_eq!(reply.status, 200);
@@ -300,7 +301,8 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
                 "parameter": "by",
                 "insertionPoint": {
                     "contextPositions": select,
-                    "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
+                    "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" },
+                    "scalarAtSchemaResolution": false
                 }
             },
             "candidates": [
@@ -325,7 +327,8 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
                 "parameter": "by",
                 "insertionPoint": {
                     "contextPositions": select,
-                    "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
+                    "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" },
+                    "scalarAtSchemaResolution": false
                 }
             }
         }),
@@ -427,7 +430,8 @@ fn an_unknown_name_in_an_offers_request_is_refused_with_its_kind() {
                 "parameter": "n",
                 "insertionPoint": {
                     "contextPositions": [{ "kind": "outer", "name": "select" }],
-                    "after": { "kind": "root" }
+                    "after": { "kind": "root" },
+                    "scalarAtSchemaResolution": false
                 }
             }
         }),
@@ -441,7 +445,8 @@ fn an_unknown_name_in_an_offers_request_is_refused_with_its_kind() {
         "offers_at",
         &json!({
             "contextPositions": [{ "kind": "outer", "name": "selects" }],
-            "after": { "kind": "root" }
+            "after": { "kind": "root" },
+            "scalarAtSchemaResolution": false
         }),
     );
     assert_eq!(reply.status, 400);

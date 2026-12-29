@@ -217,10 +217,12 @@ describe('the report of running the document-timing steps', () => {
       {
         context: { outer: 'select', nested: null },
         after: { kind: 'value', dtype: 'Date', resultLength: 'counted' },
+        scalarAtSchemaResolution: false,
       },
       {
         context: { outer: 'select', nested: null },
         after: { kind: 'value', dtype: 'UInt32', resultLength: 'scalar' },
+        scalarAtSchemaResolution: true,
       },
     ]);
   });
@@ -373,6 +375,7 @@ describe('the report of a document with a step that holds something still to be 
     expect(value?.insertionPoints[0]).toEqual({
       context: { outer: 'select', nested: null },
       after: { kind: 'value', dtype: 'Datetime(us)', resultLength: 'frameLength' },
+      scalarAtSchemaResolution: false,
     });
   });
 });
@@ -426,6 +429,7 @@ describe('the report built by hand for the variants no document gives together',
       {
         context: { outer: 'sort', nested: null },
         after: { kind: 'condition', state: 'chainedThen' },
+        scalarAtSchemaResolution: false,
       },
       null,
     ]);

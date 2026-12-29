@@ -716,10 +716,14 @@ export interface ContextView {
   readonly nested: NestedContextPosition | null;
 }
 
-/** The insertion point of a call: in which context, and after what. */
+/**
+ * The insertion point of a call: in which context, after what, and whether the expression there is
+ * a scalar at schema resolution.
+ */
 export interface InsertionPointView {
   readonly context: ContextView;
   readonly after: AfterView;
+  readonly scalarAtSchemaResolution: boolean;
 }
 
 /** Where Polars refused a combination, as the tables record it. */
@@ -1558,6 +1562,7 @@ export type EditRequest =
 export interface InsertionPointRequest {
   readonly contextPositions: readonly ContextPositionView[];
   readonly after: AfterView;
+  readonly scalarAtSchemaResolution: boolean;
 }
 
 /**

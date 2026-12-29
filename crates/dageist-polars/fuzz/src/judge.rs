@@ -24,21 +24,22 @@
 use std::time::{Duration, Instant};
 
 use dageist_editor::document::{Document, WalkRefusal};
-use dageist_engine_contract::{Inputs, ListOrigin};
+use dageist_engine_contract::{Dtype, Inputs, ListOrigin, ScalarValue};
 use dageist_engine_contract::{RefusalSource, Stage};
 use dageist_fuzz::grid::{self, Judged};
 use dageist_polars::polars_types::from_polars_schema;
-use polars::prelude::{DataFrame, Engine, IntoLazy, Series};
+use polars::prelude::{DataFrame, Engine, Expr, IntoLazy, Scalar, Series, lit};
 use serde_json::Value;
 
 use crate::ask::{self, Connected};
 use crate::parity::{self, Difference};
 use crate::{doc, fixture_engine, panics, with_engine};
 
-/// What is connected to a step by name: its tables and its lists.
+/// What is connected to a step by name: its tables, its values and its lists.
 #[derive(Default, Clone)]
 pub struct Connections {
     tables: Vec<(String, DataFrame)>,
+    values: Vec<(String, i64)>,
     lists: Vec<(String, Series)>,
 }
 
@@ -55,9 +56,15 @@ impl Connections {
         self
     }
 
-    /// The same, with a list connected as `name`, which `is_in` looks a value up in. Polars is
-    /// given it as the run builds it, gathered into one list, for a series of the dtype of the
-    /// values is the deprecated form.
+    /// The same, with the `Int64` value `value` connected as `name`.
+    #[must_use]
+    pub fn value(mut self, name: &str, value: i64) -> Self {
+        self.values.push((name.to_owned(), value));
+        self
+    }
+
+    /// The same, with a list connected as `name`: the literal of a `Series` of its values, as the
+    /// run builds it. Where `is_in` looks a value up in it, it is gathered into one list.
     #[must_use]
     pub fn list(mut self, name: &str, list: Series) -> Self {
         self.lists.push((name.to_owned(), list));
@@ -76,19 +83,49 @@ impl Connections {
         self.lists.iter().map(|(name, list)| (name.as_str(), list))
     }
 
+    /// The values connected, each by its name.
+    pub(crate) fn values(&self) -> impl Iterator<Item = (&str, i64)> {
+        self.values
+            .iter()
+            .map(|(name, value)| (name.as_str(), *value))
+    }
+
+    /// The literal that the value or list connected as `name` is, as the run builds it.
+    fn literal(&self, name: &str) -> Option<Expr> {
+        let value = self.values().find(|(held, _)| *held == name);
+        value
+            .map(|(_, value)| lit(Scalar::from(value)))
+            .or_else(|| {
+                let list = self.lists().find(|(held, _)| *held == name);
+                list.map(|(_, list)| lit(list.clone()))
+            })
+    }
+
     /// The names and schemas of what is connected, which tell the connections of two cells apart.
     pub(crate) fn shapes(&self) -> String {
         let tables = self
             .tables()
             .map(|(name, table)| format!("{name} {:?}", table.schema()));
+        let values = self
+            .values()
+            .map(|(name, value)| format!("{name} = {value}"));
         let lists = self
             .lists()
             .map(|(name, list)| format!("{name} {:?}", list.dtype()));
-        tables.chain(lists).collect::<Vec<_>>().join("; ")
+        tables
+            .chain(values)
+            .chain(lists)
+            .collect::<Vec<_>>()
+            .join("; ")
     }
 
     fn inputs(&self) -> Inputs {
         let mut inputs = Inputs::new();
+        for (name, value) in self.values() {
+            inputs
+                .add_parameter(name, integer_value(value))
+                .expect("a value that is connected once");
+        }
         for (name, list) in &self.lists {
             inputs
                 .add_list(
@@ -109,6 +146,12 @@ impl Connections {
         }
         inputs
     }
+}
+
+/// The connected `Int64` value `value`.
+pub(crate) fn integer_value(value: i64) -> dageist_engine_contract::Scalar {
+    dageist_engine_contract::Scalar::new(Dtype::Int64, ScalarValue::Integer(value.into()))
+        .expect("an `Int64` holds every `i64`")
 }
 
 /// One cell's case: a document of one step, the table it runs on, and what is connected to it.
@@ -239,13 +282,7 @@ impl Case {
                 .find(|(held, _)| held == name)
                 .map(|(_, table)| table.clone().lazy())
         };
-        let literals = |name: &str| {
-            connections
-                .lists
-                .iter()
-                .find(|(held, _)| held == name)
-                .map(|(_, list)| polars::prelude::lit(list.clone()).implode(true))
-        };
+        let literals = |name: &str| connections.literal(name);
         if crate::extension::past_what_is_asked(text, &working, Connected::new(&tables, &literals))
             .is_some()
         {
@@ -715,13 +752,7 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
             .find(|(held, _)| held == name)
             .map(|(_, table)| table.clone().lazy())
     };
-    let literals = |name: &str| {
-        case.connections
-            .lists
-            .iter()
-            .find(|(held, _)| held == name)
-            .map(|(_, list)| polars::prelude::lit(list.clone()).implode(true))
-    };
+    let literals = |name: &str| case.connections.literal(name);
     let connected = Connected::new(&tables, &literals);
     let rows = question.depth == Depth::Execution || walk_said_rows;
     let decided = std::cell::Cell::new(SCHEMA);
