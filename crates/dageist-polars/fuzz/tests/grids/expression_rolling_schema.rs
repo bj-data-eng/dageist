@@ -367,6 +367,31 @@ fn known_of_arguments() -> Vec<Known<Kind>> {
         )
         .saying("window expression with non-elementwise"),
         Known::new(
+            Kind::WalkRefusesOnly,
+            of_no_rows(Pattern::new().is("parameter", "Expr.list.eval(expr)"))
+                .is("engine", "streaming")
+                .one_of(
+                    "form",
+                    [
+                        "a column",
+                        "its first value",
+                        "a condition with no otherwise",
+                    ],
+                ),
+            "the body reads a column after the first value of a list, which the walk judges as \
+             in an `agg`; Polars' streaming engine takes it on a table of no rows",
+        )
+        .saying("rule column-in-a-body-meets-the-rows"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("parameter", "Expr.list.eval(expr)")
+                .is("form", "a literal"),
+            "a list literal as the body gives a list of lists, which has no class, so the walk \
+             judges no `rolling` that follows it (#237)",
+        )
+        .saying("the dtype of the expression before `Expr.rolling`"),
+        Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .one_of(

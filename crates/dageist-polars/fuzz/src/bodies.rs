@@ -151,12 +151,19 @@ pub(crate) struct Placed<'a> {
     /// `None` where a receiver around it holds what the guards cannot count, or where it stands in
     /// a body of an expression that reads fields of a struct that they do not read.
     pub(crate) runs: Option<Runs>,
+    /// The column of lists whose elements `element()` stands for, in the body that it stands in
+    /// directly, where that body follows one column by its name.
+    element: Option<&'a str>,
 }
 
-impl Placed<'_> {
+impl<'a> Placed<'a> {
     /// The tables of the size of a call where it stands: in a body, a column or a list can hold
     /// more than the tables do, which `len()` reads there.
-    pub(crate) fn tables<'t>(&self, tables: Tables<'t>) -> Tables<'t> {
+    pub(crate) fn tables<'t>(&self, mut tables: Tables<'t>) -> Tables<'t>
+    where
+        'a: 't,
+    {
+        tables.element = self.element;
         match self.runs {
             Some(runs) if self.in_a_body => tables.widened(runs.values),
             _ => tables,
@@ -164,13 +171,30 @@ impl Placed<'_> {
     }
 }
 
+/// The column of lists that `element()` stands for in the body of a `list.eval` of an expression
+/// of `root` after the methods `before`: the one column that the root reads by its name, where
+/// each method keeps some of its values.
+fn column_of_lists<'a>(root: &'a Value, before: &[Value]) -> Option<&'a str> {
+    let arguments = root.get("arguments")?;
+    let kept = before.iter().all(|method| {
+        method
+            .get("entry")
+            .and_then(Value::as_str)
+            .is_some_and(|entry| range_size::SUBSETS.contains(&entry))
+    });
+    (root.get("entry")?.as_str()? == "polars.col" && reads_one_column(arguments) && kept)
+        .then(|| arguments.get("name")?.get("columns")?.get(0)?.as_str())
+        .flatten()
+}
+
 #[derive(Clone, Copy)]
-struct Around {
+struct Around<'a> {
     in_a_body: bool,
     in_an_aggregate_of_a_pivot: bool,
     /// Whether it stands in an expression that reads fields which the guards do not read.
     beside_unread_fields: bool,
     runs: Option<Runs>,
+    element: Option<&'a str>,
 }
 
 struct Walk<'a, 't> {
@@ -185,10 +209,10 @@ fn times(first: Option<u128>, second: Option<u128>) -> Option<u128> {
     Some(first?.saturating_mul(second?))
 }
 
-impl<'a> Walk<'a, '_> {
+impl<'a: 't, 't> Walk<'a, 't> {
     /// Records the calls of `value`, which stands `around`, and gives the growth of the calls in it
     /// together.
-    fn value(&mut self, value: &'a Value, around: Around) -> Option<u128> {
+    fn value(&mut self, value: &'a Value, around: Around<'a>) -> Option<u128> {
         match value {
             Value::Object(map) => {
                 match (
@@ -212,7 +236,10 @@ impl<'a> Walk<'a, '_> {
 
     /// The growth of the calls of `values` together, each of which stands as it says. Every value
     /// is walked, so that the calls after one that cannot be counted are recorded too.
-    fn together(&mut self, values: impl IntoIterator<Item = (&'a Value, Around)>) -> Option<u128> {
+    fn together(
+        &mut self,
+        values: impl IntoIterator<Item = (&'a Value, Around<'a>)>,
+    ) -> Option<u128> {
         let mut growth = Some(1);
         for (value, around) in values {
             growth = times(growth, self.value(value, around));
@@ -226,13 +253,13 @@ impl<'a> Walk<'a, '_> {
         &mut self,
         root: &'a Value,
         methods: &'a [Value],
-        mut around: Around,
+        mut around: Around<'a>,
     ) -> Option<u128> {
         around.beside_unread_fields |= std::iter::once(root)
             .chain(methods)
             .any(reads_unread_fields);
         let mut growth = self.value(root, around);
-        for method in methods {
+        for (at, method) in methods.iter().enumerate() {
             let entry = method.get("entry").and_then(Value::as_str);
             let made = match entry.and_then(|entry| Some((entry, BodyKind::of(entry)?))) {
                 Some((entry, kind)) => {
@@ -249,6 +276,8 @@ impl<'a> Walk<'a, '_> {
                     let inside = Around {
                         in_a_body: true,
                         runs,
+                        element: column_of_lists(root, &methods[..at])
+                            .filter(|_| entry == "Expr.list.eval"),
                         ..around
                     };
                     self.value(arguments, inside)
@@ -260,7 +289,7 @@ impl<'a> Walk<'a, '_> {
         growth
     }
 
-    fn record(&mut self, entry: &'a str, arguments: &'a Value, around: Around) {
+    fn record(&mut self, entry: &'a str, arguments: &'a Value, around: Around<'a>) {
         self.found.push(Placed {
             entry,
             arguments,
@@ -269,10 +298,11 @@ impl<'a> Walk<'a, '_> {
             runs: around
                 .runs
                 .filter(|_| !(around.in_a_body && around.beside_unread_fields)),
+            element: around.element,
         });
     }
 
-    fn call(&mut self, entry: &'a str, arguments: &'a Value, around: Around) -> Option<u128> {
+    fn call(&mut self, entry: &'a str, arguments: &'a Value, around: Around<'a>) -> Option<u128> {
         self.record(entry, arguments, around);
         let made = match arguments {
             Value::Object(given) if entry == PIVOT => {
@@ -284,10 +314,11 @@ impl<'a> Walk<'a, '_> {
             }
             _ => self.value(arguments, around),
         };
-        let tables = match around.runs {
+        let mut tables = match around.runs {
             Some(runs) if around.in_a_body => self.tables.widened(runs.values),
             _ => self.tables,
         };
+        tables.element = around.element;
         times(made, growth(entry, arguments, &tables))
     }
 }
@@ -460,6 +491,7 @@ pub(crate) fn placed<'a>(read: &'a [Value], tables: Tables<'_>) -> Vec<Placed<'a
             values: tables.elements,
             times: 1,
         }),
+        element: None,
     };
     for parsed in read {
         walk.value(parsed, around);

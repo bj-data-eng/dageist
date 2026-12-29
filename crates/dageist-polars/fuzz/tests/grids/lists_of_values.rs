@@ -1004,6 +1004,16 @@ fn known() -> Vec<Known<Kind>> {
              give (#227)",
         )
         .saying("the dtype of the expression before"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .starts("made by", "repeat_by ")
+                .is("method", "Expr.list.eval"),
+            "the walk gives the list `repeat_by` makes of a literal without an explicit dtype no \
+             class, so it tells no dtype of the element of a body, nor of a body that is the \
+             element (#227)",
+        )
+        .saying("the dtype of the body of"),
     ]);
     // Each grid of this file holds the same list, and names the cells of some of its lines.
     known.into_iter().map(Known::shared).collect()
