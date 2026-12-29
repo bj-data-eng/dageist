@@ -44,6 +44,7 @@ impl Walker<'_> {
             alone,
             followed_by_an_aggregation,
             reads_no_column,
+            body,
             ..
         } = around;
         let entry = admitted_entry(method);
@@ -62,6 +63,11 @@ impl Walker<'_> {
             receiver_class,
         ) {
             return Ok(Some(rule_refusal_because(rule, &said)));
+        }
+        if let Some(body) = body
+            && let Some(rule) = self.body_refused(&body, cur, context)
+        {
+            return Ok(Some(rule_refusal(rule)));
         }
         // A value of no class, such as a list of lists, is not asked of the tables.
         // `struct.json_encode` panics in Polars on one that holds `Binary`, which the dtype that

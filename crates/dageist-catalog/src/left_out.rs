@@ -162,17 +162,15 @@ pub fn left_out() -> &'static [LeftOut] {
 // Items marked `NotYetCatalogued` that wait for something, and what:
 //
 // - `Expr.struct.with_fields`, `Expr.struct.eval` and `polars.field` take a body whose `field(...)`
-//   reads the fields of the one struct it is a body of, the shape that `list.eval` is of lists: a
-//   position that no table is measured in and that gives what its body gives. They wait for the
-//   body shape, which the walk does not have, though it now carries the fields of a struct for the
-//   body to read. `polars.struct_with_fields` builds a dtype expression, which is no expression of
-//   a step.
+//   reads the fields of the one struct it is a body of. They wait for a kind of body over the
+//   fields of a struct, beside the one over the elements of a list that `list.eval` has.
+//   `polars.struct_with_fields` builds a dtype expression, which is no expression of a step.
 // - The methods of `Expr.list` and `Expr.arr` that are left take more than the list or the array
 //   they follow, and wait for what each takes. The methods that take no expression argument, a
 //   value, an index, a count, a separator or another list are catalogued, on a column of every
 //   inner dtype:
-//   - `list.agg`, `eval` and `filter` and `arr.agg` and `eval` take a body whose `element()` is one
-//     list's elements, a position that no table is measured in and that gives what its body gives;
+//   - `list.agg` and `filter` and `arr.agg` and `eval` take a body whose `element()` is one list's
+//     elements, as `list.eval` does, and wait for what each does beyond it;
 //   - `list.to_map` gives a dtype that is not a class.
 //
 // Forms of a catalogued parameter that wait:
@@ -273,7 +271,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.inspect", Reason::NeverOffered),
     LeftOut::new("Expr.list.__getitem__", Reason::NeverOffered),
     LeftOut::new("Expr.list.agg", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.filter", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.to_map", Reason::NotYetCatalogued),
     LeftOut::new("Expr.map.contains_key", Reason::NotYetCatalogued),

@@ -5,7 +5,7 @@
 //! That a predicate is elementwise is asked of Polars as the engine builds the step, which the walk
 //! does not do.
 
-use dageist_catalog::allowed::{Context, Outer, rule_refusal};
+use dageist_catalog::allowed::{Context, ContextPosition, Outer, rule_refusal};
 use dageist_catalog::call::{JOIN_WHERE, adds_an_alias, join_where_suffix, selects_columns};
 use dageist_catalog::columns_of_both;
 use dageist_engine_contract::{Call, EngineError, Field, Refusal, Rule, Schema, Segment, Value};
@@ -57,7 +57,12 @@ impl Walker<'_> {
         call: &Call,
         context: Context,
     ) -> Result<Option<Refusal>, EngineError> {
-        let in_a_key = matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight);
+        // The context of a body of a list is its own, and a key that holds one holds its calls.
+        let held_in = match self.context_positions.first() {
+            Some(ContextPosition::Outer(outer)) if self.in_a_list_body() => *outer,
+            _ => context.outer(),
+        };
+        let in_a_key = matches!(held_in, Outer::JoinLeft | Outer::JoinRight);
         let rule = if self.in_a_predicate_of_join_where() {
             if selects_columns(call) {
                 Some(Rule::JoinWherePredicateIsNoSelection)

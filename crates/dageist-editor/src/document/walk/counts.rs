@@ -87,6 +87,7 @@
 //! `crates/dageist-editor/tests/document/counted.rs` and `walk.rs`.
 
 use super::arguments::option_words;
+use super::bodies::{body_of, reads_a_column_of_the_table};
 use super::integers::{integer_value, is_a_replacement};
 use super::literals::cast_literal;
 use super::nulls::is_a_null_literal_without_dtype;
@@ -101,7 +102,7 @@ use dageist_catalog::allowed::{
     rule_refusal_because,
 };
 use dageist_catalog::call::{reshape_dimensions, reshape_keeps_the_count};
-use dageist_catalog::{Applies, AsManyAs, Counting, Entry, Kind};
+use dageist_catalog::{Applies, AsManyAs, Body, Counting, Entry, Kind};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
     Call, Dtype, EngineError, Expression, Refusal, Root, Rule, ScalarValue, Segment, Value,
@@ -1296,7 +1297,9 @@ pub(super) fn differs_from_the_receiver_in_number(
     })
 }
 
-/// The expressions a call is given.
+/// The expressions a call is given as its operands. The body of a list is no operand: it is
+/// evaluated over the elements of each sub-list, and a reader that asks what a call reads of the
+/// table asks [`reads_a_column_in_its_body`] beside them.
 pub(super) fn operands(call: &Call) -> Vec<&Expression> {
     fn collect<'a>(value: &'a Value, found: &mut Vec<&'a Expression>) {
         match value {
@@ -1310,10 +1313,21 @@ pub(super) fn operands(call: &Call) -> Vec<&Expression> {
         }
     }
     let mut found = Vec::new();
+    let entry = dageist_catalog::entry(call.entry_id());
     for given in call.arguments() {
-        collect(given.value(), &mut found);
+        let is_a_body = entry
+            .and_then(|entry| entry.parameter(given.parameter()))
+            .is_some_and(|parameter| parameter.body() == Some(Body::ListElements));
+        if !is_a_body {
+            collect(given.value(), &mut found);
+        }
     }
     found
+}
+
+/// Whether `call` is given a body of a list that reads a column of the table.
+pub(super) fn reads_a_column_in_its_body(call: &Call) -> bool {
+    body_of(call).is_some_and(reads_a_column_of_the_table)
 }
 
 /// The methods that give a scalar of what they follow, and the root functions `polars.corr`,
@@ -1413,9 +1427,10 @@ pub(super) fn is_made_of_literals(expression: &Expression, upto: usize) -> bool 
         return false;
     };
     let of_literals = |call: &Call| {
-        operands(call)
-            .into_iter()
-            .all(|inside| is_made_of_literals(inside, inside.methods().len()))
+        !reads_a_column_in_its_body(call)
+            && operands(call)
+                .into_iter()
+                .all(|inside| is_made_of_literals(inside, inside.methods().len()))
     };
     (root.entry_id() == "polars.lit"
         || (takes_expressions(admitted_entry(root)) && of_literals(root)))
@@ -1593,6 +1608,8 @@ pub(super) fn wholly_scalar(expression: &Expression, upto: usize, literals: bool
         !is_counting(call)
             // It gives a value for each row, even of a scalar.
             && !is_rolling(call)
+            // A body that reads a column gives a value for each row, even of a scalar.
+            && !reads_a_column_in_its_body(call)
             && (is_a_replacement(call)
             // An interval with a null bound that has no dtype is folded whole into a null, and
             // what its other bound reads is not broadcast.

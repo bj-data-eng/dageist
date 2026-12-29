@@ -99,6 +99,7 @@ use super::time::{DATETIME_PARTS, DURATION_PARTS, all_parts_fold};
 use super::{WalkRefusal, WalkedCall, Walker};
 use crate::allowed::{Ending, Fields, column_at};
 use crate::document::model::admitted_entry;
+use dageist_catalog::Body;
 use dageist_catalog::allowed::{
     Context, Outer, rule_forbids_a_name_written_twice, rule_forbids_a_repeated_pair_of_key_names,
     rule_refusal_because,
@@ -282,11 +283,11 @@ pub(super) fn root_through(
             let first = match start {
                 // A pivot's aggregate counts the rows of a group, or stands for the values of it,
                 // as a read of the values it aggregates, so what does either finds a name to keep:
-                // Polars puts the values in place of `element()` before it reads the names. Inside
-                // `Expr.list.eval` in that aggregation Polars refuses `name.keep` of an inner
-                // `element()`, which this arm would allow once `list.eval` is catalogued.
+                // Polars puts the values in place of `element()` before it reads the names. In the
+                // body of a list inside that aggregation, the element is one of the list.
                 Root::Call(call)
                     if reading.against.in_a_pivot
+                        && !reading.against.in_a_list_body
                         && matches!(
                             call.entry_id(),
                             "polars.len" | "polars.row_index" | "polars.element"
@@ -300,6 +301,8 @@ pub(super) fn root_through(
                             RootName::Named(names.remove(0))
                         }
                         Some(Picked::Columns(names)) if names.len() > 1 => RootName::Several(names),
+                        // The element of a list is no column whose name is kept.
+                        Some(Picked::Element) if reading.against.in_a_list_body => RootName::Absent,
                         // A selection that is refused asks no `keep`, and where no column is
                         // picked Polars makes no expression, so no `keep` is asked of any column.
                         _ => RootName::Unknown,
@@ -337,9 +340,16 @@ fn root_in_arguments(call: &Call, reading: Reading<'_>) -> RootName {
         .iter()
         .fold(RootName::Absent, |root, parameter| {
             root.or(|| {
+                // A body of a list reads its own element, and of the table the columns it names.
+                let mut read = reading;
+                if parameter.body() == Some(Body::ListElements) {
+                    read.against.in_a_body = true;
+                    read.against.in_a_list_body = true;
+                    read.against.keys = Some(&[]);
+                }
                 call.argument(parameter.name())
                     .map_or(RootName::Absent, |value| {
-                        root_in_value(value, parameter.name(), reading)
+                        root_in_value(value, parameter.name(), read)
                     })
             })
         })

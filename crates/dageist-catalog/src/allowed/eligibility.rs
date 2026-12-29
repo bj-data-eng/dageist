@@ -291,6 +291,8 @@ pub fn rule_forbids_a_receiver(entry: &Entry, receiver: &Dtype) -> Result<(), Re
 /// list, an array or a value of a dtype with no class that it is not measured on, and a method of
 /// lists or arrays, or one that follows a list or an array, is refused after one where the tables
 /// record that its schema and its rows differ or that Polars panicked, whatever the call is given.
+/// A method with a body is left to Polars: it takes a list of every inner dtype, and its body is
+/// judged on the element.
 ///
 /// # Errors
 /// The rule or the recorded refusal, said as the tables would say it of the call.
@@ -298,6 +300,9 @@ pub fn refuse_a_receiver_not_judged(
     entry: &'static Entry,
     receiver: &Dtype,
 ) -> Result<(), Refusal> {
+    if entry.body_parameter().is_some() {
+        return Ok(());
+    }
     let id = entry.id().as_str();
     let depends_on_the_element = SENSITIVE.contains(&id) || is_of_nested_dtypes(id);
     // The method and the receiver's dtype are the case, so the rule is raised alone.
@@ -915,8 +920,11 @@ fn required_expressions(entry: &Entry) -> impl Iterator<Item = &'static str> {
     entry
         .parameters()
         .iter()
+        // A body is no operand: no line of a table is measured with one of each class.
         .filter(|parameter| {
-            parameter.is_needed() && matches!(parameter.kind(), Kind::Expression(_))
+            parameter.is_needed()
+                && parameter.body().is_none()
+                && matches!(parameter.kind(), Kind::Expression(_))
         })
         .map(catalog::Parameter::name)
 }
@@ -1301,7 +1309,9 @@ pub fn refuse_a_call_the_tables_refuse_after_lists(
     let Some(class) = Representative::of(receiver) else {
         return Ok(());
     };
-    if !(is_of_nested_dtypes(entry.id().as_str()) || class.is_nested()) {
+    if entry.body_parameter().is_some()
+        || !(is_of_nested_dtypes(entry.id().as_str()) || class.is_nested())
+    {
         return Ok(());
     }
     let classes: Vec<(&str, Representative)> = arguments

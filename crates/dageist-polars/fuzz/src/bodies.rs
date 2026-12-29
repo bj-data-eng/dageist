@@ -41,6 +41,7 @@
 //! The guards read the names of the calls in the text of a document, so the rule holds before the
 //! entries of the bodies are in the catalogue.
 
+use dageist_catalog::Body;
 use polars::prelude::DataType;
 use serde_json::Value;
 
@@ -89,11 +90,20 @@ impl BodyKind {
     /// The kind of the body that the call `entry` evaluates, where it evaluates one over the
     /// elements of a value.
     pub(crate) fn of(entry: &str) -> Option<Self> {
-        match entry {
-            "Expr.list.agg" | "Expr.list.eval" | "Expr.list.filter" => Some(Self::List),
-            "Expr.arr.agg" | "Expr.arr.eval" => Some(Self::Array),
-            "Expr.cumulative_eval" => Some(Self::Cumulative),
-            _ => None,
+        match dageist_catalog::entry(entry) {
+            // A catalogued call says what its body is evaluated over. The aggregate of a `pivot`
+            // is evaluated over the values of its groups, which this count takes with the windows.
+            Some(entry) => match entry.body_parameter()?.1 {
+                Body::ListElements => Some(Self::List),
+                Body::GroupValues => None,
+            },
+            // The calls that have no entry yet, which the text of a document may name.
+            None => match entry {
+                "Expr.list.agg" | "Expr.list.filter" => Some(Self::List),
+                "Expr.arr.agg" | "Expr.arr.eval" => Some(Self::Array),
+                "Expr.cumulative_eval" => Some(Self::Cumulative),
+                _ => None,
+            },
         }
     }
 

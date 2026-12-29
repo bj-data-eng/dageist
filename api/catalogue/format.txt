@@ -77,8 +77,10 @@
 # `-` for the parameter and the argument, every parameter is at its default. Otherwise
 # the parameter is given a column `b` of the argument dtype, or, where Polars takes one
 # value only (`shift`'s `n` and `fill_value`), the number 1 of that dtype, and the others are at
-# their defaults. `over` is given `partition_by` unless that or `order_by` is the
-# parameter, each of which it takes alone, and `*more_exprs` extends `partition_by`. A
+# their defaults. A body, such as the `expr` of `list.eval`, is `element()` in every
+# combination of every table, and has no lines of its own. `over` is given `partition_by`
+# unless that or `order_by` is the parameter, each of which it takes alone, and
+# `*more_exprs` extends `partition_by`. A
 # cast is given the dtype of its receiver and a reinterpretation `signed=true`. A
 # replacement is given what it replaces and
 # what replaces it, a column `a` of the receiver's dtype for the one that is not tested,
@@ -184,6 +186,7 @@
 #   array-cut-keeps-its-dtype: `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` do not take an `Array` of `Date`, `Datetime`, `Duration`, `Time` or `Decimal`. Set `as_array=False`, or cast the inner dtype.
 #   arrays-meet-at-one-width: The `Array` operands of a method that gives an `Array`, of `is_in`, `list.concat` and `arr.dot`, and the `Array` values of `then` and `otherwise` must have one known width; an `Array(Null)` given to `list.concat` may have any. Cast them to `List`, or slice them to one width with `arr.slice(..., as_array=True)`.
 #   array-width-is-a-literal: With `as_array=True`, `num_samples` of `linear_spaces` is the width of the `Array`: write an integer literal, or set `as_array` to `False`.
+#   arg-sort-by-names-its-first-key: In a body, the first expression of `arg_sort_by` must end with an `alias` or be one column by its name: Polars takes the name of the result from it, and the element has none. Give that expression an `alias`.
 #   asof-by-column-is-not-nested-alone: The single `by` column of `join_asof` must not be a `List`, an `Array` or a `Struct`. Name a column of another dtype, such as a field of the `Struct` after `unnest`.
 #   asof-by-columns-share-a-dtype: Each pair of `by` columns of `join_asof` must have one dtype. Cast one of the two columns in a step before.
 #   asof-by-is-not-empty: `by`, `by_left` and `by_right` of `join_asof` must name at least one column. Name the columns, or remove the parameter.
@@ -199,10 +202,12 @@
 #   bin-count-is-within-bounds: A count of bins must be `1 <= n <= 100000`, since Polars refuses zero bins and allocates the breakpoints of a count before it reads the column. Set the count within these bounds.
 #   bin-count-takes-numeric: A count of bins in `bin_intervals` takes a numeric column only. Cast the column to a numeric dtype, or give `intervals` a list of breakpoints.
 #   bin-labels-are-one-for-each-bin: `labels` must be `False` or a list of strings that differ, one for each bin: one more than the breakpoints or fractions, or as many as the count. Correct `labels`.
+#   body-gives-one-column: The body of `list.eval` must give one column. Read one column, or one field of a `Struct`, in it.
 #   bound-needs-a-dtype: An integer or float literal, or an expression of such literals, followed by `lower_bound` or `upper_bound` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column.
 #   cat-method-takes-categories: `cat.len_bytes`, `len_chars`, `starts_with`, `ends_with` and `slice` take a `Categorical` or an `Enum` only, and Polars panics on another dtype. Cast the column, or use the method of the `str` namespace.
 #   cat-to-takes-categories: `cat.to` casts to a `Categorical` or an `Enum` only. Set `dtype` to one of them, or use `cast`.
 #   cat-to-takes-codes: `cat.to` takes codes, which a `String` and a `Struct` do not hold. Cast a `String` of categories with `cast`, or read a field of a `Struct` with `struct.field` first.
+#   column-in-a-body-meets-the-rows: A body that reads a column needs one value for each row from the value it follows. In `agg`, `having` and `over`, give that as an expression that starts from a column, from a function that reads a column row by row or from a condition of which a value does, or as `pl.lit` or a connected value followed by nothing but casts, aliases and renaming `name` methods: an aggregation and a count of values are refused there. Elsewhere, a count of values is refused unless the most it can give is one. Aggregate or count after the call, or read no column in the body.
 #   column-place-is-in-the-table: `nth` takes indices `-n <= i < n` for a table of `n` columns, and `first` and `last` need a column. Use an index the table holds, or set `strict=False`.
 #   comment-prefix-is-not-empty: `comment_prefix` must not be empty, because each line begins with the empty string and would be a comment. Write the characters that begin a comment line, or remove `comment_prefix`.
 #   compression-level-fits-the-compression: `compression_level` must be `0..=9` for `gzip`, `0..=11` for `brotli` and `1..=22` for `zstd`, and an `Int32` for a `compression` that takes no level, because Python refuses another level or writes a different one. Write a level in that range, or remove `compression_level`.
@@ -223,7 +228,7 @@
 #   duration-is-valid: A duration must be a valid duration string, such as `1d`, `2h30m` or `3i`, in bounds and accepted by its method, and `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit: correct it. For `rolling` and `group_by_dynamic`, a duration must also be an integer count of the time unit of `index_column`, `every` and the `period` of `rolling` must be positive, and the `period` of `group_by_dynamic` must not be negative.
 #   element-dtype-is-implemented: On an `Array`, `arr.min`, `arr.max` and `reverse` need an integer or float inner dtype; `list.mean` takes no `List(Float16)`; and `list.set_union` and the other set methods take no inner dtypes with a `Struct` supertype, nor `Null` beside `Null`, `List` or `Array`. Cast the inner dtype.
 #   element-dtype-is-measured: This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Binary`, `Categorical`, `Enum`, `Date` or `Datetime` only. Cast the inner dtype to one of them.
-#   element-only-in-pivot-aggregate: `pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.
+#   element-only-in-a-body: `pl.element()` is allowed only in a body, such as the `expr` of `list.eval` or the `aggregate_function` of `pivot`. Read a column with `pl.col` elsewhere.
 #   ewm-decay-is-valid: `ewm_mean`, `ewm_std`, `ewm_sum` and `ewm_var` take exactly one of `com >= 0`, `span >= 1`, `half_life > 0` and `0 < alpha <= 1`. Set one and remove the others.
 #   exclude-follows-a-selection: `exclude` must follow a selection of columns: `col`, `all`, `exclude`, `nth`, or `first` or `last` without names. Exclude the columns from the selection, before any other method.
 #   explode-takes-a-column: `explode` must name at least one column in `columns` or `more_columns`. Name the columns to explode.
@@ -309,6 +314,7 @@
 #   reshape-dimensions-are-valid: `dimensions` of `reshape` must hold at least one dimension, no negative one after the first, and no leading part whose product is `> 4294967295`. Correct `dimensions`.
 #   rolling-key-matches-the-values: `by` of a `rolling_*_by` method must be as long as the expression it follows. Use a column of the same table, or an expression of the same length.
 #   rolling-min-samples-fits-the-window: `min_samples` of `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`, `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile`, `rolling_rank`, `rolling_corr` and `rolling_cov` must be `<= window_size`. Decrease `min_samples`, or increase `window_size`.
+#   rolling-stands-in-no-list-body: The body of `list.eval` must hold no `rolling`, which takes its windows from an index column of a table, where a body reads the values of one sub-list. Use a `rolling_*` method, such as `rolling_sum`.
 #   rolling-values-are-not-a-struct: `rolling_mean`, `rolling_median`, `rolling_quantile`, `rolling_std` and `rolling_var`, and their `_by` forms, do not take a `Struct`. Apply it to a field, as `struct.field("<name>")` does, or to another column.
 #   row-count-is-unsigned: A count of rows or of lines must not be negative, because Python takes it as an unsigned integer. Write `0` or a larger integer, or remove the argument.
 #   row-index-name-is-no-line-column: `row_index_name` must differ from `name`, its default `line` included, because Polars puts the row index in the place of the column of the lines and gives no error. Give the row index or the column of the lines another name.

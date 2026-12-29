@@ -28,6 +28,7 @@
 mod arguments;
 mod asof;
 mod binning;
+mod bodies;
 mod categories;
 mod conditions;
 pub(super) mod counts;
@@ -50,6 +51,7 @@ mod structs;
 mod time;
 mod windows;
 
+use dageist_catalog::Body;
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Dtype, EngineError};
 
@@ -378,6 +380,7 @@ impl Step {
             context_positions: Vec::new(),
             receiver_of_rolling: None,
             element: None,
+            in_a_window: false,
             walked: Vec::new(),
             refusal: None,
             not_known: None,
@@ -385,7 +388,7 @@ impl Step {
         walker.join_where_takes_a_predicate();
         walker.window_index_and_durations()?;
         walker.find_untold_keys()?;
-        let given = walker.arguments(self.call(), false)?;
+        let given = walker.arguments(self.call(), false, None)?;
         walker.window_keys();
         // `*` and a pattern leave the index column of a window grouping out, as they leave the
         // keys.
@@ -397,7 +400,7 @@ impl Step {
         // The calls on a group by follow the call that groups, each at the index of its call.
         for (at, method) in self.methods().iter().enumerate() {
             walker.path = vec![Segment::Method(at)];
-            walker.arguments(method, false)?;
+            walker.arguments(method, false, None)?;
             walker.step_options(method);
             walker.path.clear();
         }
@@ -666,6 +669,8 @@ struct Around<'a> {
     reads_no_column: bool,
     /// What the value the method follows is to `Expr.rolling`, which the method is.
     rolled: windows::Rolled,
+    /// The body of a list that the method is given, where it is given one.
+    body: Option<bodies::BodyGiven>,
 }
 
 /// What an expression has so far.
@@ -713,10 +718,15 @@ enum Cur {
     Dead,
 }
 
-/// The scope of a body, an expression that a call evaluates over the elements of a value: what
+/// The scope of a body, an expression that a call evaluates over the parts of a value: what
 /// `element()` is in it.
 #[derive(Debug, Clone)]
 struct ElementScope {
+    /// What the body is evaluated over.
+    body: Body,
+    /// The depth of `context_positions` at the body of a list, which is evaluated in the
+    /// aggregation context, and `None` for a body that stands in a context of its own.
+    depth: Option<usize>,
     /// The dtype in full of an element, where the walk knows it. The fields of an element are
     /// those of this dtype.
     dtype: Option<Dtype>,
@@ -744,6 +754,8 @@ struct Walker<'a> {
     receiver_of_rolling: Option<usize>,
     /// The scope of `element()` while a body is walked, and `None` outside one.
     element: Option<ElementScope>,
+    /// Whether an `over` follows what is being walked, which evaluates it for each window.
+    in_a_window: bool,
     walked: Vec<WalkedExpression>,
     refusal: Option<WalkRefusal>,
     not_known: Option<String>,

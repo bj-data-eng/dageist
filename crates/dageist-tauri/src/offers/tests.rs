@@ -425,7 +425,7 @@ fn the_roots_that_an_expression_may_have_depend_on_its_context() {
     let select = at("select");
     assert_eq!(
         offered(&select, "polars.element")["verdict"]["refusal"]["source"],
-        json!({ "by": "rule", "rule": "element-only-in-pivot-aggregate" })
+        json!({ "by": "rule", "rule": "element-only-in-a-body" })
     );
     // A function that makes a `Date`, a `Datetime`, a `Duration`, a range or a repeat is also a
     // root function here.

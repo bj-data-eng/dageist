@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use dageist_catalog::allowed::{self, Context, ContextPosition, Outer};
 use dageist_catalog::call::{JOIN_WHERE, durations, join_where_suffix, patterns};
-use dageist_catalog::{EXPR_ROLLING, Entry, Finish, GroupValues, Kind};
+use dageist_catalog::{Body, EXPR_ROLLING, Entry, Finish, GroupValues, Kind, Parameter};
 use dageist_engine_contract::polars::{DurationUse, QueryError, QuestionContext, TemporalDtype};
 use dageist_engine_contract::{
     AllowedStep, BuildError, Call, Change, ColumnChange, ColumnValues, Counted, DocumentExecution,
@@ -620,6 +620,10 @@ impl Builder<'_> {
         let Some(context) = Context::from_context_positions(&self.positions) else {
             return Ok(());
         };
+        // The body of `list.eval` is a scope of its own, in which `element` stands in any context.
+        if entry.id().as_str() == "polars.element" && self.in_a_list_body() {
+            return Ok(());
+        }
         match allowed::rule_forbids(entry, context) {
             Ok(()) => Ok(()),
             Err(refusal) => self.stop(RunCause::NotAllowed(refusal)),
@@ -638,7 +642,7 @@ impl Builder<'_> {
     fn step(&mut self, step: &AllowedStep<'_>, input: LazyFrame) -> Result<LazyFrame, Stop> {
         let call = step.call;
         let (entry, build) = self.operation(call)?;
-        let arguments = self.arguments(call, entry)?;
+        let arguments = self.arguments(call, entry, &[])?;
         if entry.id().as_str() == JOIN_WHERE {
             self.predicates_are_elementwise(call, &arguments)?;
         }
@@ -664,7 +668,7 @@ impl Builder<'_> {
                 for (at, method) in step.methods.iter().enumerate() {
                     self.path.push(Segment::Method(at));
                     let (method_entry, build) = self.operation(method)?;
-                    let arguments = self.arguments(method, method_entry)?;
+                    let arguments = self.arguments(method, method_entry, &[])?;
                     match build {
                         Build::GroupedMethod(build) => {
                             if Outer::Having.step_and_parameter().0 == method.entry_id() {
@@ -952,8 +956,39 @@ impl Builder<'_> {
             .replace(DataFrame::empty_with_schema(&both).lazy()))
     }
 
-    /// The arguments of `call`, built, and checked as the catalogue checks them.
-    fn arguments(&mut self, call: &Call, entry: &'static Entry) -> Result<Arguments, Stop> {
+    /// The scope of a body over `body` that the call `call` of `entry` is given: of the values of
+    /// the groups it makes, or of the elements of the lists it follows, whose dtypes are
+    /// `receivers`. `None` where the dtypes are not wanted or are not known.
+    fn scope_of_a_body(
+        &self,
+        body: Body,
+        entry: &'static Entry,
+        call: &Call,
+        receivers: &[DataType],
+    ) -> Option<ElementScope> {
+        let table = self.probe.as_ref()?.clone().collect_schema().ok()?;
+        match body {
+            Body::GroupValues => ElementScope::of_the_groups(entry, call, &table),
+            Body::ListElements => Some(ElementScope::of_the_lists(receivers, table)),
+        }
+    }
+
+    /// Whether the expression being built is a part of a body that reads the columns of a table,
+    /// as that of `list.eval` does.
+    fn in_a_list_body(&self) -> bool {
+        self.element
+            .as_ref()
+            .is_some_and(ElementScope::reads_a_table)
+    }
+
+    /// The arguments of `call`, a method after a value of the dtypes `receivers`, or a call that
+    /// follows no value, built, and checked as the catalogue checks them.
+    fn arguments(
+        &mut self,
+        call: &Call,
+        entry: &'static Entry,
+        receivers: &[DataType],
+    ) -> Result<Arguments, Stop> {
         let id = entry.id().as_str();
         let mut given: Vec<(&str, Argument)> = Vec::new();
         let mut dtypes_given: Vec<(String, Dtype)> = Vec::new();
@@ -962,16 +997,9 @@ impl Builder<'_> {
                 .push(Segment::Parameter(argument.parameter().to_owned()));
             let position = ContextPosition::of_parameter(id, argument.parameter());
             self.positions.extend(position);
-            // The aggregate of a `pivot` is a body, over the values of one group.
-            let is_a_body = position == Some(ContextPosition::Outer(Outer::PivotAggregate));
-            let outside = is_a_body.then(|| {
-                let scope = self
-                    .probe
-                    .as_ref()
-                    .and_then(|probe| probe.clone().collect_schema().ok())
-                    .and_then(|table| ElementScope::of_the_groups(entry, call, &table));
-                std::mem::replace(&mut self.element, scope)
-            });
+            let body = entry
+                .parameter(argument.parameter())
+                .and_then(Parameter::body);
             // A predicate of `join_where` sees the columns of both tables, which it is judged
             // against as the other arguments are against the table of the step.
             let before_both = if id == JOIN_WHERE && argument.parameter() == "predicates" {
@@ -998,21 +1026,27 @@ impl Builder<'_> {
             if id == JOIN_WHERE && argument.parameter() == "predicates" {
                 self.reading = self.schema_of_both(call)?;
             }
-            let built = if let Some(table) = from_table {
+            let own = from_table.map(|table| {
                 self.reading = table.clone().collect_schema().ok();
                 let own = self.probe.take();
                 self.probe = own.as_ref().and_then(|_| probe_of(table));
-                let built = self.argument(argument.value());
-                self.probe = own;
-                built?
-            } else {
-                self.argument(argument.value())?
-            };
-            self.reading = read_before;
-            // The argument that is a body stands where the call stands, in the scope around it.
+                own
+            });
+            // A body is built in its own scope, of the table that it reads, and then the scope
+            // around it is that of the calls that follow.
+            let outside = body.map(|body| {
+                let scope = self.scope_of_a_body(body, entry, call, receivers);
+                std::mem::replace(&mut self.element, scope)
+            });
+            let built = self.argument(argument.value());
             if let Some(outside) = outside {
                 self.element = outside;
             }
+            if let Some(own) = own {
+                self.probe = own;
+            }
+            let built = built?;
+            self.reading = read_before;
             // A connected list that a method looks the value up in is one list of its values, as
             // Polars asks for them: a series of their dtype is a collection nested as the value is,
             // which Polars deprecates as ambiguous and warns of.
@@ -1026,8 +1060,9 @@ impl Builder<'_> {
                 other => other,
             };
             // What Polars panics on is not executed: a value of a dtype the tables do not judge,
-            // given to a method that depends on the inner dtype, as a `List` of lists is.
-            if !from_another_table {
+            // given to a method that depends on the inner dtype, as a `List` of lists is. A body
+            // is no value that the method is given.
+            if !from_another_table && body.is_none() {
                 let dtypes: Vec<_> = self
                     .argument_dtypes(&built)
                     .iter()
@@ -1168,7 +1203,7 @@ impl Builder<'_> {
             Root::Call(call) => {
                 let (entry, build) = self.operation(call)?;
                 self.allowed_in_context(entry)?;
-                let arguments = self.arguments(call, entry)?;
+                let arguments = self.arguments(call, entry, &[])?;
                 match build {
                     Build::Function(build) => Built::Expr(self.built(build(&arguments))?),
                     Build::Condition(build) => Built::Condition(self.built(build(&arguments))?),
@@ -1235,14 +1270,12 @@ impl Builder<'_> {
             // the value before the call has: a panic of its own may not be recovered from. Where
             // the tables lost the dtype, as after a list of lists, they said nothing of the call,
             // so what they record of the dtype Polars gives is asked of it here.
-            let receivers: Vec<_> = if self.probe.is_some() {
+            let followed: Vec<DataType> = if self.probe.is_some() {
                 self.receivers(&state, from_element)
-                    .iter()
-                    .map(from_polars_dtype)
-                    .collect()
             } else {
                 Vec::new()
             };
+            let receivers: Vec<_> = followed.iter().map(from_polars_dtype).collect();
             // The builder of `json_encode` refuses `Binary` by the dtype Polars has where the call
             // stands. A receiver here is asked by a select on the table of the step, which takes
             // the keys of a group into `all()`.
@@ -1264,7 +1297,7 @@ impl Builder<'_> {
                     return self.stop(RunCause::NotAllowed(refusal));
                 }
             }
-            let arguments = self.arguments(method, method_entry)?;
+            let arguments = self.arguments(method, method_entry, &followed)?;
             // The length of a window follows the key it is given, which the arguments are built to
             // tell: a key that is not given has no bearing on its length.
             for &(parameter, duration, using) in &durations {
@@ -1381,6 +1414,10 @@ impl Builder<'_> {
                 if let Some(dtypes) = self.element.as_ref().and_then(|scope| scope.resolved(expr)) {
                     return dtypes;
                 }
+                // On the table alone, a part of the body of `list.eval` would read other values.
+                if self.in_a_list_body() {
+                    return Vec::new();
+                }
                 let mut frame = probe.clone().select([expr.clone()]);
                 match frame.collect_schema() {
                     Ok(schema) => schema.iter().map(|(_, dtype)| dtype.clone()).collect(),
@@ -1404,6 +1441,8 @@ impl Builder<'_> {
             Context::from_context_positions(&self.positions).map(|context| context.outer()),
             Some(Outer::Aggregate | Outer::Having)
         );
+        // A part of the body of `list.eval` is not evaluated on the groups.
+        let in_a_group = in_a_group && !self.in_a_list_body();
         let (Some(grouping), Some(probe), true, false) =
             (&self.grouping, &self.probe, in_a_group, from_element)
         else {
@@ -1458,7 +1497,9 @@ impl Builder<'_> {
     /// The dtype `state` has, when the dtypes are wanted.
     fn resolve(&self, state: &Built, from_element: bool) -> Option<NativeResolution> {
         let probe = self.probe.as_ref()?;
-        if from_element {
+        // In the body of `list.eval`, an expression from `element()` is resolved in the scope as
+        // every other part is.
+        if from_element && !self.in_a_list_body() {
             return Some(NativeResolution::NoContext);
         }
         let expr = match state {
@@ -1480,6 +1521,11 @@ impl Builder<'_> {
             } else {
                 NativeResolution::Several(dtypes)
             });
+        }
+        // What Polars refuses in the body it refuses at the call that holds it, so no part of the
+        // body is refused here, and none is asked on the table alone.
+        if self.in_a_list_body() {
+            return Some(NativeResolution::NoContext);
         }
         let mut frame = probe.clone().select([expr]);
         Some(match frame.collect_schema() {

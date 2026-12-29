@@ -15,9 +15,9 @@ use crate::choices::{
 };
 
 use super::{
-    AsManyAs, Decay, Dtypes, DurationUse, Entry, EntryId, EntryKind, Family, Held, Kind, LaterForm,
-    Laziness, LengthLimit, Parameter, ParameterDefault, Role, ScalarForm, Shape, UnreadDtype,
-    ValueType, Variadic,
+    AsManyAs, Body, Decay, Dtypes, DurationUse, Entry, EntryId, EntryKind, Family, Held, Kind,
+    LaterForm, Laziness, LengthLimit, Parameter, ParameterDefault, Role, ScalarForm, Shape,
+    UnreadDtype, ValueType, Variadic,
 };
 
 const ANY: &[Dtypes] = &[Dtypes::Any];
@@ -2518,6 +2518,19 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.list.eval"),
+        family: Family::Conversion,
+        accepts: LIST,
+        parameters: &[
+            required("expr", EXPRESSION, Shape::One)
+                .evaluated_over(Body::ListElements)
+                .not_broadcasting(),
+            boolean("parallel", "False").keyword_only().not_offered(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.list.explode"),
         family: Family::Rows,
         accepts: LIST,
@@ -4866,7 +4879,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             required("on_columns", Kind::Table, Shape::One),
             optional("index", Kind::Column, Shape::One, "None").keyword_only(),
             optional("values", Kind::Column, Shape::One, "None").keyword_only(),
-            optional("aggregate_function", EXPRESSION, Shape::One, "None").keyword_only(),
+            optional("aggregate_function", EXPRESSION, Shape::One, "None")
+                .evaluated_over(Body::GroupValues)
+                .keyword_only(),
             boolean("maintain_order", "False").keyword_only(),
             optional(
                 "separator",

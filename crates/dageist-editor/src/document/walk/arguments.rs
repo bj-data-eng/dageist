@@ -14,7 +14,7 @@ use dageist_catalog::call::{
     fill_given_refused, per_key_booleans_refused, reinterpret_given_refused,
     reshape_dimensions_refused, sample_given_refused, unique_keys_refused,
 };
-use dageist_catalog::{Entry, Kind};
+use dageist_catalog::{Body, Entry, Kind, Parameter};
 use dageist_engine_contract::{
     Call, Dtype, EngineError, InputLiteral, Root, Schema, Segment, Value,
 };
@@ -105,10 +105,13 @@ impl Walker<'_> {
     /// has, by the parameter that holds it. `values_end` says whether the values
     /// of a condition that `call` is a method of end the predicate: the condition
     /// is all the expression is.
+    ///
+    /// `elements` is the scope of the body of a list, where `call` is given one.
     pub(super) fn arguments(
         &mut self,
         call: &Call,
         values_end: bool,
+        elements: Option<&ElementScope>,
     ) -> Result<Vec<(String, Operand)>, EngineError> {
         let entry = call.entry_id();
         let mut found = Vec::new();
@@ -148,10 +151,23 @@ impl Walker<'_> {
             }
             let context_position = ContextPosition::of_parameter(entry, given.parameter());
             self.context_positions.extend(context_position);
-            // The aggregate of a `pivot` is a body, over the values of one group.
-            let is_a_body = context_position == Some(ContextPosition::Outer(Outer::PivotAggregate));
-            if is_a_body {
-                self.element = Some(self.scope_of_a_pivot_aggregate());
+            // A body is walked in a scope of its own, and the scope around it is saved.
+            let body = admitted_entry(call)
+                .parameter(given.parameter())
+                .and_then(Parameter::body);
+            let outside = body.map(|body| {
+                let scope = match body {
+                    Body::GroupValues => Some(self.scope_of_a_pivot_aggregate()),
+                    Body::ListElements => elements.cloned(),
+                };
+                std::mem::replace(&mut self.element, scope)
+            });
+            // What surrounds the call is no part of the body of a list: it is no window of the
+            // table, and its context is its own.
+            let (window, rolling) = (self.in_a_window, self.receiver_of_rolling);
+            if body == Some(Body::ListElements) {
+                self.in_a_window = false;
+                self.receiver_of_rolling = None;
             }
             // What an expression held here ends: a filter's predicate does, and
             // a value of a condition does when the condition does.
@@ -200,8 +216,9 @@ impl Walker<'_> {
             if context_position.is_some() {
                 self.context_positions.pop();
             }
-            if is_a_body {
-                self.element = None;
+            if let Some(outside) = outside {
+                self.element = outside;
+                (self.in_a_window, self.receiver_of_rolling) = (window, rolling);
             }
             self.path.pop();
         }
@@ -278,14 +295,17 @@ impl Walker<'_> {
             self.context_positions.first(),
             Some(ContextPosition::Outer(Outer::Aggregate | Outer::Having))
         );
+        // Polars leaves no key out of what `*` or a pattern selects in the body of a list.
+        let in_a_list_body = self.in_a_list_body();
         Against {
             schema: self.read_against(),
-            keys: if aggregates {
+            keys: if aggregates && !in_a_list_body {
                 self.group_keys.as_deref()
             } else {
                 Some(&[])
             },
             in_a_body: self.element.is_some(),
+            in_a_list_body,
             in_a_pivot: self.in_a_pivot_aggregate(),
             patterns: &self.patterns,
         }
@@ -354,8 +374,10 @@ impl Walker<'_> {
             _ => None,
         };
         ElementScope {
+            body: Body::GroupValues,
             class: dtype.as_ref().and_then(Representative::of),
             dtype,
+            depth: None,
         }
     }
 
@@ -439,10 +461,16 @@ impl Walker<'_> {
             "polars.lit" => literal_class(root, self.questions)?,
             "polars.element" => self.element.as_ref().and_then(|element| element.class),
             "polars.col" | "polars.all" | "polars.exclude" | "polars.first" | "polars.last"
-            | "polars.nth" => self
-                .root_dtype(root)
-                .as_deref()
-                .and_then(Representative::of),
+            | "polars.nth" => {
+                // The class of an element is known where its dtype in full may not be.
+                if picked(root, self.against()) == Some(Picked::Element) {
+                    self.element.as_ref().and_then(|element| element.class)
+                } else {
+                    self.root_dtype(root)
+                        .as_deref()
+                        .and_then(Representative::of)
+                }
+            }
             // A struct is the class of a struct, whatever fields it is made of.
             "polars.struct" => Some(Representative::Struct),
             _ => made_dtype(root, self.questions.time_zone_policy())

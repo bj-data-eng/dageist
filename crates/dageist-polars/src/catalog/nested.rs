@@ -1,9 +1,9 @@
-//! The methods of the `list` and the `arr` namespaces that take no expression argument, built as
-//! Python Polars 2.2.0 builds them: the ones that Python gives to Rust directly are the namespace's
-//! own, and the rest are an evaluation of a method of one list's elements, over `element()`:
-//! `item`, `n_unique`, `any`, `all`, `reverse` of a list and `unique`; `first` and `last` are the
-//! value at the first and the last index, which is a null where a list is empty. `explode` of each
-//! namespace is the native explode, with the two Booleans Python passes on.
+//! The methods of the `list` and the `arr` namespaces that take no expression argument apart from
+//! a body, built as Python Polars 2.2.0 builds them: the ones that Python gives to Rust directly
+//! are the namespace's own, and the rest are an evaluation of a method of one list's elements, over
+//! `element()`: `item`, `n_unique`, `any`, `all`, `reverse` of a list and `unique`; `first` and
+//! `last` are the value at the first and the last index, which is a null where a list is empty.
+//! `explode` of each namespace is the native explode, with the two Booleans Python passes on.
 
 use polars::prelude::{ExplodeOptions, Expr, SortOptions, element, lit};
 
@@ -103,6 +103,12 @@ pub(super) fn list_all(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr
         .list()
         .agg(element().all(arguments.boolean("ignore_nulls", true)?)))
+}
+
+/// Python's `Expr.list.eval` gives Polars the body it is given. `parallel` is read by no engine of
+/// Polars, so the step engine takes it as Python does and does nothing with it.
+pub(super) fn list_eval(expr: Expr, arguments: &Arguments) -> Built {
+    Ok(expr.list().eval(arguments.required_expression("expr")?))
 }
 
 pub(super) fn list_reverse(expr: Expr, _arguments: &Arguments) -> Built {

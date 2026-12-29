@@ -591,7 +591,7 @@ fn element_outside_a_pivots_aggregate_is_refused_at_its_root_by_the_rule() {
     };
     assert_eq!(
         not_allowed.source(),
-        RefusalSource::Rule(Rule::ElementOnlyInPivotAggregate)
+        RefusalSource::Rule(Rule::ElementOnlyInABody)
     );
     assert!(refusal.to_string().contains("element"), "{refusal}");
     // Polars itself refuses `element` on a table's columns.

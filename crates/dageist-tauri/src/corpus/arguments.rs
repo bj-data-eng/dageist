@@ -3,7 +3,7 @@
 //! so that the tables allow the call at its insertion point.
 
 use dageist_catalog::allowed::{Inner, Outer, Representative};
-use dageist_catalog::{Kind, Parameter, ParameterDefault, Shape, ValueType};
+use dageist_catalog::{Body, Kind, Parameter, ParameterDefault, Shape, ValueType};
 use dageist_editor::allowed::{self, Literal};
 use dageist_editor::document::Document;
 use dageist_editor::document::{checked_call, checked_expression, column_root, literal_expression};
@@ -11,7 +11,7 @@ use dageist_engine_contract::DocumentDtype;
 use dageist_engine_contract::polars::DurationUse;
 use dageist_engine_contract::{Call, Location, Root, Segment, TimeZonePolicy, Value};
 
-use super::documents::{call_at, column, column_name, entry, hole};
+use super::documents::{call_at, column, column_name, element, entry, hole};
 use super::source::{OTHER, column_of, report};
 
 /// The value that stands for one argument of `kind`, as a document holds it.
@@ -49,6 +49,10 @@ pub(super) fn sample(kind: Kind, outer: Outer) -> Value {
 
 /// The argument for `parameter`, one of its kind, in the shape it holds them.
 pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
+    // A body reads the elements of what the call follows, which no column of the table is.
+    if parameter.body() == Some(Body::ListElements) {
+        return element();
+    }
     // A head, slice or tail of an `Array` with `as_array` set panics in Polars where a row holds
     // no array, as every row of the tables does: the forms that give an `Array` are held to
     // Polars by the grids of the lists, and the corpus sets `as_array=False`, which gives a `List`.
@@ -120,7 +124,8 @@ pub(super) fn with_required(document: &Document, location: &Location, outer: Out
         if !must_be_given(parameter) || call.argument(parameter.name()).is_some() {
             continue;
         }
-        let value = if matches!(parameter.kind(), Kind::Expression(_)) {
+        let value = if parameter.body().is_none() && matches!(parameter.kind(), Kind::Expression(_))
+        {
             let one = hole();
             if parameter.shape() == Shape::One {
                 one

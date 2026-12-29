@@ -545,6 +545,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "Expr.list.drop_nulls",
         Build::Expression(nested::list_drop_nulls),
     ),
+    ("Expr.list.eval", Build::Expression(nested::list_eval)),
     ("Expr.list.explode", Build::Expression(nested::explode)),
     ("Expr.list.first", Build::Expression(nested::list_first)),
     (

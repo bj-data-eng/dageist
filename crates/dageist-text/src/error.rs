@@ -104,6 +104,9 @@ pub enum Problem {
     /// parameter defaults to `None`, and refuses it elsewhere, so the text form leaves the argument
     /// out or writes `pl.lit(None)`.
     NoneForAnExpression,
+    /// A literal written alone where the body of a call goes, as `list.eval(1)`, which Python
+    /// Polars refuses: the body of a call is an expression, which `pl.lit(1)` is.
+    LiteralForABody,
     /// A literal followed by methods, such as `(1).abs()`, which Python calls on the Python `int`.
     MethodOfALiteral,
     /// An integer literal that no 64-bit integer holds, as written.
@@ -194,6 +197,10 @@ impl fmt::Display for Problem {
             Self::StringForAnExpression => formatter.write_str(
                 "a string in place of an expression is a column in some Polars methods and a \
                  literal in others. Write `pl.col(...)` or `pl.lit(...)`",
+            ),
+            Self::LiteralForABody => formatter.write_str(
+                "a body, such as that of `list.eval`, is an expression and no literal written \
+                 alone. Write `pl.lit(...)`",
             ),
             Self::NoneForAnExpression => formatter.write_str(
                 "`None` where an expression goes is the argument left out in some Polars methods; \

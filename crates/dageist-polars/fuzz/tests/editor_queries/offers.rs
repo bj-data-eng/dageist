@@ -377,7 +377,7 @@ fn element_is_in_a_pivot_aggregate_and_nowhere_else() {
             .unwrap_or_else(|| panic!("{outer:?}: {outside:?}"));
         assert_eq!(
             refusal.source(),
-            RefusalSource::Rule(Rule::ElementOnlyInPivotAggregate),
+            RefusalSource::Rule(Rule::ElementOnlyInABody),
             "{outer:?}"
         );
         assert!(refusal.reason().contains("element"), "{}", refusal.reason());

@@ -1,0 +1,5 @@
+= all
+* - List(*) | parallel=false | refused schema: list.eval operation not supported for dtype `{r}`
+* - List(*) | parallel=true | refused schema: list.eval operation not supported for dtype `{r}`
+List(*) | parallel=false | allowed {R} many
+List(*) | parallel=true | allowed {R} many

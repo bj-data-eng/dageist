@@ -157,7 +157,7 @@ describe('the offers at a context position', () => {
     );
     expect(element?.verdict).toMatchObject({
       kind: 'refused',
-      refusal: { source: { by: 'rule', rule: 'element-only-in-pivot-aggregate' } },
+      refusal: { source: { by: 'rule', rule: 'element-only-in-a-body' } },
     });
   });
 

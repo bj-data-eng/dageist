@@ -570,6 +570,11 @@ pub(super) fn judge(
             })
             .map(ResultDtype::of_dtype);
     }
+    // The tables measured a call with a body with `element()` as the body, so what it gives is
+    // not known until the body is: the walk tells it.
+    if entry.body_parameter().is_some() {
+        result = None;
+    }
     // The tables measured a `Categorical` and an `Enum` on one set of categories each, which are
     // those of no value: what they give holds none, and the walk puts in those of the values.
     result = result.map(ResultDtype::with_unknown_categories);

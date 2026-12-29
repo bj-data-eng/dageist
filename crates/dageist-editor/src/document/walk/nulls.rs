@@ -1,7 +1,9 @@
 //! Where a null reaches an expression, and the comparisons and aggregates that Polars
 //! folds or evaluates.
 
-use super::counts::{is_an_aggregation, is_counting, operands, wholly_scalar};
+use super::counts::{
+    is_an_aggregation, is_counting, operands, reads_a_column_in_its_body, wholly_scalar,
+};
 use super::integers::{holds_a_replacement_of_columns, is_a_negative_integer};
 use super::selection::is_a_selection;
 use super::windows::is_rolling;
@@ -222,9 +224,9 @@ pub(super) fn reads_a_column(expression: &Expression) -> bool {
     matches!(
         expression.root(),
         Root::Call(root) if is_a_selection(root)
-    ) || calls
-        .into_iter()
-        .any(|call| operands(call).into_iter().any(reads_a_column))
+    ) || calls.into_iter().any(|call| {
+        reads_a_column_in_its_body(call) || operands(call).into_iter().any(reads_a_column)
+    })
 }
 
 /// Whether an expression is a null literal and no more, as it is where only calls that leave it

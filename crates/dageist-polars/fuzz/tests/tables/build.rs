@@ -22,10 +22,10 @@ pub(super) fn patterns(entry: &Entry) -> Vec<(&'static str, Argument)> {
         .collect()
 }
 
-/// The arguments of `entry` that are no expressions, choices or patterns and must be given, each of
-/// a value any call accepts: a number of splits, the name of a field of the struct the tables
-/// measure, which has the fields `x` and `y`, two names for the two fields of that struct or the
-/// first two values of a list, and the string of a name.
+/// The arguments of `entry` that are no operands, choices or patterns and must be given, each of
+/// a value any call accepts: the body `element()`, a number of splits, the name of a field of the
+/// struct the tables measure, which has the fields `x` and `y`, two names for the two fields of
+/// that struct or the first two values of a list, and the string of a name.
 pub(super) fn required_values(entry: &Entry) -> Vec<(&'static str, Argument)> {
     entry
         .parameters()
@@ -54,6 +54,10 @@ pub(super) fn required_values(entry: &Entry) -> Vec<(&'static str, Argument)> {
                 // `Date` or a `Datetime` counts in.
                 Kind::Duration => Argument::Duration("2d".to_owned()),
                 Kind::Field => Argument::Field("x".to_owned()),
+                // A body that every list takes: its elements as they are.
+                Kind::Expression(_) if parameter.body().is_some() => {
+                    Argument::Expression(element())
+                }
                 Kind::Value(dageist_catalog::ValueType::String) => match parameter.shape() {
                     dageist_catalog::Shape::Many => {
                         return Some((

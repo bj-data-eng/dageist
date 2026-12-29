@@ -76,7 +76,12 @@ pub fn expression_parameters(name: &'static str) -> Choices<Param> {
             }
         }
     }
-    axis
+    axis.keep_unless(|_, param| {
+        param.parameter.body().map(|_| {
+            "its expression is a body, which is no operand: `list_bodies.rs` crosses its forms"
+                .to_owned()
+        })
+    })
 }
 
 /// The parameters of a method of an expression that the walk reads a literal of by the role it
@@ -177,6 +182,10 @@ pub fn dtype_group_of_class(class: Representative) -> &'static str {
 ///
 /// The words of why, for a parameter of a kind no grid gives a value of: a path, a table, pairs.
 pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, String> {
+    // A body is given the elements as they are.
+    if param.body() == Some(dageist_catalog::Body::ListElements) {
+        return Ok(doc::element());
+    }
     let one = match param.kind() {
         Kind::Expression(_) => {
             // A count, or the offset a string is sliced from, is an integer whatever the column is.
@@ -270,6 +279,9 @@ pub fn filler_of(
 ) -> Result<Value, String> {
     if let Some(value) = rolled_filler(entry, param) {
         return Ok(value);
+    }
+    if param.body().is_some() {
+        return filler(param, column);
     }
     let nested_value = takes_only_nested(entry)
         && matches!(param.kind(), Kind::Expression(_))

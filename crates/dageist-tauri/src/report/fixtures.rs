@@ -291,7 +291,7 @@ pub(crate) fn variants() -> RunView {
         "ruled",
         CauseView::NotAllowed {
             refusal: in_parts(RefusalSourceView::Rule {
-                rule: Rule::ElementOnlyInPivotAggregate.name(),
+                rule: Rule::ElementOnlyInABody.name(),
             }),
         },
     );
@@ -324,7 +324,7 @@ pub(crate) fn variants() -> RunView {
                 "rule",
                 CauseView::NotAllowed {
                     refusal: refusal(RefusalSourceView::Rule {
-                        rule: Rule::ElementOnlyInPivotAggregate.name(),
+                        rule: Rule::ElementOnlyInABody.name(),
                     }),
                 },
             ),
