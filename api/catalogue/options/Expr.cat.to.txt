@@ -1,0 +1,33 @@
+= measured
+* - List(*) String Binary Categorical Enum Struct Array(Int64) | dtype=Categorical | allowed Categorical many
+* - List(*) String Binary Categorical Enum Struct Array(Int64) | dtype=Categorical, strict=false | allowed Categorical many
+* - List(*) String Binary Categorical Enum Struct Array(Int64) | dtype=Enum | allowed Enum many
+* - List(*) String Binary Categorical Enum Struct Array(Int64) | dtype=Enum, strict=false | allowed Enum many
+Array(Int64) | dtype=Categorical | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Array(Int64) | dtype=Categorical, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt32')
+Array(Int64) | dtype=Enum | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt8')
+Array(Int64) | dtype=Enum, strict=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'UInt8')
+Binary | dtype=Categorical | refused rows: casting from BinaryView to UInt32 not supported
+Binary | dtype=Categorical, strict=false | refused rows: casting from BinaryView to UInt32 not supported
+Binary | dtype=Enum | refused rows: casting from BinaryView to UInt8 not supported
+Binary | dtype=Enum, strict=false | refused rows: casting from BinaryView to UInt8 not supported
+Categorical | dtype=Categorical | refused rows: cannot cast categorical types to UInt32. Instead of `.cast(UInt32)`, use `.{r}.physical()`.
+Categorical | dtype=Categorical, strict=false | refused rows: cannot cast categorical types to UInt32. Instead of `.cast(UInt32)`, use `.{r}.physical()`.
+Categorical | dtype=Enum | refused rows: cannot cast categorical types to UInt8. Instead of `.cast(UInt8)`, use `.{r}.physical()`.
+Categorical | dtype=Enum, strict=false | refused rows: cannot cast categorical types to UInt8. Instead of `.cast(UInt8)`, use `.{r}.physical()`.
+Enum | dtype=Categorical | refused rows: cannot cast categorical types to UInt32. Instead of `.cast(UInt32)`, use `.cat.physical()`.
+Enum | dtype=Categorical, strict=false | refused rows: cannot cast categorical types to UInt32. Instead of `.cast(UInt32)`, use `.cat.physical()`.
+Enum | dtype=Enum | refused rows: cannot cast categorical types to UInt8. Instead of `.cast(UInt8)`, use `.cat.physical()`.
+Enum | dtype=Enum, strict=false | refused rows: cannot cast categorical types to UInt8. Instead of `.cast(UInt8)`, use `.cat.physical()`.
+List(Int64) | dtype=Categorical | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+List(Int64) | dtype=Categorical, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt32')
+List(Int64) | dtype=Enum | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt8')
+List(Int64) | dtype=Enum, strict=false | refused rows: cannot cast List type (inner: 'Int64', to: 'UInt8')
+List(String) | dtype=Categorical | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+List(String) | dtype=Categorical, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'UInt32')
+List(String) | dtype=Enum | refused rows: cannot cast List type (inner: 'String', to: 'UInt8')
+List(String) | dtype=Enum, strict=false | refused rows: cannot cast List type (inner: 'String', to: 'UInt8')
+String Struct | dtype=Categorical | refused rows: cat-to-takes-codes
+String Struct | dtype=Categorical, strict=false | refused rows: cat-to-takes-codes
+String Struct | dtype=Enum | refused rows: cat-to-takes-codes
+String Struct | dtype=Enum, strict=false | refused rows: cat-to-takes-codes

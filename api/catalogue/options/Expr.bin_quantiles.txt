@@ -1,0 +1,13 @@
+= measured
+* - Int* UInt* Float* Decimal | include_intervals=false, right_closed=false | refused schema: `bin_quantiles` requires a numeric input, got `{r}`
+* - Int* UInt* Float* Decimal | include_intervals=false, right_closed=true | refused schema: `bin_quantiles` requires a numeric input, got `{r}`
+* - Int* UInt* Float* Decimal | include_intervals=true, right_closed=false | refused schema: `bin_quantiles` requires a numeric input, got `{r}`
+* - Int* UInt* Float* Decimal | include_intervals=true, right_closed=true | refused schema: `bin_quantiles` requires a numeric input, got `{r}`
+Int* Float* UInt8 UInt16 UInt64 UInt128 Decimal | include_intervals=false, right_closed=false | allowed UInt32 many
+Int* Float* UInt8 UInt16 UInt64 UInt128 Decimal | include_intervals=false, right_closed=true | allowed UInt32 many
+Int* Float* UInt8 UInt16 UInt64 UInt128 Decimal | include_intervals=true, right_closed=false | allowed Struct(bin: UInt32, left: {R}, right: {R}) many
+Int* Float* UInt8 UInt16 UInt64 UInt128 Decimal | include_intervals=true, right_closed=true | allowed Struct(bin: UInt32, left: {R}, right: {R}) many
+UInt32 | include_intervals=false, right_closed=false | allowed {R} many
+UInt32 | include_intervals=false, right_closed=true | allowed {R} many
+UInt32 | include_intervals=true, right_closed=false | allowed Struct(bin: {R}, left: {R}, right: {R}) many
+UInt32 | include_intervals=true, right_closed=true | allowed Struct(bin: {R}, left: {R}, right: {R}) many

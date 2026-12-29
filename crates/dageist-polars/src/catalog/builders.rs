@@ -3,7 +3,9 @@
 pub(super) mod aggregates;
 mod arithmetic;
 mod binary;
+mod binning;
 mod business;
+mod categorical;
 mod column_functions;
 mod conditions;
 mod datetimes;
@@ -229,6 +231,15 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Expression(binary::bin_starts_with),
     ),
     ("Expr.bin.tail", Build::Expression(binary::bin_tail)),
+    (
+        "Expr.bin_intervals",
+        Build::Expression(binning::bin_intervals),
+    ),
+    (
+        "Expr.bin_quantiles",
+        Build::Expression(binning::bin_quantiles),
+    ),
+    ("Expr.bin_ranks", Build::Expression(binning::bin_ranks)),
     ("Expr.bitwise_and", Build::Expression(unary::bitwise_and)),
     (
         "Expr.bitwise_count_ones",
@@ -259,6 +270,28 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.bottom_k", Build::Expression(ordering::bottom_k)),
     ("Expr.bottom_k_by", Build::Expression(ordering::bottom_k_by)),
     ("Expr.cast", Build::Expression(values::cast)),
+    (
+        "Expr.cat.ends_with",
+        Build::Expression(categorical::cat_ends_with),
+    ),
+    (
+        "Expr.cat.len_bytes",
+        Build::Expression(categorical::cat_len_bytes),
+    ),
+    (
+        "Expr.cat.len_chars",
+        Build::Expression(categorical::cat_len_chars),
+    ),
+    (
+        "Expr.cat.physical",
+        Build::Expression(categorical::cat_physical),
+    ),
+    ("Expr.cat.slice", Build::Expression(categorical::cat_slice)),
+    (
+        "Expr.cat.starts_with",
+        Build::Expression(categorical::cat_starts_with),
+    ),
+    ("Expr.cat.to", Build::Expression(categorical::cat_to)),
     ("Expr.cbrt", Build::Expression(unary::cbrt)),
     ("Expr.ceil", Build::Expression(unary::ceil)),
     ("Expr.clip", Build::Expression(arithmetic::clip)),

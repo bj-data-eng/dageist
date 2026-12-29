@@ -19,8 +19,8 @@ use super::literals::{
     literals_beside, takes_an_operand, widens,
 };
 use super::nulls::{
-    Comparisons, is_a_null, is_not_elementwise, keeps_a_null, root_is_a_null,
-    root_is_a_temporal_with_a_null_part, with_null_columns_as_literals,
+    Comparisons, holds_what_polars_evaluates, is_a_null, is_not_elementwise, keeps_a_null,
+    root_is_a_null, root_is_a_temporal_with_a_null_part, with_null_columns_as_literals,
 };
 use super::output_names::{
     RootName, flattens_its_inputs, name_after, names_after, root_output_name, root_through,
@@ -55,6 +55,7 @@ use dageist_catalog::allowed::{
     rule_forbids_a_key_known_not_elementwise, rule_forbids_a_parameter_given_more_than_one_value,
     rule_forbids_a_range_that_cannot_be_made, rule_refusal, rule_refusal_because, unknown_dtype,
 };
+use dageist_catalog::binning::{bin_parameter, bins_by_the_data};
 use dageist_catalog::call::{
     Constant, constants, datetime_parts, durations, floats, integers, json_paths, names,
     non_literal_every, parsed_dtype, patterns, replacement_lists_refused, reshape_dimensions,
@@ -1479,6 +1480,11 @@ impl Walker<'_> {
             } else {
                 Comparisons::AllJudged
             };
+            // Polars reads the `partition_by` of a window in a group by by what it holds, so a key
+            // whose bins the data decide is refused there even where it is wholly a scalar.
+            let bins_in_a_partition = context.is_a_group_window_key()
+                && context.nested() == Some(Nested::PartitionBy)
+                && holds_what_polars_evaluates(expression, &bins_by_the_data);
             // An expression that holds what gives no expression is judged without it, which the
             // syntax of the whole does not show.
             if self.gave_no_expression == none_before
@@ -1486,7 +1492,8 @@ impl Walker<'_> {
                     expression,
                     as_read.as_ref().unwrap_or(expression),
                     comparisons,
-                ) || repeats)
+                ) || repeats
+                    || bins_in_a_partition)
                 && !(context.is_a_group_window_key() && self.has_no_key())
                 && let Err(refusal) = rule_forbids_a_key_known_not_elementwise(context)
             {
@@ -1831,6 +1838,46 @@ impl Walker<'_> {
                 },
             ));
         }
+        // The bins of a binning method are of the dtype that its labels and breakpoints say, and
+        // Polars refuses some of them beside the column.
+        // Only a binning method needs the dtype in full of what it follows.
+        let binned = if bin_parameter(method.entry_id()).is_none() {
+            None
+        } else {
+            let class = match &cur {
+                Cur::Value { dtype, .. } => *dtype,
+                _ => None,
+            };
+            // A numeric literal without an explicit dtype has no dtype in full until Polars
+            // settles it, which the class it has alone does not say.
+            let full = received.cloned().or_else(|| {
+                self.dtype_of_parts(
+                    class
+                        .filter(|_| receiver_literal_without_dtype.is_none() && !follows_dynamic)?,
+                    Parts {
+                        unit,
+                        zone,
+                        decimal,
+                        width,
+                        fields,
+                        categories: receiver_categories,
+                    },
+                )
+            });
+            Some(self.binned(method, class, full)?)
+        };
+        if let Some((rule, said)) = binned.as_ref().and_then(|binned| binned.refused.clone()) {
+            let refusal = rule_refusal_because(rule, &said);
+            self.refuse(&refusal, false);
+            return Ok((
+                Cur::Dead,
+                WalkedCall {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
+        let bins = binned.as_ref().map(|binned| &binned.bins);
         // `Datetime` values in two zones that a method is given to compare, subtract, fill or bind
         // by one another have no dtype in common.
         let clash = self
@@ -2217,6 +2264,7 @@ impl Walker<'_> {
                     .with_zfill_too_wide(zfill_too_wide)
                     .with_week_mask(week_mask.as_ref())
                     .with_replacement_lists(replacement_lists.as_ref())
+                    .with_bins(bins)
                     .with_time_zones(&time_zones)
                     .following(unit)
                     .following_width(width)
@@ -2472,6 +2520,7 @@ impl Walker<'_> {
             .with_zfill_too_wide(zfill_too_wide)
             .with_week_mask(week_mask.as_ref())
             .with_replacement_lists(replacement_lists.as_ref())
+            .with_bins(bins)
             .with_time_zones(&time_zones)
             .following(unit)
             .following_width(width)

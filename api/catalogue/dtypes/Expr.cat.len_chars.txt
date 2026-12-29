@@ -1,0 +1,3 @@
+= - | measured | -
+* - Categorical Enum | - | refused rows: cat-method-takes-categories
+Categorical Enum | - | allowed UInt32 many

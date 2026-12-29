@@ -4,6 +4,7 @@
 pub mod dageist_engine_contract
 pub mod dageist_engine_contract::limits
 pub enum dageist_engine_contract::limits::Limit
+pub dageist_engine_contract::limits::Limit::BinCount
 pub dageist_engine_contract::limits::Limit::BlockBytes
 pub dageist_engine_contract::limits::Limit::BlockRows
 pub dageist_engine_contract::limits::Limit::ColumnValues
@@ -30,6 +31,7 @@ pub const fn dageist_engine_contract::limits::LimitExceeded::requested(self) -> 
 impl core::error::Error for dageist_engine_contract::limits::LimitExceeded
 impl core::fmt::Display for dageist_engine_contract::limits::LimitExceeded
 pub fn dageist_engine_contract::limits::LimitExceeded::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const dageist_engine_contract::limits::MAX_BIN_COUNT: u64
 pub const dageist_engine_contract::limits::MAX_BLOCK_ROWS: usize
 pub const dageist_engine_contract::limits::MAX_COLUMN_VALUES: usize
 pub const dageist_engine_contract::limits::MAX_LIVE_LEASES: usize
@@ -1424,7 +1426,15 @@ pub dageist_engine_contract::Rule::AsofNearestNeedsADistance
 pub dageist_engine_contract::Rule::AsofToleranceFitsTheKey
 pub dageist_engine_contract::Rule::AsofToleranceIsADistance
 pub dageist_engine_contract::Rule::AsofToleranceIsNotScaled
+pub dageist_engine_contract::Rule::BinArgumentIsValid
+pub dageist_engine_contract::Rule::BinBreaksAreValid
+pub dageist_engine_contract::Rule::BinCountIsWithinBounds
+pub dageist_engine_contract::Rule::BinCountTakesNumeric
+pub dageist_engine_contract::Rule::BinLabelsAreOneForEachBin
 pub dageist_engine_contract::Rule::BoundNeedsADtype
+pub dageist_engine_contract::Rule::CatMethodTakesCategories
+pub dageist_engine_contract::Rule::CatToTakesCategories
+pub dageist_engine_contract::Rule::CatToTakesCodes
 pub dageist_engine_contract::Rule::CategoriesAreTheSame
 pub dageist_engine_contract::Rule::ColumnPlaceIsInTheTable
 pub dageist_engine_contract::Rule::CommentPrefixIsNotEmpty
@@ -1583,7 +1593,7 @@ pub dageist_engine_contract::Rule::WindowKeyGivesEachRowAValue
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 178]
+pub const dageist_engine_contract::Rule::ALL: [Self; 186]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

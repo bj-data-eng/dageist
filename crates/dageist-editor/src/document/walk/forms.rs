@@ -7,6 +7,7 @@ use dageist_catalog::allowed::{
     rule_forbids_a_name_kept_of_no_column, rule_forbids_a_range_that_cannot_be_made,
     rule_forbids_a_receiver, rule_refusal, rule_refusal_because,
 };
+use dageist_catalog::binning::{category_slice_length_refused, category_target_refused};
 use dageist_catalog::call::{
     hist_bin_count_refused, hist_given_refused, hist_list_null_refused, hist_list_type_refused,
     week_mask_refused,
@@ -117,6 +118,16 @@ impl Walker<'_> {
             && let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(&said)
         {
             return Ok(Some(refusal));
+        }
+        // Python takes the `length` of `cat.slice` as an unsigned integer, and Polars gives
+        // `cat.to` a `Categorical` or an `Enum` alone.
+        if let Some(said) = category_slice_length_refused(method)
+            && let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(&said)
+        {
+            return Ok(Some(refusal));
+        }
+        if let Some((rule, said)) = category_target_refused(method) {
+            return Ok(Some(rule_refusal_because(rule, &said)));
         }
         // `hist` refuses what it is given in the order Python reads it: the list of edges as a
         // `Series`, the count of bins as an unsigned integer, then, in Polars, a null in the list,

@@ -2,6 +2,7 @@
 //! and running it on a small documents table.
 
 mod asof;
+mod binning;
 mod business_day_count;
 mod categories;
 mod clauses;

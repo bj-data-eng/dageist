@@ -1,0 +1,8 @@
+= - | measured | -
+* - Categorical Enum Datetime DatetimeZoned Duration Struct | - | refused schema: invalid dtype: expected an Enum or Categorical type, received '{R}'
+Categorical | - | allowed UInt32 many
+Datetime | - | refused schema: invalid dtype: expected an Enum or Categorical type, received 'Datetime('μs')'
+DatetimeZoned | - | refused schema: invalid dtype: expected an Enum or Categorical type, received 'Datetime('μs', 'UTC')'
+Duration | - | refused schema: invalid dtype: expected an Enum or Categorical type, received 'Duration('μs')'
+Enum | - | allowed UInt8 many
+Struct | - | refused schema: invalid dtype: expected an Enum or Categorical type, received 'Struct({'x': Int64, 'y': String})'

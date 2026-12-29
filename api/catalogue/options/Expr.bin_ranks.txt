@@ -1,0 +1,7 @@
+= measured
+* - List(*) UInt32 Null Struct Array(Int64) | include_intervals=false | allowed UInt32 many
+* - List(*) UInt32 Null Struct Array(Int64) | include_intervals=true | allowed Struct(bin: UInt32, left: {R}, right: {R}) many
+List(*) Null Struct Array(Int64) | include_intervals=false | refused schema: `bin_ranks` requires an orderable input, got `{r}`
+List(*) Null Struct Array(Int64) | include_intervals=true | refused schema: `bin_ranks` requires an orderable input, got `{r}`
+UInt32 | include_intervals=false | allowed {R} many
+UInt32 | include_intervals=true | allowed Struct(bin: {R}, left: {R}, right: {R}) many

@@ -533,11 +533,27 @@ pub fn dageist_catalog::allowed::rule_needs_boolean_end(rule: dageist_engine_con
 pub fn dageist_catalog::allowed::rule_refusal(rule: dageist_engine_contract::refusal::Rule) -> dageist_engine_contract::refusal::Refusal
 pub fn dageist_catalog::allowed::rule_refusal_because(rule: dageist_engine_contract::refusal::Rule, said: &impl core::fmt::Display) -> dageist_engine_contract::refusal::Refusal
 pub const fn dageist_catalog::allowed::rule_statement(rule: dageist_engine_contract::refusal::Rule) -> &'static str
+pub fn dageist_catalog::allowed::supertype(first: &dageist_engine_contract::types::Dtype, second: &dageist_engine_contract::types::Dtype) -> core::option::Option<dageist_engine_contract::types::Dtype>
 pub fn dageist_catalog::allowed::unknown_dtype() -> dageist_engine_contract::types::Dtype
 pub fn dageist_catalog::allowed::unpivot_string_supertype(held: &dageist_engine_contract::types::Dtype, next: &dageist_engine_contract::types::Dtype) -> core::option::Option<core::result::Result<dageist_engine_contract::types::Dtype, (dageist_engine_contract::refusal::Rule, alloc::string::String)>>
 pub fn dageist_catalog::allowed::update_string_supertype(right: &dageist_engine_contract::types::Dtype, left: &dageist_engine_contract::types::Dtype) -> core::option::Option<core::result::Result<dageist_engine_contract::types::Dtype, (dageist_engine_contract::refusal::Rule, alloc::string::String)>>
 pub fn dageist_catalog::allowed::width_of_an_array_slice(entry: &str, constants: &[(&str, dageist_catalog::call::Constant)], width: usize) -> core::option::Option<usize>
 pub fn dageist_catalog::allowed::without_the_measuring_frame(error: &str) -> alloc::borrow::Cow<'_, str>
+pub mod dageist_catalog::binning
+pub enum dageist_catalog::binning::BinSpec<'a>
+pub dageist_catalog::binning::BinSpec::Breaks(&'a [dageist_engine_contract::call::Value])
+pub dageist_catalog::binning::BinSpec::Count(u64)
+pub dageist_catalog::binning::BinSpec::Fractions(usize)
+impl dageist_catalog::binning::BinSpec<'_>
+pub const fn dageist_catalog::binning::BinSpec<'_>::bins(&self) -> u64
+pub fn dageist_catalog::binning::bin_arguments_refused(call: &dageist_engine_contract::call::Call) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::binning::bin_dtype(call: &dageist_engine_contract::call::Call) -> core::option::Option<dageist_engine_contract::types::Dtype>
+pub fn dageist_catalog::binning::bin_labels_refused(call: &dageist_engine_contract::call::Call) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::binning::bin_parameter(entry: &str) -> core::option::Option<&'static str>
+pub fn dageist_catalog::binning::bin_spec(call: &dageist_engine_contract::call::Call) -> core::option::Option<dageist_catalog::binning::BinSpec<'_>>
+pub fn dageist_catalog::binning::bins_by_the_data(call: &dageist_engine_contract::call::Call) -> bool
+pub fn dageist_catalog::binning::category_slice_length_refused(call: &dageist_engine_contract::call::Call) -> core::option::Option<alloc::string::String>
+pub fn dageist_catalog::binning::category_target_refused(call: &dageist_engine_contract::call::Call) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub mod dageist_catalog::call
 pub enum dageist_catalog::call::CallPosition
 pub dageist_catalog::call::CallPosition::Grouped

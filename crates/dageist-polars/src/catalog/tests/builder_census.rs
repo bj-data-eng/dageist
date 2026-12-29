@@ -72,6 +72,10 @@ fn integer_list(name: &str, rows: [Option<&[i64]>; 3]) -> Series {
 fn series(dtype: Representative, name: &str) -> Series {
     match dtype {
         Representative::String => Series::new(name.into(), [Some("1d"), None, Some("2d")]),
+        // No integer is cast to a `Categorical`, which the `cat` methods follow.
+        Representative::Categorical => Series::new(name.into(), [Some("1d"), None, Some("2d")])
+            .cast(&polars_example_dtype(dtype))
+            .expect("strings cast to a `Categorical`"),
         Representative::Boolean => Series::new(name.into(), [Some(true), None, Some(false)]),
         Representative::List(Inner::Int64) => integer_list(name, [Some(&[1, 2]), None, Some(&[3])]),
         Representative::Array(Inner::Int64) => {
@@ -245,6 +249,10 @@ fn sample_for(entry: &Entry, parameter: &Parameter, frames: &Frames) -> Argument
             if entry.id().as_str() == "polars.format" && parameter.name() == "f_string" =>
         {
             Argument::String("{}".to_owned())
+        }
+        // The labels of bins are a list of strings or `False`.
+        (Kind::Value(ValueType::AnyOrList), _) if parameter.name() == "labels" => {
+            Argument::Boolean(Some(false))
         }
         (kind, _) => specimen(entry, parameter.name(), kind, frames),
     };

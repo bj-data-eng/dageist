@@ -575,6 +575,27 @@ pub fn same_reason(source: &Source, tables: &str, probe: &str) -> bool {
         // A count that is an operand beside other values, or that a window is given, is refused as
         // lengths that do not match.
         Source::Rule(rule) if COUNT_MATCHING_RULES.contains(rule) => is_a_refusal_of_lengths(probe),
+        // Labels of another number than the bins, or a label given twice.
+        Source::Rule(rule) if *rule == BIN_LABELS_RULE => {
+            (probe.contains("bins but got") && probe.contains("labels"))
+                || probe.contains("must contain unique strings")
+        }
+        // A count of bins of values that are not numbers.
+        Source::Rule(rule) if *rule == BIN_COUNT_NUMERIC_RULE => {
+            probe.contains("requires a numeric input")
+        }
+        // Breakpoints that fall, hold a null or do not cast to the dtype of the values.
+        Source::Rule(rule) if *rule == BIN_BREAKS_RULE => {
+            probe.contains("breakpoints must be non-decreasing")
+                || probe.contains("breakpoints cannot contain nulls")
+                || probe.contains("casting from")
+                || probe.contains("conversion from")
+        }
+        // Fractions that fall or lie outside 0 to 1.
+        Source::Rule(rule) if *rule == BIN_ARGUMENT_RULE => {
+            probe.contains("fractions must be non-decreasing")
+                || probe.contains("should be between 0.0 and 1.0")
+        }
         // Polars finds no dtype that two zones have in common, and says it of a comparison as it
         // does of a difference or a fill.
         Source::Rule(rule) if *rule == ZONE_RULE => {
@@ -814,6 +835,10 @@ fn probe_of_the_subexpression(found: &Found, source: &Source) -> Option<Probe> {
                 || *rule == ROLLING_KEY_RULE
                 || *rule == ROLLING_STRUCT_RULE
                 || *rule == CONCAT_ARR_RULE
+                || *rule == BIN_LABELS_RULE
+                || *rule == BIN_COUNT_NUMERIC_RULE
+                || *rule == BIN_BREAKS_RULE
+                || *rule == BIN_ARGUMENT_RULE
                 || COUNT_MATCHING_RULES.contains(rule) =>
         {
             expression_probe(found)
@@ -913,6 +938,12 @@ const COUNT_RULE: &str = "replacement-values-match-in-number";
 
 /// The rule that a duration literal be a duration string Polars parses.
 const DURATION_RULE: &str = "duration-is-valid";
+
+/// The rules of the binning methods that Polars states in words of its own.
+const BIN_LABELS_RULE: &str = "bin-labels-are-one-for-each-bin";
+const BIN_COUNT_NUMERIC_RULE: &str = "bin-count-takes-numeric";
+const BIN_BREAKS_RULE: &str = "bin-breaks-are-valid";
+const BIN_ARGUMENT_RULE: &str = "bin-argument-is-valid";
 
 /// The probe of a window given a duration that the tables refuse, as written, of the integers of
 /// the table, which the key of a `Date` or a `Datetime` follows where the case holds one, so that

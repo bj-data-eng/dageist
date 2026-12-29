@@ -83,6 +83,10 @@ pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
             Value::String("b".to_owned()),
         ]);
     }
+    // The labels of the bins of a binning method, `False` for the index of each.
+    if parameter.name() == "labels" && parameter.kind() == Kind::Value(ValueType::AnyOrList) {
+        return Value::Boolean(Some(false));
+    }
     let one = sample(parameter.kind(), outer);
     match parameter.shape() {
         Shape::One => one,
@@ -123,6 +127,11 @@ pub(super) fn with_required(document: &Document, location: &Location, outer: Out
             } else {
                 Value::List(vec![one])
             }
+        } else if call.entry_id() == "Expr.cat.to" && parameter.name() == "dtype" {
+            // `cat.to` gives a `Categorical` or an `Enum`, and refuses any other dtype.
+            Value::Dtype(
+                DocumentDtype::parse("Categorical", TimeZonePolicy::Validate).expect("a dtype"),
+            )
         } else if call.entry_id() == "Expr.str.strptime" && parameter.name() == "dtype" {
             // `strptime` makes a `Date`, a `Datetime` or a `Time`, and refuses any other dtype.
             Value::Dtype(DocumentDtype::parse("Date", TimeZonePolicy::Validate).expect("a dtype"))

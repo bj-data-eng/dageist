@@ -10,6 +10,11 @@
 //! run here in a process of its own, so that a panic that stalls the next query ends with that
 //! process. The committed tables hold the panics of `count_matches` given a `Categorical` or an
 //! `Enum` element, which no rule refuses (#292).
+//!
+//! The five methods of the `cat` namespace that read the strings of the categories panic on a
+//! receiver of another dtype, and `cat.to` panics on a `Struct`: their rules refuse each before
+//! Polars is asked, and each is probed here the same way. The rule of `cat.to` refuses a `String`
+//! too, which Polars takes.
 
 use dageist_polars::polars_types::polars_example_dtype;
 
@@ -41,6 +46,14 @@ fn polars_call(entry: &str) -> Expr {
         "Expr.arr.max" => a.arr().max(),
         "Expr.list.mean" => a.list().mean(),
         "Expr.reverse" => a.reverse(),
+        "Expr.cat.ends_with" => a.cat().ends_with("a".to_owned()),
+        "Expr.cat.len_bytes" => a.cat().len_bytes(),
+        "Expr.cat.len_chars" => a.cat().len_chars(),
+        "Expr.cat.slice" => a.cat().slice(0, None),
+        "Expr.cat.starts_with" => a.cat().starts_with("a".to_owned()),
+        "Expr.cat.to" => a
+            .cat()
+            .to(polars_example_dtype(Representative::Enum), false),
         other => panic!("{other} is no method that the probe knows"),
     }
 }
@@ -67,6 +80,37 @@ fn panicking() -> Vec<(&'static str, Representative)> {
             _ => {}
         }
     }
+    found
+}
+
+/// The methods of the `cat` namespace that panic on a receiver that is no `Categorical` and no
+/// `Enum`.
+const CAT_STRING_METHODS: [&str; 5] = [
+    "Expr.cat.ends_with",
+    "Expr.cat.len_bytes",
+    "Expr.cat.len_chars",
+    "Expr.cat.slice",
+    "Expr.cat.starts_with",
+];
+
+/// The combinations of the `cat` namespace that the probe runs: each method that reads strings on
+/// a receiver of each kind of another dtype, and `to` on a `Struct`, each with its rule.
+fn category_panicking() -> Vec<(&'static str, Representative, Rule)> {
+    use dageist_catalog::allowed::Inner;
+    let receivers = [
+        Representative::String,
+        Representative::Binary,
+        Representative::Boolean,
+        Representative::Int64,
+        Representative::Null,
+        Representative::List(Inner::Categorical),
+        Representative::Struct,
+    ];
+    let mut found: Vec<_> = CAT_STRING_METHODS
+        .into_iter()
+        .flat_map(|entry| receivers.map(|class| (entry, class, Rule::CatMethodTakesCategories)))
+        .collect();
+    found.push(("Expr.cat.to", Representative::Struct, Rule::CatToTakesCodes));
     found
 }
 
@@ -100,7 +144,10 @@ fn probe_a_combination_that_polars_panics_on() {
 #[test]
 fn polars_panics_at_execution_on_each_combination_the_rule_names() {
     let mut not_panicking = Vec::new();
-    for (entry, class) in panicking() {
+    let categories = category_panicking()
+        .into_iter()
+        .map(|(entry, class, _)| (entry, class));
+    for (entry, class) in panicking().into_iter().chain(categories) {
         let status = Command::new(std::env::current_exe().expect("the test program"))
             .args([
                 "--exact",
@@ -165,6 +212,34 @@ fn a_rule_refuses_each_combination_it_names_with_its_statement_alone() {
             Some(Rule::ElementDtypeIsImplemented),
             "{entry} on {class} is the rule's"
         );
+    }
+}
+
+#[test]
+fn a_rule_refuses_each_cat_method_on_every_dtype_of_another_kind() {
+    for (entry, class, rule) in category_panicking() {
+        assert_eq!(
+            forbids_receiver(entry, &class.example_dtype()),
+            Some(rule),
+            "{entry} on {class}"
+        );
+    }
+    assert_eq!(
+        forbids_receiver("Expr.cat.to", &Representative::String.example_dtype()),
+        Some(Rule::CatToTakesCodes)
+    );
+    for class in Representative::ALL {
+        let categorical = matches!(class, Representative::Categorical | Representative::Enum);
+        for entry in CAT_STRING_METHODS {
+            let by_the_rule = matches!(
+                verdict(entry, class),
+                Verdict::Refused(refusal) if matches!(
+                    refusal.source(),
+                    RefusalSource::Rule(Rule::CatMethodTakesCategories)
+                )
+            );
+            assert_eq!(by_the_rule, !categorical, "{entry} on {class}");
+        }
     }
 }
 

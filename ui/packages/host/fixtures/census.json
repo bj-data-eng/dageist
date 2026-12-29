@@ -860,8 +860,40 @@
       "statement": "Polars reads a numeric `tolerance` beside a `Decimal` key in units of the key's scale, so the key must have a scale of 0. Cast the key to a float or an integer in a step before, or remove `tolerance`."
     },
     {
+      "name": "bin-argument-is-valid",
+      "statement": "`intervals` takes an integer count or a list of breakpoints, `quantiles` a count, a float or a list of fractions, and `ranks` a count or a list of fractions, with `0 <= q <= 1` and non-decreasing. Correct the argument."
+    },
+    {
+      "name": "bin-breaks-are-valid",
+      "statement": "A list of breakpoints must hold no null, be non-decreasing and hold values of one dtype that cast to the dtype of the column, or to the supertype of both where both are numeric. Correct `intervals`."
+    },
+    {
+      "name": "bin-count-is-within-bounds",
+      "statement": "A count of bins must be `1 <= n <= 100000`, since Polars refuses zero bins and allocates the breakpoints of a count before it reads the column. Set the count within these bounds."
+    },
+    {
+      "name": "bin-count-takes-numeric",
+      "statement": "A count of bins in `bin_intervals` takes a numeric column only. Cast the column to a numeric dtype, or give `intervals` a list of breakpoints."
+    },
+    {
+      "name": "bin-labels-are-one-for-each-bin",
+      "statement": "`labels` must be `False` or a list of strings that differ, one for each bin: one more than the breakpoints or fractions, or as many as the count. Correct `labels`."
+    },
+    {
       "name": "bound-needs-a-dtype",
       "statement": "An integer or float literal, or an expression of such literals, followed by `lower_bound` or `upper_bound` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column."
+    },
+    {
+      "name": "cat-method-takes-categories",
+      "statement": "`cat.len_bytes`, `len_chars`, `starts_with`, `ends_with` and `slice` take a `Categorical` or an `Enum` only, and Polars panics on another dtype. Cast the column, or use the method of the `str` namespace."
+    },
+    {
+      "name": "cat-to-takes-categories",
+      "statement": "`cat.to` casts to a `Categorical` or an `Enum` only. Set `dtype` to one of them, or use `cast`."
+    },
+    {
+      "name": "cat-to-takes-codes",
+      "statement": "`cat.to` takes codes, which a `String` and a `Struct` do not hold. Cast a `String` of categories with `cast`, or read a field of a `Struct` with `struct.field` first."
     },
     {
       "name": "column-place-is-in-the-table",
@@ -1245,7 +1277,7 @@
     },
     {
       "name": "range-is-valid",
-      "statement": "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `bin.slice` `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`; `hist` `0 <= bin_count <= 4294967295`. Correct the argument."
+      "statement": "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `bin.slice` and `cat.slice` `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`; `hist` `0 <= bin_count <= 4294967295`. Correct the argument."
     },
     {
       "name": "reader-reads-the-dtype",

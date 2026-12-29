@@ -93,6 +93,10 @@ pub const fn dageist_editor::allowed::Allowance::width(&self) -> core::option::O
 pub struct dageist_editor::allowed::ArgumentSlot<'a>
 impl<'a> dageist_editor::allowed::ArgumentSlot<'a>
 pub const fn dageist_editor::allowed::ArgumentSlot<'a>::new(entry: &'static dageist_catalog::Entry, parameter: &'a str, method_insertion_point: dageist_editor::allowed::InsertionPoint) -> Self
+pub struct dageist_editor::allowed::Bins
+pub dageist_editor::allowed::Bins::breakpoint: core::option::Option<dageist_engine_contract::types::Dtype>
+pub dageist_editor::allowed::Bins::dtype: core::option::Option<dageist_engine_contract::types::Dtype>
+pub dageist_editor::allowed::Bins::with_intervals: bool
 pub struct dageist_editor::allowed::Chosen<'a>
 impl<'a> dageist_editor::allowed::Chosen<'a>
 pub const fn dageist_editor::allowed::Chosen<'a>::among_others(self, others: usize) -> Self
@@ -109,6 +113,7 @@ pub const fn dageist_editor::allowed::Chosen<'a>::named(self, name: core::option
 pub const fn dageist_editor::allowed::Chosen<'a>::of_a_null_literal(self, null: bool) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_argument_fields(self, fields: &'a [(&'a str, &'a dageist_editor::allowed::Fields)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_arguments(self, arguments: &'a [(&'a str, dageist_catalog::allowed::dtype::Representative)]) -> Self
+pub const fn dageist_editor::allowed::Chosen<'a>::with_bins(self, bins: core::option::Option<&'a dageist_editor::allowed::Bins>) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_constants(self, constants: &'a [(&'a str, dageist_catalog::call::Constant)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_datetime(self, datetime: core::option::Option<dageist_catalog::datetime::Parts>) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_durations(self, durations: &'a [(&'a str, &'a str, dageist_engine_contract::polars::duration::DurationUse)]) -> Self

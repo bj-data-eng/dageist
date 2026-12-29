@@ -93,6 +93,33 @@ that it is cast to, a number given `String` among them. The rule
 `enum-fill-takes-no-string-literal` refuses a string literal that fills an `Enum`: in `coalesce`,
 where it is one of two values. The walk does not judge the categories of a literal past its bound.
 
+## The Binning Methods And The `cat` Namespace
+
+`bin_intervals`, `bin_quantiles` and `bin_ranks` take a count or a list in one parameter, and
+`labels` is a list of strings or `False`, so each is a literal or a list literal of the document.
+The tables measure them with no breakpoint or two bins and no label, which says which dtypes of a
+column they take. The walk says what each call gives: an `Enum` of the labels or `UInt32`, and with
+`include_intervals` a `Struct` of the bin and the two breakpoints beside it. The breakpoints are of
+the supertype of the column and the list where both are numeric, and of the column's dtype
+otherwise.
+
+| Fact | Owner |
+| --- | --- |
+| The form of the count, the fractions, the list of breakpoints and the labels | [binning.rs](../../../../crates/dageist-catalog/src/binning.rs) |
+| What the column takes of a list of breakpoints, and the dtypes of the result | [walk/binning.rs](../../../../crates/dageist-editor/src/document/walk/binning.rs) |
+| The most bins of a count | `MAX_BIN_COUNT` in [limits.rs](../../../../crates/dageist-engine-contract/src/limits.rs) |
+| The grids | [binning.rs](../../../../crates/dageist-polars/fuzz/tests/grids/binning.rs), [cat_methods.rs](../../../../crates/dageist-polars/fuzz/tests/grids/cat_methods.rs) |
+
+The data decide the bins of `bin_quantiles`, of `bin_ranks` and of a count of `bin_intervals`, so
+Polars takes none of them as a join key. `bins_by_the_data` names them for the rule
+`key-is-elementwise`.
+
+The five methods of `cat` that read the strings of the categories panic on a receiver of another
+dtype, so `forbids_receiver` refuses each. It also refuses `cat.to` of a `Struct`, on which Polars
+panics, and of a `String`, which Polars takes as codes. `cat.physical` gives
+the physical dtype that the walk carries, also above the bound on the categories, and `cat.to`
+the dtype that the call names, with its categories.
+
 ## The Methods Of Lists And Arrays
 
 The entries are in [entries.rs](../../../../crates/dageist-catalog/src/entries.rs), and the

@@ -5,8 +5,8 @@
 //! follow. A limit is a constant, so it is the same for every client. The host asks the
 //! functions of the engine and repeats no limit.
 //!
-//! One limit bounds a call: [`Limit::ZfillCharacters`]. The settings of the engine and Polars bound
-//! the memory of a request, so no limit here counts it.
+//! Two limits bound a call: [`Limit::ZfillCharacters`] and [`Limit::BinCount`]. The settings of the
+//! engine and Polars bound the memory of a request, so no other limit here counts it.
 //!
 //! The limits on what the engine keeps for its caller (leases, windows and working-row bytes) are
 //! checked against what is live when a request is admitted. A request in flight is not counted.
@@ -59,6 +59,18 @@ pub const MAX_COLUMN_VALUES: usize = 1_000_000;
 /// string, is wider than this, in every build. A string long enough could be padded to more,
 /// but the engine holds the width, which it can tell and the padding it cannot.
 pub const MAX_ZFILL_CHARACTERS: u64 = 65_535;
+/// The most bins that a count asks of `bin_intervals`, `bin_quantiles` or `bin_ranks`.
+///
+/// Polars allocates one breakpoint fewer than the count before it reads the column, and does so
+/// for each group and each window that the call is evaluated on. A count of `2^32` would take
+/// 16 GB of positions alone, and an allocation that fails ends the process. From the types that
+/// `binning.rs` of `polars-ops` collects, a bin takes about 110 bytes at most: of
+/// `bin_quantiles` of a `Decimal` column with `include_intervals`, which holds a `u32` position
+/// of 4 bytes, a `usize` rank of 8, the value at it of 16, an optional copy of it of 32, and the
+/// breakpoint and the two bounds that the result reads, of 16 each. A count at this bound thus
+/// takes about 11 MB at one time on each thread that evaluates the call. These figures are
+/// computed from the source, not measured.
+pub const MAX_BIN_COUNT: u64 = 100_000;
 /// The most keys a generated sample may have. The application's own sample has 400,000.
 pub const MAX_SAMPLE_KEYS: u32 = 1_000_000;
 /// The most filler columns a generated sample may add after the document columns. The
@@ -116,6 +128,8 @@ pub enum Limit {
     LiveWorkingBytes,
     /// The characters a string is padded with zeros to by one call of `str.zfill`.
     ZfillCharacters,
+    /// The bins that one call of a binning method is told to make by a count.
+    BinCount,
 }
 
 impl Limit {
@@ -135,6 +149,7 @@ impl Limit {
             Self::LiveWorkingWindows => MAX_LIVE_WORKING_WINDOWS as u64,
             Self::LiveWorkingBytes => MAX_LIVE_WORKING_BYTES as u64,
             Self::ZfillCharacters => MAX_ZFILL_CHARACTERS,
+            Self::BinCount => MAX_BIN_COUNT,
         }
     }
 
@@ -186,6 +201,7 @@ impl fmt::Display for Limit {
             Self::ZfillCharacters => {
                 write!(f, "`str.zfill` takes a `length` of at most {maximum}")
             }
+            Self::BinCount => write!(f, "a count of bins is at most {maximum}"),
         }
     }
 }
@@ -224,7 +240,9 @@ impl fmt::Display for LimitExceeded {
             // What a call asks for is said with its count, which is the point of refusing it. The
             // words name the method and the parameter, so they stand alone where no parameter
             // comes before them.
-            Limit::ZfillCharacters => write!(f, "{}, not {}", self.limit, self.requested),
+            Limit::ZfillCharacters | Limit::BinCount => {
+                write!(f, "{}, not {}", self.limit, self.requested)
+            }
             _ => self.limit.fmt(f),
         }
     }
@@ -290,6 +308,17 @@ mod tests {
         assert_eq!(
             Limit::ZfillCharacters.check(u64::MAX).unwrap_err().limit(),
             Some(LimitExceeded::new(Limit::ZfillCharacters, u64::MAX))
+        );
+    }
+
+    #[test]
+    fn a_count_of_100000_bins_is_taken_and_one_more_is_refused() {
+        assert_eq!(Limit::BinCount.within(100_000), Ok(()));
+        let over = Limit::BinCount.within(100_001).unwrap_err();
+        assert_eq!(over, LimitExceeded::new(Limit::BinCount, 100_001));
+        assert_eq!(
+            over.to_string(),
+            "a count of bins is at most 100000, not 100001"
         );
     }
 

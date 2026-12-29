@@ -491,6 +491,16 @@ fn companions(
             ("strict", Argument::Boolean(Some(false))),
         ],
         ("Expr.str.to_integer", _) => vec![("strict", Argument::Boolean(Some(false)))],
+        // The codes are cast to categories of the `Enum` that the tables are measured on, and a
+        // code of no category is a null, as the rows decide whether there is one. A
+        // `Categorical` has the codes that the process has given out, which the option table says.
+        ("Expr.cat.to", _) => vec![
+            (
+                "dtype",
+                Argument::Dtype(polars_example_dtype(Representative::Enum)),
+            ),
+            ("strict", Argument::Boolean(Some(false))),
+        ],
         // The dtype of the values is a word of the option table: a `String`, which the JSON `null`
         // of the rows the method is measured on reads as.
         ("Expr.str.json_decode", _) => vec![("dtype", Argument::Dtype(DataType::String))],

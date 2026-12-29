@@ -17,8 +17,10 @@ dageist_polars::declare_polars_allocator!();
 use dageist_test_support::process as support;
 
 mod bin_methods;
+mod binning;
 mod business_days;
 mod by_and_bounds;
+mod cat_methods;
 mod categories;
 mod child;
 mod concat;

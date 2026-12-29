@@ -16,6 +16,7 @@ use dageist_catalog::allowed::table::is_of_nested_dtypes;
 use dageist_catalog::allowed::{
     Context, ContextPosition as Slot, Inner, Representative, ResultLength,
 };
+use dageist_catalog::binning::bin_parameter;
 use dageist_catalog::{
     Applies, Counting, Decay, Entry, Kind, ListItems, ParameterDefault, Shape as ParamShape,
     ValueType,
@@ -3317,6 +3318,7 @@ impl Gen<'_> {
         given.extend(self.patterns(entry));
         given.extend(self.excluded_names(entry));
         given.extend(self.time_zones(entry));
+        given.extend(self.bins(entry));
         if id == "Expr.over" {
             let ordered = given.iter().any(|(name, _)| *name == "order_by");
             let optioned = given
@@ -3480,6 +3482,14 @@ impl Gen<'_> {
                 // Polars refuses one past them, and Python one below zero, which the grid of the
                 // settings holds.
                 "scale" => Value::Integer(self.draw.pick(&[0, 1, 2, 10, 38])),
+                // The characters that `cat.slice` takes from either end, and a negative length,
+                // which Python refuses.
+                "offset" if entry.id().as_str() == "Expr.cat.slice" => {
+                    Value::Integer(self.draw.pick(&[-9, -1, 0, 1, 9]))
+                }
+                "length" if entry.id().as_str() == "Expr.cat.slice" => {
+                    Value::Integer(self.draw.pick(&[-1, 0, 1, 2, 9]))
+                }
                 // The index of a field of a struct, counted from either end: within a struct of
                 // one or two fields, and past it.
                 "item" => Value::Integer(self.draw.pick(&[0, 0, 1, -1, -2, 2, -3])),
@@ -3582,6 +3592,59 @@ impl Gen<'_> {
                 (parameter.name(), Value::Pattern(text.to_owned()))
             })
             .collect()
+    }
+
+    /// Where the bins of a binning method are, a count or a list, and its labels: `False`, or
+    /// as many as the bins or one fewer, which the rule refuses. The counts are within the bounds
+    /// and past them, and the breakpoints and the fractions in order and out of order.
+    fn bins(&mut self, entry: &'static Entry) -> Vec<(&'static str, Value)> {
+        let Some(parameter) = bin_parameter(entry.id().as_str()) else {
+            return Vec::new();
+        };
+        let (given, bins) = if self.draw.chance(40) {
+            let count = self.draw.pick(&[0, 1, 2, 2, 3, 100_001]);
+            (Value::Integer(count), count)
+        } else if parameter == "intervals" {
+            let breaks: &[i64] =
+                self.draw
+                    .pick(&[&[], &[1], &[1, 3], &[3, 1], &[1, 1], &[0, 2, 4]]);
+            let strings = self.draw.chance(25);
+            let items = breaks
+                .iter()
+                .map(|value| {
+                    if strings {
+                        Value::String(value.to_string())
+                    } else {
+                        Value::Integer(*value)
+                    }
+                })
+                .collect();
+            (Value::List(items), breaks.len() as i64 + 1)
+        } else {
+            let fractions: &[f64] = self.draw.pick(&[
+                &[],
+                &[0.5],
+                &[0.25, 0.75],
+                &[0.75, 0.25],
+                &[0.0, 1.0],
+                &[1.5],
+            ]);
+            let items = fractions.iter().copied().map(Value::Float).collect();
+            (Value::List(items), fractions.len() as i64 + 1)
+        };
+        let labels = if self.draw.chance(50) || bins > 4 {
+            Value::Boolean(Some(false))
+        } else {
+            let count = if self.draw.chance(15) { bins - 1 } else { bins };
+            Value::List(
+                ["a", "b", "c", "d"]
+                    .iter()
+                    .take(usize::try_from(count).unwrap_or(0))
+                    .map(|label| Value::String((*label).to_owned()))
+                    .collect(),
+            )
+        };
+        vec![(parameter, given), ("labels", labels)]
     }
 
     /// The names `exclude` is given: one that the table may or may not hold.

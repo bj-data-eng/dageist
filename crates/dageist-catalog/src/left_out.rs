@@ -206,12 +206,27 @@ pub fn left_out() -> &'static [LeftOut] {
 // - `period` and `offset` of `LazyFrame.rolling`, and `every`, `period` and `offset` of
 //   `group_by_dynamic`, take in Python a duration string or a `timedelta`. The catalogue takes the
 //   duration string, which says the same; a `timedelta` waits for a parameter that holds one.
+// - `intervals` of `Expr.bin_intervals` takes in Python a `Series`, and a list of values of any
+//   dtype. The catalogue takes a list literal of numbers, strings, Booleans and nulls: a date or a
+//   time as a breakpoint waits for a way to write one in a list.
+// - `dtype` of `Expr.cat.to` takes in Python a dtype expression and a `Categorical` of named
+//   categories. The catalogue takes a dtype that a step document writes.
+//
+// A receiver of a catalogued method that is refused, though Polars takes it:
+//
+// - `Expr.cat.to` of a `String`, which Polars takes as codes, so that a string that is no number
+//   becomes a null with no error. The rule `cat-to-takes-codes` refuses it.
 //
 // Spellings of a catalogued choice that are not offered, each the same as one of its words:
 //
 // - `unit` of `Expr.bin.size` also takes in Python `bytes`, `kilobytes`, `megabytes`, `gigabytes`
 //   and `terabytes`.
 // - `endianness` of `Expr.bin.reinterpret` takes in Python its words in any case.
+// - `labels` of the binning methods also takes in Python a string, which Python takes as the list
+//   of its characters.
+// - `intervals`, `quantiles` and `ranks` of the binning methods take in Python `True` as the count
+//   1. A list of `ranks` takes a Boolean as the fraction 0 or 1, as does a list of `quantiles`
+//   that also holds a number; Python refuses a list of `quantiles` of Booleans alone.
 const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.__abs__", Reason::NeverOffered),
     LeftOut::new("Expr.__add__", Reason::NeverOffered),
@@ -245,16 +260,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.__xor__", Reason::NeverOffered),
     LeftOut::new("Expr.arr.agg", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arr.eval", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.bin_intervals", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.bin_quantiles", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.bin_ranks", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.cat.ends_with", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.cat.len_bytes", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.cat.len_chars", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.cat.physical", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.cat.slice", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.cat.starts_with", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.cat.to", Reason::NotYetCatalogued),
     LeftOut::new("Expr.cumulative_eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.cut", Reason::Deprecated),
     LeftOut::new("Expr.deserialize", Reason::NeverOffered),

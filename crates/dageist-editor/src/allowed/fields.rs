@@ -540,6 +540,23 @@ pub(super) fn gives(
 ) -> Result<Gives, Said> {
     let held = chosen.fields;
     let follows_a_struct = receiver == Some(Representative::Struct);
+    // The bins of a binning method beside the breakpoints are a struct of three fields.
+    if let Some(bins) = chosen.bins
+        && bins.with_intervals
+    {
+        let field = |name: &str, dtype: &Option<Dtype>| {
+            dtype.as_ref().map_or_else(
+                || Field::of_class(name, None),
+                |dtype| Field::of_dtype(name, dtype),
+            )
+        };
+        let fields = vec![
+            field("bin", &bins.dtype),
+            field("left", &bins.breakpoint),
+            field("right", &bins.breakpoint),
+        ];
+        return Ok(Gives::Struct(Fields::new(fields).ok()));
+    }
     match entry.id().as_str() {
         "Expr.struct.__getitem__" if follows_a_struct => {
             let (Some(fields), Some(index)) = (held, integer(chosen, "item")) else {

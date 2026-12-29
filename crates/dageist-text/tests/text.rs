@@ -641,6 +641,42 @@ fn the_bin_methods_and_str_decode_are_written_as_python_takes_them_and_read_back
     }
 }
 
+/// Each call of the `cat` namespace and of the binning methods is written as it is read: a count
+/// or a list of breakpoints or fractions, `labels` as a list or `False`, and each dtype word of a
+/// `Categorical` and an `Enum`.
+#[test]
+fn the_cat_methods_and_the_binning_methods_are_written_as_python_takes_them_and_read_back() {
+    for call in [
+        "cat.len_bytes()",
+        "cat.len_chars()",
+        "cat.starts_with(\"a\")",
+        "cat.ends_with(\"a\")",
+        "cat.slice(-2)",
+        "cat.slice(1, length=2)",
+        "cat.physical()",
+        "cat.to(pl.Categorical)",
+        "cat.to(pl.Enum(categories=[\"x\", \"y\"]), strict=False)",
+        "bin_intervals([1, 2.5], labels=False)",
+        "bin_intervals([\"a\"], labels=[\"low\", \"high\"], include_intervals=True, right_closed=True)",
+        "bin_intervals([None], labels=False)",
+        "bin_intervals([], labels=[\"a\"])",
+        "bin_intervals(3, labels=False)",
+        "bin_quantiles(0.5, labels=False)",
+        "bin_quantiles([0.25, 0.75], labels=False, right_closed=True)",
+        "bin_ranks(4, labels=False, include_intervals=True)",
+    ] {
+        let text = format!("lf.select(pl.col(\"a\").{call})\n");
+        let document = read(&text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        let written = write(&document).expect("written");
+        assert_eq!(
+            read(&written, TimeZonePolicy::Validate).expect("read"),
+            document,
+            "{written}"
+        );
+    }
+}
+
 #[test]
 fn what_lit_cannot_hold_is_refused_with_the_dtypes_it_takes_a_list_of_them_among_them() {
     let error = read(

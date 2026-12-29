@@ -142,6 +142,11 @@ const NUMERIC: &[Dtypes] = &[Dtypes::Numeric];
 // What Polars gives the least and the greatest value of a dtype of: the numeric and the temporal
 // dtypes, and a `Categorical` and an `Enum`, whose bounds are of their codes.
 const BOUNDED: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Temporal, Dtypes::Categorical];
+const CATEGORICAL: &[Dtypes] = &[Dtypes::Categorical];
+// What `cat.to` casts to the physical dtype of the categories and takes as codes: a numeric value,
+// the number a temporal value is stored as and a `Boolean`. Polars takes a string too, which the
+// rule of `cat.to` refuses.
+const CAST_TO_CATEGORIES: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Temporal, Dtypes::Boolean];
 const NUMERIC_OR_DURATION: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Duration];
 // `and`, `or`, `xor` and `not` combine and negate Booleans, and the bits of integers.
 const BITWISE: &[Dtypes] = &[Dtypes::Integer, Dtypes::Boolean];
@@ -1278,6 +1283,47 @@ pub(super) const ENTRIES: &[Entry] = &[
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
+    // The binning methods. Python takes a count of bins or a list of breakpoints or fractions in
+    // one parameter, and a list of labels or `False` in `labels`, so each is a literal or a list
+    // literal. The walk and the builder refuse the other literals.
+    Entry {
+        id: EntryId("Expr.bin_intervals"),
+        family: Family::Conversion,
+        accepts: ORDERED,
+        parameters: &[
+            required("intervals", Kind::Value(ValueType::AnyOrList), Shape::One),
+            required("labels", Kind::Value(ValueType::AnyOrList), Shape::One).keyword_only(),
+            boolean("include_intervals", "False").keyword_only(),
+            boolean("right_closed", "False").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.bin_quantiles"),
+        family: Family::Conversion,
+        accepts: NUMERIC,
+        parameters: &[
+            required("quantiles", Kind::Value(ValueType::AnyOrList), Shape::One),
+            required("labels", Kind::Value(ValueType::AnyOrList), Shape::One).keyword_only(),
+            boolean("include_intervals", "False").keyword_only(),
+            boolean("right_closed", "False").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.bin_ranks"),
+        family: Family::Conversion,
+        accepts: ORDERED,
+        parameters: &[
+            required("ranks", Kind::Value(ValueType::AnyOrList), Shape::One),
+            required("labels", Kind::Value(ValueType::AnyOrList), Shape::One).keyword_only(),
+            boolean("include_intervals", "False").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
     Entry {
         id: EntryId("Expr.bitwise_and"),
         family: Family::Aggregate,
@@ -1377,6 +1423,84 @@ pub(super) const ENTRIES: &[Entry] = &[
             required("dtype", Kind::Dtype, Shape::One),
             boolean("strict", "True").keyword_only(),
             boolean("wrap_numerical", "False").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    // The methods of the `cat` namespace take a `Categorical` or an `Enum`. Polars panics on
+    // another dtype in the five that read the strings of the categories.
+    Entry {
+        id: EntryId("Expr.cat.ends_with"),
+        family: Family::Compare,
+        accepts: CATEGORICAL,
+        parameters: &[required(
+            "suffix",
+            Kind::Value(ValueType::String),
+            Shape::One,
+        )],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.cat.len_bytes"),
+        family: Family::Substrings,
+        accepts: CATEGORICAL,
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.cat.len_chars"),
+        family: Family::Substrings,
+        accepts: CATEGORICAL,
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.cat.physical"),
+        family: Family::Conversion,
+        accepts: CATEGORICAL,
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.cat.slice"),
+        family: Family::Substrings,
+        accepts: CATEGORICAL,
+        parameters: &[
+            required("offset", Kind::Value(ValueType::Integer), Shape::One),
+            optional(
+                "length",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "None",
+            ),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.cat.starts_with"),
+        family: Family::Compare,
+        accepts: CATEGORICAL,
+        parameters: &[required(
+            "prefix",
+            Kind::Value(ValueType::String),
+            Shape::One,
+        )],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    // `to` takes codes: each value is cast to the physical dtype of the categories.
+    Entry {
+        id: EntryId("Expr.cat.to"),
+        family: Family::Conversion,
+        accepts: CAST_TO_CATEGORIES,
+        parameters: &[
+            required("dtype", Kind::Dtype, Shape::One),
+            boolean("strict", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,

@@ -789,6 +789,30 @@ const NOT_HELD: &[(&str, &str)] = &[
         "enum-fill-takes-no-string-literal",
         "no table of the corpus holds an `Enum` column; the grids of the categories hold each cell of it to Polars",
     ),
+    (
+        "bin-argument-is-valid",
+        "no document the corpus plans gives a binning method a count or a list in a form it does not take; the editor's tests assert the refusal of each",
+    ),
+    (
+        "bin-breaks-are-valid",
+        "no document the corpus plans gives `bin_intervals` a list of breakpoints; the grids of the breakpoints hold each cell of it to Polars",
+    ),
+    (
+        "bin-count-is-within-bounds",
+        "no document the corpus plans gives a count of bins out of its bounds; the editor's tests assert the refusal of each",
+    ),
+    (
+        "bin-count-takes-numeric",
+        "the corpus gives the count of `bin_intervals` to numeric columns alone; the grids of the counts hold each cell of it to Polars",
+    ),
+    (
+        "bin-labels-are-one-for-each-bin",
+        "the corpus gives each binning method `labels` as `False`; the grid of the labels holds each cell of it to Polars",
+    ),
+    (
+        "cat-to-takes-categories",
+        "the corpus gives `cat.to` the dtype `Categorical`; the grid of its dtypes holds each cell of it to Polars",
+    ),
 ];
 
 /// Every word of a rule that a report names as the source of a refusal.

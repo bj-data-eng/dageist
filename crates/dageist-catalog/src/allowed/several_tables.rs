@@ -216,9 +216,10 @@ fn uncastable(tables: &[&Schema]) -> Option<ConcatRefusal> {
     })
 }
 
-/// The supertype Polars finds for two columns, as `get_supertype` of `polars-core` does, or `None`
+/// The supertype Polars finds for two dtypes, as `get_supertype` of `polars-core` does, or `None`
 /// where it finds none or the walk cannot tell, as for a dtype that has no class and no rule.
-fn supertype(first: &Dtype, second: &Dtype) -> Option<Dtype> {
+#[must_use]
+pub fn supertype(first: &Dtype, second: &Dtype) -> Option<Dtype> {
     // The rule that would name a refusal is not read: no supertype is Polars' to refuse.
     if let Some(found) = string_supertype(Rule::ConcatCastsToTheSupertype, first, second) {
         return found.ok();

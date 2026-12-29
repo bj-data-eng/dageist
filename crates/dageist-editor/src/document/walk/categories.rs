@@ -259,7 +259,10 @@ impl Walker<'_> {
             _ => None,
         };
         match method.entry_id() {
-            "Expr.cast" | "Expr.str.json_decode" => {
+            // The bins are those of the labels, which the walk tells, and the breakpoints of a
+            // `Struct` hold the categories of the column in its fields.
+            "Expr.bin_intervals" | "Expr.bin_quantiles" | "Expr.bin_ranks" => None,
+            "Expr.cast" | "Expr.cat.to" | "Expr.str.json_decode" => {
                 given("dtype").and_then(|dtype| self.hold_categories(&dtype))
             }
             // Each value a strict replacement gives is cast to the dtype it is given, and is

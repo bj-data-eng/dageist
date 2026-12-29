@@ -1003,6 +1003,30 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // length, which it can read, and not the padding, which the rows decide, so it refuses some
         // lengths Polars could write; a length the rows decide is held to the same bound when the
         // call is built.
+        Rule::BinArgumentIsValid => {
+            "`intervals` takes an integer count or a list of breakpoints, `quantiles` a count, a float or a list of fractions, and `ranks` a count or a list of fractions, with `0 <= q <= 1` and non-decreasing. Correct the argument."
+        }
+        Rule::BinBreaksAreValid => {
+            "A list of breakpoints must hold no null, be non-decreasing and hold values of one dtype that cast to the dtype of the column, or to the supertype of both where both are numeric. Correct `intervals`."
+        }
+        Rule::BinCountIsWithinBounds => {
+            "A count of bins must be `1 <= n <= 100000`, since Polars refuses zero bins and allocates the breakpoints of a count before it reads the column. Set the count within these bounds."
+        }
+        Rule::BinCountTakesNumeric => {
+            "A count of bins in `bin_intervals` takes a numeric column only. Cast the column to a numeric dtype, or give `intervals` a list of breakpoints."
+        }
+        Rule::BinLabelsAreOneForEachBin => {
+            "`labels` must be `False` or a list of strings that differ, one for each bin: one more than the breakpoints or fractions, or as many as the count. Correct `labels`."
+        }
+        Rule::CatMethodTakesCategories => {
+            "`cat.len_bytes`, `len_chars`, `starts_with`, `ends_with` and `slice` take a `Categorical` or an `Enum` only, and Polars panics on another dtype. Cast the column, or use the method of the `str` namespace."
+        }
+        Rule::CatToTakesCategories => {
+            "`cat.to` casts to a `Categorical` or an `Enum` only. Set `dtype` to one of them, or use `cast`."
+        }
+        Rule::CatToTakesCodes => {
+            "`cat.to` takes codes, which a `String` and a `Struct` do not hold. Cast a `String` of categories with `cast`, or read a field of a `Struct` with `struct.field` first."
+        }
         Rule::ZfillWidthFits => "`length` of `str.zfill` must be `<= 65535`. Decrease `length`.",
         // Polars refuses a zero step, an interval <= 0, bounds the dtype does not hold, a negative
         // n of head, tail and limit, a negative length to slice a value or the bytes of one by, a
@@ -1016,7 +1040,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // the bin_count of hist as an unsigned integer and makes that many bins, so that a
         // negative one and one past what a column holds make no histogram.
         Rule::RangeIsValid => {
-            "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `bin.slice` `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`; `hist` `0 <= bin_count <= 4294967295`. Correct the argument."
+            "Ranges need a non-zero `step`, `interval > 0` and bounds the dtype holds; `repeat`, `Expr.head`, `Expr.tail` and `Expr.limit` need integer `n >= 0`; `Expr.slice` an integer `offset` and integer `length >= 0`; `bin.slice` and `cat.slice` `length >= 0`; `LazyFrame.slice` `offset + length <= 2^63 - 1`; `gather_every` a non-zero `n`; `extend_constant` `n` castable to `UInt64`; `repeat_by` `by` castable to `UInt32`; `hist` `0 <= bin_count <= 4294967295`. Correct the argument."
         }
         // Polars refuses the rows of a replacement given another length at execution.
         Rule::ReplacementValuesMatchInNumber => {
@@ -1283,6 +1307,14 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::WindowKeyGivesEachRowAValue
         | Rule::WeekdayStartNeedsADate
         | Rule::WrittenNamesAreDistinct
+        | Rule::BinArgumentIsValid
+        | Rule::BinBreaksAreValid
+        | Rule::BinCountIsWithinBounds
+        | Rule::BinCountTakesNumeric
+        | Rule::BinLabelsAreOneForEachBin
+        | Rule::CatMethodTakesCategories
+        | Rule::CatToTakesCategories
+        | Rule::CatToTakesCodes
         | Rule::ZfillWidthFits => false,
         Rule::ConditionPredicateIsBoolean
         | Rule::FilterPredicateIsBoolean
@@ -1363,7 +1395,9 @@ pub fn holds_binary(dtype: &Dtype) -> Option<bool> {
 /// The rule that forbids `entry` to follow a value of the dtype `receiver`, if one does: Polars
 /// panics at execution on `arr.min`, `arr.max` and `reverse` of an `Array` of any inner dtype but
 /// integers and floats, on `list.mean` of a `List` of `Float16`, and on the rolling mean, median,
-/// quantile, standard deviation and variance of a `Struct`.
+/// quantile, standard deviation and variance of a `Struct`. It panics too on the five methods of
+/// `cat` that read the strings of categories, of a value of another dtype, and on `cat.to` of a
+/// `Struct`. `cat.to` of a `String`, which Polars takes, is refused with it.
 ///
 /// The refusal is the rule alone: the dtype at fault is the receiver's, which the case line shows
 /// with the method.
@@ -1396,6 +1430,17 @@ pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<Rule> {
         ("Expr.struct.json_encode", receiver) if holds_binary(receiver) == Some(true) => {
             Some(Rule::JsonEncodeTakesNoBinary)
         }
+        (
+            "Expr.cat.ends_with"
+            | "Expr.cat.len_bytes"
+            | "Expr.cat.len_chars"
+            | "Expr.cat.slice"
+            | "Expr.cat.starts_with",
+            receiver,
+        ) if !matches!(receiver, Dtype::Categorical(_) | Dtype::Enum(_)) => {
+            Some(Rule::CatMethodTakesCategories)
+        }
+        ("Expr.cat.to", Dtype::String | Dtype::Struct(_)) => Some(Rule::CatToTakesCodes),
         _ => None,
     }
 }
@@ -3321,6 +3366,14 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::WindowKeyGivesEachRowAValue
         | Rule::WeekdayStartNeedsADate
         | Rule::WrittenNamesAreDistinct
+        | Rule::BinArgumentIsValid
+        | Rule::BinBreaksAreValid
+        | Rule::BinCountIsWithinBounds
+        | Rule::BinCountTakesNumeric
+        | Rule::BinLabelsAreOneForEachBin
+        | Rule::CatMethodTakesCategories
+        | Rule::CatToTakesCategories
+        | Rule::CatToTakesCodes
         | Rule::ZfillWidthFits => false,
     }
 }
