@@ -337,11 +337,14 @@ pub fn claimed_classes(
     (root, methods)
 }
 
-/// Why Polars is not asked of `step` on `source`, where it is not: it holds a window grouping, a
-/// sample with replacement, a range for each row, a `repeat_by`, a `reshape` or a `hist` of more
-/// than the grids and the campaigns count.
+/// Why Polars is not asked of `step` on `source`, where it is not: a group or a window evaluates
+/// a constant body of `list.agg`, or it holds a window grouping, a sample with replacement, a
+/// range for each row or in a body, a `repeat_by`, a `reshape` or a `hist` of more than the grids
+/// and the campaigns count.
 fn not_asked(step: &Step, source: &DataFrame, tables: Tables) -> Option<&'static str> {
-    if crate::window_size::past_what_is_asked_of_step(step, source, tables) {
+    if crate::constant_body::is_in_a_group_of_step(step) {
+        Some(crate::doc::CONSTANT_BODY_NOT_ASKED)
+    } else if crate::window_size::past_what_is_asked_of_step(step, source, tables) {
         Some(crate::doc::WINDOW_NOT_ASKED)
     } else if crate::sample::past_what_is_asked_of_step(step, source, tables) {
         Some(crate::doc::SAMPLE_NOT_ASKED)
@@ -503,6 +506,9 @@ pub fn plan_of(steps: &[Step], source: LazyFrame, tables: Tables) -> Result<Lazy
             .collect_schema()
             .map_err(|error| first_line(&error.to_string()))?;
         let source = DataFrame::empty_with_schema(&schema);
+        if crate::constant_body::is_in_a_group_of_step(step) {
+            return Err(crate::doc::CONSTANT_BODY_NOT_ASKED.to_owned());
+        }
         // A window grouping reads the rows that the steps before it leave: they are executed, so
         // that its windows are counted on them.
         if crate::window_size::groups_by_windows(step) {
@@ -519,7 +525,8 @@ pub fn plan_of(steps: &[Step], source: LazyFrame, tables: Tables) -> Result<Lazy
             return Err(crate::doc::SAMPLE_NOT_ASKED.to_owned());
         }
         // The rows that the steps before this one leave are not known, so no size of a range for
-        // each row can be worked out in a plan of several steps.
+        // each row, or of a range or a repeat in a body, can be worked out in a plan of several
+        // steps.
         if crate::range_size::names_a_range(step) {
             return Err(crate::doc::RANGE_NOT_ASKED.to_owned());
         }
@@ -801,13 +808,14 @@ impl<'a> Asking<'a> {
             self.positions.extend(position);
             // The aggregate of a `pivot` is a body, over the values of one group.
             let is_a_body = position == Some(ContextPosition::Outer(Outer::PivotAggregate));
-            if is_a_body {
-                self.element = self
+            let outside = is_a_body.then(|| {
+                let scope = self
                     .probe
                     .as_ref()
                     .and_then(|probe| probe.clone().collect_schema().ok())
                     .and_then(|table| ElementScope::of_the_groups(entry_of(call), call, &table));
-            }
+                std::mem::replace(&mut self.element, scope)
+            });
             // A predicate of `join_where` sees the columns of both tables.
             let before_both = if entry == JOIN_WHERE && argument.parameter() == "predicates" {
                 self.probe_of_both(call)
@@ -836,6 +844,10 @@ impl<'a> Asking<'a> {
                 }
                 None => self.argument(argument.value())?,
             };
+            // The argument that is a body stands where the call stands, in the scope around it.
+            if let Some(outside) = outside {
+                self.element = outside;
+            }
             // As the run does, a connected list alone that `is_in` looks a value up in is
             // gathered into one list: a `Series` of the values is the deprecated form.
             let built = match built {
@@ -859,9 +871,6 @@ impl<'a> Asking<'a> {
             given.push((argument.parameter(), built));
             if position.is_some() {
                 self.positions.pop();
-            }
-            if is_a_body {
-                self.element = None;
             }
             self.path.pop();
         }
@@ -985,7 +994,11 @@ impl<'a> Asking<'a> {
                 .iter()
                 .any(|(.., using)| follows_the_value(*using))
             {
-                let temporal = match self.resolve(&state, from_element) {
+                let value = match self.scoped(&state).as_deref() {
+                    Some([dtype]) => Some(Said::of_dtype(dtype)),
+                    _ => self.resolve(&state, from_element),
+                };
+                let temporal = match value {
                     Some(Said::Dtype(dtype @ (DataType::Datetime(..) | DataType::Date), ..)) => {
                         dtype
                     }
@@ -1188,6 +1201,17 @@ impl<'a> Asking<'a> {
         Some(schema.iter_names().map(ToString::to_string).collect())
     }
 
+    /// The dtypes `state`, a part of a body, has over the values of the body's scope, where it
+    /// stands in one and Polars resolves it there.
+    fn scoped(&self, state: &Built) -> Option<Vec<DataType>> {
+        let scope = self.element.as_ref()?;
+        let expr = match state {
+            Built::Expr(expr) => expr.clone(),
+            Built::Condition(condition) => condition.clone().into_expr().ok()?,
+        };
+        scope.resolved(&expr)
+    }
+
     /// What `state` has, when the dtypes are wanted: the dtype Polars gives it, or its refusal.
     fn resolve(&self, state: &Built, from_element: bool) -> Option<Said> {
         let probe = self.probe.as_ref()?;
@@ -1201,6 +1225,18 @@ impl<'a> Asking<'a> {
                 Err(_) => return Some(Said::Unsaid),
             },
         };
+        // A part of a body is what Polars resolves it to over the values of the body's scope,
+        // whatever its root is, where Polars does.
+        if let Some(dtypes) = self
+            .element
+            .as_ref()
+            .and_then(|scope| scope.resolved(&expr))
+        {
+            return Some(match dtypes.as_slice() {
+                [dtype] => Said::of_dtype(dtype),
+                _ => Said::Unsaid,
+            });
+        }
         let mut frame = probe.clone().select([expr]);
         Some(match frame.collect_schema() {
             Ok(schema) => {

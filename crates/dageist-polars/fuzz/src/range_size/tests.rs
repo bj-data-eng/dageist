@@ -1,12 +1,15 @@
 //! What the guard holds and what it lets through. No test here asks Polars for a range.
 
-use polars::prelude::{DataFrame, DataType, IntoColumn, NamedFrom, Series, TimeUnit, df};
+use polars::prelude::{
+    DataFrame, DataType, IntoColumn, IntoSeries, NamedFrom, Series, TimeUnit, df,
+};
 use serde_json::{Value, json};
 
 use super::*;
 use crate::doc::{
-    self, call, column, column_call, document, expression_from, integer_literal, many, rolled,
-    step, string_literal, then, window_grouping,
+    self, call, column, column_call, column_then, columns as columns_of, document, element,
+    evaluating, expression_from, integer_literal, many, rolled, split, step, string_literal, then,
+    window_grouping,
 };
 
 /// Three rows: `a` of the integers 1, 2 and 3.
@@ -944,6 +947,19 @@ fn joining_where(predicate: Value) -> String {
 }
 
 #[test]
+fn a_body_in_a_predicate_of_join_where_runs_over_the_pairs_of_rows() {
+    // Three rows beside five make 15 pairs, so 15 evaluations of 15 runs: 444 values each are
+    // 99,900.
+    let five = df!("b" => [1_i64, 2, 3, 4, 5]).expect("a table");
+    let held = |end: i64| {
+        let predicate = over_the_elements(column("a"), int_range(end));
+        past_what_is_asked(&joining_where(predicate), &[&three(), &five], &[])
+    };
+    assert!(!held(444));
+    assert!(held(445));
+}
+
+#[test]
 fn a_predicate_of_join_where_is_counted_on_every_pair_of_rows() {
     // Polars evaluates a predicate on the rows that it crosses the two tables into: three rows
     // and five make 15, so 6,666 values a row are 99,990 and one more a row is 100,005.
@@ -1059,4 +1075,688 @@ fn a_range_beside_windows_that_cannot_be_read_is_held_back() {
     );
     assert!(held_items(vec![ranged(1, vec![unread])], 3));
     assert!(!held_items(vec![ranged(1, vec![rolled("a", "1i")])], 3));
+}
+
+/// Five rows: `a` of the integers 1 to 5. A call of a select is evaluated at most 5 times, and a
+/// column that no document makes longer holds at most 5 values where a body reads it.
+fn five() -> DataFrame {
+    df!("a" => [1_i64, 2, 3, 4, 5]).expect("a table")
+}
+
+/// Whether the guard holds the items on `five`.
+fn held_of_five(items: Vec<Value>) -> bool {
+    past_what_is_asked(&selecting(items), &[&five()], &[])
+}
+
+/// `receiver.list.eval(body)`.
+fn over_the_elements(receiver: Value, body: Value) -> Value {
+    evaluating(receiver, "Expr.list.eval", body)
+}
+
+/// `int_range(0, end)`, one range for each run.
+fn int_range(end: i64) -> Value {
+    range("polars.int_range", ints(0, end))
+}
+
+/// `int_ranges(0, end)`, one range for each value.
+fn int_ranges(end: i64) -> Value {
+    range("polars.int_ranges", ints(0, end))
+}
+
+#[test]
+fn a_range_for_each_row_in_a_body_is_counted_over_its_runs() {
+    // Five evaluations of the outer call, each with at most five elements: 25 times 4,000 values
+    // are 100,000.
+    let once = |end| held_of_five(vec![over_the_elements(column("l"), int_ranges(end))]);
+    assert!(!once(4_000));
+    assert!(once(4_001));
+    // A body in a body: 125 times 800 are 100,000.
+    let twice = |end| {
+        let inner = over_the_elements(element(), int_ranges(end));
+        held_of_five(vec![over_the_elements(column("l"), inner)])
+    };
+    assert!(!twice(800));
+    assert!(twice(801));
+    // Beside a range in no body, which is evaluated five times.
+    let beside = |end| {
+        held_of_five(vec![
+            over_the_elements(column("l"), int_ranges(end)),
+            int_ranges(20),
+        ])
+    };
+    assert!(!beside(3_996));
+    assert!(beside(3_997));
+}
+
+/// A literal of `dtype` that holds `number`.
+fn typed(number: i64, dtype: &str) -> Value {
+    literal(json!({ "integer": number }), dtype)
+}
+
+#[test]
+fn each_range_and_repeat_of_one_value_in_a_body_is_counted_over_its_runs() {
+    // Each call makes `count` values once in each of 25 runs: 4,000 are 100,000 and 4,001 are
+    // past. A day of `date_ranges` is counted as 23 hours, so a span of 3,833 days makes 4,000.
+    type Sized = fn(i64) -> Value;
+    let calls: [(&str, Sized); 8] = [
+        ("int_range", |count| ints(0, count)),
+        ("date_range", |count| {
+            let end = if count == 4_000 { 3_833 } else { 3_834 };
+            json!({ "start": typed(0, "Date"), "end": typed(end, "Date") })
+        }),
+        ("datetime_range", |count| {
+            let datetime = "Datetime(time_unit='ms', time_zone=None)";
+            json!({
+                "start": typed(0, datetime),
+                "end": typed((count - 1) * 1_000, datetime),
+                "interval": interval("1s"),
+            })
+        }),
+        ("time_range", |count| {
+            // The second `count - 1` of the day, which is in its second hour.
+            let second = count - 1 - 3_600;
+            json!({
+                "start": clock(0, 0, 0),
+                "end": clock(1, second / 60, second % 60),
+                "interval": interval("1s"),
+            })
+        }),
+        ("linear_space", |count| {
+            json!({
+                "start": integer_literal(0),
+                "end": integer_literal(1),
+                "num_samples": integer_literal(count),
+            })
+        }),
+        (
+            "repeat",
+            |count| json!({ "value": integer_literal(1), "n": integer_literal(count) }),
+        ),
+        ("ones", |count| json!({ "n": integer_literal(count) })),
+        ("zeros", |count| json!({ "n": integer_literal(count) })),
+    ];
+    for (name, arguments) in calls {
+        let entry = format!("polars.{name}");
+        let held = |count| {
+            let body = range(&entry, arguments(count));
+            held_of_five(vec![over_the_elements(column("l"), body)])
+        };
+        assert!(!held(4_000), "{name}");
+        assert!(held(4_001), "{name}");
+        // Outside a body no guard of the ranges counts the call.
+        assert!(
+            !held_of_five(vec![range(&entry, arguments(4_001))]),
+            "{name}"
+        );
+        let unread = range(&entry, unreadable(name));
+        assert!(
+            held_of_five(vec![over_the_elements(column("l"), unread)]),
+            "{name}"
+        );
+    }
+}
+
+/// The call of `polars.time` of `hour`, `minute` and `second`.
+fn clock(hour: i64, minute: i64, second: i64) -> Value {
+    made(
+        "polars.time",
+        &[("hour", hour), ("minute", minute), ("second", second)],
+    )
+}
+
+/// Arguments of the range or the repeat `name` whose size the guard cannot read: the value of an
+/// element.
+fn unreadable(name: &str) -> Value {
+    match name {
+        "linear_space" => json!({
+            "start": integer_literal(0),
+            "end": integer_literal(1),
+            "num_samples": element(),
+        }),
+        "repeat" => json!({ "value": integer_literal(1), "n": element() }),
+        "ones" | "zeros" => json!({ "n": element() }),
+        // An unread bound of `time_range` is at an end of the day, which bounds the range, so the
+        // interval is what the guard cannot read.
+        "time_range" => json!({ "interval": element() }),
+        _ => json!({ "start": element(), "end": element() }),
+    }
+}
+
+#[test]
+fn the_runs_of_a_body_are_those_of_its_kind() {
+    let counted = |entry: &str, receiver: Value, table: &DataFrame, end: i64| {
+        let body = evaluating(receiver, entry, int_range(end));
+        past_what_is_asked(&selecting(vec![body]), &[table], &[])
+    };
+    // A body of a list runs at most once for each element.
+    for entry in ["Expr.list.agg", "Expr.list.eval", "Expr.list.filter"] {
+        assert!(!counted(entry, column("l"), &five(), 4_000), "{entry}");
+        assert!(counted(entry, column("l"), &five(), 4_001), "{entry}");
+    }
+    // A body of an array runs once for each element of the width, in a null row too: the width of
+    // a column and of `to_array`, each 8, give 40 runs.
+    let nulls = Series::new_null("r".into(), 5)
+        .cast(&DataType::Array(Box::new(DataType::Int64), 8))
+        .expect("arrays of 8 nulls");
+    let mut wide = five();
+    wide.with_column(nulls.into())
+        .expect("a column of five rows");
+    let to_array = || {
+        then(
+            column("l"),
+            [call(
+                "Expr.list.to_array",
+                json!({ "width": doc::integer(8) }),
+            )],
+        )
+    };
+    for entry in ["Expr.arr.agg", "Expr.arr.eval"] {
+        for (label, receiver, table) in [
+            ("a column of the width 8", column("r"), wide.clone()),
+            ("to_array", to_array(), five()),
+        ] {
+            assert!(
+                !counted(entry, receiver.clone(), &table, 2_500),
+                "{entry} of {label}"
+            );
+            assert!(
+                counted(entry, receiver, &table, 2_501),
+                "{entry} of {label}"
+            );
+        }
+        // Two such arrays side by side are one of the width 16, which gives 80 runs.
+        let beside = || {
+            range(
+                "polars.concat_arr",
+                json!({ "exprs": to_array(), "more_exprs": many(vec![to_array()]) }),
+            )
+        };
+        assert!(!counted(entry, beside(), &five(), 1_250), "{entry}");
+        assert!(counted(entry, beside(), &five(), 1_251), "{entry}");
+        // The arrays of a list and of a struct field have their width too.
+        let held_in = |column: Series| {
+            let mut table = five();
+            table
+                .with_column(column.into())
+                .expect("a column of five rows");
+            table
+        };
+        let arrays = Series::new_null("r".into(), 5)
+            .cast(&DataType::Array(Box::new(DataType::Int64), 8))
+            .expect("arrays of 8 nulls");
+        let listed = arrays.implode().expect("a list").into_series();
+        let listed = listed.new_from_index(0, 5);
+        let fields = df!("x" => [1_i64, 2, 3, 4, 5])
+            .and_then(|mut fields| fields.with_column(arrays.into()).cloned())
+            .expect("two fields")
+            .into_struct("t".into())
+            .into_series();
+        for table in [held_in(listed), held_in(fields)] {
+            assert!(!counted(entry, column("l"), &table, 2_500), "{entry}");
+            assert!(counted(entry, column("l"), &table, 2_501), "{entry}");
+        }
+        // An array narrower than the values counts as a list does.
+        assert!(!counted(entry, column("l"), &five(), 4_000), "{entry}");
+        assert!(counted(entry, column("l"), &five(), 4_001), "{entry}");
+    }
+    // A cumulative evaluation of 4 values runs over 4 prefixes of 10 values together.
+    let four = df!("a" => [1_i64, 2, 3, 4]).expect("a table");
+    let cumulative = "Expr.cumulative_eval";
+    assert!(!counted(cumulative, column("a"), &four, 2_500));
+    assert!(counted(cumulative, column("a"), &four, 2_501));
+    let twice = |end| {
+        let inner = evaluating(element(), cumulative, int_range(end));
+        let item = evaluating(column("a"), cumulative, inner);
+        past_what_is_asked(&selecting(vec![item]), &[&four], &[])
+    };
+    assert!(!twice(250));
+    assert!(twice(251));
+}
+
+/// The list literal of the integers 1 to `length`.
+fn list_literal(length: i64) -> Value {
+    let items: Vec<Value> = (1..=length)
+        .map(|item| json!({ "integer": item }))
+        .collect();
+    expression_from(
+        call("polars.lit", json!({ "value": { "list": items } })),
+        Vec::new(),
+    )
+}
+
+/// `a` followed by the method `entry` with `arguments`.
+fn of_a(entry: &str, arguments: Value) -> Value {
+    column_then("a", vec![call(entry, arguments)])
+}
+
+/// Every receiver that makes its values or its lists 10 times as long as the columns of the
+/// tables.
+fn ten_times_as_long() -> Vec<(&'static str, Value)> {
+    let columns = |count: usize| many(vec![column("a"); count]);
+    let replacing = |name: &str, value: Value| {
+        let mut arguments = json!({ "with_replacement": doc::boolean(true) });
+        arguments[name] = value;
+        arguments
+    };
+    vec![
+        ("int_range", int_range(10)),
+        (
+            "repeat",
+            range(
+                "polars.repeat",
+                json!({ "value": integer_literal(1), "n": integer_literal(10) }),
+            ),
+        ),
+        (
+            "ones",
+            range("polars.ones", json!({ "n": integer_literal(10) })),
+        ),
+        (
+            "repeat_by",
+            of_a("Expr.repeat_by", json!({ "by": integer_literal(10) })),
+        ),
+        ("a list literal", list_literal(10)),
+        (
+            "extend_constant",
+            of_a(
+                "Expr.extend_constant",
+                json!({ "value": integer_literal(1), "n": integer_literal(9) }),
+            ),
+        ),
+        (
+            "concat_list",
+            range(
+                "polars.concat_list",
+                json!({ "exprs": column("a"), "more_exprs": columns(9) }),
+            ),
+        ),
+        (
+            "concat_arr",
+            range(
+                "polars.concat_arr",
+                json!({ "exprs": column("a"), "more_exprs": columns(9) }),
+            ),
+        ),
+        (
+            "polars.list",
+            range(
+                "polars.list",
+                json!({ "exprs": column("a"), "more_exprs": columns(9) }),
+            ),
+        ),
+        (
+            "list.concat",
+            of_a("Expr.list.concat", json!({ "other": columns(9) })),
+        ),
+        (
+            "sample with replacement",
+            of_a("Expr.sample", replacing("n", integer_literal(10))),
+        ),
+        (
+            "list.sample with replacement",
+            of_a(
+                "Expr.list.sample",
+                replacing("fraction", doc::float_literal(9.5)),
+            ),
+        ),
+        (
+            "a body in the receiver",
+            over_the_elements(column("a"), int_range(10)),
+        ),
+        (
+            "an argument in the receiver",
+            of_a(
+                "Expr.add",
+                json!({ "other": of_a("Expr.repeat_by", json!({ "by": integer_literal(10) })) }),
+            ),
+        ),
+    ]
+}
+
+#[test]
+fn a_receiver_that_the_document_makes_multiplies_the_runs_of_its_body() {
+    // 5 evaluations, 50 elements and `end` values: 400 are 100,000. The body in the receiver
+    // makes 25 ranges of 10 values itself, so its own cases stand beside it.
+    for (label, receiver) in ten_times_as_long() {
+        let held = |end| held_of_five(vec![over_the_elements(receiver.clone(), int_range(end))]);
+        let spent = if label == "a body in the receiver" {
+            1
+        } else {
+            0
+        };
+        assert!(!held(400 - spent), "{label}");
+        assert!(held(401 - spent), "{label}");
+        // And a body in that body: 5 times 50 times 50 runs, 8 values each.
+        let twice = |end| {
+            let inner = over_the_elements(element(), int_range(end));
+            held_of_five(vec![over_the_elements(receiver.clone(), inner)])
+        };
+        assert!(!twice(8 - spent), "{label}");
+        assert!(twice(9 - spent), "{label}");
+    }
+}
+
+#[test]
+fn a_receiver_of_two_and_of_five_times_the_values_multiplies_the_runs_by_as_much() {
+    let held = |receiver: &Value, end| {
+        held_of_five(vec![over_the_elements(receiver.clone(), int_range(end))])
+    };
+    for (label, receiver) in [
+        (
+            "append",
+            of_a("Expr.append", json!({ "other": column("a") })),
+        ),
+        (
+            "list.set_union",
+            of_a("Expr.list.set_union", json!({ "other": column("a") })),
+        ),
+        (
+            "list.set_symmetric_difference",
+            of_a(
+                "Expr.list.set_symmetric_difference",
+                json!({ "other": column("a") }),
+            ),
+        ),
+    ] {
+        // 5 evaluations of 10 elements: 2,000 values are 100,000.
+        assert!(!held(&receiver, 2_000), "{label}");
+        assert!(held(&receiver, 2_001), "{label}");
+    }
+    // An explode can put the elements of every row in one column: 5 times 5.
+    for entry in ["Expr.explode", "Expr.list.explode", "Expr.arr.explode"] {
+        let receiver = of_a(entry, json!({}));
+        assert!(!held(&receiver, 800), "{entry}");
+        assert!(held(&receiver, 801), "{entry}");
+    }
+    // A sample of no given size draws one value.
+    let one = of_a(
+        "Expr.sample",
+        json!({ "with_replacement": doc::boolean(true) }),
+    );
+    assert!(!held(&one, 4_000));
+    assert!(held(&one, 4_001));
+    // A count of 0 makes a list of no value, over which a body still runs once.
+    let none = of_a("Expr.repeat_by", json!({ "by": integer_literal(0) }));
+    assert!(!held(&none, 4_000));
+    assert!(held(&none, 4_001));
+    // A sample without replacement makes nothing longer.
+    let sample = of_a("Expr.sample", json!({ "n": integer_literal(1_000) }));
+    assert!(!held(&sample, 4_000));
+    assert!(held(&sample, 4_001));
+}
+
+#[test]
+fn a_root_that_reads_several_columns_can_put_each_in_one_list() {
+    // One row of ten columns: the call is evaluated once for each column, and a list of a row can
+    // hold all ten, so 100 times 1,000 values are 100,000.
+    let columns = (0..10).map(|at| Series::new(format!("c{at}").into(), [1_i64]).into());
+    let wide = DataFrame::new(1, columns.collect()).expect("a table");
+    let held = |name: &str, arguments: Value, end: i64| {
+        let receiver = range(
+            "polars.concat_list",
+            json!({ "exprs": range(name, arguments) }),
+        );
+        let item = over_the_elements(receiver, int_range(end));
+        past_what_is_asked(&selecting(vec![item]), &[&wide], &[])
+    };
+    for (name, arguments) in [
+        ("polars.all", json!({})),
+        ("polars.exclude", json!({ "columns": columns_of(&["c0"]) })),
+        ("polars.nth", json!({ "indices": { "list": [] } })),
+        (
+            "polars.first",
+            json!({ "columns": columns_of(&["c0", "c1"]) }),
+        ),
+        (
+            "polars.last",
+            json!({ "columns": columns_of(&["c0", "c1"]) }),
+        ),
+        ("polars.col", json!({ "name": columns_of(&["c0", "c1"]) })),
+        ("polars.first", json!({ "columns": columns_of(&["^c.$"]) })),
+        // Each name alone in a list, as a parameter of several is written.
+        (
+            "polars.last",
+            json!({ "columns": many(vec![columns_of(&["c0"]), columns_of(&["c1"])]) }),
+        ),
+        ("polars.col", json!({ "name": columns_of(&["*"]) })),
+    ] {
+        assert!(!held(name, arguments.clone(), 1_000), "{name}");
+        assert!(held(name, arguments, 1_001), "{name}");
+    }
+    // One name is one column.
+    let first = || json!({ "columns": columns_of(&["c0"]) });
+    assert!(!held("polars.first", first(), 100_000));
+    assert!(held("polars.first", first(), 100_001));
+}
+
+#[test]
+fn a_receiver_that_the_guard_cannot_count_holds_the_ranges_of_its_body() {
+    let unread = || then(column("s"), [split()]);
+    let one = |receiver| held_of_five(vec![over_the_elements(receiver, int_range(1))]);
+    let two = |receiver| {
+        let inner = over_the_elements(element(), int_range(1));
+        held_of_five(vec![over_the_elements(receiver, inner)])
+    };
+    let unreadable = [
+        ("str.split", unread()),
+        (
+            "str.extract_all",
+            of_a("Expr.str.extract_all", json!({ "pattern": "a" })),
+        ),
+        (
+            "str.extract_many",
+            of_a("Expr.str.extract_many", json!({ "patterns": column("a") })),
+        ),
+        (
+            "str.find_many",
+            of_a("Expr.str.find_many", json!({ "patterns": column("a") })),
+        ),
+        (
+            "bin.find_many",
+            of_a("Expr.bin.find_many", json!({ "patterns": column("a") })),
+        ),
+        ("str.json_decode", of_a("Expr.str.json_decode", json!({}))),
+        (
+            "reshape to one dimension",
+            of_a(
+                "Expr.reshape",
+                json!({ "dimensions": { "list": [doc::integer(-1)] } }),
+            ),
+        ),
+        (
+            "reshape to two dimensions",
+            of_a(
+                "Expr.reshape",
+                json!({ "dimensions": { "list": [doc::integer(-1), doc::integer(2)] } }),
+            ),
+        ),
+        (
+            "reshape to unread dimensions",
+            of_a("Expr.reshape", json!({ "dimensions": column("a") })),
+        ),
+        (
+            "a range of an unread bound",
+            range(
+                "polars.int_range",
+                json!({ "start": integer_literal(0), "end": element() }),
+            ),
+        ),
+        (
+            "a repeat_by of an unread count",
+            of_a("Expr.repeat_by", json!({ "by": element() })),
+        ),
+        (
+            "a sample of an unread size",
+            of_a(
+                "Expr.sample",
+                json!({ "n": element(), "with_replacement": doc::boolean(true) }),
+            ),
+        ),
+    ];
+    for (label, receiver) in unreadable {
+        assert!(one(receiver.clone()), "{label}");
+        assert!(two(receiver), "{label}");
+    }
+    // The receiver of the inner body alone.
+    let inner = over_the_elements(then(element(), [split()]), int_range(1));
+    assert!(held_of_five(vec![over_the_elements(column("l"), inner)]));
+    // A call that no guard of the ranges counts stands behind such a receiver.
+    let none = over_the_elements(unread(), element());
+    assert!(!held_of_five(vec![none]));
+}
+
+/// The column `s` followed by `entry` given `arguments`.
+fn of_the_struct(entry: &str, arguments: Value) -> Value {
+    then(column("s"), [call(entry, arguments)])
+}
+
+#[test]
+fn a_struct_whose_fields_become_columns_holds_the_ranges_of_the_bodies_after_it() {
+    // The dtype decides how many columns there are, which the guard does not read, so a list of a
+    // row of them has a length that it cannot count.
+    let field = |name: &str| json!({ "name": { "field": name } });
+    let several = json!({ "name": { "field": "f" }, "more_names": { "fields": ["g"] } });
+    for (label, fields) in [
+        ("unnest", of_the_struct("Expr.struct.unnest", json!({}))),
+        ("field('*')", of_the_struct("Expr.struct.field", field("*"))),
+        (
+            "field('^f$')",
+            of_the_struct("Expr.struct.field", field("^f$")),
+        ),
+        (
+            "field('f', 'g')",
+            of_the_struct("Expr.struct.field", several),
+        ),
+    ] {
+        let receiver = || range("polars.concat_list", json!({ "exprs": fields.clone() }));
+        let body = over_the_elements(receiver(), int_range(1));
+        assert!(held_of_five(vec![body]), "{label}");
+        let inner = over_the_elements(element(), int_range(1));
+        let body_in_a_body = over_the_elements(receiver(), inner);
+        assert!(held_of_five(vec![body_in_a_body]), "{label}");
+    }
+    // One field by its name is one column: 5 evaluations of 5 runs, so 4,000 values are 100,000.
+    let held = |end: i64| {
+        let receiver = of_the_struct("Expr.struct.field", field("f"));
+        held_of_five(vec![over_the_elements(receiver, int_range(end))])
+    };
+    assert!(!held(4_000));
+    assert!(held(4_001));
+    // Beside such a call in one expression, a body is evaluated once for each of those columns,
+    // so a range in it is held however small it is. One outside a body is counted as beside one
+    // column.
+    let beside = |entry: &str, arguments: Value, range: Value| {
+        let add = call("Expr.add", json!({ "other": range }));
+        held_of_five(vec![then(column("s"), [call(entry, arguments), add])])
+    };
+    let in_a_body = || over_the_elements(column("l"), int_range(1));
+    assert!(beside("Expr.struct.unnest", json!({}), in_a_body()));
+    assert!(!beside("Expr.struct.field", field("f"), in_a_body()));
+    assert!(!beside("Expr.struct.unnest", json!({}), int_ranges(1)));
+}
+
+#[test]
+fn a_text_that_cannot_be_read_and_may_name_a_range_or_a_repeat_is_held_back() {
+    for name in [
+        "polars.int_range",
+        "polars.date_ranges",
+        "polars.linear_space",
+        "polars.ones",
+        "polars.repeat",
+        "polars.zeros",
+    ] {
+        let text = format!(r#"{{"entry": "{name}""#);
+        assert!(past_what_is_asked(&text, &[&five()], &[]), "{name}");
+    }
+    assert!(!past_what_is_asked(
+        r#"{"entry": "polars.len""#,
+        &[&five()],
+        &[]
+    ));
+}
+
+#[test]
+fn the_length_in_a_body_is_read_as_the_elements_of_its_receiver() {
+    // Each list of the receiver can hold 140 values, and `int_range(0, len())` makes as many:
+    // 5 evaluations, 140 elements and 140 values are 98,000. With 145 they are past.
+    let held = |times: i64| {
+        let receiver = of_a("Expr.repeat_by", json!({ "by": integer_literal(times) }));
+        let body = range(
+            "polars.int_range",
+            json!({
+                "start": integer_literal(0),
+                "end": expression_from(call("polars.len", json!({})), Vec::new()),
+            }),
+        );
+        held_of_five(vec![over_the_elements(receiver, body)])
+    };
+    assert!(!held(28));
+    assert!(held(29));
+    // And in the receiver of a body in a body: lists of 50 values, each repeated 50 times, are
+    // 125,000 runs, where 5 times would be 12,500.
+    let repeated = then(
+        element(),
+        [call(
+            "Expr.repeat_by",
+            json!({ "by": expression_from(call("polars.len", json!({})), Vec::new()) }),
+        )],
+    );
+    let inner = over_the_elements(repeated, int_range(1));
+    let receiver = of_a("Expr.repeat_by", json!({ "by": integer_literal(10) }));
+    assert!(held_of_five(vec![over_the_elements(receiver, inner)]));
+}
+
+#[test]
+fn the_elements_of_a_list_in_a_struct_field_are_counted() {
+    // One row whose struct holds a list of 10 values, which `explode` can make rows of: 10
+    // evaluations of 10,000 values are 100,000.
+    let list = Series::new("l".into(), (0..10_i64).collect::<Vec<_>>())
+        .implode()
+        .expect("a list")
+        .into_series();
+    let fields = DataFrame::new(1, vec![list.into()])
+        .expect("one row")
+        .into_struct("t".into())
+        .into_series();
+    let table = DataFrame::new(1, vec![fields.into()]).expect("a table");
+    let held = |end| past_what_is_asked(&selecting(vec![int_ranges(end)]), &[&table], &[]);
+    assert!(!held(10_000));
+    assert!(held(10_001));
+}
+
+#[test]
+fn a_range_of_one_value_in_a_pivots_aggregate_is_counted_on_every_group() {
+    // Five rows, each pair of them and each of the two columns: 50 evaluations, so 2,000 values
+    // are 100,000.
+    let held = |aggregate: Value| {
+        let text = document(vec![step(
+            "s",
+            "LazyFrame.pivot",
+            json!({ "on": columns_of(&["a"]), "aggregate_function": aggregate }),
+        )]);
+        let table = df!("a" => [1_i64, 2, 3, 4, 5], "b" => [1_i64, 2, 3, 4, 5]).expect("a table");
+        past_what_is_asked(&text, &[&table], &[])
+    };
+    assert!(!held(int_range(2_000)));
+    assert!(held(int_range(2_001)));
+    assert!(held(range("polars.ones", json!({ "n": element() }))));
+}
+
+#[test]
+fn a_range_in_a_body_of_a_document_of_several_steps_is_held_back() {
+    let first = step(
+        "a",
+        "LazyFrame.with_columns",
+        json!({ "exprs": many(vec![column("a")]) }),
+    );
+    let second = step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![over_the_elements(column("l"), int_range(1))]) }),
+    );
+    assert!(past_what_is_asked(
+        &document(vec![first, second]),
+        &[&five()],
+        &[]
+    ));
 }

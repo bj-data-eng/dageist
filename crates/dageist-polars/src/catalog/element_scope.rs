@@ -42,6 +42,20 @@ impl ElementScope {
         Some(Self(dtypes))
     }
 
+    /// The dtypes Polars resolves `part` of the body to over the values of the scope: one where
+    /// the values of each column give the same, and one for each run of columns that differs
+    /// where they do not. `None` where the scope holds no column, or Polars refuses the part for
+    /// one of them.
+    #[must_use]
+    pub fn resolved(&self, part: &Expr) -> Option<Vec<DataType>> {
+        let mut dtypes = self
+            .dtypes_of(part)
+            .into_iter()
+            .collect::<Option<Vec<_>>>()?;
+        dtypes.dedup();
+        (!dtypes.is_empty()).then_some(dtypes)
+    }
+
     /// The dtype Polars resolves for `prefix`, a part of the body from its root, over the values of
     /// each column, in the order of the columns: `None` where it refuses.
     #[must_use]

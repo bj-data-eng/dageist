@@ -245,6 +245,12 @@ impl Case {
         working: DataFrame,
         connections: Connections,
     ) -> Result<Self, String> {
+        // A constant body of `list.agg` that a group or a window evaluates reads memory that
+        // nothing wrote, or ends the process: it is read first, before Polars is asked of
+        // anything.
+        if crate::constant_body::is_in_a_group(text) {
+            return Err(crate::doc::CONSTANT_BODY_NOT_ASKED.to_owned());
+        }
         // A window grouping of more windows than the grids and the campaigns ask for is no cell to
         // run: Polars reserves memory for its windows, and can fail to end. The guards after it
         // count an expression once for each window.
@@ -257,8 +263,9 @@ impl Case {
         if crate::sample::of_connections(text, &working, &connections) {
             return Err(crate::doc::SAMPLE_NOT_ASKED.to_owned());
         }
-        // So is a case of a range for each row that can make more values than the grids and the
-        // campaigns ask for: Polars makes every list it is told to, and refuses no size first.
+        // So is a case of a range for each row, or of a range or a repeat in a body, that can make
+        // more values than the grids and the campaigns ask for: Polars makes every value it is
+        // told to, and refuses no size first.
         if crate::range_size::of_connections(text, &working, &connections) {
             return Err(crate::doc::RANGE_NOT_ASKED.to_owned());
         }

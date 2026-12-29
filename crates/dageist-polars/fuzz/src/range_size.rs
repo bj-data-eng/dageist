@@ -9,6 +9,13 @@
 //!
 //! # The rule
 //!
+//! The guard counts the ranges for each row, and, where they stand in a body, the ranges and the
+//! repeats of one value too: `int_range`, `date_range`, `datetime_range`, `time_range`,
+//! `linear_space`, `repeat`, `ones` and `zeros`, which make their values once for each evaluation.
+//! A body evaluates a call once for each of its runs ([`bodies`](crate::bodies)), which multiply
+//! the evaluations below, and the aggregate of a `pivot` is a body whose groups the evaluations
+//! count.
+//!
 //! A call makes at most as many values for one row as its operands say: for `int_ranges` the
 //! distance from `start` to `end` over `step`, for a temporal range the span from `start` to `end`
 //! over the shortest step of its `interval`, for `linear_spaces` its `num_samples`. Polars
@@ -72,6 +79,7 @@ use serde_json::Value;
 
 use crate::ask::{Connected, Named};
 use crate::asked_policy;
+use crate::bodies::{self, Placed};
 use crate::doc::MOST_RANGE_VALUES;
 use crate::judge::{Case, Connections};
 use crate::sample::{connected_names, fragments, is_one_step, reads_one_column};
@@ -85,6 +93,19 @@ pub(crate) const RANGES: [&str; 5] = [
     "polars.int_ranges",
     "polars.linear_spaces",
     "polars.time_ranges",
+];
+
+/// The entries that make the values of one range or repeat for each evaluation. No guard counts
+/// one outside a body: the cells of their grids bound them there.
+pub(crate) const OF_ONE_VALUE: [&str; 8] = [
+    "polars.date_range",
+    "polars.datetime_range",
+    "polars.int_range",
+    "polars.linear_space",
+    "polars.ones",
+    "polars.repeat",
+    "polars.time_range",
+    "polars.zeros",
 ];
 
 /// The steps that evaluate the expression of a key given by `on` on each of two tables.
@@ -135,17 +156,10 @@ pub(crate) const MANY_EVALUATIONS: [&str; 4] = [
     "LazyFrame.rolling",
 ];
 
-/// The calls that evaluate an expression on the elements of lists and arrays, or on the rows of
-/// each dynamic group, besides [`MANY_EVALUATIONS`]: the guards of `repeat_by` and of the shapes
-/// count an expression under one once for each pair of elements too.
-pub(crate) const EVALUATES_ELEMENTS: [&str; 6] = [
-    "Expr.arr.agg",
-    "Expr.arr.eval",
-    "Expr.list.agg",
-    "Expr.list.eval",
-    "Expr.list.filter",
-    "LazyFrame.group_by_dynamic",
-];
+/// The step that evaluates an expression on the rows of each dynamic group: the guards of
+/// `repeat_by` and of the shapes count an expression under one once for each pair of elements,
+/// as they do one under [`MANY_EVALUATIONS`].
+pub(crate) const DYNAMIC_GROUPS: [&str; 1] = ["LazyFrame.group_by_dynamic"];
 
 /// The most times an expression of a document whose calls are `found` is evaluated on `tables`:
 /// once for each element of the tables and lists, once for each pair of them where `found` holds
@@ -168,6 +182,8 @@ pub(crate) fn evaluations(found: &[(&str, &Value)], tables: &Tables<'_>, more: &
             *entry,
             "polars.nth" | "polars.all" | "polars.exclude" | "Expr.exclude" | "Expr.struct.field"
         ) || (*entry == "polars.col" && !reads_one_column(arguments))
+            || (matches!(*entry, "polars.first" | "polars.last")
+                && bodies::names_several(arguments))
             || EACH_COLUMN
                 .iter()
                 .any(|(step, argument)| step == entry && arguments.get(argument).is_some())
@@ -558,6 +574,7 @@ fn read_made(entry: &str, arguments: &Value) -> Option<Operand> {
 }
 
 /// What the tables and lists a case runs on say of a size.
+#[derive(Clone, Copy)]
 pub(crate) struct Tables<'a> {
     pub(crate) frames: &'a [&'a DataFrame],
     /// The most elements a table, a list or a sub-list of a column holds, and at least 1.
@@ -568,7 +585,11 @@ pub(crate) struct Tables<'a> {
 
 fn elements_of(series: &Series) -> usize {
     let mut most = series.len();
-    if matches!(series.dtype(), DataType::List(_) | DataType::Array(..)) {
+    if let Ok(held) = series.struct_() {
+        for field in held.fields_as_series() {
+            most = most.max(elements_of(&field));
+        }
+    } else if matches!(series.dtype(), DataType::List(_) | DataType::Array(..)) {
         for value in series.iter() {
             if let polars::prelude::AnyValue::List(inner)
             | polars::prelude::AnyValue::Array(inner, _) = value
@@ -914,6 +935,41 @@ fn samples(arguments: &Value, tables: &Tables<'_>) -> Option<u128> {
     )
 }
 
+/// The greatest number that `argument` gives a count, where 0 is no value, or `None` where it
+/// cannot be read.
+pub(crate) fn count(argument: &Value, tables: &Tables<'_>) -> Option<u128> {
+    let held = tables.read(argument)?;
+    Some(
+        held.physical
+            .map_or(0, |(_, high)| u128::try_from(high).unwrap_or(0)),
+    )
+}
+
+/// Whether `entry` is a range or a repeat, of one row or of one evaluation.
+pub(crate) fn makes_values(entry: &str) -> bool {
+    RANGES.contains(&entry) || OF_ONE_VALUE.contains(&entry)
+}
+
+/// The most values that the range or the repeat `entry` given `arguments` makes for one row, or
+/// for one evaluation, or `None` where it cannot be read.
+pub(crate) fn values_made(entry: &str, arguments: &Value, tables: &Tables<'_>) -> Option<u128> {
+    match entry {
+        "polars.int_range" | "polars.int_ranges" => integers(arguments, tables),
+        "polars.linear_space" | "polars.linear_spaces" => samples(arguments, tables),
+        "polars.date_range" | "polars.date_ranges" => {
+            temporal("polars.date_ranges", arguments, tables)
+        }
+        "polars.datetime_range" | "polars.datetime_ranges" => {
+            temporal("polars.datetime_ranges", arguments, tables)
+        }
+        "polars.time_range" | "polars.time_ranges" => {
+            temporal("polars.time_ranges", arguments, tables)
+        }
+        "polars.ones" | "polars.repeat" | "polars.zeros" => count(arguments.get("n")?, tables),
+        _ => None,
+    }
+}
+
 /// Every call of the document that `value` holds, as its entry and its arguments.
 pub(crate) fn calls<'a>(value: &'a Value, found: &mut Vec<(&'a str, &'a Value)>) {
     match value {
@@ -928,11 +984,21 @@ pub(crate) fn calls<'a>(value: &'a Value, found: &mut Vec<(&'a str, &'a Value)>)
     }
 }
 
-/// Whether `text` may name a range for each row, which a string that cannot be read is held back
-/// for: it holds a part of one of their names, or a backslash followed by `u`, with which the
-/// document reader decodes the name of an entry that this scan cannot.
+/// Whether `text` may name a range for each row, or a range or a repeat of one value, which a
+/// string that cannot be read is held back for: it holds a part of one of their names, or a
+/// backslash followed by `u`, with which the document reader decodes the name of an entry that
+/// this scan cannot.
 fn may_name_a_range(text: &str) -> bool {
-    text.contains("_ranges") || text.contains("linear_spaces") || text.contains("\\u")
+    [
+        "_range",
+        "linear_space",
+        "polars.ones",
+        "polars.repeat",
+        "polars.zeros",
+        "\\u",
+    ]
+    .iter()
+    .any(|word| text.contains(word))
 }
 
 /// Whether the document `text`, run on `tables` and with `lists` connected, holds ranges for each
@@ -946,7 +1012,7 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     }
     let mut found = Vec::new();
     read.iter().for_each(|parsed| calls(parsed, &mut found));
-    if !found.iter().any(|(entry, _)| RANGES.contains(entry)) {
+    if !found.iter().any(|(entry, _)| RANGES.contains(entry)) && !makes_values_in_a_body(&read) {
         return false;
     }
     if !is_one_step(text) {
@@ -963,21 +1029,35 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     let tables = Tables::of(tables, lists).paired(&found).widened(rows);
     let evaluations = evaluations(&found, &tables, &[&MANY_EVALUATIONS]).saturating_mul(windows);
     let mut total = 0_u128;
-    for (entry, arguments) in found {
-        let of_a_row = match entry {
-            "polars.int_ranges" => integers(arguments, &tables),
-            "polars.linear_spaces" => samples(arguments, &tables),
-            "polars.date_ranges" | "polars.datetime_ranges" | "polars.time_ranges" => {
-                temporal(entry, arguments, &tables)
-            }
-            _ => continue,
-        };
-        let Some(of_a_row) = of_a_row else {
+    for call in bodies::placed(&read, tables) {
+        let counted = RANGES.contains(&call.entry)
+            || (OF_ONE_VALUE.contains(&call.entry) && stands_in_a_body(&call));
+        if !counted {
+            continue;
+        }
+        let (Some(runs), Some(made)) = (
+            call.runs,
+            values_made(call.entry, call.arguments, &call.tables(tables)),
+        ) else {
             return true;
         };
-        total = total.saturating_add(of_a_row.saturating_mul(evaluations));
+        total = total.saturating_add(made.saturating_mul(evaluations).saturating_mul(runs.times));
     }
     total > MOST_RANGE_VALUES
+}
+
+/// Whether `call` stands in a body, that of the aggregate of a `pivot` among them.
+fn stands_in_a_body(call: &Placed<'_>) -> bool {
+    call.in_a_body || call.in_an_aggregate_of_a_pivot
+}
+
+/// Whether a range or a repeat of one value in the fragments `read` stands in a body.
+fn makes_values_in_a_body(read: &[Value]) -> bool {
+    bodies::any_stands(
+        read,
+        |entry| OF_ONE_VALUE.contains(&entry),
+        stands_in_a_body,
+    )
 }
 
 /// The same for the document `text` of a case: the tables are the working one and each connected
@@ -1008,11 +1088,14 @@ pub fn of_case(case: &Case) -> bool {
     of_connections(&case.document.write(), &case.working, &case.connections)
 }
 
-/// Whether `step` names a range for each row. The plan of several steps holds every such step
-/// back, because a step before it can make any number of rows.
+/// Whether `step` names a range for each row, or a range or a repeat of one value in a body. The
+/// plan of several steps holds every such step back, because a step before it can make any number
+/// of rows.
 #[must_use]
 pub fn names_a_range(step: &Step) -> bool {
     names(step, &RANGES, may_name_a_range)
+        || Document::new(vec![step.clone()])
+            .is_ok_and(|document| makes_values_in_a_body(&fragments(&document.write()).0))
 }
 
 /// Whether `step` names one of `entries`, where its document can be written and read, and whether

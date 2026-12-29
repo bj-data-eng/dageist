@@ -7,6 +7,14 @@
 //!
 //! - the document has windows that [`window_size`](crate::window_size) cannot count, whatever the
 //!   count is;
+//! - a call stands in a body of a list, an array or a cumulative evaluation, or in the aggregate of
+//!   a `pivot`, which each group evaluates, and, times the runs of the body
+//!   ([`bodies`](crate::bodies)), the evaluations of [`range_size::evaluations`] and the windows,
+//!   its count is more than [`doc::MOST_EXTENSION`];
+//! - such a call has a count that writes no number and that the guard of `repeat_by` does not read,
+//!   or one of more than literals in a document of several steps, or stands in a body behind a
+//!   receiver that the guards cannot count or in a body of a document of several steps;
+//! - a count holds such a body, which Polars is not asked of;
 //! - the count writes a numeric value that Polars reads as a count `n`, where
 //!   [`doc::MOST_EXTENSION`] `< n < 2^64`, or where `n` times the windows of a grouping and of the
 //!   calls of `Expr.rolling` of the document is past [`doc::MOST_EXTENSION`], whatever else the
@@ -48,15 +56,17 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use dageist_editor::document::Document;
 use polars::chunked_array::cast::CastOptions;
-use polars::prelude::{DataFrame, DataType};
+use polars::prelude::{DataFrame, DataType, Series};
 use serde_json::{Value, json};
 
 use crate::ask::{self, Connected, Named};
+use crate::bodies::{self, BodyKind};
 use crate::doc::{
     MOST_EXTENSION, PAST_COUNTS, calls_only_literals, changes_it_beyond_a_group_by,
     changes_what_a_count_reads, counts_of_extension, has_several_steps, is_past_what_is_asked,
     is_worth_the_same_in_every_context, many, numeric_values_written, reads_two_tables, step,
 };
+use crate::range_size::{self, DYNAMIC_GROUPS, MANY_EVALUATIONS, Tables};
 use crate::sample::{connected_names, fragments};
 use crate::{doc, panics, window_size};
 
@@ -84,7 +94,15 @@ pub fn past_what_is_asked(
     connected: Connected<'_>,
 ) -> Option<Held> {
     let windows = windows_of(text, working, connected);
+    if let Some(held) = past_over_runs(text, working, connected, windows) {
+        return Some(held);
+    }
     counts_of_extension(text).into_iter().find_map(|count| {
+        // A count that holds a body is not asked of Polars: it can hold a constant body of
+        // `list.agg`, and ranges that no other guard has read yet.
+        if holds_a_body(&count) {
+            return Some(Held::InAContext);
+        }
         // The count is asked once in each window of a grouping.
         let Some(windows) = windows else {
             return Some(Held::InAContext);
@@ -106,6 +124,80 @@ pub fn past_what_is_asked(
             Some(Held::InAContext)
         }
     })
+}
+
+/// Why a count of an `extend_constant` in a body of the document `text`, or in the aggregate of
+/// a `pivot`, holds the case back, where one does. The count is read from the document and the
+/// tables, as the count of `repeat_by` is, and Polars is not asked of it: it is added once for
+/// each evaluation in each run of the body and each window, as [`bodies`](crate::bodies) and
+/// [`range_size::evaluations`] count them.
+fn past_over_runs(
+    text: &str,
+    working: &DataFrame,
+    connected: Connected<'_>,
+    windows: Option<f64>,
+) -> Option<Held> {
+    let (read, _) = fragments(text);
+    let mut others = Vec::new();
+    let mut lists = Vec::new();
+    for name in connected_names(text) {
+        match catch_unwind(AssertUnwindSafe(|| connected.named(&name))) {
+            Ok(Some(Named::Table(table))) => others.push(table),
+            Ok(Some(Named::List(list))) => lists.push(list),
+            _ => {}
+        }
+    }
+    let tables: Vec<&DataFrame> = std::iter::once(working).chain(&others).collect();
+    let lists: Vec<&Series> = lists.iter().collect();
+    let mut found = Vec::new();
+    read.iter()
+        .for_each(|parsed| range_size::calls(parsed, &mut found));
+    let sizes = Tables::of(&tables, &lists).paired(&found);
+    let evaluations =
+        range_size::evaluations(&found, &sizes, &[&MANY_EVALUATIONS, &DYNAMIC_GROUPS]);
+    bodies::placed(&read, sizes)
+        .iter()
+        .filter(|call| {
+            (call.in_a_body || call.in_an_aggregate_of_a_pivot)
+                && call.entry == "Expr.extend_constant"
+        })
+        .find_map(|call| {
+            let made = call.arguments.get("n").and_then(|n| {
+                // What the calls before a body leave is not what the tables hold.
+                let runs = call
+                    .runs
+                    .filter(|_| !(call.in_a_body && has_several_steps(text)))?;
+                let literals = calls_only_literals(n);
+                let read = range_size::count(n, &call.tables(sizes))
+                    .filter(|_| literals || !has_several_steps(text));
+                // A string that writes a number is a count to Polars, which the tables give no
+                // size for.
+                let written = literals.then(|| largest_written(n)).flatten();
+                let count = read.into_iter().chain(written).max()?;
+                Some(count.saturating_mul(evaluations).saturating_mul(runs.times))
+            });
+            let (Some(made), Some(windows)) = (made, windows) else {
+                return Some(Held::InAContext);
+            };
+            let made = made as f64 * windows;
+            (made > MOST_EXTENSION).then_some(Held::Past(made))
+        })
+}
+
+/// The largest number that `count`, which calls only literals, writes, a string of one included,
+/// or `None` where it writes none.
+fn largest_written(count: &Value) -> Option<u128> {
+    numeric_values_written(count)
+        .into_iter()
+        .reduce(f64::max)
+        .map(|number| number as u128)
+}
+
+/// Whether `value` holds a body of a list, an array or a cumulative evaluation.
+fn holds_a_body(value: &Value) -> bool {
+    let mut found = Vec::new();
+    range_size::calls(value, &mut found);
+    found.iter().any(|(entry, _)| BodyKind::of(entry).is_some())
 }
 
 /// The windows of the document `text` on `working` and on the tables that `connected` gives it, as
@@ -203,11 +295,12 @@ fn calculated(text: &str, working: &DataFrame, connected: Connected<'_>) -> Opti
 
 #[cfg(test)]
 mod tests {
-    use polars::prelude::{IntoLazy, df};
+    use polars::prelude::{IntoLazy, NamedFrom, df, lit};
 
     use super::*;
     use crate::doc::{
-        call, column, column_call, dtype, expression_from, integer_literal, named, rolled, string,
+        call, column, column_call, dtype, element, evaluating, expression_from, float_literal,
+        integer_literal, named, rolled, split, string, then,
     };
 
     /// `a.extend_constant(value, n = count)` in a `select`.
@@ -712,5 +805,303 @@ mod tests {
             Vec::new(),
             3
         ));
+    }
+
+    /// Five rows: `a` of the integers 1 to 5, and `b` of the counts 1 to 3,000.
+    fn five() -> DataFrame {
+        df!("a" => [1_i64, 2, 3, 4, 5], "b" => [1_i64, 2, 3, 4, 3_000]).expect("a table")
+    }
+
+    /// `element().extend_constant(1, n=count)`.
+    fn extending_elements(count: Value) -> Value {
+        then(element(), [extended(integer_literal(1), count)])
+    }
+
+    /// What the guard says of `receiver.list.eval(body)` on the table of five rows.
+    fn in_a_body(receiver: Value, body: Value) -> Option<Held> {
+        let item = evaluating(receiver, "Expr.list.eval", body);
+        let text = doc::document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![item]) }),
+        )]);
+        past_what_is_asked(&text, &five(), Connected::tables(&|_| None))
+    }
+
+    #[test]
+    fn a_count_in_a_body_is_counted_over_its_runs() {
+        // 5 evaluations of at most 5 elements: 25 times 2,800 values are 70,000.
+        let once =
+            |count| in_a_body(column("l"), extending_elements(integer_literal(count))).is_some();
+        assert!(!once(2_800));
+        assert!(once(2_801));
+        // A body in a body: 125 times 560.
+        let twice = |count| {
+            let inner = evaluating(
+                element(),
+                "Expr.list.eval",
+                extending_elements(integer_literal(count)),
+            );
+            in_a_body(column("l"), inner).is_some()
+        };
+        assert!(!twice(560));
+        assert!(twice(561));
+        // A column of counts is read from the tables: its greatest is 3,000.
+        assert!(in_a_body(column("l"), extending_elements(column("b"))).is_some());
+        assert!(in_a_body(column("l"), extending_elements(column("a"))).is_none());
+        // And the length of a list is that of the receiver: at most 5 times `k` values, so that
+        // 5 evaluations of as many runs, each of as many values, are 125 times `k` squared,
+        // which is past at 24.
+        let length = |k: i64| {
+            let receiver = then(
+                column("a"),
+                [call("Expr.repeat_by", json!({ "by": integer_literal(k) }))],
+            );
+            let count = expression_from(call("polars.len", json!({})), Vec::new());
+            in_a_body(receiver, extending_elements(count)).is_some()
+        };
+        assert!(!length(23));
+        assert!(length(24));
+    }
+
+    #[test]
+    fn a_count_in_a_body_in_a_dynamic_grouping_is_counted_once_for_each_window() {
+        // `a` spans 4, so `every` of 1i makes 7 windows. 25 evaluations of the pairs of rows, 5
+        // runs each and 7 windows are 875, which 80 values make 70,000.
+        let held = |count: i64| {
+            let item = evaluating(
+                column("l"),
+                "Expr.list.eval",
+                extending_elements(integer_literal(count)),
+            );
+            let text = doc::document(vec![doc::window_grouping(
+                "s",
+                "LazyFrame.group_by_dynamic",
+                json!({ "index_column": { "columns": ["a"] }, "every": { "duration": "1i" } }),
+                vec![call("LazyGroupBy.agg", json!({ "aggs": many(vec![item]) }))],
+            )]);
+            past_what_is_asked(&text, &five(), Connected::tables(&|_| None)).is_some()
+        };
+        assert!(!held(80));
+        assert!(held(81));
+    }
+
+    #[test]
+    fn the_bins_and_the_rows_of_no_value_that_a_receiver_makes_multiply_the_runs() {
+        // Lists of at most 500 values: 5 evaluations of 500 runs are 2,500, and 28 times that is
+        // 70,000.
+        for (label, entry, arguments) in [
+            (
+                "hist",
+                "Expr.hist",
+                json!({ "bin_count": { "integer": 100 } }),
+            ),
+            (
+                "reshape",
+                "Expr.reshape",
+                json!({ "dimensions": { "list": [{ "integer": 100 }, { "integer": 0 }] } }),
+            ),
+        ] {
+            let held = |count| {
+                let receiver = then(column("a"), [call(entry, arguments.clone())]);
+                in_a_body(receiver, extending_elements(integer_literal(count))).is_some()
+            };
+            assert!(!held(28), "{label}");
+            assert!(held(29), "{label}");
+        }
+    }
+
+    /// The document of a pivot of the column `a` with `aggregate` as its aggregate.
+    fn pivoting(aggregate: Value) -> String {
+        doc::document(vec![step(
+            "s",
+            "LazyFrame.pivot",
+            json!({
+                "on": { "columns": ["a"] },
+                "on_columns": { "table": "on" },
+                "index": { "columns": ["b"] },
+                "values": { "columns": ["a"] },
+                "aggregate_function": aggregate,
+            }),
+        )])
+    }
+
+    /// What the guard says of `text` on the table of five rows, with the table `name` of `rows`
+    /// rows connected.
+    fn connecting(text: &str, name: &str, rows: i64) -> Option<Held> {
+        let table = move |given: &str| {
+            (given == name).then(|| {
+                df!("a" => (0..rows).collect::<Vec<_>>())
+                    .expect("a table")
+                    .lazy()
+            })
+        };
+        past_what_is_asked(text, &five(), Connected::tables(&table))
+    }
+
+    #[test]
+    fn a_count_in_the_aggregate_of_a_pivot_is_counted_once_for_each_group() {
+        // 50 evaluations, of the pairs of rows for each of the two columns: 1,400 values each
+        // are 70,000.
+        let held = |count: Value| {
+            let aggregate = then(extending_elements(count), [call("Expr.sum", json!({}))]);
+            connecting(&pivoting(aggregate), "on", 2)
+        };
+        assert_eq!(held(integer_literal(1_400)), None);
+        assert_eq!(held(integer_literal(1_401)), Some(Held::Past(70_050.0)));
+        // A count that only literals write and the guard of `repeat_by` does not read.
+        assert_eq!(held(float_literal(1_400.0)), None);
+        assert_eq!(held(float_literal(1_401.0)), Some(Held::Past(70_050.0)));
+        // A column of counts is read from the tables: its greatest is 3,000.
+        assert_eq!(held(column("b")), Some(Held::Past(150_000.0)));
+        assert_eq!(held(column("a")), None);
+        // A count that neither reading gives.
+        assert_eq!(held(product(2, 2)), Some(Held::InAContext));
+        assert_eq!(held(string("many")), Some(Held::InAContext));
+        // A string that writes a number is a count too.
+        assert_eq!(held(string("1401")), Some(Held::Past(70_050.0)));
+        assert_eq!(held(string("1400")), None);
+    }
+
+    #[test]
+    fn a_count_in_a_pivot_after_another_step_is_read_from_literals_alone() {
+        let held = |count: Value| {
+            let first = step(
+                "a",
+                "LazyFrame.with_columns",
+                json!({ "exprs": many(vec![column("a")]) }),
+            );
+            let second = step(
+                "s",
+                "LazyFrame.pivot",
+                json!({
+                    "on": { "columns": ["a"] },
+                    "on_columns": { "table": "on" },
+                    "aggregate_function": extending_elements(count),
+                }),
+            );
+            connecting(&doc::document(vec![first, second]), "on", 2)
+        };
+        assert_eq!(held(integer_literal(1_400)), None);
+        assert!(held(integer_literal(1_401)).is_some());
+        // The step before can leave other values than the column holds.
+        assert_eq!(held(column("a")), Some(Held::InAContext));
+        // So a column is not read, one whose greatest, 3,000, is past the 1,400 values that each
+        // evaluation of this pivot may add included.
+        assert_eq!(held(column("b")), Some(Held::InAContext));
+    }
+
+    #[test]
+    fn the_count_over_the_runs_reads_the_tables_and_the_lists_that_are_connected() {
+        // A connected table of 10 rows: 200 evaluations, 350 values each.
+        let pivoted = |count: i64| {
+            let aggregate = extending_elements(integer_literal(count));
+            connecting(&pivoting(aggregate), "on", 10).is_some()
+        };
+        assert!(!pivoted(350));
+        assert!(pivoted(351));
+        // A connected list of 10 values: 10 evaluations and, in a body, 10 runs.
+        let listed = |count: i64| {
+            let body = evaluating(
+                column("l"),
+                "Expr.list.eval",
+                extending_elements(integer_literal(count)),
+            );
+            let contained = then(
+                column("a"),
+                [call(
+                    "Expr.is_in",
+                    json!({ "other": { "expression": { "root": { "input": "x" }, "methods": [] } } }),
+                )],
+            );
+            let text = doc::document(vec![step(
+                "s",
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![body, contained]) }),
+            )]);
+            let tables = |_: &str| None;
+            let list = |name: &str| {
+                (name == "x").then(|| lit(Series::new("x".into(), [0_i64; 10].to_vec())))
+            };
+            past_what_is_asked(&text, &five(), Connected::new(&tables, &list)).is_some()
+        };
+        assert!(!listed(700));
+        assert!(listed(701));
+    }
+
+    #[test]
+    fn a_count_in_a_body_in_a_predicate_of_join_where_runs_over_the_pairs_of_rows() {
+        // Five rows beside four make 20 pairs, so 20 evaluations of 20 runs: 175 values each are
+        // 70,000.
+        let held = |count: i64| {
+            let predicate = evaluating(
+                column("a"),
+                "Expr.list.eval",
+                extending_elements(integer_literal(count)),
+            );
+            let text = doc::document(vec![step(
+                "s",
+                "LazyFrame.join_where",
+                json!({ "other": { "table": "other" }, "predicates": many(vec![predicate]) }),
+            )]);
+            connecting(&text, "other", 4).is_some()
+        };
+        assert!(!held(175));
+        assert!(held(176));
+    }
+
+    #[test]
+    fn a_count_behind_a_body_that_the_guard_cannot_count_is_held_back() {
+        let unread = || then(column("s"), [split()]);
+        assert!(in_a_body(unread(), extending_elements(integer_literal(1))).is_some());
+        let inner = evaluating(
+            element(),
+            "Expr.list.eval",
+            extending_elements(integer_literal(1)),
+        );
+        assert!(in_a_body(unread(), inner).is_some());
+        // A count that the guard does not read, which Polars is not asked in a select either.
+        let length = then(element(), [call("Expr.len", json!({}))]);
+        assert!(in_a_body(column("l"), extending_elements(length)).is_some());
+        assert!(in_a_body(column("l"), extending_elements(product(2, 2))).is_some());
+    }
+
+    #[test]
+    fn a_count_that_holds_a_body_is_never_asked_of_polars() {
+        let count = then(
+            evaluating(column("a"), "Expr.list.eval", column("a")),
+            [
+                call("Expr.list.len", json!({})),
+                call("Expr.first", json!({})),
+            ],
+        );
+        assert_eq!(
+            asked(&selecting(extended(one(), count))),
+            Some(Held::InAContext)
+        );
+    }
+
+    #[test]
+    fn a_count_in_a_body_of_a_document_of_several_steps_is_held_back() {
+        let first = step(
+            "a",
+            "LazyFrame.with_columns",
+            json!({ "exprs": many(vec![column("a")]) }),
+        );
+        let item = evaluating(
+            column("l"),
+            "Expr.list.eval",
+            extending_elements(integer_literal(1)),
+        );
+        let second = step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![item]) }),
+        );
+        let text = doc::document(vec![first, second]);
+        assert_eq!(
+            past_what_is_asked(&text, &five(), Connected::tables(&|_| None)),
+            Some(Held::InAContext)
+        );
     }
 }

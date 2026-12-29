@@ -480,3 +480,107 @@ fn an_expression_of_element_in_a_pivot_is_given_the_dtypes_of_the_values_it_read
     assert_eq!(aggregate.root, ask::Said::Unsaid);
     assert_eq!(aggregate.methods, [ask::Said::Unsaid, ask::Said::Unsaid]);
 }
+
+/// A pivot of the values of the columns `values`, whose aggregate is `root` followed by
+/// `methods`.
+fn pivoting(values: &[&str], root: Value, methods: Vec<Value>) -> dageist_editor::document::Step {
+    let text = document(vec![step(
+        "s",
+        "LazyFrame.pivot",
+        json!({
+            "on": { "columns": ["on"] },
+            "on_columns": { "table": "made" },
+            "index": { "columns": ["index"] },
+            "values": { "columns": values },
+            "aggregate_function": expression_from(root, methods),
+        }),
+    )]);
+    Document::read(&text, TimeZonePolicy::Validate)
+        .expect("a document")
+        .steps()[0]
+        .clone()
+}
+
+#[test]
+fn a_part_of_a_pivots_aggregate_that_reads_the_values_has_the_dtype_they_give() {
+    let table = df!("on" => ["x"], "index" => [1_i64], "small" => [1_i32], "other" => [1_i32])
+        .expect("a table")
+        .lazy()
+        .with_column(col("small").cast(DataType::Int8))
+        .collect()
+        .expect("an integer cast to Int8");
+    let made = |_: &str| Some(df!("on" => ["x"]).expect("the values").lazy());
+    // The dtypes of the parts of the one expression that is not the sum on its own.
+    let parts = |values: &[&str], root: Value, methods: Vec<Value>| {
+        let asked = ask::resolve_schema(
+            &pivoting(values, root, methods),
+            0,
+            &table,
+            Connected::tables(&made),
+        )
+        .expect("a schema resolution");
+        let aggregate = asked.traces.last().expect("an expression").clone();
+        std::iter::once(aggregate.root)
+            .chain(aggregate.methods)
+            .map(|said| match said {
+                ask::Said::Dtype(dtype, ..) => Some(dtype),
+                ask::Said::Unsaid => None,
+                other => panic!("not said: {other:?}"),
+            })
+            .collect::<Vec<_>>()
+    };
+    let summed = || {
+        call(
+            "Expr.add",
+            json!({ "other": expression_from(
+                call("polars.element", json!({})),
+                vec![call("Expr.sum", json!({}))],
+            ) }),
+        )
+    };
+    let one = || call("polars.lit", json!({ "value": { "integer": 1 } }));
+    // A literal without an explicit dtype is `Int32` alone, and the sum of `Int8` is `Int64`.
+    assert_eq!(
+        parts(&["small"], one(), vec![summed()]),
+        [Some(DataType::Int32), Some(DataType::Int64)]
+    );
+    // `first()` is the element in the body, and no column of the table.
+    assert_eq!(
+        parts(
+            &["small"],
+            call("polars.first", json!({})),
+            vec![call("Expr.sum", json!({}))]
+        ),
+        [Some(DataType::Int8), Some(DataType::Int64)]
+    );
+    // Values of two columns whose sums have two dtypes give what reads them no one dtype.
+    assert_eq!(
+        parts(&["small", "other"], one(), vec![summed()]),
+        [Some(DataType::Int32), None]
+    );
+}
+
+#[test]
+fn a_repeat_of_one_value_in_a_pivots_aggregate_past_what_is_asked_is_not_asked() {
+    // One row and three columns evaluate the aggregate at most three times: 40,000 values each
+    // are past the bound of 100,000.
+    let table = df!("on" => ["x"], "index" => [1_i64], "value" => [1_i64]).expect("a table");
+    let made = |_: &str| Some(df!("on" => ["x"]).expect("the values").lazy());
+    let repeating = |count: i64| {
+        pivoting(
+            &["value"],
+            call(
+                "polars.ones",
+                json!({ "n": expression_from(
+                    call("polars.lit", json!({ "value": { "integer": count } })),
+                    Vec::new(),
+                ) }),
+            ),
+            vec![call("Expr.sum", json!({}))],
+        )
+    };
+    let refusal =
+        |count: i64| ask::refusal_of(&repeating(count), 0, &table, Connected::tables(&made));
+    assert_eq!(refusal(3), None);
+    assert_eq!(refusal(40_000).as_deref(), Some(doc::RANGE_NOT_ASKED));
+}

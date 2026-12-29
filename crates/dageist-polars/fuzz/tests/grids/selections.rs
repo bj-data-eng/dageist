@@ -1229,17 +1229,6 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::DtypeDiffers,
             Pattern::new()
-                .is("context", "pivot aggregate")
-                .is("selection", "first()")
-                .is("after", "sum"),
-            "`first()` in a pivot's aggregate is the values of `b`, and the harness resolves it \
-             against the table, where it is the column `k`, so it compares the dtype of another \
-             column",
-        )
-        .saying("Polars gives String"),
-        Known::new(
-            Kind::DtypeDiffers,
-            Pattern::new()
                 .is("context", "select")
                 .is("selection", "last()")
                 .one_of("after", ["alias", "name.keep", "name.prefix"]),

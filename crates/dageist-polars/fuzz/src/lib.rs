@@ -23,6 +23,10 @@
 //!   holds of it.
 //! - [`infer_length`] reads the `infer_schema_length` of `scan_csv` before Polars is asked of a
 //!   case that holds it, which reserves memory for that many rows before it reads one.
+//! - `bodies` says where each call stands among the bodies of lists and arrays and how often it
+//!   runs there, which the guards of a size multiply by.
+//! - [`constant_body`] says whether a group or a window evaluates a constant body of `list.agg`,
+//!   which reads memory that nothing wrote.
 //! - [`range_size`] reads the size of a range for each row before Polars is asked of a case that
 //!   holds one, which makes every list it is told to.
 //! - [`repeat_size`] reads the size of the lists of `repeat_by` before Polars is asked of a case
@@ -56,6 +60,8 @@ use std::sync::OnceLock;
 
 pub mod ask;
 pub mod axes;
+mod bodies;
+pub mod constant_body;
 pub mod contexts;
 pub mod doc;
 pub mod dtype_samples;

@@ -964,13 +964,14 @@ impl Builder<'_> {
             self.positions.extend(position);
             // The aggregate of a `pivot` is a body, over the values of one group.
             let is_a_body = position == Some(ContextPosition::Outer(Outer::PivotAggregate));
-            if is_a_body {
-                self.element = self
+            let outside = is_a_body.then(|| {
+                let scope = self
                     .probe
                     .as_ref()
                     .and_then(|probe| probe.clone().collect_schema().ok())
                     .and_then(|table| ElementScope::of_the_groups(entry, call, &table));
-            }
+                std::mem::replace(&mut self.element, scope)
+            });
             // A predicate of `join_where` sees the columns of both tables, which it is judged
             // against as the other arguments are against the table of the step.
             let before_both = if id == JOIN_WHERE && argument.parameter() == "predicates" {
@@ -1008,6 +1009,10 @@ impl Builder<'_> {
                 self.argument(argument.value())?
             };
             self.reading = read_before;
+            // The argument that is a body stands where the call stands, in the scope around it.
+            if let Some(outside) = outside {
+                self.element = outside;
+            }
             // A connected list that a method looks the value up in is one list of its values, as
             // Polars asks for them: a series of their dtype is a collection nested as the value is,
             // which Polars deprecates as ambiguous and warns of.
@@ -1045,9 +1050,6 @@ impl Builder<'_> {
             given.push((argument.parameter(), built));
             if position.is_some() {
                 self.positions.pop();
-            }
-            if is_a_body {
-                self.element = None;
             }
             self.path.pop();
         }
@@ -1197,7 +1199,11 @@ impl Builder<'_> {
                 .iter()
                 .any(|(.., using)| follows_the_value(*using))
             {
-                let temporal = match self.resolve(&state, from_element) {
+                let value = match self.in_the_scope(&state).as_deref() {
+                    Some([dtype]) => Some(NativeResolution::Dtype(dtype.clone())),
+                    _ => self.resolve(&state, from_element),
+                };
+                let temporal = match value {
                     Some(NativeResolution::Dtype(DataType::Date)) => TemporalDtype::Date,
                     Some(NativeResolution::Dtype(dtype @ DataType::Datetime(..))) => {
                         match from_polars_dtype(&dtype) {
@@ -1348,11 +1354,13 @@ impl Builder<'_> {
     }
 
     /// The dtypes of the value `state` is, which a call that follows it is given: the one dtype it
-    /// has, or, where its root is `element()`, one for each column of values of its scope.
+    /// has, or, where its root is `element()` or its scope gives it several, one for each column of
+    /// values of the scope.
     fn receivers(&self, state: &Built, from_element: bool) -> Vec<DataType> {
         if !from_element {
             return match self.resolve(state, false) {
                 Some(NativeResolution::Dtype(dtype)) => vec![dtype],
+                Some(NativeResolution::Several(dtypes)) => dtypes,
                 _ => Vec::new(),
             };
         }
@@ -1370,6 +1378,9 @@ impl Builder<'_> {
         };
         match argument {
             Argument::Expression(expr) => {
+                if let Some(dtypes) = self.element.as_ref().and_then(|scope| scope.resolved(expr)) {
+                    return dtypes;
+                }
                 let mut frame = probe.clone().select([expr.clone()]);
                 match frame.collect_schema() {
                     Ok(schema) => schema.iter().map(|(_, dtype)| dtype.clone()).collect(),
@@ -1433,6 +1444,17 @@ impl Builder<'_> {
         })
     }
 
+    /// The dtypes `state`, a part of a body, has over the values of the body's scope, where it
+    /// stands in one and Polars resolves it there.
+    fn in_the_scope(&self, state: &Built) -> Option<Vec<DataType>> {
+        let scope = self.element.as_ref()?;
+        let expr = match state {
+            Built::Expr(expr) => expr.clone(),
+            Built::Condition(condition) => condition.clone().into_expr().ok()?,
+        };
+        scope.resolved(&expr)
+    }
+
     /// The dtype `state` has, when the dtypes are wanted.
     fn resolve(&self, state: &Built, from_element: bool) -> Option<NativeResolution> {
         let probe = self.probe.as_ref()?;
@@ -1446,6 +1468,19 @@ impl Builder<'_> {
                 Err(_) => return Some(NativeResolution::Unfinished),
             },
         };
+        // A part of a body is what Polars resolves it to over the values of the body's scope,
+        // whatever its root is, where Polars does.
+        if let Some(mut dtypes) = self
+            .element
+            .as_ref()
+            .and_then(|scope| scope.resolved(&expr))
+        {
+            return Some(if dtypes.len() == 1 {
+                NativeResolution::Dtype(dtypes.remove(0))
+            } else {
+                NativeResolution::Several(dtypes)
+            });
+        }
         let mut frame = probe.clone().select([expr]);
         Some(match frame.collect_schema() {
             Ok(schema) => {
