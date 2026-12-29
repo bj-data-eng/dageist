@@ -865,6 +865,28 @@ mod tests {
     }
 
     #[test]
+    fn a_count_in_a_body_in_a_dynamic_grouping_is_counted_once_for_each_window() {
+        // `a` spans 4, so `every` of 1i makes 7 windows. 25 evaluations of the pairs of rows, 5
+        // runs each and 7 windows are 875, which 80 values make 70,000.
+        let held = |count: i64| {
+            let item = evaluating(
+                column("l"),
+                "Expr.list.eval",
+                extending_elements(integer_literal(count)),
+            );
+            let text = doc::document(vec![doc::window_grouping(
+                "s",
+                "LazyFrame.group_by_dynamic",
+                json!({ "index_column": { "columns": ["a"] }, "every": { "duration": "1i" } }),
+                vec![call("LazyGroupBy.agg", json!({ "aggs": many(vec![item]) }))],
+            )]);
+            past_what_is_asked(&text, &five(), Connected::tables(&|_| None)).is_some()
+        };
+        assert!(!held(80));
+        assert!(held(81));
+    }
+
+    #[test]
     fn the_bins_and_the_rows_of_no_value_that_a_receiver_makes_multiply_the_runs() {
         // Lists of at most 500 values: 5 evaluations of 500 runs are 2,500, and 28 times that is
         // 70,000.
@@ -964,6 +986,9 @@ mod tests {
         assert!(held(integer_literal(1_401)).is_some());
         // The step before can leave other values than the column holds.
         assert_eq!(held(column("a")), Some(Held::InAContext));
+        // So a column is not read, one whose greatest, 3,000, is past the 1,400 values that each
+        // evaluation of this pivot may add included.
+        assert_eq!(held(column("b")), Some(Held::InAContext));
     }
 
     #[test]

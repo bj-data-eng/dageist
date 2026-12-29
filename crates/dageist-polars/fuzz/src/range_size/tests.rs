@@ -1,6 +1,8 @@
 //! What the guard holds and what it lets through. No test here asks Polars for a range.
 
-use polars::prelude::{DataFrame, DataType, IntoColumn, NamedFrom, Series, TimeUnit, df};
+use polars::prelude::{
+    DataFrame, DataType, IntoColumn, IntoSeries, NamedFrom, Series, TimeUnit, df,
+};
 use serde_json::{Value, json};
 
 use super::*;
@@ -1262,6 +1264,37 @@ fn the_runs_of_a_body_are_those_of_its_kind() {
                 "{entry} of {label}"
             );
         }
+        // Two such arrays side by side are one of the width 16, which gives 80 runs.
+        let beside = || {
+            range(
+                "polars.concat_arr",
+                json!({ "exprs": to_array(), "more_exprs": many(vec![to_array()]) }),
+            )
+        };
+        assert!(!counted(entry, beside(), &five(), 1_250), "{entry}");
+        assert!(counted(entry, beside(), &five(), 1_251), "{entry}");
+        // The arrays of a list and of a struct field have their width too.
+        let held_in = |column: Series| {
+            let mut table = five();
+            table
+                .with_column(column.into())
+                .expect("a column of five rows");
+            table
+        };
+        let arrays = Series::new_null("r".into(), 5)
+            .cast(&DataType::Array(Box::new(DataType::Int64), 8))
+            .expect("arrays of 8 nulls");
+        let listed = arrays.implode().expect("a list").into_series();
+        let listed = listed.new_from_index(0, 5);
+        let fields = df!("x" => [1_i64, 2, 3, 4, 5])
+            .and_then(|mut fields| fields.with_column(arrays.into()).cloned())
+            .expect("two fields")
+            .into_struct("t".into())
+            .into_series();
+        for table in [held_in(listed), held_in(fields)] {
+            assert!(!counted(entry, column("l"), &table, 2_500), "{entry}");
+            assert!(counted(entry, column("l"), &table, 2_501), "{entry}");
+        }
         // An array narrower than the values counts as a list does.
         assert!(!counted(entry, column("l"), &five(), 4_000), "{entry}");
         assert!(counted(entry, column("l"), &five(), 4_001), "{entry}");
@@ -1435,6 +1468,17 @@ fn a_receiver_of_two_and_of_five_times_the_values_multiplies_the_runs_by_as_much
         assert!(!held(&receiver, 800), "{entry}");
         assert!(held(&receiver, 801), "{entry}");
     }
+    // A sample of no given size draws one value.
+    let one = of_a(
+        "Expr.sample",
+        json!({ "with_replacement": doc::boolean(true) }),
+    );
+    assert!(!held(&one, 4_000));
+    assert!(held(&one, 4_001));
+    // A count of 0 makes a list of no value, over which a body still runs once.
+    let none = of_a("Expr.repeat_by", json!({ "by": integer_literal(0) }));
+    assert!(!held(&none, 4_000));
+    assert!(held(&none, 4_001));
     // A sample without replacement makes nothing longer.
     let sample = of_a("Expr.sample", json!({ "n": integer_literal(1_000) }));
     assert!(!held(&sample, 4_000));
@@ -1648,6 +1692,36 @@ fn the_length_in_a_body_is_read_as_the_elements_of_its_receiver() {
     };
     assert!(!held(28));
     assert!(held(29));
+    // And in the receiver of a body in a body: lists of 50 values, each repeated 50 times, are
+    // 125,000 runs, where 5 times would be 12,500.
+    let repeated = then(
+        element(),
+        [call(
+            "Expr.repeat_by",
+            json!({ "by": expression_from(call("polars.len", json!({})), Vec::new()) }),
+        )],
+    );
+    let inner = over_the_elements(repeated, int_range(1));
+    let receiver = of_a("Expr.repeat_by", json!({ "by": integer_literal(10) }));
+    assert!(held_of_five(vec![over_the_elements(receiver, inner)]));
+}
+
+#[test]
+fn the_elements_of_a_list_in_a_struct_field_are_counted() {
+    // One row whose struct holds a list of 10 values, which `explode` can make rows of: 10
+    // evaluations of 10,000 values are 100,000.
+    let list = Series::new("l".into(), (0..10_i64).collect::<Vec<_>>())
+        .implode()
+        .expect("a list")
+        .into_series();
+    let fields = DataFrame::new(1, vec![list.into()])
+        .expect("one row")
+        .into_struct("t".into())
+        .into_series();
+    let table = DataFrame::new(1, vec![fields.into()]).expect("a table");
+    let held = |end| past_what_is_asked(&selecting(vec![int_ranges(end)]), &[&table], &[]);
+    assert!(!held(10_000));
+    assert!(held(10_001));
 }
 
 #[test]

@@ -1452,7 +1452,20 @@ mod tests {
             element(),
             [call("Expr.sample", json!({ "n": integer_literal(1) }))],
         );
-        assert!(!held_in_a_body(unread(), "Expr.list.eval", without));
+        assert!(!held_in_a_body(unread(), "Expr.list.eval", without.clone()));
+        // Nor beside one with replacement, the one sample whose runs are counted.
+        let beside = document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![
+                expression_from(
+                    column_call("a"),
+                    vec![call("Expr.sample", replacing(json!({ "n": integer_literal(1) })))],
+                ),
+                evaluating(unread(), "Expr.list.eval", without),
+            ]) }),
+        )]);
+        assert!(!held(&beside, &five()));
     }
 
     #[test]

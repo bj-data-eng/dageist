@@ -840,6 +840,22 @@ fn the_windows_of_an_expression_rolling_in_a_body_are_counted_over_its_runs() {
 }
 
 #[test]
+fn a_literal_list_on_a_table_of_no_rows_makes_windows_in_its_body() {
+    // One run over 316 values makes 316 windows of at most 316 rows, which are 99,856, and 317
+    // are past.
+    let held = |values: i64| {
+        let items: Vec<Value> = (0..values).map(|item| json!({ "integer": item })).collect();
+        let list = expression_from(
+            call("polars.lit", json!({ "value": { "list": items } })),
+            Vec::new(),
+        );
+        held_in_a_body(list, "Expr.list.eval", rolled_elements(), 0)
+    };
+    assert!(!held(316));
+    assert!(held(317));
+}
+
+#[test]
 fn an_expression_rolling_behind_a_receiver_that_the_guard_cannot_count_is_held_back() {
     let unread = || then(column("s"), [split()]);
     assert!(held_in_a_body(
