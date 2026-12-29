@@ -630,3 +630,68 @@ fn a_call_in_an_argument_of_a_receiver_is_on_groups_and_counted_in_each_window()
         assert!(held(&nested("1i"), &counting(47, DataType::Int64)));
     }
 }
+
+/// The document of one `LazyFrame.rolling` by `i` given `period`, and `offset` and `closed` where
+/// given.
+fn rolling_step(period: &str, offset: Option<&str>, closed: Option<&str>) -> String {
+    let mut arguments = json!({ "index_column": index(), "period": duration(period) });
+    if let Some(offset) = offset {
+        arguments["offset"] = duration(offset);
+    }
+    if let Some(closed) = closed {
+        arguments["closed"] = choice(closed);
+    }
+    document(vec![step("s", "LazyFrame.rolling", arguments)])
+}
+
+#[test]
+fn a_rolling_step_closed_on_neither_side_is_held_back_for_a_period_below_one_unit() {
+    let ms = indexed(&[0, 1, 2], DataType::Datetime(TimeUnit::Milliseconds, None));
+    let date = indexed(&[0, 1, 2], DataType::Date);
+    let none = Some("none");
+    // Polars takes a period below one unit, and its windows closed on neither side can end before
+    // they begin.
+    for offset in [None, Some("-1d")] {
+        assert!(
+            held(&rolling_step("999us", offset, none), &ms),
+            "{offset:?}"
+        );
+    }
+    assert!(held(&rolling_step("999ns", None, none), &date));
+    // Closed on a side, no window ends before it begins, and a period of one unit is one.
+    for closed in [None, Some("left"), Some("right"), Some("both")] {
+        assert!(
+            !held(&rolling_step("999us", None, closed), &ms),
+            "{closed:?}"
+        );
+    }
+    assert!(!held(&rolling_step("1ms", None, none), &ms));
+    // What Polars refuses before it makes a window is asked: a period that is not positive, a
+    // string that is no duration and a unit of the other kind.
+    for (period, offset) in [
+        ("0ms", None),
+        ("-999us", None),
+        ("2i", Some("1ms")),
+        ("999us", Some("1i")),
+        ("1x", Some("1ms")),
+        ("999us", Some("1x")),
+    ] {
+        assert!(
+            !held(&rolling_step(period, offset, none), &ms),
+            "{period} {offset:?}"
+        );
+    }
+    // A `closed` that cannot be read may be `none`, and amounts past an `i64` give no period to
+    // compare with the unit.
+    let mut unread: Value = serde_json::from_str(&rolling_step("999us", None, None)).expect("JSON");
+    unread["steps"][0]["call"]["arguments"]["closed"] = json!("none");
+    assert!(held(&unread.to_string(), &ms));
+    assert!(held(
+        &rolling_step("99999999999999999999ms", None, none),
+        &ms
+    ));
+    assert!(held(
+        &rolling_step("1ms", Some("99999999999999999999ms"), none),
+        &ms
+    ));
+}
