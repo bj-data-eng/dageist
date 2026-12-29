@@ -530,6 +530,9 @@ pub fn same_reason(source: &Source, tables: &str, probe: &str) -> bool {
         Source::Rule(rule) if *rule == CONCAT_ARR_RULE => {
             probe.contains("concat_arr dtype mismatch")
         }
+        Source::Rule(rule) if *rule == CAT_TO_RULE => {
+            probe.contains("expected an Enum or Categorical type")
+        }
         // A name that is no field is one Polars did not find, and a field named twice or names of
         // another number are refused in its own words.
         Source::Rule(rule) if *rule == FIELD_RULE => probe.contains(NOT_FOUND),
@@ -547,12 +550,12 @@ pub fn same_reason(source: &Source, tables: &str, probe: &str) -> bool {
         // The samples a window needs, above what it holds, which Polars refuses in its own words.
         Source::Rule(rule) if *rule == ROLLING_SAMPLES_RULE => {
             (probe.contains("`min_samples`") && probe.contains("should be <="))
-                || is_a_rolling_statistic_of_no_dtype(probe)
+                || refuses_a_rolling_statistic_for_its_dtype(probe)
         }
         // A key of a window given a duration that is not as many values as the values.
         Source::Rule(rule) if *rule == ROLLING_KEY_RULE => {
             probe.contains("`rolling_*_by` must be the same length as values column")
-                || is_a_rolling_statistic_of_no_dtype(probe)
+                || refuses_a_rolling_statistic_for_its_dtype(probe)
         }
         // The rolling statistic Polars does not do on a struct, or does not implement for it.
         Source::Rule(rule) if *rule == ROLLING_STRUCT_RULE => {
@@ -835,6 +838,7 @@ fn probe_of_the_subexpression(found: &Found, source: &Source) -> Option<Probe> {
                 || *rule == ROLLING_KEY_RULE
                 || *rule == ROLLING_STRUCT_RULE
                 || *rule == CONCAT_ARR_RULE
+                || *rule == CAT_TO_RULE
                 || *rule == BIN_LABELS_RULE
                 || *rule == BIN_COUNT_NUMERIC_RULE
                 || *rule == BIN_BREAKS_RULE
@@ -851,11 +855,14 @@ fn probe_of_the_subexpression(found: &Found, source: &Source) -> Option<Probe> {
     }
 }
 
-/// Whether Polars refuses a rolling statistic of a value of no dtype, a null of the dtype `Null`,
-/// for its dtype, before it meets the window or the key, whatever they are: the subexpression is
-/// refused where it is evaluated, though not for the reason a rule of the window names.
-fn is_a_rolling_statistic_of_no_dtype(probe: &str) -> bool {
-    probe.contains("rolling_") && probe.contains("operation not supported for dtype `null`")
+/// Whether Polars refuses a rolling statistic for the dtype of its value, a null of the dtype
+/// `Null` or a `Datetime`, before it meets the window or the key, whatever they are: the
+/// subexpression is refused where it is evaluated, though not for the reason a rule of the window
+/// names.
+fn refuses_a_rolling_statistic_for_its_dtype(probe: &str) -> bool {
+    probe.contains("rolling_")
+        && (probe.contains("operation not supported for dtype `null`")
+            || probe.contains("operation not supported for dtype `datetime"))
 }
 
 /// The rule that the samples a rolling window needs be no more than the window holds, whose
@@ -931,6 +938,10 @@ fn json_path_probe(found: &Found) -> Option<Probe> {
 /// The rule that the expressions of `concat_arr` have one inner dtype, whose refusal Polars shows
 /// by the dtypes that do not match.
 const CONCAT_ARR_RULE: &str = "concat-arr-meets-one-dtype";
+
+/// The rule that `cat.to` casts to a `Categorical` or an `Enum`, whose refusal Polars shows by the
+/// dtype it expects.
+const CAT_TO_RULE: &str = "cat-to-takes-categories";
 
 /// The rule that a replacement take as many values as it is given the number of, whose refusal
 /// Polars shows by the lengths it refuses the call for.
