@@ -4,9 +4,10 @@
 use dageist_catalog::allowed::{Context, Inner, Outer, Representative, ResultDtype, ResultLength};
 use dageist_editor::allowed::{After, Chosen, InsertionPoint, offer};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
-use dageist_engine_contract::polars::{DurationError, DurationUse, TemporalDtype};
+use dageist_engine_contract::polars::{DurationError, DurationUse, PatternError, TemporalDtype};
 use dageist_engine_contract::{
-    Dtype, Field, Inputs, RefusalSource, Scalar, ScalarValue, Segment, TimeUnit, TimeZonePolicy,
+    Dtype, EngineError, Field, Inputs, ListOrigin, RefusalSource, Scalar, ScalarValue, Segment,
+    TimeUnit, TimeZonePolicy,
 };
 use serde_json::{Value, json};
 
@@ -20,6 +21,10 @@ fn lists_of_lists() -> Dtype {
 }
 
 fn walked_by(engine: &FixtureEngine, step: Value) -> Walk {
+    walk_of(engine, step).expect("the fixture supplies schema and questions")
+}
+
+fn walk_of(engine: &FixtureEngine, step: Value) -> Result<Walk, EngineError> {
     let table = schema([
         ("i", Dtype::Int64),
         ("d", Dtype::Date),
@@ -51,16 +56,21 @@ fn walked_by(engine: &FixtureEngine, step: Value) -> Walk {
             Scalar::new(Dtype::Int64, ScalarValue::Integer(1)).expect("an integer"),
         )
         .expect("a second input");
+    inputs
+        .add_list(
+            "several",
+            ListOrigin::Parameter,
+            engine.column(Dtype::Int64),
+        )
+        .expect("a third input");
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine.context(&request);
-    document.steps()[0]
-        .walk(
-            0,
-            &table,
-            &inputs.facts(context.engine, context.request),
-            context.questions(),
-        )
-        .expect("the fixture supplies schema and questions")
+    document.steps()[0].walk(
+        0,
+        &table,
+        &inputs.facts(context.engine, context.request),
+        context.questions(),
+    )
 }
 
 fn taken(_: &str, _: DurationUse, _: &TemporalDtype) -> Result<(), DurationError> {
@@ -68,7 +78,21 @@ fn taken(_: &str, _: DurationUse, _: &TemporalDtype) -> Result<(), DurationError
 }
 
 fn walked(step: Value) -> Walk {
-    walked_by(&FixtureEngine::with_duration(taken), step)
+    // A pattern of these tests is a whole name between `^` and `$`, but for one that is no
+    // regular expression.
+    let engine = FixtureEngine::with_duration(taken)
+        .matching(|pattern, names| {
+            if pattern == "^($" {
+                return Err(PatternError::new("unclosed group".to_owned()));
+            }
+            Ok(names
+                .iter()
+                .filter(|name| pattern == format!("^{name}$"))
+                .cloned()
+                .collect())
+        })
+        .accepting_patterns();
+    walked_by(&engine, step)
 }
 
 fn select(items: Vec<Value>) -> Value {
@@ -126,7 +150,12 @@ fn item(walk: &Walk) -> &WalkedExpression {
 
 /// The dtype that the call at `at` of the calls of the first item gives, the root being 0.
 fn gives(walk: &Walk, at: usize) -> Option<Dtype> {
-    item(walk).calls()[at]
+    dtype_of(item(walk), at)
+}
+
+/// The dtype that the call at `at` of the calls of `expression` gives, the root being 0.
+fn dtype_of(expression: &WalkedExpression, at: usize) -> Option<Dtype> {
+    expression.calls()[at]
         .verdict()?
         .allowance()?
         .result()?
@@ -300,22 +329,378 @@ fn a_column_gives_a_list_of_its_dtype_and_an_aggregation_or_a_literal_its_own_dt
     );
 }
 
+/// The dtype that the walk says `rolling` gives of the expression of `root` and `methods`, in a
+/// `select` that it neither refuses nor stops in.
+fn rolled(root: Value, mut methods: Vec<Value>) -> Option<Dtype> {
+    methods.push(rolling());
+    let at = methods.len();
+    let walk = walked(select(vec![expression_from(root, methods)]));
+    assert_eq!(walk.refusal(), None);
+    assert_eq!(walk.not_known(), None);
+    gives(&walk, at)
+}
+
+fn first() -> Value {
+    method("Expr.first")
+}
+
+fn sum() -> Value {
+    method("Expr.sum")
+}
+
+fn literal(value: Value) -> Value {
+    call("polars.lit", json!({ "value": value }))
+}
+
 #[test]
-fn another_expression_before_rolling_leaves_its_dtype_not_known() {
-    for (root, methods) in [
-        (col_call("v"), vec![method("Expr.abs")]),
-        // After the sum, what takes some of its values is planned as a list.
-        (col_call("v"), vec![method("Expr.sum"), method("Expr.head")]),
-        (col_call("v"), vec![method("Expr.sum"), method("Expr.sort")]),
+fn a_call_after_a_scalar_gives_a_scalar_where_each_argument_is_one() {
+    let int = Some(Dtype::Int64);
+    let list = Some(listed(Dtype::Int64));
+    let add = |other: Value| call("Expr.add", json!({ "other": other }));
+    let after_a_sum = |then: Value| rolled(col_call("v"), vec![sum(), then]);
+    assert_eq!(after_a_sum(method("Expr.abs")), int);
+    assert_eq!(after_a_sum(method("Expr.sort")), int);
+    assert_eq!(after_a_sum(add(col_then("v", vec![sum()]))), int);
+    assert_eq!(after_a_sum(add(column_argument("v"))), list);
+    // The calls that take or make a count of values are never a scalar, and `over` and `rolling`
+    // are none.
+    for then in [
+        call("Expr.head", json!({ "n": integer_literal(1) })),
+        method("Expr.drop_nulls"),
+        method("Expr.unique"),
+        call(
+            "Expr.over",
+            json!({ "partition_by": many(vec![column_argument("g")]) }),
+        ),
+        // A window is no scalar, though the key that partitions it is one.
+        call(
+            "Expr.over",
+            json!({ "partition_by": many(vec![expression_from(
+                literal(json!({ "string": "a" })),
+                vec![],
+            )]) }),
+        ),
+        rolling(),
     ] {
-        let mut methods = methods;
-        methods.push(rolling());
-        let at = methods.len();
-        let walk = walked(select(vec![expression_from(root, methods)]));
-        assert_eq!(walk.refusal(), None);
-        assert_eq!(gives(&walk, at), None, "{at}");
-        assert!(walk.not_known().is_some());
+        assert_eq!(after_a_sum(then.clone()), list, "{then}");
     }
+    // An aggregation is a scalar of whatever it follows.
+    assert_eq!(rolled(col_call("v"), vec![method("Expr.head"), sum()]), int);
+    assert_eq!(rolled(col_call("v"), vec![method("Expr.abs")]), list);
+    // `replace` reads no height of `old` and `new`, and `replace_strict` reads that of `default`.
+    let replaced = |entry: &str, default: Option<Value>| {
+        let mut arguments = json!({
+            "old": column_argument("v"),
+            "new": column_argument("v"),
+        });
+        if let Some(default) = default {
+            arguments["default"] = default;
+        }
+        rolled(col_call("v"), vec![first(), call(entry, arguments)])
+    };
+    assert_eq!(replaced("Expr.replace", None), int);
+    assert_eq!(replaced("Expr.replace_strict", None), int);
+    assert_eq!(
+        replaced("Expr.replace_strict", Some(col_then("v", vec![sum()]))),
+        int
+    );
+    // The walk takes the first value of a sum for a scalar, which is a `List` at schema
+    // resolution.
+    let taken = call("Expr.head", json!({ "n": integer_literal(1) }));
+    assert_eq!(
+        replaced(
+            "Expr.replace_strict",
+            Some(col_then("v", vec![sum(), taken]))
+        ),
+        list
+    );
+    let sorted = |by: Value| call("Expr.sort_by", json!({ "by": many(vec![by]) }));
+    assert_eq!(
+        rolled(col_call("v"), vec![first(), sorted(column_argument("v"))]),
+        list
+    );
+    assert_eq!(
+        rolled(
+            col_call("v"),
+            vec![first(), sorted(col_then("v", vec![first()]))]
+        ),
+        int
+    );
+}
+
+#[test]
+fn a_root_gives_a_scalar_where_it_is_one_value_of_no_column() {
+    let int = Some(Dtype::Int64);
+    let list = Some(listed(Dtype::Int64));
+    let boolean = Some(Dtype::Boolean);
+    let numbers = literal(json!({ "list": [{ "integer": 1 }, { "integer": 2 }] }));
+    assert_eq!(rolled(numbers, vec![]), list);
+    let connected = |name: &str| json!({ "input": name });
+    assert_eq!(rolled(connected("one"), vec![method("Expr.abs")]), int);
+    assert_eq!(rolled(connected("several"), vec![]), list);
+    assert_eq!(rolled(connected("several"), vec![sum()]), int);
+    // A connected list alone is looked up as one list of its values.
+    let looked_up = |methods: Vec<Value>| {
+        let mut all = methods;
+        all.push(call(
+            "Expr.is_in",
+            json!({ "other": expression_from(connected("several"), vec![]) }),
+        ));
+        rolled(col_call("v"), all)
+    };
+    assert_eq!(looked_up(vec![first()]), boolean);
+    assert_eq!(looked_up(vec![]), Some(listed(Dtype::Boolean)));
+    // A function that takes expressions is a scalar where each of them is.
+    let duration = |days: Value| call("polars.duration", json!({ "days": days }));
+    assert_eq!(
+        rolled(duration(col_then("v", vec![first()])), vec![]),
+        Some(Dtype::Duration(TimeUnit::Microseconds))
+    );
+    assert_eq!(
+        rolled(duration(column_argument("v")), vec![]),
+        Some(listed(Dtype::Duration(TimeUnit::Microseconds)))
+    );
+    // The indices that sort scalars are one for each row.
+    assert_eq!(
+        rolled(
+            call(
+                "polars.arg_sort_by",
+                json!({ "exprs": col_then("v", vec![first()]) })
+            ),
+            vec![]
+        ),
+        Some(listed(Dtype::UInt32))
+    );
+}
+
+#[test]
+fn an_operand_that_the_walk_leaves_out_does_not_count() {
+    let int = Some(Dtype::Int64);
+    // A selection that picks no column, which gives no expression, as what follows it does.
+    let nothing = |methods: Vec<Value>| {
+        expression_from(
+            call("polars.nth", json!({ "indices": many(Vec::new()) })),
+            methods,
+        )
+    };
+    let one = || col_then("v", vec![first()]);
+    let summed = |other: Value| {
+        call(
+            "polars.sum_horizontal",
+            json!({ "exprs": many(vec![one(), other]) }),
+        )
+    };
+    assert_eq!(rolled(summed(nothing(vec![])), vec![]), int);
+    assert_eq!(rolled(summed(nothing(vec![sum()])), vec![]), int);
+    let added = call(
+        "Expr.add",
+        json!({ "other": expression_from(summed(nothing(vec![])), vec![]) }),
+    );
+    assert_eq!(rolled(col_call("v"), vec![first(), added]), int);
+    // Given nothing but what gives no expression, the walk tells no dtype of `list.concat`, so it
+    // is given a list beside it.
+    let concatenated = call(
+        "Expr.list.concat",
+        json!({ "other": many(vec![col_then("fs", vec![first()]), nothing(vec![])]) }),
+    );
+    assert_eq!(
+        rolled(col_call("fs"), vec![first(), concatenated]),
+        Some(listed(Dtype::Float64))
+    );
+    // The predicates of a condition that are more than one are joined, and what gives none is
+    // left out of them.
+    let predicates = || json!({ "predicates": many(vec![col_then("v", vec![first(), method("Expr.is_null")]), nothing(vec![])]) });
+    let then = || call("When.then", json!({ "statement": one() }));
+    let otherwise = |entry: &str| call(entry, json!({ "statement": one() }));
+    assert_eq!(
+        rolled(
+            call("polars.when", predicates()),
+            vec![then(), otherwise("Then.otherwise")]
+        ),
+        int
+    );
+    let first_predicate = json!({ "predicates": many(vec![
+        col_then("v", vec![first(), method("Expr.is_null")]),
+    ]) });
+    assert_eq!(
+        rolled(
+            call("polars.when", first_predicate),
+            vec![
+                then(),
+                call("Then.when", predicates()),
+                call("ChainedWhen.then", json!({ "statement": one() })),
+                otherwise("ChainedThen.otherwise"),
+            ]
+        ),
+        int
+    );
+    // A constraint is its comparison of a column with a value. It is left out where the value
+    // gives no expression, and it is a scalar where the key is known to pick no column.
+    let constrained = |pairs: Vec<(&str, Value)>| {
+        let pairs: Vec<Value> = pairs
+            .into_iter()
+            .map(|(key, value)| json!([{ "columns": [key] }, value]))
+            .collect();
+        json!({
+            "predicates": many(vec![col_then("v", vec![first(), method("Expr.is_null")])]),
+            "constraints": { "pairs": pairs },
+        })
+    };
+    for pairs in [
+        vec![("v", nothing(vec![]))],
+        vec![("^zzz$", one())],
+        vec![("v", nothing(vec![])), ("^zzz$", integer_literal(1))],
+    ] {
+        assert_eq!(
+            rolled(
+                call("polars.when", constrained(pairs.clone())),
+                vec![then(), otherwise("Then.otherwise")]
+            ),
+            int,
+            "{pairs:?}"
+        );
+        assert_eq!(
+            rolled(
+                call(
+                    "polars.when",
+                    json!({ "predicates": many(vec![col_then("v", vec![first(), method("Expr.is_null")])]) })
+                ),
+                vec![
+                    then(),
+                    call("Then.when", constrained(pairs.clone())),
+                    call("ChainedWhen.then", json!({ "statement": one() })),
+                    otherwise("ChainedThen.otherwise"),
+                ]
+            ),
+            int,
+            "{pairs:?}"
+        );
+    }
+    // A pattern that picks a column is compared as a name is.
+    assert_eq!(
+        rolled(
+            call(
+                "polars.when",
+                constrained(vec![("^v$", integer_literal(1))])
+            ),
+            vec![then(), otherwise("Then.otherwise")]
+        ),
+        Some(listed(Dtype::Int64))
+    );
+}
+
+/// `pl.when(v.first().is_null(), key=1).then(v.first()).otherwise(v.first())`, and then `after`.
+fn compared(key: &str, after: Vec<Value>) -> Value {
+    let one = || col_then("v", vec![first()]);
+    let mut methods = vec![
+        call("When.then", json!({ "statement": one() })),
+        call("Then.otherwise", json!({ "statement": one() })),
+    ];
+    methods.extend(after);
+    expression_from(
+        call(
+            "polars.when",
+            json!({
+                "predicates": many(vec![col_then("v", vec![first(), method("Expr.is_null")])]),
+                "constraints": { "pairs": [[{ "columns": [key] }, integer_literal(1)]] },
+            }),
+        ),
+        methods,
+    )
+}
+
+#[test]
+fn a_constraint_is_a_scalar_only_where_its_key_is_known_to_pick_no_column() {
+    let scalar = Some(Dtype::Int64);
+    let list = Some(listed(Dtype::Int64));
+    // The walk reads no regular expression of `name.replace`, so it does not know what the key is
+    // named.
+    let unnamed = || {
+        let replaced = json!({ "pattern": { "pattern": "^(g)$" }, "value": { "string": "${1}x" } });
+        col_then("g", vec![call("Expr.name.replace", replaced)])
+    };
+    // What `rolling` gives in the `agg` of a group by of `by`, where `*` and a pattern leave out
+    // the group keys.
+    let aggregated = |by: Value, key: &str| {
+        let walk = walked(grouping(
+            "g",
+            json!({ "by": many(vec![by]) }),
+            vec![call(
+                "LazyGroupBy.agg",
+                json!({ "aggs": many(vec![compared(key, vec![rolling()])]) }),
+            )],
+        ));
+        assert_eq!(walk.refusal(), None, "{key}");
+        let path = [Segment::Method(0), parameter("aggs"), Segment::Item(0)];
+        let item = walk
+            .expressions()
+            .iter()
+            .find(|expression| expression.location().path() == path)
+            .expect("the item of `agg`");
+        dtype_of(item, 3)
+    };
+    // A pattern that matches no column picks none, whatever the keys are.
+    assert_eq!(aggregated(unnamed(), "^zzz$"), scalar);
+    // A pattern that matches only a key picks no column where the keys are known.
+    assert_eq!(aggregated(column_argument("g"), "^g$"), scalar);
+    assert_eq!(aggregated(column_argument("s"), "^g$"), list);
+    // Here `v` is no key, which the walk does not know: it takes the pattern to pick `v`.
+    assert_eq!(aggregated(unnamed(), "^v$"), list);
+    // A pattern that the engine rejects is not known to pick no column.
+    let rejected = walked(select(vec![compared("^($", vec![rolling()])]));
+    assert_eq!(gives(&rejected, 3), list);
+}
+
+#[test]
+fn an_engine_that_fails_to_say_what_a_constraint_key_matches_fails_the_walk() {
+    let walk = |key: &str| {
+        walk_of(
+            &FixtureEngine::with_failing_matching(),
+            select(vec![compared(key, vec![])]),
+        )
+    };
+    assert!(matches!(walk("^v$"), Err(error) if error.is_cancelled()));
+    // A key that is a name asks nothing.
+    assert!(walk("v").is_ok());
+}
+
+#[test]
+fn a_condition_gives_a_scalar_where_each_of_its_parts_is_one() {
+    // `sum(v) + pl.when(predicate).then(statement)`, whose missing `otherwise` is a null literal.
+    let beside = |when: Value, statement: Value| {
+        rolled(
+            col_call("v"),
+            vec![
+                sum(),
+                call(
+                    "Expr.add",
+                    json!({ "other": expression_from(
+                        call("polars.when", when),
+                        vec![call("When.then", json!({ "statement": statement }))],
+                    ) }),
+                ),
+            ],
+        )
+    };
+    let predicate =
+        |methods: Vec<Value>| json!({ "predicates": many(vec![col_then("v", methods)]) });
+    let scalar = || predicate(vec![first(), method("Expr.is_null")]);
+    let one = || integer_literal(1);
+    assert_eq!(beside(scalar(), one()), Some(Dtype::Int64));
+    assert_eq!(
+        beside(scalar(), column_argument("v")),
+        Some(listed(Dtype::Int64))
+    );
+    assert_eq!(
+        beside(predicate(vec![method("Expr.is_null")]), one()),
+        Some(listed(Dtype::Int64))
+    );
+    // A constraint compares a column, which is no scalar.
+    let constrained = json!({
+        "predicates": many(vec![]),
+        "constraints": { "pairs": [[{ "columns": ["v"] }, integer_literal(1)]] },
+    });
+    assert_eq!(beside(constrained, one()), Some(listed(Dtype::Int64)));
 }
 
 #[test]
@@ -352,9 +737,7 @@ fn a_rolling_expression_gives_one_value_for_each_row_after_every_receiver() {
             .flatten()
             .map(|point| point.after())
         else {
-            // A receiver of which the walk does not tell the dtype.
-            assert_eq!(item(&walk).count(), None, "{receiver:?}");
-            continue;
+            panic!("{receiver:?}: no value after `rolling`");
         };
         assert_eq!(result_length, ResultLength::FrameLength, "{receiver:?}");
     }
@@ -651,35 +1034,53 @@ fn a_duration_of_a_rolling_expression_is_never_asked_on_the_value_that_it_follow
     assert_eq!(walk.refusal(), None);
 }
 
-#[test]
-fn an_offer_of_rolling_after_a_scalar_says_no_dtype() {
+/// The dtype that an offer of `Expr.rolling` at `point` says.
+fn offered_at(point: &InsertionPoint) -> Option<Dtype> {
     let engine = FixtureEngine::with_duration(taken);
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine.context(&request);
-    let offered = |result_length: ResultLength| {
-        let point = InsertionPoint::new(
+    let entry = dageist_catalog::entry("Expr.rolling").expect("an entry");
+    let verdict =
+        offer(entry, point, &Chosen::default(), context.questions()).expect("the fixture answers");
+    let allowance = verdict.allowance().expect("allowed");
+    assert_eq!(allowance.result_length(), ResultLength::FrameLength);
+    allowance.result().and_then(ResultDtype::dtype).cloned()
+}
+
+#[test]
+fn an_offer_of_rolling_says_the_dtype_that_the_walk_says() {
+    let after = |result_length: ResultLength| {
+        offered_at(&InsertionPoint::new(
             Context::step(Outer::Select),
             After::Value {
                 dtype: Representative::Int64,
                 result_length,
             },
-        );
-        let entry = dageist_catalog::entry("Expr.rolling").expect("an entry");
-        let verdict = offer(entry, &point, &Chosen::default(), context.questions())
-            .expect("the fixture answers");
-        let allowance = verdict.allowance().expect("allowed");
-        (
-            allowance.result().and_then(ResultDtype::dtype).cloned(),
-            allowance.result_length(),
+        ))
+    };
+    assert_eq!(after(ResultLength::FrameLength), Some(listed(Dtype::Int64)));
+    assert_eq!(after(ResultLength::Scalar), Some(Dtype::Int64));
+    // The result length of the walk does not say what schema resolution finds: `drop_nulls` of a
+    // first value is no scalar there, and a replaced first value is one, whatever replaces it.
+    let at_the_end = |methods: Vec<Value>| {
+        let walk = walked(select(vec![col_then("v", methods)]));
+        let points = item(&walk).insertion_points();
+        offered_at(
+            &points
+                .last()
+                .copied()
+                .flatten()
+                .expect("an insertion point"),
         )
     };
-    assert_eq!(
-        offered(ResultLength::FrameLength),
-        (Some(listed(Dtype::Int64)), ResultLength::FrameLength)
+    let replaced = call(
+        "Expr.replace",
+        json!({ "old": column_argument("v"), "new": column_argument("v") }),
     );
+    assert_eq!(at_the_end(vec![first(), replaced]), Some(Dtype::Int64));
     assert_eq!(
-        offered(ResultLength::Scalar),
-        (None, ResultLength::FrameLength)
+        at_the_end(vec![first(), method("Expr.drop_nulls")]),
+        Some(listed(Dtype::Int64))
     );
 }
 

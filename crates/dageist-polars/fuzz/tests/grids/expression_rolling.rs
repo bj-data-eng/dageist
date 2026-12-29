@@ -14,8 +14,8 @@
 //! - an index that is sorted, unsorted, descending, with nulls, repeated and with gaps, in a
 //!   `select`, an `agg` and an `over`;
 //! - every call of an expression before `rolling`, on a column of the dtype it is first said to
-//!   accept and on the first value of it, in windows that hold rows and in windows that hold none,
-//!   and every function of the catalogue;
+//!   accept, on the first value of it and on a literal of that dtype, in windows that hold rows and
+//!   in windows that hold none, and every function of the catalogue;
 //! - finished conditions of one `when` and of two before `rolling`, in a `select` and an `agg`,
 //!   each of whose predicates is a column, its first value, a count of it, a constraint or a
 //!   literal, and whose values are a literal, a column, its first value or a count, alone or with a
@@ -26,6 +26,9 @@
 //!   the steps that group by windows, with a column, a scalar and what follows the call;
 //! - a literal before `rolling` that is given the values of a column, for each parameter beside
 //!   whose values the walk refuses a literal in an `agg`.
+//!
+//! The grids of `expression_rolling_schema.rs` hold what else decides that dtype at schema
+//! resolution: the arguments of each call, the connected inputs and the options that change it.
 
 use dageist_catalog::allowed::{Context, Representative};
 use dageist_catalog::{Applies, Entry};
@@ -39,6 +42,7 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{DataFrame, DataType, Engine};
 use serde_json::{Value, json};
 
+use super::expression_rolling_schema::literal_of;
 use super::windows::{
     Index, Order, Rows, TEMPORAL_INDEXES, agg, both_engines, close_index, duration, durations_axis,
     index_dtypes, index_of, of_dtype, option_indexes, optional_words, orders, question, rows_axis,
@@ -532,11 +536,12 @@ enum After {
     #[default]
     TheColumn,
     ItsFirstValue,
+    ALiteral,
 }
 
 /// `rolling` over windows of two integers of `m`, the sorted column of the world's helpers, whose
 /// values are all different.
-fn over_m() -> Value {
+pub(super) fn over_m() -> Value {
     call(
         ROLLING,
         json!({ "index_column": { "columns": ["m"] }, "period": duration("2i") }),
@@ -568,7 +573,7 @@ fn selected(expression: Value, label: Option<&str>, rows: Rows) -> Result<Case, 
     )
 }
 
-fn received_rows() -> Choices<Rows> {
+pub(super) fn received_rows() -> Choices<Rows> {
     Choices::of("rows", [("three", Rows::Three), ("none", Rows::None)])
 }
 
@@ -581,12 +586,14 @@ struct Received {
     engine: Option<Engine>,
 }
 
-/// The method on the column of the class that it is first said to accept.
+/// The method on the column of the class that it is first said to accept, on its first value, or on
+/// a literal of that class.
 fn received_case(point: &Received) -> Result<Case, String> {
     let entry = point.method.ok_or("no method")?;
-    let column = World::get().column(axes::accepted_class(entry).name());
+    let class = axes::accepted_class(entry);
+    let column = World::get().column(class.name());
     let mut methods = match point.after {
-        After::TheColumn => Vec::new(),
+        After::TheColumn | After::ALiteral => Vec::new(),
         After::ItsFirstValue => vec![call("Expr.first", json!({}))],
     };
     let mut held = axes::call_of(entry, Some(column))?;
@@ -600,11 +607,12 @@ fn received_case(point: &Received) -> Result<Case, String> {
     } else {
         over_m()
     });
-    selected(
-        column_then(&column.name, methods),
-        Some(&column.label),
-        point.rows,
-    )
+    let expression = if point.after == After::ALiteral {
+        then(literal_of(class)?, methods)
+    } else {
+        column_then(&column.name, methods)
+    };
+    selected(expression, Some(&column.label), point.rows)
 }
 
 fn received_verdicts() -> Verdicts<Outcome> {
@@ -620,6 +628,7 @@ fn received_verdicts() -> Verdicts<Outcome> {
                 [
                     ("the column", After::TheColumn),
                     ("its first value", After::ItsFirstValue),
+                    ("a literal", After::ALiteral),
                 ],
             ),
             |point, after| point.after = *after,
@@ -971,7 +980,7 @@ struct Lettered {
 fn lettered_case(point: &Lettered) -> Result<Case, String> {
     let literal = point.literal.as_ref().ok_or("no literal")?;
     let mut methods = match point.after {
-        After::TheColumn => Vec::new(),
+        After::TheColumn | After::ALiteral => Vec::new(),
         After::ItsFirstValue => vec![call("Expr.first", json!({}))],
     };
     methods.push(over_m());
