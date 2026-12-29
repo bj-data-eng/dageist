@@ -1623,8 +1623,8 @@ const SET_ASIDE: [(&str, &str); 16] = [
     ),
     (
         "Expr.list.eval",
-        "it takes a body whose element() is one sub-list's elements, a position no table is \
-         measured in",
+        "it takes a body whose element() is one sub-list's elements: the grids of `list_bodies` \
+         cross the forms of its body",
     ),
     (
         "Expr.list.filter",

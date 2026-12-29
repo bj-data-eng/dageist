@@ -156,6 +156,7 @@ rules apply to lists and arrays:
 | `flat-number-is-no-list` | A numeric literal without an explicit dtype where a list or an array is needed |
 | `array-cut-is-of-a-constant`, `array-cut-keeps-its-dtype` | The offset and length of `arr.head`, `arr.tail` and `arr.slice` with `as_array` |
 | `array-place-is-in-the-width`, `place-is-not-a-struct` | The index that `get` reads |
+| `element-only-in-a-body`, `body-gives-one-column`, `column-in-a-body-meets-the-rows`, `rolling-stands-in-no-list-body`, `arg-sort-by-names-its-first-key` | `element()` and the body of `list.eval` |
 
 The data decide some failures. Examples are an index out of bounds, a step of zero and a width
 that the lists do not have. A `Known` line of the grid holds each one, with a control that runs
