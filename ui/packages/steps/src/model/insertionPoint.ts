@@ -37,12 +37,16 @@ export function positionsOf(context: ContextView): readonly ContextPositionView[
 
 /** Returns the request for the insertion point the engine reported. */
 export function insertionPointRequest(insertionPoint: InsertionPointView): InsertionPointRequest {
-  return { contextPositions: positionsOf(insertionPoint.context), after: insertionPoint.after };
+  return {
+    contextPositions: positionsOf(insertionPoint.context),
+    after: insertionPoint.after,
+    scalarAtSchemaResolution: insertionPoint.scalarAtSchemaResolution,
+  };
 }
 
 /** Returns the request for where a call would be a root at `contextPositions`. */
 export function rootRequest(
   contextPositions: readonly ContextPositionView[],
 ): InsertionPointRequest {
-  return { contextPositions, after: AT_ROOT };
+  return { contextPositions, after: AT_ROOT, scalarAtSchemaResolution: false };
 }

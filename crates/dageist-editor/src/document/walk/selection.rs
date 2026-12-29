@@ -103,8 +103,8 @@ pub(super) struct Patterns {
 }
 
 impl Patterns {
-    /// Asks the engine which columns of `tables` each pattern that a selection of `calls` names
-    /// matches, once for each pattern.
+    /// Asks the engine which columns of `tables` each pattern that a selection or the key of a
+    /// constraint of `calls` names matches, once for each pattern.
     pub(super) fn ask<'a>(
         calls: impl IntoIterator<Item = &'a Call>,
         tables: [Option<&Schema>; 2],
@@ -146,12 +146,20 @@ impl Patterns {
     }
 }
 
-/// The patterns that the selections of `call` name, and those of the calls it is given.
+/// The patterns that the selections and the keys of the constraints of `call` name, and those of
+/// the calls it is given.
 fn patterns_in_call(call: &Call, found: &mut Vec<String>) {
     let names = names_given(call).into_iter().chain(excluded_names(call));
     for name in names.flatten() {
         if is_a_pattern(&name) {
             found.push(name);
+        }
+    }
+    if let Some(Value::Pairs(pairs)) = call.argument("constraints") {
+        for (key, _) in pairs {
+            if let Value::Columns(names) = key {
+                found.extend(names.iter().filter(|name| is_a_pattern(name)).cloned());
+            }
         }
     }
     for given in call.arguments() {
@@ -319,6 +327,21 @@ fn named(names: Vec<Option<String>>, against: Against<'_>) -> Picked {
             .map(str::to_owned)
             .collect(),
     )
+}
+
+/// Whether `key`, the key of a constraint, is known to pick no column, so that its comparison
+/// gives no expression: it names no column, and its patterns match no column of the table,
+/// whatever the group keys are, or only group keys, which the walk knows.
+pub(super) fn picks_no_column(key: &Value, against: Against<'_>) -> bool {
+    let Value::Columns(names) = key else {
+        return false;
+    };
+    let picks_none = |keys| {
+        let names = names.iter().cloned().map(Some).collect();
+        let picked = named(names, Against { keys, ..against });
+        matches!(picked, Picked::Columns(found) if found.is_empty())
+    };
+    picks_none(Some(&[])) || picks_none(against.keys)
 }
 
 /// Every column of the table but those the keys leave out, as `col("*")` takes them.

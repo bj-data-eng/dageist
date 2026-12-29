@@ -514,7 +514,7 @@ class Rebuild {
 
     // The root of the expression, from the list at the position of the root.
     const rootInsertionPoint: InsertionPointView | null =
-      context === null ? null : { context, after: AT_ROOT };
+      context === null ? null : { context, after: AT_ROOT, scalarAtSchemaResolution: false };
     const { root } = expression;
     switch (root.kind) {
       case 'hole':

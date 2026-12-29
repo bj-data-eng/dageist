@@ -23,7 +23,7 @@
 use dageist_catalog::allowed::{Context, Inner, Outer, Representative, ResultLength};
 use dageist_catalog::{Applies, Kind as ParameterKind, Role, Shape};
 use dageist_editor::allowed::{self, After, Chosen, InsertionPoint};
-use dageist_fuzz::grid::{Choices, Grid, Known, Verdicts};
+use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::axes::{self, Param};
 use dageist_polars_fuzz::doc::{self, call, column, column_then, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
@@ -298,8 +298,123 @@ fn every_argument_of_a_call_before_rolling_is_what_polars_says() {
     given_verdicts().assert_agree(&known_of_arguments(), 1_000);
 }
 
+/// The reason of a cell that a rule of the walk refuses on a table of no rows, which Polars takes
+/// there as it makes no window.
+const NO_WINDOW: &str = "the walk refuses it whatever the rows, and a table of no rows makes no \
+    window, so Polars takes it there";
+
 fn known_of_arguments() -> Vec<Known<Kind>> {
-    Vec::new()
+    let of_no_rows = |parameters: Pattern| parameters.is("rows", "none");
+    vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            of_no_rows(Pattern::new().is("parameter", "Expr.dt.round(every)")),
+            "the walk takes `every` of `dt.round` on a naive `Datetime` as a literal alone, \
+             whatever the rows; a table of no rows has no value to round, and Polars takes \
+             another expression there",
+        )
+        .saying("`every` is not a literal"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            of_no_rows(Pattern::new().is("parameter", "Expr.str.to_integer(base)"))
+                .is("form", "a literal"),
+            "the walk refuses a literal `base` out of range whatever the rows, and Polars reads \
+             the base with the rows",
+        )
+        .saying("rule integer-base-is-in-range"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            of_no_rows(Pattern::new().one_of(
+                "parameter",
+                [
+                    "Expr.ewm_mean_by(by)",
+                    "Expr.ewm_sum_by(by)",
+                    "Expr.interpolate_by(by)",
+                ],
+            )),
+            NO_WINDOW,
+        )
+        .saying("rule key-matches-the-values"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            of_no_rows(Pattern::new().one_of(
+                "parameter",
+                [
+                    "Expr.replace(new)",
+                    "Expr.replace_strict(default)",
+                    "Expr.replace_strict(new)",
+                ],
+            )),
+            NO_WINDOW,
+        )
+        .saying("rule replacement-values-match-in-number"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            of_no_rows(Pattern::new().is("parameter", "Expr.arr.join(separator)")),
+            "the array that `arr.join` follows holds integers, which the walk refuses whatever \
+             the rows, and Polars takes on a table of no rows",
+        )
+        .saying("invalid series dtype: expected `String`"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            of_no_rows(Pattern::new().one_of(
+                "parameter",
+                ["Expr.over(more_exprs)", "Expr.over(partition_by)"],
+            ))
+            .is("engine", "streaming"),
+            "the walk judges what stands before `rolling` as in an `agg`, where a window takes an \
+             elementwise key alone; Polars' streaming engine takes this key on a table of no rows",
+        )
+        .saying("window expression with non-elementwise"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "parameter",
+                    ["Expr.head(n)", "Expr.limit(n)", "Expr.tail(n)"],
+                )
+                .is("form", "a column"),
+            "Polars reads the count of `head`, `tail` and `limit` as a scalar, and the walk does \
+             not judge it (#252)",
+        )
+        .saying("must be a scalar value in `slice`"),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().is("parameter", "Expr.extend_constant(n)"),
+            "the harness holds the cell back: its guard reads no count of `extend_constant` that \
+             is calculated in a group, which the receiver of `rolling` is",
+        )
+        .saying("a count it reads, or calculates"),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new()
+                .one_of(
+                    "parameter",
+                    [
+                        "polars.date_ranges(end)",
+                        "polars.date_ranges(start)",
+                        "polars.datetime_ranges(end)",
+                        "polars.datetime_ranges(start)",
+                        "polars.int_ranges(end)",
+                        "polars.int_ranges(start)",
+                        "polars.linear_spaces(num_samples)",
+                    ],
+                )
+                .is("form", "a condition with no otherwise"),
+            "the harness holds the cell back: its guard of the ranges of each row reads no size \
+             of a condition",
+        )
+        .saying("a range for each row"),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new()
+                .is("parameter", "Expr.repeat_by(by)")
+                .is("form", "a condition with no otherwise"),
+            "the harness holds the cell back: its guard of `repeat_by` reads no size of a \
+             condition",
+        )
+        .saying("`repeat_by`"),
+    ]
 }
 
 // ---------------------------------------------------------------------------
@@ -843,5 +958,75 @@ fn every_option_and_count_that_changes_the_schema_of_rolling_is_what_polars_says
 }
 
 fn known_of_options() -> Vec<Known<Kind>> {
-    Vec::new()
+    let listed = || Pattern::new().is("after", "list.len()");
+    let first_value = |call: &'static str| {
+        Pattern::new()
+            .is("call", call)
+            .is("receiver", "its first value")
+    };
+    vec![
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().one_of("call", ["is_between(None, n)", "is_between(n, None)"]),
+            "the walk does not read the dtype of a bound that is `None`, so it says nothing of \
+             what follows; after a first value, schema resolution gives a `List` there and \
+             execution gives the scalar (a Polars bug candidate, #292)",
+        )
+        .saying("the dtype of an argument of `Expr.is_between` is not known"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().is("call", "over(k, join)"),
+            "the walk tells no dtype of `over` that joins the values of each group, so it says \
+             nothing of what follows",
+        )
+        .saying_one_of(&[
+            "the dtype of the expression before `Expr.rolling` is not known",
+            "the dtype of the expression before `Expr.list.len` is not known",
+        ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            first_value("replace_strict(default=n)").is("rows", "none"),
+            NO_WINDOW,
+        )
+        .saying("rule replacement-values-match-in-number"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("call", "replace_strict()")
+                .is("receiver", "a column")
+                .is("rows", "three"),
+            "`replace_strict` with no `default` maps 1 to 2, and the column holds another value: \
+             what the data decide",
+        )
+        .saying("incomplete mapping"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            listed()
+                .is("call", "gather_every(1)")
+                .is("receiver", "its first value"),
+            "schema resolution gives a `List` for `gather_every(1)` of a first value and \
+             execution gives the scalar, so that a call of a list after `rolling` refuses the \
+             rows (a Polars bug candidate, #292)",
+        )
+        .saying("expected List data type for list operation"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            first_value("sort_by(n)")
+                .is("after", "list.len()")
+                .is("rows", "none")
+                .is("engine", "in memory"),
+            "schema resolution gives a `List` for a first value that is sorted by a column, and \
+             Polars' in-memory engine gives the scalar on a table of no rows (a Polars bug \
+             candidate, #292)",
+        )
+        .saying("expected `List`, got `i64`"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            first_value("sort_by(n)").is("rows", "three"),
+            "Polars refuses a first value that is sorted by a column, which is of another length; \
+             the walk does not compare the length of a key of `sort_by` with that of the value \
+             that it sorts (#430)",
+        )
+        .saying("expressions in 'sort_by' must have matching group lengths"),
+    ]
 }

@@ -64,13 +64,48 @@ impl ConditionState {
 pub struct InsertionPoint {
     pub(super) context: Context,
     pub(super) after: After,
+    pub(super) scalar_at_schema_resolution: bool,
 }
 
 impl InsertionPoint {
-    /// The `InsertionPoint` after `after`, in `context`.
+    /// The `InsertionPoint` after `after`, in `context`. A value of the result length
+    /// [`ResultLength::Scalar`] is taken for a scalar at schema resolution, as an aggregation of a
+    /// column is, until
+    /// [`with_scalar_at_schema_resolution`](Self::with_scalar_at_schema_resolution) says otherwise.
     #[must_use]
     pub const fn new(context: Context, after: After) -> Self {
-        Self { context, after }
+        let scalar_at_schema_resolution = matches!(
+            after,
+            After::Value {
+                result_length: ResultLength::Scalar,
+                ..
+            }
+        );
+        Self {
+            context,
+            after,
+            scalar_at_schema_resolution,
+        }
+    }
+
+    /// The same `InsertionPoint`, after an expression that schema resolution takes for a scalar
+    /// where `scalar_at_schema_resolution` is true. The result length does not say it: schema
+    /// resolution gives a `List` for `first().drop_nulls()`, and a scalar for a first value that a
+    /// column replaces.
+    #[must_use]
+    pub const fn with_scalar_at_schema_resolution(
+        mut self,
+        scalar_at_schema_resolution: bool,
+    ) -> Self {
+        self.scalar_at_schema_resolution = scalar_at_schema_resolution;
+        self
+    }
+
+    /// Whether schema resolution takes the expression so far for a scalar, which decides the
+    /// dtype that `Expr.rolling` gives of it.
+    #[must_use]
+    pub const fn scalar_at_schema_resolution(&self) -> bool {
+        self.scalar_at_schema_resolution
     }
 
     /// The context the expression is in.

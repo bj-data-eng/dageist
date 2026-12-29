@@ -7,7 +7,8 @@
     "after": {
       "kind": "condition",
       "state": "then"
-    }
+    },
+    "scalarAtSchemaResolution": false
   },
   "entries": [
     {

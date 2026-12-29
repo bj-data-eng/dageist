@@ -7,8 +7,10 @@ use super::conditions::{
 };
 use super::counts::{
     base_of_a_literal, broadcast, broadcast_pair, differs_from_the_receiver_in_number,
-    given_other_than_a_scalar, gives_other_numbers_of_values, is_an_aggregation,
-    is_made_of_literals, replaces_by_another_count, taken_after, takes_expressions, wholly_scalar,
+    given_other_than_a_scalar, gives_other_numbers_of_values,
+    is_a_scalar_root_at_schema_resolution, is_an_aggregation, is_made_of_literals,
+    is_scalar_at_schema_resolution_after, replaces_by_another_count, taken_after,
+    takes_expressions, wholly_scalar,
 };
 use super::gathered::{Parts, has_a_part};
 use super::integers::{Fold, fold_of_a_missing_comparison};
@@ -148,6 +150,7 @@ impl Walker<'_> {
             dynamic_in_supertype: false,
             gathered_dynamic: false,
             result_length: ResultLength::FrameLength,
+            scalar_at_schema_resolution: false,
             literal: false,
             count: Count::NotKnown,
             taken: Taken::default(),
@@ -208,6 +211,7 @@ impl Walker<'_> {
                 receiver: None,
                 calls,
                 next: None,
+                scalars_at_schema_resolution: Vec::new(),
                 ending: None,
                 count: None,
                 fields: Vec::new(),
@@ -959,8 +963,17 @@ impl Walker<'_> {
             }),
             _ => None,
         };
+        // Whether schema resolution takes the root for a scalar, and then each method, judged
+        // from the operands that each call does not leave out.
+        let mut scalars = vec![match expression.root() {
+            Root::Call(root) => is_a_scalar_root_at_schema_resolution(root, &root_arguments),
+            Root::Input(name) => !self.is_input_list(name),
+            Root::Hole => false,
+        }];
         for (at, method) in expression.methods().iter().enumerate() {
             self.path.push(Segment::Method(at));
+            // A method that the walk goes past without its arguments gives no scalar.
+            scalars.push(false);
             let in_receiver = rolling_at.is_some_and(|last| at < last);
             self.receiver_of_rolling = if in_receiver {
                 in_the_receiver
@@ -1075,6 +1088,7 @@ impl Walker<'_> {
                 continue;
             }
             let mut arguments = without_what_is_left_out(method, arguments);
+            scalars[at + 1] = is_scalar_at_schema_resolution_after(scalars[at], method, &arguments);
             let receiver_class = match &cur {
                 Cur::Value { dtype, .. } => *dtype,
                 _ => None,
@@ -1154,16 +1168,7 @@ impl Walker<'_> {
             };
             let made = self.categories_after(method, receiver_class, categories, &arguments);
             self.condition_categories = None;
-            let value_input = matches!(
-                expression.root(),
-                Root::Input(name) if !self.is_input_list(name)
-            );
-            let rolled = receiver_of_a_rolling(
-                expression,
-                at,
-                receiver_result_length == Some(ResultLength::Scalar),
-                value_input,
-            );
+            let rolled = receiver_of_a_rolling(expression, at, scalars[at]);
             let (next, mut walked_call) = self.method(
                 method,
                 &arguments,
@@ -1359,9 +1364,10 @@ impl Walker<'_> {
             carried = if is_rolling(method) && walked_call.verdict().is_none() {
                 // A receiver of no class, which the call is not asked of.
                 match rolled {
-                    Rolled::Column => followed.map(|dtype| Dtype::List(Box::new(dtype))),
                     Rolled::Scalar => followed,
-                    Rolled::NotKnown => None,
+                    Rolled::Column | Rolled::NotAScalar => {
+                        followed.map(|dtype| Dtype::List(Box::new(dtype)))
+                    }
                 }
             } else {
                 carried_after(method, followed, &walked_call)
@@ -1622,12 +1628,14 @@ impl Walker<'_> {
             Some(_) => Some((context, usize::MAX)),
             None => rolling_at.map(|last| (receiver_context, last)),
         };
+        let scalar_at_schema_resolution = scalars.last() == Some(&true);
         self.walked.push(WalkedExpression {
             location,
             context: Context::from_context_positions(&self.context_positions),
             receiver,
             calls,
             next,
+            scalars_at_schema_resolution: scalars,
             ending,
             count,
             fields: held_fields
@@ -1683,6 +1691,7 @@ impl Walker<'_> {
                 dynamic_in_supertype: for_lookup == ForLookup::Dynamic,
                 gathered_dynamic: for_lookup == ForLookup::Gathered,
                 result_length,
+                scalar_at_schema_resolution,
                 literal: is_made_of_literals(expression, expression.methods().len()),
                 count,
                 taken,
@@ -1730,6 +1739,7 @@ impl Walker<'_> {
                 } else {
                     ResultLength::FrameLength
                 },
+                scalar_at_schema_resolution,
                 literal: false,
                 count: broadcast_length.1,
                 taken,
@@ -2579,15 +2589,15 @@ impl Walker<'_> {
             }
             _ => None,
         };
-        // `Expr.rolling` gives a `List` of a column and the dtype of a scalar, which the tables,
-        // measured on columns of one dtype of a class, do not say in full.
+        // `Expr.rolling` gives the dtype of what is a scalar at schema resolution and a `List` of
+        // it elsewhere, which the tables, measured on columns of one dtype of a class, do not say
+        // in full.
         let rolled_result = match &cur {
             Cur::Value {
                 dtype: Some(class), ..
             } if is_rolling(method) => {
-                let full = match rolled {
-                    Rolled::Column => received.or(carried).cloned(),
-                    _ => self.dtype_of_parts(
+                let full = received.or(carried).cloned().or_else(|| {
+                    self.dtype_of_parts(
                         *class,
                         Parts {
                             unit,
@@ -2597,14 +2607,8 @@ impl Walker<'_> {
                             fields,
                             categories: receiver_categories,
                         },
-                    ),
-                };
-                if rolled == Rolled::NotKnown {
-                    self.blind(
-                        "whether Polars plans the expression before `Expr.rolling` as a scalar \
-                         is not known",
-                    );
-                }
+                    )
+                });
                 Some(rolled_dtype(rolled, *class, full))
             }
             _ => None,
@@ -2647,7 +2651,7 @@ impl Walker<'_> {
             .with_zone_clash(clash_of_zones)
             .shaped(reshaped.as_ref().map(|(result, _, _)| result))
             .rolled(rolled_result.as_ref().map(|result| RolledResult {
-                result: result.as_ref(),
+                result,
                 of_a_column: rolled == Rolled::Column,
             }));
         let chosen = match gives {
@@ -3629,6 +3633,7 @@ mod tests {
             dynamic_in_supertype: false,
             gathered_dynamic: false,
             result_length: ResultLength::FrameLength,
+            scalar_at_schema_resolution: false,
             literal: false,
             count: Count::NotKnown,
             taken: Taken::default(),

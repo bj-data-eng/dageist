@@ -436,6 +436,7 @@ function ComparisonLineBlocks({
           insertionPoint: {
             contextPositions: contextPositions,
             after: { kind: 'value', dtype: column.dtype, resultLength: 'frameLength' },
+            scalarAtSchemaResolution: false,
           },
         };
   const insertionPoint = prepared?.expressionDtypes.get(pathKey(path))?.insertionPoints[0] ?? null;

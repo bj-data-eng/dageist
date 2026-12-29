@@ -3,7 +3,7 @@
 use super::counts::imploded;
 use super::literals::{list_literal_of, literal_class};
 use super::output_names::Reading;
-use super::selection::{Against, Picked, is_a_value_of_named_columns, picked};
+use super::selection::{Against, Picked, is_a_value_of_named_columns, picked, picks_no_column};
 use super::time::made_dtype;
 use super::{ElementScope, Operand, Walker};
 use crate::document::model::admitted_entry;
@@ -253,8 +253,17 @@ impl Walker<'_> {
                         _ => None,
                     };
                     self.path.push(Segment::Value(at));
+                    let before = found.len();
                     self.value(entry, parameter, held, found)?;
                     self.path.pop();
+                    // A constraint stands for the comparison of its column with its value,
+                    // which is a scalar only where the key is known to pick no column.
+                    if parameter == "constraints" {
+                        let compares_nothing = picks_no_column(key, self.against());
+                        for (_, operand) in &mut found[before..] {
+                            operand.scalar_at_schema_resolution = compares_nothing;
+                        }
+                    }
                     self.pair_key = None;
                 }
             }

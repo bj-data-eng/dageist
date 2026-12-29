@@ -122,6 +122,9 @@ pub struct WalkedExpression {
     receiver: Option<(Context, usize)>,
     calls: Vec<WalkedCall>,
     next: Option<After>,
+    /// Whether schema resolution takes the root of the expression for a scalar, and then each of
+    /// its methods.
+    scalars_at_schema_resolution: Vec<bool>,
     ending: Option<Ending>,
     count: Option<Count>,
     fields: Vec<Option<Fields>>,
@@ -183,7 +186,12 @@ impl WalkedExpression {
                     Some((context, last)) if at <= last => Some(context),
                     _ => self.context,
                 };
-                Some(InsertionPoint::new(context?, after?))
+                let scalar_at_schema_resolution =
+                    self.scalars_at_schema_resolution.get(at) == Some(&true);
+                Some(
+                    InsertionPoint::new(context?, after?)
+                        .with_scalar_at_schema_resolution(scalar_at_schema_resolution),
+                )
             })
             .collect()
     }
@@ -501,6 +509,9 @@ struct Operand {
     /// to look in as a series of the dynamic dtype and panics where the value is a literal.
     gathered_dynamic: bool,
     result_length: ResultLength,
+    /// Whether schema resolution of Polars takes it for a scalar, which the result length does not
+    /// say. It decides the dtype that `Expr.rolling` gives of what holds it.
+    scalar_at_schema_resolution: bool,
     /// Whether it is made of literals alone: a value that no column and no aggregate of the table
     /// is part of.
     literal: bool,

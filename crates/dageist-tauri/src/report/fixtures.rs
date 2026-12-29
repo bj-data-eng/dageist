@@ -164,6 +164,7 @@ pub(crate) fn variants() -> RunView {
                     Some(InsertionPointView {
                         context: context_view(Context::step(Outer::Sort)),
                         after: after_view(After::Condition(ConditionState::ChainedThen)),
+                        scalar_at_schema_resolution: false,
                     }),
                     None,
                 ],

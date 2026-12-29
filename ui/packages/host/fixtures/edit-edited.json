@@ -263,7 +263,8 @@
                     "kind": "value",
                     "dtype": "String",
                     "resultLength": "frameLength"
-                  }
+                  },
+                  "scalarAtSchemaResolution": false
                 }
               ],
               "fields": [null],
@@ -501,7 +502,8 @@
                     "kind": "value",
                     "dtype": "Int32",
                     "resultLength": "scalar"
-                  }
+                  },
+                  "scalarAtSchemaResolution": true
                 }
               ],
               "fields": [null],
@@ -566,7 +568,8 @@
                     "kind": "value",
                     "dtype": "Datetime(us)",
                     "resultLength": "frameLength"
-                  }
+                  },
+                  "scalarAtSchemaResolution": false
                 },
                 {
                   "context": {
@@ -577,7 +580,8 @@
                     "kind": "value",
                     "dtype": "Datetime(us)",
                     "resultLength": "frameLength"
-                  }
+                  },
+                  "scalarAtSchemaResolution": false
                 }
               ],
               "fields": [null, null],

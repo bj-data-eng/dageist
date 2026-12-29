@@ -178,6 +178,8 @@ impl dageist_editor::allowed::InsertionPoint
 pub const fn dageist_editor::allowed::InsertionPoint::after(&self) -> dageist_editor::allowed::After
 pub const fn dageist_editor::allowed::InsertionPoint::context(&self) -> dageist_catalog::allowed::context::Context
 pub const fn dageist_editor::allowed::InsertionPoint::new(context: dageist_catalog::allowed::context::Context, after: dageist_editor::allowed::After) -> Self
+pub const fn dageist_editor::allowed::InsertionPoint::scalar_at_schema_resolution(&self) -> bool
+pub const fn dageist_editor::allowed::InsertionPoint::with_scalar_at_schema_resolution(self, scalar_at_schema_resolution: bool) -> Self
 pub struct dageist_editor::allowed::Offer
 impl dageist_editor::allowed::Offer
 pub const fn dageist_editor::allowed::Offer::entry(&self) -> &'static dageist_catalog::Entry

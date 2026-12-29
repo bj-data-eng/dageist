@@ -20,79 +20,62 @@ use dageist_engine_contract::{
     Call, Dtype, EngineError, Expression, Location, Root, Rule, Segment, Value,
 };
 
-use super::counts::is_an_aggregation;
+use super::counts::holds_a_constraint;
 use super::selection::{is_a_selection, is_a_value_of_named_columns, leading_excludes};
 use super::{Operand, Walker};
 use crate::document::model::admitted_entry;
 
-/// What the receiver of `Expr.rolling` is, as far as the walk tells whether Polars plans it as a
-/// scalar, which decides what the call gives: the dtype of the receiver where it does, and a
-/// `List` of it where it does not.
+/// What the receiver of `Expr.rolling` is, which decides what the call gives: its dtype where
+/// schema resolution of Polars takes it for a scalar, and a `List` of it where it does not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Rolled {
     /// A column of the table, which `exclude` may follow.
     Column,
-    /// A literal or a connected value, or an expression that ends in an aggregation and gives a
-    /// scalar.
+    /// An expression that is a scalar at schema resolution.
     Scalar,
-    /// Another expression, of which the walk does not tell.
-    NotKnown,
+    /// Another expression that is no scalar at schema resolution.
+    NotAScalar,
 }
 
-/// What the calls of `expression` before its method at `at` are to `Expr.rolling`, where `scalar`
-/// says whether the walk takes them to give a scalar, and `value_input` whether a connected input
-/// at the root is a value and not a list.
+/// What the calls of `expression` before its method at `at` are to `Expr.rolling`, where
+/// `scalar_at_schema_resolution` says whether they are a scalar there.
 pub(super) fn receiver_of_a_rolling(
     expression: &Expression,
     at: usize,
-    scalar: bool,
-    value_input: bool,
+    scalar_at_schema_resolution: bool,
 ) -> Rolled {
     let methods = &expression.methods()[..at.min(expression.methods().len())];
-    if let Root::Call(root) = expression.root()
+    if scalar_at_schema_resolution {
+        Rolled::Scalar
+    } else if let Root::Call(root) = expression.root()
         && is_a_selection(root)
         && !is_a_value_of_named_columns(root)
         && methods.len() == leading_excludes(methods).len()
     {
-        return Rolled::Column;
-    }
-    let ends_as_a_scalar = match (methods.last(), expression.root()) {
-        (Some(last), _) => is_an_aggregation(last),
-        (None, Root::Call(root)) => {
-            is_an_aggregation(root)
-                || root.entry_id() == "polars.lit"
-                    && !matches!(root.argument("value"), Some(Value::List(_)))
-        }
-        (None, Root::Input(_)) => value_input,
-        (None, Root::Hole) => false,
-    };
-    if ends_as_a_scalar && scalar {
-        Rolled::Scalar
+        Rolled::Column
     } else {
-        Rolled::NotKnown
+        Rolled::NotAScalar
     }
 }
 
 /// What `Expr.rolling` gives of a receiver of the class `class` that is `rolled`, whose dtype in
-/// full is `full` where the walk knows it: a `List` of it for a column, itself for a scalar, and
-/// `None` where the walk does not tell.
+/// full is `full` where the walk knows it: itself for a scalar, and a `List` of it elsewhere.
 pub(super) fn rolled_dtype(
     rolled: Rolled,
     class: Representative,
     full: Option<Dtype>,
-) -> Option<ResultDtype> {
+) -> ResultDtype {
     match rolled {
-        Rolled::Column => Some(match full {
+        Rolled::Scalar => {
+            full.map_or_else(|| ResultDtype::of_class_alone(class), ResultDtype::of_dtype)
+        }
+        Rolled::Column | Rolled::NotAScalar => match full {
             Some(dtype) => ResultDtype::of_dtype(Dtype::List(Box::new(dtype))),
             None => Inner::of_class(class).map_or_else(
                 || ResultDtype::of_dtype(Dtype::List(Box::new(unknown_dtype()))),
                 |inner| ResultDtype::of_class_alone(Representative::List(inner)),
             ),
-        }),
-        Rolled::Scalar => {
-            Some(full.map_or_else(|| ResultDtype::of_class_alone(class), ResultDtype::of_dtype))
-        }
-        Rolled::NotKnown => None,
+        },
     }
 }
 
@@ -246,8 +229,7 @@ impl Walker<'_> {
     /// Whether `call` holds a constraint in a key of a window grouping. A constraint compares a
     /// column with its value, so the predicate gives one value for each row.
     pub(super) fn constrains_a_window_key(&self, call: &Call, context: Context) -> bool {
-        self.is_a_key_of_a_window_grouping(context)
-            && matches!(call.argument("constraints"), Some(Value::Pairs(pairs)) if !pairs.is_empty())
+        self.is_a_key_of_a_window_grouping(context) && holds_a_constraint(call)
     }
 
     pub(super) fn is_a_key_of_a_window_grouping(&self, context: Context) -> bool {

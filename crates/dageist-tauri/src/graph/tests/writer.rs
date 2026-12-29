@@ -124,11 +124,13 @@ fn leaves_no_file(beside: bool) {
     )
     .expect("a preview");
     assert!(rows["rows"].as_array().is_some_and(|rows| !rows.is_empty()));
-    let positions =
-        serde_json::from_value::<Vec<_>>(json!([{ "kind": "outer", "name": "select" }]))
-            .expect("positions");
-    let after = serde_json::from_value(json!({ "kind": "root" })).expect("an insertion point");
-    let offers = crate::offers::offers_answer(&workspace, &positions, after).expect("offers");
+    let requested = serde_json::from_value(json!({
+        "contextPositions": [{ "kind": "outer", "name": "select" }],
+        "after": { "kind": "root" },
+        "scalarAtSchemaResolution": false,
+    }))
+    .expect("an insertion point");
+    let offers = crate::offers::offers_answer(&workspace, &requested).expect("offers");
     let offers = serde_json::to_value(offers).expect("JSON");
     assert!(
         offers["entries"]

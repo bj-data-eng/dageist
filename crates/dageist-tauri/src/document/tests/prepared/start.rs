@@ -290,13 +290,13 @@ fn a_binary_column_of_a_parquet_file_is_previewed_judged_and_offered_methods() {
         insertion_point["after"],
         json!({ "kind": "value", "dtype": "Binary", "resultLength": "frameLength" })
     );
-    let offers = offers_answer(
-        &fixture.workspace,
-        &serde_json::from_value::<Vec<_>>(json!([{ "kind": "outer", "name": "select" }]))
-            .expect("the position of a step"),
-        serde_json::from_value(insertion_point["after"].clone()).expect("what a call follows"),
-    )
-    .expect("the offers");
+    let requested = serde_json::from_value(json!({
+        "contextPositions": [{ "kind": "outer", "name": "select" }],
+        "after": insertion_point["after"],
+        "scalarAtSchemaResolution": insertion_point["scalarAtSchemaResolution"],
+    }))
+    .expect("an insertion point");
+    let offers = offers_answer(&fixture.workspace, &requested).expect("the offers");
     let offers = serde_json::to_value(offers).expect("offers serialize");
     let verdict = |entry: &str| {
         offers["entries"]

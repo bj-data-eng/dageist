@@ -69,6 +69,7 @@ describe('the functions that may hold an expression', () => {
     expect(decodeWraps(wrapsValue).insertionPoint).toEqual({
       context: { outer: 'select', nested: null },
       after: { kind: 'value', dtype: 'Int64', resultLength: 'frameLength' },
+      scalarAtSchemaResolution: false,
     });
     expect(decodeWraps(wrapsRoot).insertionPoint.after).toEqual({ kind: 'root' });
   });
@@ -114,6 +115,7 @@ describe('the offers at a context position', () => {
     expect(decodeOffers(offersValue).insertionPoint).toEqual({
       context: { outer: 'select', nested: null },
       after: { kind: 'value', dtype: 'Datetime(us)', resultLength: 'frameLength' },
+      scalarAtSchemaResolution: false,
     });
     expect(decodeOffers(offersRoot).insertionPoint.after).toEqual({ kind: 'root' });
   });

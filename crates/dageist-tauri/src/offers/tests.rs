@@ -72,6 +72,21 @@ fn outer(name: Outer) -> Vec<ContextPositionRequest> {
     vec![ContextPositionRequest::Outer { name }]
 }
 
+/// The request for `after` at `context_positions`, where a scalar is one at schema resolution.
+fn at(context_positions: &[ContextPositionRequest], after: AfterRequest) -> InsertionPointRequest {
+    InsertionPointRequest {
+        context_positions: context_positions.to_vec(),
+        after,
+        scalar_at_schema_resolution: matches!(
+            after,
+            AfterRequest::Value {
+                result_length: ResultLengthView::Scalar,
+                ..
+            }
+        ),
+    }
+}
+
 fn value(dtype: Representative, result_length: ResultLengthView) -> AfterRequest {
     AfterRequest::Value {
         dtype,
@@ -106,7 +121,8 @@ fn what_follows_a_datetime_is_what_polars_allows_of_it_with_the_reason_for_the_r
         "offers_at",
         json!({
             "contextPositions": [{ "kind": "outer", "name": "select" }],
-            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
+            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" },
+            "scalarAtSchemaResolution": false
         }),
     )
     .expect("offers");
@@ -114,7 +130,8 @@ fn what_follows_a_datetime_is_what_polars_allows_of_it_with_the_reason_for_the_r
         answer["insertionPoint"],
         json!({
             "context": { "outer": "select", "nested": null },
-            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
+            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" },
+            "scalarAtSchemaResolution": false
         })
     );
     // The date of a timestamp is a date; its time, a time; the first of them one timestamp.
@@ -193,7 +210,8 @@ fn a_function_is_offered_to_hold_an_expression_as_polars_takes_a_value_of_what_i
             "wraps_at",
             json!({
                 "contextPositions": [{ "kind": "outer", "name": "select" }],
-                "after": { "kind": "value", "dtype": dtype, "resultLength": "frameLength" }
+                "after": { "kind": "value", "dtype": dtype, "resultLength": "frameLength" },
+                "scalarAtSchemaResolution": false
             }),
         )
         .expect("wraps")
@@ -203,7 +221,8 @@ fn a_function_is_offered_to_hold_an_expression_as_polars_takes_a_value_of_what_i
         datetimes["insertionPoint"],
         json!({
             "context": { "outer": "select", "nested": null },
-            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
+            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" },
+            "scalarAtSchemaResolution": false
         })
     );
     // The first of several values may be a timestamp, and the expression goes on as one.
@@ -251,7 +270,7 @@ fn no_function_holds_an_expression_where_there_is_no_value_yet() {
     ] {
         let answer = invoke(
             "wraps_at",
-            json!({ "contextPositions": [{ "kind": "outer", "name": "select" }], "after": after }),
+            json!({ "contextPositions": [{ "kind": "outer", "name": "select" }], "after": after, "scalarAtSchemaResolution": false }),
         )
         .expect("wraps");
         assert!(allowed(&answer).is_empty(), "{after}");
@@ -268,7 +287,8 @@ fn a_method_that_takes_an_integer_by_default_is_offered_with_it() {
         "offers_at",
         json!({
             "contextPositions": [{ "kind": "outer", "name": "select" }],
-            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
+            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" },
+            "scalarAtSchemaResolution": false
         }),
     )
     .expect("offers");
@@ -288,7 +308,8 @@ fn a_method_whose_first_parameter_defaults_to_none_is_offered_starting_without_i
         "offers_at",
         json!({
             "contextPositions": [{ "kind": "outer", "name": "select" }],
-            "after": { "kind": "value", "dtype": "String", "resultLength": "frameLength" }
+            "after": { "kind": "value", "dtype": "String", "resultLength": "frameLength" },
+            "scalarAtSchemaResolution": false
         }),
     )
     .expect("offers");
@@ -316,7 +337,8 @@ fn a_method_whose_first_parameter_defaults_to_none_is_offered_starting_without_i
         "offers_at",
         json!({
             "contextPositions": [{ "kind": "outer", "name": "select" }],
-            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
+            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" },
+            "scalarAtSchemaResolution": false
         }),
     )
     .expect("offers");
@@ -335,7 +357,8 @@ fn a_method_that_is_added_starts_with_a_slot_for_each_parameter_it_must_be_given
         "offers_at",
         json!({
             "contextPositions": [{ "kind": "outer", "name": "select" }],
-            "after": { "kind": "value", "dtype": "String", "resultLength": "frameLength" }
+            "after": { "kind": "value", "dtype": "String", "resultLength": "frameLength" },
+            "scalarAtSchemaResolution": false
         }),
     )
     .expect("offers");
@@ -366,7 +389,8 @@ fn the_roots_that_an_expression_may_have_depend_on_its_context() {
             "offers_at",
             json!({
                 "contextPositions": [{ "kind": "outer", "name": outer_name }],
-                "after": { "kind": "root" }
+                "after": { "kind": "root" },
+                "scalarAtSchemaResolution": false
             }),
         )
         .expect("offers")
@@ -506,7 +530,8 @@ fn a_condition_that_is_not_finished_is_continued_by_the_methods_that_follow_it()
         "offers_at",
         json!({
             "contextPositions": [{ "kind": "outer", "name": "select" }],
-            "after": { "kind": "condition", "state": "then" }
+            "after": { "kind": "condition", "state": "then" },
+            "scalarAtSchemaResolution": false
         }),
     )
     .expect("offers");
@@ -518,7 +543,7 @@ fn a_condition_that_is_not_finished_is_continued_by_the_methods_that_follow_it()
 fn an_expression_is_found_by_a_context_position_of_a_step_first() {
     let refused = invoke(
         "offers_at",
-        json!({ "contextPositions": [], "after": { "kind": "root" } }),
+        json!({ "contextPositions": [], "after": { "kind": "root" }, "scalarAtSchemaResolution": false }),
     )
     .expect_err("no position");
     assert_eq!(refused["kind"], "unknownName");
@@ -526,7 +551,8 @@ fn an_expression_is_found_by_a_context_position_of_a_step_first() {
         "offers_at",
         json!({
             "contextPositions": [{ "kind": "nested", "name": "over.partition_by" }],
-            "after": { "kind": "root" }
+            "after": { "kind": "root" },
+            "scalarAtSchemaResolution": false
         }),
     )
     .expect_err("a nested position cannot be first");
@@ -535,18 +561,20 @@ fn an_expression_is_found_by_a_context_position_of_a_step_first() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let inside = offers_view(
-        &[
-            ContextPositionRequest::Outer {
-                name: Outer::Select,
-            },
-            ContextPositionRequest::Nested {
-                name: Nested::PartitionBy,
-            },
-            ContextPositionRequest::Nested {
-                name: Nested::ConditionValue,
-            },
-        ],
-        AfterRequest::Root,
+        &at(
+            &[
+                ContextPositionRequest::Outer {
+                    name: Outer::Select,
+                },
+                ContextPositionRequest::Nested {
+                    name: Nested::PartitionBy,
+                },
+                ContextPositionRequest::Nested {
+                    name: Nested::ConditionValue,
+                },
+            ],
+            AfterRequest::Root,
+        ),
         questions,
     )
     .expect("offers");
@@ -577,12 +605,13 @@ fn an_expired_date_read_returns_the_engine_command_error() {
 #[test]
 fn a_context_position_or_dtype_that_the_engine_does_not_name_is_refused_as_an_argument() {
     for arguments in [
-        json!({ "contextPositions": [{ "kind": "outer", "name": "selects" }], "after": { "kind": "root" } }),
+        json!({ "contextPositions": [{ "kind": "outer", "name": "selects" }], "after": { "kind": "root" }, "scalarAtSchemaResolution": false }),
         json!({
             "contextPositions": [{ "kind": "outer", "name": "select" }],
-            "after": { "kind": "value", "dtype": "Object", "resultLength": "frameLength" }
+            "after": { "kind": "value", "dtype": "Object", "resultLength": "frameLength" },
+            "scalarAtSchemaResolution": false
         }),
-        json!({ "contextPositions": [{ "kind": "outer", "name": "select" }], "after": { "kind": "end" } }),
+        json!({ "contextPositions": [{ "kind": "outer", "name": "select" }], "after": { "kind": "end" }, "scalarAtSchemaResolution": false }),
     ] {
         assert!(
             invoke("offers_at", arguments.clone()).is_err(),
@@ -691,7 +720,8 @@ fn an_argument_is_judged_by_what_the_method_takes() {
                 "parameter": "by",
                 "insertionPoint": {
                     "contextPositions": [{ "kind": "outer", "name": "select" }],
-                    "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
+                    "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" },
+                    "scalarAtSchemaResolution": false
                 }
             },
             "candidates": [
@@ -752,7 +782,8 @@ fn a_request_that_names_no_slot_and_a_name_the_catalogue_lacks_are_refused() {
     assert_eq!(none["kind"], "unknownName");
     let insertion_point = json!({
         "contextPositions": [{ "kind": "outer", "name": "select" }],
-        "after": { "kind": "value", "dtype": "Int64", "resultLength": "frameLength" }
+        "after": { "kind": "value", "dtype": "Int64", "resultLength": "frameLength" },
+        "scalarAtSchemaResolution": false
     });
     for (entry, parameter) in [("Expr.nothing", "n"), ("Expr.shift", "m")] {
         let refused = invoke(
@@ -876,7 +907,8 @@ fn an_entered_string_is_judged_by_what_the_method_takes_where_a_slot_is_given() 
                 "parameter": "by",
                 "insertionPoint": {
                     "contextPositions": [{ "kind": "outer", "name": "select" }],
-                    "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
+                    "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" },
+                    "scalarAtSchemaResolution": false
                 }
             }
         }),
@@ -968,7 +1000,8 @@ fn an_entered_string_parses_as_the_literal_target_takes_it() {
 fn an_entered_string_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_its_kind() {
     let insertion_point = json!({
         "contextPositions": [{ "kind": "outer", "name": "select" }],
-        "after": { "kind": "value", "dtype": "Int64", "resultLength": "frameLength" }
+        "after": { "kind": "value", "dtype": "Int64", "resultLength": "frameLength" },
+        "scalarAtSchemaResolution": false
     });
     for (entry, parameter) in [("Expr.nothing", "n"), ("Expr.shift", "m")] {
         let refused = invoke(
@@ -1288,7 +1321,8 @@ fn grid() -> Value {
         let mut row = Vec::new();
         for after in &afters {
             let answer = json_of(
-                &offers_view(&context_positions, after_request(*after), questions).expect("offers"),
+                &offers_view(&at(&context_positions, after_request(*after)), questions)
+                    .expect("offers"),
             );
             let ids: Vec<&str> = answer["entries"]
                 .as_array()
@@ -1421,14 +1455,16 @@ fn the_snapshots_are_what_the_commands_return() {
     let snapshots = [
         (
             "offers-root.json",
-            json_of(&offers_view(&select, AfterRequest::Root, questions).expect("offers")),
+            json_of(&offers_view(&at(&select, AfterRequest::Root), questions).expect("offers")),
         ),
         (
             "offers-value.json",
             json_of(
                 &offers_view(
-                    &select,
-                    value(Representative::Datetime, ResultLengthView::FrameLength),
+                    &at(
+                        &select,
+                        value(Representative::Datetime, ResultLengthView::FrameLength),
+                    ),
                     questions,
                 )
                 .expect("offers"),
@@ -1438,10 +1474,12 @@ fn the_snapshots_are_what_the_commands_return() {
             "offers-condition.json",
             json_of(
                 &offers_view(
-                    &select,
-                    AfterRequest::Condition {
-                        state: ConditionStateView::Then,
-                    },
+                    &at(
+                        &select,
+                        AfterRequest::Condition {
+                            state: ConditionStateView::Then,
+                        },
+                    ),
                     questions,
                 )
                 .expect("offers"),
@@ -1451,8 +1489,10 @@ fn the_snapshots_are_what_the_commands_return() {
             "wraps-value.json",
             json_of(
                 &wraps_view(
-                    &select,
-                    value(Representative::Int64, ResultLengthView::FrameLength),
+                    &at(
+                        &select,
+                        value(Representative::Int64, ResultLengthView::FrameLength),
+                    ),
                     questions,
                 )
                 .expect("wraps"),
@@ -1460,7 +1500,7 @@ fn the_snapshots_are_what_the_commands_return() {
         ),
         (
             "wraps-root.json",
-            json_of(&wraps_view(&select, AfterRequest::Root, questions).expect("wraps")),
+            json_of(&wraps_view(&at(&select, AfterRequest::Root), questions).expect("wraps")),
         ),
         (
             "fits-root.json",
@@ -1500,10 +1540,10 @@ fn the_snapshots_are_what_the_commands_return() {
                     Some(&ArgumentRequest {
                         entry: "Expr.dt.offset_by".to_owned(),
                         parameter: "by".to_owned(),
-                        insertion_point: InsertionPointRequest {
-                            context_positions: select.clone(),
-                            after: value(Representative::Datetime, ResultLengthView::FrameLength),
-                        },
+                        insertion_point: at(
+                            &select,
+                            value(Representative::Datetime, ResultLengthView::FrameLength),
+                        ),
                     }),
                     &[
                         CandidateRequest::Column {
@@ -1532,10 +1572,10 @@ fn the_snapshots_are_what_the_commands_return() {
                     Some(&ArgumentRequest {
                         entry: "Expr.dt.offset_by".to_owned(),
                         parameter: "by".to_owned(),
-                        insertion_point: InsertionPointRequest {
-                            context_positions: select.clone(),
-                            after: value(Representative::Datetime, ResultLengthView::FrameLength),
-                        },
+                        insertion_point: at(
+                            &select,
+                            value(Representative::Datetime, ResultLengthView::FrameLength),
+                        ),
                     }),
                     questions,
                 )
@@ -1552,10 +1592,10 @@ fn the_snapshots_are_what_the_commands_return() {
                     Some(&ArgumentRequest {
                         entry: "Expr.shift".to_owned(),
                         parameter: "n".to_owned(),
-                        insertion_point: InsertionPointRequest {
-                            context_positions: select.clone(),
-                            after: value(Representative::Int64, ResultLengthView::FrameLength),
-                        },
+                        insertion_point: at(
+                            &select,
+                            value(Representative::Int64, ResultLengthView::FrameLength),
+                        ),
                     }),
                     questions,
                 )
@@ -1589,10 +1629,10 @@ fn the_snapshots_are_what_the_commands_return() {
                     Some(&ArgumentRequest {
                         entry: "Expr.is_in".to_owned(),
                         parameter: "other".to_owned(),
-                        insertion_point: InsertionPointRequest {
-                            context_positions: select.clone(),
-                            after: value(Representative::Int64, ResultLengthView::FrameLength),
-                        },
+                        insertion_point: at(
+                            &select,
+                            value(Representative::Int64, ResultLengthView::FrameLength),
+                        ),
                     }),
                     questions,
                 )

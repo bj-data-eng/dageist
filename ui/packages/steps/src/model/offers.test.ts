@@ -499,6 +499,7 @@ describe('where a slot stands', () => {
   const insertionPoint: InsertionPointView = {
     context: { outer: 'select', nested: 'condition.value' },
     after: { kind: 'value', dtype: 'Int64', resultLength: 'scalar' },
+    scalarAtSchemaResolution: true,
   };
 
   it('is the context positions that hold the expression, which the engine reads as a context', () => {
@@ -513,6 +514,7 @@ describe('where a slot stands', () => {
         { kind: 'nested', name: 'condition.value' },
       ],
       after: { kind: 'value', dtype: 'Int64', resultLength: 'scalar' },
+      scalarAtSchemaResolution: true,
     });
   });
 
@@ -531,6 +533,7 @@ describe('where a slot stands', () => {
     expect(rootRequest([{ kind: 'outer', name: 'sort' }])).toEqual({
       contextPositions: [{ kind: 'outer', name: 'sort' }],
       after: { kind: 'root' },
+      scalarAtSchemaResolution: false,
     });
   });
 });

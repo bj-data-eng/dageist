@@ -49,6 +49,7 @@ function selectAfter(dtype: string, resultLength: 'scalar' | 'frameLength' | 'co
   return {
     context: { outer: 'select', nested: null },
     after: { kind: 'value', dtype, resultLength },
+    scalarAtSchemaResolution: resultLength === 'scalar',
   } as const;
 }
 

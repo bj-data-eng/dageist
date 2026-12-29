@@ -655,28 +655,6 @@ fn every_call_before_rolling_is_what_polars_says() {
     received_verdicts().assert_agree(&known_of_receivers(), 1_000);
 }
 
-/// The methods that the tables do not say give one value of the class they are first said to
-/// accept.
-fn not_aggregations() -> Vec<&'static str> {
-    dageist_catalog::entries()
-        .iter()
-        .filter(|entry| entry.applies() == Applies::Expression)
-        .filter(|entry| {
-            !matches!(
-                axes::effect(entry, axes::accepted_class(entry)),
-                Effect::Aggregates | Effect::ChangesToOne
-            )
-        })
-        .map(|entry| entry.id().as_str())
-        .collect()
-}
-
-/// The reason of a cell of which the walk does not tell the dtype, which is what part 3 of #609
-/// is to tell.
-const NOT_TOLD: &str = "the walk claims the dtype of `rolling` of a column, of a literal, of a \
-    connected value and of an aggregation, and does not tell whether Polars plans another \
-    expression as a scalar (#609)";
-
 /// The reason of a cell of which the walk cannot tell an argument's dtype, whatever follows the
 /// call.
 const NOT_TOLD_OF_AN_ARGUMENT: &str = "the walk does not know the dtype of an argument that the \
@@ -692,12 +670,6 @@ const ITEM_OF_A_WINDOW: &str = "a window of two rows holds two values of a colum
 
 fn known_of_receivers() -> Vec<Known<Kind>> {
     vec![
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of("method", not_aggregations()),
-            NOT_TOLD,
-        )
-        .saying("as a scalar is not known"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of(
@@ -806,6 +778,71 @@ fn known_of_receivers() -> Vec<Known<Kind>> {
             APPROX_QUANTILE_PANICS,
         )
         .saying("invalid series dtype: expected `Binary`, got `null`"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("method", "Expr.list.item"),
+            "a sub-list of the column and the list literal have two values, and `item` needs one: \
+             what the data decide. After the column, in windows that hold no row, Polars' \
+             in-memory engine still refuses such a sub-list in any row of the column, and its \
+             streaming engine in every row but one, which the number of threads decides (a Polars \
+             bug candidate, #292)",
+        )
+        .saying("aggregation 'item' expected a single value"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("method", "Expr.list.gather_every"),
+            "the filler gives a count that it does not vary the value 0, which is a step of zero \
+             for `gather_every`: Polars refuses it, and the walk does not judge the count",
+        )
+        .saying("cannot perform gather every"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("method", "Expr.list.to_array"),
+            "the filler gives the width 1, and a sub-list of the column and the list literal have \
+             two values: what the data decide. After the column, in windows that hold no row, \
+             Polars' in-memory engine still refuses such a sub-list in any row of the column, and \
+             its streaming engine in every row but one, which the number of threads decides (a \
+             Polars bug candidate, #292)",
+        )
+        .saying("not all elements have the specified width"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("method", "Expr.reshape"),
+            "the filler gives the shape of one value, which the windows do not all hold, and a \
+             window of no rows holds none: what the data decide",
+        )
+        .saying("cannot reshape"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.sample")
+                .is("after", "the column")
+                .is("windows", "that hold none")
+                .is("rows", "three"),
+            "a window of no row holds no value, and `sample` takes one: what the data decide",
+        )
+        .saying("cannot take a larger sample than the total population"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of(
+                "method",
+                [
+                    "Expr.str.to_date",
+                    "Expr.str.to_datetime",
+                    "Expr.str.to_time",
+                ],
+            ),
+            "the strings are no dates and no times, so Polars finds no format to parse them by, \
+             which the data decide",
+        )
+        .saying("could not find an appropriate format to parse"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of("method", ["Expr.bin.decode", "Expr.str.decode"]),
+            "the values are no hexadecimal digits, which `decode` refuses when it reads them: \
+             what the data decide",
+        )
+        .saying("encoding found"),
     ]
 }
 
@@ -1060,23 +1097,13 @@ fn every_function_before_rolling_is_what_polars_says() {
     rooted_verdicts().assert_agree(&known_of_functions(), 100);
 }
 
-/// The functions that the walk takes as aggregations.
-const AGGREGATING_FUNCTIONS: [&str; 3] = ["polars.corr", "polars.cov", "polars.len"];
-
 fn known_of_functions() -> Vec<Known<Kind>> {
     let others: Vec<&'static str> = dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Function)
         .map(|entry| entry.id().as_str())
-        .filter(|id| !AGGREGATING_FUNCTIONS.contains(id))
         .collect();
     vec![
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of("function", others.clone()),
-            NOT_TOLD,
-        )
-        .saying("as a scalar is not known"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of(
@@ -1847,8 +1874,6 @@ fn a_condition_before_rolling_is_what_polars_says() {
 fn known_of_conditions() -> Vec<Known<Kind>> {
     let either = || Pattern::new().one_of("context", ["select", "agg"]);
     let mut known = vec![
-        Known::new(Kind::CannotTellPolarsAllows, either(), NOT_TOLD)
-            .saying("as a scalar is not known"),
         Known::new(
             Kind::WalkRefusesOnly,
             either().is("rows", "none"),
@@ -1871,15 +1896,13 @@ fn known_of_conditions() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is(when, "a constraint")
                 .is("context", context)
-                .is("ends", "in its sum")
         };
         known.push(Known::new(
             Kind::DtypeDiffers,
             constrained("agg"),
             "the walk reads a condition of constraints as a scalar in a group, as it does before \
              `rolling`, and so gives the finished condition the dtype of one value where Polars \
-             plans a `List` in an `agg`; the grid shows it only in the cells in its sum, because \
-             it compares no dtype of a cell that the walk cannot tell (#671)",
+             plans a `List` in an `agg` (#671)",
         ));
         known.push(
             Known::new(
