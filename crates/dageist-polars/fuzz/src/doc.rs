@@ -224,12 +224,13 @@ pub const SHAPE_NOT_ASKED: &str = "Polars makes the rows of a `reshape` with a z
 /// many before it makes the first.
 pub const MOST_WINDOWS: u128 = 10_000;
 
-/// The most rows that the windows of one `rolling` or `group_by_dynamic` may hold together.
+/// The most rows that the windows of one `rolling` or `group_by_dynamic` of a table, or of the
+/// calls of `Expr.rolling` of a document, may hold together.
 pub const MOST_ROWS_IN_WINDOWS: u128 = 100_000;
 
 /// Why a case that holds a window grouping of more, or one that the guard cannot bound, is not
 /// asked of Polars.
-pub const WINDOW_NOT_ASKED: &str = "Polars makes the windows of `rolling` and `group_by_dynamic` and reserves memory for them before it refuses anything, so a document whose windows can be more than 10,000 in a group, hold more than 100,000 rows together, have no end or have a size the guard cannot read is no cell to run";
+pub const WINDOW_NOT_ASKED: &str = "Polars makes the windows of `rolling` and `group_by_dynamic` and reserves memory for them before it refuses anything, and on groups it checks no period of `Expr.rolling`, so a document whose windows can be more than 10,000 in a group, hold more than 100,000 rows together, wrap, have no end or have a size the guard cannot read is no cell to run";
 
 /// The first integer that no count of `extend_constant` reads: 2^64, which is cast to null.
 pub const PAST_COUNTS: f64 = 18_446_744_073_709_551_616.0;
@@ -318,17 +319,19 @@ fn is_a_group_by(entry: &str) -> bool {
 
 /// Whether `entry` makes an expression read other rows than a `select` does, and than the rows of
 /// the groups of a group by: a `pivot`, an `over`, the `element` of a list, a rolling or dynamic
-/// group.
+/// group, the windows of `Expr.rolling`.
 fn is_another_context(entry: &str) -> bool {
-    matches!(entry, "Expr.over" | "LazyFrame.pivot" | "polars.element")
-        || (entry.starts_with("LazyFrame.group_by") && entry != "LazyFrame.group_by")
+    matches!(
+        entry,
+        "Expr.over" | "Expr.rolling" | "LazyFrame.pivot" | "polars.element"
+    ) || (entry.starts_with("LazyFrame.group_by") && entry != "LazyFrame.group_by")
         || entry.starts_with("LazyFrame.rolling")
 }
 
 /// Whether the document `text` calls something that makes an expression read other rows than a
 /// `select` does: a group by or a rolling step and the aggregates after it, a `pivot`, an `over`,
-/// or the `element` of a list. A count of `extend_constant` that calls more than a literal is as
-/// large as those rows make it.
+/// an `Expr.rolling` or the `element` of a list. A count of `extend_constant` that calls more than
+/// a literal is as large as those rows make it.
 #[must_use]
 pub fn changes_what_a_count_reads(text: &str) -> bool {
     calls_any(text, |entry| {

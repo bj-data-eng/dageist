@@ -27,8 +27,9 @@
 //!   check of the builders under `test-util` holds too;
 //! - the product, over the samples with replacement, of the greater of 1 and the size is more than
 //!   [`doc::MOST_GROWTH_OF_SAMPLES`];
-//! - the document groups a table by windows, and that product times the windows that
-//!   [`window_size`](crate::window_size) counts is more than [`doc::MOST_SAMPLED_IN_WINDOWS`].
+//! - the document groups a table by windows or calls `Expr.rolling`, and that product times the
+//!   windows that [`window_size`](crate::window_size) counts is more than
+//!   [`doc::MOST_SAMPLED_IN_WINDOWS`], or it cannot count them.
 //!
 //! A size is read only as one of these two forms, and every other expression is a size the guard
 //! cannot read:
@@ -353,8 +354,9 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
         }
         growth *= size.unwrap_or(1.0).max(1.0);
     }
-    // In the windows of a grouping, a row is sampled once for each window that holds it.
-    let Some(windows) = window_size::windows(&found, tables) else {
+    // In the windows of a grouping or of an expression, a row is sampled once for each window that
+    // holds it.
+    let Some(windows) = window_size::windows(&read, tables) else {
         return true;
     };
     growth > MOST_GROWTH_OF_SAMPLES

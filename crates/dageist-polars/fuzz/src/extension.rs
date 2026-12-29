@@ -5,11 +5,13 @@
 //! count is an expression, so each count of a document is read here, before the case is asked, and
 //! the case is held back where any of these holds:
 //!
+//! - the document has windows that [`window_size`](crate::window_size) cannot count, whatever the
+//!   count is;
 //! - the count writes a numeric value that Polars reads as a count `n`, where
-//!   [`doc::MOST_EXTENSION`] `< n < 2^64`, or where `n` times the windows of a grouping of the
-//!   document is past [`doc::MOST_EXTENSION`], whatever else the count does with the value. The
-//!   written value holds the case back, both in a count that calls only `polars.lit` and in one
-//!   that calls more;
+//!   [`doc::MOST_EXTENSION`] `< n < 2^64`, or where `n` times the windows of a grouping and of the
+//!   calls of `Expr.rolling` of the document is past [`doc::MOST_EXTENSION`], whatever else the
+//!   count does with the value. The written value holds the case back, both in a count that calls
+//!   only `polars.lit` and in one that calls more;
 //! - the count calls more than `polars.lit`, and the step is a `join_where`
 //!   ([`doc::reads_two_tables`]), whose predicates are evaluated on the pairs of rows of two
 //!   tables, which no count is worked out for;
@@ -26,9 +28,9 @@
 //!   alone, and the keys call no `extend_constant`, the count is read where it stands: Polars is
 //!   asked what it is in the aggregate of the same group by, one value per group, and the case is
 //!   held back if one is past the bound. Anywhere else, in an `over`, a `pivot`, the `element` of a
-//!   list, a rolling or dynamic group, or beside keys that call `extend_constant`, no count is
-//!   worked out and the case is held back, whatever the value of the count would be. A count of a
-//!   literal, a column and a cast is worth the same wherever it stands
+//!   list, a rolling or dynamic group, beside an `Expr.rolling`, or beside keys that call
+//!   `extend_constant`, no count is worked out and the case is held back, whatever the value of the
+//!   count would be. A count of a literal, a column and a cast is worth the same wherever it stands
 //!   ([`doc::is_worth_the_same_in_every_context`]) and is read as the next item says;
 //! - the count calls more than `polars.lit`, is held back by no item above, and Polars, asked what
 //!   it is alone in a `select` of the same rows, gives a value of more than that.
@@ -42,19 +44,21 @@
 //! A count in the join keys of another table, one that a connection gives the step, is read by no
 //! item above: it is safe only because the walk refuses an `extend_constant` in a join key.
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
 use dageist_editor::document::Document;
 use polars::chunked_array::cast::CastOptions;
 use polars::prelude::{DataFrame, DataType};
 use serde_json::{Value, json};
 
-use crate::ask::{self, Connected};
+use crate::ask::{self, Connected, Named};
 use crate::doc::{
     MOST_EXTENSION, PAST_COUNTS, calls_only_literals, changes_it_beyond_a_group_by,
     changes_what_a_count_reads, counts_of_extension, has_several_steps, is_past_what_is_asked,
     is_worth_the_same_in_every_context, many, numeric_values_written, reads_two_tables, step,
 };
-use crate::sample::fragments;
-use crate::{doc, panics, range_size, window_size};
+use crate::sample::{connected_names, fragments};
+use crate::{doc, panics, window_size};
 
 /// Why a case is held back for the count of an `extend_constant` it holds.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -79,7 +83,7 @@ pub fn past_what_is_asked(
     working: &DataFrame,
     connected: Connected<'_>,
 ) -> Option<Held> {
-    let windows = windows_of(text, working);
+    let windows = windows_of(text, working, connected);
     counts_of_extension(text).into_iter().find_map(|count| {
         // The count is asked once in each window of a grouping.
         let Some(windows) = windows else {
@@ -104,14 +108,22 @@ pub fn past_what_is_asked(
     })
 }
 
-/// The windows of the grouping of the document `text` on `working`, as
+/// The windows of the document `text` on `working` and on the tables that `connected` gives it, as
 /// [`window_size`](crate::window_size) counts them: 1 where it has none.
-fn windows_of(text: &str, working: &DataFrame) -> Option<f64> {
+fn windows_of(text: &str, working: &DataFrame, connected: Connected<'_>) -> Option<f64> {
     let (read, _) = fragments(text);
-    let mut found = Vec::new();
-    read.iter()
-        .for_each(|parsed| range_size::calls(parsed, &mut found));
-    window_size::windows(&found, &[working]).map(|windows| windows as f64)
+    // The windows of an `Expr.rolling` in a predicate or a key can be those of another table.
+    let others: Vec<DataFrame> = connected_names(text)
+        .iter()
+        .filter_map(
+            |name| match catch_unwind(AssertUnwindSafe(|| connected.named(name))) {
+                Ok(Some(Named::Table(table))) => Some(table),
+                _ => None,
+            },
+        )
+        .collect();
+    let tables: Vec<&DataFrame> = std::iter::once(working).chain(&others).collect();
+    window_size::windows(&read, &tables).map(|windows| windows as f64)
 }
 
 /// Whether the count `number`, asked once in each of `windows` windows, is past what is asked.

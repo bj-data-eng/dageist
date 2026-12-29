@@ -178,11 +178,10 @@ fn the_guards_of_sizes_count_an_expression_once_for_each_window() {
     };
     let table = three();
     let windows_of = |parsed: &Value| {
-        let mut found = Vec::new();
-        range_size::calls(parsed, &mut found);
+        let read = std::slice::from_ref(parsed);
         (
-            windows(&found, &[&table]),
-            dynamic_windows(&found, &[&table]),
+            windows(read, &[&table]),
+            evaluation_windows(read, &[&table]),
         )
     };
     // (100 + 10) / 10 + 2.
@@ -427,6 +426,23 @@ fn a_period_that_polars_refuses_on_a_whole_table_is_asked_there() {
         let item = length_then(vec![rolling_call("999us", offset, Some("none"))]);
         assert!(held(&selecting(vec![item]), &ms), "{offset:?}");
     }
+    // What Polars refuses there makes no window, however many rows there are: a period that is
+    // not positive, a string that is no duration and a unit of the other kind in the `offset`.
+    let past = counting(317, DataType::Int64);
+    let refused = [
+        ("1d", Some("1i")),
+        ("0i", None),
+        ("-1i", None),
+        ("1x", None),
+        ("1i", Some("1x")),
+        ("1i", Some("1d")),
+    ];
+    for (period, offset) in refused {
+        let item = length_then(vec![rolling_call(period, offset, None)]);
+        assert!(!held(&selecting(vec![item]), &past), "{period} {offset:?}");
+    }
+    let item = length_then(vec![rolling_call("999us", Some("1i"), Some("none"))]);
+    assert!(!held(&selecting(vec![item]), &ms));
 }
 
 #[test]
@@ -439,6 +455,7 @@ fn an_offset_that_takes_a_window_past_the_end_of_int64_is_held_back() {
     assert!(!held(&windowed("1i", Some("4611686018427387902i")), &table));
     assert!(held(&windowed("1i", Some("4611686018427387903i")), &table));
     assert!(held(&windowed("1i", Some("-4611686018427387903i")), &table));
+    assert!(held(&windowed("4611686018427387904i", Some("0i")), &table));
     // With no offset it is the negated period.
     assert!(!held(&windowed("2305843009213693951i", None), &table));
     assert!(held(&windowed("2305843009213693952i", None), &table));
@@ -505,6 +522,19 @@ fn an_expression_in_the_aggregates_of_a_window_grouping_is_counted_in_each_windo
         ),
     ]);
     assert!(held(&two, &three()));
+}
+
+#[test]
+fn the_rows_of_the_windows_of_an_expression_are_those_of_the_largest_table() {
+    // A connected table of 317 rows beside three rows: a call in a key of a join reads either.
+    let text = selecting(vec![windowed("1i")]);
+    let large = counting(317, DataType::Int64);
+    assert!(past_what_is_asked(&text, &[&three(), &large], &[]));
+    assert!(!past_what_is_asked(
+        &text,
+        &[&three(), &counting(316, DataType::Int64)],
+        &[]
+    ));
 }
 
 #[test]
