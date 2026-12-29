@@ -88,11 +88,12 @@ pub enum DurationUse {
     /// `Datetime`, `Duration` or `Time`. Polars reads it without a month, quarter or year and
     /// takes the absolute value of a negative one, which the engine refuses.
     Tolerance,
-    /// `LazyFrame.rolling`: the `period`, the length of each window of a `Date`, `Datetime` or
-    /// integer index. It is positive and an integer count of the time units of the index.
+    /// `LazyFrame.rolling` and `Expr.rolling`: the `period`, the length of each window of a
+    /// `Date`, `Datetime` or integer index. It is positive and an integer count of the time units
+    /// of the index.
     RollingPeriod,
-    /// `LazyFrame.rolling`: the `offset` of each window from its row, of any sign and an integer
-    /// count of the time units of the index.
+    /// `LazyFrame.rolling` and `Expr.rolling`: the `offset` of each window from its row, of any
+    /// sign and an integer count of the time units of the index.
     RollingOffset,
     /// `LazyFrame.group_by_dynamic`: the `every`, the interval between the starts of its windows.
     /// It is positive and an integer count of the time units of the index.
@@ -115,5 +116,20 @@ impl DurationUse {
     #[must_use]
     pub const fn follows_a_key(self) -> bool {
         matches!(self, Self::Window | Self::HalfLife)
+    }
+
+    /// Whether the length is read against the index column of the windows, whose dtype decides
+    /// what the string may be, and not against the value the call follows: the `period` and the
+    /// `offset` of `rolling`, and the durations of `group_by_dynamic`.
+    #[must_use]
+    pub const fn follows_an_index(self) -> bool {
+        matches!(
+            self,
+            Self::RollingPeriod
+                | Self::RollingOffset
+                | Self::DynamicEvery { .. }
+                | Self::DynamicPeriod
+                | Self::DynamicOffset
+        )
     }
 }

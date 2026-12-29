@@ -23,6 +23,17 @@ pub struct Bins {
     pub breakpoint: Option<Dtype>,
 }
 
+/// What the walk says `Expr.rolling` gives of the expression it follows, which the tables,
+/// measured on columns, do not say of every expression.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct RolledResult<'a> {
+    /// The dtype the call gives, or `None` where the walk does not tell it.
+    pub result: Option<&'a ResultDtype>,
+    /// Whether the call follows a column, as the tables measured it, so that what they say of
+    /// how an expression ends there holds.
+    pub of_a_column: bool,
+}
+
 /// What has been chosen for a call of an entry, so far as it decides what the
 /// entry gives: the dtypes of the arguments given to its expression
 /// parameters, the options set, and the dtype of the value an entry makes that
@@ -63,6 +74,8 @@ pub struct Chosen<'a> {
     /// The dtype a call that gives the values another shape gives, which the walk works out of the
     /// dimensions it is given and the dtype it follows.
     pub(super) shaped: Option<&'a ResultDtype>,
+    /// What the walk says `Expr.rolling` gives of the expression it follows.
+    pub(super) rolled: Option<RolledResult<'a>>,
     pub(super) result_length: Option<ResultLength>,
     /// The fields of the struct the call follows, where the expression knows them.
     pub(in crate::allowed) fields: Option<&'a Fields>,
@@ -236,6 +249,13 @@ impl<'a> Chosen<'a> {
     #[must_use]
     pub(crate) const fn shaped(mut self, result: Option<&'a ResultDtype>) -> Self {
         self.shaped = result;
+        self
+    }
+
+    /// What the walk says `Expr.rolling` gives of the expression it follows.
+    #[must_use]
+    pub(crate) const fn rolled(mut self, rolled: Option<RolledResult<'a>>) -> Self {
+        self.rolled = rolled;
         self
     }
 

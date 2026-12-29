@@ -3312,6 +3312,25 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.rolling"),
+        family: Family::Window,
+        accepts: ANY,
+        parameters: &[
+            // Python reads an expression too, which Polars broadcasts where it is a scalar, so
+            // that every row is in every window, and which the engine does not offer.
+            required("index_column", Kind::Column, Shape::One),
+            required("period", Kind::Duration, Shape::One)
+                .keyword_only()
+                .holding_a_duration_string(DurationUse::RollingPeriod),
+            optional("offset", Kind::Duration, Shape::One, "None")
+                .keyword_only()
+                .holding_a_duration_string(DurationUse::RollingOffset),
+            CLOSED_WINDOW,
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.rolling_kurtosis"),
         family: Family::Rolling,
         accepts: NUMERIC,

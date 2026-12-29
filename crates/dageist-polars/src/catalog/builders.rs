@@ -693,6 +693,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.rle", Build::Expression(unary::rle)),
     ("Expr.rle_id", Build::Expression(unary::rle_id)),
     (
+        "Expr.rolling",
+        Build::Expression(groups::rolling_expression),
+    ),
+    (
         "Expr.rolling_kurtosis",
         Build::Expression(rolling::rolling_kurtosis),
     ),

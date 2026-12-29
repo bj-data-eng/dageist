@@ -53,6 +53,7 @@ pub(crate) use fields::column_at;
 pub use fields::{DuplicateFieldName, Field, Fields, StructArgument};
 pub use literal::Literal;
 pub use literal_reading::{LiteralTarget, MAX_SAFE_INTEGER, Read, Unread, read_literal};
+pub(crate) use offers::chosen::RolledResult;
 pub use offers::chosen::{Bins, Chosen};
 pub use offers::insertion_point::{After, ConditionState, InsertionPoint};
 pub use offers::literals_without_dtype::refusal_parts;

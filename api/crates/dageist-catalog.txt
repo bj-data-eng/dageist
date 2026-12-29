@@ -1109,6 +1109,7 @@ pub const fn dageist_catalog::Parameter::takes_none(&self) -> bool
 pub const fn dageist_catalog::Parameter::unread_dtypes(&self) -> &'static [dageist_catalog::UnreadDtype]
 pub const fn dageist_catalog::Parameter::variadic(&self) -> core::option::Option<dageist_catalog::Variadic>
 pub const fn dageist_catalog::Parameter::writes(&self) -> dageist_catalog::Writes
+pub const dageist_catalog::EXPR_ROLLING: &str
 pub trait dageist_catalog::ArgumentValue: core::marker::Sized
 pub fn dageist_catalog::ArgumentValue::is_null(&self) -> bool
 pub fn dageist_catalog::ArgumentValue::view(&self) -> dageist_catalog::ArgumentView<'_, Self>

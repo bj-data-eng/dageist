@@ -1,6 +1,7 @@
-//! The window groupings `rolling` and `group_by_dynamic`, built through the catalogue's own
-//! functions and executed on a table small enough to write the answer by hand, as Python's
-//! documentation of each call gives it. The released Python Polars gives the same values.
+//! The window groupings `rolling` and `group_by_dynamic`, and the windows of `Expr.rolling`,
+//! built through the catalogue's own functions and executed on a table small enough to write the
+//! answer by hand, as Python's documentation of each call gives it. The released Python Polars
+//! gives the same values.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -906,4 +907,126 @@ fn each_call_that_decides_a_number_of_values_is_refused_where_it_gives_another_t
             }
         }
     }
+}
+
+/// Four rows of two groups that alternate: the index `t` of 0 to 3, the values `v` of 1, 2, 4
+/// and 8, and the key `g` of `a`, `b`, `a`, `b`.
+fn grouped_table() -> LazyFrame {
+    df!("t" => [0_i64, 1, 2, 3], "v" => [1_i64, 2, 4, 8], "g" => ["a", "b", "a", "b"])
+        .expect("a table")
+        .lazy()
+}
+
+/// `Expr.rolling` of `receiver` over the index `t`, given `given`.
+fn rolling_of(receiver: Expr, given: Vec<(&str, Argument)>) -> Result<Expr, BuildError> {
+    crate::startup::ensure();
+    let mut given = given;
+    given.push(("index_column", Argument::Columns(vec!["t".to_owned()])));
+    method("Expr.rolling", receiver, &arguments("Expr.rolling", given))
+}
+
+/// The sums of `v` over the windows of `Expr.rolling` given `given`, in a `select`, in an `over`
+/// of `g` and in the `agg` of a group by of `g`, the rows of each group in the order of the groups.
+fn summed_by_rows(given: impl Fn() -> Vec<(&'static str, Argument)>) -> [Vec<i64>; 3] {
+    let windowed = || rolling_of(col("v").sum(), given()).expect("an expression");
+    let selected = run(grouped_table().select([windowed()]));
+    let over = run(grouped_table().select([windowed().over([col("g")]).expect("a window")]));
+    let grouped = run(grouped_table()
+        .group_by_stable([col("g")])
+        .agg([windowed()])
+        .explode(
+            cols(["v"]),
+            polars::prelude::ExplodeOptions {
+                empty_as_null: false,
+                keep_nulls: false,
+            },
+        ));
+    [&selected, &over, &grouped].map(|frame| integers(frame, "v"))
+}
+
+#[test]
+fn a_rolling_expression_sums_each_side_of_closed_in_a_select_an_over_and_an_agg() {
+    // The window of a row at `t` is `(t - 3, t]`. In a select it holds the rows from `t - 2` to
+    // `t`: 0; 0, 1; 0, 1, 2; 1, 2, 3. In `over` and `agg`, only those of the row's group:
+    // `a` holds the rows 0 and 2, `b` the rows 1 and 3. `agg` gives the values of `a`, then of
+    // `b`.
+    let right = || vec![("period", duration("3i"))];
+    assert_eq!(
+        summed_by_rows(right),
+        [vec![1, 3, 7, 14], vec![1, 2, 5, 10], vec![1, 5, 2, 10]]
+    );
+    // `[t - 3, t)`: the row itself is out, and the row three before it is in.
+    let left = || vec![("period", duration("3i")), ("closed", choice("left"))];
+    assert_eq!(
+        summed_by_rows(left),
+        [vec![0, 1, 3, 7], vec![0, 0, 1, 2], vec![0, 1, 0, 2]]
+    );
+    // `[t - 3, t]`: both.
+    let both = || vec![("period", duration("3i")), ("closed", choice("both"))];
+    assert_eq!(
+        summed_by_rows(both),
+        [vec![1, 3, 7, 15], vec![1, 2, 5, 10], vec![1, 5, 2, 10]]
+    );
+    // `(t - 3, t)`: neither.
+    let neither = || vec![("period", duration("3i")), ("closed", choice("none"))];
+    assert_eq!(
+        summed_by_rows(neither),
+        [vec![0, 1, 3, 6], vec![0, 0, 1, 2], vec![0, 1, 0, 2]]
+    );
+}
+
+#[test]
+fn a_rolling_expression_places_each_window_at_its_offset_from_the_row() {
+    // `(t, t + 2]`: the two rows after the row.
+    let after = || vec![("period", duration("2i")), ("offset", duration("0i"))];
+    assert_eq!(
+        summed_by_rows(after),
+        [vec![6, 12, 8, 0], vec![4, 8, 0, 0], vec![4, 0, 8, 0]]
+    );
+    // `(t - 1, t + 1]`: the row and the one after it.
+    let around = || vec![("period", duration("2i")), ("offset", duration("-1i"))];
+    assert_eq!(
+        summed_by_rows(around),
+        [vec![3, 6, 12, 8], vec![1, 2, 4, 8], vec![1, 4, 2, 8]]
+    );
+}
+
+#[test]
+fn a_rolling_expression_of_a_column_gives_the_values_of_each_window() {
+    let listed = rolling_of(col("v"), vec![("period", duration("2i"))]).expect("an expression");
+    let frame = run(grouped_table().select([listed]));
+    let column = frame.column("v").expect("a column").list().expect("a list");
+    let windows: Vec<Series> = (0..column.len())
+        .map(|row| {
+            column
+                .get_as_series(row)
+                .expect("a window")
+                .with_name("".into())
+        })
+        .collect();
+    let expected = [vec![1_i64], vec![1, 2], vec![2, 4], vec![4, 8]]
+        .map(|values| Series::new("".into(), values));
+    assert_eq!(windows.len(), expected.len());
+    for (window, values) in windows.iter().zip(&expected) {
+        assert!(window.equals(values), "{window:?} {values:?}");
+    }
+}
+
+#[test]
+fn a_rolling_expression_with_no_offset_takes_the_negated_period_as_python_does() {
+    // Python gives `-+2i`, which Polars refuses as it parses it.
+    let refused = rolling_of(col("v"), vec![("period", duration("+2i"))])
+        .map(drop)
+        .expect_err("an offset Polars does not parse");
+    assert!(
+        refused.to_string().contains("only a single plus sign"),
+        "{refused}"
+    );
+    let too_long = rolling_of(
+        col("v"),
+        vec![("period", duration("99999999999999999999d"))],
+    )
+    .map(drop)
+    .expect_err("amounts past an i64");
+    assert!(too_long.to_string().contains("2^63 - 1"), "{too_long}");
 }

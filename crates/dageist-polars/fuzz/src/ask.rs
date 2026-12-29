@@ -954,9 +954,16 @@ impl<'a> Asking<'a> {
         for (at, method) in expression.methods().iter().enumerate() {
             self.path.push(Segment::Method(at));
             // A duration literal is a duration string where the call takes it so, and is asked of
-            // Polars for the `Datetime` or `Date` it is applied to.
+            // Polars for the `Datetime` or `Date` it is applied to. The `period` and the `offset`
+            // of `Expr.rolling` are read against its index column, and Polars is asked of them as
+            // the call runs, as it is of those of a step that groups by windows.
             let durations = durations_of(method);
-            if durations.iter().any(|(.., using)| !using.follows_a_key()) {
+            let follows_the_value =
+                |using: DurationUse| !using.follows_a_key() && !using.follows_an_index();
+            if durations
+                .iter()
+                .any(|(.., using)| follows_the_value(*using))
+            {
                 let temporal = match self.resolve(&state, from_element) {
                     Some(Said::Dtype(dtype @ (DataType::Datetime(..) | DataType::Date), ..)) => {
                         dtype
@@ -964,7 +971,7 @@ impl<'a> Asking<'a> {
                     _ => any_datetime(),
                 };
                 for &(parameter, text, using) in &durations {
-                    if using.follows_a_key() {
+                    if !follows_the_value(using) {
                         continue;
                     }
                     if let Err(error) = check_duration(text, using, &temporal) {

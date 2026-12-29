@@ -47,6 +47,21 @@ pub(super) fn rolling(frame: LazyFrame, arguments: &Arguments) -> Result<LazyGro
     }))
 }
 
+/// Python's `Expr.rolling`: the expression aggregated over one window for each row of the
+/// `index_column`, of length `period` at `offset` from the row, the columns of the windows being
+/// those Python's `rolling` of a table gives. As Python does, an `offset` that is not given is the
+/// negated `period`, and the binding reads `closed` before it parses `period` and then `offset`.
+pub(super) fn rolling_expression(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let index = index_column(arguments)?;
+    let period = arguments.duration("period")?;
+    let offset = match arguments.get("offset") {
+        None => negated_duration(&period),
+        Some(_) => arguments.duration("offset")?,
+    };
+    let closed_window = closed(arguments, "right")?;
+    Ok(expr.rolling(index, duration(&period)?, duration(&offset)?, closed_window))
+}
+
 /// Python's `group_by_dynamic`: windows of `period` at each `every` of the `index_column`, placed
 /// by `start_by` and `offset`, grouped by the keys of `group_by` as well. As Python does, a
 /// `period` that is not given is `every` and an `offset` is zero. The binding reads the words of

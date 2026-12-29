@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 97 grid files with 592 grids. The engine worker judges the cells of 535 of them.
+The folder has 98 grid files with 604 grids. The engine worker judges the cells of 547 of them.
 
 ## Grid files
 
@@ -27,6 +27,7 @@ The folder has 97 grid files with 592 grids. The engine worker judges the cells 
 | [`empty_table.rs`](../../crates/dageist-polars/fuzz/tests/grids/empty_table.rs) | 3 | Yes | The grids of this file hold `LazyFrame.select` on an empty table to Polars: the table of no column and no row that `pl.LazyFrame()` gives, which a query that starts empty runs on. They check that the walk and Polars both allow or both refuse the step of each cell, run its rows, and compare the name and the dtype of each expression. |
 | [`ewm.rs`](../../crates/dageist-polars/fuzz/tests/grids/ewm.rs) | 6 | Yes | The grids of this file hold the exponentially weighted methods of `Expr` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`explode_elements.rs`](../../crates/dageist-polars/fuzz/tests/grids/explode_elements.rs) | 5 | Yes | The grids of this file hold `Expr.explode`, `Expr.list.explode` and `Expr.arr.explode` to Polars. These methods give each element of a `List` or an `Array` as a value of its own. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`expression_rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/expression_rolling.rs) | 12 | Yes | The grids of this file hold to Polars `Expr.rolling`, which aggregates an expression over one window for each row of an index column. They check that the walk and Polars both allow or both refuse the step of each cell, in each of Polars' engines, and that where the walk says a dtype, Polars plans it. |
 | [`floor_division.rs`](../../crates/dageist-polars/fuzz/tests/grids/floor_division.rs) | 1 | Yes | The grid of this file asks about a floor division and a division that rounds toward zero, each by a null. The receivers are a numeric literal without an explicit dtype, whose dtype Polars keeps dynamic, and every other receiver beside it. |
 | [`frame_aggregates.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs) | 9 | Yes | The grids of this file hold the ten frame aggregates to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`frame_fills.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) | 11 | Yes | The grids of this file hold the frame steps `LazyFrame.shift`, `fill_null`, `clear` and `unique` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
@@ -216,6 +217,18 @@ The folder has 97 grid files with 592 grids. The engine worker judges the cells 
 | `explode-elements-calls-after` | [`explode_elements.rs`](../../crates/dageist-polars/fuzz/tests/grids/explode_elements.rs) | Yes |
 | `explode-elements-contexts` | [`explode_elements.rs`](../../crates/dageist-polars/fuzz/tests/grids/explode_elements.rs) | Yes |
 | `explode-elements-receivers` | [`explode_elements.rs`](../../crates/dageist-polars/fuzz/tests/grids/explode_elements.rs) | Yes |
+| `expression-rolling-beside-a-literal` | [`expression_rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/expression_rolling.rs) | Yes |
+| `expression-rolling-conditions` | [`expression_rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/expression_rolling.rs) | Yes |
+| `expression-rolling-contexts` | [`expression_rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/expression_rolling.rs) | Yes |
+| `expression-rolling-dtypes` | [`expression_rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/expression_rolling.rs) | Yes |
+| `expression-rolling-durations` | [`expression_rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/expression_rolling.rs) | Yes |
+| `expression-rolling-further-contexts` | [`expression_rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/expression_rolling.rs) | Yes |
+| `expression-rolling-index` | [`expression_rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/expression_rolling.rs) | Yes |
+| `expression-rolling-literals` | [`expression_rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/expression_rolling.rs) | Yes |
+| `expression-rolling-options` | [`expression_rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/expression_rolling.rs) | Yes |
+| `expression-rolling-order` | [`expression_rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/expression_rolling.rs) | Yes |
+| `expression-rolling-receivers` | [`expression_rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/expression_rolling.rs) | Yes |
+| `expression-rolling-roots` | [`expression_rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/expression_rolling.rs) | Yes |
 | `floor-division-by-a-null` | [`floor_division.rs`](../../crates/dageist-polars/fuzz/tests/grids/floor_division.rs) | Yes |
 | `frame-aggregates` | [`frame_aggregates.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs) | Yes |
 | `frame-aggregates-after` | [`frame_aggregates.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs) | Yes |

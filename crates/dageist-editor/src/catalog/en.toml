@@ -6098,6 +6098,32 @@ hint = "number of non-null values in the window before a result is computed"
 name = "center"
 hint = "set the labels at the center of the window"
 
+[entries."Expr.rolling"]
+name = "rolling"
+hint = "expression computed over one window of the rows for each row, by an index column that must be sorted"
+
+[entries."Expr.rolling".parameters.index_column]
+name = "index_column"
+hint = "Date, Datetime, Int32, Int64, UInt32 or UInt64 column the windows are over, sorted ascending, within each group inside a group_by or over"
+
+[entries."Expr.rolling".parameters.period]
+name = "period"
+hint = "length of each window, as a duration string such as 2d, or 3i of an integer index_column"
+
+[entries."Expr.rolling".parameters.offset]
+name = "offset"
+hint = "offset of each window from its row; -period where it is not given"
+
+[entries."Expr.rolling".parameters.closed]
+name = "closed"
+hint = "which sides of each window are closed (inclusive)"
+
+[entries."Expr.rolling".parameters.closed.choices]
+both = "both"
+left = "left"
+right = "right"
+none = "none"
+
 [entries."Expr.rolling_kurtosis"]
 name = "rolling_kurtosis"
 hint = "rolling kurtosis over a fixed-size window"

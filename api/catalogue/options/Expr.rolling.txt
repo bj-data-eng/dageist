@@ -1,0 +1,5 @@
+= measured
+* | closed=both | allowed List({R}) many
+* | closed=left | allowed List({R}) many
+* | closed=none | allowed List({R}) many
+* | closed=right | allowed List({R}) many

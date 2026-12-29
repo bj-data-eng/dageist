@@ -275,6 +275,10 @@ pub(super) fn in_polars_words(
             )));
         }
         for (_, text, using) in chosen.durations {
+            // The walk asks the durations of `Expr.rolling` on the dtype of the index column.
+            if using.follows_an_index() {
+                continue;
+            }
             // The duration of a window follows the key it is given, not the value the call follows.
             let on = if using.follows_a_key() {
                 match key_of_a_window(chosen) {

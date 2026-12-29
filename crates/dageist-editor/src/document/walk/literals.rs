@@ -8,7 +8,7 @@ use dageist_catalog::allowed::{
     Context, ListElement, LiteralWithoutDtype, Outer, Receiver, Representative, ResultDtype,
     ResultLength, is_numeric, list_literal_dtype, operand_adapts, receiver_beside,
 };
-use dageist_catalog::{Applies, Entry, Kind, Role};
+use dageist_catalog::{Applies, EXPR_ROLLING, Entry, Kind, Role};
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
 use dageist_engine_contract::{Call, DocumentDtype, Dtype, EngineError, Scalar, Value};
 
@@ -92,7 +92,8 @@ pub(super) fn widens(
             ..
         }
     );
-    widens_here || (before && many)
+    // `Expr.rolling` gives a value for each row of its own.
+    widens_here || (before && many && entry.id().as_str() != EXPR_ROLLING)
 }
 
 /// The dtype of a list literal, `polars.lit` of a list, or the rule that refuses it with Python's
@@ -453,6 +454,11 @@ pub(super) fn dynamic_after(
     let result = allowance
         .and_then(allowed::Allowance::result)
         .and_then(ResultDtype::class);
+    // `Expr.rolling` keeps a literal dynamic where it gives the literal and no `List` of it, which
+    // the tables, measured on columns, do not say.
+    if entry.id().as_str() == EXPR_ROLLING {
+        return Ok(keeps_the_class(result, receiver));
+    }
     // Where the walk cannot ask the call, because the dtype of what it follows or of what it gives
     // is not known, as it does not know that of a condition of a dynamic literal and another value
     // or of a field read from a struct that holds one, what the tables say of the call for every

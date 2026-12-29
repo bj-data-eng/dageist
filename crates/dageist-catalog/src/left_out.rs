@@ -203,9 +203,14 @@ pub fn left_out() -> &'static [LeftOut] {
 //   an expression. The catalogue takes the name: an expression needs a `with_columns` step before.
 //   An expression there waits for a parameter that holds one, as Polars panics on a pattern or a
 //   missing column in it while it builds the step.
-// - `period` and `offset` of `LazyFrame.rolling`, and `every`, `period` and `offset` of
-//   `group_by_dynamic`, take in Python a duration string or a `timedelta`. The catalogue takes the
-//   duration string, which says the same; a `timedelta` waits for a parameter that holds one.
+// - `index_column` of `Expr.rolling` takes in Python a column name or an expression. The catalogue
+//   takes the name. Polars broadcasts a scalar expression there, so that every row is in every
+//   window, and gives wrong values in a group for an expression that moves values, with no error
+//   for either. An expression there waits for a parameter that holds one and for those checks.
+// - `period` and `offset` of `LazyFrame.rolling` and `Expr.rolling`, and `every`, `period` and
+//   `offset` of `group_by_dynamic`, take in Python a duration string or a `timedelta`. The
+//   catalogue takes the duration string, which says the same; a `timedelta` waits for a parameter
+//   that holds one.
 // - `intervals` of `Expr.bin_intervals` takes in Python a `Series`, and a list of values of any
 //   dtype. The catalogue takes a list literal of numbers, strings, Booleans and nulls: a date or a
 //   time as a breakpoint waits for a way to write one in a list.
@@ -306,7 +311,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.pipe", Reason::TakesPythonFunction),
     LeftOut::new("Expr.pipe_with_dtype", Reason::TakesPythonFunction),
     LeftOut::new("Expr.qcut", Reason::Deprecated),
-    LeftOut::new("Expr.rolling", Reason::NotYetCatalogued),
     LeftOut::new("Expr.rolling_map", Reason::TakesPythonFunction),
     LeftOut::new("Expr.struct.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.with_fields", Reason::NotYetCatalogued),

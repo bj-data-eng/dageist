@@ -286,6 +286,13 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 Kind::Value(ValueType::Integer) => Argument::Integer(2),
                 // The name of a field of the struct of the sample: its first.
                 Kind::Field => Argument::Field("x".to_owned()),
+                // The windows of `rolling`: of two integers of `i`, which is sorted.
+                Kind::Column if entry.id().as_str() == "Expr.rolling" => {
+                    Argument::Columns(vec!["i".to_owned()])
+                }
+                Kind::Duration if entry.id().as_str() == "Expr.rolling" => {
+                    Argument::Duration("2i".to_owned())
+                }
                 // `exclude`'s `columns`: a name the sample lacks, which leaves what it follows.
                 Kind::Column => Argument::Columns(vec!["zz".to_owned()]),
                 // The names that a struct of two fields, and a list of two values, are given.

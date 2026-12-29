@@ -4,7 +4,7 @@
 //! engines, the rows of the table and the Booleans given for each key.
 
 use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
-use dageist_catalog::{Applies, Entry, Kind, Parameter, Role, ValueType};
+use dageist_catalog::{Applies, EXPR_ROLLING, Entry, Kind, Parameter, Role, ValueType};
 use dageist_editor::allowed::{self, After, Chosen, InsertionPoint};
 use dageist_engine_contract::DocumentDtype;
 use dageist_fuzz::grid::{Choices, Scale};
@@ -237,8 +237,28 @@ fn takes_a_list_of_strings(entry: &Entry, param: &Parameter) -> bool {
     )
 }
 
+/// The index column of the world that a call of `Expr.rolling` is given where a grid does not
+/// vary it: the helper `m`, integers all different, sorted and with no null.
+pub const ROLLING_INDEX: &str = "m";
+
+/// What a needed parameter of `Expr.rolling` is given where a grid does not vary it: the sorted
+/// integer column [`ROLLING_INDEX`] as the index, whatever the expression follows, and a window of
+/// two of its integers. `None` for another entry.
+#[must_use]
+pub fn rolled_filler(entry: &Entry, param: &Parameter) -> Option<Value> {
+    if entry.id().as_str() != EXPR_ROLLING {
+        return None;
+    }
+    match param.kind() {
+        Kind::Column => Some(doc::columns(&[ROLLING_INDEX])),
+        Kind::Duration => Some(json!({ "duration": "2i" })),
+        _ => None,
+    }
+}
+
 /// What `entry`'s needed parameter is given, as [`filler`] gives it, except that a method of the
-/// `list` and `arr` namespaces is given a literal of the column's inner dtype.
+/// `list` and `arr` namespaces is given a literal of the column's inner dtype, and `Expr.rolling`
+/// what [`rolled_filler`] gives.
 ///
 /// # Errors
 ///
@@ -248,6 +268,9 @@ pub fn filler_of(
     param: &Parameter,
     column: Option<&Column>,
 ) -> Result<Value, String> {
+    if let Some(value) = rolled_filler(entry, param) {
+        return Ok(value);
+    }
     let nested_value = takes_only_nested(entry)
         && matches!(param.kind(), Kind::Expression(_))
         && !param.role().is_a_count()
@@ -755,7 +778,11 @@ pub fn settings(entry: &'static Entry, column: Option<&Column>) -> Result<Vec<Se
         .iter()
         .filter(|parameter| parameter.is_needed())
     {
-        base.insert(parameter.name().to_owned(), filler(parameter, column)?);
+        let value = match rolled_filler(entry, parameter) {
+            Some(value) => value,
+            None => filler(parameter, column)?,
+        };
+        base.insert(parameter.name().to_owned(), value);
     }
     let mut settings = vec![Setting {
         label: "defaults".to_owned(),

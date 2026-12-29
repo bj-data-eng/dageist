@@ -63,7 +63,7 @@ use super::group;
 const ROLLING: &str = "LazyFrame.rolling";
 const DYNAMIC: &str = "LazyFrame.group_by_dynamic";
 
-fn duration(text: &str) -> Value {
+pub(super) fn duration(text: &str) -> Value {
     json!({ "duration": text })
 }
 
@@ -72,7 +72,7 @@ fn index_column() -> Value {
 }
 
 /// The duration of `units` of an index of `dtype`: `i` for an integer and `d` for any other.
-fn units(dtype: &DataType, amount: &str) -> String {
+pub(super) fn units(dtype: &DataType, amount: &str) -> String {
     if dtype.is_integer() {
         format!("{amount}i")
     } else {
@@ -91,13 +91,13 @@ fn arguments(mut given: Value, keys: Vec<Value>) -> Value {
 }
 
 /// The call that finishes a grouping: `agg` of each of `aggs`, given by position.
-fn agg(aggs: Vec<Value>) -> Value {
+pub(super) fn agg(aggs: Vec<Value>) -> Value {
     call("LazyGroupBy.agg", json!({ "aggs": many(aggs) }))
 }
 
 /// `values` of the dtype `dtype`: integers cast to it, those of a `Datetime` as dates first, whose
 /// units are days.
-fn of_dtype(values: &[Option<i64>], dtype: &DataType) -> Result<Series, String> {
+pub(super) fn of_dtype(values: &[Option<i64>], dtype: &DataType) -> Result<Series, String> {
     let series = Series::new("i".into(), values);
     let series = match dtype {
         DataType::Datetime(..) => series
@@ -110,7 +110,7 @@ fn of_dtype(values: &[Option<i64>], dtype: &DataType) -> Result<Series, String> 
 
 /// The table of the index `index`, a column `v` of one value for each row and a key `g` of two
 /// groups.
-fn table(index: Series) -> Result<DataFrame, String> {
+pub(super) fn table(index: Series) -> Result<DataFrame, String> {
     let rows = index.len();
     let value = |at: usize| i64::try_from(at).map_or(0, |at| (at + 1) * 10);
     let values = Series::new("v".into(), (0..rows).map(value).collect::<Vec<_>>());
@@ -148,7 +148,7 @@ fn rolled(
 }
 
 /// Polars' two engines, which the one Polars picks for a query is one of.
-fn both_engines() -> Choices<Engine> {
+pub(super) fn both_engines() -> Choices<Engine> {
     axes::engines().keep_unless(|_, engine| {
         matches!(engine, Engine::Auto).then(|| {
             "Polars picks one of the two engines the grid asks, the streaming engine for a query"
@@ -157,7 +157,7 @@ fn both_engines() -> Choices<Engine> {
     })
 }
 
-fn question(engine: Engine) -> Question {
+pub(super) fn question(engine: Engine) -> Question {
     Question::any_refusal().at(Depth::Execution).on(engine)
 }
 
@@ -165,14 +165,14 @@ fn question(engine: Engine) -> Question {
 // The dtype of the index
 
 #[derive(Clone, Copy, Default, PartialEq)]
-enum Rows {
+pub(super) enum Rows {
     #[default]
     Three,
     One,
     None,
 }
 
-fn rows_axis() -> Choices<Rows> {
+pub(super) fn rows_axis() -> Choices<Rows> {
     Choices::of(
         "rows",
         [
@@ -183,7 +183,7 @@ fn rows_axis() -> Choices<Rows> {
     )
 }
 
-fn rows_of(frame: DataFrame, rows: Rows) -> DataFrame {
+pub(super) fn rows_of(frame: DataFrame, rows: Rows) -> DataFrame {
     match rows {
         Rows::Three => frame,
         Rows::One => frame.head(Some(1)),
@@ -202,7 +202,7 @@ struct Indexed {
 
 /// The index of the column's dtype: three sorted values made from integers where they can be, and
 /// the values of the world's column otherwise.
-fn index_of(column: &Column) -> Result<Series, String> {
+pub(super) fn index_of(column: &Column) -> Result<Series, String> {
     let made = match column.dtype {
         DataType::List(_) | DataType::Array(..) | DataType::Struct(_) => None,
         _ => of_dtype(&[Some(0), Some(1), Some(3)], &column.dtype).ok(),
@@ -264,11 +264,11 @@ fn an_index_of_every_dtype_is_what_polars_says() {
 
 /// An index of one dtype and time unit, of three values one time unit apart.
 #[derive(Clone)]
-struct Index {
-    dtype: DataType,
+pub(super) struct Index {
+    pub(super) dtype: DataType,
 }
 
-fn index_dtypes() -> Choices<Index> {
+pub(super) fn index_dtypes() -> Choices<Index> {
     let zone = |name: &str| {
         TimeZone::opt_try_new(Some(name))
             .expect("a zone Polars reads")
@@ -308,7 +308,7 @@ fn index_dtypes() -> Choices<Index> {
 }
 
 /// The index of `dtype` of the physical values 0, 1 and 2, one time unit apart.
-fn close_index(dtype: &DataType) -> Result<DataFrame, String> {
+pub(super) fn close_index(dtype: &DataType) -> Result<DataFrame, String> {
     let index = Series::new("i".into(), [0_i64, 1, 2])
         .cast(dtype)
         .map_err(|error| error.to_string())?;
@@ -317,7 +317,7 @@ fn close_index(dtype: &DataType) -> Result<DataFrame, String> {
 
 /// The labels of the integer indexes and of the temporal ones.
 const INTEGER_INDEXES: [&str; 4] = ["Int32", "Int64", "UInt32", "UInt64"];
-const TEMPORAL_INDEXES: [&str; 6] = [
+pub(super) const TEMPORAL_INDEXES: [&str; 6] = [
     "Date",
     "Datetime(ms)",
     "Datetime(us)",
@@ -328,7 +328,7 @@ const TEMPORAL_INDEXES: [&str; 6] = [
 
 /// The duration strings of the grids: each sign, zero, below one time unit, one unit of each
 /// kind, mixed units, amounts too large and strings that are no duration.
-const DURATIONS: &[&str] = &[
+pub(super) const DURATIONS: &[&str] = &[
     "",
     "0i",
     "0ns",
@@ -377,7 +377,7 @@ const DURATIONS: &[&str] = &[
     "--1d",
 ];
 
-fn durations_axis() -> Choices<&'static str> {
+pub(super) fn durations_axis() -> Choices<&'static str> {
     Choices::of(
         "duration",
         DURATIONS.iter().map(|text| (format!("\"{text}\""), *text)),
@@ -516,7 +516,10 @@ struct Optioned {
     engine: Option<Engine>,
 }
 
-fn optional_words(name: &'static str, words: &[&'static str]) -> Choices<Option<&'static str>> {
+pub(super) fn optional_words(
+    name: &'static str,
+    words: &[&'static str],
+) -> Choices<Option<&'static str>> {
     Choices::of(
         name,
         std::iter::once(("omitted".to_owned(), None))
@@ -524,7 +527,7 @@ fn optional_words(name: &'static str, words: &[&'static str]) -> Choices<Option<
     )
 }
 
-fn option_indexes() -> Choices<Index> {
+pub(super) fn option_indexes() -> Choices<Index> {
     index_dtypes().keep_unless(|label, _| {
         (!matches!(label, "Int64" | "Date" | "Datetime(ms)"))
             .then(|| "the grid of the durations crosses every dtype of an index".to_owned())
@@ -587,9 +590,9 @@ fn every_option_of_rolling_is_what_polars_says() {
 // The data of the index
 
 #[derive(Clone, Copy)]
-struct Order(&'static [Option<i64>]);
+pub(super) struct Order(pub(super) &'static [Option<i64>]);
 
-fn orders() -> Choices<Order> {
+pub(super) fn orders() -> Choices<Order> {
     Choices::of(
         "data",
         [

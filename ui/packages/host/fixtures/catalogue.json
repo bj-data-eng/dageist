@@ -10552,6 +10552,116 @@
       "parameters": []
     },
     {
+      "id": "Expr.rolling",
+      "applies": "expression",
+      "grouped": null,
+      "family": "window",
+      "name": "rolling",
+      "hint": "expression computed over one window of the rows for each row, by an index column that must be sorted",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "index_column",
+          "shown": "index_column",
+          "hint": "Date, Datetime, Int32, Int64, UInt32 or UInt64 column the windows are over, sorted ascending, within each group inside a group_by or over",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        },
+        {
+          "name": "period",
+          "shown": "period",
+          "hint": "length of each window, as a duration string such as 2d, or 3i of an integer index_column",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "offset",
+          "shown": "offset",
+          "hint": "offset of each window from its row; -period where it is not given",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "pythonNone"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        },
+        {
+          "name": "closed",
+          "shown": "closed",
+          "hint": "which sides of each window are closed (inclusive)",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "both",
+                "shown": "both"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "string",
+            "value": "right"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "right"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.rolling_kurtosis",
       "applies": "expression",
       "grouped": null,

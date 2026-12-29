@@ -368,10 +368,11 @@ pub enum Rule {
     /// refuses with words of its own, also takes a list of one Boolean for any count of columns.
     KeyFlagsAreOneForEachKey,
     /// A join's own key, and the key of a window in what a group by evaluates in `agg` or `having`
-    /// (what the window groups by, and what it orders by), is elementwise: it holds no aggregation
-    /// beside a column, no column compared with a null, no comparison of missing values of an
-    /// integer column with a float literal or an integer literal its dtype cannot hold, as Polars
-    /// reads the literal, and no replacement of values that are not literals.
+    /// (what the window groups by, and what it orders by), is elementwise: it holds no
+    /// `Expr.rolling`, no aggregation beside a column, no column compared with a null, no
+    /// comparison of missing values of an integer column with a float literal or an integer
+    /// literal its dtype cannot hold, as Polars reads the literal, and no replacement of values
+    /// that are not literals.
     KeyIsElementwise,
     /// The `by` key of `ewm_mean_by`, `ewm_sum_by` and `interpolate_by` is as long as the
     /// expression the method is applied to: Polars refuses a key of one value beside many values,
@@ -1019,14 +1020,17 @@ pub enum Rule {
     /// it refuses the rows of a file that has one, or gives it as null in a `List` beside
     /// `ignore_errors`, which also casts a number in a `List` into either.
     ReaderReadsTheDtype,
-    /// `index_column` of `rolling` and `group_by_dynamic` names one column of the table. Polars
-    /// panics on a pattern there as it builds the step, and refuses a name that the table lacks
-    /// at schema resolution, in the in-memory and the streaming engine.
+    /// `index_column` of `rolling`, `group_by_dynamic` and `Expr.rolling` names one column of the
+    /// table. Polars panics on a pattern there as it builds `rolling` or `group_by_dynamic`, and
+    /// refuses a name that the table lacks. `Expr.rolling` in a `select` refuses such a name too,
+    /// and takes some patterns, such as one that matches one column, which the rule refuses.
     WindowIndexIsAColumn,
-    /// The index column of `rolling` and `group_by_dynamic` is a `Date`, a `Datetime`, an `Int32`
-    /// or an `Int64`, and that of `rolling` also a `UInt32` or a `UInt64`. Polars refuses another
-    /// dtype at execution, whether the table has rows or not, in the in-memory and the streaming
-    /// engine.
+    /// The index column of `rolling`, `group_by_dynamic` and `Expr.rolling` is a `Date`, a
+    /// `Datetime`, an `Int32` or an `Int64`, and that of `rolling` and `Expr.rolling` also a
+    /// `UInt32` or a `UInt64`. Polars refuses another dtype, such as a `String`, at execution:
+    /// for `rolling` and `group_by_dynamic` with rows and with none, and for `Expr.rolling` in a
+    /// `select`. `Expr.rolling` can take one on a table of no rows, such as in `over`, which the
+    /// rule refuses.
     WindowIndexIsADateOrInteger,
     /// Each key of `group_by` beside the index of a window grouping gives one value for each row.
     /// Polars does not broadcast these keys: on a table with rows a scalar key or a key of

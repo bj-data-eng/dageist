@@ -91,6 +91,7 @@ use super::integers::{integer_value, is_a_replacement};
 use super::literals::cast_literal;
 use super::nulls::is_a_null_literal_without_dtype;
 use super::selection::is_a_value_of_named_columns;
+use super::windows::is_rolling;
 use super::{Operand, Taken, WalkRefusal, Walker};
 use crate::allowed;
 use crate::document::model::admitted_entry;
@@ -238,6 +239,10 @@ impl Walker<'_> {
         offered: &allowed::Allowance,
         in_group: bool,
     ) -> Result<(ResultLength, Count), Refusal> {
+        // `Expr.rolling` gives one value for each row, after every receiver.
+        if is_rolling(method) {
+            return Ok((ResultLength::FrameLength, Count::NotKnown));
+        }
         let entry = admitted_entry(method);
         let (words, _) = option_words(method, entry);
         let words: Vec<(&str, &str)> = words
@@ -437,6 +442,10 @@ pub(super) fn taken_after(
     arguments: &[(String, Operand)],
     result_length: ResultLength,
 ) -> Taken {
+    // `Expr.rolling` gives a value for each row of its own, which no call before takes from.
+    if is_rolling(method) {
+        return Taken::default();
+    }
     // A ranking of the rows by a taken value is read by whatever follows it. `sort_by` makes one
     // where its key is a taken value.
     let sorts_by_a_taken_key = result_length == ResultLength::FrameLength
@@ -1404,9 +1413,13 @@ pub(super) fn is_made_of_literals(expression: &Expression, upto: usize) -> bool 
     };
     (root.entry_id() == "polars.lit"
         || (takes_expressions(admitted_entry(root)) && of_literals(root)))
-        && methods
-            .iter()
-            .all(|method| !is_an_aggregation(method) && !is_counting(method) && of_literals(method))
+        && methods.iter().all(|method| {
+            !is_an_aggregation(method)
+                && !is_counting(method)
+                // It gives a value for each row, which is no literal.
+                && !is_rolling(method)
+                && of_literals(method)
+        })
 }
 
 /// Where Polars refuses values beside a literal in what a group by evaluates, as a method maps the
@@ -1551,6 +1564,8 @@ pub(super) fn wholly_scalar(expression: &Expression, upto: usize, literals: bool
         // follows, and its default is as many as that or one. A call that takes some of the values
         // of what it follows is not elementwise. Thus, it gives no scalar, even of a literal.
         !is_counting(call)
+            // It gives a value for each row, even of a scalar.
+            && !is_rolling(call)
             && (is_a_replacement(call)
             // An interval with a null bound that has no dtype is folded whole into a null, and
             // what its other bound reads is not broadcast.

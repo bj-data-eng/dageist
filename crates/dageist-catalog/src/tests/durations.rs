@@ -48,6 +48,8 @@ fn only_the_duration_of_a_method_that_parses_a_string_as_one_is_a_duration_strin
             .map(|id| (id, "half_life", DurationUse::HalfLife)),
     );
     expected.extend([
+        ("Expr.rolling", "period", DurationUse::RollingPeriod),
+        ("Expr.rolling", "offset", DurationUse::RollingOffset),
         (
             "LazyFrame.group_by_dynamic",
             "every",
