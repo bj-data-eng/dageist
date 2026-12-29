@@ -23,11 +23,15 @@
 //!   either direction: a `Date` is read in microseconds, a `Datetime` in its time unit and an
 //!   integer as it is;
 //! - for `rolling`, the rows times the rows are more than [`MOST_ROWS_IN_WINDOWS`];
+//! - for `rolling`, the `period` is below one time unit of the index, or its amounts or those of
+//!   the `offset` are ones an `i64` does not hold, and `closed` is neither `left`, `right` nor
+//!   `both`: Polars takes such a `period`, and a window closed on neither side can then end before
+//!   it begins, so that its length wraps;
 //! - for `group_by_dynamic`, `every` is zero, or zero in the time unit of the index;
 //! - for `group_by_dynamic`, the windows of a group, `(span + period + |offset|) / every + 2`, are
 //!   more than [`MOST_WINDOWS`], or the rows times the windows that hold one row, at most `period /
 //!   every + 2`, are more than [`MOST_ROWS_IN_WINDOWS`];
-//! - a duration whose amounts an `i64` does not hold;
+//! - for `group_by_dynamic`, a duration whose amounts an `i64` does not hold;
 //! - a document of more than one step, because a step before the grouping can make any table.
 //!
 //! # `Expr.rolling`
@@ -232,6 +236,35 @@ fn given<'a>(arguments: &'a Value, parameter: &str) -> Option<&'a str> {
     arguments.get(parameter)?.get("duration")?.as_str()
 }
 
+/// Whether a window of `rolling` of a table given `arguments`, beside an index of `space`, can end
+/// before it begins: the `period` is below one time unit of the index, which Polars takes, and
+/// `closed` is neither `left`, `right` nor `both`.
+fn windows_can_end_before_they_begin(arguments: &Value, space: Space) -> bool {
+    let closed = arguments.get("closed").map_or(Some("right"), |closed| {
+        closed.get("choice").and_then(Value::as_str)
+    });
+    if matches!(closed, Some("left" | "right" | "both")) {
+        return false;
+    }
+    // A step with no `period` is one that Polars is not asked to build.
+    let Some(period) = given(arguments, "period") else {
+        return false;
+    };
+    // With no `offset` it is the negated `period`, which Polars refuses or takes as it does that.
+    let offset = given(arguments, "offset").unwrap_or(period);
+    match (read_duration(period), read_duration(offset)) {
+        (Read::Refused, _) | (_, Read::Refused) => false,
+        (Read::Duration(period), Read::Duration(offset)) => {
+            let refused = period.negative()
+                || period.is_zero()
+                || space.refuses(&period)
+                || space.refuses(&offset);
+            !refused && period.duration(space.unit()) == 0
+        }
+        _ => true,
+    }
+}
+
 /// The windows that the grouping `entry` given `arguments` makes of `table` in one group, at most,
 /// or `None` where they cannot be bounded. A step that Polars refuses before it makes a window
 /// makes one.
@@ -255,6 +288,9 @@ fn counted(entry: &str, arguments: &Value, table: &DataFrame) -> Option<u128> {
     };
     let ends = ends(index, space).ok()?;
     if entry == ROLLING {
+        if windows_can_end_before_they_begin(arguments, space) {
+            return None;
+        }
         return (rows.saturating_mul(rows) <= MOST_ROWS_IN_WINDOWS).then_some(rows);
     }
     // A duration that is not given takes what Python gives it: `every` must be given, `period` is
