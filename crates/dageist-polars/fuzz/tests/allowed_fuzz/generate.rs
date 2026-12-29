@@ -14,7 +14,7 @@
 
 use dageist_catalog::allowed::table::is_of_nested_dtypes;
 use dageist_catalog::allowed::{
-    Context, ContextPosition as Slot, Inner, Representative, ResultLength,
+    Context, ContextPosition as Slot, Inner, Outer, Representative, ResultLength,
 };
 use dageist_catalog::binning::bin_parameter;
 use dageist_catalog::{
@@ -2616,6 +2616,31 @@ impl Gen<'_> {
         (call(id, given), operands)
     }
 
+    /// The body of a call that follows a list of the class the call is drawn after: most often of
+    /// its elements alone, drawn as the aggregate of a `pivot` is, and now and then of a column of
+    /// the table too, drawn as an aggregate of a group by is.
+    fn body(&mut self, depth: usize) -> Built {
+        let element = match self.following {
+            Some(Representative::List(inner)) => inner.class(),
+            _ => self.receiver,
+        };
+        let (context, receiver) = (self.context, self.receiver);
+        let reads_a_column = self.draw.chance(15);
+        (self.context, self.receiver) = if reads_a_column {
+            (DrawnContext::Aggregate, element)
+        } else {
+            (DrawnContext::Pivot, element)
+        };
+        let mut slots = vec![Slot::Outer(if reads_a_column {
+            Outer::Aggregate
+        } else {
+            Outer::PivotAggregate
+        })];
+        let built = self.expression_from(&mut slots, depth + 1, Goal::Anything);
+        (self.context, self.receiver) = (context, receiver);
+        built
+    }
+
     /// An expression in the position `slots` end in, `depth` levels inside others.
     fn expression_from(&mut self, slots: &mut Vec<Slot>, depth: usize, goal: Goal) -> Built {
         let context =
@@ -3038,6 +3063,11 @@ impl Gen<'_> {
                 continue;
             }
             let name = parameter.name();
+            // A body is no operand, and no class of it is told to the offer.
+            if parameter.body().is_some() {
+                given.push((name, Value::Expression(self.body(depth).expression)));
+                continue;
+            }
             let required = parameter.is_needed();
             let given_it = match (id, name) {
                 ("Expr.clip", "lower_bound") => bounds != 1,
