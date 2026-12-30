@@ -18,7 +18,7 @@ use dageist_catalog::allowed::{
 };
 use dageist_catalog::binning::bin_parameter;
 use dageist_catalog::{
-    Applies, Counting, Decay, EXPR_ROLLING, Entry, Kind, ListItems, ParameterDefault,
+    Applies, BodyGives, Counting, Decay, EXPR_ROLLING, Entry, Kind, ListItems, ParameterDefault,
     Shape as ParamShape, ValueType,
 };
 use dageist_editor::allowed::{
@@ -3063,9 +3063,16 @@ impl Gen<'_> {
                 continue;
             }
             let name = parameter.name();
-            // A body is no operand, and no class of it is told to the offer.
+            // A body is no operand, and no class of it is told to the offer. The predicate of
+            // `list.filter` is most often one that is a `Boolean`.
             if parameter.body().is_some() {
-                given.push((name, Value::Expression(self.body(depth).expression)));
+                let mut body = self.body(depth).expression;
+                if parameter.body_gives() == BodyGives::Filtered && !self.draw.chance(10) {
+                    let mut methods = body.methods().to_vec();
+                    methods.push(call("Expr.is_not_null", Vec::new()));
+                    body = Expression::from_parts(body.root().clone(), methods);
+                }
+                given.push((name, Value::Expression(body)));
                 continue;
             }
             let required = parameter.is_needed();

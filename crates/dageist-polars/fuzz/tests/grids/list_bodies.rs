@@ -1,4 +1,5 @@
-//! The grids of this file hold `Expr.list.eval` and the scope of its body to Polars. They check
+//! The grids of this file hold `Expr.list.eval`, `Expr.list.agg`, `Expr.list.filter` and the
+//! scope of their bodies to Polars. They check
 //! that the walk and Polars both allow or both refuse the step of each cell, and that they give the
 //! same dtype.
 //!
@@ -192,6 +193,81 @@ fn eval(held: Value) -> Value {
     call("Expr.list.eval", json!({ "expr": held }))
 }
 
+fn agg(held: Value) -> Value {
+    call("Expr.list.agg", json!({ "expr": held }))
+}
+
+fn filter(predicate: Value) -> Value {
+    call("Expr.list.filter", json!({ "predicate": predicate }))
+}
+
+/// The method that holds the body of a cell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Holder {
+    #[default]
+    Eval,
+    Agg,
+    /// `list.filter` of the body followed by `is_not_null`, a `Boolean` predicate that reads
+    /// what the body reads and keeps its length.
+    Filter,
+    /// `list.filter` of the body as it is written.
+    FilterAsWritten,
+}
+
+impl Holder {
+    fn call(self, held: Value) -> Value {
+        match self {
+            Self::Eval => eval(held),
+            Self::Agg => agg(held),
+            Self::Filter => filter(then(held, [call("Expr.is_not_null", json!({}))])),
+            Self::FilterAsWritten => filter(held),
+        }
+    }
+}
+
+/// The three entries that hold a body, each by its name.
+fn holders() -> Choices<Holder> {
+    Choices::of(
+        "entry",
+        [
+            ("list.eval", Holder::Eval),
+            ("list.agg", Holder::Agg),
+            ("list.filter", Holder::Filter),
+        ],
+    )
+}
+
+/// The three entries with `list.filter` of the body as it is written, for the grids of the
+/// methods, the functions and the forms of a body, whose bodies give each dtype.
+fn holders_of_each_body(filtered: bool) -> Choices<Holder> {
+    let mut held = vec![("list.eval", Holder::Eval), ("list.agg", Holder::Agg)];
+    if filtered {
+        held.push(("list.filter", Holder::Filter));
+    }
+    held.push(("list.filter of the body itself", Holder::FilterAsWritten));
+    Choices::of("entry", held)
+}
+
+/// The bodies that are constants: `list.agg` of one gives one value for each element, and in a
+/// group or a window reads memory that nothing wrote.
+const CONSTANT_BODIES: [&str; 8] = [
+    "an integer literal of Int64",
+    "an integer literal",
+    "a float literal",
+    "a string literal",
+    "a list literal",
+    "a null literal",
+    "a Boolean null literal",
+    "no column",
+];
+
+/// Whether `held` is one of [`CONSTANT_BODIES`].
+fn is_a_constant_body(held: &Value) -> bool {
+    bodies()
+        .iter()
+        .any(|(label, body)| CONSTANT_BODIES.contains(label) && body == held)
+}
+
 fn col_root(name: &str) -> Value {
     call("polars.col", json!({ "name": { "columns": [name] } }))
 }
@@ -305,6 +381,16 @@ fn bodies() -> Vec<(&'static str, Value)> {
             literal(json!({ "list": [{ "integer": 1 }, { "integer": 2 }] })),
         ),
         ("a null literal", literal(json!({ "boolean": null }))),
+        (
+            "a Boolean null literal",
+            body(
+                call(
+                    "polars.lit",
+                    json!({ "value": { "boolean": null }, "dtype": doc::dtype("Boolean") }),
+                ),
+                Vec::new(),
+            ),
+        ),
         (
             "the length",
             body(call("polars.len", json!({})), Vec::new()),
@@ -591,7 +677,7 @@ fn own_receivers() -> Choices<Receiver> {
     })
 }
 
-/// What a call after `list.eval` gives of it.
+/// What a call after the method of the body gives of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum After {
     #[default]
@@ -623,6 +709,7 @@ struct Point {
     expression_context: Option<ExpressionContext>,
     engine: Option<Engine>,
     method: Option<&'static Entry>,
+    holder: Holder,
 }
 
 /// The series that the connected list of a cell holds: the lists of the table.
@@ -694,8 +781,8 @@ fn df_renamed(table: &DataFrame) -> DataFrame {
     DataFrame::new(table.height(), columns).expect("the columns of one height")
 }
 
-/// The case of a cell: the expression of the receiver, `list.eval` of its body and what follows,
-/// in its context. In a pivot's aggregate the receiver is `element()`, the values of `l`.
+/// The case of a cell: the expression of the receiver, the method with its body and what
+/// follows, in its context. In a pivot's aggregate the receiver is `element()`, the values of `l`.
 fn case_of(point: &Point) -> Result<Case, String> {
     let inner = point.inner.as_ref().ok_or("no inner dtype")?;
     let table = table_of(inner, point.lists);
@@ -714,7 +801,16 @@ fn case_of(point: &Point) -> Result<Case, String> {
     } else {
         root
     };
-    methods.push(eval(held));
+    // A constant body of `list.agg` is asked in a `select` alone: elsewhere Polars can read
+    // memory that nothing wrote, which the guard of the harness holds back in a group and a
+    // window, and this holds back in every other context too.
+    if point.holder == Holder::Agg
+        && expression_context != super::rolling::select()
+        && is_a_constant_body(&held)
+    {
+        return Err(doc::CONSTANT_BODY_NOT_ASKED.to_owned());
+    }
+    methods.push(point.holder.call(held));
     methods.extend(point.after.methods());
     if pivoted {
         methods.push(call("Expr.first", json!({})));
@@ -776,7 +872,7 @@ fn method_body(entry: &'static Entry, inner: &Column) -> Result<Value, String> {
 /// The grid of every method after `element()` of every inner dtype, in a `select`.
 fn methods_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("list-eval-methods")
+    Grid::<Point>::new("list-body-methods")
         .axis(inners(), |point, inner| point.inner = Some(inner.clone()))
         .axis(methods(), |point, entry| point.method = Some(entry))
         .axis(
@@ -790,6 +886,9 @@ fn methods_grid() -> Verdicts<Outcome> {
             ),
             |point, lists| point.lists = *lists,
         )
+        .axis(holders_of_each_body(false), |point, holder| {
+            point.holder = *holder
+        })
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| {
             let mut held = point.clone();
@@ -843,7 +942,7 @@ const ARCTAN2_OF_A_STRUCT: &str = "arctan2 of a struct ends the process Polars i
 /// The grid of every function given `element()`, of the inner dtypes of the forms, in a `select`.
 fn functions_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("list-eval-functions")
+    Grid::<Point>::new("list-body-functions")
         .axis(own_inners(), |point, inner| {
             point.inner = Some(inner.clone())
         })
@@ -859,6 +958,9 @@ fn functions_grid() -> Verdicts<Outcome> {
             ),
             |point, lists| point.lists = *lists,
         )
+        .axis(holders_of_each_body(false), |point, holder| {
+            point.holder = *holder
+        })
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| {
             let of_a_struct = point
@@ -891,7 +993,7 @@ fn functions_grid() -> Verdicts<Outcome> {
 /// The grid of every form of a body, over the lists of each form of the table.
 fn bodies_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("list-eval-bodies")
+    Grid::<Point>::new("list-body-bodies")
         .axis(own_inners(), |point, inner| {
             point.inner = Some(inner.clone())
         })
@@ -908,6 +1010,9 @@ fn bodies_grid() -> Verdicts<Outcome> {
             point.receiver = *receiver
         })
         .axis(shapes(), |point, lists| point.lists = *lists)
+        .axis(holders_of_each_body(true), |point, holder| {
+            point.holder = *holder
+        })
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged(point, &question))
 }
@@ -936,7 +1041,7 @@ fn context_bodies() -> Vec<(&'static str, Value)> {
 /// The grid of every context, with a body that reads a column and with one that does not.
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("list-eval-contexts")
+    Grid::<Point>::new("list-body-contexts")
         .axis(
             ExpressionContext::axis("context"),
             |point, expression_context| point.expression_context = Some(*expression_context),
@@ -958,6 +1063,7 @@ fn contexts_grid() -> Verdicts<Outcome> {
             ),
             |point, after| point.after = *after,
         )
+        .axis(holders(), |point, holder| point.holder = *holder)
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged(point, &question))
 }
@@ -981,7 +1087,7 @@ fn columns_grid() -> Verdicts<Outcome> {
         ))
         .then(|| "the grid of the contexts holds it".to_owned())
     });
-    Grid::<Point>::new("list-eval-columns")
+    Grid::<Point>::new("list-body-columns")
         .axis(contexts, |point, expression_context| {
             point.expression_context = Some(*expression_context)
         })
@@ -1009,6 +1115,7 @@ fn columns_grid() -> Verdicts<Outcome> {
             ),
             |point, after| point.after = *after,
         )
+        .axis(holders(), |point, holder| point.holder = *holder)
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged(point, &question))
 }
@@ -1381,23 +1488,25 @@ struct LiteralPoint {
     receiver: Option<Result<Literal, String>>,
     expression_context: Option<ExpressionContext>,
     engine: Option<Engine>,
+    holder: Holder,
 }
 
-/// The grid of `list.eval` of a body that reads a column after every literal receiver, in the
-/// contexts that evaluate the receiver for each group.
+/// The grid of a body that reads a column after every literal receiver, in the contexts that
+/// evaluate the receiver for each group.
 fn literal_receivers_grid() -> Verdicts<Outcome> {
     let question = question();
     let contexts = ExpressionContext::axis("context").keep_unless(|label, _| {
         (!matches!(label, "aggregate" | "having" | "window"))
             .then(|| "a literal is broadcast to the rows outside a group and a window".to_owned())
     });
-    Grid::<LiteralPoint>::new("list-eval-literal-receivers")
+    Grid::<LiteralPoint>::new("list-body-literal-receivers")
         .axis(contexts, |point, context| {
             point.expression_context = Some(*context);
         })
         .axis(literal_receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
+        .axis(holders(), |point, holder| point.holder = *holder)
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| {
             let asked = point.engine.map_or(question, |engine| question.on(engine));
@@ -1408,7 +1517,7 @@ fn literal_receivers_grid() -> Verdicts<Outcome> {
                 .and_then(|held| held)
                 .and_then(|(root, mut methods)| {
                     let context = point.expression_context.ok_or("no context")?;
-                    methods.push(eval(body(col_root("n"), Vec::new())));
+                    methods.push(point.holder.call(body(col_root("n"), Vec::new())));
                     if context == ExpressionContext::Context(Context::step(Outer::Having)) {
                         methods.extend(After::Held.methods());
                     }
@@ -1647,7 +1756,7 @@ fn receivers_the_walk_does_not_count() -> Vec<String> {
         .collect()
 }
 
-/// The grid of `list.eval` of a body that reads a column after every receiver of several parts,
+/// The grid of a body that reads a column after every receiver of several parts,
 /// in a `select` and in the contexts that evaluate the receiver for each group.
 fn parts_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -1659,7 +1768,7 @@ fn parts_grid() -> Verdicts<Outcome> {
                 .to_owned()
         })
     });
-    Grid::<LiteralPoint>::new("list-eval-parts")
+    Grid::<LiteralPoint>::new("list-body-parts")
         .axis(contexts, |point, context| {
             point.expression_context = Some(*context);
         })
@@ -1672,6 +1781,7 @@ fn parts_grid() -> Verdicts<Outcome> {
             ),
             |point, receiver| point.receiver = Some(receiver.clone()),
         )
+        .axis(holders(), |point, holder| point.holder = *holder)
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| {
             let asked = point.engine.map_or(question, |engine| question.on(engine));
@@ -1682,7 +1792,7 @@ fn parts_grid() -> Verdicts<Outcome> {
                 .and_then(|held| held)
                 .and_then(|(root, mut methods)| {
                     let context = point.expression_context.ok_or("no context")?;
-                    methods.push(eval(elements(vec![added(column("n"))])));
+                    methods.push(point.holder.call(elements(vec![added(column("n"))])));
                     if context == ExpressionContext::Context(Context::step(Outer::Having)) {
                         methods.extend(After::Held.methods());
                     }
@@ -1771,6 +1881,7 @@ struct CountPoint {
     expression_context: Option<ExpressionContext>,
     rows: bool,
     engine: Option<Engine>,
+    holder: Holder,
 }
 
 /// The grid of a body that reads a column after a receiver of a given count, on a table with rows
@@ -1785,7 +1896,7 @@ fn counts_grid() -> Verdicts<Outcome> {
         .then(|| "a group and a window count the values of each group".to_owned())
     });
     let receivers = Choices::of("receiver", counted_receivers());
-    Grid::<CountPoint>::new("list-eval-counts")
+    Grid::<CountPoint>::new("list-body-counts")
         .axis(contexts, |point, context| {
             point.expression_context = Some(*context);
         })
@@ -1794,6 +1905,7 @@ fn counts_grid() -> Verdicts<Outcome> {
             Choices::of("table", [("with rows", true), ("with no rows", false)]),
             |point, rows| point.rows = *rows,
         )
+        .axis(holders(), |point, holder| point.holder = *holder)
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| {
             let asked = point.engine.map_or(question, |engine| question.on(engine));
@@ -1802,7 +1914,7 @@ fn counts_grid() -> Verdicts<Outcome> {
                 .ok_or_else(|| "no context".to_owned())
                 .and_then(|context| {
                     let mut methods = point.calls.clone();
-                    methods.push(eval(body(col_root("n"), Vec::new())));
+                    methods.push(point.holder.call(body(col_root("n"), Vec::new())));
                     if context == ExpressionContext::Context(Context::step(Outer::Filter)) {
                         methods.extend(After::Held.methods());
                     }
@@ -2141,7 +2253,7 @@ fn sort_keys_grid() -> Verdicts<Outcome> {
         (!matches!(label, "Int64" | "String"))
             .then(|| "a key reads the element as an integer or as a string".to_owned())
     });
-    Grid::<Point>::new("list-eval-sort-keys")
+    Grid::<Point>::new("list-body-sort-keys")
         .axis(inners, |point, inner| point.inner = Some(inner.clone()))
         .axis(Choices::of("key", sort_keys()), |point, key| {
             point.body = Some(key.clone());
@@ -2169,11 +2281,12 @@ fn sort_keys_grid() -> Verdicts<Outcome> {
             ),
             |point, lists| point.lists = *lists,
         )
+        .axis(holders(), |point, holder| point.holder = *holder)
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged(point, &question))
 }
 
-/// The calls between a connected list and `list.eval`, each by its label: none, calls that keep
+/// The calls between a connected list and the method, each by its label: none, calls that keep
 /// the dtype of what they follow and calls that change it.
 fn calls_after_a_connected_list() -> Vec<(&'static str, Vec<Value>)> {
     let cast = |dtype: &str| call("Expr.cast", json!({ "dtype": { "dtype": dtype } }));
@@ -2374,7 +2487,7 @@ struct ConnectedPoint {
 /// The grid of a body after a connected list, or a column, and the calls on it.
 fn connected_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<ConnectedPoint>::new("list-eval-connected")
+    Grid::<ConnectedPoint>::new("list-body-connected")
         .axis(own_inners(), |point, inner| {
             point.point.inner = Some(inner.clone());
         })
@@ -2389,6 +2502,7 @@ fn connected_grid() -> Verdicts<Outcome> {
             body_axis("body", bodies_of_an_element_dtype()),
             |point, held| point.point.body = Some(held.clone()),
         )
+        .axis(holders(), |point, holder| point.point.holder = *holder)
         .axis(engines(), |point, engine| {
             point.point.engine = Some(*engine)
         })
@@ -2403,7 +2517,8 @@ fn connected_grid() -> Verdicts<Outcome> {
                 let list = (held.from == From::Connected).then(|| connected(&table));
                 let (root, mut methods) = held.from.written();
                 methods.extend(held.calls.clone());
-                methods.push(eval(held.point.body.clone().ok_or("no body")?));
+                let held_body = held.point.body.clone().ok_or("no body")?;
+                methods.push(held.point.holder.call(held_body));
                 in_a_context(
                     super::rolling::select(),
                     expression_from(root, methods),
@@ -2436,7 +2551,10 @@ fn known_cannot_tell() -> Vec<Known<Kind>> {
              as it tells none of such a condition outside a body, so it does not know the dtype \
              of the body, which Polars takes (#686)",
         )
-        .saying("the dtype of the body of"),
+        .saying_one_of(&[
+            "the dtype of the body of",
+            "the dtype of the expression before",
+        ]),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()
@@ -2808,6 +2926,20 @@ fn inners_of_lists_and_arrays() -> Vec<String> {
 fn known_of_methods_refused() -> Vec<Known<Kind>> {
     let of = |methods: &[&'static str]| Pattern::new().one_of("method", methods.iter().copied());
     vec![
+        known_of_a_constant(
+            of(&["Expr.lower_bound", "Expr.upper_bound"]),
+            CONSTANT_IN_A_SELECT,
+        ),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            of(&["Expr.interpolate"])
+                .is("entry", "list.filter of the body itself")
+                .is("inner dtype", "Boolean"),
+            "Polars plans `Float64` for a linear `interpolate` of a `Boolean`, which the walk \
+             takes, and gives `Boolean` values, which the streaming engine takes as a predicate (a \
+             Polars bug, #292)",
+        )
+        .saying("rule list-filter-predicate-is-boolean"),
         Known::new(
             Kind::WalkRefusesOnly,
             of(&[
@@ -3038,6 +3170,15 @@ fn receivers_the_rule_refuses() -> Vec<String> {
 fn known_of_literal_receivers() -> Vec<Known<Kind>> {
     vec![
         Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("receiver", "a list literal cast and named")
+                .is("entry", "list.filter"),
+            "the walk loses the inner dtype of a cast list through the names after the cast, so it \
+             does not know what `list.filter` gives of it (#425)",
+        )
+        .saying("the dtype of the body of"),
+        Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("receiver", "polars.sum_horizontal of a list literal"),
             "Polars refuses a `sum_horizontal` of one list that holds a null list, as the tables \
@@ -3230,6 +3371,21 @@ fn known_of_sort_keys() -> Vec<Known<Kind>> {
             .is("key", key)
     };
     vec![
+        known_of_a_constant(
+            Pattern::new()
+                .is("alias", "an alias at the end")
+                .one_of("key", ["a literal", "a struct unnested", "row_index"]),
+            "the rule reads the structure of the body, and this key reads no element, column or \
+             `len` that it knows of, though Polars evaluates `arg_sort_by` for each sub-list: \
+             stricter by design",
+        ),
+        known_of_a_constant(
+            Pattern::new()
+                .is("alias", "an alias at the end")
+                .is("key", "col of a pattern"),
+            "a pattern can leave no column, so the rule, which reads the structure of the body \
+             alone, refuses it: stricter by design",
+        ),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
@@ -3424,9 +3580,75 @@ fn known_of_connected() -> Vec<Known<Kind>> {
     ]
 }
 
+/// The line of the bodies of `list.agg` that the rule takes for constant and Polars takes in a
+/// `select`.
+fn known_of_a_constant(pattern: Pattern, reason: &'static str) -> Known<Kind> {
+    Known::new(
+        Kind::WalkRefusesOnly,
+        pattern.is("entry", "list.agg"),
+        reason,
+    )
+    .saying("rule aggregated-body-is-no-constant")
+}
+
+/// Why the walk refuses a constant body that Polars takes in a `select`.
+const CONSTANT_IN_A_SELECT: &str = "Polars takes a constant body in a `select`, where it gives one \
+     value for each element instead of each sub-list, and in a group or a window reads memory \
+     that nothing wrote: stricter by design";
+
+/// Why the walk refuses a body after `first()` with an `exclude` that Polars takes.
+const AN_EXCLUDE_AFTER_FIRST: &str = "an `exclude` can leave no column, which would leave the \
+     body a constant, so the rule, which reads the structure of the body alone, refuses it: \
+     stricter by design";
+
+/// The line of the cells of a constant body of `list.agg` that are not asked of Polars.
+fn known_of_constants_held(pattern: Pattern) -> Known<Kind> {
+    Known::new(
+        Kind::Unbuildable,
+        pattern.is("entry", "list.agg"),
+        "a group or a window evaluates a `list.agg` of a body that the guard of the harness takes \
+         for constant, or the grid asks a constant body in a `select` alone, so Polars is not \
+         asked",
+    )
+    .saying("once for each element")
+}
+
+/// The line of a predicate of `list.filter` that keeps as many elements as the values of a column
+/// decide.
+fn known_of_counted_predicates() -> Known<Kind> {
+    Known::new(
+        Kind::WalkRefusesOnly,
+        Pattern::new()
+            .is("entry", "list.filter")
+            .is("body", "the elements where a column holds"),
+        "the predicate keeps as many values as the column of the row decides, which the walk \
+         refuses beside the elements, as outside a body; these rows keep a count that Polars \
+         takes: decided by the data",
+    )
+    .saying("rule values-meet-in-count")
+}
+
 /// The lines of the grid of the contexts.
 fn known_of_contexts() -> Vec<Known<Kind>> {
     vec![
+        known_of_a_constant(
+            Pattern::new().is("body", "an integer literal"),
+            CONSTANT_IN_A_SELECT,
+        ),
+        known_of_constants_held(Pattern::new().is("body", "an integer literal")),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("entry", "list.agg")
+                .is("body", "a sum")
+                .is("after", "whether it holds")
+                .one_of("context", ["sort", "sort > over.order_by"])
+                .one_of("receiver", ["the first", "a list literal"]),
+            "the receiver is a scalar, so the sort key is one, which Polars does not evaluate, \
+             and takes `list.len` of the value that `list.agg` gives of a scalar body: stricter \
+             by design",
+        )
+        .saying("expected List data type"),
         known_of_lists_of_lists(),
         Known::new(
             Kind::WalkRefusesOnly,
@@ -3453,6 +3675,12 @@ fn known_of_columns() -> Vec<Known<Kind>> {
         .saying("rule column-in-a-body-meets-the-rows")
     };
     vec![
+        known_of_a_constant(
+            Pattern::new().is("body", "the first column but one named"),
+            AN_EXCLUDE_AFTER_FIRST,
+        ),
+        known_of_constants_held(Pattern::new().is("body", "the first column but one named")),
+        known_of_counted_predicates(),
         known_of_lists_of_lists(),
         Known::new(
             Kind::CannotTellPolarsAllows,
@@ -3495,7 +3723,555 @@ fn known_of_columns() -> Vec<Known<Kind>> {
 fn known_of_bodies() -> Vec<Known<Kind>> {
     let mut known = known_cannot_tell();
     known.extend(known_refusals());
+    known.extend([
+        known_of_a_constant(
+            Pattern::new().one_of("body", CONSTANT_BODIES),
+            CONSTANT_IN_A_SELECT,
+        ),
+        known_of_a_constant(
+            Pattern::new().is("body", "the first column but one named"),
+            AN_EXCLUDE_AFTER_FIRST,
+        ),
+        known_of_constants_held(Pattern::new().is("receiver", "a window")),
+        known_of_counted_predicates(),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("entry", "list.filter of the body itself")
+                .is("lists", "null lists"),
+            "every list is null, so Polars evaluates no predicate and takes one that is no \
+             `Boolean`, which it refuses on rows: stricter by design",
+        )
+        .saying("rule list-filter-predicate-is-boolean"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("entry", "list.filter")
+                .one_of("body", BODIES_IN_A_BODY),
+            "the predicate is `is_not_null` of a list of lists, which has no class, and the walk \
+             judges no call of the tables that follows one (#237)",
+        )
+        .saying("the dtype of the expression before"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("entry", "list.filter")
+                .is("body", "the elements imploded"),
+            "the predicate is `is_not_null` of a list of lists, which has no class, and the walk \
+             judges no call of the tables that follows one (#237)",
+        )
+        .saying("the dtype of the expression before"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("entry", "list.filter of the body itself")
+                .one_of(
+                    "body",
+                    [
+                        "the elements imploded",
+                        "a body in the body",
+                        "a column in a body in the body",
+                        "a constraint in a body in the body",
+                    ],
+                )
+                .is("lists", "null lists"),
+            "the predicate is a list, of no class where its elements have none, so the walk does \
+             not know whether it is a `Boolean`; every list is null, so Polars evaluates none \
+             (#237)",
+        )
+        .saying("the dtype of the body of"),
+    ]);
     known
+}
+
+/// The body of `list.agg` of each form of the constant-body rule, with a flag that says whether
+/// it is a constant: the forms that Polars evaluates once for each element, and forms near them
+/// that it evaluates once for each sub-list. A connected value, which needs a connection of its
+/// own, is left out: a test of `dageist-editor` and one of the judge of the catalogue hold it.
+fn constant_forms() -> Vec<(&'static str, (bool, Value))> {
+    let lit = |value: Value| literal(value);
+    let one = || integer(1);
+    let null = || lit(json!({ "boolean": null }));
+    let column = || body(col_root("n"), Vec::new());
+    let then_of = |root: Value, methods: Vec<Value>| then(root, methods);
+    let method = |name: &str| call(name, json!({}));
+    let with = |name: &str, other: Value| call(name, json!({ "other": other }));
+    let sum = || elements(vec![method("Expr.sum")]);
+    let count = || elements(vec![method("Expr.len")]);
+    let length = || body(call("polars.len", json!({})), Vec::new());
+    let between = |low: Value, high: Value| {
+        call(
+            "Expr.is_between",
+            json!({ "lower_bound": low, "upper_bound": high }),
+        )
+    };
+    let coalesce = |first: Value, second: Value| {
+        body(
+            call(
+                "polars.coalesce",
+                json!({ "exprs": first, "more_exprs": many(vec![second]) }),
+            ),
+            Vec::new(),
+        )
+    };
+    let listed = || literal(json!({ "list": [{ "integer": 1 }, { "integer": 2 }] }));
+    let beside = |dropped: Value| coalesce(one(), then_of(sum(), vec![with("Expr.add", dropped)]));
+    let everything = || {
+        body(
+            call(
+                "polars.exclude",
+                json!({ "columns": { "columns": ["^.*$"] } }),
+            ),
+            Vec::new(),
+        )
+    };
+    let condition = |predicate: Value, value: Value, otherwise: Value| {
+        body(
+            call(
+                "polars.when",
+                json!({ "predicates": many(vec![predicate]) }),
+            ),
+            vec![
+                call("When.then", json!({ "statement": value })),
+                call("Then.otherwise", json!({ "statement": otherwise })),
+            ],
+        )
+    };
+    let constant = |held: Value| (true, held);
+    let near = |held: Value| (false, held);
+    vec![
+        ("lit(1)", constant(one())),
+        (
+            "lit(1).sort()",
+            constant(then_of(one(), vec![method("Expr.sort")])),
+        ),
+        (
+            "lit(1).implode()",
+            constant(then_of(one(), vec![method("Expr.implode")])),
+        ),
+        (
+            "element().lower_bound()",
+            constant(elements(vec![method("Expr.lower_bound")])),
+        ),
+        (
+            "element().sum().upper_bound()",
+            constant(elements(vec![
+                method("Expr.sum"),
+                method("Expr.upper_bound"),
+            ])),
+        ),
+        (
+            "len().lower_bound()",
+            constant(then_of(length(), vec![method("Expr.lower_bound")])),
+        ),
+        (
+            "element().len() >= 0",
+            constant(then_of(count(), vec![with("Expr.ge", integer(0))])),
+        ),
+        (
+            "element().null_count() > -1",
+            constant(elements(vec![
+                method("Expr.null_count"),
+                with("Expr.gt", integer(-1)),
+            ])),
+        ),
+        (
+            "element().sum() == lit(None)",
+            constant(then_of(sum(), vec![with("Expr.eq", null())])),
+        ),
+        (
+            "lit(None) == element().sum()",
+            constant(then_of(null(), vec![with("Expr.eq", sum())])),
+        ),
+        (
+            "element().sum().is_between(0, lit(None))",
+            constant(then_of(sum(), vec![between(integer(0), null())])),
+        ),
+        (
+            "element().first().eq_missing(200)",
+            constant(elements(vec![
+                method("Expr.first"),
+                with("Expr.eq_missing", integer(200)),
+            ])),
+        ),
+        (
+            "element().sum().ne_missing(-1)",
+            constant(then_of(sum(), vec![with("Expr.ne_missing", integer(-1))])),
+        ),
+        (
+            "coalesce(1, sum + exclude(everything))",
+            constant(beside(everything())),
+        ),
+        (
+            "coalesce(1, sum + nth())",
+            constant(beside(body(call("polars.nth", json!({})), Vec::new()))),
+        ),
+        (
+            "lit([1, 2]).list.eval(element())",
+            constant(then_of(listed(), vec![eval(elements(Vec::new()))])),
+        ),
+        (
+            "lit([1, 2]).list.agg(element().sum())",
+            constant(then_of(listed(), vec![agg(sum())])),
+        ),
+        (
+            "sum_horizontal(1, 1)",
+            constant(body(
+                call(
+                    "polars.sum_horizontal",
+                    json!({ "exprs": many(vec![one(), one()]) }),
+                ),
+                Vec::new(),
+            )),
+        ),
+        (
+            "when(lit(True)).then(1).otherwise(1)",
+            constant(condition(lit(json!({ "boolean": true })), one(), one())),
+        ),
+        ("element()", near(elements(Vec::new()))),
+        ("len()", near(length())),
+        ("element().sum()", near(sum())),
+        (
+            "lit(1).sum()",
+            near(then_of(one(), vec![method("Expr.sum")])),
+        ),
+        (
+            "lit(1) + len()",
+            near(then_of(one(), vec![with("Expr.add", length())])),
+        ),
+        (
+            "element().len() > 0",
+            near(then_of(count(), vec![with("Expr.gt", integer(0))])),
+        ),
+        (
+            "element().len() == 0",
+            near(then_of(count(), vec![with("Expr.eq", integer(0))])),
+        ),
+        (
+            "element().count() >= 0",
+            near(elements(vec![
+                method("Expr.count"),
+                with("Expr.ge", integer(0)),
+            ])),
+        ),
+        (
+            "len() >= 0",
+            near(then_of(length(), vec![with("Expr.ge", integer(0))])),
+        ),
+        (
+            "element().sum() > 5",
+            near(then_of(sum(), vec![with("Expr.gt", integer(5))])),
+        ),
+        (
+            "element().sum().eq_missing(5)",
+            near(then_of(sum(), vec![with("Expr.eq_missing", integer(5))])),
+        ),
+        (
+            "element().sum().eq_missing(lit(None))",
+            near(then_of(sum(), vec![with("Expr.eq_missing", null())])),
+        ),
+        (
+            "element() > lit(None)",
+            near(elements(vec![with("Expr.gt", null())])),
+        ),
+        (
+            "element().eq_missing(200)",
+            near(elements(vec![with("Expr.eq_missing", integer(200))])),
+        ),
+        (
+            "element().lower_bound().sum()",
+            near(elements(vec![
+                method("Expr.lower_bound"),
+                method("Expr.sum"),
+            ])),
+        ),
+        (
+            "element().implode().list.sum()",
+            near(elements(vec![
+                method("Expr.implode"),
+                method("Expr.list.sum"),
+            ])),
+        ),
+        ("col(n)", near(column())),
+        (
+            "col(n).sum().lower_bound()",
+            near(body(
+                col_root("n"),
+                vec![method("Expr.sum"), method("Expr.lower_bound")],
+            )),
+        ),
+        (
+            "lit(1) + col(n)",
+            near(then_of(one(), vec![with("Expr.add", column())])),
+        ),
+        ("coalesce(1, element().sum())", near(coalesce(one(), sum()))),
+        (
+            "when(sum() == lit(None)).then(1).otherwise(max())",
+            near(condition(
+                then_of(sum(), vec![with("Expr.eq", null())]),
+                one(),
+                elements(vec![method("Expr.max")]),
+            )),
+        ),
+        (
+            "element().implode().list.eval(element())",
+            near(elements(vec![
+                method("Expr.implode"),
+                eval(elements(Vec::new())),
+            ])),
+        ),
+    ]
+}
+
+/// Where the form of a cell of the constant bodies stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Place {
+    /// The body of `list.agg`.
+    #[default]
+    Alone,
+    /// The body of `list.agg`, in a function beside itself.
+    InAFunction,
+    /// The body of a `list.agg` in the body of `list.eval`, over the elements imploded.
+    InABody,
+}
+
+impl Place {
+    const ALL: [(&'static str, Self); 3] = [
+        ("alone", Self::Alone),
+        ("in a function", Self::InAFunction),
+        ("in a body in the body", Self::InABody),
+    ];
+
+    fn call(self, held: Value) -> Value {
+        match self {
+            Self::Alone => agg(held),
+            Self::InAFunction => agg(body(
+                call(
+                    "polars.coalesce",
+                    json!({ "exprs": held, "more_exprs": many(vec![held.clone()]) }),
+                ),
+                Vec::new(),
+            )),
+            Self::InABody => eval(elements(vec![call("Expr.implode", json!({})), agg(held)])),
+        }
+    }
+}
+
+/// The cell of a constant body.
+#[derive(Default, Clone)]
+struct ConstantPoint {
+    /// Whether the rule takes the form for a constant, and the form.
+    form: Option<(bool, Value)>,
+    place: Place,
+    point: Point,
+}
+
+/// The grid of the constant-body rule: each form and the forms near it, alone, in a function and
+/// in a body in the body, in a `select`, a group and a window. A form that the rule takes for a
+/// constant is asked of Polars in a `select` alone: the guard of the harness holds it back in a
+/// group, a window and a body.
+fn constants_grid() -> Verdicts<Outcome> {
+    let question = question();
+    let inners = World::get().columns("inner dtype").keep_unless(|label, _| {
+        (!matches!(label, "Int64" | "Int8" | "UInt64")).then(|| {
+            "the literals of the forms are out of the range of some integer dtypes and not of \
+             others"
+                .to_owned()
+        })
+    });
+    let contexts = ExpressionContext::axis("context").keep_unless(|label, _| {
+        (!matches!(label, "select" | "aggregate" | "window"))
+            .then(|| "the grid of the contexts holds it".to_owned())
+    });
+    Grid::<ConstantPoint>::new("list-body-constants")
+        .axis(Choices::of("form", constant_forms()), |point, form| {
+            point.form = Some(form.clone());
+        })
+        .axis(Choices::of("place", Place::ALL), |point, place| {
+            point.place = *place;
+        })
+        .axis(contexts, |point, context| {
+            point.point.expression_context = Some(*context);
+        })
+        .axis(inners, |point, inner| {
+            point.point.inner = Some(inner.clone());
+        })
+        .axis(
+            Choices::of(
+                "lists",
+                [("mixed", Lists::Mixed), ("elements", Lists::Elements)],
+            )
+            .leave_out(
+                "null lists and empty sub-lists alone",
+                "the grid of the bodies crosses them",
+            ),
+            |point, lists| point.point.lists = *lists,
+        )
+        .axis(engines(), |point, engine| {
+            point.point.engine = Some(*engine)
+        })
+        .judge(|held| {
+            let asked = held
+                .point
+                .engine
+                .map_or(question, |engine| question.on(engine));
+            let case = || {
+                let inner = held.point.inner.as_ref().ok_or("no inner dtype")?;
+                let context = held.point.expression_context.ok_or("no context")?;
+                let (constant, form) = held.form.clone().ok_or("no form")?;
+                let grouped = context != super::rolling::select();
+                if constant && (grouped || held.place == Place::InABody) {
+                    return Err(doc::CONSTANT_BODY_NOT_ASKED.to_owned());
+                }
+                let expression = expression_from(col_root("l"), vec![held.place.call(form)]);
+                in_a_context(context, expression, table_of(inner, held.point.lists), None)
+            };
+            asked.judge(case())
+        })
+}
+
+/// The labels of the forms of [`constant_forms`] that the rule takes for constants.
+fn constant_labels() -> Vec<&'static str> {
+    constant_forms()
+        .into_iter()
+        .filter_map(|(label, (constant, _))| constant.then_some(label))
+        .collect()
+}
+
+/// The forms near the constants that the guard of the harness holds back all the same: it takes a
+/// comparison of the element with a literal, and what a bound drops, for constants.
+const NEAR_FORMS_THE_GUARD_HOLDS: [&str; 10] = [
+    "element().len() > 0",
+    "element().len() == 0",
+    "element().count() >= 0",
+    "len() >= 0",
+    "element().sum() > 5",
+    "element().sum().eq_missing(5)",
+    "element().sum().eq_missing(lit(None))",
+    "element() > lit(None)",
+    "element().eq_missing(200)",
+    "col(n).sum().lower_bound()",
+];
+
+/// The forms that the rule takes for constants and that Polars evaluates once for each sub-list
+/// in a `select`, each with the inner dtypes for which it does.
+const FORMS_OF_EACH_SUB_LIST: [(&str, &[&str]); 3] = [
+    ("lit(1).sort()", &["Int64", "Int8", "UInt64"]),
+    ("element().first().eq_missing(200)", &["Int64", "UInt64"]),
+    ("element().sum().ne_missing(-1)", &["Int64", "Int8"]),
+];
+
+/// The lines of the cells of a `select` that the rule refuses and Polars takes: the forms that
+/// Polars evaluates once for each element, and those that it evaluates once for each sub-list.
+fn known_of_the_constant_bodies_of_a_select() -> Vec<Known<Kind>> {
+    let refused = |pattern: Pattern, reason| {
+        Known::new(
+            Kind::WalkRefusesOnly,
+            pattern.is("context", "select"),
+            reason,
+        )
+        .saying("rule aggregated-body-is-no-constant")
+    };
+    let of_each_sub_list: Vec<&str> = FORMS_OF_EACH_SUB_LIST
+        .iter()
+        .map(|(form, _)| *form)
+        .collect();
+    let of_each_element = constant_labels()
+        .into_iter()
+        .filter(|label| !of_each_sub_list.contains(label));
+    let mut known = vec![refused(
+        Pattern::new().one_of("form", of_each_element),
+        CONSTANT_IN_A_SELECT,
+    )];
+    for (form, inners) in FORMS_OF_EACH_SUB_LIST {
+        known.push(refused(
+            Pattern::new()
+                .is("form", form)
+                .one_of("inner dtype", inners.iter().copied()),
+            "the rule reads the structure of the body alone and takes it for a constant, and \
+             Polars evaluates this body once for each sub-list: stricter by design",
+        ));
+        // The literal of the comparison is out of the range of the other dtypes, where Polars
+        // makes the comparison a literal.
+        let others: Vec<&str> = ["Int64", "Int8", "UInt64"]
+            .into_iter()
+            .filter(|inner| !inners.contains(inner))
+            .collect();
+        if !others.is_empty() {
+            known.push(refused(
+                Pattern::new()
+                    .is("form", form)
+                    .one_of("inner dtype", others),
+                CONSTANT_IN_A_SELECT,
+            ));
+        }
+    }
+    known
+}
+
+/// The lines of the grid of the constant bodies.
+fn known_of_the_constant_bodies() -> Vec<Known<Kind>> {
+    let form = |label: &'static str| Pattern::new().is("form", label);
+    let mut known = known_of_the_constant_bodies_of_a_select();
+    known.extend([
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().one_of("form", constant_labels()),
+            "a form that the rule takes for a constant is asked of Polars in a `select` alone: \
+             the guard of the harness holds it back in a group, a window and a body",
+        )
+        .saying("once for each element"),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().one_of("form", NEAR_FORMS_THE_GUARD_HOLDS),
+            "the guard of the harness takes this form for a constant and holds it back in a group, \
+             a window and a body, where the rule takes it",
+        )
+        .saying("once for each element"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            form("coalesce(1, element().sum())"),
+            "the walk tells no dtype of an integer literal without an explicit dtype beside the sum \
+             of the elements in `coalesce`, as outside a body (#227)",
+        )
+        .saying("the dtype of an argument of `polars.coalesce`"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            form("element().eq_missing(200)").is("inner dtype", "Int8"),
+            "200 is out of the range of `Int8`, so the walk tells no dtype of the literal beside \
+             the element, as outside a body (#227)",
+        )
+        .saying("the dtype of an argument of `Expr.eq_missing`"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("place", "in a body in the body")
+                .is("context", "window")
+                .one_of(
+                    "form",
+                    ["element()", "element().implode().list.eval(element())"],
+                ),
+            "the body gives lists of lists, which have no class, and the walk judges no call of \
+             the tables that follows one, such as `over` (#237)",
+        )
+        .saying("the dtype of the expression before `Expr.over`"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("place", "in a function").one_of(
+                "form",
+                ["element().implode().list.eval(element())", "lit(1).implode()"],
+            ),
+            "the tables measured `coalesce` on no list, so the engine refuses it one, as outside a \
+             body: stricter by design",
+        )
+        .saying("rule element-dtype-is-measured"),
+    ]);
+    known
+}
+
+#[test]
+fn a_constant_body_of_list_agg_is_refused_and_one_near_it_is_what_polars_says() {
+    constants_grid().assert_agree(&known_of_the_constant_bodies(), 500);
 }
 
 #[test]

@@ -1640,6 +1640,7 @@ fn counted(
 mod tests {
     use super::*;
     use dageist_engine_contract::NamedArgument;
+    use polars::prelude::{NamedFrom, Series};
 
     struct Admit<'doc> {
         id: &'doc StepId,
@@ -1781,6 +1782,86 @@ mod tests {
                 if error.is_invalid_request()
                     && error.to_string().contains("allowed calls do not match the walk turn")
         ));
+    }
+
+    #[test]
+    fn a_constant_body_of_list_agg_is_refused_before_it_is_built_where_the_walk_lets_it_through() {
+        // The gate admits the step without walking it, as a walk that cannot tell a call does. The
+        // schema alone is resolved, which evaluates no body.
+        let engine = InProcessEngine::new();
+        let source = DataFrame::new(
+            1,
+            vec![Series::new("l".into(), vec![Series::new("".into(), [1_i64, 2])]).into()],
+        )
+        .unwrap();
+        let source = engine.frame_from_lazy(source.lazy());
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
+        let id = StepId::new("selected").unwrap();
+        let expression = |root: &str, arguments: Vec<NamedArgument>, methods| {
+            Value::Expression(Expression::from_parts(
+                Root::Call(Call::from_parts(root.to_owned(), arguments)),
+                methods,
+            ))
+        };
+        let aggregated =
+            |body: Value| Call::from_parts("Expr.list.agg", vec![NamedArgument::new("expr", body)]);
+        let column = vec![NamedArgument::new(
+            "name",
+            Value::Columns(vec!["l".to_owned()]),
+        )];
+        let one = || {
+            expression(
+                "polars.lit",
+                vec![NamedArgument::new("value", Value::Integer(1))],
+                Vec::new(),
+            )
+        };
+        // Alone, and in a body in the body.
+        let nested = expression(
+            "polars.element",
+            Vec::new(),
+            vec![
+                Call::from_parts("Expr.implode", Vec::new()),
+                aggregated(one()),
+            ],
+        );
+        for body in [one(), nested] {
+            let call = Call::from_parts(
+                "LazyFrame.select",
+                vec![NamedArgument::new(
+                    "exprs",
+                    Value::List(vec![expression(
+                        "polars.col",
+                        column.clone(),
+                        vec![aggregated(body)],
+                    )]),
+                )],
+            );
+            let execution = execute_native(
+                &engine,
+                &request,
+                &Inputs::new(),
+                DocumentMode::SchemaResolution {
+                    source: &source,
+                    stop: &|| false,
+                },
+                std::slice::from_ref(&id),
+                &mut Admit {
+                    id: &id,
+                    call: &call,
+                    methods: &[],
+                    ordinal: 0,
+                    on_turn: None,
+                },
+            )
+            .unwrap()
+            .unwrap();
+            let outcome = format!("{:?}", execution);
+            assert!(
+                outcome.contains("NotAllowed") && outcome.contains("AggregatedBodyIsNoConstant"),
+                "{outcome}"
+            );
+        }
     }
 
     #[test]
