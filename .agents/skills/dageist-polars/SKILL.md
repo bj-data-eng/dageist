@@ -21,6 +21,8 @@ holds the matters that they leave to judgement:
 - [public-api-audits.md](references/public-api-audits.md): check and refresh the
   public API audits.
 - [move-polars.md](references/move-polars.md): move Polars to a new release.
+- [prepare-a-polars-issue.md](references/prepare-a-polars-issue.md): turn a
+  finding about Polars into an issue that is ready to file.
 
 ## Get The Source In A Worktree
 
@@ -93,54 +95,24 @@ holds the matters that they leave to judgement:
 
 Polars' contribution policy requires that the person who files an issue has
 run its reproduction. No agent files, comments on or posts to the tracker or the
-repository of Polars. No fix goes upstream.
+repository of Polars. The same applies to `gh` and to each tool. No fix goes
+upstream.
 
-- A Polars panic or bug met in dageist work becomes a numbered, standalone
-  draft script in `tmp/polars-issues/` of the main checkout. A worktree does
-  not share this folder. Give the script the bounds of any probe. Its short
-  header comment names the panic and its source location in Polars. Stop the
-  work at this script. Write a draft for Polars' tracker only when asked, as a
-  separate task.
-- Before you give a new draft a number, check whether it already exists. Look
-  in the index in `tmp/polars-issues/` and in the `Known` lines of the grids.
+- A Polars panic or bug met in dageist work becomes one small script in
+  `tmp/polars-issues/inbox/` of the main checkout. A worktree does not share
+  this folder. The `README.md` there says which number to take and what the
+  header of the script holds. Give the script the bounds of any probe. If you
+  are not sure of the finding, say so in the header. Then continue your task.
 - In tracked files, a Polars bug candidate is a `Known` line that says so and
   cites [#292](https://github.com/bj-data-eng/dageist/issues/292). It never
-  cites a `tmp/` draft. Name a Polars issue only as the repository guide
+  cites a `tmp/` script. Name a Polars issue only as the repository guide
   allows, from the one dageist issue that tracks it.
-- A report lists the Polars findings that it adds, so that #292 can record
-  them. For each finding, the report gives the grid and the `Known` line that
-  name it, and the number of its draft.
-- By default, do not draft a bug of a deprecated form. If the current form
+- A report lists the scripts that it adds. For each one, it gives the grid and
+  the `Known` line that name the finding.
+- By default, do not add a script for a bug of a deprecated form. If the current form
   covers it,
   [omit the deprecated one](../dageist-catalogue/references/omit-a-deprecated-form.md).
 
-## Write A Draft
-
-Only when asked:
-
-- Before you write, search Polars' tracker for duplicates and for the fixes
-  merged since the release. Check the draft on the release and on a build of the
-  main branch of Polars. Check its wider claims again.
-- Keep the draft short. It has one main case and at most two supplementary
-  ones, all minimal. Its description is two or three short paragraphs. They
-  give the cause, with its file and function, and say in one sentence what
-  else it reaches. The draft also has a one-line expected behavior. Coverage
-  tables, dtype lists, engine tables, caveats and reviews stay in local notes.
-- The title names the engine as "streaming engine" or "in-memory engine",
-  never "default engine". Polars' labeller reads it.
-- The description names related Polars issues and pull requests, including
-  the earlier reports from dageist. Its last line, before the footer that
-  `make_ready.py` adds, is "Reproduced on <release> and main at
-  [<short sha>](https://github.com/pola-rs/polars/commit/<full sha>) (<commit
-  date>)."
-- The "Log output" field takes the whole stderr of the example when it runs
-  with `POLARS_VERBOSE=1`. Shorten the Python traceback to its final error
-  line, because its paths show local names.
-- The user posts each draft through the issue form of Polars, whose template
-  applies the triage labels. No agent posts. `gh` posts nothing. Because a
-  prefilled link makes the issue form return to its defaults,
-  `tmp/polars-issues/make_ready.py` of the main checkout writes two outputs.
-  `ready/<name>/` holds one file for each field, in the order of the form.
-  `ready/<name>.md` holds the whole body as it reads in the posted issue.
-- Filing is paced, so that it does not flood Polars' tracker. Before the user
-  files a held draft, check it again on a current main build.
+One other session turns the scripts into issues, when the user asks for it.
+[Prepare a Polars issue](references/prepare-a-polars-issue.md) gives the
+procedure, the form of the text and the place of each issue.

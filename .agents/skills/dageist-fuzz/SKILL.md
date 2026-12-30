@@ -187,9 +187,11 @@ The references of this skill hold the procedures and the commands:
   `cfg!(not(debug_assertions))`. This line says what a debug build does there,
   so that a run in the `measure` profile names every cell too.
 - A panic in a new grid can already be a known Polars bug. Before you call it
-  a new candidate, search the `Known` lines of the other grids. Also search the
-  drafts in `tmp/polars-issues/` of the main checkout. A worktree does not
-  share these drafts. Findings about Polars itself follow `dageist-polars`.
+  a new candidate, search the `Known` lines of the other grids. Also search
+  [#292](https://github.com/bj-data-eng/dageist/issues/292), which has an index of
+  the Polars bugs by test file, and `tmp/polars-issues/inbox/` of the main
+  checkout, which holds the newest findings. Findings about Polars itself follow
+  `dageist-polars`.
 
 ## Run And Read A Grid
 
