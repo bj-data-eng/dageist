@@ -718,8 +718,8 @@ fn extension_is_past_what_is_asked(case: &Case) -> bool {
         })
 }
 
-/// Whether a group or a window evaluates a constant body of `list.agg` in the case, which Polars is
-/// not asked of.
+/// Whether a group or a window evaluates a constant body of `list.agg`, `arr.agg` or `arr.eval` in
+/// the case, which Polars is not asked of.
 pub(super) fn constant_body_is_in_a_group(case: &Case) -> bool {
     dageist_polars_fuzz::constant_body::is_in_a_group(&case.document.write())
 }
@@ -826,8 +826,8 @@ impl CaseTarget for AllowedTarget {
                 "the case holds no method in focus",
             )?));
         }
-        // A constant body of `list.agg` that a group or a window evaluates reads memory that
-        // nothing wrote, or ends the process, so such a case is drawn again.
+        // A constant body of one of these methods that a group or a window evaluates reads memory
+        // that nothing wrote, panics or ends the process, so such a case is drawn again.
         if constant_body_is_in_a_group(&case) {
             tally("drawn again: a constant body in a group or a window");
             return Ok(Generation::Rejected(GenerationRejection::new(

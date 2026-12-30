@@ -2616,12 +2616,12 @@ impl Gen<'_> {
         (call(id, given), operands)
     }
 
-    /// The body of a call that follows a list of the class the call is drawn after: most often of
-    /// its elements alone, drawn as the aggregate of a `pivot` is, and now and then of a column of
-    /// the table too, drawn as an aggregate of a group by is.
+    /// The body of a call that follows a list or an array of the class the call is drawn after:
+    /// most often of its elements alone, drawn as the aggregate of a `pivot` is, and now and then
+    /// of a column of the table too, drawn as an aggregate of a group by is.
     fn body(&mut self, depth: usize) -> Built {
         let element = match self.following {
-            Some(Representative::List(inner)) => inner.class(),
+            Some(Representative::List(inner) | Representative::Array(inner)) => inner.class(),
             _ => self.receiver,
         };
         let (context, receiver) = (self.context, self.receiver);
