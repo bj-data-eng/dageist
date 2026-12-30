@@ -29,12 +29,14 @@
 
 #![deny(clippy::dbg_macro, clippy::print_stderr, clippy::print_stdout)]
 
+mod aggregations;
 pub mod allowed;
 mod arguments;
 pub mod binning;
 pub mod call;
 pub mod choices;
 mod comparison;
+mod constant_body;
 mod counting;
 pub mod datetime;
 mod decay;
@@ -54,11 +56,13 @@ pub mod temporal_format;
 #[cfg(test)]
 mod tests;
 
+pub use aggregations::AGGREGATIONS;
 pub use arguments::{
     ArgumentError, ArgumentErrorKind, ArgumentPart, ArgumentValue, ArgumentView, validate_argument,
     validate_arguments,
 };
 pub use comparison::Comparison;
+pub use constant_body::may_be_constant;
 pub use counting::Counting;
 pub use decay::{Decay, alpha_of, python_repr};
 pub use defaults::{DefaultValue, ParameterDefault};

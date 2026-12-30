@@ -1338,58 +1338,7 @@ pub(super) fn reads_a_column_in_its_body(call: &Call) -> bool {
     body_of(call).is_some_and(reads_a_column_of_the_table)
 }
 
-/// The methods that give a scalar of what they follow, and the root functions `polars.corr`,
-/// `polars.cov` and `polars.len`. A join's key may hold one of these alone and not beside a column.
-/// Tests hold the methods to the tables in both directions. Each member gives a scalar there, and
-/// each method that gives a scalar for every receiver is a member.
-pub(in crate::document) const AGGREGATIONS: [&str; 45] = [
-    "Expr.sum",
-    "Expr.min",
-    "Expr.max",
-    "Expr.len",
-    "Expr.first",
-    "Expr.last",
-    "Expr.has_nulls",
-    "Expr.null_count",
-    "Expr.n_unique",
-    "Expr.count",
-    "Expr.str.join",
-    "Expr.mean",
-    "Expr.median",
-    "Expr.std",
-    "Expr.var",
-    "Expr.quantile",
-    "Expr.product",
-    "Expr.skew",
-    "Expr.kurtosis",
-    "Expr.entropy",
-    "Expr.arg_max",
-    "Expr.arg_min",
-    "Expr.nan_max",
-    "Expr.nan_min",
-    "Expr.all",
-    "Expr.any",
-    "Expr.approx_n_unique",
-    "Expr.approx_quantile",
-    "Expr.bitwise_and",
-    "Expr.bitwise_or",
-    "Expr.bitwise_xor",
-    "Expr.implode",
-    "Expr.min_by",
-    "Expr.max_by",
-    "Expr.dot",
-    "Expr.index_of",
-    "Expr.is_empty",
-    "Expr.is_sorted",
-    "Expr.get",
-    "Expr.item",
-    "Expr.lower_bound",
-    "Expr.upper_bound",
-    // The root functions that give a scalar: of two expressions, and of the rows of the table.
-    "polars.corr",
-    "polars.cov",
-    "polars.len",
-];
+pub(in crate::document) use dageist_catalog::AGGREGATIONS;
 
 /// Whether `call` holds a constraint, which compares a column with its value.
 pub(super) fn holds_a_constraint(call: &Call) -> bool {
