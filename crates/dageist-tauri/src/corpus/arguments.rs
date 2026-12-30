@@ -3,7 +3,7 @@
 //! so that the tables allow the call at its insertion point.
 
 use dageist_catalog::allowed::{Inner, Outer, Representative};
-use dageist_catalog::{Body, Kind, Parameter, ParameterDefault, Shape, ValueType};
+use dageist_catalog::{Body, BodyGives, Kind, Parameter, ParameterDefault, Shape, ValueType};
 use dageist_editor::allowed::{self, Literal};
 use dageist_editor::document::Document;
 use dageist_editor::document::{checked_call, checked_expression, column_root, literal_expression};
@@ -11,7 +11,7 @@ use dageist_engine_contract::DocumentDtype;
 use dageist_engine_contract::polars::DurationUse;
 use dageist_engine_contract::{Call, Location, Root, Segment, TimeZonePolicy, Value};
 
-use super::documents::{call_at, column, column_name, element, entry, hole};
+use super::documents::{call_at, column, column_name, element, element_is_not_null, entry, hole};
 use super::source::{OTHER, column_of, report};
 
 /// The value that stands for one argument of `kind`, as a document holds it.
@@ -49,9 +49,14 @@ pub(super) fn sample(kind: Kind, outer: Outer) -> Value {
 
 /// The argument for `parameter`, one of its kind, in the shape it holds them.
 pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
-    // A body reads the elements of what the call follows, which no column of the table is.
+    // A body reads the elements of what the call follows, which no column of the table is, and
+    // the predicate of `list.filter` is a `Boolean` of them.
     if parameter.body() == Some(Body::ListElements) {
-        return element();
+        return if parameter.body_gives() == BodyGives::Filtered {
+            element_is_not_null()
+        } else {
+            element()
+        };
     }
     // A head, slice or tail of an `Array` with `as_array` set panics in Polars where a row holds
     // no array, as every row of the tables does: the forms that give an `Array` are held to
@@ -121,7 +126,12 @@ pub(super) fn with_required(document: &Document, location: &Location, outer: Out
     let call = call_at(document, location);
     let mut document = document.clone();
     for parameter in entry(call.entry_id()).parameters() {
-        if !must_be_given(parameter) || call.argument(parameter.name()).is_some() {
+        // A body left to be picked is given the elements here, for a column or a literal, which
+        // fill the other expressions, would make it read the table or be a constant.
+        let picked = call.argument(parameter.name()).is_some_and(|value| {
+            parameter.body() != Some(Body::ListElements) || !is_unpicked(value)
+        });
+        if !must_be_given(parameter) || picked {
             continue;
         }
         let value = if parameter.body().is_none() && matches!(parameter.kind(), Kind::Expression(_))

@@ -68,7 +68,7 @@ use dageist_catalog::call::{
     non_literal_every, parsed_dtype, patterns, replacement_lists_refused, reshape_dimensions,
     reshape_dimensions_refused, time_zones, week_mask_refused, zfill_too_wide,
 };
-use dageist_catalog::{Applies, Body, Counting};
+use dageist_catalog::{Applies, Body, BodyGives, Counting};
 use dageist_engine_contract::{
     Call, Dtype, EngineError, Expression, InputLiteral, Root, Rule, Segment, TimeUnit, Value,
 };
@@ -1002,7 +1002,11 @@ impl Walker<'_> {
         // Whether schema resolution takes the root for a scalar, and then each method, judged
         // from the operands that each call does not leave out.
         let mut scalars = vec![match expression.root() {
-            Root::Call(root) => is_a_scalar_root_at_schema_resolution(root, &root_arguments),
+            // A column that the body of a list reads is the one value of its row.
+            Root::Call(root) => {
+                is_a_scalar_root_at_schema_resolution(root, &root_arguments)
+                    || self.reads_the_value_of_a_row(root, excludes)
+            }
             Root::Input(name) => !self.is_input_list(name),
             Root::Hole => false,
         }];
@@ -1153,6 +1157,20 @@ impl Walker<'_> {
                 })
             });
             let arguments = self.arguments(method, values_end, elements.as_ref())?;
+            if let Some((parameter, refusal)) = Walker::constant_body_refused(method) {
+                self.path.push(Segment::Parameter(parameter.to_owned()));
+                self.refuse(&refusal, false);
+                self.path.pop();
+                calls.push(WalkedCall {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                });
+                held_fields.push(None);
+                held_names.push(None);
+                cur = Cur::Dead;
+                self.path.pop();
+                continue;
+            }
             // A call given what gives no expression is made as if it were not there, so what it
             // gives is not told, nor is what follows it, unless it leaves that input
             // out.
@@ -1176,10 +1194,16 @@ impl Walker<'_> {
             self.strings_of_a_strict_replacement(method, &mut arguments);
             self.record_a_value_without_dtype(&arguments);
             // The body is no operand of the call: it is taken out of what the call is given.
-            let body = elements
-                .is_some()
-                .then(|| self.take_the_body(method, &mut arguments, expression, at))
-                .flatten();
+            let body = elements.as_ref().and_then(|scope| {
+                self.take_the_body(method, &mut arguments, expression, at, scope)
+            });
+            // What a call of a body gives is a scalar where the value it follows is and the body
+            // reads no column, whatever the body gives of each element.
+            if let Some(body) = &body {
+                scalars[at + 1] =
+                    is_scalar_at_schema_resolution_after(scalars[at], method, &arguments)
+                        && !(body.reads_a_column && body.outermost);
+            }
             if let Some((_, operand)) = arguments.iter().find(|(name, _)| name == "statement") {
                 values_adapt_as.push((operand.dtype, operand.adapts_as));
                 values_dynamic.push(
@@ -1242,7 +1266,8 @@ impl Walker<'_> {
                 || (method.entry_id() == "Expr.diff"
                     && receiver_result_length == Some(ResultLength::Scalar));
             null_so_far = null_kept;
-            // What a call gives of its body holds the categories of the body.
+            // What a call gives of its body holds the categories of the body. The `List` that
+            // `list.filter` gives has its categories in its dtype.
             let made = match &body {
                 Some(body) => body.operand.categories,
                 None => self.categories_after(method, receiver_class, categories, &arguments),
@@ -1412,6 +1437,18 @@ impl Walker<'_> {
                 .and_then(Verdict::allowance)
                 .and_then(allowed::Allowance::width)
                 .or_else(|| width_after(width, &walked_call));
+            // What a call makes of its body has the parts of the dtype that the walk says of it.
+            let made_of_the_body = body.and_then(|_| {
+                walked_call
+                    .verdict()?
+                    .allowance()?
+                    .result()?
+                    .dtype()
+                    .cloned()
+            });
+            if let Some(Dtype::Array(_, of_the_body)) = &made_of_the_body {
+                width = Some(*of_the_body);
+            }
             zone = self.zone_after(entry, zone, &walked_call);
             // A condition is named for its first value as that value is walked, where the walk
             // gives the value a name; where it gives none, the name taken at the root
@@ -1469,7 +1506,10 @@ impl Walker<'_> {
                 Some(_) => carried.as_ref().is_some_and(is_known_in_full),
                 None => carried_is_exact && keeps_the_dtype_in_full(method),
             };
-            fields = self.fields_after(&walked_call);
+            fields = match &made_of_the_body {
+                Some(made) => Fields::of_dtype(made).map(|found| self.hold(found)),
+                None => self.fields_after(&walked_call),
+            };
             held_fields.push(fields);
             held_names.push(listed.clone());
             widened = widens(entry, &arguments, receiver_result_length, &next, widened);
@@ -2226,7 +2266,7 @@ impl Walker<'_> {
             }
             (other, _, _) => other,
         };
-        let listed = body.and_then(|body| self.listed_result(&body.operand));
+        let of_the_body = body.and_then(|body| self.body_result(&body));
         let after = match &cur {
             Cur::Dead => return Ok((Cur::Dead, WalkedCall::not_asked())),
             Cur::Value {
@@ -2803,10 +2843,13 @@ impl Walker<'_> {
             .in_zone(zone_name.as_deref())
             .with_zone_clash(clash_of_zones)
             .shaped(
-                listed
+                of_the_body
                     .as_ref()
                     .or_else(|| reshaped.as_ref().map(|(result, _, _)| result)),
             )
+            .giving_the_value_of_a_body(body.is_some_and(|body| {
+                body.gives == BodyGives::Aggregated && body.operand.scalar_at_schema_resolution
+            }))
             .rolled(rolled_result.as_ref().map(|result| RolledResult {
                 result,
                 of_a_column: rolled == Rolled::Column,
@@ -3020,13 +3063,17 @@ impl Walker<'_> {
             ));
         }
         *last_end = Some(allowance.can_end().clone());
-        // What a body of an unknown dtype gives is not known.
+        // What a body of an unknown dtype gives is not known, and whether a predicate of one is a
+        // `Boolean`.
         if body.is_some()
-            && listed
+            && of_the_body
                 .as_ref()
                 .and_then(ResultDtype::dtype)
                 .is_some_and(|dtype| !is_known_in_full(dtype))
-            || body.is_some() && listed.is_none()
+            || body.is_some() && of_the_body.is_none()
+            || body.is_some_and(|body| {
+                body.gives == BodyGives::Filtered && self.is_a_boolean(&body).is_none()
+            })
         {
             self.blind(format!(
                 "the dtype of the body of `{}` is not known",

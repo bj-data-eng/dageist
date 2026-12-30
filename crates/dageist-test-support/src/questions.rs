@@ -77,7 +77,7 @@ impl LocalPolarsQuestions for FixtureQuestions {
             LiteralValue::String(_) => Dtype::String,
             LiteralValue::Boolean(_) => Dtype::Boolean,
             LiteralValue::Null => Dtype::Null,
-            LiteralValue::Integer(_) => panic!("no reply specified for literal {value:?}"),
+            LiteralValue::Integer(_) => Dtype::Int64,
         };
         Ok(Some(dtype))
     }

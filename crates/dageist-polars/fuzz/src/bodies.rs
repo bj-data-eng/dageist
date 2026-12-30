@@ -99,7 +99,6 @@ impl BodyKind {
             },
             // The calls that have no entry yet, which the text of a document may name.
             None => match entry {
-                "Expr.list.agg" | "Expr.list.filter" => Some(Self::List),
                 "Expr.arr.agg" | "Expr.arr.eval" => Some(Self::Array),
                 "Expr.cumulative_eval" => Some(Self::Cumulative),
                 _ => None,
@@ -171,7 +170,7 @@ impl<'a> Placed<'a> {
     }
 }
 
-/// The column of lists that `element()` stands for in the body of a `list.eval` of an expression
+/// The column of lists that `element()` stands for in the body of a list method of an expression
 /// of `root` after the methods `before`: the one column that the root reads by its name, where
 /// each method keeps some of its values.
 fn column_of_lists<'a>(root: &'a Value, before: &[Value]) -> Option<&'a str> {
@@ -277,7 +276,7 @@ impl<'a: 't, 't> Walk<'a, 't> {
                         in_a_body: true,
                         runs,
                         element: column_of_lists(root, &methods[..at])
-                            .filter(|_| entry == "Expr.list.eval"),
+                            .filter(|_| kind == BodyKind::List),
                         ..around
                     };
                     self.value(arguments, inside)

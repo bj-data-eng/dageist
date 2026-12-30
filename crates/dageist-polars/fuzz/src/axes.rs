@@ -182,9 +182,19 @@ pub fn dtype_group_of_class(class: Representative) -> &'static str {
 ///
 /// The words of why, for a parameter of a kind no grid gives a value of: a path, a table, pairs.
 pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, String> {
-    // A body is given the elements as they are.
+    // A body is given the elements as they are, and the predicate of `list.filter`, which is a
+    // `Boolean`, a test that each dtype takes.
     if param.body() == Some(dageist_catalog::Body::ListElements) {
-        return Ok(doc::element());
+        return Ok(
+            if param.body_gives() == dageist_catalog::BodyGives::Filtered {
+                doc::then(
+                    doc::element(),
+                    [doc::call("Expr.is_not_null", serde_json::json!({}))],
+                )
+            } else {
+                doc::element()
+            },
+        );
     }
     let one = match param.kind() {
         Kind::Expression(_) => {

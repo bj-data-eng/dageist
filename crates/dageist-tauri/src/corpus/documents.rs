@@ -47,6 +47,17 @@ pub(super) fn element() -> Value {
     )
 }
 
+/// The predicate that holds for each element that is not a null, as an argument.
+pub(super) fn element_is_not_null() -> Value {
+    Value::Expression(
+        checked_expression(
+            Root::Call(call("polars.element", Vec::new())),
+            vec![call("Expr.is_not_null", Vec::new())],
+        )
+        .expect("a test of the element"),
+    )
+}
+
 /// An expression still to be picked, as an argument.
 pub(super) fn hole() -> Value {
     Value::Expression(Expression::hole())

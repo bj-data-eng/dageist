@@ -1008,7 +1008,7 @@ fn known() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .starts("made by", "repeat_by ")
-                .is("method", "Expr.list.eval"),
+                .one_of("method", ["Expr.list.agg", "Expr.list.eval"]),
             "the walk gives the list `repeat_by` makes of a literal without an explicit dtype no \
              class, so it tells no dtype of the element of a body, nor of a body that is the \
              element (#227)",

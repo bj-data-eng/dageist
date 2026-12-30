@@ -94,9 +94,10 @@ const REFUSED_THROUGHOUT: [(&str, &str, &str); 3] = [
 /// give every column and every choice, so that some give what each refuses. A refused call gives
 /// no value for statement 2, and statement 1 is held of its walk. A form of a document that the
 /// walk refuses is not listed here: it fails the test.
-const REFUSALS: [&str; 55] = [
+const REFUSALS: [&str; 57] = [
     "Polars at rows",
     "Polars at schema",
+    "aggregated-body-is-no-constant",
     "angle-is-not-of-a-struct",
     "array-cut-is-of-a-constant",
     "array-width-is-a-literal",
@@ -129,6 +130,7 @@ const REFUSALS: [&str; 55] = [
     "integer-base-is-in-range",
     "is-in-takes-a-list",
     "join-where-takes-a-predicate",
+    "list-filter-predicate-is-boolean",
     "matched-column-casts-to-its-dtype",
     "nanosecond-moment-is-held",
     "one-or-zero-fits-the-dtype",

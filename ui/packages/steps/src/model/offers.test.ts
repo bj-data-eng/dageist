@@ -68,7 +68,7 @@ describe('the methods the engine offers after a timestamp', () => {
     // `structs` eight, `maths` nine, `logic` and `names` ten, `search` and `nulls` eleven, `order`,
     // `arithmetic` and `checks` twelve, `trigonometry` fifteen, `strings` and `substrings`
     // seventeen, `conversion` twenty-three, `rolling` and `compare` twenty-six, `temporal`
-    // forty-five, `rows` fifty-seven, and `aggregate` sixty.
+    // forty-five, `rows` fifty-eight, and `aggregate` sixty-one.
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
       ['window', 2],
       ['cumulative', 5],
@@ -89,8 +89,8 @@ describe('the methods the engine offers after a timestamp', () => {
       ['compare', 28],
       ['conversion', 29],
       ['temporal', 45],
-      ['rows', 57],
-      ['aggregate', 60],
+      ['rows', 58],
+      ['aggregate', 61],
     ]);
     expect(families[0]?.title).toBe('Window');
   });
@@ -129,6 +129,7 @@ describe('the methods the engine offers after a timestamp', () => {
       'limit',
       'list.diff',
       'list.explode',
+      'list.filter',
       'list.first',
       'list.gather',
       'list.gather_every',

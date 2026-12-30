@@ -74,6 +74,8 @@ pub struct Chosen<'a> {
     /// The dtype a call that gives the values another shape gives, which the walk works out of the
     /// dimensions it is given and the dtype it follows.
     pub(super) shaped: Option<&'a ResultDtype>,
+    /// Whether the call gives the value of its body and not a `List`.
+    pub(super) value_of_a_body: bool,
     /// What the walk says `Expr.rolling` gives of the expression it follows.
     pub(super) rolled: Option<RolledResult<'a>>,
     pub(super) result_length: Option<ResultLength>,
@@ -249,6 +251,14 @@ impl<'a> Chosen<'a> {
     #[must_use]
     pub(crate) const fn shaped(mut self, result: Option<&'a ResultDtype>) -> Self {
         self.shaped = result;
+        self
+    }
+
+    /// The same, where `gives_the_value` says that the call gives the value of its body and not a
+    /// `List`, as `list.agg` does of a scalar one: what the tables record of how the call ends,
+    /// measured after a body of each element, does not hold of it.
+    pub(crate) const fn giving_the_value_of_a_body(mut self, gives_the_value: bool) -> Self {
+        self.value_of_a_body = gives_the_value;
         self
     }
 

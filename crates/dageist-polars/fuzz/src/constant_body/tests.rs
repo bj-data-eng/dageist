@@ -726,6 +726,50 @@ fn a_body_that_polars_can_make_of_no_value_of_the_sub_list_is_held_back() {
             body(one(), vec![method("Expr.implode")]),
         ),
         ("lit(1).sort()", body(one(), vec![method("Expr.sort")])),
+        // A key that only orders a value is no part of it.
+        (
+            "lit(1).top_k_by(element())",
+            body(
+                one(),
+                vec![taking("Expr.top_k_by", "by", many(vec![the_element()]))],
+            ),
+        ),
+        (
+            "lit(1).bottom_k_by(element())",
+            body(
+                one(),
+                vec![taking("Expr.bottom_k_by", "by", many(vec![the_element()]))],
+            ),
+        ),
+        (
+            "lit(1).over(order_by=element())",
+            body(
+                one(),
+                vec![taking("Expr.over", "order_by", many(vec![the_element()]))],
+            ),
+        ),
+        (
+            "lit(1).sort_by(element().sum())",
+            body(
+                one(),
+                vec![taking(
+                    "Expr.sort_by",
+                    "by",
+                    many(vec![body(the_element(), vec![method("Expr.sum")])]),
+                )],
+            ),
+        ),
+        (
+            "lit(1).sort_by(len())",
+            body(
+                one(),
+                vec![taking(
+                    "Expr.sort_by",
+                    "by",
+                    many(vec![body(method("polars.len"), Vec::new())]),
+                )],
+            ),
+        ),
         (
             "lit(1) + lit(1)",
             body(one(), vec![taking("Expr.add", "other", integer_literal(1))]),

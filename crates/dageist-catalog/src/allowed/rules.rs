@@ -73,13 +73,25 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "`pl.element()` is allowed only in a body, such as the `expr` of `list.eval` or the `aggregate_function` of `pivot`. Read a column with `pl.col` elsewhere."
         }
         Rule::BodyGivesOneColumn => {
-            "The body of `list.eval` must give one column. Read one column, or one field of a `Struct`, in it."
+            "The body of `list.eval`, `list.agg` or `list.filter` must give one column. Read one column, or one field of a `Struct`, in it."
+        }
+        // Polars evaluates such a body once for each element, in the in-memory and the streaming
+        // engine, and in a group or a window reads memory that nothing wrote. The walk judges the
+        // body as written, and the engine also checks the plan of the step, as Polars converts it
+        // and as Polars optimizes it.
+        Rule::AggregatedBodyIsNoConstant => {
+            "The body of `list.agg` must not be one that Polars makes constant, or may make constant by its structure, and then evaluates once for each element instead of each sub-list. Aggregate the elements or read a column, and compare a count, or an aggregation with a connected value or a null, after the call."
+        }
+        // Polars refuses another dtype at execution, in the in-memory and the streaming engine,
+        // and takes it on a table with no rows.
+        Rule::ListFilterPredicateIsBoolean => {
+            "The predicate of `list.filter` must be `Boolean`. Cast it to `Boolean`, or compare it with a value."
         }
         Rule::ColumnInABodyMeetsTheRows => {
             "A body that reads a column needs one value for each row from the value it follows. In `agg`, `having` and `over`, give that as an expression that starts from a column, from a function that reads a column row by row or from a condition of which a value does, or as `pl.lit` or a connected value followed by nothing but casts, aliases and renaming `name` methods: an aggregation and a count of values are refused there. Elsewhere, a count of values is refused unless the most it can give is one. Aggregate or count after the call, or read no column in the body."
         }
         Rule::RollingStandsInNoListBody => {
-            "The body of `list.eval` must hold no `rolling`, which takes its windows from an index column of a table, where a body reads the values of one sub-list. Use a `rolling_*` method, such as `rolling_sum`."
+            "The body of `list.eval`, `list.agg` or `list.filter` must hold no `rolling`, which takes its windows from an index column of a table, where a body reads the values of one sub-list. Use a `rolling_*` method, such as `rolling_sum`."
         }
         Rule::ArgSortByNamesItsFirstKey => {
             "In a body, the first expression of `arg_sort_by` must end with an `alias` or be one column by its name: Polars takes the name of the result from it, and the element has none. Give that expression an `alias`."
@@ -1178,6 +1190,8 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::OneOrZeroFitsTheDtype
         | Rule::PivotAggregateReadsNoColumn
         | Rule::BodyGivesOneColumn
+        | Rule::AggregatedBodyIsNoConstant
+        | Rule::ListFilterPredicateIsBoolean
         | Rule::ColumnInABodyMeetsTheRows
         | Rule::RollingStandsInNoListBody
         | Rule::ArgSortByNamesItsFirstKey
@@ -3223,6 +3237,8 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::HavingGivesOneValue
         | Rule::ElementOnlyInABody
         | Rule::BodyGivesOneColumn
+        | Rule::AggregatedBodyIsNoConstant
+        | Rule::ListFilterPredicateIsBoolean
         | Rule::ColumnInABodyMeetsTheRows
         | Rule::RollingStandsInNoListBody
         | Rule::ArgSortByNamesItsFirstKey

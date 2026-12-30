@@ -916,6 +916,8 @@ pub(super) fn unit_after(
     // A call that is given a unit, that parses a string as a `Datetime` or that decodes one, counts
     // it in a unit of its own.
     if sets_its_temporal_dtype(entry)
+        // A call with a body gives what its body does.
+        || entry.body_parameter().is_some()
         // A `reshape` gives the inner dtype of a list or an array, whose unit the class of what
         // it follows does not say.
         || entry.id().as_str() == "Expr.reshape"
@@ -1094,6 +1096,7 @@ impl Walker<'_> {
             Some(Representative::Datetime) => Some(Zone::Naive),
             Some(Representative::DatetimeZoned) => {
                 if sets_its_temporal_dtype(entry)
+                    || entry.body_parameter().is_some()
                     || entry.id().as_str() == "Expr.reshape"
                     || entry
                         .parameters()

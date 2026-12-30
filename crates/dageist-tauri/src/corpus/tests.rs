@@ -622,20 +622,28 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans reads a column by its index or its name in a pivot's aggregate. Whether one is possible is untested. The grid of the roots in a pivot's aggregate holds each such cell to Polars",
     ),
     (
+        "aggregated-body-is-no-constant",
+        "no document the corpus plans gives the body of `list.agg` anything but `element()`; the grids of the bodies hold each cell of it to Polars",
+    ),
+    (
+        "list-filter-predicate-is-boolean",
+        "no document the corpus plans gives `list.filter` a predicate that is no `Boolean`; the grids of the bodies hold each cell of it to Polars",
+    ),
+    (
         "arg-sort-by-names-its-first-key",
-        "no document the corpus plans gives the body of `list.eval` anything but `element()`; the grid of the bodies holds each cell of it to Polars",
+        "no document the corpus plans gives the body of a list method anything but `element()`, or `element().is_not_null()` for `list.filter`; the grids of the bodies hold each cell of it to Polars",
     ),
     (
         "body-gives-one-column",
-        "no document the corpus plans gives the body of `list.eval` anything but `element()`; the grid of the bodies holds each cell of it to Polars",
+        "no document the corpus plans gives the body of a list method anything but `element()`, or `element().is_not_null()` for `list.filter`; the grids of the bodies hold each cell of it to Polars",
     ),
     (
         "column-in-a-body-meets-the-rows",
-        "no document the corpus plans gives the body of `list.eval` anything but `element()`; the grid of the bodies holds each cell of it to Polars",
+        "no document the corpus plans gives the body of a list method anything but `element()`, or `element().is_not_null()` for `list.filter`; the grids of the bodies hold each cell of it to Polars",
     ),
     (
         "rolling-stands-in-no-list-body",
-        "no document the corpus plans gives the body of `list.eval` anything but `element()`; the grid of the bodies holds each cell of it to Polars",
+        "no document the corpus plans gives the body of a list method anything but `element()`, or `element().is_not_null()` for `list.filter`; the grids of the bodies hold each cell of it to Polars",
     ),
     (
         "name-keep-needs-a-column",

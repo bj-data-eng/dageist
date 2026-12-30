@@ -7716,6 +7716,37 @@
       ]
     },
     {
+      "id": "Expr.list.agg",
+      "applies": "expression",
+      "grouped": null,
+      "family": "aggregate",
+      "name": "list.agg",
+      "hint": "aggregation of the elements of each sub-list, one value where the expression gives a scalar",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "expr",
+          "shown": "expr",
+          "hint": "expression on the elements of a sub-list, through element(), that is no constant",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.list.all",
       "applies": "expression",
       "grouped": null,
@@ -8112,6 +8143,37 @@
           "contextPosition": null,
           "columnsOf": null,
           "keywordOnly": true,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.list.filter",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "list.filter",
+      "hint": "elements of each sub-list for which the predicate is true",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "predicate",
+          "shown": "predicate",
+          "hint": "Boolean expression on the elements of a sub-list, through element()",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
           "offered": true
         }
       ]

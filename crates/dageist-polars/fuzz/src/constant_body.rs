@@ -25,6 +25,7 @@
 //! - a root `element`, `col`, `first`, `last`, `nth`, `len`, `corr` or `cov`, and any other
 //!   function that is given such an expression, make a body vary, and so does a method that is
 //!   given one;
+//! - a key that only orders a value, as that of `sort_by` does, makes no body vary;
 //! - an aggregation makes it vary, `implode` apart, which Polars folds with a literal;
 //! - `lower_bound` and `upper_bound` drop what they follow;
 //! - a comparison and `is_between` vary only where the value they follow and each operand do;
@@ -131,6 +132,28 @@ const COMPARISONS: [&str; 9] = [
     "Expr.ne_missing",
 ];
 
+/// The parameters of each call that order a value by expressions, which are no part of the value:
+/// Polars takes out a key of one value as it optimizes a plan.
+const ORDER_KEYS: [(&str, &[&str]); 4] = [
+    ("Expr.bottom_k_by", &["by"]),
+    ("Expr.over", &["order_by"]),
+    ("Expr.sort_by", &["by", "more_by"]),
+    ("Expr.top_k_by", &["by"]),
+];
+
+/// The `arguments` of a call of `entry` but its keys that only order a value.
+fn without_order_keys(entry: &str, arguments: &Value) -> Value {
+    let mut held = arguments.clone();
+    let keys = ORDER_KEYS
+        .iter()
+        .find(|(ordered, _)| *ordered == entry)
+        .map_or(&[][..], |(_, keys)| *keys);
+    if let Some(given) = held.as_object_mut() {
+        given.retain(|name, _| !keys.contains(&name.as_str()));
+    }
+    held
+}
+
 /// Each expression that `value` gives, alone, in a list or in pairs.
 fn expressions<'a>(value: &'a Value, found: &mut Vec<&'a Value>) {
     match value {
@@ -234,7 +257,7 @@ fn varies(expression: &Value) -> bool {
         let given = if BodyKind::of(entry).is_some() {
             Vec::new()
         } else {
-            vary(arguments_of(method))
+            vary(&without_order_keys(entry, arguments_of(method)))
         };
         known = if BOUNDS.contains(&entry) {
             false

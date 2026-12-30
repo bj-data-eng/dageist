@@ -11,6 +11,7 @@ use dageist_engine_contract::wire::{
 /// with its reason, in the tests of this module, which fail on a file that is neither.
 const CATALOGUE: &[(&str, &[u8])] = &[
     ("lib.rs", include_bytes!("lib.rs")),
+    ("aggregations.rs", include_bytes!("aggregations.rs")),
     ("entries.rs", include_bytes!("entries.rs")),
     ("group_values.rs", include_bytes!("group_values.rs")),
     ("defaults.rs", include_bytes!("defaults.rs")),
@@ -42,6 +43,7 @@ const CATALOGUE: &[(&str, &[u8])] = &[
 const RULES: &[(&str, &[u8])] = &[
     ("binning.rs", include_bytes!("binning.rs")),
     ("call.rs", include_bytes!("call.rs")),
+    ("constant_body.rs", include_bytes!("constant_body.rs")),
     ("datetime.rs", include_bytes!("datetime.rs")),
     ("fill.rs", include_bytes!("fill.rs")),
     ("interval.rs", include_bytes!("interval.rs")),
@@ -124,6 +126,10 @@ mod tests {
         (
             "omitted.rs",
             "It records why the catalogue omits a deprecated form; the refusal of that form is the rule it names, in allowed/rules.rs, which is listed.",
+        ),
+        (
+            "constant_body/tests.rs",
+            "Tests of the judge; they define nothing the engine and the editor agree on.",
         ),
         (
             "allowed/tests.rs",

@@ -1,0 +1,3 @@
+= - | all | -
+* - List(*) | - | refused schema: list.agg operation not supported for dtype `{r}`
+List(*) | - | allowed {R} many

@@ -29,12 +29,14 @@
 
 #![deny(clippy::dbg_macro, clippy::print_stderr, clippy::print_stdout)]
 
+mod aggregations;
 pub mod allowed;
 mod arguments;
 pub mod binning;
 pub mod call;
 pub mod choices;
 mod comparison;
+mod constant_body;
 mod counting;
 pub mod datetime;
 mod decay;
@@ -54,11 +56,13 @@ pub mod temporal_format;
 #[cfg(test)]
 mod tests;
 
+pub use aggregations::AGGREGATIONS;
 pub use arguments::{
     ArgumentError, ArgumentErrorKind, ArgumentPart, ArgumentValue, ArgumentView, validate_argument,
     validate_arguments,
 };
 pub use comparison::Comparison;
+pub use constant_body::may_be_constant;
 pub use counting::Counting;
 pub use decay::{Decay, alpha_of, python_repr};
 pub use defaults::{DefaultValue, ParameterDefault};
@@ -419,6 +423,19 @@ pub enum Body {
     /// `list.eval` is. The body also reads the columns of the table, of which it reads the value of
     /// the row.
     ListElements,
+}
+
+/// What a call makes of what the body over the elements of each sub-list gives: see
+/// [`Parameter::body_gives`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BodyGives {
+    /// A `List` of its values, as `list.eval` does.
+    Listed,
+    /// The value of a body that is a scalar, and otherwise a `List` of its values, as `list.agg`
+    /// does. Such a body must not be constant: see [`may_be_constant`].
+    Aggregated,
+    /// The elements for which the body, a predicate, is true, as `list.filter` does.
+    Filtered,
 }
 
 /// What a parameter holds. The set of kinds is closed. Each kind but `Held`, which is not drawn,
@@ -787,6 +804,7 @@ pub struct Parameter {
     decay: Option<Decay>,
     grouper: Option<Grouper>,
     body: Option<Body>,
+    body_gives: BodyGives,
 }
 
 impl Parameter {
@@ -826,6 +844,7 @@ impl Parameter {
             decay: None,
             grouper: None,
             body: None,
+            body_gives: BodyGives::Listed,
         }
     }
 
@@ -836,6 +855,17 @@ impl Parameter {
             "only an expression is a body: no reader takes a name with a body"
         );
         self.body = Some(body);
+        self
+    }
+
+    /// The same parameter, of a body over the elements of each sub-list, of which the call makes
+    /// `gives`.
+    const fn giving(mut self, gives: BodyGives) -> Self {
+        assert!(
+            matches!(self.body, Some(Body::ListElements)),
+            "only a body over the elements of a sub-list says what its call makes of it"
+        );
+        self.body_gives = gives;
         self
     }
 
@@ -1208,6 +1238,13 @@ impl Parameter {
     #[must_use]
     pub const fn body(&self) -> Option<Body> {
         self.body
+    }
+
+    /// What the call makes of what the parameter's body gives, where it is a body over the
+    /// elements of each sub-list.
+    #[must_use]
+    pub const fn body_gives(&self) -> BodyGives {
+        self.body_gives
     }
 
     /// The role of the parameter beside the receiver.

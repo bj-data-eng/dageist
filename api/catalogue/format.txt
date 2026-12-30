@@ -78,7 +78,8 @@
 # the parameter is given a column `b` of the argument dtype, or, where Polars takes one
 # value only (`shift`'s `n` and `fill_value`), the number 1 of that dtype, and the others are at
 # their defaults. A body, such as the `expr` of `list.eval`, is `element()` in every
-# combination of every table, and has no lines of its own. `over` is given `partition_by`
+# combination of every table, and has no lines of its own. The `predicate` of `list.filter`
+# is `element().is_not_null()`. `over` is given `partition_by`
 # unless that or `order_by` is the parameter, each of which it takes alone, and
 # `*more_exprs` extends `partition_by`. A
 # cast is given the dtype of its receiver and a reinterpretation `signed=true`. A
@@ -179,6 +180,7 @@
 #   alias-is-no-join-key: A join key or a `join_where` predicate must not hold `alias`, nor what adds one: `pl.row_index`, `pl.ones`, `pl.zeros`, `pl.date`, `pl.time`, `pl.cum_sum_horizontal`, `pl.arg_sort_by` or a field of `pl.struct` given by name. Add the column with `with_columns` in a step before the join, rename it with a `name` method, or remove the alias from a predicate.
 #   align-shared-columns-are-keys: An `align` word of `how` takes a column of two tables or more only where every table has it, as a key of the alignment. Rename or remove the column in a step before, or add it to the tables that lack it.
 #   align-takes-a-common-column: An `align` word of `how` takes tables that have a column in common, which it aligns their rows by. Give each table that column, or use another `how`.
+#   aggregated-body-is-no-constant: The body of `list.agg` must not be one that Polars makes constant, or may make constant by its structure, and then evaluates once for each element instead of each sub-list. Aggregate the elements or read a column, and compare a count, or an aggregation with a connected value or a null, after the call.
 #   angle-is-not-of-a-struct: `arctan2` does not take a `Struct` as `y` or `x`. Apply it to a field, as `struct.field("a")` does, or to another column.
 #   append-without-upcast-meets-one-dtype: The expression and `other` of `append` with `upcast=False` must have one dtype. Cast them to one dtype, or set `upcast=True`.
 #   array-cut-is-of-a-constant: `n`, `offset` and `length` of `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` must be integer constants: an integer literal, a literal with an integer dtype, a cast of one to an integer dtype, or a difference of them. Write an integer literal, or set `as_array=False`.
@@ -202,7 +204,7 @@
 #   bin-count-is-within-bounds: A count of bins must be `1 <= n <= 100000`, since Polars refuses zero bins and allocates the breakpoints of a count before it reads the column. Set the count within these bounds.
 #   bin-count-takes-numeric: A count of bins in `bin_intervals` takes a numeric column only. Cast the column to a numeric dtype, or give `intervals` a list of breakpoints.
 #   bin-labels-are-one-for-each-bin: `labels` must be `False` or a list of strings that differ, one for each bin: one more than the breakpoints or fractions, or as many as the count. Correct `labels`.
-#   body-gives-one-column: The body of `list.eval` must give one column. Read one column, or one field of a `Struct`, in it.
+#   body-gives-one-column: The body of `list.eval`, `list.agg` or `list.filter` must give one column. Read one column, or one field of a `Struct`, in it.
 #   bound-needs-a-dtype: An integer or float literal, or an expression of such literals, followed by `lower_bound` or `upper_bound` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column.
 #   cat-method-takes-categories: `cat.len_bytes`, `len_chars`, `starts_with`, `ends_with` and `slice` take a `Categorical` or an `Enum` only, and Polars panics on another dtype. Cast the column, or use the method of the `str` namespace.
 #   cat-to-takes-categories: `cat.to` casts to a `Categorical` or an `Enum` only. Set `dtype` to one of them, or use `cast`.
@@ -274,6 +276,7 @@
 #   key-is-elementwise: A join key, or the key of `over` in `agg` or `having`, must be elementwise, compare no column with null or a literal its dtype cannot hold, and `replace` with no column. Add the column with `with_columns` in a step before.
 #   key-matches-the-values: `by` of `ewm_mean_by`, `ewm_sum_by` and `interpolate_by` must be as long as the expression it follows. Use a column of the same table, or an expression of the same length.
 #   line-terminator-ends-a-row: `line_terminator` must not be empty, hold the `separator` or the `quote_char`, their defaults included, or consist of ASCII letters, digits, `+`, `-`, `.` and the `,` of `decimal_comma` alone, because Polars writes it as it is after each row, and a reader then cannot always tell the end of a row from a separator, a quote or a value. Write a line end such as `\n` or `\r\n`.
+#   list-filter-predicate-is-boolean: The predicate of `list.filter` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.
 #   literal-beside-values-in-a-group: In `agg`, `having` or a `pivot` aggregate, `old` and `new` of `replace` and `replace_strict` of a literal never take values read from the group or an aggregation; other parameters take them where an aggregation follows. Use a column.
 #   lookup-list-is-typed: A list of integer or float literals without an explicit dtype given to `is_in` must have one where the expression is a literal or an integer other than `Int32`. Give the list a dtype, or cast the column to `Int32`.
 #   matched-column-casts-to-its-dtype: `match_to_schema` casts a column to the dtype of `schema` only from `Null`, between a naive and a `UTC` `Datetime` of one time unit, or under `upcast`: to an integer that holds every value of the column's dtype (`integer_cast`), or to a wider float (`float_cast`). It casts a `List` column by its inner dtype in the same cases. Give the column's dtype in `schema`, set `integer_cast` or `float_cast` to `upcast`, or cast the column in a step before.
@@ -314,7 +317,7 @@
 #   reshape-dimensions-are-valid: `dimensions` of `reshape` must hold at least one dimension, no negative one after the first, and no leading part whose product is `> 4294967295`. Correct `dimensions`.
 #   rolling-key-matches-the-values: `by` of a `rolling_*_by` method must be as long as the expression it follows. Use a column of the same table, or an expression of the same length.
 #   rolling-min-samples-fits-the-window: `min_samples` of `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`, `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile`, `rolling_rank`, `rolling_corr` and `rolling_cov` must be `<= window_size`. Decrease `min_samples`, or increase `window_size`.
-#   rolling-stands-in-no-list-body: The body of `list.eval` must hold no `rolling`, which takes its windows from an index column of a table, where a body reads the values of one sub-list. Use a `rolling_*` method, such as `rolling_sum`.
+#   rolling-stands-in-no-list-body: The body of `list.eval`, `list.agg` or `list.filter` must hold no `rolling`, which takes its windows from an index column of a table, where a body reads the values of one sub-list. Use a `rolling_*` method, such as `rolling_sum`.
 #   rolling-values-are-not-a-struct: `rolling_mean`, `rolling_median`, `rolling_quantile`, `rolling_std` and `rolling_var`, and their `_by` forms, do not take a `Struct`. Apply it to a field, as `struct.field("<name>")` does, or to another column.
 #   row-count-is-unsigned: A count of rows or of lines must not be negative, because Python takes it as an unsigned integer. Write `0` or a larger integer, or remove the argument.
 #   row-index-name-is-no-line-column: `row_index_name` must differ from `name`, its default `line` included, because Polars puts the row index in the place of the column of the lines and gives no error. Give the row index or the column of the lines another name.

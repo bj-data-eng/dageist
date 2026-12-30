@@ -3486,6 +3486,25 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.list.agg",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schemaResolution"
+          },
+          "reason": "list.agg operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "list.agg operation not supported for dtype `datetime[μs]`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.list.all",
       "verdict": {
         "kind": "refused",
@@ -3678,6 +3697,25 @@
         "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.list.filter",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schemaResolution"
+          },
+          "reason": "list.eval operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "list.eval operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,

@@ -1175,3 +1175,613 @@ fn a_body_after_a_value_that_holds_a_cast_to_a_list_never_takes_the_dtype_before
     }
     assert_eq!(wrong, Vec::<String>::new());
 }
+
+fn aggregated_elements(body: Value) -> Value {
+    call("Expr.list.agg", json!({ "expr": body }))
+}
+
+fn filtered(predicate: Value) -> Value {
+    call("Expr.list.filter", json!({ "predicate": predicate }))
+}
+
+/// `col(name)`, then the calls `calls`.
+fn after(name: &str, calls: Vec<Value>) -> Value {
+    expression_from(col_call(name), calls)
+}
+
+fn of_one(method: &str, other: Value) -> Value {
+    call(method, json!({ "other": other }))
+}
+
+fn greater_than(value: i64) -> Value {
+    of_one("Expr.gt", integer_literal(value))
+}
+
+fn bare(method: &str) -> Value {
+    call(method, json!({}))
+}
+
+#[test]
+fn list_agg_gives_the_value_of_a_scalar_body_and_otherwise_a_list_of_it() {
+    // The dtypes of `collect_schema` in Python Polars 2.2.0: a scalar body gives its value and no
+    // list, among them an aggregation, `len()` and a column, which is the one value of the row.
+    let cases = [
+        ("l", body(element(), vec![bare("Expr.sum")]), Dtype::Int64),
+        ("l", body(element(), vec![]), list(Dtype::Int64)),
+        (
+            "l",
+            body(element(), vec![of_one("Expr.add", integer_literal(1))]),
+            list(Dtype::Int64),
+        ),
+        (
+            "l",
+            body(call("polars.len", json!({})), vec![]),
+            Dtype::UInt32,
+        ),
+        ("l", body(column_root(), vec![]), Dtype::Int64),
+        (
+            "l",
+            body(column_root(), vec![call("Expr.head", json!({}))]),
+            list(Dtype::Int64),
+        ),
+        (
+            "l",
+            body(element(), vec![greater_than(1), bare("Expr.any")]),
+            Dtype::Boolean,
+        ),
+        (
+            "t",
+            body(element(), vec![bare("Expr.max")]),
+            Dtype::Datetime(TimeUnit::Milliseconds, None),
+        ),
+        // The body counts in a unit of its own, not in that of the elements that it follows.
+        (
+            "t",
+            body(
+                element(),
+                vec![
+                    call(
+                        "Expr.dt.cast_time_unit",
+                        json!({ "time_unit": { "choice": "us" } }),
+                    ),
+                    bare("Expr.max"),
+                ],
+            ),
+            Dtype::Datetime(TimeUnit::Microseconds, None),
+        ),
+        (
+            "ll",
+            body(element(), vec![bare("Expr.first")]),
+            list(Dtype::Int64),
+        ),
+    ];
+    for (column, held, expected) in cases {
+        let walk = selected(after(column, vec![aggregated_elements(held.clone())]));
+        assert_eq!(given(&walk), expected, "{column}: {held}");
+    }
+}
+
+#[test]
+fn what_follows_list_agg_of_a_scalar_is_of_the_value_and_no_list() {
+    let sum = aggregated_elements(body(element(), vec![bare("Expr.sum")]));
+    let walk = selected(after(
+        "l",
+        vec![sum.clone(), of_one("Expr.add", integer_literal(1))],
+    ));
+    assert_eq!(given(&walk), Dtype::Int64);
+    // The value ends a filter where it is a `Boolean`, which the `List` that the tables measured
+    // does not.
+    let any = aggregated_elements(body(element(), vec![greater_than(1), bare("Expr.any")]));
+    let filter = walk_of(step(
+        "s",
+        "LazyFrame.filter",
+        json!({ "predicates": many(vec![after("l", vec![any])]) }),
+    ));
+    assert_eq!(filter.refusal(), None);
+    assert_eq!(filter.not_known(), None);
+    let summed = walk_of(step(
+        "s",
+        "LazyFrame.filter",
+        json!({ "predicates": many(vec![after("l", vec![sum])]) }),
+    ));
+    assert_eq!(refused_by(&summed), rule(Rule::FilterPredicateIsBoolean));
+}
+
+#[test]
+fn list_filter_gives_the_list_it_follows() {
+    let cases = [
+        (
+            "l",
+            body(element(), vec![greater_than(1)]),
+            list(Dtype::Int64),
+        ),
+        (
+            "ll",
+            body(element(), vec![bare("Expr.list.len"), greater_than(1)]),
+            list(list(Dtype::Int64)),
+        ),
+        (
+            "t",
+            body(element(), vec![bare("Expr.is_null")]),
+            list(Dtype::Datetime(TimeUnit::Milliseconds, None)),
+        ),
+    ];
+    for (column, held, expected) in cases {
+        let walk = selected(after(column, vec![filtered(held.clone())]));
+        assert_eq!(given(&walk), expected, "{column}: {held}");
+    }
+}
+
+/// The dtype of a `Datetime` in milliseconds in `zone`.
+fn zoned(zone: &str) -> Dtype {
+    Dtype::Datetime(TimeUnit::Milliseconds, Some(zone.to_owned()))
+}
+
+/// The walk of a select of `item` over `column`, beside the column `u` of `Datetime` values in
+/// UTC.
+fn selected_over(column: (&str, Dtype), item: Value) -> Walk {
+    walk_over(
+        &schema([column, ("u", zoned("UTC"))]),
+        step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![item]) }),
+        ),
+    )
+}
+
+#[test]
+fn what_follows_list_agg_is_in_the_time_zone_of_its_body() {
+    let latest_in = |zone: &str| {
+        let converted = body(
+            element(),
+            vec![
+                bare("Expr.max"),
+                call(
+                    "Expr.dt.convert_time_zone",
+                    json!({ "time_zone": { "time_zone": zone } }),
+                ),
+            ],
+        );
+        after(
+            "z",
+            vec![
+                aggregated_elements(converted),
+                of_one("Expr.sub", column_argument("u")),
+            ],
+        )
+    };
+    let column = ("z", list(zoned("UTC")));
+    // Polars subtracts two `Datetime` values of one time zone alone.
+    let walk = selected_over(column.clone(), latest_in("Europe/London"));
+    assert_eq!(refused_by(&walk), rule(Rule::MomentsShareAZone));
+    let walk = selected_over(column, latest_in("UTC"));
+    assert_eq!(walk.refusal(), None);
+    assert_eq!(walk.not_known(), None);
+}
+
+#[test]
+fn what_follows_list_agg_is_in_the_time_unit_of_its_body() {
+    let counted = call(
+        "Expr.dt.cast_time_unit",
+        json!({ "time_unit": { "choice": "us" } }),
+    );
+    let latest = aggregated_elements(body(element(), vec![counted, bare("Expr.max")]));
+    let first = call(
+        "polars.coalesce",
+        json!({
+            "exprs": after("t", vec![latest]),
+            "more_exprs": many(vec![column_argument("n")]),
+        }),
+    );
+    let table = schema([
+        ("t", list(Dtype::Datetime(TimeUnit::Milliseconds, None))),
+        ("n", Dtype::Datetime(TimeUnit::Nanoseconds, None)),
+    ]);
+    let walk = walk_over(
+        &table,
+        step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![expression_from(first, vec![])]) }),
+        ),
+    );
+    // The dtype of `collect_schema` in Python Polars 2.2.0: the coarser unit of the value of the
+    // body and of the column, whatever unit the lists count in.
+    assert_eq!(given(&walk), Dtype::Datetime(TimeUnit::Microseconds, None));
+}
+
+#[test]
+fn what_follows_list_agg_of_an_array_reads_the_width_of_the_value() {
+    let pair = Dtype::Array(Box::new(Dtype::Int64), 2);
+    let first = || aggregated_elements(body(element(), vec![bare("Expr.first")]));
+    let got = |index| {
+        let get = call("Expr.arr.get", json!({ "index": integer_literal(index) }));
+        selected_over(("la", list(pair.clone())), after("la", vec![first(), get]))
+    };
+    assert_eq!(refused_by(&got(2)), rule(Rule::ArrayPlaceIsInTheWidth));
+    assert_eq!(given(&got(1)), Dtype::Int64);
+}
+
+#[test]
+fn what_follows_list_agg_of_a_struct_reads_the_fields_of_the_value() {
+    let field = Field::new;
+    let both = Dtype::Struct(vec![field("x", Dtype::Int64), field("y", Dtype::String)]);
+    let first = aggregated_elements(body(element(), vec![bare("Expr.first")]));
+    let read = call("Expr.struct.field", json!({ "name": { "field": "y" } }));
+    let walk = selected_over(("ls", list(both)), after("ls", vec![first, read]));
+    assert_eq!(given(&walk), Dtype::String);
+}
+
+#[test]
+fn the_predicate_of_list_filter_is_a_boolean() {
+    for predicate in [
+        body(element(), vec![]),
+        body(element(), vec![bare("Expr.sum")]),
+        integer_literal(1),
+        body(
+            call("polars.lit", json!({ "value": { "boolean": null } })),
+            vec![],
+        ),
+        body(column_root(), vec![]),
+    ] {
+        assert_eq!(
+            refused_by(&selected(after("l", vec![filtered(predicate.clone())]))),
+            rule(Rule::ListFilterPredicateIsBoolean),
+            "{predicate}"
+        );
+    }
+    // An element that is a list is no `Boolean` either.
+    assert_eq!(
+        refused_by(&selected(after(
+            "ll",
+            vec![filtered(body(element(), vec![]))]
+        ))),
+        rule(Rule::ListFilterPredicateIsBoolean)
+    );
+    // A null given the dtype `Boolean` is a `Boolean`, which Polars takes as a predicate.
+    let null = call(
+        "polars.lit",
+        json!({ "value": { "boolean": null }, "dtype": { "dtype": "Boolean" } }),
+    );
+    let walk = selected(after("l", vec![filtered(body(null, vec![]))]));
+    assert_eq!(walk.refusal(), None);
+    assert_eq!(walk.not_known(), None);
+    // One value of the predicate is broadcast to the elements, and several are not.
+    let truth = call("polars.lit", json!({ "value": { "boolean": true } }));
+    assert_eq!(
+        refused_by(&selected(after("l", vec![filtered(body(truth, vec![]))]))),
+        None
+    );
+    let two = body(
+        element(),
+        vec![
+            greater_than(1),
+            call("Expr.head", json!({ "n": integer_literal(2) })),
+        ],
+    );
+    assert_eq!(
+        refused_by(&selected(after("l", vec![filtered(two)]))),
+        rule(Rule::ValuesMeetInCount)
+    );
+}
+
+/// Bodies that Polars makes constants after it rewrites a part of them: each compares a count,
+/// which `len`, `null_count` or the sum of `is_null` makes, so that no count fails.
+fn bodies_of_a_count() -> Vec<Value> {
+    let zero = || integer_literal(0);
+    let at_least_zero = |root: Value, mut methods: Vec<Value>| {
+        methods.push(of_one("Expr.ge", integer_literal(0)));
+        body(root, methods)
+    };
+    let between = |low: Value, high: Value| {
+        call(
+            "Expr.is_between",
+            json!({ "lower_bound": low, "upper_bound": high }),
+        )
+    };
+    let big = || integer_literal(5_000_000_000);
+    let one = || call("polars.lit", json!({ "value": { "integer": 1 } }));
+    let null = || {
+        body(
+            call("polars.lit", json!({ "value": { "boolean": null } })),
+            vec![],
+        )
+    };
+    let no = body(
+        call("polars.lit", json!({ "value": { "boolean": false } })),
+        vec![],
+    );
+    let small = || {
+        call(
+            "polars.lit",
+            json!({ "value": { "integer": 0 }, "dtype": { "dtype": "Int8" } }),
+        )
+    };
+    let count = || body(element(), vec![bare("Expr.len")]);
+    vec![
+        at_least_zero(element(), vec![bare("Expr.is_null"), bare("Expr.sum")]),
+        at_least_zero(one(), vec![bare("Expr.is_null"), bare("Expr.sum")]),
+        at_least_zero(
+            element(),
+            vec![
+                bare("Expr.is_null"),
+                call("Expr.alias", json!({ "name": { "string": "x" } })),
+                bare("Expr.sum"),
+            ],
+        ),
+        at_least_zero(
+            element(),
+            vec![of_one("Expr.eq_missing", null()), bare("Expr.sum")],
+        ),
+        at_least_zero(
+            element(),
+            vec![bare("Expr.len"), bare("Expr.not_"), bare("Expr.not_")],
+        ),
+        at_least_zero(
+            element(),
+            vec![
+                bare("Expr.len"),
+                call("Expr.sort_by", json!({ "by": many(vec![]) })),
+            ],
+        ),
+        at_least_zero(element(), vec![bare("Expr.drop_nulls"), bare("Expr.len")]),
+        at_least_zero(element(), vec![bare("Expr.sort"), bare("Expr.len")]),
+        body(element(), vec![bare("Expr.len"), of_one("Expr.ge", no)]),
+        body(element(), vec![bare("Expr.len"), between(zero(), big())]),
+        body(
+            element(),
+            vec![bare("Expr.null_count"), between(zero(), big())],
+        ),
+        body(small(), vec![between(count(), integer_literal(1000))]),
+        body(small(), vec![between(integer_literal(-1000), count())]),
+    ]
+}
+
+/// Bodies that Polars makes constants of a literal that it does not hold as it is written, and of
+/// an `is_between` whose bound it cannot reach, which drops the other with what it reads.
+fn bodies_of_a_literal_held_otherwise() -> Vec<Value> {
+    let typed = |value: Value, dtype: &str| {
+        body(
+            call(
+                "polars.lit",
+                json!({ "value": value, "dtype": { "dtype": dtype } }),
+            ),
+            vec![],
+        )
+    };
+    let small = call(
+        "polars.lit",
+        json!({ "value": { "integer": 0 }, "dtype": { "dtype": "Int8" } }),
+    );
+    let largest = || body(element(), vec![bare("Expr.max")]);
+    let above_int128 = json!({ "string": "170141183460469231731687303715884105728" });
+    vec![
+        body(
+            small,
+            vec![call(
+                "Expr.is_between",
+                json!({ "lower_bound": largest(), "upper_bound": integer_literal(-200) }),
+            )],
+        ),
+        body(
+            element(),
+            vec![
+                bare("Expr.len"),
+                of_one("Expr.ge", typed(json!({ "float": 0.5 }), "Int64")),
+            ],
+        ),
+        body(
+            element(),
+            vec![
+                bare("Expr.max"),
+                of_one("Expr.ge", typed(json!({ "integer": 2_932_896 }), "Date")),
+            ],
+        ),
+        body(
+            element(),
+            vec![
+                bare("Expr.max"),
+                of_one("Expr.eq", typed(above_int128, "UInt128")),
+            ],
+        ),
+    ]
+}
+
+/// A literal sorted by a key of one value, which Polars takes out as it optimizes the plan.
+fn bodies_of_a_key_taken_out() -> Vec<Value> {
+    let sorted = |key: Value| {
+        body(
+            call("polars.lit", json!({ "value": { "integer": 1 } })),
+            vec![call("Expr.sort_by", json!({ "by": many(vec![key]) }))],
+        )
+    };
+    vec![
+        sorted(body(element(), vec![bare("Expr.sum")])),
+        sorted(body(call("polars.len", json!({})), vec![])),
+    ]
+}
+
+#[test]
+fn a_constant_body_of_list_agg_is_refused_in_every_context_and_at_every_depth() {
+    let literal = || call("polars.lit", json!({ "value": { "integer": 1 } }));
+    let one = || integer_literal(1);
+    let constants = [
+        one(),
+        body(literal(), vec![bare("Expr.sort")]),
+        body(literal(), vec![bare("Expr.implode")]),
+        body(element(), vec![bare("Expr.lower_bound")]),
+        body(
+            element(),
+            vec![bare("Expr.len"), of_one("Expr.ge", integer_literal(0))],
+        ),
+        body(
+            element(),
+            vec![
+                bare("Expr.sum"),
+                of_one(
+                    "Expr.eq",
+                    body(
+                        call("polars.lit", json!({ "value": { "boolean": null } })),
+                        vec![],
+                    ),
+                ),
+            ],
+        ),
+        body(
+            element(),
+            vec![
+                bare("Expr.first"),
+                of_one("Expr.eq_missing", integer_literal(200)),
+            ],
+        ),
+        body(
+            call(
+                "polars.coalesce",
+                json!({ "exprs": one(), "more_exprs": many(vec![
+                    body(
+                        element(),
+                        vec![
+                            bare("Expr.sum"),
+                            of_one(
+                                "Expr.add",
+                                body(
+                                    call("polars.nth", json!({})),
+                                    vec![],
+                                ),
+                            ),
+                        ],
+                    ),
+                ]) }),
+            ),
+            vec![],
+        ),
+    ];
+    for held in constants
+        .into_iter()
+        .chain(bodies_of_a_count())
+        .chain(bodies_of_a_literal_held_otherwise())
+        .chain(bodies_of_a_key_taken_out())
+    {
+        let item = after("l", vec![aggregated_elements(held.clone())]);
+        for walk in [selected(item.clone()), aggregated(item)] {
+            assert_eq!(
+                refused_by(&walk),
+                rule(Rule::AggregatedBodyIsNoConstant),
+                "{held}"
+            );
+        }
+        // In a body, and in a body in a body.
+        let inner = body(element(), vec![aggregated_elements(held.clone())]);
+        let walk = selected(after("ll", vec![evaluated(inner.clone())]));
+        assert_eq!(
+            refused_by(&walk),
+            rule(Rule::AggregatedBodyIsNoConstant),
+            "{held}"
+        );
+        let deeper = body(element(), vec![evaluated(inner)]);
+        let lists = schema([("lll", list(list(list(Dtype::Int64))))]);
+        let walk = walk_over(
+            &lists,
+            step(
+                "s",
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![after("lll", vec![evaluated(deeper)])]) }),
+            ),
+        );
+        assert_eq!(
+            refused_by(&walk),
+            rule(Rule::AggregatedBodyIsNoConstant),
+            "{held}"
+        );
+    }
+}
+
+#[test]
+fn a_constant_body_is_refused_after_a_receiver_that_the_walk_cannot_tell() {
+    // A connected list has no `list` method that the walk can tell, and the rule still refuses.
+    let walk = selected(expression_from(
+        json!({ "input": "p" }),
+        vec![aggregated_elements(integer_literal(1))],
+    ));
+    assert_eq!(refused_by(&walk), rule(Rule::AggregatedBodyIsNoConstant));
+}
+
+#[test]
+fn a_body_that_varies_is_taken_by_list_agg_and_a_constant_one_by_list_eval_and_filter() {
+    for held in [
+        body(call("polars.len", json!({})), vec![]),
+        body(
+            call("polars.lit", json!({ "value": { "integer": 1 } })),
+            vec![bare("Expr.sum")],
+        ),
+        body(element(), vec![of_one("Expr.gt", integer_literal(1))]),
+        body(column_root(), vec![]),
+    ] {
+        let walk = selected(after("l", vec![aggregated_elements(held.clone())]));
+        assert_eq!(walk.refusal(), None, "{held}");
+    }
+    let walk = selected(on("l", integer_literal(1), Vec::new()));
+    assert_eq!(walk.refusal(), None);
+}
+
+#[test]
+fn the_rules_of_a_body_hold_for_list_agg_and_list_filter() {
+    let two = body(
+        call("polars.col", json!({ "name": { "columns": ["a", "k"] } })),
+        vec![],
+    );
+    let rolled = body(
+        element(),
+        vec![
+            bare("Expr.sum"),
+            call(
+                "Expr.rolling",
+                json!({ "index_column": { "columns": ["a"] }, "period": { "duration": "2i" } }),
+            ),
+        ],
+    );
+    let reads = body(element(), vec![of_one("Expr.gt", column_argument("a"))]);
+    for method in [aggregated_elements as fn(Value) -> Value, filtered] {
+        assert_eq!(
+            refused_by(&selected(after("l", vec![method(two.clone())]))),
+            rule(Rule::BodyGivesOneColumn)
+        );
+        assert_eq!(
+            refused_by(&selected(after("l", vec![method(rolled.clone())]))),
+            rule(Rule::RollingStandsInNoListBody)
+        );
+        let first = after("l", vec![bare("Expr.first"), method(reads.clone())]);
+        assert_eq!(refused_by(&selected(first.clone())), None);
+        assert_eq!(
+            refused_by(&aggregated(first)),
+            rule(Rule::ColumnInABodyMeetsTheRows)
+        );
+    }
+}
+
+#[test]
+fn a_body_in_a_body_that_reads_a_column_gives_the_one_value_of_the_row_to_the_outer_body() {
+    // The column that the inner body reads is the value of the row in the outer body too, so the
+    // inner body of a scalar receiver is a scalar, and `list.agg` gives its value and no list of
+    // lists, as `collect_schema` of Python Polars 2.2.0 does.
+    let inner = body(element(), vec![of_one("Expr.add", column_argument("a"))]);
+    let held = body(element(), vec![bare("Expr.implode"), evaluated(inner)]);
+    let walk = selected(after("l", vec![aggregated_elements(held)]));
+    assert_eq!(given(&walk), list(Dtype::Int64));
+}
+
+#[test]
+fn a_predicate_of_list_filter_of_a_counted_number_of_elements_is_refused() {
+    // Polars refuses the predicate on each sub-list that holds another number of elements than it
+    // does, as `filter` outside a body does of a predicate of another length than the column.
+    let kept = body(
+        element(),
+        vec![
+            call("Expr.head", json!({ "n": integer_literal(2) })),
+            bare("Expr.is_not_null"),
+        ],
+    );
+    let walk = selected(after("l", vec![filtered(kept)]));
+    assert_eq!(refused_by(&walk), rule(Rule::ValuesMeetInCount));
+}

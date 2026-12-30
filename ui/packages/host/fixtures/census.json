@@ -792,6 +792,10 @@
       "statement": "An `align` word of `how` takes tables that have a column in common, which it aligns their rows by. Give each table that column, or use another `how`."
     },
     {
+      "name": "aggregated-body-is-no-constant",
+      "statement": "The body of `list.agg` must not be one that Polars makes constant, or may make constant by its structure, and then evaluates once for each element instead of each sub-list. Aggregate the elements or read a column, and compare a count, or an aggregation with a connected value or a null, after the call."
+    },
+    {
       "name": "angle-is-not-of-a-struct",
       "statement": "`arctan2` does not take a `Struct` as `y` or `x`. Apply it to a field, as `struct.field(\"a\")` does, or to another column."
     },
@@ -885,7 +889,7 @@
     },
     {
       "name": "body-gives-one-column",
-      "statement": "The body of `list.eval` must give one column. Read one column, or one field of a `Struct`, in it."
+      "statement": "The body of `list.eval`, `list.agg` or `list.filter` must give one column. Read one column, or one field of a `Struct`, in it."
     },
     {
       "name": "bound-needs-a-dtype",
@@ -1172,6 +1176,10 @@
       "statement": "`line_terminator` must not be empty, hold the `separator` or the `quote_char`, their defaults included, or consist of ASCII letters, digits, `+`, `-`, `.` and the `,` of `decimal_comma` alone, because Polars writes it as it is after each row, and a reader then cannot always tell the end of a row from a separator, a quote or a value. Write a line end such as `\\n` or `\\r\\n`."
     },
     {
+      "name": "list-filter-predicate-is-boolean",
+      "statement": "The predicate of `list.filter` must be `Boolean`. Cast it to `Boolean`, or compare it with a value."
+    },
+    {
       "name": "literal-beside-values-in-a-group",
       "statement": "In `agg`, `having` or a `pivot` aggregate, `old` and `new` of `replace` and `replace_strict` of a literal never take values read from the group or an aggregation; other parameters take them where an aggregation follows. Use a column."
     },
@@ -1333,7 +1341,7 @@
     },
     {
       "name": "rolling-stands-in-no-list-body",
-      "statement": "The body of `list.eval` must hold no `rolling`, which takes its windows from an index column of a table, where a body reads the values of one sub-list. Use a `rolling_*` method, such as `rolling_sum`."
+      "statement": "The body of `list.eval`, `list.agg` or `list.filter` must hold no `rolling`, which takes its windows from an index column of a table, where a body reads the values of one sub-list. Use a `rolling_*` method, such as `rolling_sum`."
     },
     {
       "name": "rolling-values-are-not-a-struct",

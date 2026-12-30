@@ -521,6 +521,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.le", Build::Expression(arithmetic::le)),
     ("Expr.len", Build::Expression(aggregates::len)),
     ("Expr.limit", Build::Expression(ordering::head)),
+    ("Expr.list.agg", Build::Expression(nested::list_agg)),
     ("Expr.list.all", Build::Expression(nested::list_all)),
     ("Expr.list.any", Build::Expression(nested::list_any)),
     ("Expr.list.arg_max", Build::Expression(nested::list_arg_max)),
@@ -547,6 +548,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ),
     ("Expr.list.eval", Build::Expression(nested::list_eval)),
     ("Expr.list.explode", Build::Expression(nested::explode)),
+    ("Expr.list.filter", Build::Expression(nested::list_filter)),
     ("Expr.list.first", Build::Expression(nested::list_first)),
     (
         "Expr.list.gather",

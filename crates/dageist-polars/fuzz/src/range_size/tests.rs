@@ -1121,6 +1121,22 @@ fn a_bound_of_the_element_is_read_as_the_elements_of_the_lists_that_a_body_follo
     };
     assert!(!held(column("l"), [1, 3]));
     assert!(held(column("l"), [1, 200_000]));
+    // The elements of each body of a list method are those of the lists.
+    for entry in ["Expr.list.agg", "Expr.list.filter"] {
+        let body = range(
+            "polars.int_ranges",
+            json!({ "start": integer_literal(0), "end": element() }),
+        );
+        let items = vec![evaluating(column("l"), entry, body)];
+        assert!(
+            !past_what_is_asked(&selecting(items.clone()), &[&lists([1, 3])], &[]),
+            "{entry}"
+        );
+        assert!(
+            past_what_is_asked(&selecting(items), &[&lists([1, 200_000])], &[]),
+            "{entry}"
+        );
+    }
     // What a call makes of the lists is no column's values.
     assert!(held(
         then(column("l"), [call("Expr.reverse", json!({}))]),
