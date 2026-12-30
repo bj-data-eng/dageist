@@ -4,7 +4,9 @@
 //! right, where the structure does not say so.
 
 use super::may_be_constant;
-use dageist_engine_contract::{Call, Expression, NamedArgument, Root, Value};
+use dageist_engine_contract::{
+    Call, DocumentDtype, Dtype, Expression, NamedArgument, Root, TimeZonePolicy, Value,
+};
 
 fn call(entry: &'static str, arguments: Vec<(&str, Value)>) -> Call {
     let given = arguments
@@ -620,6 +622,120 @@ fn a_body_in_the_body_leaves_the_value_it_follows_as_it_is() {
             ),
         ],
     );
+}
+
+/// A literal of `value` with an explicit `dtype`.
+fn typed(value: Value, dtype: Dtype) -> Expression {
+    root(
+        "polars.lit",
+        vec![
+            ("value", value),
+            (
+                "dtype",
+                Value::Dtype(DocumentDtype::new(dtype, TimeZonePolicy::Validate).expect("a dtype")),
+            ),
+        ],
+    )
+}
+
+#[test]
+fn a_literal_is_held_by_its_value_and_its_explicit_dtype() {
+    let missing = |literal: Expression| with(sum(), "Expr.eq_missing", literal);
+    judged(
+        true,
+        vec![
+            (
+                "a string of an explicit dtype that is no string",
+                missing(typed(Value::String("a".to_owned()), Dtype::Int64)),
+            ),
+            (
+                "a Boolean of an explicit dtype that is no Boolean",
+                missing(typed(Value::Boolean(Some(true)), Dtype::Int8)),
+            ),
+            (
+                "1 of an explicit dtype that is not numeric",
+                missing(typed(Value::Integer(1), Dtype::String)),
+            ),
+            (
+                "sum() > a literal of the dtype Null",
+                with(sum(), "Expr.gt", typed(Value::Integer(1), Dtype::Null)),
+            ),
+            (
+                "len() >= -0.5",
+                with(count(), "Expr.ge", lit(Value::Float(-0.5))),
+            ),
+            // The judge cannot tell what a count gives against a string.
+            (
+                "len() >= \"a\"",
+                with(count(), "Expr.ge", lit(Value::String("a".to_owned()))),
+            ),
+        ],
+    );
+    judged(
+        false,
+        vec![
+            (
+                "sum().eq_missing(5 of Int8)",
+                missing(typed(Value::Integer(5), Dtype::Int8)),
+            ),
+            (
+                "len() > 0.5",
+                with(count(), "Expr.gt", lit(Value::Float(0.5))),
+            ),
+        ],
+    );
+}
+
+#[test]
+fn a_call_that_is_taken_out_leaves_the_value_it_follows() {
+    let zero = || lit(Value::Integer(0));
+    let none = |entry| then(count(), entry, vec![("others", Value::List(Vec::new()))]);
+    let one_of = |n| then(count(), "Expr.gather_every", vec![("n", Value::Integer(n))]);
+    judged(
+        true,
+        vec![
+            (
+                "len().and_([]) >= 0",
+                with(none("Expr.and_"), "Expr.ge", zero()),
+            ),
+            (
+                "len().or_([]) >= 0",
+                with(none("Expr.or_"), "Expr.ge", zero()),
+            ),
+            (
+                "len().gather_every(1) >= 0",
+                with(one_of(1), "Expr.ge", zero()),
+            ),
+        ],
+    );
+    judged(
+        false,
+        vec![(
+            "len().gather_every(2) >= 0",
+            with(one_of(2), "Expr.ge", zero()),
+        )],
+    );
+}
+
+#[test]
+fn a_value_written_alone_is_a_literal() {
+    let compared = |other| then(sum(), "Expr.gt", vec![("other", other)]);
+    judged(true, vec![("sum() > None", compared(Value::None))]);
+    judged(false, vec![("sum() > 5", compared(Value::Integer(5)))]);
+}
+
+#[test]
+fn a_selection_in_a_constraint_takes_what_it_stands_in() {
+    let excluded = root("polars.exclude", vec![("columns", columns(&["^.*$"]))]);
+    let condition = root(
+        "polars.when",
+        vec![(
+            "constraints",
+            Value::Pairs(vec![(columns(&["n"]), held(excluded))]),
+        )],
+    );
+    let condition = then(condition, "When.then", vec![("statement", held(sum()))]);
+    judged(true, vec![("when(n=exclude(..)).then(sum())", condition)]);
 }
 
 #[test]
