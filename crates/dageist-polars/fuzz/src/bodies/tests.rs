@@ -162,8 +162,9 @@ const NOTHING_LONGER: [(&str, &[&str]); 6] = [
         &["Expr.implode", "Expr.rolling"],
     ),
     (
-        "gives of each sub-list what its body gives of it, which the calls in the body make",
-        &["Expr.list.eval"],
+        "gives of each sub-list what its body gives of it, which the calls in the body make, or \
+         some of its values",
+        &["Expr.list.agg", "Expr.list.eval", "Expr.list.filter"],
     ),
     (
         "gives strings or binaries, whose characters and bytes are no values",

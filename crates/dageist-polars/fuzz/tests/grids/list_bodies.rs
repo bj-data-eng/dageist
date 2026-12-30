@@ -27,8 +27,8 @@
 //!   alone and beside the element, a constraint, two columns and no column, a condition, a body in
 //!   the body, the names, a window, `rolling`, `arg_sort_by`, and every catalogued method of an
 //!   expression after `element()` and every catalogued function given `element()`;
-//! - the context: every context of the tables, a window that does not join and one that does, and a
-//!   pivot's aggregate;
+//! - the context: every context of the tables, a window that does not join and one that does, a
+//!   pivot's aggregate and a predicate of `join_where`;
 //! - the engines: the one Polars picks, the in-memory one and the streaming one.
 //!
 //! What the axes leave out is named on each.
@@ -540,6 +540,21 @@ fn bodies() -> Vec<(&'static str, Value)> {
             )]),
         ),
     ];
+    // Counts of none, one and several values, which a predicate of `list.filter` is broadcast
+    // to or not, and a sum taken every first value, which Polars makes the sum alone.
+    let head = |n: i64| elements(vec![call("Expr.head", json!({ "n": integer(n) }))]);
+    bodies.extend([
+        ("the head of none", head(0)),
+        ("the head of one", head(1)),
+        ("the head of two", head(2)),
+        (
+            "a sum taken every first",
+            elements(vec![
+                call("Expr.sum", json!({})),
+                call("Expr.gather_every", json!({ "n": { "integer": 1 } })),
+            ]),
+        ),
+    ]);
     bodies.extend(column_bodies());
     bodies
 }
@@ -1031,6 +1046,7 @@ fn context_bodies() -> Vec<(&'static str, Value)> {
         "an alias",
         "first()",
         "the sum of a column",
+        "a sum taken every first",
     ];
     bodies()
         .into_iter()
@@ -3613,6 +3629,22 @@ fn known_of_constants_held(pattern: Pattern) -> Known<Kind> {
     .saying("once for each element")
 }
 
+/// The line of a predicate of `list.filter` of a counted number of elements, which the walk refuses
+/// as it does of `filter` outside a body.
+fn known_of_heads_as_predicates() -> Known<Kind> {
+    Known::new(
+        Kind::WalkRefusesOnly,
+        Pattern::new().is("entry", "list.filter").one_of(
+            "body",
+            ["the head of none", "the head of one", "the head of two"],
+        ),
+        "the predicate keeps a count of values, which the walk refuses beside the elements, as \
+         outside a body; these sub-lists hold as many elements, or the count is one, so Polars \
+         takes it: decided by the data",
+    )
+    .saying("rule values-meet-in-count")
+}
+
 /// The line of a predicate of `list.filter` that keeps as many elements as the values of a column
 /// decide.
 fn known_of_counted_predicates() -> Known<Kind> {
@@ -3628,9 +3660,52 @@ fn known_of_counted_predicates() -> Known<Kind> {
     .saying("rule values-meet-in-count")
 }
 
+/// The lines of a sum that `gather_every` takes every first value of in `list.agg`, of which
+/// Polars plans a `List` and gives the sum itself.
+fn known_of_a_sum_taken_every_first() -> Vec<Known<Kind>> {
+    let body = || {
+        Pattern::new()
+            .is("entry", "list.agg")
+            .is("body", "a sum taken every first")
+    };
+    vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            body().is("after", "whether it holds"),
+            "Polars plans a `List` and gives the sum itself, so the `list.len` after it fails as \
+             it runs (a Polars bug, #292)",
+        )
+        .saying("expected List data type"),
+        Known::new(
+            Kind::PolarsPanicked,
+            body()
+                .is("after", "whether it holds")
+                .one_of("engine", ["the one Polars picks", "streaming"]),
+            "Polars plans a `List` and gives the sum itself, and the streaming engine panics on \
+             the `list.len` after it in a window (a Polars bug, #292)",
+        )
+        .saying("expected List data type"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            body().is("context", "aggregate > condition.value"),
+            "Polars plans a `List` and gives the sum itself, which does not join the other branch \
+             of the condition as it runs (a Polars bug, #292)",
+        )
+        .saying("failed to determine supertype"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            body().is("context", "having"),
+            "Polars plans a `List`, which the walk takes and refuses as a predicate of `having`, \
+             and gives the sum itself, an integer that `having` takes alone: stricter by design",
+        )
+        .saying("rule having-casts-to-boolean"),
+    ]
+}
+
 /// The lines of the grid of the contexts.
 fn known_of_contexts() -> Vec<Known<Kind>> {
-    vec![
+    let mut known = known_of_a_sum_taken_every_first();
+    known.extend([
         known_of_a_constant(
             Pattern::new().is("body", "an integer literal"),
             CONSTANT_IN_A_SELECT,
@@ -3659,7 +3734,8 @@ fn known_of_contexts() -> Vec<Known<Kind>> {
              so it refuses it as a predicate, as outside a body (#686)",
         )
         .saying("rule filter-predicate-is-boolean"),
-    ]
+    ]);
+    known
 }
 
 /// The lines of the grid of the column in a body.
@@ -3734,6 +3810,7 @@ fn known_of_bodies() -> Vec<Known<Kind>> {
         ),
         known_of_constants_held(Pattern::new().is("receiver", "a window")),
         known_of_counted_predicates(),
+        known_of_heads_as_predicates(),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
@@ -4272,6 +4349,60 @@ fn known_of_the_constant_bodies() -> Vec<Known<Kind>> {
 #[test]
 fn a_constant_body_of_list_agg_is_refused_and_one_near_it_is_what_polars_says() {
     constants_grid().assert_agree(&known_of_the_constant_bodies(), 500);
+}
+
+/// The grid of the three entries in a predicate of `join_where`, whose columns are those of both
+/// tables: the length of what the method gives, compared with a column of the other table.
+fn join_where_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("list-body-join-where")
+        .axis(integers(), |point, inner| point.inner = Some(inner.clone()))
+        .axis(holders(), |point, holder| point.holder = *holder)
+        .axis(shapes(), |point, lists| point.lists = *lists)
+        .axis(engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| {
+            let asked = point.engine.map_or(question, |engine| question.on(engine));
+            let case = || {
+                let inner = point.inner.as_ref().ok_or("no inner dtype")?;
+                let table = table_of(inner, point.lists);
+                let other = df_renamed(&table);
+                let held = point.holder.call(elements(Vec::new()));
+                let lengths = expression_from(
+                    col_root("l"),
+                    vec![
+                        held,
+                        call("Expr.list.len", json!({})),
+                        call("Expr.le", json!({ "other": column("rm") })),
+                    ],
+                );
+                Case::of_step(
+                    "LazyFrame.join_where",
+                    json!({ "other": { "table": "other" }, "predicates": many(vec![lengths]) }),
+                    table,
+                    Connections::new().table("other", other),
+                )
+            };
+            asked.judge(case())
+        })
+}
+
+/// The line of `list.filter` in a predicate of `join_where`, which Polars builds as
+/// `list.eval(col("").filter(..))` and takes the empty name for a column of the tables.
+fn known_of_join_where() -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("entry", "list.filter"),
+            "Polars does not find the element of `list.filter` in a predicate of `join_where`, \
+             which it takes for a column of the tables (a Polars bug, #292)",
+        )
+        .saying("unable to find column"),
+    ]
+}
+
+#[test]
+fn a_body_in_a_predicate_of_join_where_is_what_polars_says() {
+    join_where_grid().assert_agree(&known_of_join_where(), 30);
 }
 
 #[test]

@@ -368,20 +368,38 @@ fn known_of_arguments() -> Vec<Known<Kind>> {
         .saying("window expression with non-elementwise"),
         Known::new(
             Kind::WalkRefusesOnly,
-            of_no_rows(Pattern::new().is("parameter", "Expr.list.eval(expr)"))
-                .is("engine", "streaming")
-                .one_of(
-                    "form",
-                    [
-                        "a column",
-                        "its first value",
-                        "a condition with no otherwise",
-                    ],
-                ),
+            of_no_rows(
+                Pattern::new().one_of("parameter", ["Expr.list.agg(expr)", "Expr.list.eval(expr)"]),
+            )
+            .is("engine", "streaming")
+            .one_of(
+                "form",
+                [
+                    "a column",
+                    "its first value",
+                    "a condition with no otherwise",
+                ],
+            ),
             "the body reads a column after the first value of a list, which the walk judges as \
              in an `agg`; Polars' streaming engine takes it on a table of no rows",
         )
         .saying("rule column-in-a-body-meets-the-rows"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            of_no_rows(Pattern::new().is("parameter", "Expr.list.filter(predicate)")),
+            "the walk refuses a predicate of `list.filter` that is no `Boolean` whatever the \
+             rows, and a table of no rows has no element, so Polars takes it there",
+        )
+        .saying("rule list-filter-predicate-is-boolean"),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new()
+                .is("parameter", "Expr.list.agg(expr)")
+                .is("form", "a literal"),
+            "the harness holds the cell back: a constant body of `list.agg` is not asked of \
+             Polars in a group, which the receiver of `rolling` is",
+        )
+        .saying("once for each element"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()
