@@ -477,13 +477,14 @@ fn run_step_with_schema(
 }
 
 /// The calls of Polars whose bodies the plan of a step is checked for: those of `list.agg`, of
-/// `arr.agg` and of `arr.eval`, without `as_list` too, in case Polars makes a body a constant
-/// after it takes it for a column.
-const CHECKED_VARIANTS: [EvalVariant; 4] = [
+/// `arr.agg`, of `arr.eval`, without `as_list` too, in case Polars makes a body a constant after it
+/// takes it for a column, and of `cumulative_eval` with `min_samples=0`.
+const CHECKED_VARIANTS: [EvalVariant; 5] = [
     EvalVariant::ListAgg,
     EvalVariant::ArrayAgg,
     EvalVariant::Array { as_list: false },
     EvalVariant::Array { as_list: true },
+    EvalVariant::Cumulative { min_samples: 0 },
 ];
 
 /// The path from a step to each body whose plan is checked, at any depth: those of `list.agg`,

@@ -1,11 +1,18 @@
 //! The check of a step's plan for a body that Polars evaluates once for each element of a value
-//! instead of once for each value.
+//! instead of once for each value, or gives one value of for the whole column instead of one for
+//! each prefix.
 //!
 //! Polars takes its elementwise path for a body that is elementwise, unless the body is a scalar
 //! that reads a column of the table. On that path `list.agg` gives the value of a scalar body for
 //! each element and not for each sub-list, so the rows are wrong, and in a group or a window they
 //! come from memory that nothing wrote. `arr.agg` and `arr.eval` panic on such a body where an
 //! array is not null.
+//!
+//! `cumulative_eval` evaluates its body on each prefix of the values as on a group. A body that
+//! reads nothing of the prefix gives one value for the whole column there. At `min_samples=0`,
+//! Polars takes that value as the whole result, so the rows are wrong, and on groups it takes the
+//! lengths of the groups for those of the results and can read past the end of a buffer. At
+//! `min_samples >= 1` it repeats the value over the rows that it selects.
 //!
 //! Polars rewrites a body in two places that this check reads. It converts the step to its plan,
 //! where it simplifies the body and coerces its dtypes. Then it optimizes the plan, where the pass
@@ -36,15 +43,16 @@
 use polars::prelude::{LazyFrame, PolarsResult};
 use polars_plan::dsl::EvalVariant;
 use polars_plan::plans::{AExpr, IRPlan, is_elementwise_rec, is_scalar_ae};
-use polars_plan::prelude::Node;
+use polars_plan::prelude::{Arena, Node};
 
 use crate::execution::own_plan;
 
 test_util_pub! {
     /// Whether the plan of `frame`, converted, or optimized for the streaming engine or for the
     /// in-memory engine, holds at any depth a call of one of the variants `variants` whose body Polars
-    /// evaluates once for each element: a scalar that is elementwise and reads no column of the
-    /// table. No row is read.
+    /// evaluates once for each element, a scalar that is elementwise and reads no column of the
+    /// table, or, for `cumulative_eval`, a body whose value reads nothing of the prefix. No row is
+    /// read.
     ///
     /// # Errors
     ///
@@ -93,8 +101,34 @@ fn optimized(frame: &LazyFrame, streaming: bool) -> PolarsResult<IRPlan> {
         .to_alp_optimized()
 }
 
+/// Whether the value of the body at `node` reads the prefix that `cumulative_eval` evaluates it on:
+/// the element, the number of values or a column. What a call reads and takes no value from, such
+/// as the keys of a sort, the partitions of a window, the index of a `rolling` and what an
+/// aggregation is given beside the values it aggregates, is no part of the value: Polars can give
+/// one value for the whole column whatever these read.
+fn reads_the_prefix(node: Node, arena: &Arena<AExpr>) -> bool {
+    let mut parts = vec![node];
+    while let Some(node) = parts.pop() {
+        let expression = arena.get(node);
+        let takes_values_of_its_first_input_alone = match expression {
+            AExpr::Element | AExpr::Len | AExpr::Column(_) | AExpr::EvalColumn(_) => return true,
+            AExpr::Agg(_) | AExpr::SortBy { .. } | AExpr::Over { .. } | AExpr::Rolling { .. } => {
+                true
+            }
+            _ => false,
+        };
+        let mut inputs: Vec<Node> = Vec::new();
+        expression.inputs(&mut inputs);
+        if takes_values_of_its_first_input_alone {
+            inputs.truncate(1);
+        }
+        parts.append(&mut inputs);
+    }
+    false
+}
+
 /// Whether `plan` holds at any depth a call of one of `variants` whose body Polars evaluates once
-/// for each element.
+/// for each element, or once for the whole column.
 fn holds(plan: &IRPlan, variants: &[EvalVariant]) -> bool {
     let mut nodes = vec![plan.lp_top];
     let mut expressions: Vec<Node> = Vec::new();
@@ -113,11 +147,15 @@ fn holds(plan: &IRPlan, variants: &[EvalVariant]) -> bool {
             ..
         } = expression
         {
-            if variants.contains(of)
-                && columns.is_empty()
-                && is_elementwise_rec(*evaluation, &plan.expr_arena)
-                && is_scalar_ae(*evaluation, &plan.expr_arena)
-            {
+            let constant = || match of {
+                EvalVariant::Cumulative { .. } => !reads_the_prefix(*evaluation, &plan.expr_arena),
+                _ => {
+                    columns.is_empty()
+                        && is_elementwise_rec(*evaluation, &plan.expr_arena)
+                        && is_scalar_ae(*evaluation, &plan.expr_arena)
+                }
+            };
+            if variants.contains(of) && constant() {
                 return true;
             }
             expressions.push(*evaluation);
@@ -280,6 +318,71 @@ mod tests {
         let listed = table().select([col("l").list().eval(lit(1))]);
         assert!(!held(&listed));
         assert!(evaluates_a_body_for_each_element(&listed, &[EvalVariant::List]).expect("a plan"));
+    }
+
+    const AT_NO_SAMPLE: [EvalVariant; 1] = [EvalVariant::Cumulative { min_samples: 0 }];
+
+    #[test]
+    fn a_body_of_cumulative_eval_that_reads_nothing_of_the_prefix_is_found_at_min_samples_0() {
+        let held = |frame: &LazyFrame| {
+            evaluates_a_body_for_each_element(frame, &AT_NO_SAMPLE).expect("a plan")
+        };
+        let constants = [
+            ("a literal", lit(1)),
+            ("a sum of a literal", lit(1).sum()),
+            ("the first of a literal", lit(1).first()),
+            ("a literal plus its sum", lit(1) + lit(1).sum()),
+            (
+                "a literal sorted by a sum",
+                lit(1).sort_by([element().sum()], SortMultipleOptions::default()),
+            ),
+            ("a bound of the element", element().sum().upper_bound()),
+        ];
+        for (name, body) in constants {
+            let constant = col("a").cumulative_eval(body.clone(), 0).alias("r");
+            let frames = [
+                ("select", table().select([constant.clone()])),
+                (
+                    "an aggregate",
+                    table().group_by([col("a")]).agg([constant.clone()]),
+                ),
+                (
+                    "a window",
+                    table().select([constant.clone().over([col("a")]).expect("a window")]),
+                ),
+                (
+                    "a body of list.eval",
+                    table().select([col("l")
+                        .list()
+                        .eval(element().cumulative_eval(body.clone(), 0))]),
+                ),
+            ];
+            for (place, frame) in frames {
+                assert!(held(&frame), "{name} in {place}");
+            }
+            // Polars repeats the value over the rows that it selects.
+            let repeated = table().select([col("a").cumulative_eval(body, 1)]);
+            assert!(!held(&repeated), "{name} at min_samples 1");
+        }
+        let reading = [
+            ("the element", element().first()),
+            ("a sum of the element", element().sum()),
+            ("the count of the rows", len()),
+            ("a column", col("a").first()),
+            ("a literal plus a sum", lit(1) + element().sum()),
+        ];
+        for (name, body) in reading {
+            let given = col("a").cumulative_eval(body, 0).alias("r");
+            for frame in [
+                table().select([given.clone()]),
+                table().group_by([col("a")]).agg([given.clone()]),
+            ] {
+                assert!(!held(&frame), "{name}");
+            }
+        }
+        // The variant is the one asked for.
+        let listed = table().select([col("l").list().eval(lit(1))]);
+        assert!(!held(&listed));
     }
 
     /// A key of one value only orders a value, and Polars takes it out as it optimizes the plan:
