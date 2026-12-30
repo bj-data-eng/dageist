@@ -81,6 +81,9 @@ build agree with the new release:
     [memory stop test](../../../../crates/dageist-polars/tests/worker_memory.rs)
     hold both to the release.
 
+After the move, [follow the bugs of Polars](prepare-a-polars-issue.md#follow-a-bug)
+that the new release fixes.
+
 Set the release and the version of its crates in the paragraph on Polars in
 [NOTICE.md](../../../../NOTICE.md). Name the tag in the commit message of this
 change.
