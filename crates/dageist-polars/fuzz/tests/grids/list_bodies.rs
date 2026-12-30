@@ -34,8 +34,11 @@
 //! What the axes leave out is named on each.
 
 use dageist_catalog::allowed::{Context, Outer};
-use dageist_catalog::{Applies, Entry};
+use dageist_catalog::{Applies, Entry, may_be_constant};
+use dageist_editor::document::{Document, Step};
+use dageist_engine_contract::{Expression, TimeZonePolicy, Value as CallValue};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
+use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
@@ -43,6 +46,7 @@ use dageist_polars_fuzz::judge::{
     Case, Connections, Depth, Kind, Outcome, Question, exact_end_dtype_difference,
 };
 use dageist_polars_fuzz::literals::Written;
+use dageist_polars_fuzz::panics;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{DataFrame, DataType, Engine, IdxCa, IntoSeries, NamedFrom, Series, df};
 use serde_json::{Value, json};
@@ -4453,4 +4457,346 @@ fn the_first_key_of_arg_sort_by_in_a_body_is_named_as_polars_says() {
 #[test]
 fn a_body_after_a_connected_list_is_what_polars_says() {
     connected_grid().assert_agree(&known_of_connected(), 300);
+}
+
+/// The comparisons of two expressions.
+const COMPARISONS: [&str; 8] = [
+    "Expr.eq",
+    "Expr.ne",
+    "Expr.lt",
+    "Expr.le",
+    "Expr.gt",
+    "Expr.ge",
+    "Expr.eq_missing",
+    "Expr.ne_missing",
+];
+
+/// What a body can be compared with: a count of the elements or of their nulls, made each way
+/// that Polars makes one, and values that are no count.
+fn compared_values() -> Vec<(&'static str, Value)> {
+    let of =
+        |methods: &[&str]| elements(methods.iter().map(|name| call(name, json!({}))).collect());
+    let cast = call("Expr.cast", json!({ "dtype": { "dtype": "Int8" } }));
+    let a_null = || literal(json!({ "boolean": null }));
+    vec![
+        ("len", of(&["Expr.len"])),
+        ("null_count", of(&["Expr.null_count"])),
+        ("is_null.sum", of(&["Expr.is_null", "Expr.sum"])),
+        ("is_not_null.sum", of(&["Expr.is_not_null", "Expr.sum"])),
+        (
+            "eq_missing(None).sum",
+            elements(vec![
+                call("Expr.eq_missing", json!({ "other": a_null() })),
+                call("Expr.sum", json!({})),
+            ]),
+        ),
+        (
+            "ne_missing(None).sum",
+            elements(vec![
+                call("Expr.ne_missing", json!({ "other": a_null() })),
+                call("Expr.sum", json!({})),
+            ]),
+        ),
+        (
+            "lit(1).is_null.sum",
+            body(
+                call("polars.lit", json!({ "value": { "integer": 1 } })),
+                vec![call("Expr.is_null", json!({})), call("Expr.sum", json!({}))],
+            ),
+        ),
+        (
+            "lit(1).len",
+            body(
+                call("polars.lit", json!({ "value": { "integer": 1 } })),
+                vec![call("Expr.len", json!({}))],
+            ),
+        ),
+        ("pl.len", body(call("polars.len", json!({})), Vec::new())),
+        ("sum", of(&["Expr.sum"])),
+        ("max", of(&["Expr.max"])),
+        ("first", of(&["Expr.first"])),
+        ("count", of(&["Expr.count"])),
+        (
+            "max of Int8",
+            elements(vec![cast, call("Expr.max", json!({}))]),
+        ),
+        (
+            "lit(1).sum",
+            body(
+                call("polars.lit", json!({ "value": { "integer": 1 } })),
+                vec![call("Expr.sum", json!({}))],
+            ),
+        ),
+        ("element", of(&[])),
+        ("is_null", of(&["Expr.is_null"])),
+    ]
+}
+
+/// The literals of the comparisons: at 0, below it, above it, out of the range of a count and of
+/// `Int8`, null and the two Booleans.
+fn compared_literals() -> Vec<(&'static str, Value)> {
+    let of = |value: Value| literal(value);
+    vec![
+        ("0", of(json!({ "integer": 0 }))),
+        ("-1", of(json!({ "integer": -1 }))),
+        ("1", of(json!({ "integer": 1 }))),
+        ("200", of(json!({ "integer": 200 }))),
+        ("5e9", of(json!({ "integer": 5_000_000_000_i64 }))),
+        ("null", of(json!({ "boolean": null }))),
+        ("True", of(json!({ "boolean": true }))),
+        ("False", of(json!({ "boolean": false }))),
+    ]
+}
+
+/// `body` followed by `methods`.
+fn followed(held: &Value, methods: Vec<Value>) -> Value {
+    then(held.clone(), methods)
+}
+
+/// Each body of each catalogued method where it can stand between the elements and a comparison
+/// and between a count and a comparison, and of each comparison and `is_between` of
+/// [`compared_values`] with [`compared_literals`].
+fn bodies_about_comparisons(inner: &Column, boolean: &Column) -> Vec<(String, Value)> {
+    let method = |name: &str| call(name, json!({}));
+    let at_least_zero = || call("Expr.ge", json!({ "other": integer(0) }));
+    let a_null = || literal(json!({ "boolean": null }));
+    let equals_null = || call("Expr.eq", json!({ "other": a_null() }));
+    let mut held = Vec::new();
+    for entry in dageist_catalog::entries()
+        .iter()
+        .filter(|entry| entry.applies() == Applies::Expression)
+    {
+        let name = entry.id().as_str();
+        for filler in [inner, boolean] {
+            let Ok(mut made) = axes::call_of(entry, Some(filler)) else {
+                continue;
+            };
+            if name == "Expr.over" {
+                made["arguments"]["partition_by"] = many(vec![elements(Vec::new())]);
+            }
+            let zero = body(
+                call("polars.lit", json!({ "value": { "integer": 0 } })),
+                vec![made.clone()],
+            );
+            let forms: [(&str, Value); 11] = [
+                (
+                    "element.M.len >= 0",
+                    elements(vec![made.clone(), method("Expr.len"), at_least_zero()]),
+                ),
+                (
+                    "element.M.null_count >= 0",
+                    elements(vec![
+                        made.clone(),
+                        method("Expr.null_count"),
+                        at_least_zero(),
+                    ]),
+                ),
+                (
+                    "element.M.is_null.sum >= 0",
+                    elements(vec![
+                        made.clone(),
+                        method("Expr.is_null"),
+                        method("Expr.sum"),
+                        at_least_zero(),
+                    ]),
+                ),
+                (
+                    "element.is_null.M.sum >= 0",
+                    elements(vec![
+                        method("Expr.is_null"),
+                        made.clone(),
+                        method("Expr.sum"),
+                        at_least_zero(),
+                    ]),
+                ),
+                (
+                    "element.len.M >= 0",
+                    elements(vec![method("Expr.len"), made.clone(), at_least_zero()]),
+                ),
+                (
+                    "element.is_null.sum.M >= 0",
+                    elements(vec![
+                        method("Expr.is_null"),
+                        method("Expr.sum"),
+                        made.clone(),
+                        at_least_zero(),
+                    ]),
+                ),
+                (
+                    "element.len.M.is_between(0, 5e9)",
+                    elements(vec![
+                        method("Expr.len"),
+                        made.clone(),
+                        call(
+                            "Expr.is_between",
+                            json!({
+                                "lower_bound": integer(0),
+                                "upper_bound": integer(5_000_000_000),
+                            }),
+                        ),
+                    ]),
+                ),
+                (
+                    "element.len >= lit(0).M",
+                    elements(vec![
+                        method("Expr.len"),
+                        call("Expr.ge", json!({ "other": zero })),
+                    ]),
+                ),
+                (
+                    "element.sum.M == None",
+                    elements(vec![method("Expr.sum"), made.clone(), equals_null()]),
+                ),
+                (
+                    "element.M == None",
+                    elements(vec![made.clone(), equals_null()]),
+                ),
+                ("element.M", elements(vec![made.clone()])),
+            ];
+            for (form, held_body) in forms {
+                held.push((format!("{form}, M = {name} of {}", filler.label), held_body));
+            }
+        }
+    }
+    let values = compared_values();
+    let literals = compared_literals();
+    for (value_name, value) in &values {
+        for (literal_name, against) in &literals {
+            for comparison in COMPARISONS {
+                let ahead = followed(value, vec![call(comparison, json!({ "other": against }))]);
+                let behind = followed(against, vec![call(comparison, json!({ "other": value }))]);
+                held.push((format!("{value_name} {comparison} {literal_name}"), ahead));
+                held.push((format!("{literal_name} {comparison} {value_name}"), behind));
+            }
+        }
+        for (low_name, low) in &literals {
+            for (high_name, high) in &literals {
+                for closed in ["both", "none"] {
+                    let between = call(
+                        "Expr.is_between",
+                        json!({
+                            "lower_bound": low,
+                            "upper_bound": high,
+                            "closed": { "choice": closed },
+                        }),
+                    );
+                    held.push((
+                        format!("{value_name} is_between({low_name}, {high_name}) {closed}"),
+                        followed(value, vec![between]),
+                    ));
+                }
+            }
+        }
+        for needle in ["0", "-1", "True"] {
+            let needle_value = &literals
+                .iter()
+                .find(|(name, _)| *name == needle)
+                .expect("a literal")
+                .1;
+            for other in ["-1", "0", "1", "200", "5e9"] {
+                let other_value = &literals
+                    .iter()
+                    .find(|(name, _)| *name == other)
+                    .expect("a literal")
+                    .1;
+                for closed in ["both", "none"] {
+                    for (low, high, label) in [
+                        (value, other_value, format!("({value_name}, {other})")),
+                        (other_value, value, format!("({other}, {value_name})")),
+                    ] {
+                        let between = call(
+                            "Expr.is_between",
+                            json!({
+                                "lower_bound": low,
+                                "upper_bound": high,
+                                "closed": { "choice": closed },
+                            }),
+                        );
+                        held.push((
+                            format!("{needle} is_between{label} {closed}"),
+                            followed(needle_value, vec![between]),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    held
+}
+
+/// The body of the `list.agg` that the one expression of `step` calls.
+fn aggregated_body(step: &Step) -> Option<&Expression> {
+    let Some(CallValue::List(items)) = step.call().argument("exprs") else {
+        return None;
+    };
+    let Some(CallValue::Expression(expression)) = items.first() else {
+        return None;
+    };
+    match expression.methods().first()?.argument("expr")? {
+        CallValue::Expression(body) => Some(body),
+        _ => None,
+    }
+}
+
+/// Each body that the judge of the constant-body rule takes for no constant is asked of Polars in
+/// a `select` alone, with a call after `list.agg`, as Polars simplifies the direct input of the
+/// root of an expression once more: Polars must give one value for each sub-list of it, and not
+/// one for each element. A body that the judge takes for constant is not asked here.
+#[test]
+fn polars_gives_one_value_for_each_sub_list_of_a_body_that_the_judge_allows() {
+    let world = World::get();
+    let (inner, boolean) = (world.column("Int64"), world.column("Boolean"));
+    let table = table_of(inner, Lists::Elements);
+    let connected = |_: &str| None;
+    let (mut judged_constant, mut answered, mut refused) = (0, 0, 0);
+    let mut missed = Vec::new();
+    for (name, held) in bodies_about_comparisons(inner, boolean) {
+        let expression = expression_from(
+            col_root("l"),
+            vec![agg(held), call("Expr.is_null", json!({}))],
+        );
+        let text = doc::document(vec![doc::step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![expression]) }),
+        )]);
+        let Ok(document) = Document::read(&text, TimeZonePolicy::Validate) else {
+            refused += 1;
+            continue;
+        };
+        let step = &document.steps()[0];
+        if may_be_constant(aggregated_body(step).expect("the body of list.agg")) {
+            judged_constant += 1;
+            continue;
+        }
+        let collected = panics::watch(|| {
+            ask::collect_on(
+                Engine::Auto,
+                step,
+                0,
+                &table,
+                Connected::tables(&connected),
+                10,
+            )
+        });
+        match collected {
+            Ok(Ok(frame)) => {
+                answered += 1;
+                if frame.height() != table.height() {
+                    missed.push(format!("{name}: {} rows", frame.height()));
+                }
+            }
+            Ok(Err(_)) | Err(_) => refused += 1,
+        }
+    }
+    println!(
+        "{judged_constant} bodies judged constant, {answered} given rows, {refused} refused, {} \
+         evaluated once for each element",
+        missed.len()
+    );
+    assert_eq!(missed, Vec::<String>::new());
+    assert!(
+        answered > 2_000,
+        "Polars gave rows of {answered} bodies alone"
+    );
 }
