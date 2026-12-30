@@ -1234,6 +1234,21 @@ fn list_agg_gives_the_value_of_a_scalar_body_and_otherwise_a_list_of_it() {
             body(element(), vec![bare("Expr.max")]),
             Dtype::Datetime(TimeUnit::Milliseconds, None),
         ),
+        // The body counts in a unit of its own, not in that of the elements that it follows.
+        (
+            "t",
+            body(
+                element(),
+                vec![
+                    call(
+                        "Expr.dt.cast_time_unit",
+                        json!({ "time_unit": { "choice": "us" } }),
+                    ),
+                    bare("Expr.max"),
+                ],
+            ),
+            Dtype::Datetime(TimeUnit::Microseconds, None),
+        ),
         (
             "ll",
             body(element(), vec![bare("Expr.first")]),
@@ -1343,6 +1358,37 @@ fn what_follows_list_agg_is_in_the_time_zone_of_its_body() {
     let walk = selected_over(column, latest_in("UTC"));
     assert_eq!(walk.refusal(), None);
     assert_eq!(walk.not_known(), None);
+}
+
+#[test]
+fn what_follows_list_agg_is_in_the_time_unit_of_its_body() {
+    let counted = call(
+        "Expr.dt.cast_time_unit",
+        json!({ "time_unit": { "choice": "us" } }),
+    );
+    let latest = aggregated_elements(body(element(), vec![counted, bare("Expr.max")]));
+    let first = call(
+        "polars.coalesce",
+        json!({
+            "exprs": after("t", vec![latest]),
+            "more_exprs": many(vec![column_argument("n")]),
+        }),
+    );
+    let table = schema([
+        ("t", list(Dtype::Datetime(TimeUnit::Milliseconds, None))),
+        ("n", Dtype::Datetime(TimeUnit::Nanoseconds, None)),
+    ]);
+    let walk = walk_over(
+        &table,
+        step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![expression_from(first, vec![])]) }),
+        ),
+    );
+    // The dtype of `collect_schema` in Python Polars 2.2.0: the coarser unit of the value of the
+    // body and of the column, whatever unit the lists count in.
+    assert_eq!(given(&walk), Dtype::Datetime(TimeUnit::Microseconds, None));
 }
 
 #[test]
