@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 100 grid files with 618 grids. The engine worker judges the cells of 561 of them.
+The folder has 100 grid files with 619 grids. The engine worker judges the cells of 562 of them.
 
 ## Grid files
 
@@ -50,7 +50,7 @@ The folder has 100 grid files with 618 grids. The engine worker judges the cells
 | [`kernels.rs`](../../crates/dageist-polars/fuzz/tests/grids/kernels.rs) | 3 | Yes | The grids of this file hold to Polars what a group by evaluates on the values of each group, in `agg` and in `having`. They check that the walk and Polars both allow or both refuse the step of each cell. Each case is also asked in a select. The select shows whether a refusal comes from the group. |
 | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | 19 | Yes | The grids of this file hold to Polars the lists of keys and of Booleans of five entries. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`lengths.rs`](../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) | 11 | Yes | The grids of this file hold three methods to Polars. These methods give a column of another length than the column that they follow. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
-| [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | 11 | Yes | The grids of this file hold `Expr.list.eval`, `Expr.list.agg`, `Expr.list.filter` and the scope of their bodies to Polars. They check that the walk and Polars both allow or both refuse the step of each cell, and that they give the same dtype. |
+| [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | 12 | Yes | The grids of this file hold `Expr.list.eval`, `Expr.list.agg`, `Expr.list.filter` and the scope of their bodies to Polars. They check that the walk and Polars both allow or both refuse the step of each cell, and that they give the same dtype. |
 | [`list_literals.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_literals.rs) | 6 | Yes | The grids of this file hold a list literal, `polars.lit` of a list, to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | 13 | Yes | The grids of this file hold to Polars the methods of the `list` namespace that take another list. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`list_set_nulls.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_set_nulls.rs) | 1 | Yes | The grid of this file holds the set operations of two lists, beside a null, to Polars. It checks that the walk and Polars both allow or both refuse the step of each cell. |
@@ -446,6 +446,7 @@ The folder has 100 grid files with 618 grids. The engine worker judges the cells
 | `list-body-contexts` | [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | Yes |
 | `list-body-counts` | [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | Yes |
 | `list-body-functions` | [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | Yes |
+| `list-body-join-where` | [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | Yes |
 | `list-body-literal-receivers` | [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | Yes |
 | `list-body-methods` | [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | Yes |
 | `list-body-parts` | [`list_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_bodies.rs) | Yes |
