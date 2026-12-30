@@ -169,8 +169,9 @@ pub fn left_out() -> &'static [LeftOut] {
 //   they follow, and wait for what each takes. The methods that take no expression argument, a
 //   value, an index, a count, a separator or another list are catalogued, on a column of every
 //   inner dtype:
-//   - `list.agg` and `filter` and `arr.agg` and `eval` take a body whose `element()` is one list's
-//     elements, as `list.eval` does, and wait for what each does beyond it;
+//   - `arr.agg` and `eval` take a body whose `element()` is one array's elements, as the bodies of
+//     `list.eval`, `list.agg` and `list.filter` are of one list's, and wait for what each does
+//     beyond them;
 //   - `list.to_map` gives a dtype that is not a class.
 //
 // Forms of a catalogued parameter that wait:
@@ -270,8 +271,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.ext.to", Reason::NotYetCatalogued),
     LeftOut::new("Expr.inspect", Reason::NeverOffered),
     LeftOut::new("Expr.list.__getitem__", Reason::NeverOffered),
-    LeftOut::new("Expr.list.agg", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.filter", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.to_map", Reason::NotYetCatalogued),
     LeftOut::new("Expr.map.contains_key", Reason::NotYetCatalogued),
     LeftOut::new("Expr.map.entries", Reason::NotYetCatalogued),

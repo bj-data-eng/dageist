@@ -5046,6 +5046,14 @@ hint = "variance of each sub-array"
 name = "ddof"
 hint = "delta degrees of freedom: the divisor is N - ddof"
 
+[entries."Expr.list.agg"]
+name = "list.agg"
+hint = "aggregation of the elements of each sub-list, one value where the expression gives a scalar"
+
+[entries."Expr.list.agg".parameters.expr]
+name = "expr"
+hint = "expression on the elements of a sub-list, through element(), that is no constant"
+
 [entries."Expr.list.all"]
 name = "list.all"
 hint = "true if all values of each sub-list are true"
@@ -5153,6 +5161,14 @@ hint = "explode an empty List into a null"
 [entries."Expr.list.explode".parameters.keep_nulls]
 name = "keep_nulls"
 hint = "explode a null List into a null"
+
+[entries."Expr.list.filter"]
+name = "list.filter"
+hint = "elements of each sub-list for which the predicate is true"
+
+[entries."Expr.list.filter".parameters.predicate]
+name = "predicate"
+hint = "Boolean expression on the elements of a sub-list, through element()"
 
 [entries."Expr.list.first"]
 name = "list.first"

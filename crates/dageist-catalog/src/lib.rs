@@ -425,6 +425,19 @@ pub enum Body {
     ListElements,
 }
 
+/// What a call makes of what the body over the elements of each sub-list gives: see
+/// [`Parameter::body_gives`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BodyGives {
+    /// A `List` of its values, as `list.eval` does.
+    Listed,
+    /// The value of a body that is a scalar, and otherwise a `List` of its values, as `list.agg`
+    /// does. Such a body must not be constant: see [`may_be_constant`].
+    Aggregated,
+    /// The elements for which the body, a predicate, is true, as `list.filter` does.
+    Filtered,
+}
+
 /// What a parameter holds. The set of kinds is closed. Each kind but `Held`, which is not drawn,
 /// has one drawing and one way to edit it. A parameter that fits no kind is a design question. It
 /// is not a reason for a new kind.
@@ -791,6 +804,7 @@ pub struct Parameter {
     decay: Option<Decay>,
     grouper: Option<Grouper>,
     body: Option<Body>,
+    body_gives: BodyGives,
 }
 
 impl Parameter {
@@ -830,6 +844,7 @@ impl Parameter {
             decay: None,
             grouper: None,
             body: None,
+            body_gives: BodyGives::Listed,
         }
     }
 
@@ -840,6 +855,17 @@ impl Parameter {
             "only an expression is a body: no reader takes a name with a body"
         );
         self.body = Some(body);
+        self
+    }
+
+    /// The same parameter, of a body over the elements of each sub-list, of which the call makes
+    /// `gives`.
+    const fn giving(mut self, gives: BodyGives) -> Self {
+        assert!(
+            matches!(self.body, Some(Body::ListElements)),
+            "only a body over the elements of a sub-list says what its call makes of it"
+        );
+        self.body_gives = gives;
         self
     }
 
@@ -1212,6 +1238,13 @@ impl Parameter {
     #[must_use]
     pub const fn body(&self) -> Option<Body> {
         self.body
+    }
+
+    /// What the call makes of what the parameter's body gives, where it is a body over the
+    /// elements of each sub-list.
+    #[must_use]
+    pub const fn body_gives(&self) -> BodyGives {
+        self.body_gives
     }
 
     /// The role of the parameter beside the receiver.

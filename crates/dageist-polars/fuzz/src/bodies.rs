@@ -99,7 +99,6 @@ impl BodyKind {
             },
             // The calls that have no entry yet, which the text of a document may name.
             None => match entry {
-                "Expr.list.agg" | "Expr.list.filter" => Some(Self::List),
                 "Expr.arr.agg" | "Expr.arr.eval" => Some(Self::Array),
                 "Expr.cumulative_eval" => Some(Self::Cumulative),
                 _ => None,

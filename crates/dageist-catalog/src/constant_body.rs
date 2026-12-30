@@ -455,13 +455,8 @@ fn may_leave_no_column(expression: &Expression) -> bool {
                     Some(Value::List(items)) if !items.is_empty()
                 )
         }
-        "polars.col" => {
-            let mut given = names(call);
-            !matches!(
-                (given.next(), given.next()),
-                (Some(name), None) if !pattern(name)
-            )
-        }
+        // Several names are several columns, each of which Polars finds or refuses.
+        "polars.col" => names(call).next().is_none() || names(call).any(pattern),
         "Expr.struct.field" => {
             call.argument("more_names").is_some()
                 || !matches!(

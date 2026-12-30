@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use dageist_catalog::allowed::{self, Context, ContextPosition, Outer};
 use dageist_catalog::call::{JOIN_WHERE, durations, join_where_suffix, patterns};
-use dageist_catalog::{Body, EXPR_ROLLING, Entry, Finish, GroupValues, Kind, Parameter};
+use dageist_catalog::{
+    Body, BodyGives, EXPR_ROLLING, Entry, Finish, GroupValues, Kind, Parameter, may_be_constant,
+};
 use dageist_engine_contract::polars::{DurationUse, QueryError, QuestionContext, TemporalDtype};
 use dageist_engine_contract::{
     AllowedStep, BuildError, Call, Change, ColumnChange, ColumnValues, Counted, DocumentExecution,
@@ -991,6 +993,17 @@ impl Builder<'_> {
         for argument in call.arguments() {
             self.path
                 .push(Segment::Parameter(argument.parameter().to_owned()));
+            // A body that may be a constant, where the call gives the value of a scalar one, is
+            // refused before it is built: Polars evaluates it once for each element and can read
+            // memory that nothing wrote. The walk refuses it first, and may not walk every call.
+            let parameter = entry.parameter(argument.parameter());
+            if parameter.is_some_and(|parameter| parameter.body_gives() == BodyGives::Aggregated)
+                && matches!(argument.value(), Value::Expression(body) if may_be_constant(body))
+            {
+                return self.stop(RunCause::NotAllowed(allowed::rule_refusal(
+                    Rule::AggregatedBodyIsNoConstant,
+                )));
+            }
             let position = ContextPosition::of_parameter(id, argument.parameter());
             self.positions.extend(position);
             let body = entry

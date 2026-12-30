@@ -5,7 +5,7 @@
 //! `last` are the value at the first and the last index, which is a null where a list is empty.
 //! `explode` of each namespace is the native explode, with the two Booleans Python passes on.
 
-use polars::prelude::{ExplodeOptions, Expr, SortOptions, element, lit};
+use polars::prelude::{ExplodeOptions, Expr, PlSmallStr, SortOptions, element, lit};
 
 use super::{Arguments, BuildError, builders::aggregates::ddof};
 
@@ -109,6 +109,20 @@ pub(super) fn list_all(expr: Expr, arguments: &Arguments) -> Built {
 /// Polars, so the step engine takes it as Python does and does nothing with it.
 pub(super) fn list_eval(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr.list().eval(arguments.required_expression("expr")?))
+}
+
+/// Python's `Expr.list.agg` gives Polars the body it is given.
+pub(super) fn list_agg(expr: Expr, arguments: &Arguments) -> Built {
+    Ok(expr.list().agg(arguments.required_expression("expr")?))
+}
+
+/// Python's `Expr.list.filter` is the evaluation over each sub-list of `col("")`, the elements,
+/// filtered by the predicate. Polars does not find that column in a predicate of `join_where`.
+pub(super) fn list_filter(expr: Expr, arguments: &Arguments) -> Built {
+    let elements = Expr::Column(PlSmallStr::EMPTY);
+    Ok(expr
+        .list()
+        .eval(elements.filter(arguments.required_expression("predicate")?)))
 }
 
 pub(super) fn list_reverse(expr: Expr, _arguments: &Arguments) -> Built {

@@ -698,6 +698,11 @@ pub(super) fn judge(
             }
         }
         ends = cell.ends.clone();
+        // The ends that the tables record are those of a `List`, which a body of each element
+        // gives. The rules say how a value that the body gives may end.
+        if chosen.value_of_a_body {
+            ends = Outcome::Allowed(None);
+        }
         // A `having` needs one value per group. Thus, the table measured as refused an entry that
         // gives one value per row of a group, whatever the receiver is. Where what the entry
         // follows is a scalar, the entry gives a scalar. The rules of how the expression ends then
@@ -842,7 +847,10 @@ pub(super) fn judge(
     let mut fields = None;
     match &struct_gives {
         Gives::FromTables => {
-            if result.as_ref().and_then(ResultDtype::class) == Some(Representative::Struct) {
+            // What the walk says of the value of a body holds its fields.
+            if !chosen.value_of_a_body
+                && result.as_ref().and_then(ResultDtype::class) == Some(Representative::Struct)
+            {
                 let keeps = receiver_class == Some(Representative::Struct);
                 let (written, held) = fields::kept(chosen.fields.filter(|_| keeps));
                 result = Some(written);

@@ -23,9 +23,10 @@ pub(super) fn patterns(entry: &Entry) -> Vec<(&'static str, Argument)> {
 }
 
 /// The arguments of `entry` that are no operands, choices or patterns and must be given, each of
-/// a value any call accepts: the body `element()`, a number of splits, the name of a field of the
-/// struct the tables measure, which has the fields `x` and `y`, two names for the two fields of
-/// that struct or the first two values of a list, and the string of a name.
+/// a value any call accepts: the body `element()`, the predicate `element().is_not_null()`, a
+/// number of splits, the name of a field of the struct the tables measure, which has the fields `x`
+/// and `y`, two names for the two fields of that struct or the first two values of a list, and the
+/// string of a name.
 pub(super) fn required_values(entry: &Entry) -> Vec<(&'static str, Argument)> {
     entry
         .parameters()
@@ -54,9 +55,15 @@ pub(super) fn required_values(entry: &Entry) -> Vec<(&'static str, Argument)> {
                 // `Date` or a `Datetime` counts in.
                 Kind::Duration => Argument::Duration("2d".to_owned()),
                 Kind::Field => Argument::Field("x".to_owned()),
-                // A body that every list takes: its elements as they are.
+                // A body that every list takes: its elements as they are, and for the predicate of
+                // `list.filter`, which is a `Boolean`, a test that each dtype takes.
                 Kind::Expression(_) if parameter.body().is_some() => {
-                    Argument::Expression(element())
+                    let filtered = parameter.body_gives() == dageist_catalog::BodyGives::Filtered;
+                    Argument::Expression(if filtered {
+                        element().is_not_null()
+                    } else {
+                        element()
+                    })
                 }
                 Kind::Value(dageist_catalog::ValueType::String) => match parameter.shape() {
                     dageist_catalog::Shape::Many => {

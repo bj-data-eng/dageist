@@ -200,17 +200,18 @@ describe('the grid, run through the functions the components call', () => {
     ).toEqual([]);
   });
 
-  it('finds no entry the engine allows that no list offers, but the method that takes a body', () => {
+  it('finds no entry the engine allows that no list offers, but the methods that take a body', () => {
     // Every root function of an expression is offered at the root of an expression, and every
     // method of a condition, the further cases' included, is made with `when` and its words. The
-    // row of `list.eval` is disabled: the editor does not draw a body.
+    // rows of `list.agg`, `list.eval` and `list.filter` are disabled: the editor does not draw a
+    // body.
     expect(
       sorted(
         [...found.gaps.values()].flatMap((gap) =>
           gap.cover.kind === 'entry' ? [gap.cover.entry] : [],
         ),
       ),
-    ).toEqual(['Expr.list.eval']);
+    ).toEqual(['Expr.list.agg', 'Expr.list.eval', 'Expr.list.filter']);
   });
 
   it('finds the parameters of a column, a struct, a literal and a condition that the editor does not set', () => {

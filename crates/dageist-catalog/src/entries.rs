@@ -15,8 +15,8 @@ use crate::choices::{
 };
 
 use super::{
-    AsManyAs, Body, Decay, Dtypes, DurationUse, Entry, EntryId, EntryKind, Family, Held, Kind,
-    LaterForm, Laziness, LengthLimit, Parameter, ParameterDefault, Role, ScalarForm, Shape,
+    AsManyAs, Body, BodyGives, Decay, Dtypes, DurationUse, Entry, EntryId, EntryKind, Family, Held,
+    Kind, LaterForm, Laziness, LengthLimit, Parameter, ParameterDefault, Role, ScalarForm, Shape,
     UnreadDtype, ValueType, Variadic,
 };
 
@@ -2438,6 +2438,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.list.agg"),
+        family: Family::Aggregate,
+        accepts: LIST,
+        parameters: &[required("expr", EXPRESSION, Shape::One)
+            .evaluated_over(Body::ListElements)
+            .giving(BodyGives::Aggregated)
+            .not_broadcasting()],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.list.all"),
         family: Family::Aggregate,
         accepts: LIST,
@@ -2538,6 +2549,17 @@ pub(super) const ENTRIES: &[Entry] = &[
             boolean("empty_as_null", "False").keyword_only(),
             boolean("keep_nulls", "True").keyword_only(),
         ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.filter"),
+        family: Family::Rows,
+        accepts: LIST,
+        parameters: &[required("predicate", Kind::Expression(BOOLEAN), Shape::One)
+            .evaluated_over(Body::ListElements)
+            .giving(BodyGives::Filtered)
+            .not_broadcasting()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

@@ -19,7 +19,7 @@ This table lists the families in the order that the step editor offers them. A s
 | Family | Title in the step editor | Entries |
 | --- | --- | --- |
 | [`Steps`](#steps) | Steps · select, filter, with_columns, join | 56 |
-| [`Rows`](#rows) | Rows · filter, gather, slice, shift, diff | 57 |
+| [`Rows`](#rows) | Rows · filter, gather, slice, shift, diff | 58 |
 | [`Order`](#order) | Order · sort, reverse, rank | 12 |
 | [`Cumulative`](#cumulative) | Cumulative | 5 |
 | [`Rolling`](#rolling) | Rolling · rolling_mean, rolling_std, ewm_mean | 26 |
@@ -27,7 +27,7 @@ This table lists the families in the order that the step editor offers them. A s
 | [`Maths`](#maths) | Maths · sqrt, cbrt, exp, log | 9 |
 | [`Trigonometry`](#trigonometry) | Trigonometry · sin, cos, tan, arctan | 15 |
 | [`Rounding`](#rounding) | Rounding · round, truncate, ceil, floor | 5 |
-| [`Aggregate`](#aggregate) | Aggregation · sum, mean, min, max, count | 60 |
+| [`Aggregate`](#aggregate) | Aggregation · sum, mean, min, max, count | 61 |
 | [`Temporal`](#temporal) | dt · year, truncate, offset_by, strftime | 45 |
 | [`Structs`](#structs) | struct · field, rename_fields, unnest | 8 |
 | [`Strings`](#strings) | str · to_lowercase, strip_chars, pad_start, replace | 17 |
@@ -151,6 +151,7 @@ The step editor shows this family as "Rows · filter, gather, slice, shift, diff
 | [`Expr.limit`](../../crates/dageist-catalog/src/entries.rs) | `limit(n: expr[integer] = 10)` | `any` | first n values, an alias for head |
 | [`Expr.list.diff`](../../crates/dageist-catalog/src/entries.rs) | `list.diff(n: int = 1, null_behavior: Literal['ignore', 'drop'] = 'ignore')` | `List` | first discrete difference within each sub-list |
 | [`Expr.list.explode`](../../crates/dageist-catalog/src/entries.rs) | `list.explode(*, empty_as_null: bool = False, keep_nulls: bool = True)` | `List` | a row for each element of each sub-list |
+| [`Expr.list.filter`](../../crates/dageist-catalog/src/entries.rs) | `list.filter(predicate: expr[Boolean])` | `List` | elements of each sub-list for which the predicate is true |
 | [`Expr.list.first`](../../crates/dageist-catalog/src/entries.rs) | `list.first()` | `List` | first value of each sub-list |
 | [`Expr.list.gather`](../../crates/dageist-catalog/src/entries.rs) | `list.gather(indices: expr, *, null_on_oob: bool = False)` | `List` | values at the given indices of each sub-list |
 | [`Expr.list.gather_every`](../../crates/dageist-catalog/src/entries.rs) | `list.gather_every(n: expr[integer], offset: expr[integer] = 0)` | `List` | every n-th element of each sub-list from offset |
@@ -364,6 +365,7 @@ The step editor shows this family as "Aggregation · sum, mean, min, max, count"
 | [`Expr.index_of`](../../crates/dageist-catalog/src/entries.rs) | `index_of(element: expr)` | `any` | index of the first occurrence of element, or null if not found |
 | [`Expr.kurtosis`](../../crates/dageist-catalog/src/entries.rs) | `kurtosis(*, fisher: bool = True, bias: bool = True)` | `numeric`, `Boolean`, `temporal` | kurtosis, by Fisher's or Pearson's definition |
 | [`Expr.len`](../../crates/dageist-catalog/src/entries.rs) | `len()` | `any` | number of elements in the column |
+| [`Expr.list.agg`](../../crates/dageist-catalog/src/entries.rs) | `list.agg(expr: expr)` | `List` | aggregation of the elements of each sub-list, one value where the expression gives a scalar |
 | [`Expr.list.all`](../../crates/dageist-catalog/src/entries.rs) | `list.all(*, ignore_nulls: bool = True)` | `List` | true if all values of each sub-list are true |
 | [`Expr.list.any`](../../crates/dageist-catalog/src/entries.rs) | `list.any(*, ignore_nulls: bool = True)` | `List` | true if any value of each sub-list is true |
 | [`Expr.list.arg_max`](../../crates/dageist-catalog/src/entries.rs) | `list.arg_max()` | `List` | index of a maximum value of each sub-list |
@@ -840,7 +842,7 @@ What an entry is applied to.
 | Applies to | Entries | Description |
 | --- | --- | --- |
 | [`Condition`](../../crates/dageist-catalog/src/lib.rs) | 7 | A call of a `when-then-otherwise` expression: `when`, `then` or `otherwise`. The call begins, continues or ends the condition. Of these calls, `otherwise` alone gives an expression. |
-| [`Expression`](../../crates/dageist-catalog/src/lib.rs) | 404 | A method of an expression, such as `shift`. The methods of the namespaces of an expression are included, such as `dt.offset_by`. |
+| [`Expression`](../../crates/dageist-catalog/src/lib.rs) | 406 | A method of an expression, such as `shift`. The methods of the namespaces of an expression are included, such as `dt.offset_by`. |
 | [`Frame`](../../crates/dageist-catalog/src/lib.rs) | 56 | A method of a `LazyFrame`, or a function of tables such as `polars.concat`, which begins a step on a table. It gives a `LazyFrame`, or a `LazyGroupBy` as `group_by`, `rolling` and `group_by_dynamic` do. A `Grouped` call finishes the `LazyGroupBy`. |
 | [`Function`](../../crates/dageist-catalog/src/lib.rs) | 51 | A function that makes an expression from its arguments, such as `col`. |
 | [`Grouped`](../../crates/dageist-catalog/src/lib.rs) | 15 | A method of the `LazyGroupBy` that a call that groups gives, such as `group_by`. `having` filters the groups. `agg`, its shortcuts, `head` and `tail` finish the `LazyGroupBy`. The call comes after the call that groups, which begins its step. |
@@ -928,7 +930,7 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | --- | --- | --- |
 | [`Deprecated`](../../crates/dageist-catalog/src/left_out.rs) | 2 | Polars marks the item deprecated. |
 | [`NeverOffered`](../../crates/dageist-catalog/src/left_out.rs) | 110 | The item is not an operation that a step can use. It always raises an error, is Python's syntax for an operation with its own entry, returns its input, sets state of the Python process, gives several tables, or runs, reads or shows a query or an expression. The host runs, reads and shows queries and expressions itself. The comment before `LEFT_OUT` gives the reason for each item. |
-| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 21 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
+| [`NotYetCatalogued`](../../crates/dageist-catalog/src/left_out.rs) | 19 | A step can use the item, but the catalogue has no entry for it. The number of these items shows how far the catalogue is from complete. |
 | [`PythonObject`](../../crates/dageist-catalog/src/left_out.rs) | 10 | The item needs an object that exists in Python alone, such as a pyarrow dataset or a Delta table. |
 | [`TakesPythonFunction`](../../crates/dageist-catalog/src/left_out.rs) | 19 | A parameter takes a Python function. The item belongs to the custom expression language, and not to an entry. |
 
@@ -973,8 +975,6 @@ Why an item of the inventory in `api/polars/python.txt` has no entry. Each item 
 | [`Expr.ext.to`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.inspect`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
 | [`Expr.list.__getitem__`](../../crates/dageist-catalog/src/left_out.rs) | `NeverOffered` |
-| [`Expr.list.agg`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
-| [`Expr.list.filter`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.list.to_map`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.map.contains_key`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |
 | [`Expr.map.entries`](../../crates/dageist-catalog/src/left_out.rs) | `NotYetCatalogued` |

@@ -7,21 +7,30 @@
 //! walks the arguments of the call that holds it. The catalogue says which parameter is a body and
 //! what it is evaluated over ([`Body`]).
 //!
-//! The body of `list.eval` runs once for each sub-list, as an aggregate runs on the rows of a
+//! The body of a list method runs once for each sub-list, as an aggregate runs on the rows of a
 //! group, so its expressions are judged in the aggregation context. It reads the element and, of
 //! the columns of the table, the value of the row, which is one value: a column there is a scalar.
+//! What the call makes of what the body gives, the catalogue says too ([`BodyGives`]): the `List`
+//! of `list.eval`, the value or the `List` of `list.agg`, or the elements that the predicate of
+//! `list.filter` keeps.
 
 use super::selection::{Picked, is_a_selection, leading_excludes, names_one_column, picked};
-use super::{CategoriesAt, Cur, ElementScope, FieldsAt, Operand, Walker, Zone};
+use super::{CategoriesAt, Cur, ElementScope, FieldsAt, FullAt, Operand, Walker, Zone};
 use crate::document::model::admitted_entry;
-use crate::document::walk::counts::{holds_a_constraint, operands, reads_a_column_in_its_body};
+use crate::document::walk::counts::{
+    broadcast_pair, holds_a_constraint, operands, reads_a_column_in_its_body,
+};
 use crate::document::walk::gathered::Parts;
+use crate::document::walk::nulls::is_a_null_literal_without_dtype;
 use crate::document::walk::structs::cast_dtype;
 use dageist_catalog::allowed::{
-    Context, Inner, Outer, Representative, ResultDtype, ResultLength, unknown_dtype,
+    Context, Count, Inner, Outer, Representative, ResultDtype, ResultLength, rule_refusal,
+    unknown_dtype,
 };
-use dageist_catalog::{Applies, Body};
-use dageist_engine_contract::{Call, Dtype, Expression, InputLiteral, Root, Rule, TimeUnit, Value};
+use dageist_catalog::{Applies, Body, BodyGives, may_be_constant};
+use dageist_engine_contract::{
+    Call, Dtype, Expression, InputLiteral, Refusal, Root, Rule, TimeUnit, Value,
+};
 
 /// What the walk knows of the value that a call with a body follows.
 #[derive(Clone, Copy)]
@@ -48,6 +57,14 @@ pub(super) struct Followed<'a> {
 pub(super) struct BodyGiven {
     /// What the body gives.
     pub(super) operand: Operand,
+    /// What the call makes of it.
+    pub(super) gives: BodyGives,
+    /// Whether the body is a null literal that is given no dtype, and no more.
+    is_a_null_without_dtype: bool,
+    /// The dtype in full of the value the call follows, a `List`, where the walk knows it.
+    followed: Option<FullAt>,
+    /// The inner dtype of that value, where the walk knows its class.
+    element_class: Option<Representative>,
     /// Whether it reads a column of the table, at any depth.
     pub(super) reads_a_column: bool,
     /// Whether it gives more than one column.
@@ -162,15 +179,31 @@ impl Walker<'_> {
         first.is_some_and(|key| !is_a_named_key(key))
     }
 
+    /// The rule that refuses `method` whatever the walk knows, where the value of its body is what
+    /// it gives for a scalar body and the body may be a constant, which Polars evaluates once for
+    /// each element: a rule of memory, which the walk says before it can tell anything else.
+    pub(super) fn constant_body_refused(method: &Call) -> Option<(&'static str, Refusal)> {
+        let (parameter, _) = admitted_entry(method).body_parameter()?;
+        (parameter.body_gives() == BodyGives::Aggregated
+            && body_of(method).is_some_and(may_be_constant))
+        .then(|| {
+            (
+                parameter.name(),
+                rule_refusal(Rule::AggregatedBodyIsNoConstant),
+            )
+        })
+    }
+
     /// Takes the body of `method` out of `arguments`, what it is given, and says what the walk
-    /// knows of it, where `method` is the method `at` of `expression`. `None` where no body was
-    /// walked.
+    /// knows of it, where `method` is the method `at` of `expression` and `scope` is that of the
+    /// elements it is evaluated over. `None` where no body was walked.
     pub(super) fn take_the_body(
         &mut self,
         method: &Call,
         arguments: &mut Vec<(String, Operand)>,
         expression: &Expression,
         at: usize,
+        scope: &ElementScope,
     ) -> Option<BodyGiven> {
         let (parameter, _) = admitted_entry(method).body_parameter()?;
         let held = arguments
@@ -185,8 +218,16 @@ impl Walker<'_> {
             .and_then(|walked| walked.names.last())
             .and_then(Option::as_ref)
             .is_some_and(|names| names.len() > 1);
+        let followed = scope
+            .dtype
+            .clone()
+            .map(|element| self.hold_full(Dtype::List(Box::new(element))));
         Some(BodyGiven {
             operand,
+            gives: parameter.body_gives(),
+            is_a_null_without_dtype: is_a_null_literal_without_dtype(body),
+            followed,
+            element_class: scope.class,
             reads_a_column: reads_a_column_of_the_table(body),
             gives_several,
             outermost: !self.in_a_list_body(),
@@ -205,6 +246,24 @@ impl Walker<'_> {
     ) -> Option<Rule> {
         if body.gives_several {
             return Some(Rule::BodyGivesOneColumn);
+        }
+        if body.gives == BodyGives::Filtered {
+            if self.is_a_boolean(body) == Some(false) {
+                return Some(Rule::ListFilterPredicateIsBoolean);
+            }
+            // The predicate is one value for each element, or one for all of them.
+            let operand = &body.operand;
+            if operand.known
+                && operand.reliable
+                && broadcast_pair(
+                    (ResultLength::FrameLength, Count::NotKnown),
+                    (operand.result_length, operand.count),
+                )
+                .is_none()
+                && self.a_length_may_refuse()
+            {
+                return Some(Rule::ValuesMeetInCount);
+            }
         }
         if !body.reads_a_column {
             return None;
@@ -248,19 +307,57 @@ impl Walker<'_> {
         (refused && self.a_length_may_refuse()).then_some(Rule::ColumnInABodyMeetsTheRows)
     }
 
-    /// What `list.eval` gives whose body gave `body`: a `List` of it. `None` where the walk does
-    /// not know the dtype of the body, nor a class that says it.
-    pub(super) fn listed_result(&self, body: &Operand) -> Option<ResultDtype> {
-        let full = body
-            .carried
+    /// Whether the predicate of `list.filter` is a `Boolean`, and `None` where the walk does not
+    /// know its dtype. A literal of no dtype is one of none: a numeric literal, and a null.
+    pub(super) fn is_a_boolean(&self, body: &BodyGiven) -> Option<bool> {
+        if body.is_a_null_without_dtype || body.operand.literal_without_dtype.is_some() {
+            return Some(false);
+        }
+        if !body.operand.known || !body.operand.reliable {
+            return None;
+        }
+        match body.operand.dtype {
+            Some(class) => Some(class == Representative::Boolean),
+            None => self
+                .dtype_of_the_body(&body.operand)
+                .map(|dtype| dtype == Dtype::Boolean),
+        }
+    }
+
+    /// The dtype in full of what a body gave, where the walk knows it.
+    fn dtype_of_the_body(&self, body: &Operand) -> Option<Dtype> {
+        body.carried
             .map(|at| self.fulls[at.0].clone())
-            .or_else(|| self.dtype_given(body));
-        match full {
-            Some(dtype) => Some(ResultDtype::of_dtype(Dtype::List(Box::new(dtype)))),
-            None => body
-                .dtype
-                .and_then(Inner::of_class)
-                .map(|inner| ResultDtype::of_class_alone(Representative::List(inner))),
+            .or_else(|| self.dtype_given(body))
+    }
+
+    /// What the call that holds `body` gives: the `List` of what the body gives, its value where
+    /// `list.agg` is given a scalar, and the `List` that the call follows where the body is the
+    /// predicate of `list.filter`. `None` where the walk knows neither the dtype nor a class
+    /// that says it.
+    pub(super) fn body_result(&self, body: &BodyGiven) -> Option<ResultDtype> {
+        let operand = &body.operand;
+        match body.gives {
+            BodyGives::Filtered => match body.followed {
+                Some(at) => Some(ResultDtype::of_dtype(self.fulls[at.0].clone())),
+                None => body
+                    .element_class
+                    .and_then(Inner::of_class)
+                    .map(|inner| ResultDtype::of_class_alone(Representative::List(inner))),
+            },
+            BodyGives::Aggregated if operand.scalar_at_schema_resolution => {
+                match self.dtype_of_the_body(operand) {
+                    Some(dtype) => Some(ResultDtype::of_dtype(dtype)),
+                    None => operand.dtype.map(ResultDtype::of_class_alone),
+                }
+            }
+            BodyGives::Listed | BodyGives::Aggregated => match self.dtype_of_the_body(operand) {
+                Some(dtype) => Some(ResultDtype::of_dtype(Dtype::List(Box::new(dtype)))),
+                None => operand
+                    .dtype
+                    .and_then(Inner::of_class)
+                    .map(|inner| ResultDtype::of_class_alone(Representative::List(inner))),
+            },
         }
     }
 

@@ -741,6 +741,8 @@ export const RULE_NAMES = [
   'element-dtype-is-implemented',
   'element-dtype-is-measured',
   'element-only-in-a-body',
+  'aggregated-body-is-no-constant',
+  'list-filter-predicate-is-boolean',
   'body-gives-one-column',
   'column-in-a-body-meets-the-rows',
   'rolling-stands-in-no-list-body',

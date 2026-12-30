@@ -131,14 +131,28 @@ pub enum Rule {
     /// refuses an expression that ends in anything else, but a method whose result is not a
     /// `Boolean` may stand partway through one.
     FilterPredicateIsBoolean,
-    /// `polars.element` is valid only in a body: the `aggregate_function` of `pivot` and the `expr`
-    /// of `list.eval`. Polars refuses it elsewhere, or panics.
+    /// `polars.element` is valid only in a body: the `aggregate_function` of `pivot`, the `expr` of
+    /// `list.eval` and `list.agg` and the `predicate` of `list.filter`. Polars refuses it
+    /// elsewhere, or panics.
     ElementOnlyInABody,
-    /// The body of `list.eval` gives one column, as a selection of one column and a read of one
+    /// A body whose value is what the call gives where the body is a scalar, as that of
+    /// `list.agg` is, is not a constant. Polars evaluates a scalar elementwise body that reads no
+    /// column once for each element and not once for each part, and in a group or a window it then
+    /// reads memory that nothing wrote. The rule reads the structure of the body alone, and takes
+    /// for constant also what Polars rewrites to a literal: a part beside a selector that leaves no
+    /// column, `lower_bound`, `upper_bound`, and a comparison of a scalar with a null, of a count
+    /// that no count can fail and, for `eq_missing` and `ne_missing`, with a literal that some
+    /// dtype does not hold. It is stricter than Polars where the structure does not tell, as for
+    /// `lit(1).sort()` and a comparison of an aggregation with a connected value.
+    AggregatedBodyIsNoConstant,
+    /// The predicate of `list.filter` is a `Boolean`. Polars finds another dtype only at
+    /// execution, on a table with rows; the rule refuses it on each table.
+    ListFilterPredicateIsBoolean,
+    /// The body of a list method gives one column, as a selection of one column and a read of one
     /// field do. Polars refuses a body that gives two columns of one name, and takes a selection
     /// of no column by leaving out the call.
     BodyGivesOneColumn,
-    /// Where a body of `list.eval` reads a column of the table, it reads the value of the row, so
+    /// Where a body of a list method reads a column of the table, it reads the value of the row, so
     /// the value the call follows has one value for each row. A constraint of a condition reads
     /// the column that it names. In `agg`, `having` and `over`, the walk takes an expression that
     /// starts from a column, from a function of which an argument reads a column row by row, or
@@ -155,7 +169,7 @@ pub enum Rule {
     /// value, the step is left to Polars. This is about the outermost body: in a body in a body,
     /// the column already has the value of the row.
     ColumnInABodyMeetsTheRows,
-    /// `rolling` stands in no body of `list.eval`, whose values are those of one sub-list.
+    /// `rolling` stands in no body of a list method, whose values are those of one sub-list.
     /// Polars refuses an index that is a column of the table where the body runs. It takes the
     /// index `""`, which is the element, and the rule refuses that too: the `rolling_*` methods
     /// give the windows of the elements.
@@ -1168,10 +1182,11 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 190] = [
+    pub const ALL: [Self; 192] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
+        Self::AggregatedBodyIsNoConstant,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
         Self::ArrayCutIsOfAConstant,
@@ -1267,6 +1282,7 @@ impl Rule {
         Self::KeyIsElementwise,
         Self::KeyMatchesTheValues,
         Self::LineTerminatorEndsARow,
+        Self::ListFilterPredicateIsBoolean,
         Self::LiteralBesideValuesInAGroup,
         Self::LookupListIsTyped,
         Self::MatchedColumnCastsToItsDtype,
@@ -1386,6 +1402,8 @@ impl Rule {
             Self::DurationIsValid => "duration-is-valid",
             Self::ElementDtypeIsImplemented => "element-dtype-is-implemented",
             Self::ElementDtypeIsMeasured => "element-dtype-is-measured",
+            Self::AggregatedBodyIsNoConstant => "aggregated-body-is-no-constant",
+            Self::ListFilterPredicateIsBoolean => "list-filter-predicate-is-boolean",
             Self::AliasIsNoJoinKey => "alias-is-no-join-key",
             Self::AlignSharedColumnsAreKeys => "align-shared-columns-are-keys",
             Self::AlignTakesACommonColumn => "align-takes-a-common-column",
